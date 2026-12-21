@@ -172,7 +172,7 @@ export function LiveActivityFeedWidget() {
         )}
       </div>
 
-      <div className="scrollbar-thin min-h-[190px] max-h-[252px] flex-1 space-y-2 overflow-y-auto pr-1">
+      <div className="scrollbar-thin min-h-[190px] max-h-[252px] flex-1 space-y-2 overflow-y-auto pe-1">
         {feed.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 py-8 text-center">
             <Radio className="h-5 w-5 text-muted-foreground/40" />
@@ -185,13 +185,13 @@ export function LiveActivityFeedWidget() {
             </p>
           </div>
         ) : (
-          <ol className="relative space-y-2.5 border-l pl-4">
+          <ol className="relative space-y-2.5 border-s ps-4">
             {feed.map((item: FeedActivityItem) => {
               const Icon = moduleIcon[item.module] ?? Radio;
               return (
                 <li key={item.id} className="relative animate-in fade-in slide-in-from-left-2 duration-300">
                   <span
-                    className={cn("absolute -left-[21px] top-1 h-2 w-2 rounded-full border-2 border-background", toneColor[item.tone])}
+                    className={cn("absolute -start-[21px] top-1 h-2 w-2 rounded-full border-2 border-background", toneColor[item.tone])}
                   />
                   <div className="flex items-start gap-2">
                     <Icon className="mt-0.5 h-3 w-3 shrink-0 text-muted-foreground" />

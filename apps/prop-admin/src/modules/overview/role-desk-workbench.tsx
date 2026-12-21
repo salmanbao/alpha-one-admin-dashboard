@@ -352,7 +352,7 @@ export function RoleDeskWorkbench({
         {active.kpis.map((k, idx) => (
           <div
             key={k.label}
-            className={`py-3 ${idx === 0 ? "sm:pr-4" : idx === active.kpis.length - 1 ? "sm:pl-4" : "sm:px-4"} ${idx % 2 === 1 ? "pl-4 sm:pl-4" : "pr-4 sm:pr-4"}`}
+            className={`py-3 ${idx === 0 ? "sm:pe-4" : idx === active.kpis.length - 1 ? "sm:ps-4" : "sm:px-4"} ${idx % 2 === 1 ? "ps-4 sm:ps-4" : "pe-4 sm:pe-4"}`}
           >
             <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
               {k.label}
@@ -374,7 +374,7 @@ export function RoleDeskWorkbench({
                 key={act.viewId + act.label}
                 type="button"
                 onClick={() => navigate(act.viewId)}
-                className="group flex h-full w-full flex-col justify-between gap-2.5 rounded-lg border border-border/70 bg-muted/20 p-3.5 text-left transition-all hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="group flex h-full w-full flex-col justify-between gap-2.5 rounded-lg border border-border/70 bg-muted/20 p-3.5 text-start transition-all hover:border-primary/40 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <div className="flex w-full items-start justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground">

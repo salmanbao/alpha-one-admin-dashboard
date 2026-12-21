@@ -332,7 +332,7 @@ export function CorrelationClustersPage() {
       header: "",
       cell: (c) => (
         <Button size="sm" variant="ghost" onClick={() => setSelectedClusterId(c.id)}>
-          View <ArrowUpRight className="ml-1 h-3 w-3" />
+          View <ArrowUpRight className="ms-1 h-3 w-3" />
         </Button>
       ),
     },
@@ -455,14 +455,14 @@ export function CorrelationClustersPage() {
                   ) : (
                     <div className="mt-2 overflow-x-auto">
                       <table className="w-full text-[11px]">
-                        <thead className="bg-muted/40 text-left text-muted-foreground">
+                        <thead className="bg-muted/40 text-start text-muted-foreground">
                           <tr>
                             <th className="px-2 py-1.5 font-medium">Account A</th>
                             <th className="px-2 py-1.5 font-medium">Account B</th>
                             <th className="px-2 py-1.5 font-medium">Symbol</th>
                             <th className="px-2 py-1.5 font-medium">Δ Timing</th>
                             <th className="px-2 py-1.5 font-medium">Pattern</th>
-                            <th className="px-2 py-1.5 font-medium text-right">Lot Ratio</th>
+                            <th className="px-2 py-1.5 font-medium text-end">Lot Ratio</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y">
@@ -473,7 +473,7 @@ export function CorrelationClustersPage() {
                               <td className="px-2 py-1.5 font-mono font-semibold">{row.sym}</td>
                               <td className="px-2 py-1.5 font-mono text-rose-600 dark:text-rose-400">{row.delta}</td>
                               <td className="px-2 py-1.5">{row.pattern}</td>
-                              <td className="px-2 py-1.5 text-right font-mono">{row.ratio}</td>
+                              <td className="px-2 py-1.5 text-end font-mono">{row.ratio}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -539,7 +539,7 @@ export function CorrelationClustersPage() {
                   className="border-amber-500/40 text-amber-700 hover:bg-amber-500/10 dark:text-amber-300"
                   onClick={() => setConfirmAction("quarantine")}
                 >
-                  <ShieldAlert className="mr-1 h-3.5 w-3.5" /> Quarantine Cluster
+                  <ShieldAlert className="me-1 h-3.5 w-3.5" /> Quarantine Cluster
                 </Button>
                 <Button
                   size="sm"
@@ -551,14 +551,14 @@ export function CorrelationClustersPage() {
                 {selectedCluster.status === "candidate" && (
                   <>
                     <Button variant="outline" onClick={() => setShowDismissDialog(true)}>
-                      <XCircle className="mr-1 h-4 w-4" /> Dismiss
+                      <XCircle className="me-1 h-4 w-4" /> Dismiss
                     </Button>
                     <Button
                       onClick={handleEscalate}
                       disabled={selectedCluster.signals.length < 2}
                       className={selectedCluster.signals.length < 2 ? "opacity-50" : ""}
                     >
-                      <ArrowUpRight className="mr-1 h-4 w-4" /> Escalate to Fraud Queue
+                      <ArrowUpRight className="me-1 h-4 w-4" /> Escalate to Fraud Queue
                     </Button>
                   </>
                 )}

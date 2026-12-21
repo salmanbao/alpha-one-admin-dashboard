@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -63,7 +63,7 @@ const INITIAL_RULES: EscalationRule[] = [
   {
     id: "RULE-ESC-001",
     priorityBadge: "P1 CRITICAL",
-    priorityClass: "bg-error-container text-on-error-container",
+    priorityClass: "bg-error-container text-destructive-foreground-container",
     title: "Daily Drawdown Limit Breach",
     targetModule: "Portfolio & Risk",
     actionTrigger: "DAILY_DD_BREACH",
@@ -77,7 +77,7 @@ const INITIAL_RULES: EscalationRule[] = [
   {
     id: "RULE-ESC-002",
     priorityBadge: "P1 CRITICAL",
-    priorityClass: "bg-error-container text-on-error-container",
+    priorityClass: "bg-error-container text-destructive-foreground-container",
     title: "Secret & Credential Mutation",
     targetModule: "Settings & Audit",
     actionTrigger: "CREDENTIALS_ROTATED",
@@ -119,7 +119,7 @@ const INITIAL_RULES: EscalationRule[] = [
   {
     id: "RULE-ESC-005",
     priorityBadge: "P3 INFO/SIEM",
-    priorityClass: "bg-surface-container-highest text-tsc",
+    priorityClass: "bg-surface-container-highest text-muted-foreground",
     title: "High-Risk AML Sanction Hit",
     targetModule: "Compliance & KYC",
     actionTrigger: "AML_SANCTION_HIT",
@@ -134,13 +134,13 @@ const INITIAL_RULES: EscalationRule[] = [
 
 const INITIAL_CHANNELS: ResponseChannel[] = [
   { id: "ch1", name: "PagerDuty Enterprise", status: "P1 Trigger Ready", icon: "notifications_active", iconBg: "bg-primary-fixed/50 text-primary", line1Label: "Key", line1Val: "pd_live_94102948…", line2: "Service: TerraDesk Prop Ops High-Urgency" },
-  { id: "ch2", name: "Slack Security War Room", status: "2 Webhooks Active", icon: "forum", iconBg: "bg-surface-container-highest text-tsc", line1Label: "Channels", line1Val: "#ops-risk, #secops", line2: "URL: hooks.slack.com/services/T0…" },
-  { id: "ch3", name: "SecOps & Compliance Email", status: "5 Recipients Bound", icon: "mail", iconBg: "bg-surface-container-highest text-tsc", line1Label: "Lead", line1Val: "compliance-ops@terradesk.io", line2: "Sub: [TerraDesk ALERT: {SEV}]" },
+  { id: "ch2", name: "Slack Security War Room", status: "2 Webhooks Active", icon: "forum", iconBg: "bg-surface-container-highest text-muted-foreground", line1Label: "Channels", line1Val: "#ops-risk, #secops", line2: "URL: hooks.slack.com/services/T0…" },
+  { id: "ch3", name: "SecOps & Compliance Email", status: "5 Recipients Bound", icon: "mail", iconBg: "bg-surface-container-highest text-muted-foreground", line1Label: "Lead", line1Val: "compliance-ops@terradesk.io", line2: "Sub: [TerraDesk ALERT: {SEV}]" },
   { id: "ch4", name: "Splunk Cloud SIEM Webhook", status: "mTLS Authenticated", icon: "terminal", iconBg: "bg-tertiary-fixed/40 text-tertiary", line1Label: "Host", line1Val: "siem-collector.terradesk.internal", line2: "Auth: HMAC-SHA256 Validated" },
 ];
 
 function tierSelectClass(tier: SeverityTier) {
-  if (tier === "Critical") return "bg-error-container text-on-error-container";
+  if (tier === "Critical") return "bg-error-container text-destructive-foreground-container";
   if (tier === "Warning") return "bg-tertiary-fixed text-on-tertiary-container";
   return "bg-surface-container-highest text-on-surface-variant";
 }
@@ -241,10 +241,10 @@ export function AuditSeverityPolicyStitchPage() {
     const isP2 = ruleMatch.includes("P2");
     const badge = isP1 ? "P1 CRITICAL" : isP2 ? "P2 WARNING" : "P3 INFO/SIEM";
     const pClass = isP1
-      ? "bg-error-container text-on-error-container"
+      ? "bg-error-container text-destructive-foreground-container"
       : isP2
         ? "bg-tertiary-fixed text-on-tertiary-container"
-        : "bg-surface-container-highest text-tsc";
+        : "bg-surface-container-highest text-muted-foreground";
 
     if (editingRuleId) {
       setRules((prev) =>
@@ -372,17 +372,17 @@ export function AuditSeverityPolicyStitchPage() {
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
               SEC Rule 17a-4 &amp; FINRA 4511 Enforcement
             </span>
-            <span className="text-outline-variant font-light">·</span>
+            <span className="text-muted-foreground/60 font-light">·</span>
             <span className="hidden md:inline">Zero-Trust Incident Routing</span>
-            <span className="text-outline-variant font-light hidden md:inline">·</span>
+            <span className="text-muted-foreground/60 font-light hidden md:inline">·</span>
             <span className="hidden lg:inline">PTP IEEE 1588v2 Atomic Clock (±84ns)</span>
-            <span className="text-outline-variant font-light hidden lg:inline">·</span>
+            <span className="text-muted-foreground/60 font-light hidden lg:inline">·</span>
             <span className="hidden xl:inline">Hardware KMS Vault #LD4-SEV-01</span>
-            <span className="text-outline-variant font-light hidden xl:inline">·</span>
-            <span className="font-mono text-[10px] text-tsc">Merkle Root: 0x8b37…9e41</span>
+            <span className="text-muted-foreground/60 font-light hidden xl:inline">·</span>
+            <span className="font-mono text-[10px] text-muted-foreground">Merkle Root: 0x8b37…9e41</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-bold text-[10px] tracking-wide uppercase shadow-sm">
+            <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed font-bold text-[10px] tracking-wide uppercase shadow-sm">
               Severity Policies Live (v4.19)
             </span>
           </div>
@@ -390,29 +390,29 @@ export function AuditSeverityPolicyStitchPage() {
 
         <div className="px-8 py-8 space-y-8 max-w-[1600px] w-full mx-auto">
           <div className="flex flex-col gap-2">
-            <nav className="flex items-center gap-2 text-xs font-semibold text-tsc uppercase tracking-wider">
+            <nav className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               <span>Operations</span>
-              <MsIcon name="chevron_right" className="text-[14px]" />
+              <PortalIcon name="chevron_right" className="text-[14px]" />
               <span>Settings &amp; Audit</span>
-              <MsIcon name="chevron_right" className="text-[14px]" />
+              <PortalIcon name="chevron_right" className="text-[14px]" />
               <span className="text-primary font-bold">Severity &amp; Policy Configuration</span>
             </nav>
 
             <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 pt-2">
               <div className="flex items-start gap-4">
                 <div className="w-14 h-14 rounded-2xl bg-primary-fixed/40 flex items-center justify-center text-primary shadow-sm shrink-0">
-                  <MsIcon name="verified_user" className="text-[32px]" />
+                  <PortalIcon name="verified_user" className="text-[32px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-3">
                     <h1 className="font-headline text-3xl font-bold tracking-tight text-on-surface">
                       Severity &amp; Policy Configuration
                     </h1>
-                    <span className="px-2 py-0.5 rounded-md bg-surface-container-highest text-tsc text-[11px] font-bold uppercase tracking-wider">
+                    <span className="px-2 py-0.5 rounded-md bg-surface-container-highest text-muted-foreground text-[11px] font-bold uppercase tracking-wider">
                       Console View: Level 4
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-tsc leading-relaxed max-w-3xl">
+                  <p className="mt-1 text-sm text-muted-foreground leading-relaxed max-w-3xl">
                     Tune operational action severity weights, configure real-time multi-channel escalation rule triggers,
                     and manage incident dispatch endpoints across institutional prop operations.
                   </p>
@@ -427,17 +427,17 @@ export function AuditSeverityPolicyStitchPage() {
                   }}
                   className="px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-semibold text-sm transition-all duration-200 flex items-center gap-2 shadow-sm hover:scale-[1.01] active:scale-[0.99]"
                 >
-                  <MsIcon name="bolt" className="text-[18px] text-tertiary" />
+                  <PortalIcon name="bolt" className="text-[18px] text-tertiary" />
                   <span>Simulate Rule Event</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleSavePolicies}
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-on-primary font-semibold text-sm transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg active:scale-[0.99]"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/95 text-primary-foreground font-semibold text-sm transition-all duration-200 flex items-center gap-2 shadow-md hover:shadow-lg active:scale-[0.99]"
                 >
-                  <MsIcon name="check_circle" className="text-[18px]" />
+                  <PortalIcon name="check_circle" className="text-[18px]" />
                   <span>Save Policies</span>
-                  <span className="ml-1.5 px-2 py-0.5 rounded-full bg-on-primary/20 text-on-primary text-[10px] font-bold uppercase tracking-wider">
+                  <span className="ms-1.5 px-2 py-0.5 rounded-full bg-on-primary/20 text-primary-foreground text-[10px] font-bold uppercase tracking-wider">
                     P-Guard
                   </span>
                 </button>
@@ -448,21 +448,21 @@ export function AuditSeverityPolicyStitchPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Critical Rules</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Critical Rules</span>
                 <span className="w-8 h-8 rounded-lg bg-error-container/60 text-error flex items-center justify-center">
-                  <MsIcon name="emergency" className="text-[18px]" />
+                  <PortalIcon name="emergency" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
                 <div className="text-2xl font-bold font-headline text-on-surface">{criticalCount} Actions</div>
                 <div className="text-xs font-semibold text-primary flex items-center gap-1 mt-1">
-                  <MsIcon name="trending_up" className="text-[14px]" />
+                  <PortalIcon name="trending_up" className="text-[14px]" />
                   <span>+3 calibrated this month</span>
                 </div>
               </div>
-              <div className="pt-2 text-[11px] text-tsc flex items-center justify-between">
+              <div className="pt-2 text-[11px] text-muted-foreground flex items-center justify-between">
                 <span className="font-medium">P1 Escalation Dispatch</span>
-                <span className="px-2 py-0.5 rounded bg-error-container/40 text-on-error-container font-bold text-[10px]">
+                <span className="px-2 py-0.5 rounded bg-error-container/40 text-destructive-foreground-container font-bold text-[10px]">
                   Active
                 </span>
               </div>
@@ -470,19 +470,19 @@ export function AuditSeverityPolicyStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Warning Rules</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Warning Rules</span>
                 <span className="w-8 h-8 rounded-lg bg-tertiary-fixed/60 text-tertiary flex items-center justify-center">
-                  <MsIcon name="warning" className="text-[18px]" />
+                  <PortalIcon name="warning" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
                 <div className="text-2xl font-bold font-headline text-on-surface">{warningCount} Actions</div>
-                <div className="text-xs font-semibold text-tsc flex items-center gap-1 mt-1">
-                  <MsIcon name="schedule" className="text-[14px]" />
+                <div className="text-xs font-semibold text-muted-foreground flex items-center gap-1 mt-1">
+                  <PortalIcon name="schedule" className="text-[14px]" />
                   <span>Tier 2 Notifications Bound</span>
                 </div>
               </div>
-              <div className="pt-2 text-[11px] text-tsc flex items-center justify-between">
+              <div className="pt-2 text-[11px] text-muted-foreground flex items-center justify-between">
                 <span className="font-medium">Standard Incident Delay</span>
                 <span className="font-mono text-[10px] font-bold text-on-surface">15m Cooldown</span>
               </div>
@@ -490,18 +490,18 @@ export function AuditSeverityPolicyStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Escalation Channels</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Escalation Channels</span>
                 <span className="w-8 h-8 rounded-lg bg-primary-fixed/50 text-primary flex items-center justify-center">
-                  <MsIcon name="hub" className="text-[18px]" />
+                  <PortalIcon name="hub" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
                 <div className="text-2xl font-bold font-headline text-on-surface">
                   {channels.length} Active Endpoints
                 </div>
-                <div className="text-xs font-medium text-tsc truncate mt-1">PagerDuty, Slack, SIEM &amp; SecOps</div>
+                <div className="text-xs font-medium text-muted-foreground truncate mt-1">PagerDuty, Slack, SIEM &amp; SecOps</div>
               </div>
-              <div className="pt-2 text-[11px] text-tsc flex items-center justify-between">
+              <div className="pt-2 text-[11px] text-muted-foreground flex items-center justify-between">
                 <span className="font-medium">Cluster Handshake</span>
                 <span className="text-primary font-bold flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -512,19 +512,19 @@ export function AuditSeverityPolicyStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Active Policies</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Policies</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container-highest text-on-surface flex items-center justify-center">
-                  <MsIcon name="rule_folder" className="text-[18px]" />
+                  <PortalIcon name="rule_folder" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
                 <div className="text-2xl font-bold font-headline text-on-surface">{activeRuleCount} Rules Bound</div>
                 <div className="text-xs font-semibold text-primary flex items-center gap-1 mt-1">
-                  <MsIcon name="task_alt" className="text-[14px]" />
+                  <PortalIcon name="task_alt" className="text-[14px]" />
                   <span>100% Policy Coverage</span>
                 </div>
               </div>
-              <div className="pt-2 text-[11px] text-tsc flex items-center justify-between">
+              <div className="pt-2 text-[11px] text-muted-foreground flex items-center justify-between">
                 <span className="font-medium">Unmapped Vectors</span>
                 <span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-mono font-bold text-[10px]">
                   Zero (0)
@@ -542,20 +542,20 @@ export function AuditSeverityPolicyStitchPage() {
                       <span className="w-2.5 h-2.5 rounded-full bg-primary" />
                       <h2 className="font-headline text-xl font-bold text-on-surface">Action → Severity Mapping</h2>
                     </div>
-                    <p className="text-xs text-tsc mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Map raw platform events and audit mutations to standardized operational severity tiers.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="relative w-48 md:w-56">
-                      <MsIcon name="search" className="absolute left-3 top-2.5 text-[18px] text-tsc" />
+                      <PortalIcon name="search" className="absolute start-3 top-2.5 text-[18px] text-muted-foreground" />
                       <input
                         value={searchQuery}
                         onChange={(e) => {
                           setSearchQuery(e.target.value);
                           setPage(1);
                         }}
-                        className="w-full pl-9 pr-3 py-1.5 bg-surface-container-low rounded-xl text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:bg-surface-container"
+                        className="w-full ps-9 pe-3 py-1.5 bg-surface-container-low rounded-xl text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:bg-surface-container"
                         placeholder="Filter actions..."
                         type="text"
                       />
@@ -581,20 +581,20 @@ export function AuditSeverityPolicyStitchPage() {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left">
+                  <table className="w-full text-start">
                     <thead>
-                      <tr className="bg-surface-container-low text-tsc text-[11px] font-bold uppercase tracking-wider rounded-xl">
-                        <th className="py-3 px-4 rounded-l-xl">Module</th>
+                      <tr className="bg-surface-container-low text-muted-foreground text-[11px] font-bold uppercase tracking-wider rounded-xl">
+                        <th className="py-3 px-4 rounded-s-xl">Module</th>
                         <th className="py-3 px-3">Action Signature</th>
                         <th className="py-3 px-3">Default</th>
                         <th className="py-3 px-3">Configured Tier</th>
-                        <th className="py-3 px-4 rounded-r-xl">Audit Justification</th>
+                        <th className="py-3 px-4 rounded-e-xl">Audit Justification</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-surface-container-low text-xs">
                       {pagedMappings.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-8 text-center text-tsc">
+                          <td colSpan={5} className="py-8 text-center text-muted-foreground">
                             No action signatures match your filter.
                           </td>
                         </tr>
@@ -602,7 +602,7 @@ export function AuditSeverityPolicyStitchPage() {
                         pagedMappings.map((row) => (
                           <tr key={row.id} className="hover:bg-surface-container-low/60 transition-colors">
                             <td className="py-3.5 px-4 font-semibold text-on-surface whitespace-nowrap">
-                              <span className="px-2 py-0.5 rounded-md bg-surface-container-high text-[10px] text-tsc font-bold">
+                              <span className="px-2 py-0.5 rounded-md bg-surface-container-high text-[10px] text-muted-foreground font-bold">
                                 {row.moduleLabel}
                               </span>
                             </td>
@@ -636,7 +636,7 @@ export function AuditSeverityPolicyStitchPage() {
                                 <option value="Muted">Muted</option>
                               </select>
                             </td>
-                            <td className="py-3.5 px-4 text-tsc leading-tight text-[11px]">{row.justification}</td>
+                            <td className="py-3.5 px-4 text-muted-foreground leading-tight text-[11px]">{row.justification}</td>
                           </tr>
                         ))
                       )}
@@ -644,7 +644,7 @@ export function AuditSeverityPolicyStitchPage() {
                   </table>
                 </div>
 
-                <div className="mt-4 pt-3 flex items-center justify-between text-xs text-tsc border-t border-surface-container-low">
+                <div className="mt-4 pt-3 flex items-center justify-between text-xs text-muted-foreground border-t border-surface-container-low">
                   <span className="font-medium">
                     Showing {pagedMappings.length} of {filteredMappings.length} Matching Action Mappings
                   </span>
@@ -683,7 +683,7 @@ export function AuditSeverityPolicyStitchPage() {
                         Automated Escalation Rule Chains
                       </h2>
                     </div>
-                    <p className="text-xs text-tsc mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Conditioned trigger rules dispatching to incident responders.
                     </p>
                   </div>
@@ -692,7 +692,7 @@ export function AuditSeverityPolicyStitchPage() {
                     onClick={() => openRuleModal(null)}
                     className="px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-primary font-bold text-xs transition-colors flex items-center gap-1 shadow-sm"
                   >
-                    <MsIcon name="add" className="text-[16px]" />
+                    <PortalIcon name="add" className="text-[16px]" />
                     <span>Add Rule</span>
                   </button>
                 </div>
@@ -726,20 +726,20 @@ export function AuditSeverityPolicyStitchPage() {
                             className="sr-only peer"
                             type="checkbox"
                           />
-                          <div className="w-8 h-4.5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-primary" />
+                          <div className="w-8 h-4.5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-primary" />
                         </label>
                       </div>
-                      <div className="text-[11px] font-mono bg-surface-container-lowest/80 p-2 rounded-lg text-tsc space-y-0.5">
+                      <div className="text-[11px] font-mono bg-surface-container-lowest/80 p-2 rounded-lg text-muted-foreground space-y-0.5">
                         <div>
-                          <span className="text-tsc font-sans font-semibold">IF:</span> {rule.conditionSummary}
+                          <span className="text-muted-foreground font-sans font-semibold">IF:</span> {rule.conditionSummary}
                         </div>
                         <div>
-                          <span className="text-tsc font-sans font-semibold">TARGET:</span> {rule.dispatchTarget} (
+                          <span className="text-muted-foreground font-sans font-semibold">TARGET:</span> {rule.dispatchTarget} (
                           {rule.endpointAlias})
                         </div>
                         <div className="flex items-center justify-between pt-1 text-[10px] font-sans">
                           <span className="text-tertiary font-bold flex items-center gap-1">
-                            <MsIcon name="flash_on" className="text-[12px]" />
+                            <PortalIcon name="flash_on" className="text-[12px]" />
                             Cooldown: {rule.cooldownMins === 0 ? "0 mins (Immediate)" : `${rule.cooldownMins} mins`}
                           </span>
                           <div className="flex items-center gap-1">
@@ -747,17 +747,17 @@ export function AuditSeverityPolicyStitchPage() {
                               type="button"
                               onClick={() => openRuleModal(rule)}
                               aria-label={`Edit ${rule.id}`}
-                              className="p-1 text-tsc hover:text-on-surface"
+                              className="p-1 text-muted-foreground hover:text-on-surface"
                             >
-                              <MsIcon name="edit" className="text-[14px]" />
+                              <PortalIcon name="edit" className="text-[14px]" />
                             </button>
                             <button
                               type="button"
                               onClick={() => setDeleteRuleTarget(rule)}
                               aria-label={`Delete ${rule.id}`}
-                              className="p-1 text-tsc hover:text-error"
+                              className="p-1 text-muted-foreground hover:text-error"
                             >
-                              <MsIcon name="delete" className="text-[14px]" />
+                              <PortalIcon name="delete" className="text-[14px]" />
                             </button>
                           </div>
                         </div>
@@ -776,7 +776,7 @@ export function AuditSeverityPolicyStitchPage() {
                         Notification &amp; Incident Response Channels
                       </h2>
                     </div>
-                    <p className="text-xs text-tsc mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Manage authenticated webhooks, integration API keys, and distribution lists.
                     </p>
                   </div>
@@ -790,7 +790,7 @@ export function AuditSeverityPolicyStitchPage() {
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2.5">
                           <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${ch.iconBg}`}>
-                            <MsIcon name={ch.icon} className="text-[18px]" />
+                            <PortalIcon name={ch.icon} className="text-[18px]" />
                           </div>
                           <div>
                             <h3 className="text-xs font-bold text-on-surface">{ch.name}</h3>
@@ -807,12 +807,12 @@ export function AuditSeverityPolicyStitchPage() {
                             setChannelVal(ch.line1Val);
                           }}
                           aria-label={`Configure ${ch.name}`}
-                          className="p-1 rounded text-tsc hover:text-on-surface"
+                          className="p-1 rounded text-muted-foreground hover:text-on-surface"
                         >
-                          <MsIcon name="tune" className="text-[16px]" />
+                          <PortalIcon name="tune" className="text-[16px]" />
                         </button>
                       </div>
-                      <div className="text-[11px] text-tsc space-y-1">
+                      <div className="text-[11px] text-muted-foreground space-y-1">
                         <div className="truncate">
                           <span className="font-semibold">{ch.line1Label}:</span>{" "}
                           <code className="font-mono text-[10px]">{ch.line1Val}</code>
@@ -826,14 +826,14 @@ export function AuditSeverityPolicyStitchPage() {
             </div>
           </div>
 
-          <div className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-tsc">
+          <div className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0">
-                <MsIcon name="account_balance" className="text-[20px]" />
+                <PortalIcon name="account_balance" className="text-[20px]" />
               </div>
               <div>
                 <div className="font-bold text-on-surface">Cryptographic Policy Immutability Record</div>
-                <div className="text-[11px] text-tsc">
+                <div className="text-[11px] text-muted-foreground">
                   Enforced under SEC Rule 17a-4(f), FINRA Rule 4511 &amp; SOC 2 Type II audit trail standards.
                 </div>
               </div>
@@ -841,14 +841,14 @@ export function AuditSeverityPolicyStitchPage() {
             <div className="flex items-center gap-4 text-[11px]">
               <div className="flex flex-col md:items-end">
                 <span className="font-mono text-on-surface font-semibold">BLOCK_HASH: 0x4e29…c901f4</span>
-                <span className="text-tsc">Hardware Timestamp: 2025-05-18T14:28:11.849Z UTC</span>
+                <span className="text-muted-foreground">Hardware Timestamp: 2025-05-18T14:28:11.849Z UTC</span>
               </div>
               <button
                 type="button"
                 onClick={handleDownloadProofSig}
                 className="px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-primary font-bold text-xs transition-colors flex items-center gap-1"
               >
-                <MsIcon name="download" className="text-[15px]" />
+                <PortalIcon name="download" className="text-[15px]" />
                 <span>Proof (.sig)</span>
               </button>
             </div>
@@ -862,7 +862,7 @@ export function AuditSeverityPolicyStitchPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-xl bg-primary-fixed/40 text-primary flex items-center justify-center">
-                  <MsIcon name="add_alert" className="text-[18px]" />
+                  <PortalIcon name="add_alert" className="text-[18px]" />
                 </span>
                 <h2 className="font-headline font-bold text-lg text-on-surface">
                   {editingRuleId ? `Edit ${editingRuleId}` : "Configure Escalation Rule"}
@@ -872,9 +872,9 @@ export function AuditSeverityPolicyStitchPage() {
                 type="button"
                 onClick={() => setRuleSheetOpen(false)}
                 aria-label="Close rule sheet"
-                className="p-1 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container"
+                className="p-1 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
@@ -976,21 +976,21 @@ export function AuditSeverityPolicyStitchPage() {
                 }
                 className="px-4 py-2 rounded-xl bg-surface-container text-on-surface font-semibold text-xs flex items-center gap-1.5 hover:bg-surface-container-high transition-colors"
               >
-                <MsIcon name="send" className="text-[16px] text-tertiary" />
+                <PortalIcon name="send" className="text-[16px] text-tertiary" />
                 <span>Test Alert</span>
               </button>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setRuleSheetOpen(false)}
-                  className="px-4 py-2 rounded-xl text-tsc font-semibold text-xs hover:bg-surface-container transition-colors"
+                  className="px-4 py-2 rounded-xl text-muted-foreground font-semibold text-xs hover:bg-surface-container transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleCommitRule}
-                  className="px-4 py-2 rounded-xl bg-primary text-on-primary font-bold text-xs hover:bg-primary/95 transition-colors shadow-sm"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs hover:bg-primary/95 transition-colors shadow-sm"
                 >
                   Save Rule
                 </button>
@@ -1006,7 +1006,7 @@ export function AuditSeverityPolicyStitchPage() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="w-8 h-8 rounded-xl bg-tertiary-fixed/60 text-tertiary flex items-center justify-center">
-                  <MsIcon name="bolt" className="text-[18px]" />
+                  <PortalIcon name="bolt" className="text-[18px]" />
                 </span>
                 <h2 className="font-headline font-bold text-lg text-on-surface">Simulate Rule Event</h2>
               </div>
@@ -1014,12 +1014,12 @@ export function AuditSeverityPolicyStitchPage() {
                 type="button"
                 onClick={() => setSimulateOpen(false)}
                 aria-label="Close simulation modal"
-                className="p-1 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container"
+                className="p-1 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
-            <p className="text-xs text-tsc">
+            <p className="text-xs text-muted-foreground">
               Inject an artificial action mutation event to test the propagation pipeline without modifying audit state
               or dispatching real pager alarms.
             </p>
@@ -1041,7 +1041,7 @@ export function AuditSeverityPolicyStitchPage() {
                 </select>
               </div>
               {simResult && (
-                <div className="p-3 rounded-xl bg-surface-container-low font-mono text-[11px] text-tsc space-y-1">
+                <div className="p-3 rounded-xl bg-surface-container-low font-mono text-[11px] text-muted-foreground space-y-1">
                   <div className="text-primary font-bold font-sans">✓ Simulation Succeeded (dry-run mode)</div>
                   <div>
                     Triggered: <span className="text-on-surface font-semibold">{simResult.ruleTitle}</span>
@@ -1059,16 +1059,16 @@ export function AuditSeverityPolicyStitchPage() {
               <button
                 type="button"
                 onClick={() => setSimulateOpen(false)}
-                className="px-4 py-2 rounded-xl text-tsc font-semibold text-xs hover:bg-surface-container transition-colors"
+                className="px-4 py-2 rounded-xl text-muted-foreground font-semibold text-xs hover:bg-surface-container transition-colors"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={handleRunSimulation}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-bold text-xs hover:bg-primary/95 transition-colors shadow-sm flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs hover:bg-primary/95 transition-colors shadow-sm flex items-center gap-1.5"
               >
-                <MsIcon name="play_arrow" className="text-[16px]" />
+                <PortalIcon name="play_arrow" className="text-[16px]" />
                 <span>Fire Dry-Run</span>
               </button>
             </div>
@@ -1082,7 +1082,7 @@ export function AuditSeverityPolicyStitchPage() {
             <div className="p-6 pb-4 flex items-start justify-between border-b border-[#ece7de]">
               <div className="flex items-start gap-3.5">
                 <div className="w-11 h-11 rounded-xl bg-error-container/60 text-error flex items-center justify-center shrink-0 shadow-sm">
-                  <MsIcon name="warning" className="text-[24px]" />
+                  <PortalIcon name="warning" className="text-[24px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -1093,7 +1093,7 @@ export function AuditSeverityPolicyStitchPage() {
                       {deleteRuleTarget.priorityBadge}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-tsc leading-relaxed">
+                  <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
                     Confirm removal of automated incident dispatch trigger from the active surveillance matrix.
                   </p>
                 </div>
@@ -1102,15 +1102,15 @@ export function AuditSeverityPolicyStitchPage() {
                 type="button"
                 onClick={() => setDeleteRuleTarget(null)}
                 aria-label="Close delete confirmation"
-                className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
             <div className="p-6 space-y-4 text-xs overflow-y-auto max-h-[75vh]">
               <div className="bg-[#fef2f2] border border-[#fecaca] rounded-xl p-4 text-xs text-[#991b1b] flex items-start gap-3 shadow-sm">
-                <MsIcon name="gavel" className="text-[18px] text-[#dc2626] shrink-0 mt-0.5" />
+                <PortalIcon name="gavel" className="text-[18px] text-[#dc2626] shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="font-bold text-[11px] uppercase tracking-wider text-[#b91c1c]">
                     Regulatory Notice &amp; Compliance Advisory
@@ -1125,20 +1125,20 @@ export function AuditSeverityPolicyStitchPage() {
 
               <div className="p-3.5 rounded-xl bg-surface-container-low/70 border border-[#e8e4dc] space-y-2 font-sans">
                 <div className="flex items-center justify-between text-[11px] pb-1 border-b border-[#e2ded6]">
-                  <span className="font-bold text-tsc uppercase tracking-wider text-[10px]">Rule Signature Target</span>
+                  <span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Rule Signature Target</span>
                   <span className="font-mono font-bold text-on-surface text-[11px]">
                     {deleteRuleTarget.id} ({deleteRuleTarget.priorityBadge})
                   </span>
                 </div>
                 <div className="space-y-1.5 text-[11px]">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-tsc font-semibold">Trigger:</span>
-                    <span className="font-mono text-on-surface text-right font-medium">
+                    <span className="text-muted-foreground font-semibold">Trigger:</span>
+                    <span className="font-mono text-on-surface text-end font-medium">
                       {deleteRuleTarget.conditionSummary}
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-tsc font-semibold">Destination:</span>
+                    <span className="text-muted-foreground font-semibold">Destination:</span>
                     <span className="font-semibold text-on-surface">
                       {deleteRuleTarget.dispatchTarget} ({deleteRuleTarget.endpointAlias})
                     </span>
@@ -1186,7 +1186,7 @@ export function AuditSeverityPolicyStitchPage() {
                 onClick={handleConfirmDeleteRule}
                 className="px-5 py-2.5 rounded-xl bg-[#dc2626] hover:bg-[#b91c1c] text-white font-semibold text-xs transition-all duration-200 shadow-md flex items-center gap-1.5"
               >
-                <MsIcon name="delete" className="text-[15px]" />
+                <PortalIcon name="delete" className="text-[15px]" />
                 <span>Confirm &amp; Delete Rule</span>
               </button>
             </div>
@@ -1203,9 +1203,9 @@ export function AuditSeverityPolicyStitchPage() {
                 type="button"
                 onClick={() => setEditingChannel(null)}
                 aria-label="Close channel config"
-                className="p-1 rounded-lg text-tsc hover:text-on-surface"
+                className="p-1 rounded-lg text-muted-foreground hover:text-on-surface"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="space-y-2 text-xs">
@@ -1221,7 +1221,7 @@ export function AuditSeverityPolicyStitchPage() {
               <button
                 type="button"
                 onClick={() => setEditingChannel(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container"
               >
                 Cancel
               </button>
@@ -1240,7 +1240,7 @@ export function AuditSeverityPolicyStitchPage() {
                   });
                   setEditingChannel(null);
                 }}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 Save Channel
               </button>

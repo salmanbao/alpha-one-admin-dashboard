@@ -106,7 +106,7 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("module-catalog")}>
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               All Modules
             </Button>
             {selectedModule && (
@@ -117,12 +117,12 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
               >
                 {fleetDisabled ? (
                   <>
-                    <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                    <ShieldCheck className="me-1.5 h-3.5 w-3.5" />
                     Release Kill Switch
                   </>
                 ) : (
                   <>
-                    <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+                    <ShieldAlert className="me-1.5 h-3.5 w-3.5" />
                     Engage Kill Switch
                   </>
                 )}
@@ -164,7 +164,7 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
                     type="button"
                     onClick={() => navigate("module-detail", { module: m.manifest.id })}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-left transition-colors",
+                      "flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-start transition-colors",
                       isSelected
                         ? "border-primary/50 bg-primary/10 text-foreground"
                         : "border-border bg-card hover:bg-muted/50",

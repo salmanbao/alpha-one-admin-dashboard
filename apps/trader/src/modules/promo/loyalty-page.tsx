@@ -203,7 +203,7 @@ export function LoyaltyPage() {
             </Button>
             <Button size="sm" asChild>
               <Link href="/rewards">
-                <Gift className="mr-1.5 h-3.5 w-3.5" />
+                <Gift className="me-1.5 h-3.5 w-3.5" />
                 Redeem Rewards
               </Link>
             </Button>
@@ -251,7 +251,7 @@ export function LoyaltyPage() {
           <Button size="sm" variant="outline" asChild>
             <Link href={currentTier.actionHref}>
               {currentTier.actionLabel}
-              <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+              <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
             </Link>
           </Button>
         </CardHeader>
@@ -364,16 +364,16 @@ export function LoyaltyPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/30">
-                  <TableHead className="pl-5 text-[11px]">Date</TableHead>
+                  <TableHead className="ps-5 text-[11px]">Date</TableHead>
                   <TableHead className="text-[11px]">Activity</TableHead>
                   <TableHead className="text-[11px]">Reference</TableHead>
-                  <TableHead className="pr-5 text-right text-[11px]">Points</TableHead>
+                  <TableHead className="pe-5 text-end text-[11px]">Points</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {activityLedger.map((entry) => (
                   <TableRow key={entry.id}>
-                    <TableCell className="pl-5 font-mono text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="ps-5 font-mono text-xs text-muted-foreground tabular-nums">
                       {entry.at}
                     </TableCell>
                     <TableCell className="text-xs font-medium text-foreground">

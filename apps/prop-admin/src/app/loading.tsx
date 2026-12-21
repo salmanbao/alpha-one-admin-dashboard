@@ -10,7 +10,7 @@ export default function LoadingPage() {
   return (
     <div className="flex min-h-screen bg-background" aria-hidden="true">
       {/* Sidebar strip */}
-      <div className="hidden w-60 shrink-0 flex-col gap-3 border-r p-4 lg:flex">
+      <div className="hidden w-60 shrink-0 flex-col gap-3 border-e p-4 lg:flex">
         <Skeleton className="h-8 w-36" />
         <div className="mt-4 flex flex-col gap-2">
           {Array.from({ length: 8 }).map((_, i) => (

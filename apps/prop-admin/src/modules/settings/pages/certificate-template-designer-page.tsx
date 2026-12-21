@@ -343,7 +343,7 @@ export function CertificateTemplateDesignerPage({
               size="sm"
               onClick={() => navigate("certificate-management")}
             >
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              <ArrowLeft className="me-1.5 h-4 w-4" />
               Hub
             </Button>
             {draft.id ? (
@@ -361,12 +361,12 @@ export function CertificateTemplateDesignerPage({
                   }
                 }}
               >
-                <Copy className="mr-1.5 h-4 w-4" />
+                <Copy className="me-1.5 h-4 w-4" />
                 Save as Copy
               </Button>
             ) : null}
             <Button size="sm" onClick={handleSave}>
-              <Save className="mr-1.5 h-4 w-4" />
+              <Save className="me-1.5 h-4 w-4" />
               Save Template
             </Button>
           </div>
@@ -405,7 +405,7 @@ export function CertificateTemplateDesignerPage({
               </Select>
             </div>
             <span className="text-xs text-muted-foreground hidden sm:inline">
-              <Move className="inline h-3.5 w-3.5 mr-1" />
+              <Move className="inline h-3.5 w-3.5 me-1" />
               Drag any text layer or QR block on canvas · Snaps automatically to 50% center
             </span>
           </div>
@@ -426,7 +426,7 @@ export function CertificateTemplateDesignerPage({
               });
             }}
           >
-            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            <RotateCcw className="me-1.5 h-3.5 w-3.5" />
             Reset Layout
           </Button>
         </div>
@@ -476,7 +476,7 @@ export function CertificateTemplateDesignerPage({
                   className="h-7 px-2 text-xs"
                   onClick={handleAddField}
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  <Plus className="me-1 h-3.5 w-3.5" />
                   Add Text Field
                 </Button>
               </div>
@@ -926,7 +926,7 @@ export function CertificateTemplateDesignerPage({
                         disabled={!state.policy.allowFirmCustomBackgrounds}
                         onClick={() => fileInputRef.current?.click()}
                       >
-                        <ImagePlus className="mr-1.5 h-3.5 w-3.5" />
+                        <ImagePlus className="me-1.5 h-3.5 w-3.5" />
                         Upload Image
                       </Button>
                       {draft.customBackgroundDataUrl ? (

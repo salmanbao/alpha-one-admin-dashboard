@@ -442,7 +442,7 @@ export function LoginPage() {
                     />
                   </div>
                   <Button type="button" size="sm" onClick={handleVerifyOtp}>
-                    <MailCheck className="mr-1.5 h-3.5 w-3.5" />
+                    <MailCheck className="me-1.5 h-3.5 w-3.5" />
                     Verify Email
                   </Button>
                 </div>
@@ -902,12 +902,12 @@ export function VerificationPage() {
                     >
                       {livenessCompleted ? (
                         <>
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                          <CheckCircle2 className="me-1.5 h-3.5 w-3.5 text-emerald-600" />
                           Liveness Passed (99.4%)
                         </>
                       ) : (
                         <>
-                          <Camera className="mr-1.5 h-3.5 w-3.5" />
+                          <Camera className="me-1.5 h-3.5 w-3.5" />
                           Run Biometric Liveness Check
                         </>
                       )}
@@ -943,7 +943,7 @@ export function VerificationPage() {
                   Back
                 </Button>
                 <Button type="submit" disabled={!countryCheck.allowed || !eSignAccepted}>
-                  <UserCheck className="mr-1.5 h-4 w-4" />
+                  <UserCheck className="me-1.5 h-4 w-4" />
                   Submit via {provider}
                 </Button>
               </div>
@@ -1086,7 +1086,7 @@ export function AccountProvisioningPage() {
                 className="h-7 text-xs"
                 onClick={() => setShowPwd((v) => !v)}
               >
-                {showPwd ? <EyeOff className="mr-1 h-3.5 w-3.5" /> : <Eye className="mr-1 h-3.5 w-3.5" />}
+                {showPwd ? <EyeOff className="me-1 h-3.5 w-3.5" /> : <Eye className="me-1 h-3.5 w-3.5" />}
                 {showPwd ? "Hide" : "Reveal"}
               </Button>
             </div>
@@ -1112,7 +1112,7 @@ export function AccountProvisioningPage() {
                     className="h-6 px-2 text-[11px]"
                     onClick={() => copyField(row.label, row.val)}
                   >
-                    <Copy className="mr-1 h-3 w-3" />
+                    <Copy className="me-1 h-3 w-3" />
                     Copy
                   </Button>
                 </div>
@@ -1123,7 +1123,7 @@ export function AccountProvisioningPage() {
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <Link href={`/web-terminal?accountId=${encodeURIComponent(active.id)}`}>
-                <Terminal className="mr-1.5 h-4 w-4" />
+                <Terminal className="me-1.5 h-4 w-4" />
                 Launch Web Terminal
               </Link>
             </Button>
@@ -1368,7 +1368,7 @@ export function EvaluationPassedPage() {
                 </div>
               ) : (
                 <Button size="sm" disabled={!agreeChecked || !signatureMatches} onClick={handleSign}>
-                  <PenLine className="mr-1.5 h-4 w-4" />
+                  <PenLine className="me-1.5 h-4 w-4" />
                   Sign Funded Trader Agreement
                 </Button>
               )}
@@ -1545,7 +1545,7 @@ export function AccountBreachPage() {
               </Select>
             ) : null}
             <Button variant="outline" size="sm" onClick={handleDownloadForensicJson}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export Forensic JSON
             </Button>
           </div>
@@ -1649,7 +1649,7 @@ export function AccountBreachPage() {
                   Recovery Pricing ({matchingCatalogPlan.name})
                 </span>
                 <Badge variant="outline" className="border-amber-500/40 font-mono text-[10px] text-amber-700 dark:text-amber-300">
-                  <Clock className="mr-1 h-3 w-3" />
+                  <Clock className="me-1 h-3 w-3" />
                   6d 23h Offer Window
                 </Badge>
               </div>
@@ -1688,7 +1688,7 @@ export function AccountBreachPage() {
 
           <div className="flex flex-wrap gap-2">
             <Button onClick={handleResetCheckout}>
-              <RotateCcw className="mr-1.5 h-4 w-4" />
+              <RotateCcw className="me-1.5 h-4 w-4" />
               Reset Account Now ({formatUsd(discountedResetPriceUsd)})
             </Button>
             <Button variant="outline" asChild>
@@ -1703,7 +1703,7 @@ export function AccountBreachPage() {
               variant="outline"
               onClick={() => setDisputeOpen((v) => !v)}
             >
-              <MessageSquareWarning className="mr-1.5 h-4 w-4" />
+              <MessageSquareWarning className="me-1.5 h-4 w-4" />
               Dispute Breach Decision
             </Button>
             <Button variant="outline" asChild>
@@ -1797,7 +1797,7 @@ export function AccountBreachPage() {
                   />
                   {evidenceFile ? (
                     <Badge variant="outline" className="font-mono text-[10px]">
-                      <Paperclip className="mr-1 h-3 w-3" />
+                      <Paperclip className="me-1 h-3 w-3" />
                       {evidenceFile}
                     </Badge>
                   ) : null}
@@ -1971,7 +1971,7 @@ export function AccountLockedPage() {
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <Link href="/verification">
-                <Upload className="mr-1.5 h-4 w-4" />
+                <Upload className="me-1.5 h-4 w-4" />
                 Upload Verification Documents
               </Link>
             </Button>

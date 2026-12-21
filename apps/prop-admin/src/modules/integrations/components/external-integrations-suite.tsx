@@ -362,7 +362,7 @@ export function ExternalIntegrationsSuite() {
               >
                 Zendesk Sidebar Widget
               </Button>
-              <Badge variant="outline" className="ml-auto border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[10px]">
+              <Badge variant="outline" className="ms-auto border-emerald-500/40 text-emerald-700 dark:text-emerald-400 text-[10px]">
                 HMAC Context Signed
               </Badge>
             </div>
@@ -420,11 +420,11 @@ export function ExternalIntegrationsSuite() {
             </div>
             <div className="flex items-center gap-2">
               <Badge variant="outline" className="border-emerald-500/40 text-emerald-700 dark:text-emerald-400 font-mono text-[10px]">
-                <Sparkles className="mr-1 h-3 w-3" />
+                <Sparkles className="me-1 h-3 w-3" />
                 Meta CAPI EMQ: 8.7 / 10
               </Badge>
               <Badge variant="secondary" className="font-mono text-[10px]">
-                <CheckCircle2 className="mr-1 h-3 w-3 text-emerald-600" />
+                <CheckCircle2 className="me-1 h-3 w-3 text-emerald-600" />
                 Pixel ↔ CAPI Dedup: 99.4%
               </Badge>
             </div>

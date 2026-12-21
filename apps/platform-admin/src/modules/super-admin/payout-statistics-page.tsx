@@ -271,7 +271,7 @@ export function PayoutStatisticsPage() {
         icon={DollarSign}
         actions={
           <Button onClick={printReport} disabled={printing} aria-label="Print payout statistics">
-            <Printer className="mr-2 h-4 w-4" />
+            <Printer className="me-2 h-4 w-4" />
             {printing ? "Opening print dialog…" : "Print report"}
           </Button>
         }

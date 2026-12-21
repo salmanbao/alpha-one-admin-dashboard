@@ -184,7 +184,7 @@ export function AccountMergePage() {
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/web-terminal">
-              <Layers className="mr-1.5 h-3.5 w-3.5" />
+              <Layers className="me-1.5 h-3.5 w-3.5" />
               Open Own-Account Copier in Terminal
             </Link>
           </Button>

@@ -213,7 +213,7 @@ export function ProvisioningQueuePage() {
                           </p>
                         </div>
                       </div>
-                      <div className="text-right text-xs text-muted-foreground">
+                      <div className="text-end text-xs text-muted-foreground">
                         <p>{new Date(record.createdAt).toLocaleTimeString()}</p>
                         {record.reason && (
                           <p className="text-xs text-red-600 mt-1">{record.reason}</p>
@@ -241,7 +241,7 @@ export function ProvisioningQueuePage() {
                                   setDialog({ kind: "retry", record })
                                 }
                               >
-                                <Clock className="mr-1 h-3 w-3" />
+                                <Clock className="me-1 h-3 w-3" />
                                 Retry stage
                               </Button>
                             )}
@@ -253,7 +253,7 @@ export function ProvisioningQueuePage() {
                                   setDialog({ kind: "deliver", record })
                                 }
                               >
-                                <Key className="mr-1 h-3 w-3" />
+                                <Key className="me-1 h-3 w-3" />
                                 Deliver credentials
                               </Button>
                             )}
@@ -263,7 +263,7 @@ export function ProvisioningQueuePage() {
                                 variant="default"
                                 onClick={() => handleActivate(record)}
                               >
-                                <CheckCircle2 className="mr-1 h-3 w-3" />
+                                <CheckCircle2 className="me-1 h-3 w-3" />
                                 Mark activated
                               </Button>
                             )}
@@ -275,7 +275,7 @@ export function ProvisioningQueuePage() {
                                   setDialog({ kind: "fail", record })
                                 }
                               >
-                                <AlertTriangle className="mr-1 h-3 w-3" />
+                                <AlertTriangle className="me-1 h-3 w-3" />
                                 Fail
                               </Button>
                             )}

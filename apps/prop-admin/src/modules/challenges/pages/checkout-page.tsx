@@ -151,13 +151,13 @@ function PaymentFailurePanel({
 
         <div className="flex flex-wrap gap-2">
           <Button size="sm" onClick={onRetrySameMethod}>
-            <RotateCcw className="mr-1 h-4 w-4" /> Try again with {methodLabel}
+            <RotateCcw className="me-1 h-4 w-4" /> Try again with {methodLabel}
           </Button>
           <Button size="sm" variant="outline" onClick={onChangeMethod}>
-            <CreditCard className="mr-1 h-4 w-4" /> Change payment method
+            <CreditCard className="me-1 h-4 w-4" /> Change payment method
           </Button>
           <Button size="sm" variant="outline" onClick={onContactSupport}>
-            <LifeBuoy className="mr-1 h-4 w-4" /> Contact support
+            <LifeBuoy className="me-1 h-4 w-4" /> Contact support
           </Button>
         </div>
       </CardContent>
@@ -390,7 +390,7 @@ export function CheckoutPage() {
             variant="outline"
             onClick={() => navigate("checkout-providers")}
           >
-            <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+            <Settings2 className="me-1.5 h-3.5 w-3.5" />
             Manage Payment Methods
           </Button>
         }
@@ -522,7 +522,7 @@ export function CheckoutPage() {
                           variant="outline"
                           onClick={() => navigate("checkout-providers")}
                         >
-                          <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+                          <Settings2 className="me-1.5 h-3.5 w-3.5" />
                           Configure Payment Methods
                         </Button>
                         <Button
@@ -530,7 +530,7 @@ export function CheckoutPage() {
                           variant="ghost"
                           onClick={() => navigate("support-tickets")}
                         >
-                          <LifeBuoy className="mr-1.5 h-3.5 w-3.5" />
+                          <LifeBuoy className="me-1.5 h-3.5 w-3.5" />
                           Contact Support
                         </Button>
                       </div>
@@ -667,7 +667,7 @@ export function CheckoutPage() {
                     ? `Try again — ${amountLabel}`
                     : `Pay ${amountLabel} & Start Challenge`}
               {!processing && selectedMethod && (
-                <ArrowRight className="ml-1 h-4 w-4" />
+                <ArrowRight className="ms-1 h-4 w-4" />
               )}
             </Button>
             <p className="text-center text-[11px] text-muted-foreground">

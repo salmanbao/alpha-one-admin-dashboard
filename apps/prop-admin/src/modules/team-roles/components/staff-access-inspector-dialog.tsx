@@ -223,7 +223,7 @@ export function StaffAccessInspectorDialog({
                           <div className="min-w-0">
                             <span className="font-medium text-foreground">{mod.name}</span>
                             {hasGap ? (
-                              <span className="ml-2 text-[10px] text-amber-700 dark:text-amber-400">
+                              <span className="ms-2 text-[10px] text-amber-700 dark:text-amber-400">
                                 (disabled on tenant)
                               </span>
                             ) : null}
@@ -282,7 +282,7 @@ export function StaffAccessInspectorDialog({
             ) : null}
           </div>
           <Button type="button" size="sm" onClick={onClose}>
-            <Shield className="mr-1.5 h-3.5 w-3.5" />
+            <Shield className="me-1.5 h-3.5 w-3.5" />
             Done
           </Button>
         </DialogFooter>

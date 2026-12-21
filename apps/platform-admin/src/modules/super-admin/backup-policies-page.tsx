@@ -171,10 +171,10 @@ export function BackupPoliciesPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("backups-dr")}>
-              <Database className="mr-1 h-4 w-4" /> Backups & DR
+              <Database className="me-1 h-4 w-4" /> Backups & DR
             </Button>
             <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> New Policy
+              <Plus className="me-1 h-4 w-4" /> New Policy
             </Button>
           </>
         }
@@ -211,13 +211,13 @@ export function BackupPoliciesPage() {
                         <>
                           <Button size="sm" variant="ghost" onClick={() => { setEditingId(null); setEditValues({}); }}>Cancel</Button>
                           <Button size="sm" onClick={() => saveEdit(pol.id, pol.name)}>
-                            <Save className="mr-1 h-3 w-3" /> Save
+                            <Save className="me-1 h-3 w-3" /> Save
                           </Button>
                         </>
                       ) : (
                         <>
                           <Button size="sm" variant="outline" onClick={() => startEdit(pol)}>
-                            <Calendar className="mr-1 h-3 w-3" /> Edit Schedule
+                            <Calendar className="me-1 h-3 w-3" /> Edit Schedule
                           </Button>
                           <Button
                             size="sm"

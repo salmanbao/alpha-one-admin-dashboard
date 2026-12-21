@@ -341,7 +341,7 @@ export function PropFirmRoleEditorDialog({
                             key={mod.id}
                             className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
                           >
-                            <div className="min-w-0 flex-1 pr-3">
+                            <div className="min-w-0 flex-1 pe-3">
                               <div className="font-medium text-foreground">{mod.name}</div>
                               <div className="text-[11px] text-muted-foreground">
                                 {mod.description}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -33,9 +33,9 @@ const BASE_EVENTS: TimelineEvent[] = [
     title: "Approved Payout Request",
     badge: "Success · 2-Person Signed",
     badgeIcon: "verified",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     dotIcon: "payments",
-    dotClass: "bg-primary-container text-on-primary-container",
+    dotClass: "bg-primary-container text-primary-foreground-container",
     entityLabel: "#PO-94182",
     entityTargetView: "payouts-pending",
     detailText: "($24,500.00 USD to Elena Althaus)",
@@ -63,7 +63,7 @@ const BASE_EVENTS: TimelineEvent[] = [
     title: "Rebalanced Tenant Risk Margin Threshold",
     badge: "Success",
     badgeIcon: "check",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     dotIcon: "tune",
     dotClass: "bg-tertiary-fixed text-on-tertiary-fixed",
     entityLabel: "Alpha Capital Media",
@@ -78,7 +78,7 @@ const BASE_EVENTS: TimelineEvent[] = [
     title: "Dismissed False-Positive PEP Compliance Flag",
     badge: "Success · Cleared",
     badgeIcon: "done_all",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     dotIcon: "verified",
     dotClass: "bg-surface-container-high text-on-surface-variant",
     entityLabel: "#KYC-94182",
@@ -95,7 +95,7 @@ const BASE_EVENTS: TimelineEvent[] = [
     badgeIcon: "view_quilt",
     badgeClass: "bg-surface-container-high text-on-surface",
     dotIcon: "view_quilt",
-    dotClass: "bg-primary-container text-on-primary-container",
+    dotClass: "bg-primary-container text-primary-foreground-container",
     entityLabel: "Default Enterprise Sovereign",
     entityTargetView: "dashboard-template-library",
     detailText: "(8 Tenants)",
@@ -108,7 +108,7 @@ const BASE_EVENTS: TimelineEvent[] = [
     title: "Executed Simulated Disaster Recovery Failover",
     badge: "Success · 0.42ms Latency",
     badgeIcon: "speed",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     dotIcon: "alt_route",
     dotClass: "bg-secondary-container text-on-secondary-container",
     entityLabel: "Node LD4 → NY4 Bridge Mesh",
@@ -123,9 +123,9 @@ const BASE_EVENTS: TimelineEvent[] = [
     title: "Completed Morning Desk Sign-off",
     badge: "Success",
     badgeIcon: "check",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     dotIcon: "fact_check",
-    dotClass: "bg-primary-container text-on-primary-container",
+    dotClass: "bg-primary-container text-primary-foreground-container",
     entityLabel: "Checklist #CHK-2025-0518",
     entityTargetView: "compliance-workspace",
     detailText: "London Market Open Capital Reserve Verification",
@@ -138,9 +138,9 @@ const BASE_EVENTS: TimelineEvent[] = [
     title: "Hardware MFA Session Established",
     badge: "Verified",
     badgeIcon: "shield",
-    badgeClass: "bg-primary text-on-primary",
+    badgeClass: "bg-primary text-primary-foreground",
     dotIcon: "login",
-    dotClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    dotClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     entityLabel: "YubiKey 5C NFC (#9482104)",
     entityTargetView: "operator-security",
     detailText: "FIDO2 / WebAuthn Tier 3 Physical Presence Verified",
@@ -156,7 +156,7 @@ const OLDER_EVENTS: TimelineEvent[] = [
     title: "Audited MT5 Bridge Feed Latency Metrics",
     badge: "Success",
     badgeIcon: "check",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     dotIcon: "monitoring",
     dotClass: "bg-surface-container-high text-on-surface",
     entityLabel: "Bridge-LD4-Primary",
@@ -308,37 +308,37 @@ export function ConnectedSessionsDetailStitchPage() {
               onClick={() => navigate("operator-security")}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer"
             >
-              <MsIcon name="arrow_back" className="text-[15px]" />
+              <PortalIcon name="arrow_back" className="text-[15px]" />
               <span>Back to Active Sessions</span>
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <button type="button" onClick={() => navigate("settings")} className="hover:text-primary transition-colors cursor-pointer">
               Platform Governance
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <button type="button" onClick={() => navigate("team-members")} className="hover:text-primary transition-colors cursor-pointer">
               Platform Staff
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <button type="button" onClick={() => navigate("profile")} className="hover:text-primary transition-colors font-semibold text-on-surface cursor-pointer">
               Marcus Vance
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span>Active Sessions</span>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span className="text-on-surface font-semibold">Apple Mac Pro M3 Max</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-[11px] font-mono text-on-surface-variant">
-              <span className="text-tsc font-sans font-medium uppercase tracking-wider text-[10px]">Session ID:</span>
+              <span className="text-muted-foreground font-sans font-medium uppercase tracking-wider text-[10px]">Session ID:</span>
               <span className="text-on-surface font-semibold">sess_9418a02bc8912</span>
             </div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-[11px] text-on-surface-variant">
-              <MsIcon name="lan" className="text-[14px] text-primary" />
+              <PortalIcon name="lan" className="text-[14px] text-primary" />
               <span className="font-mono text-on-surface">LD4-EDGE-GATEWAY-01</span>
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-fixed text-[11px] text-on-primary-fixed-variant font-medium">
-              <MsIcon name="verified_user" className="text-[14px]" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-fixed text-[11px] text-primary-foreground-fixed-variant font-medium">
+              <PortalIcon name="verified_user" className="text-[14px]" />
               <span>Dual-Custody HSM (L5)</span>
             </div>
           </div>
@@ -348,7 +348,7 @@ export function ConnectedSessionsDetailStitchPage() {
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
             <div className="flex items-start sm:items-center gap-4">
               <div className="w-14 h-14 rounded-2xl bg-surface-container-low flex items-center justify-center shrink-0 shadow-inner">
-                <MsIcon name="desktop_mac" className="text-primary text-[32px]" />
+                <PortalIcon name="desktop_mac" className="text-primary text-[32px]" />
               </div>
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -356,30 +356,30 @@ export function ConnectedSessionsDetailStitchPage() {
                     Apple Mac Pro M3 Max
                   </h1>
                   {sessionStatus === "Active" ? (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-xs font-bold tracking-tight">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-xs font-bold tracking-tight">
                       <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
                       Current Active Session
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-on-error-container text-xs font-bold tracking-tight">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-destructive-foreground-container text-xs font-bold tracking-tight">
                       <span className="w-2 h-2 rounded-full bg-error"></span>
                       Revoked &amp; CRL Enforced
                     </span>
                   )}
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-xs font-semibold">
-                    <MsIcon name="shield" className="text-[14px]" />
+                    <PortalIcon name="shield" className="text-[14px]" />
                     Enterprise Sovereign Tier
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-on-surface-variant">
                   <span>macOS Sonoma 14.5 (23F79)</span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span>
                     Operator: <strong className="text-on-surface">Marcus Vance</strong> (Principal Platform Admin · L5)
                   </span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span className="inline-flex items-center gap-1 text-tertiary">
-                    <MsIcon name="key" className="text-[14px]" />
+                    <PortalIcon name="key" className="text-[14px]" />
                     Hardware Key Protected (YubiKey 5C NFC)
                   </span>
                 </div>
@@ -391,7 +391,7 @@ export function ConnectedSessionsDetailStitchPage() {
                 type="button"
                 onClick={handleExportAuditCsv}
               >
-                <MsIcon name="download" className="text-[16px] text-on-surface-variant" />
+                <PortalIcon name="download" className="text-[16px] text-on-surface-variant" />
                 <span>Export Audit (.csv)</span>
               </button>
               <button
@@ -399,17 +399,17 @@ export function ConnectedSessionsDetailStitchPage() {
                 type="button"
                 onClick={() => setWormModalOpen(true)}
               >
-                <MsIcon name="fingerprint" className="text-[16px] text-tertiary" />
+                <PortalIcon name="fingerprint" className="text-[16px] text-tertiary" />
                 <span>WORM Proof (.sig)</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-error-container hover:bg-error hover:text-on-error text-on-error-container text-xs font-semibold shadow-sm transition-all disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-error-container hover:bg-error hover:text-destructive-foreground text-destructive-foreground-container text-xs font-semibold shadow-sm transition-all disabled:opacity-50 cursor-pointer"
                 id="open-revoke-dialog"
                 type="button"
                 disabled={sessionStatus === "Revoked"}
                 onClick={() => setRevokeModalOpen(true)}
               >
-                <MsIcon name="no_accounts" className="text-[17px]" />
+                <PortalIcon name="no_accounts" className="text-[17px]" />
                 <span>{sessionStatus === "Revoked" ? "Session Revoked" : "Revoke Session Immediately"}</span>
               </button>
             </div>
@@ -419,9 +419,9 @@ export function ConnectedSessionsDetailStitchPage() {
         <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Session Started</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Session Started</span>
               <div className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="schedule" className="text-[16px]" />
+                <PortalIcon name="schedule" className="text-[16px]" />
               </div>
             </div>
             <div>
@@ -434,9 +434,9 @@ export function ConnectedSessionsDetailStitchPage() {
           </div>
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Last Recorded Activity</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Recorded Activity</span>
               <div className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="update" className="text-[16px]" />
+                <PortalIcon name="update" className="text-[16px]" />
               </div>
             </div>
             <div>
@@ -448,30 +448,30 @@ export function ConnectedSessionsDetailStitchPage() {
           </div>
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Ingress IP Address</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ingress IP Address</span>
               <div className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
-                <MsIcon name="dns" className="text-[16px]" />
+                <PortalIcon name="dns" className="text-[16px]" />
               </div>
             </div>
             <div>
               <div className="font-headline font-semibold text-lg text-on-surface font-mono">84.115.19.42</div>
               <div className="flex items-center gap-1.5 mt-1 text-xs text-on-surface-variant">
-                <MsIcon name="verified" className="text-[13px] text-primary" />
+                <PortalIcon name="verified" className="text-[13px] text-primary" />
                 <span>Equinix LD4 Dedicated Cross-Connect</span>
               </div>
             </div>
           </div>
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Session Mutations</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Session Mutations</span>
               <div className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="swap_horiz" className="text-[16px]" />
+                <PortalIcon name="swap_horiz" className="text-[16px]" />
               </div>
             </div>
             <div>
               <div className="font-headline font-semibold text-lg text-on-surface">142 Actions Executed</div>
               <div className="flex items-center gap-1.5 mt-1 text-xs text-primary font-medium">
-                <MsIcon name="check_circle" className="text-[14px]" />
+                <PortalIcon name="check_circle" className="text-[14px]" />
                 <span>100% Success Rate · 0 Policy Breaches</span>
               </div>
             </div>
@@ -494,9 +494,9 @@ export function ConnectedSessionsDetailStitchPage() {
               </div>
               <div className="flex flex-col sm:flex-row items-center gap-3">
                 <div className="relative w-full sm:flex-1">
-                  <MsIcon name="search" className="absolute left-3 top-2.5 text-[17px] text-on-surface-variant" />
+                  <PortalIcon name="search" className="absolute start-3 top-2.5 text-[17px] text-on-surface-variant" />
                   <input
-                    className="w-full bg-surface-container-low pl-9 pr-3 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container transition-all"
+                    className="w-full bg-surface-container-low ps-9 pe-3 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container transition-all"
                     id="action-filter-input"
                     placeholder="Search entity ID, mutation type, or record..."
                     type="text"
@@ -523,13 +523,13 @@ export function ConnectedSessionsDetailStitchPage() {
                     type="button"
                     onClick={() => toast({ title: "Telemetry synced", description: "Session timeline synchronized with LD4 WORM cluster." })}
                   >
-                    <MsIcon name="refresh" className="text-[17px]" />
+                    <PortalIcon name="refresh" className="text-[17px]" />
                   </button>
                 </div>
               </div>
             </div>
 
-            <div className="relative pl-6 space-y-6 before:content-[''] before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container-high">
+            <div className="relative ps-6 space-y-6 before:content-[''] before:absolute before:start-[11px] before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container-high">
               {filteredEvents.length === 0 ? (
                 <div className="p-6 text-center text-xs text-on-surface-variant bg-surface-container-low rounded-xl">
                   No timeline actions match the current search or category filter.
@@ -537,18 +537,18 @@ export function ConnectedSessionsDetailStitchPage() {
               ) : (
                 filteredEvents.map((ev) => (
                   <div key={ev.id} className="relative flex items-start gap-4">
-                    <div className={`absolute -left-[30px] top-1 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-surface-container-lowest ${ev.dotClass}`}>
-                      <MsIcon name={ev.dotIcon} className="text-[13px]" />
+                    <div className={`absolute -start-[30px] top-1 w-6 h-6 rounded-full flex items-center justify-center ring-4 ring-surface-container-lowest ${ev.dotClass}`}>
+                      <PortalIcon name={ev.dotIcon} className="text-[13px]" />
                     </div>
                     <div className="w-full bg-surface-container-low/70 hover:bg-surface-container-low rounded-xl p-4 transition-colors space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="font-mono text-xs font-semibold text-on-surface">{ev.time}</span>
-                          <span className="text-outline-variant">•</span>
+                          <span className="text-muted-foreground/60">•</span>
                           <span className="text-xs font-bold text-on-surface">{ev.title}</span>
                         </div>
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${ev.badgeClass}`}>
-                          <MsIcon name={ev.badgeIcon} className="text-[12px]" />
+                          <PortalIcon name={ev.badgeIcon} className="text-[12px]" />
                           {ev.badge}
                         </span>
                       </div>
@@ -564,14 +564,14 @@ export function ConnectedSessionsDetailStitchPage() {
                         <span className="text-on-surface">{ev.detailText}</span>
                       </div>
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-[11px] text-tsc font-mono">{ev.sigText}</span>
+                        <span className="text-[11px] text-muted-foreground font-mono">{ev.sigText}</span>
                         <button
                           type="button"
                           onClick={() => navigate(ev.entityTargetView)}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-on-primary-fixed-variant cursor-pointer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-foreground-fixed-variant cursor-pointer"
                         >
                           <span>View Record</span>
-                          <MsIcon name="north_east" className="text-[13px]" />
+                          <PortalIcon name="north_east" className="text-[13px]" />
                         </button>
                       </div>
                     </div>
@@ -582,7 +582,7 @@ export function ConnectedSessionsDetailStitchPage() {
 
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 bg-surface-container-low/40 rounded-xl p-4">
               <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-                <MsIcon name="history" className="text-[16px] text-primary" />
+                <PortalIcon name="history" className="text-[16px] text-primary" />
                 <span>Showing {filteredEvents.length} timeline events</span>
               </div>
               <button
@@ -594,7 +594,7 @@ export function ConnectedSessionsDetailStitchPage() {
                 }}
               >
                 <span>{showOlder ? "Show fewer events" : "Load older session events (134 remaining)"}</span>
-                <MsIcon name={showOlder ? "expand_less" : "expand_more"} className="text-[14px]" />
+                <PortalIcon name={showOlder ? "expand_less" : "expand_more"} className="text-[14px]" />
               </button>
             </div>
           </section>
@@ -604,33 +604,33 @@ export function ConnectedSessionsDetailStitchPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
-                    <MsIcon name="location_on" className="text-[18px]" />
+                    <PortalIcon name="location_on" className="text-[18px]" />
                   </div>
                   <div>
                     <h3 className="font-headline font-semibold text-base text-on-surface">Geographic &amp; Network Ingress</h3>
                     <p className="text-[11px] text-on-surface-variant">Real-time low-level routing telemetry</p>
                   </div>
                 </div>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-semibold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-semibold">
                   Direct Fiber
                 </span>
               </div>
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-start justify-between py-1.5 bg-surface-container-low/50 px-3 rounded-lg">
                   <span className="text-on-surface-variant">Data Centre</span>
-                  <span className="font-semibold text-on-surface text-right">Equinix LD4 · Slough, UK</span>
+                  <span className="font-semibold text-on-surface text-end">Equinix LD4 · Slough, UK</span>
                 </div>
                 <div className="flex items-start justify-between py-1.5 bg-surface-container-low/50 px-3 rounded-lg">
                   <span className="text-on-surface-variant">ISP / Transit</span>
-                  <span className="font-semibold text-on-surface text-right">AS1299 Telia / Arelion Direct</span>
+                  <span className="font-semibold text-on-surface text-end">AS1299 Telia / Arelion Direct</span>
                 </div>
                 <div className="flex items-start justify-between py-1.5 bg-surface-container-low/50 px-3 rounded-lg">
                   <span className="text-on-surface-variant">Ingress Port &amp; VLAN</span>
-                  <span className="font-mono text-primary font-semibold text-right">eth0.4092 (VLAN 409)</span>
+                  <span className="font-mono text-primary font-semibold text-end">eth0.4092 (VLAN 409)</span>
                 </div>
                 <div className="flex items-start justify-between py-1.5 bg-surface-container-low/50 px-3 rounded-lg">
                   <span className="text-on-surface-variant">VPN / Proxy Score</span>
-                  <span className="font-semibold text-primary text-right">0.00 Risk · Clean Datacenter</span>
+                  <span className="font-semibold text-primary text-end">0.00 Risk · Clean Datacenter</span>
                 </div>
               </div>
             </section>
@@ -639,7 +639,7 @@ export function ConnectedSessionsDetailStitchPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
-                    <MsIcon name="memory" className="text-[18px]" />
+                    <PortalIcon name="memory" className="text-[18px]" />
                   </div>
                   <div>
                     <h3 className="font-headline font-semibold text-base text-on-surface">Hardware &amp; Fingerprint</h3>
@@ -653,27 +653,27 @@ export function ConnectedSessionsDetailStitchPage() {
               <div className="space-y-2.5 text-xs">
                 <div className="flex items-start justify-between py-1.5 bg-surface-container-low/50 px-3 rounded-lg">
                   <span className="text-on-surface-variant">Device Model</span>
-                  <span className="font-semibold text-on-surface text-right">Mac14,8 (16c CPU / 40c GPU)</span>
+                  <span className="font-semibold text-on-surface text-end">Mac14,8 (16c CPU / 40c GPU)</span>
                 </div>
                 <div className="flex items-start justify-between py-1.5 bg-surface-container-low/50 px-3 rounded-lg">
                   <span className="text-on-surface-variant">Timezone &amp; Locale</span>
-                  <span className="font-semibold text-on-surface text-right">Europe/London (BST) · en-GB</span>
+                  <span className="font-semibold text-on-surface text-end">Europe/London (BST) · en-GB</span>
                 </div>
                 <div className="flex items-start justify-between py-1.5 bg-surface-container-low/50 px-3 rounded-lg">
                   <span className="text-on-surface-variant">Enclave Attestation</span>
-                  <span className="font-semibold text-primary text-right">Touch ID / Secure Enclave</span>
+                  <span className="font-semibold text-primary text-end">Touch ID / Secure Enclave</span>
                 </div>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-on-surface-variant font-medium">User Agent String:</span>
                   <button
-                    className="inline-flex items-center gap-1 text-primary hover:text-on-primary-fixed-variant font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 text-primary hover:text-primary-foreground-fixed-variant font-semibold cursor-pointer"
                     id="copy-ua-btn"
                     type="button"
                     onClick={() => handleCopy("User Agent", uaString)}
                   >
-                    <MsIcon name="content_copy" className="text-[13px]" />
+                    <PortalIcon name="content_copy" className="text-[13px]" />
                     <span>Copy</span>
                   </button>
                 </div>
@@ -687,7 +687,7 @@ export function ConnectedSessionsDetailStitchPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-tertiary">
-                    <MsIcon name="lock_reset" className="text-[18px]" />
+                    <PortalIcon name="lock_reset" className="text-[18px]" />
                   </div>
                   <div>
                     <h3 className="font-headline font-semibold text-base text-on-surface">Cryptographic Provenance</h3>
@@ -702,18 +702,18 @@ export function ConnectedSessionsDetailStitchPage() {
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="text-on-surface-variant font-medium">Session Merkle Leaf Hash:</span>
                   <button
-                    className="inline-flex items-center gap-1 text-primary hover:text-on-primary-fixed-variant font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 text-primary hover:text-primary-foreground-fixed-variant font-semibold cursor-pointer"
                     id="copy-hash-btn"
                     type="button"
                     onClick={() => handleCopy("Merkle Root Hash", "0x8e2b419a7c02b94182f094182f")}
                   >
-                    <MsIcon name="content_copy" className="text-[13px]" />
+                    <PortalIcon name="content_copy" className="text-[13px]" />
                     <span>Copy Hash</span>
                   </button>
                 </div>
                 <div className="bg-surface-container-low p-2.5 rounded-lg flex items-center justify-between font-mono text-[11px] text-on-surface">
                   <span>0x8e2b419a7c02...94182f</span>
-                  <MsIcon name="verified" className="text-[15px] text-primary" />
+                  <PortalIcon name="verified" className="text-[15px] text-primary" />
                 </div>
               </div>
             </section>
@@ -733,12 +733,12 @@ export function ConnectedSessionsDetailStitchPage() {
           >
             <div className="p-6 sm:p-7 border-b border-surface-container-high bg-surface-container-low/40 flex items-start justify-between gap-4">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary-fixed text-on-primary-fixed-variant flex items-center justify-center shrink-0 shadow-sm">
-                  <MsIcon name="fingerprint" className="text-[26px]" />
+                <div className="w-12 h-12 rounded-xl bg-primary-fixed text-primary-foreground-fixed-variant flex items-center justify-center shrink-0 shadow-sm">
+                  <PortalIcon name="fingerprint" className="text-[26px]" />
                 </div>
                 <div className="space-y-1">
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-bold">
-                    <MsIcon name="verified" className="text-[12px]" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-bold">
+                    <PortalIcon name="verified" className="text-[12px]" />
                     SEC 17a-4 / FINRA 4511 VERIFIED
                   </span>
                   <h2 className="font-headline font-semibold text-xl sm:text-2xl text-on-surface tracking-tight">
@@ -755,33 +755,33 @@ export function ConnectedSessionsDetailStitchPage() {
                 type="button"
                 onClick={() => setWormModalOpen(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="p-6 sm:p-7 space-y-5 max-h-[calc(85vh-160px)] overflow-y-auto">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div className="p-3.5 rounded-xl bg-surface-container-low space-y-1">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-tsc block">Merkle Leaf Root</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">Merkle Leaf Root</span>
                   <div className="font-mono font-bold text-on-surface truncate">0x8e2b419a7c...94182f</div>
                   <button
                     type="button"
                     onClick={() => handleCopy("Merkle Root", "0x8e2b419a7c02b94182f094182f")}
                     className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary cursor-pointer"
                   >
-                    <MsIcon name="content_copy" className="text-[12px]" />
+                    <PortalIcon name="content_copy" className="text-[12px]" />
                     <span>Copy Hash</span>
                   </button>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low space-y-1">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-tsc block">Signature Algorithm</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">Signature Algorithm</span>
                   <div className="font-semibold text-on-surface">ECDSA P-384 / SHA-384</div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low space-y-1">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-tsc block">Key Management Node</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">Key Management Node</span>
                   <div className="font-semibold text-on-surface">LD4-CloudHSM-01</div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low space-y-1">
-                  <span className="text-[10px] uppercase font-bold tracking-wider text-tsc block">Timestamp Authority</span>
+                  <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">Timestamp Authority</span>
                   <div className="font-semibold text-on-surface">PTP IEEE 1588v2</div>
                 </div>
               </div>
@@ -801,7 +801,7 @@ export function ConnectedSessionsDetailStitchPage() {
                   type="button"
                   onClick={handleDownloadWormProof}
                 >
-                  <MsIcon name="fingerprint" className="text-[16px] text-tertiary" />
+                  <PortalIcon name="fingerprint" className="text-[16px] text-tertiary" />
                   <span>Download WORM Proof (.sig)</span>
                 </button>
                 <button
@@ -814,12 +814,12 @@ export function ConnectedSessionsDetailStitchPage() {
                   }
                   className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-on-surface-variant hover:text-primary transition-colors cursor-pointer"
                 >
-                  <MsIcon name="terminal" className="text-[15px]" />
+                  <PortalIcon name="terminal" className="text-[15px]" />
                   <span>Copy OpenSSL Verify CLI</span>
                 </button>
               </div>
               <button
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                 type="button"
                 onClick={() => setWormModalOpen(false)}
               >
@@ -839,12 +839,12 @@ export function ConnectedSessionsDetailStitchPage() {
           onClick={() => setRevokeModalOpen(false)}
         >
           <div
-            className="bg-surface-container-lowest max-w-xl w-full rounded-2xl p-6 sm:p-7 shadow-xl space-y-5 border border-outline-variant/30 my-8"
+            className="bg-surface-container-lowest max-w-xl w-full rounded-2xl p-6 sm:p-7 shadow-xl space-y-5 border border-border/30 my-8"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-on-error-container text-[11px] font-bold tracking-wide uppercase">
-                <MsIcon name="warning" className="text-[15px] text-error" />
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold tracking-wide uppercase">
+                <PortalIcon name="warning" className="text-[15px] text-error" />
                 <span>SECURITY INTERVENTION · ACTIVE SESSION TERMINATION</span>
               </div>
               <h3 className="font-headline font-semibold text-2xl text-on-surface">Revoke Connected Session?</h3>
@@ -858,7 +858,7 @@ export function ConnectedSessionsDetailStitchPage() {
                   Reason for Revocation <span className="text-error">*</span>
                 </label>
                 <select
-                  className="w-full bg-surface-container-low px-3 py-2 rounded-xl text-xs text-on-surface border border-outline-variant/40 focus:outline-none cursor-pointer"
+                  className="w-full bg-surface-container-low px-3 py-2 rounded-xl text-xs text-on-surface border border-border/40 focus:outline-none cursor-pointer"
                   id="revocation-reason"
                   value={revokeReason}
                   onChange={(e) => setRevokeReason(e.target.value)}
@@ -874,7 +874,7 @@ export function ConnectedSessionsDetailStitchPage() {
                   Operator Audit Note <span className="text-error">*</span>
                 </label>
                 <textarea
-                  className="w-full bg-surface-container-low p-3 rounded-xl text-xs text-on-surface border border-outline-variant/40 focus:outline-none resize-none"
+                  className="w-full bg-surface-container-low p-3 rounded-xl text-xs text-on-surface border border-border/40 focus:outline-none resize-none"
                   id="audit-note"
                   rows={2}
                   value={auditNote}
@@ -891,7 +891,7 @@ export function ConnectedSessionsDetailStitchPage() {
                 />
                 <span>I confirm this termination action and understand all active telemetry pipelines on this workstation will be halted immediately.</span>
               </label>
-              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-3 border-t border-outline-variant/20">
+              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-3 pt-3 border-t border-border/20">
                 <button
                   className="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-colors cursor-pointer"
                   type="button"
@@ -900,11 +900,11 @@ export function ConnectedSessionsDetailStitchPage() {
                   Cancel &amp; Keep Session Active
                 </button>
                 <button
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-lg bg-error hover:bg-on-error-container text-on-error text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-lg bg-error hover:bg-on-error-container text-destructive-foreground text-xs font-semibold shadow-sm transition-all cursor-pointer"
                   type="button"
                   onClick={handleConfirmRevoke}
                 >
-                  <MsIcon name="power_settings_new" className="text-[16px]" />
+                  <PortalIcon name="power_settings_new" className="text-[16px]" />
                   <span>Terminate &amp; Revoke Session</span>
                 </button>
               </div>

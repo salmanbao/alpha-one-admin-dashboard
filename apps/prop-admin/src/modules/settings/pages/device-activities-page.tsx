@@ -493,7 +493,7 @@ export function DeviceActivitiesPage() {
         className="rounded-lg border bg-muted/20"
       >
         <CollapsibleTrigger
-          className="flex w-full items-center justify-between gap-2 p-3 text-left"
+          className="flex w-full items-center justify-between gap-2 p-3 text-start"
           aria-expanded={guideOpen}
         >
           <span className="inline-flex items-center gap-2 text-sm font-medium">
@@ -558,7 +558,7 @@ export function DeviceActivitiesPage() {
           <Filter className="h-3.5 w-3.5" />
           <span>Filters</span>
           {activeFilters > 0 ? (
-            <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+            <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
               {activeFilters}
             </Badge>
           ) : null}
@@ -630,7 +630,7 @@ export function DeviceActivitiesPage() {
             <X className="h-3 w-3" /> Clear
           </Button>
         ) : null}
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ms-auto text-xs text-muted-foreground">
           {filtered.length} of {activities.length} devices
         </span>
       </div>

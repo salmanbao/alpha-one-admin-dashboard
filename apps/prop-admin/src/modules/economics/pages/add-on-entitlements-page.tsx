@@ -201,17 +201,17 @@ export function AddOnEntitlementsPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("economics-cockpit")}>
-              <Calculator className="mr-1.5 h-3.5 w-3.5" /> Economics Cockpit
+              <Calculator className="me-1.5 h-3.5 w-3.5" /> Economics Cockpit
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("firm-exposure")}>
-              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Firm Exposure
-              <ArrowUpRight className="ml-1 h-3 w-3" />
+              <ShieldAlert className="me-1.5 h-3.5 w-3.5" /> Firm Exposure
+              <ArrowUpRight className="ms-1 h-3 w-3" />
             </Button>
             <Button size="sm" variant="outline" onClick={() => setGrantOpen(true)}>
-              <Gift className="mr-1.5 h-3.5 w-3.5" /> Grant Add-On
+              <Gift className="me-1.5 h-3.5 w-3.5" /> Grant Add-On
             </Button>
             <Button size="sm" onClick={() => setAddOpen(true)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> New Add-On Product
+              <Plus className="me-1.5 h-3.5 w-3.5" /> New Add-On Product
             </Button>
           </div>
         }
@@ -357,7 +357,7 @@ export function AddOnEntitlementsPage() {
                       setRefundTarget(p);
                     }}
                   >
-                    <RotateCcw className="mr-1 h-3 w-3" /> Refund
+                    <RotateCcw className="me-1 h-3 w-3" /> Refund
                   </Button>
                 ),
               },

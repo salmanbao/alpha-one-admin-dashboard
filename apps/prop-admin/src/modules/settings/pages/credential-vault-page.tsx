@@ -82,7 +82,7 @@ export function CredentialVaultPage() {
       cell: (r) => (
         <button
           type="button"
-          className="text-left font-medium text-primary hover:underline"
+          className="text-start font-medium text-primary hover:underline"
           onClick={() => setDetail(r)}
         >
           {r.name}
@@ -153,7 +153,7 @@ export function CredentialVaultPage() {
             className="h-6 text-[10px]"
             onClick={() => setReveal({ id: r.id, name: r.name })}
           >
-            <Eye className="mr-1 h-3 w-3" />
+            <Eye className="me-1 h-3 w-3" />
             Reveal
           </Button>
           <Button
@@ -174,7 +174,7 @@ export function CredentialVaultPage() {
               tick((n) => n + 1);
             }}
           >
-            <RotateCcw className="mr-1 h-3 w-3" />
+            <RotateCcw className="me-1 h-3 w-3" />
             Rotate
           </Button>
         </div>
@@ -219,7 +219,7 @@ export function CredentialVaultPage() {
         icon={Vault}
         actions={
           <Button size="sm" onClick={() => setCreate(true)}>
-            <Plus className="mr-1 h-4 w-4" />
+            <Plus className="me-1 h-4 w-4" />
             Add credential
           </Button>
         }
@@ -571,11 +571,11 @@ export function CredentialVaultPage() {
                       tick((n) => n + 1);
                     }}
                   >
-                    <RotateCcw className="mr-1 h-4 w-4" />
+                    <RotateCcw className="me-1 h-4 w-4" />
                     Rotate now
                   </Button>
                   <Button variant="destructive" onClick={() => setDel(detail)}>
-                    <Trash2 className="mr-1 h-4 w-4" />
+                    <Trash2 className="me-1 h-4 w-4" />
                     Delete
                   </Button>
                 </div>

@@ -369,14 +369,14 @@ export function UserManagementPage() {
               variant="outline"
               onClick={() => navigate("team-roles", { tab: "roles" })}
             >
-              <ShieldCheck className="mr-1 h-4 w-4" /> Team &amp; Sub-Admin Roles
+              <ShieldCheck className="me-1 h-4 w-4" /> Team &amp; Sub-Admin Roles
             </Button>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setImportOpen(true)}
             >
-              <Upload className="mr-1 h-4 w-4" /> Import
+              <Upload className="me-1 h-4 w-4" /> Import
             </Button>
             <Button
               size="sm"
@@ -396,7 +396,7 @@ export function UserManagementPage() {
                 });
               }}
             >
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
             <Button
               size="sm"
@@ -407,7 +407,7 @@ export function UserManagementPage() {
                 setInviteOpen(true);
               }}
             >
-              <Plus className="mr-1 h-4 w-4" /> Add User
+              <Plus className="me-1 h-4 w-4" /> Add User
             </Button>
           </div>
         }
@@ -427,18 +427,18 @@ export function UserManagementPage() {
             <Filter className="h-3.5 w-3.5" />
             <span>Filters</span>
             {activeFilters > 0 ? (
-              <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+              <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
                 {activeFilters}
               </Badge>
             ) : null}
           </div>
           <div className="relative w-full md:w-64">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by name or email…"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
               aria-label="Search users"
             />
           </div>
@@ -478,7 +478,7 @@ export function UserManagementPage() {
               <X className="h-3 w-3" /> Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ms-auto text-xs text-muted-foreground">
             {filtered.length} of {allRows.length} users
           </span>
         </div>

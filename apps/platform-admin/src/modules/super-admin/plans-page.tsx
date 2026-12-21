@@ -311,7 +311,7 @@ export function PlansPage() {
                           </div>
                           <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
                             <span
-                              className={`absolute inset-y-0 left-0 rounded-full ${usageTone(p)}`}
+                              className={`absolute inset-y-0 start-0 rounded-full ${usageTone(p)}`}
                               style={{ width: `${p}%` }}
                               role="progressbar"
                               aria-valuenow={p}
@@ -340,22 +340,22 @@ export function PlansPage() {
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
-                    <th className="py-2 pr-4 font-medium">Plan</th>
+                    <th className="py-2 pe-4 font-medium">Plan</th>
                     <th className="py-2 px-4 font-medium">Price /mo</th>
                     <th className="py-2 px-4 font-medium">Trial</th>
                     <th className="py-2 px-4 font-medium">Traders</th>
                     <th className="py-2 px-4 font-medium">API calls/day</th>
                     <th className="py-2 px-4 font-medium">Storage</th>
-                    <th className="py-2 pl-4 font-medium">Events/day</th>
+                    <th className="py-2 ps-4 font-medium">Events/day</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {plans.map((p) => (
                     <tr key={p.id} className="hover:bg-muted/40">
-                      <td className="py-2 pr-4">
+                      <td className="py-2 pe-4">
                         <span className="font-medium" style={{ color: PLAN_TONE[p.id] }}>
                           {p.name}
                         </span>
@@ -365,7 +365,7 @@ export function PlansPage() {
                       <td className="py-2 px-4 tabular-nums">{compact(p.limits.traders)}</td>
                       <td className="py-2 px-4 tabular-nums">{compact(p.limits.apiCallsPerDay)}</td>
                       <td className="py-2 px-4 tabular-nums">{compact(p.limits.storageGb)} GB</td>
-                      <td className="py-2 pl-4 tabular-nums">{compact(p.limits.eventsPerDay)}</td>
+                      <td className="py-2 ps-4 tabular-nums">{compact(p.limits.eventsPerDay)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -1242,7 +1242,7 @@ function OverageMonitoringPanel({
                   </div>
                   <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
                     <span
-                      className={`absolute inset-y-0 left-0 rounded-full ${usageTone(b.pctUsed)}`}
+                      className={`absolute inset-y-0 start-0 rounded-full ${usageTone(b.pctUsed)}`}
                       style={{ width: `${barPct}%` }}
                       role="progressbar"
                       aria-valuenow={b.pctUsed}

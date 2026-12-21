@@ -282,7 +282,7 @@ export function PortfolioScreeningPage() {
         icon={ShieldCheck}
         actions={
           <Button size="sm" onClick={handleRunRescreen}>
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Run Portfolio Rescreen Now
+            <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Run Portfolio Rescreen Now
           </Button>
         }
       />
@@ -441,7 +441,7 @@ export function PortfolioScreeningPage() {
                       className="h-7 px-2 text-[11px]"
                       onClick={() => setEvidenceTarget(t)}
                     >
-                      <Eye className="mr-1 h-3 w-3" /> Evidence
+                      <Eye className="me-1 h-3 w-3" /> Evidence
                     </Button>
                     <Button
                       size="sm"
@@ -451,7 +451,7 @@ export function PortfolioScreeningPage() {
                       title={decideTitle}
                       onClick={() => openDisposition(t, "clear")}
                     >
-                      <CheckCircle2 className="mr-1 h-3 w-3 text-emerald-600" /> Clear
+                      <CheckCircle2 className="me-1 h-3 w-3 text-emerald-600" /> Clear
                     </Button>
                     <Button
                       size="sm"
@@ -461,7 +461,7 @@ export function PortfolioScreeningPage() {
                       title={decideTitle}
                       onClick={() => openDisposition(t, "flag")}
                     >
-                      <AlertTriangle className="mr-1 h-3 w-3" /> Flag
+                      <AlertTriangle className="me-1 h-3 w-3" /> Flag
                     </Button>
                     <Button
                       size="sm"
@@ -471,7 +471,7 @@ export function PortfolioScreeningPage() {
                       title={decideTitle}
                       onClick={() => openDisposition(t, "confirm-hit")}
                     >
-                      <ShieldAlert className="mr-1 h-3 w-3" /> Confirm Hit
+                      <ShieldAlert className="me-1 h-3 w-3" /> Confirm Hit
                     </Button>
                   </div>
                 ),
@@ -528,7 +528,7 @@ export function PortfolioScreeningPage() {
                         toast({ title: "Re-KYC Requested", description: `Sent fresh document upload prompt to ${a.traderName}.` });
                       }}
                     >
-                      <Send className="mr-1 h-3 w-3" /> Request Re-KYC
+                      <Send className="me-1 h-3 w-3" /> Request Re-KYC
                     </Button>
                   </div>
                 ),
@@ -675,7 +675,7 @@ export function PortfolioScreeningPage() {
                       openDisposition(target, "clear");
                     }}
                   >
-                    <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-emerald-600" /> Clear
+                    <CheckCircle2 className="me-1 h-3.5 w-3.5 text-emerald-600" /> Clear
                   </Button>
                   <Button
                     size="sm"
@@ -688,7 +688,7 @@ export function PortfolioScreeningPage() {
                       openDisposition(target, "flag");
                     }}
                   >
-                    <AlertTriangle className="mr-1 h-3.5 w-3.5 text-amber-600" /> Flag
+                    <AlertTriangle className="me-1 h-3.5 w-3.5 text-amber-600" /> Flag
                   </Button>
                   <Button
                     size="sm"
@@ -701,7 +701,7 @@ export function PortfolioScreeningPage() {
                       openDisposition(target, "confirm-hit");
                     }}
                   >
-                    <ShieldAlert className="mr-1 h-3.5 w-3.5" /> Confirm Hit
+                    <ShieldAlert className="me-1 h-3.5 w-3.5" /> Confirm Hit
                   </Button>
                 </div>
               </div>

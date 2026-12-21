@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -338,23 +338,23 @@ export function NotificationPreferencesMatrixStitchPage() {
               <button type="button" onClick={() => navigate("profile")} className="hover:text-primary cursor-pointer transition-colors">
                 Profile
               </button>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <button type="button" onClick={() => navigate("settings")} className="hover:text-primary cursor-pointer transition-colors">
                 Settings
               </button>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <span className="text-on-surface font-semibold">Notification Preferences Matrix</span>
             </div>
-            <span className="text-[11px] font-mono tracking-wider uppercase text-tsc font-semibold">
+            <span className="text-[11px] font-mono tracking-wider uppercase text-muted-foreground font-semibold">
               SCOPE: Operator Settings · Principal Platform Admin (L5)
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-xs text-on-surface-variant font-medium shadow-sm">
-              <MsIcon name="enhanced_encryption" className="text-[15px] text-primary" fill />
+              <PortalIcon name="enhanced_encryption" className="text-[15px] text-primary" fill />
               <span className="font-mono text-[11px]">ED25519 Encrypted Preferences</span>
             </div>
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-xs font-semibold shadow-sm">
+            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-xs font-semibold shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
               <span>Auto-Synced to Notification Gateway</span>
             </div>
@@ -364,7 +364,7 @@ export function NotificationPreferencesMatrixStitchPage() {
         <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 pb-2">
           <div className="max-w-3xl space-y-2">
             <h1 className="font-headline text-3xl md:text-4xl text-on-surface font-bold tracking-tight">Notification Preferences Matrix</h1>
-            <p className="text-tsc text-base leading-relaxed">
+            <p className="text-muted-foreground text-base leading-relaxed">
               Manage granular multi-channel notification dispatch rules across trading, risk breaches, KYC/AML, billing, and platform security. Enforce
               quiet hour blackout windows and statutory compliance guarantees.
             </p>
@@ -375,7 +375,7 @@ export function NotificationPreferencesMatrixStitchPage() {
               type="button"
               onClick={() => setSo0(true)}
             >
-              <MsIcon name="restart_alt" className="text-[18px] text-tsc" />
+              <PortalIcon name="restart_alt" className="text-[18px] text-muted-foreground" />
               <span>Reset to Defaults</span>
             </button>
             <button
@@ -383,15 +383,15 @@ export function NotificationPreferencesMatrixStitchPage() {
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-sm font-semibold transition-all shadow-sm cursor-pointer"
               type="button"
             >
-              <MsIcon name="data_object" className="text-[18px] text-tsc" />
+              <PortalIcon name="data_object" className="text-[18px] text-muted-foreground" />
               <span>Export Preferences (.json)</span>
             </button>
             <button
               onClick={handleSaveChanges}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-sm font-semibold transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground text-sm font-semibold transition-all shadow-sm cursor-pointer"
               type="button"
             >
-              <MsIcon name="save" className="text-[18px]" />
+              <PortalIcon name="save" className="text-[18px]" />
               <span>Save Changes</span>
             </button>
           </div>
@@ -440,9 +440,9 @@ export function NotificationPreferencesMatrixStitchPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
-                    <MsIcon name={card.icon} className="text-[22px]" />
+                    <PortalIcon name={card.icon} className="text-[22px]" />
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed-variant">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-primary-foreground-fixed-variant">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                     {card.badge}
                   </span>
@@ -451,7 +451,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                   <h2 className="text-sm font-bold text-on-surface font-headline">{card.title}</h2>
                   <p className="text-xs font-mono text-on-surface-variant mt-0.5 truncate">{card.target}</p>
                 </div>
-                <p className="text-xs text-tsc leading-relaxed">{card.meta}</p>
+                <p className="text-xs text-muted-foreground leading-relaxed">{card.meta}</p>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -462,7 +462,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                   }}
                   className="flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <MsIcon name="send" className="text-[16px] text-tsc" />
+                  <PortalIcon name="send" className="text-[16px] text-muted-foreground" />
                   <span>Test Channel</span>
                 </button>
                 {card.hasSmtpProbe && (
@@ -470,9 +470,9 @@ export function NotificationPreferencesMatrixStitchPage() {
                     type="button"
                     onClick={() => setSo2(true)}
                     title="Detailed SMTP Relay Probe"
-                    className="py-2 px-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-tsc hover:text-primary text-xs font-semibold transition-colors cursor-pointer"
+                    className="py-2 px-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-muted-foreground hover:text-primary text-xs font-semibold transition-colors cursor-pointer"
                   >
-                    <MsIcon name="network_check" className="text-[16px]" />
+                    <PortalIcon name="network_check" className="text-[16px]" />
                   </button>
                 )}
               </div>
@@ -484,10 +484,10 @@ export function NotificationPreferencesMatrixStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-6 bg-surface-container-low/50 -m-6 md:-m-8 p-6 md:p-8 rounded-t-2xl">
             <div className="space-y-1.5 max-w-2xl">
               <div className="flex items-center gap-2">
-                <MsIcon name="bedtime" className="text-tertiary text-xl" />
+                <PortalIcon name="bedtime" className="text-tertiary text-xl" />
                 <h2 className="font-headline font-bold text-lg md:text-xl text-on-surface">Quiet Hours Blackout Window</h2>
               </div>
-              <p className="text-xs md:text-sm text-tsc leading-relaxed">
+              <p className="text-xs md:text-sm text-muted-foreground leading-relaxed">
                 Mute non-urgent notifications during scheduled rest windows. Critical security breaches and disaster recovery alerts bypass this filter
                 automatically.
               </p>
@@ -501,17 +501,17 @@ export function NotificationPreferencesMatrixStitchPage() {
                   className="sr-only peer"
                   type="checkbox"
                 />
-                <div className="w-11 h-6 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                <div className="w-11 h-6 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
               </label>
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-tsc" htmlFor="quiet-start">
+              <label className="text-xs font-semibold text-muted-foreground" htmlFor="quiet-start">
                 Start Time (UTC)
               </label>
               <div className="flex items-center gap-2.5 px-3.5 py-2 bg-surface-container rounded-xl text-on-surface">
-                <MsIcon name="schedule" className="text-[18px] text-tsc" />
+                <PortalIcon name="schedule" className="text-[18px] text-muted-foreground" />
                 <input
                   id="quiet-start"
                   type="time"
@@ -523,11 +523,11 @@ export function NotificationPreferencesMatrixStitchPage() {
               </div>
             </div>
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-tsc" htmlFor="quiet-end">
+              <label className="text-xs font-semibold text-muted-foreground" htmlFor="quiet-end">
                 End Time (UTC)
               </label>
               <div className="flex items-center gap-2.5 px-3.5 py-2 bg-surface-container rounded-xl text-on-surface">
-                <MsIcon name="alarm_on" className="text-[18px] text-tsc" />
+                <PortalIcon name="alarm_on" className="text-[18px] text-muted-foreground" />
                 <input
                   id="quiet-end"
                   type="time"
@@ -539,9 +539,9 @@ export function NotificationPreferencesMatrixStitchPage() {
               </div>
             </div>
             <div className="flex flex-col gap-2">
-              <label className="text-xs font-semibold text-tsc">Current Anchor Zone</label>
+              <label className="text-xs font-semibold text-muted-foreground">Current Anchor Zone</label>
               <div className="flex items-center gap-2.5 px-3.5 py-2.5 bg-surface-container rounded-xl text-on-surface">
-                <MsIcon name="public" className="text-[18px] text-tsc" />
+                <PortalIcon name="public" className="text-[18px] text-muted-foreground" />
                 <span className="text-xs text-on-surface font-medium truncate">System Timezone: UTC (London / Europe BST +01:00)</span>
               </div>
             </div>
@@ -549,22 +549,22 @@ export function NotificationPreferencesMatrixStitchPage() {
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start md:items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-tertiary/10 text-tertiary flex items-center justify-center shrink-0">
-                <MsIcon name="security" className="text-lg" fill />
+                <PortalIcon name="security" className="text-lg" fill />
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold text-on-surface">Critical Breach Override</span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-tertiary-fixed text-on-tertiary-fixed">STATUTORY ENFORCED</span>
                 </div>
-                <p className="text-xs text-tsc">
+                <p className="text-xs text-muted-foreground">
                   Always dispatch Tier-1 Risk Breaches, Drawdown Violations, and HSM Tamper alerts during quiet hours.
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-3 shrink-0 pl-11 md:pl-0">
+            <div className="flex items-center gap-3 shrink-0 ps-11 md:ps-0">
               <label className="relative inline-flex items-center cursor-not-allowed opacity-90">
                 <input checked readOnly className="sr-only peer" disabled type="checkbox" />
-                <div className="w-11 h-6 bg-primary rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5"></div>
+                <div className="w-11 h-6 bg-primary rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5"></div>
               </label>
             </div>
           </div>
@@ -574,19 +574,19 @@ export function NotificationPreferencesMatrixStitchPage() {
           <div className="p-6 md:p-8 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-container-low/40">
             <div className="space-y-1">
               <h2 className="font-headline font-bold text-xl text-on-surface">Dispatch Event Matrix</h2>
-              <p className="text-xs md:text-sm text-tsc">
+              <p className="text-xs md:text-sm text-muted-foreground">
                 Configure rule routing per category. System-locked events are mandated by Tier-1 regulatory audits.
               </p>
             </div>
             <span className="text-xs text-on-surface-variant flex items-center gap-1.5">
-              <MsIcon name="lock" className="text-[16px] text-outline" />
+              <PortalIcon name="lock" className="text-[16px] text-outline" />
               Locked by Governance
             </span>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse min-w-[700px]">
+            <table className="w-full text-start border-collapse min-w-[700px]">
               <thead>
-                <tr className="bg-surface-container text-tsc text-xs uppercase font-bold tracking-wider">
+                <tr className="bg-surface-container text-muted-foreground text-xs uppercase font-bold tracking-wider">
                   <th className="py-3.5 px-6 md:px-8 w-2/5">Event Category &amp; Rule</th>
                   <th className="py-3.5 px-4 text-center w-[15%]">Email</th>
                   <th className="py-3.5 px-4 text-center w-[15%]">SMS</th>
@@ -614,14 +614,14 @@ export function NotificationPreferencesMatrixStitchPage() {
                                     ? "bg-error-container text-error"
                                     : rule.badgeTone === "tertiary"
                                       ? "bg-tertiary-fixed text-on-tertiary-fixed"
-                                      : "bg-primary-fixed text-on-primary-fixed-variant"
+                                      : "bg-primary-fixed text-primary-foreground-fixed-variant"
                                 }`}
                               >
                                 {rule.badge}
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-tsc mt-0.5">{rule.desc}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{rule.desc}</p>
                         </td>
                         {(["email", "sms", "push", "inapp"] as ChannelKey[]).map((ch) => {
                           const locked = Boolean(rule.lockedChannels[ch]);
@@ -632,9 +632,9 @@ export function NotificationPreferencesMatrixStitchPage() {
                                 <div className="inline-flex items-center justify-center gap-1" title="Required by statutory compliance">
                                   <label className="relative inline-flex items-center cursor-not-allowed opacity-90">
                                     <input checked readOnly disabled className="sr-only peer" type="checkbox" />
-                                    <div className="w-9 h-5 bg-primary rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4"></div>
+                                    <div className="w-9 h-5 bg-primary rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4"></div>
                                   </label>
-                                  <MsIcon name="lock" className="text-[14px] text-outline" />
+                                  <PortalIcon name="lock" className="text-[14px] text-outline" />
                                 </div>
                               ) : (
                                 <label className="relative inline-flex items-center cursor-pointer">
@@ -644,7 +644,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                                     className="sr-only peer"
                                     type="checkbox"
                                   />
-                                  <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                                  <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                                 </label>
                               )}
                             </td>
@@ -663,14 +663,14 @@ export function NotificationPreferencesMatrixStitchPage() {
           <div className="p-6 md:p-8 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.05)] space-y-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <MsIcon name="speed" className="text-primary text-xl" />
+                <PortalIcon name="speed" className="text-primary text-xl" />
                 <h2 className="font-headline font-bold text-lg text-on-surface">Frequency &amp; Volumetric Caps</h2>
               </div>
-              <p className="text-xs md:text-sm text-tsc">Prevent alert fatigue during market volatility windows by batching high-frequency telemetry.</p>
+              <p className="text-xs md:text-sm text-muted-foreground">Prevent alert fatigue during market volatility windows by batching high-frequency telemetry.</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
-                <label className="text-xs font-semibold text-tsc block" htmlFor="cap-hourly">
+                <label className="text-xs font-semibold text-muted-foreground block" htmlFor="cap-hourly">
                   Max Non-Urgent Alert Rate / Hour
                 </label>
                 <div className="flex items-center gap-3">
@@ -685,7 +685,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
-                <label className="text-xs font-semibold text-tsc block" htmlFor="cap-daily">
+                <label className="text-xs font-semibold text-muted-foreground block" htmlFor="cap-daily">
                   Max Cumulative / 24-Hour Cycle
                 </label>
                 <div className="flex items-center gap-3">
@@ -705,30 +705,30 @@ export function NotificationPreferencesMatrixStitchPage() {
           <div className="p-6 md:p-8 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.05)] space-y-6">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <MsIcon name="analytics" className="text-primary text-xl" />
+                <PortalIcon name="analytics" className="text-primary text-xl" />
                 <h2 className="font-headline font-bold text-lg text-on-surface">Executive Summaries &amp; Digests</h2>
               </div>
-              <p className="text-xs md:text-sm text-tsc">Consolidated analytical reports dispatched directly to verified administrative channels.</p>
+              <p className="text-xs md:text-sm text-muted-foreground">Consolidated analytical reports dispatched directly to verified administrative channels.</p>
             </div>
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                 <div className="space-y-1">
                   <span className="text-sm font-bold text-on-surface block">Daily Executive Digest Email</span>
-                  <p className="text-xs text-tsc leading-relaxed">Dispatched daily at 07:00 UTC. Pass/fail ratios &amp; payout reconciliation balance.</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">Dispatched daily at 07:00 UTC. Pass/fail ratios &amp; payout reconciliation balance.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input checked={dailyDigest} onChange={(e) => setDailyDigest(e.target.checked)} className="sr-only peer" type="checkbox" />
-                  <div className="w-11 h-6 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                  <div className="w-11 h-6 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                 </label>
               </div>
               <div className="p-4 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                 <div className="space-y-1">
                   <span className="text-sm font-bold text-on-surface block">Weekly Platform Health Rollup</span>
-                  <p className="text-xs text-tsc leading-relaxed">Dispatched Mondays at 06:00 UTC. SLA uptime &amp; LD4/NY4 latency summary.</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">Dispatched Mondays at 06:00 UTC. SLA uptime &amp; LD4/NY4 latency summary.</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer shrink-0">
                   <input checked={weeklyRollup} onChange={(e) => setWeeklyRollup(e.target.checked)} className="sr-only peer" type="checkbox" />
-                  <div className="w-11 h-6 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                  <div className="w-11 h-6 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                 </label>
               </div>
             </div>
@@ -745,7 +745,7 @@ export function NotificationPreferencesMatrixStitchPage() {
               <span className={`w-2 h-2 rounded-full ${unsavedCount > 0 ? "bg-tertiary animate-pulse" : "bg-primary"}`}></span>
               <span>{unsavedCount > 0 ? `${unsavedCount} unsaved change${unsavedCount === 1 ? "" : "s"}` : "All changes saved"}</span>
             </div>
-            <span className="text-xs text-tsc hidden sm:inline-block">Last saved: {lastSavedAt}</span>
+            <span className="text-xs text-muted-foreground hidden sm:inline-block">Last saved: {lastSavedAt}</span>
           </div>
           <div className="flex items-center gap-3">
             <button
@@ -758,10 +758,10 @@ export function NotificationPreferencesMatrixStitchPage() {
             </button>
             <button
               onClick={handleSaveChanges}
-              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-all shadow-sm cursor-pointer"
+              className="flex items-center gap-2 px-5 py-2 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground text-xs font-bold transition-all shadow-sm cursor-pointer"
               type="button"
             >
-              <MsIcon name="check_circle" className="text-[16px]" />
+              <PortalIcon name="check_circle" className="text-[16px]" />
               <span>Save Preferences ✓</span>
             </button>
           </div>
@@ -778,7 +778,7 @@ export function NotificationPreferencesMatrixStitchPage() {
           >
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-tertiary-fixed flex items-center justify-center shrink-0 text-on-tertiary-fixed shadow-sm">
-                <MsIcon name="restore_page" className="text-2xl" fill />
+                <PortalIcon name="restore_page" className="text-2xl" fill />
               </div>
               <div className="flex-1 min-w-0">
                 <span className="text-[10px] font-bold tracking-wider uppercase text-on-tertiary-container bg-tertiary-container/30 px-2 py-0.5 rounded-full">
@@ -823,7 +823,7 @@ export function NotificationPreferencesMatrixStitchPage() {
             </div>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
                 type="button"
                 onClick={() => setSo0(false)}
               >
@@ -836,7 +836,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                 onClick={handleConfirmResetDefaults}
               >
                 <span>Confirm &amp; Reset to Default Matrix</span>
-                <MsIcon name="restart_alt" className="text-[15px]" />
+                <PortalIcon name="restart_alt" className="text-[15px]" />
               </button>
             </div>
           </div>
@@ -844,7 +844,7 @@ export function NotificationPreferencesMatrixStitchPage() {
       )}
 
       {so2 && (
-        <div className="fixed inset-0 left-72 top-16 bg-on-surface/40 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+        <div className="fixed inset-0 start-72 top-16 bg-on-surface/40 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
           <div className="w-full max-w-4xl bg-surface-container-lowest rounded-xl shadow-[0_12px_48px_rgba(46,50,48,0.18)] my-auto overflow-hidden">
             <div className="h-1.5 w-full bg-gradient-to-r from-primary via-primary-container to-tertiary"></div>
             <div className="px-8 pt-7 pb-5 bg-surface-container-lowest flex items-start justify-between gap-4">
@@ -862,7 +862,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                 type="button"
                 onClick={() => setSo2(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="px-8 py-6 bg-surface space-y-6">
@@ -870,25 +870,25 @@ export function NotificationPreferencesMatrixStitchPage() {
                 <div className="col-span-12 md:col-span-7 flex flex-col gap-1.5">
                   <label className="text-xs font-bold text-on-surface">Recipient / Test Destination</label>
                   <div className="relative flex items-center">
-                    <MsIcon name="alternate_email" className="absolute left-3.5 text-on-surface-variant text-[18px]" />
+                    <PortalIcon name="alternate_email" className="absolute start-3.5 text-on-surface-variant text-[18px]" />
                     <input
                       value={smtpTarget}
                       onChange={(e) => setSmtpTarget(e.target.value)}
-                      className="w-full bg-surface-container-lowest pl-11 pr-28 py-2.5 rounded-xl text-xs text-on-surface font-semibold focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                      className="w-full bg-surface-container-lowest ps-11 pe-28 py-2.5 rounded-xl text-xs text-on-surface font-semibold focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                       type="text"
                     />
-                    <div className="absolute right-2 flex items-center gap-1">
+                    <div className="absolute end-2 flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => setSmtpTarget("ops-oncall@terradesk-institutional.internal")}
-                        className="px-2 py-1 rounded-lg text-[10px] font-semibold text-tsc hover:bg-surface-container cursor-pointer"
+                        className="px-2 py-1 rounded-lg text-[10px] font-semibold text-muted-foreground hover:bg-surface-container cursor-pointer"
                       >
                         Alt Ops
                       </button>
                       <button
                         type="button"
                         onClick={() => setSmtpTarget("webhook://siem.terradesk.internal/ingest")}
-                        className="px-2 py-1 rounded-lg text-[10px] font-semibold text-tsc hover:bg-surface-container cursor-pointer"
+                        className="px-2 py-1 rounded-lg text-[10px] font-semibold text-muted-foreground hover:bg-surface-container cursor-pointer"
                       >
                         Webhook
                       </button>
@@ -912,9 +912,9 @@ export function NotificationPreferencesMatrixStitchPage() {
                         className={`py-2 text-center rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                           smtpSeverity === s.id
                             ? s.id === "critical"
-                              ? "bg-error-container text-on-error-container shadow-xs"
-                              : "bg-primary text-on-primary shadow-xs"
-                            : "text-tsc hover:bg-surface-container-high"
+                              ? "bg-error-container text-destructive-foreground-container shadow-xs"
+                              : "bg-primary text-primary-foreground shadow-xs"
+                            : "text-muted-foreground hover:bg-surface-container-high"
                         }`}
                       >
                         {s.label}
@@ -941,7 +941,7 @@ export function NotificationPreferencesMatrixStitchPage() {
               </div>
             </div>
             <div className="px-8 py-5 bg-surface-container-lowest flex items-center justify-between flex-wrap gap-3">
-              <span className="text-xs text-tsc font-mono">AUD-2025-0419-SES</span>
+              <span className="text-xs text-muted-foreground font-mono">AUD-2025-0419-SES</span>
               <div className="flex items-center gap-3">
                 <button
                   className="px-5 py-2.5 rounded-xl bg-surface-container text-xs font-bold text-on-surface-variant hover:bg-surface-container-high cursor-pointer"
@@ -955,15 +955,15 @@ export function NotificationPreferencesMatrixStitchPage() {
                   type="button"
                   onClick={handleCopySmtpTrace}
                 >
-                  <MsIcon name="content_copy" className="text-[16px]" />
+                  <PortalIcon name="content_copy" className="text-[16px]" />
                   <span>Copy Diagnostic Trace (.json)</span>
                 </button>
                 <button
                   onClick={handleRerunSmtpProbe}
-                  className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 shadow-sm flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 shadow-sm flex items-center gap-2 cursor-pointer"
                   type="button"
                 >
-                  <MsIcon name="sync" className="text-[18px]" />
+                  <PortalIcon name="sync" className="text-[18px]" />
                   <span>Dispatch Probe Again</span>
                 </button>
               </div>
@@ -973,7 +973,7 @@ export function NotificationPreferencesMatrixStitchPage() {
       )}
 
       {so3 && (
-        <div className="fixed inset-0 top-16 left-72 z-50 flex items-center justify-center p-4 sm:p-6 bg-inverse-surface/60 backdrop-blur-sm">
+        <div className="fixed inset-0 top-16 start-72 z-50 flex items-center justify-center p-4 sm:p-6 bg-inverse-surface/60 backdrop-blur-sm">
           <div
             aria-labelledby="modal-headline"
             aria-modal="true"
@@ -996,7 +996,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                 type="button"
                 onClick={() => setSo3(false)}
               >
-                <MsIcon name="close" className="text-xl" />
+                <PortalIcon name="close" className="text-xl" />
               </button>
             </div>
             <div className="px-6 py-2 overflow-y-auto space-y-5">
@@ -1017,7 +1017,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                       pingChannel === ch.id ? "bg-surface-container ring-2 ring-primary shadow-sm" : "bg-surface-container-low hover:bg-surface-container"
                     }`}
                   >
-                    <MsIcon name={ch.icon} className={`text-base mb-2 ${pingChannel === ch.id ? "text-primary" : "text-tsc"}`} />
+                    <PortalIcon name={ch.icon} className={`text-base mb-2 ${pingChannel === ch.id ? "text-primary" : "text-muted-foreground"}`} />
                     <span className="text-xs font-bold text-on-surface">{ch.label}</span>
                     <span className="text-[10px] text-on-surface-variant font-mono">{ch.sub}</span>
                   </button>
@@ -1067,7 +1067,7 @@ export function NotificationPreferencesMatrixStitchPage() {
                 className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 cursor-pointer"
                 type="button"
               >
-                <MsIcon name="analytics" className="text-[16px] text-tsc" />
+                <PortalIcon name="analytics" className="text-[16px] text-muted-foreground" />
                 <span>View Gateway Telemetry Logs</span>
               </button>
               <div className="w-full sm:w-auto flex items-center gap-2.5 justify-end">
@@ -1079,12 +1079,12 @@ export function NotificationPreferencesMatrixStitchPage() {
                   Close
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 cursor-pointer"
                   type="button"
                   onClick={handleSendTestPing}
                 >
                   <span>Send Test Diagnostic Ping</span>
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                 </button>
               </div>
             </div>

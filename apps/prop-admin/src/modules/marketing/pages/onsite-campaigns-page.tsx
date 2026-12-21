@@ -20,7 +20,7 @@ export function OnsiteCampaignsPage(){
   const [,tick]=useState(0); const rows=listOnsite();
   const [open,setOpen]=useState(false); const [name,setName]=useState(""); const [type,setType]=useState("popup"); const [tpl,setTpl]=useState("welcome offer");
   const cols: Column<OnsiteCampaign>[] = [
-    {key:"name",header:"Campaign",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>navigate("onsite-designer",{id:r.id})}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.type} · {r.template}</span></button>},
+    {key:"name",header:"Campaign",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>navigate("onsite-designer",{id:r.id})}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.type} · {r.template}</span></button>},
     {key:"tr",header:"Trigger / audience",cell:r=><span className="text-xs">{r.trigger.kind}{r.trigger.value?` (${r.trigger.value})`:""} · {r.audience.segment||"all"}</span>},
     {key:"st",header:"Status",cell:r=><StatusBadge tone={stTone(r.status) as any}>{r.status}</StatusBadge>},
     {key:"perf",header:"Perf",numeric:true,cell:r=><span className="text-xs tabular-nums">{r.impressions.toLocaleString()} imp · {r.clicks} clk · {r.dismissals} dism · {r.conversions} conv</span>},
@@ -29,7 +29,7 @@ export function OnsiteCampaignsPage(){
   return (
     <Page>
       <PageHeader title="On-Site Studio" description="Campaign-grade popups, banners, slabs and inline units with trigger/targeting/frequency rules (segment targeting, governance caps)." icon={MousePointerClick}
-        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="mr-1 h-4 w-4"/>New campaign</Button>} />
+        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="me-1 h-4 w-4"/>New campaign</Button>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-4"><MetricCard label="Campaigns" value={String(rows.length)}/><MetricCard label="Active" value={String(rows.filter(r=>r.status==="active").length)} tone="positive"/><MetricCard label="Conversions" value={String(rows.reduce((s,r)=>s+r.conversions,0))} tone="positive"/><MetricCard label="Dismiss rate" value={`${rows.reduce((s,r)=>s+r.impressions,0)?Math.round(rows.reduce((s,r)=>s+r.dismissals,0)/rows.reduce((s,r)=>s+r.impressions,1)*100):0}%`}/></div>
         <DataTable columns={cols} data={rows} rowKey={r=>r.id} pageSize={10} searchableText={r=>`${r.name} ${r.type} ${r.template}`} />

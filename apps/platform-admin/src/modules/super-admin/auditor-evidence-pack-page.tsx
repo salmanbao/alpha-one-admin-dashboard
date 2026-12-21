@@ -190,10 +190,10 @@ export function PayoutAuditorEvidencePackPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExport} disabled={filtered.length === 0}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
             <Button size="sm" onClick={() => void handleDownloadSealedJson()} disabled={filtered.length === 0}>
-              <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Download Sealed JSON (SHA-256)
+              <ShieldCheck className="me-1.5 h-3.5 w-3.5" /> Download Sealed JSON (SHA-256)
             </Button>
           </div>
         }

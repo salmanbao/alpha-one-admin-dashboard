@@ -76,7 +76,7 @@ export function VendorPayablesPage() {
         icon={ReceiptText}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="mr-1.5 h-3.5 w-3.5" />
+            <Download className="me-1.5 h-3.5 w-3.5" />
             Export AP Ledger CSV
           </Button>
         }
@@ -125,11 +125,11 @@ export function VendorPayablesPage() {
                 <TableRow>
                   <TableHead>Vendor & Invoice</TableHead>
                   <TableHead>Category</TableHead>
-                  <TableHead className="text-right">Wholesale Cost</TableHead>
-                  <TableHead className="text-right">Metered Recovery</TableHead>
-                  <TableHead className="text-right">Net COGS Margin</TableHead>
+                  <TableHead className="text-end">Wholesale Cost</TableHead>
+                  <TableHead className="text-end">Metered Recovery</TableHead>
+                  <TableHead className="text-end">Net COGS Margin</TableHead>
                   <TableHead>AP Status</TableHead>
-                  <TableHead className="text-right">Approval</TableHead>
+                  <TableHead className="text-end">Approval</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -149,13 +149,13 @@ export function VendorPayablesPage() {
                     <TableCell>
                       <StatusBadge tone="muted">{bill.category}</StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {formatCurrency(bill.wholesaleInvoiceUsd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {formatCurrency(bill.meteredTenantRecoveryUsd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       <div className={recon.grossMarginUsd < 0 ? "font-semibold text-rose-600" : "font-semibold text-emerald-600"}>
                         {recon.grossMarginUsd >= 0 ? "+" : ""}
                         {formatCurrency(recon.grossMarginUsd)}
@@ -177,7 +177,7 @@ export function VendorPayablesPage() {
                         {bill.status.replace(/_/g, " ")}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="flex justify-end gap-1.5">
                         {bill.status === "pending_review" && (
                           <>
@@ -219,7 +219,7 @@ export function VendorPayablesPage() {
                               });
                             }}
                           >
-                            <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                            <CheckCircle2 className="me-1 h-3.5 w-3.5" />
                             Mark Paid
                           </Button>
                         )}

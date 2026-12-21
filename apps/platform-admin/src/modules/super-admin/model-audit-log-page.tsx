@@ -161,7 +161,7 @@ export function ModelAuditLogPage() {
         icon={Shield}
         actions={
           <Button size="sm" variant="outline" onClick={() => setCertOpen(true)}>
-            <Eye className="mr-1 h-4 w-4" /> View Certificate
+            <Eye className="me-1 h-4 w-4" /> View Certificate
           </Button>
         }
       />
@@ -329,10 +329,10 @@ export function ModelAuditLogPage() {
           </div>
           <DialogFooter className="gap-2">
             <Button variant="outline" size="sm" onClick={verifyProofChain}>
-              <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Verify Chain
+              <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Verify Chain
             </Button>
             <Button size="sm" onClick={downloadCertificate}>
-              <Download className="mr-1 h-3.5 w-3.5" /> Download JSON
+              <Download className="me-1 h-3.5 w-3.5" /> Download JSON
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -386,7 +386,7 @@ export function ModelAuditLogPage() {
                       toast({ title: "Copied", description: `Hash ${selectedEntry.hash} copied.` });
                     }}
                   >
-                    <Copy className="mr-1 h-3.5 w-3.5" /> Copy Hash
+                    <Copy className="me-1 h-3.5 w-3.5" /> Copy Hash
                   </Button>
                 ) : null}
                 <Button size="sm" onClick={() => { setSelectedEntry(null); setCertOpen(true); }}>

@@ -260,7 +260,7 @@ export function BreachDetailPage() {
               onClick={() => navigate("breaches")}
               className="text-xs"
             >
-              <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back to Breach Queue
+              <ArrowLeft className="me-1 h-3.5 w-3.5" /> Back to Breach Queue
             </Button>
             {currentStatus === "open" ? (
               <>
@@ -270,14 +270,14 @@ export function BreachDetailPage() {
                   onClick={handleEscalate}
                   className="text-xs text-amber-600 border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30"
                 >
-                  <AlertTriangle className="mr-1 h-3.5 w-3.5" /> Escalate Case
+                  <AlertTriangle className="me-1 h-3.5 w-3.5" /> Escalate Case
                 </Button>
                 <Button
                   size="sm"
                   onClick={() => setIsConfirmingResolve(true)}
                   className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs"
                 >
-                  <FileCheck2 className="mr-1 h-3.5 w-3.5" /> Adjudicate & Resolve
+                  <FileCheck2 className="me-1 h-3.5 w-3.5" /> Adjudicate & Resolve
                 </Button>
               </>
             ) : (
@@ -348,15 +348,15 @@ export function BreachDetailPage() {
             </div>
 
             <div className="flex items-center gap-4 text-xs font-mono">
-              <div className="border-l pl-3">
+              <div className="border-s ps-3">
                 <div className="text-muted-foreground text-[10px] uppercase">Account</div>
                 <div className="font-semibold text-foreground">{account?.login ?? breach.accountId}</div>
               </div>
-              <div className="border-l pl-3">
+              <div className="border-s ps-3">
                 <div className="text-muted-foreground text-[10px] uppercase">Platform</div>
                 <div className="font-semibold text-foreground">{platformDisplay}</div>
               </div>
-              <div className="border-l pl-3">
+              <div className="border-s ps-3">
                 <div className="text-muted-foreground text-[10px] uppercase">Timestamp</div>
                 <div className="text-muted-foreground">
                   {new Date(breach.triggeredAt).toLocaleString()}
@@ -417,7 +417,7 @@ export function BreachDetailPage() {
               </h3>
               {accountPositions.length > 0 ? (
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
+                  <table className="w-full text-xs text-start">
                     <thead className="bg-muted/40 text-muted-foreground border-b font-medium">
                       <tr>
                         <th className="p-2">Ticket</th>
@@ -426,7 +426,7 @@ export function BreachDetailPage() {
                         <th className="p-2">Lots</th>
                         <th className="p-2">Entry Price</th>
                         <th className="p-2">Mark Price</th>
-                        <th className="p-2 text-right">Floating PnL</th>
+                        <th className="p-2 text-end">Floating PnL</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y font-mono">
@@ -569,7 +569,7 @@ export function BreachDetailPage() {
                 className="w-full justify-start text-xs h-7"
                 onClick={() => navigate("trader-detail", { id: breach.traderId })}
               >
-                <User className="mr-2 h-3.5 w-3.5" /> View Trader Dossier
+                <User className="me-2 h-3.5 w-3.5" /> View Trader Dossier
               </Button>
               <Button
                 variant="ghost"
@@ -577,7 +577,7 @@ export function BreachDetailPage() {
                 className="w-full justify-start text-xs h-7"
                 onClick={() => navigate("drawdown-model")}
               >
-                <TrendingDown className="mr-2 h-3.5 w-3.5" /> Drawdown Simulator Model
+                <TrendingDown className="me-2 h-3.5 w-3.5" /> Drawdown Simulator Model
               </Button>
               <Button
                 variant="ghost"
@@ -585,7 +585,7 @@ export function BreachDetailPage() {
                 className="w-full justify-start text-xs h-7"
                 onClick={() => navigate("risk-cases")}
               >
-                <Layers className="mr-2 h-3.5 w-3.5" /> Escalated Risk Cases
+                <Layers className="me-2 h-3.5 w-3.5" /> Escalated Risk Cases
               </Button>
             </div>
           </div>

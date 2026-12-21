@@ -167,7 +167,7 @@ export function PushChannelStatusPage() {
               className="shrink-0 whitespace-nowrap"
               onClick={requestBrowserPermission}
             >
-              <Bell className="mr-1.5 h-3.5 w-3.5" />
+              <Bell className="me-1.5 h-3.5 w-3.5" />
               Check / Request Permission
             </Button>
           ) : null}
@@ -220,7 +220,7 @@ export function PushChannelStatusPage() {
                     disabled={!ch.active}
                     onClick={() => sendTestPing(ch.key, ch.label, ch.detail)}
                   >
-                    <Radio className="mr-1 h-3 w-3" />
+                    <Radio className="me-1 h-3 w-3" />
                     Test Ping
                   </Button>
                 </div>

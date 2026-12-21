@@ -322,7 +322,7 @@ export function LearningCenterPage() {
             {existingCert ? (
               <Button size="sm" variant="outline" asChild>
                 <Link href="/certificates">
-                  <Award className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  <Award className="me-1.5 h-3.5 w-3.5 text-emerald-600" />
                   View Certification
                 </Link>
               </Button>
@@ -332,7 +332,7 @@ export function LearningCenterPage() {
                 disabled={!allModulesPassed}
                 onClick={handleClaimCertification}
               >
-                <Award className="mr-1.5 h-3.5 w-3.5" />
+                <Award className="me-1.5 h-3.5 w-3.5" />
                 {allModulesPassed
                   ? "Claim Prop Desk Certification"
                   : `Pass ${LESSONS.length - completedCount} More Quiz${LESSONS.length - completedCount === 1 ? "" : "zes"}`}
@@ -351,7 +351,7 @@ export function LearningCenterPage() {
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <Badge variant="secondary" className="text-[10px] font-semibold text-primary">
-                <Target className="mr-1 h-3 w-3" />
+                <Target className="me-1 h-3 w-3" />
                 Recommended For Your Desk ({activeAccount.id})
               </Badge>
               <span className="font-mono text-muted-foreground">
@@ -368,9 +368,9 @@ export function LearningCenterPage() {
             className="shrink-0 whitespace-nowrap"
             onClick={() => openLesson(recommendation.lesson)}
           >
-            <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+            <BookOpen className="me-1.5 h-3.5 w-3.5" />
             Start Module &amp; Quiz
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
           </Button>
         </CardContent>
       </Card>
@@ -438,13 +438,13 @@ export function LearningCenterPage() {
             {existingCert ? (
               <Button size="sm" variant="secondary" asChild>
                 <Link href="/certificates">
-                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                  <CheckCircle2 className="me-1.5 h-3.5 w-3.5 text-emerald-600" />
                   Certificate Issued ({existingCert.refCode})
                 </Link>
               </Button>
             ) : allModulesPassed ? (
               <Button size="sm" onClick={handleClaimCertification}>
-                <Award className="mr-1.5 h-3.5 w-3.5" />
+                <Award className="me-1.5 h-3.5 w-3.5" />
                 Claim Prop Desk Certification
               </Button>
             ) : (
@@ -498,7 +498,7 @@ export function LearningCenterPage() {
                   className="w-full"
                   onClick={() => openLesson(lesson)}
                 >
-                  <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+                  <BookOpen className="me-1.5 h-3.5 w-3.5" />
                   {done ? "Review Module & Quiz" : "Read Lesson & Take Quiz"}
                 </Button>
               </CardFooter>

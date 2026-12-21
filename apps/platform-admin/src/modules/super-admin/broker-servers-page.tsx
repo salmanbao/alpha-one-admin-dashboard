@@ -286,7 +286,7 @@ export function BrokerServersPage() {
             setFailoverClusterId(r.id);
           }}
         >
-          <ArrowRightLeft className="mr-1 h-3 w-3" /> Simulate Failover
+          <ArrowRightLeft className="me-1 h-3 w-3" /> Simulate Failover
         </Button>
       ),
     },
@@ -301,10 +301,10 @@ export function BrokerServersPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("bridge-sync-log")}>
-              <Activity className="mr-1.5 h-3.5 w-3.5" /> Bridge Sync Log
+              <Activity className="me-1.5 h-3.5 w-3.5" /> Bridge Sync Log
             </Button>
             <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
           </>
         }
@@ -471,7 +471,7 @@ export function BrokerServersPage() {
                   className="w-full sm:w-auto"
                   onClick={() => setFailoverClusterId(selectedCluster.id)}
                 >
-                  <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Simulate Failover
+                  <ArrowRightLeft className="me-1.5 h-3.5 w-3.5" /> Simulate Failover
                 </Button>
                 <Button type="button" className="w-full sm:w-auto" onClick={() => setSelectedClusterId(null)}>
                   Done
@@ -553,7 +553,7 @@ export function BrokerServersPage() {
                     Cancel
                   </Button>
                   <Button onClick={() => handleFailoverBridge(failoverCluster)}>
-                    <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Commit Bridge Failover
+                    <ArrowRightLeft className="me-1.5 h-3.5 w-3.5" /> Commit Bridge Failover
                   </Button>
                 </DialogFooter>
               </>

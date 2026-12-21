@@ -377,15 +377,15 @@ export function CrossTenantQueuesPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExportCsv} disabled={rows.length === 0}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
             {canPayoutOps ? (
               <Button size="sm" variant="outline" onClick={() => navigate("payout-operations")}>
-                Payout Operations <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                Payout Operations <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
               </Button>
             ) : canSupportAssist ? (
               <Button size="sm" variant="outline" onClick={() => navigate("support-assist")}>
-                Support Assist <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                Support Assist <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
               </Button>
             ) : null}
           </div>
@@ -532,7 +532,7 @@ export function CrossTenantQueuesPage() {
                     type="button"
                     key={r.tenant.id}
                     onClick={() => navigate("tenant-detail", { id: r.tenant.id })}
-                    className="rounded-lg border p-3 text-left text-xs transition hover:border-primary/40 hover:bg-muted/40"
+                    className="rounded-lg border p-3 text-start text-xs transition hover:border-primary/40 hover:bg-muted/40"
                   >
                     <span className="block truncate font-medium text-foreground">
                       {r.tenant.name}
@@ -624,7 +624,7 @@ export function CrossTenantQueuesPage() {
                     className="w-full justify-start"
                     onClick={() => handleEscalateTenantQueue(selectedQueueRow)}
                   >
-                    <Siren className="mr-2 h-4 w-4" /> Escalate Queue Backlog to On-Call
+                    <Siren className="me-2 h-4 w-4" /> Escalate Queue Backlog to On-Call
                   </Button>
                   {canPayoutOps ? (
                     <Button
@@ -637,7 +637,7 @@ export function CrossTenantQueuesPage() {
                         navigate("payout-operations", { tenant: id });
                       }}
                     >
-                      <Wallet className="mr-2 h-4 w-4" /> Jump to Payout Operations
+                      <Wallet className="me-2 h-4 w-4" /> Jump to Payout Operations
                     </Button>
                   ) : null}
                   {canSupportAssist ? (
@@ -650,7 +650,7 @@ export function CrossTenantQueuesPage() {
                         navigate("support-assist");
                       }}
                     >
-                      <Headphones className="mr-2 h-4 w-4" /> Open Support Assist
+                      <Headphones className="me-2 h-4 w-4" /> Open Support Assist
                     </Button>
                   ) : null}
                 </div>
@@ -664,7 +664,7 @@ export function CrossTenantQueuesPage() {
                     navigate("tenant-detail", { id });
                   }}
                 >
-                  Open Tenant Detail <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                  Open Tenant Detail <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                 </Button>
               </SheetFooter>
             </>

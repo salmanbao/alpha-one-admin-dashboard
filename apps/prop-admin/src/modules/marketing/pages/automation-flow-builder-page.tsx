@@ -406,10 +406,10 @@ export function AutomationFlowBuilderPage() {
                   });
                 }}
               >
-                <Send className="mr-1 h-3.5 w-3.5" /> Execute Win-Back Batch
+                <Send className="me-1 h-3.5 w-3.5" /> Execute Win-Back Batch
               </Button>
               <Button size="sm" onClick={() => setNewFlowOpen(true)}>
-                <Plus className="mr-1 h-4 w-4" /> New flow
+                <Plus className="me-1 h-4 w-4" /> New flow
               </Button>
             </div>
           }
@@ -433,7 +433,7 @@ export function AutomationFlowBuilderPage() {
                   key={f.id}
                   type="button"
                   onClick={() => setFlow(f)}
-                  className="rounded-lg border bg-card p-4 text-left transition-shadow hover:shadow-sm"
+                  className="rounded-lg border bg-card p-4 text-start transition-shadow hover:shadow-sm"
                 >
                   <div className="flex items-center justify-between">
                     <span className="truncate text-sm font-semibold">{f.name}</span>
@@ -753,13 +753,13 @@ export function AutomationFlowBuilderPage() {
               </SelectContent>
             </Select>
             <Button variant="outline" size="sm" onClick={handleValidate}>
-              <CheckCircle2 className="mr-1 h-4 w-4" /> Validate
+              <CheckCircle2 className="me-1 h-4 w-4" /> Validate
             </Button>
             <Button variant="outline" size="sm" onClick={handleSave} disabled={!dirty}>
-              <Save className="mr-1 h-4 w-4" /> Save
+              <Save className="me-1 h-4 w-4" /> Save
             </Button>
             <Button size="sm" onClick={handlePublish}>
-              <Rocket className="mr-1 h-4 w-4" /> Publish
+              <Rocket className="me-1 h-4 w-4" /> Publish
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -778,17 +778,17 @@ export function AutomationFlowBuilderPage() {
                     }
                   }}
                 >
-                  <Copy className="mr-2 h-4 w-4" /> Duplicate
+                  <Copy className="me-2 h-4 w-4" /> Duplicate
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={exportJson}>
-                  <Download className="mr-2 h-4 w-4" /> Export JSON
+                  <Download className="me-2 h-4 w-4" /> Export JSON
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive"
                   onClick={() => setConfirmDeleteFlow(true)}
                 >
-                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                  <Trash2 className="me-2 h-4 w-4" /> Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -855,11 +855,11 @@ export function AutomationFlowBuilderPage() {
                           onDragStart={(e) => e.dataTransfer.setData("text/node-type", n.type)}
                           onClick={() => addNode(n.type)}
                           title={n.hint}
-                          className="flex w-full items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-left text-xs transition-colors hover:border-primary/50 hover:bg-primary/5"
+                          className="flex w-full items-center gap-2 rounded-md border bg-background px-2 py-1.5 text-start text-xs transition-colors hover:border-primary/50 hover:bg-primary/5"
                         >
                           <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
                           <span className="truncate">{n.title}</span>
-                          <Plus className="ml-auto h-3 w-3 shrink-0 text-muted-foreground" />
+                          <Plus className="ms-auto h-3 w-3 shrink-0 text-muted-foreground" />
                         </button>
                       );
                     })}
@@ -1102,13 +1102,13 @@ export function AutomationFlowBuilderPage() {
                           title={unconfigured ? "Not configured" : "Configured"}
                         />
                       </div>
-                      <p className="mt-0.5 truncate pr-5 text-[10px] text-muted-foreground">
+                      <p className="mt-0.5 truncate pe-5 text-[10px] text-muted-foreground">
                         {meta.hint}
                       </p>
 
                       {/* Selected affordances */}
                       {selectedId === n.id && (
-                        <div className="absolute -top-7 right-0 flex gap-1">
+                        <div className="absolute -top-7 end-0 flex gap-1">
                           <button
                             type="button"
                             className="rounded border bg-background p-1 text-muted-foreground hover:text-foreground"
@@ -1220,7 +1220,7 @@ export function AutomationFlowBuilderPage() {
               </div>
 
               {/* Minimap */}
-              <div className="pointer-events-none absolute bottom-3 right-3 h-24 w-40 rounded-md border bg-background/90 p-1">
+              <div className="pointer-events-none absolute bottom-3 end-3 h-24 w-40 rounded-md border bg-background/90 p-1">
                 {flow.nodes.map((n) => (
                   <span
                     key={n.id}
@@ -1242,7 +1242,7 @@ export function AutomationFlowBuilderPage() {
                   onClick={startRun}
                   disabled={flow.nodes.length === 0}
                 >
-                  <Play className="mr-1 h-4 w-4" /> Test run
+                  <Play className="me-1 h-4 w-4" /> Test run
                 </Button>
               ) : (
                 <>
@@ -1322,7 +1322,7 @@ export function AutomationFlowBuilderPage() {
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm">
                   Validation{" "}
-                  <span className="ml-1 text-muted-foreground">
+                  <span className="ms-1 text-muted-foreground">
                     ({issues.filter((i) => i.severity === "error").length} errors,{" "}
                     {issues.filter((i) => i.severity === "warning").length} warnings)
                   </span>
@@ -1460,7 +1460,7 @@ function TriggerChooser({ onPick }: { onPick: (t: PropFirmNodeType) => void }) {
               key={t.type}
               type="button"
               onClick={() => onPick(t.type)}
-              className="flex items-start gap-2 rounded-lg border p-3 text-left transition-colors hover:border-primary/50 hover:bg-primary/5"
+              className="flex items-start gap-2 rounded-lg border p-3 text-start transition-colors hover:border-primary/50 hover:bg-primary/5"
             >
               <Icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <span>

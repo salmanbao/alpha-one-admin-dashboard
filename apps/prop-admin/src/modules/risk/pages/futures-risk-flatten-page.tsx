@@ -181,28 +181,28 @@ export function FuturesRiskFlattenPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y bg-muted/40 text-[11px] uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Step</th>
-                    <th className="px-4 py-2.5 text-right">Profit Buffer Threshold</th>
-                    <th className="px-4 py-2.5 text-right">Max Minis (ES/NQ/CL)</th>
-                    <th className="px-4 py-2.5 text-right">Max Micros (MES/MNQ)</th>
+                    <th className="px-4 py-2.5 text-end">Profit Buffer Threshold</th>
+                    <th className="px-4 py-2.5 text-end">Max Minis (ES/NQ/CL)</th>
+                    <th className="px-4 py-2.5 text-end">Max Micros (MES/MNQ)</th>
                     <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5 text-right">Toggle Unlock</th>
+                    <th className="px-4 py-2.5 text-end">Toggle Unlock</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {ops.futuresLadder.map((tier) => (
                     <tr key={tier.step} className="hover:bg-muted/20">
                       <td className="px-4 py-2.5 font-mono font-semibold">Step {tier.step}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                         ${tier.minProfitUsd.toLocaleString()}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                         {tier.maxMiniContracts}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                         {tier.maxMicroContracts}
                       </td>
                       <td className="px-4 py-2.5">
@@ -210,7 +210,7 @@ export function FuturesRiskFlattenPage() {
                           {tier.unlocked ? "Unlocked" : "Locked"}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-2.5 text-end">
                         <Switch
                           checked={tier.unlocked}
                           onCheckedChange={() => toggleLadderStep(tier.step)}

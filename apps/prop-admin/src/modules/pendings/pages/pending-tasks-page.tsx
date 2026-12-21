@@ -582,13 +582,13 @@ export function PendingTasksPage() {
             </Button>
           </div>
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={queueQuery}
               onChange={(e) => setQueueQuery(e.target.value)}
               placeholder="Filter operational queues…"
               aria-label="Filter operational queues"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
             />
           </div>
         </div>
@@ -631,7 +631,7 @@ export function PendingTasksPage() {
                   aria-disabled={!moduleEnabled}
                   title={!moduleEnabled ? `Enable the "${info.moduleId}" module to manage this queue` : undefined}
                   className={cn(
-                    "group relative overflow-hidden rounded-lg border bg-card p-4 text-left transition-all",
+                    "group relative overflow-hidden rounded-lg border bg-card p-4 text-start transition-all",
                     moduleEnabled
                       ? "hover:shadow-md hover:-translate-y-0.5"
                       : "cursor-not-allowed opacity-55",
@@ -757,14 +757,14 @@ export function PendingTasksPage() {
                     <li key={a.id} className="relative">
                       {i < recentActivity.length - 1 ? (
                         <span
-                          className="pointer-events-none absolute left-[21px] top-8 h-[calc(100%-10px)] w-px bg-border"
+                          className="pointer-events-none absolute start-[21px] top-8 h-[calc(100%-10px)] w-px bg-border"
                           aria-hidden="true"
                         />
                       ) : null}
                       <button
                         type="button"
                         onClick={() => navigate(a.viewId, a.params)}
-                        className="group flex w-full items-start gap-3 rounded-md p-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="group flex w-full items-start gap-3 rounded-md p-1.5 text-start transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <div
                           className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border"

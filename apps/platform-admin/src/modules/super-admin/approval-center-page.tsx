@@ -233,7 +233,7 @@ export function ApprovalCenterPage() {
         icon={ShieldCheck}
         actions={
           <Button size="sm" onClick={openNewApprovalDialog}>
-            <Plus className="mr-1.5 h-4 w-4" /> New Request
+            <Plus className="me-1.5 h-4 w-4" /> New Request
           </Button>
         }
       />

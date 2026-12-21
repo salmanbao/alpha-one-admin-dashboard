@@ -118,11 +118,11 @@ export function ClearingOpraConsolePage() {
                   <TableHead>Tenant</TableHead>
                   <TableHead>Clearing Broker</TableHead>
                   <TableHead>Data License</TableHead>
-                  <TableHead className="text-right">HTB Credit Line</TableHead>
+                  <TableHead className="text-end">HTB Credit Line</TableHead>
                   <TableHead>0DTE Cutoff</TableHead>
                   <TableHead>Auto-Liquidate 0DTE</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Route Control</TableHead>
+                  <TableHead className="text-end">Route Control</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -131,7 +131,7 @@ export function ClearingOpraConsolePage() {
                     <TableCell className="font-medium">{row.tenantName}</TableCell>
                     <TableCell>{row.executionBroker}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">{row.marketDataLicense}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       ${row.htbLocatePoolUsd.toLocaleString()}
                     </TableCell>
                     <TableCell className="font-mono text-xs">{row.zeroDteCutoffEt}</TableCell>
@@ -156,7 +156,7 @@ export function ClearingOpraConsolePage() {
                         {row.status}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button
                         size="sm"
                         variant="outline"

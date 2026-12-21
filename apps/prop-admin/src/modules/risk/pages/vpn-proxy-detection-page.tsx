@@ -303,7 +303,7 @@ export function VpnProxyDetectionPage() {
       cell: (r) => (
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setInspectRow(r)}>
-            <Eye className="mr-1 h-3 w-3" /> Inspect
+            <Eye className="me-1 h-3 w-3" /> Inspect
           </Button>
           {r.verdict !== "blocked" ? (
             <Button
@@ -315,7 +315,7 @@ export function VpnProxyDetectionPage() {
                 setBlockReason(`Flagged ${r.vector} (${r.asn}) with risk score ${r.riskScore}`);
               }}
             >
-              <Ban className="mr-1 h-3 w-3" /> Block
+              <Ban className="me-1 h-3 w-3" /> Block
             </Button>
           ) : (
             <Button
@@ -327,7 +327,7 @@ export function VpnProxyDetectionPage() {
                 toast({ title: "IP Allowlisted", description: `${r.ipAddress} exempted from VPN block.` });
               }}
             >
-              <CheckCircle2 className="mr-1 h-3 w-3" /> Allow
+              <CheckCircle2 className="me-1 h-3 w-3" /> Allow
             </Button>
           )}
         </div>
@@ -354,11 +354,11 @@ export function VpnProxyDetectionPage() {
                   setBlockReason(`Bulk block of ${selectedRows.length} flagged VPN/hosting IPs`);
                 }}
               >
-                <Ban className="mr-1 h-3.5 w-3.5" /> Block Selected ({selectedRows.length})
+                <Ban className="me-1 h-3.5 w-3.5" /> Block Selected ({selectedRows.length})
               </Button>
             )}
             <Button size="sm" variant="outline" onClick={() => navigate("account-ip-addresses")}>
-              <Network className="mr-1 h-3.5 w-3.5" /> Full IP Log
+              <Network className="me-1 h-3.5 w-3.5" /> Full IP Log
             </Button>
             <Button
               size="sm"
@@ -380,7 +380,7 @@ export function VpnProxyDetectionPage() {
                 )
               }
             >
-              <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1 h-3.5 w-3.5" /> Export CSV
             </Button>
           </div>
         }

@@ -219,10 +219,10 @@ export function ReferenceDataPage() {
         cell: (r) => (
           <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
             <Button size="sm" variant="ghost" className="text-xs" onClick={() => openEdit(r)}>
-              <Edit2 className="mr-1 h-3 w-3" />Edit
+              <Edit2 className="me-1 h-3 w-3" />Edit
             </Button>
             <Button size="sm" variant="ghost" className="text-xs text-rose-600 hover:text-rose-600 dark:text-rose-400" onClick={() => setDeleteTarget(r)}>
-              <Trash2 className="mr-1 h-3 w-3" />Delete
+              <Trash2 className="me-1 h-3 w-3" />Delete
             </Button>
           </div>
         ),
@@ -261,7 +261,7 @@ export function ReferenceDataPage() {
               {tenant.id === "platform" ? "Platform" : tenant.name}
             </span>
             <Button size="sm" onClick={openCreate}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               Add Entry
             </Button>
           </div>

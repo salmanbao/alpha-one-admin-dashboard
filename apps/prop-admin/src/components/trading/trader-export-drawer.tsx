@@ -738,7 +738,7 @@ export function TraderExportDrawer({
               disabled={!canExport || submitting || targetTraders.length === 0}
               onClick={handleRunExport}
             >
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               {submitting
                 ? "Generating..."
                 : routesToAsyncQueue

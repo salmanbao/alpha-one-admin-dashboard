@@ -181,14 +181,14 @@ export function ReferralRewardsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/referrals" className="whitespace-nowrap">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
+                <ArrowLeft className="me-1.5 h-4 w-4" />
                 Referral Dashboard
               </Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/checkout" className="whitespace-nowrap">
                 Redeem at Checkout
-                <ArrowUpRight className="ml-1.5 h-4 w-4" />
+                <ArrowUpRight className="ms-1.5 h-4 w-4" />
               </Link>
             </Button>
           </div>
@@ -308,12 +308,12 @@ export function ReferralRewardsPage() {
                   </div>
                 ) : unlocked ? (
                   <Button size="sm" className="w-full" onClick={() => handleClaimMilestone(ms)}>
-                    <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                    <Sparkles className="me-1.5 h-3.5 w-3.5" />
                     Claim Free Account Voucher
                   </Button>
                 ) : (
                   <Button size="sm" variant="outline" disabled className="w-full">
-                    <Lock className="mr-1.5 h-3.5 w-3.5" />
+                    <Lock className="me-1.5 h-3.5 w-3.5" />
                     {ms.threshold - referred} More Referrals Needed
                   </Button>
                 )}
@@ -408,7 +408,7 @@ export function ReferralRewardsPage() {
                   className="shrink-0 whitespace-nowrap"
                   onClick={() => handleDownloadAsset(asset)}
                 >
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  <Download className="me-1.5 h-3.5 w-3.5" />
                   Download
                 </Button>
               </div>
@@ -429,11 +429,11 @@ export function ReferralRewardsPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <TableHead className="pl-6 text-[11px]">Partner Tier</TableHead>
+                <TableHead className="ps-6 text-[11px]">Partner Tier</TableHead>
                 <TableHead className="text-[11px]">Qualification</TableHead>
                 <TableHead className="text-[11px]">Recurring Rate</TableHead>
                 <TableHead className="text-[11px]">Payout SLA</TableHead>
-                <TableHead className="pr-6 text-right text-[11px]">Status</TableHead>
+                <TableHead className="pe-6 text-end text-[11px]">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -445,7 +445,7 @@ export function ReferralRewardsPage() {
                     key={tier.id}
                     className={isCurrent ? "bg-emerald-500/[0.05] font-medium" : ""}
                   >
-                    <TableCell className="pl-6 text-xs font-semibold text-foreground">
+                    <TableCell className="ps-6 text-xs font-semibold text-foreground">
                       {tier.label}
                     </TableCell>
                     <TableCell className="font-mono text-xs text-muted-foreground">
@@ -455,7 +455,7 @@ export function ReferralRewardsPage() {
                       {tier.ratePct}%
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{tier.payoutSla}</TableCell>
-                    <TableCell className="pr-6 text-right">
+                    <TableCell className="pe-6 text-end">
                       {isCurrent ? (
                         <Badge variant="secondary" className="text-[10px] text-primary">
                           Current Tier

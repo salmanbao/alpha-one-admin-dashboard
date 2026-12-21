@@ -202,7 +202,7 @@ export function UserEventsPage() {
         icon={ScrollText}
         actions={
           <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -222,7 +222,7 @@ export function UserEventsPage() {
             <Filter className="h-3.5 w-3.5" />
             <span>Filters</span>
             {activeFilters > 0 ? (
-              <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">{activeFilters}</Badge>
+              <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">{activeFilters}</Badge>
             ) : null}
           </div>
           {/* Search */}
@@ -261,7 +261,7 @@ export function UserEventsPage() {
               <X className="h-3 w-3" /> Clear
             </Button>
           ) : null}
-          <span className={cn("ml-auto text-xs text-muted-foreground")}>
+          <span className={cn("ms-auto text-xs text-muted-foreground")}>
             {filtered.length} of {allEvents.length} events
           </span>
         </div>

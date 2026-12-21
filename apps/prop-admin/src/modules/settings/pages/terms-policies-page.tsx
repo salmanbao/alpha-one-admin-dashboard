@@ -656,7 +656,7 @@ export function TermsPoliciesPage() {
       cell: (r) => (
         <div className="flex items-center justify-end gap-1">
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setProofTarget(r)}>
-            <Eye className="mr-1 h-3 w-3" /> Proof
+            <Eye className="me-1 h-3 w-3" /> Proof
           </Button>
           {r.status === "pending_reaccept" ? (
             <Button
@@ -674,7 +674,7 @@ export function TermsPoliciesPage() {
                 toast({ title: "Reminder dispatched", description: `Sent re-acceptance notice to ${r.traderEmail}.` });
               }}
             >
-              <Send className="mr-1 h-3 w-3" /> Remind
+              <Send className="me-1 h-3 w-3" /> Remind
             </Button>
           ) : null}
         </div>
@@ -691,11 +691,11 @@ export function TermsPoliciesPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExportLedgerCsv}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export Ledger CSV
             </Button>
             <Button size="sm" onClick={() => setNewPolicyOpen(true)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               New Policy
             </Button>
           </div>
@@ -863,11 +863,11 @@ export function TermsPoliciesPage() {
 
                   <div className="flex flex-wrap items-center justify-end gap-2">
                     <Button type="button" size="sm" variant="outline" onClick={handleSaveDraft}>
-                      <Save className="mr-1.5 h-3.5 w-3.5" />
+                      <Save className="me-1.5 h-3.5 w-3.5" />
                       Save Current ({selectedPolicy.currentVersion})
                     </Button>
                     <Button type="button" size="sm" onClick={handlePublishNewVersion}>
-                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                      <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                       Publish {draftVersion}
                     </Button>
                   </div>
@@ -917,7 +917,7 @@ export function TermsPoliciesPage() {
                   </p>
                 </div>
                 <Button size="sm" variant="outline" onClick={handleExportLedgerCsv}>
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  <Download className="me-1.5 h-3.5 w-3.5" />
                   Export Chargeback CSV ({filteredLedger.length})
                 </Button>
               </div>
@@ -993,7 +993,7 @@ export function TermsPoliciesPage() {
                     toast({ title: "Evidence JSON copied", description: `Copied receipt ${proofTarget.proofId} for dispute submission.` });
                   }}
                 >
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  <Copy className="me-1.5 h-3.5 w-3.5" />
                   Copy Evidence JSON
                 </Button>
                 <Button size="sm" onClick={() => setProofTarget(null)}>Close</Button>

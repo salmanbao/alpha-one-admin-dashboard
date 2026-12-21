@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -137,7 +137,7 @@ const INITIAL_SAVED_SEGMENTS: SavedSegment[] = [
     barColor: "bg-primary",
     lastUsed: "12m ago",
     ownerInitials: "MV",
-    ownerBadgeClass: "bg-primary text-on-primary",
+    ownerBadgeClass: "bg-primary text-primary-foreground",
     ownerName: "Marcus V.",
     sharedCount: 8,
     category: "milestones",
@@ -155,7 +155,7 @@ const INITIAL_SAVED_SEGMENTS: SavedSegment[] = [
     barColor: "bg-error",
     lastUsed: "2h ago",
     ownerInitials: "MV",
-    ownerBadgeClass: "bg-primary text-on-primary",
+    ownerBadgeClass: "bg-primary text-primary-foreground",
     ownerName: "Marcus V.",
     sharedCount: 14,
     category: "high-risk",
@@ -191,7 +191,7 @@ const INITIAL_SAVED_SEGMENTS: SavedSegment[] = [
     barColor: "bg-primary",
     lastUsed: "3d ago",
     ownerInitials: "DS",
-    ownerBadgeClass: "bg-tsc text-on-secondary",
+    ownerBadgeClass: "bg-muted-foreground text-on-secondary",
     ownerName: "David S.",
     sharedCount: 4,
     category: "styles",
@@ -209,7 +209,7 @@ const INITIAL_SAVED_SEGMENTS: SavedSegment[] = [
     barColor: "bg-primary",
     lastUsed: "5d ago",
     ownerInitials: "SD",
-    ownerBadgeClass: "bg-primary-container text-on-primary-container",
+    ownerBadgeClass: "bg-primary-container text-primary-foreground-container",
     ownerName: "Sophie D.",
     sharedCount: 2,
     category: "milestones",
@@ -227,7 +227,7 @@ const INITIAL_SAVED_SEGMENTS: SavedSegment[] = [
     barColor: "bg-primary",
     lastUsed: "1w ago",
     ownerInitials: "MV",
-    ownerBadgeClass: "bg-primary text-on-primary",
+    ownerBadgeClass: "bg-primary text-primary-foreground",
     ownerName: "Marcus V.",
     sharedCount: 11,
     category: "geography",
@@ -270,7 +270,7 @@ const MATCHED_TRADERS: MatchedTrader[] = [
     payouts: 24500,
     equity: 142650,
     compliance: "Clean (Tier 1)",
-    complianceClass: "bg-primary-fixed/50 text-on-primary-fixed",
+    complianceClass: "bg-primary-fixed/50 text-primary-foreground-fixed",
     dotClass: "bg-primary",
     deskLabel: "London Desk",
   },
@@ -290,7 +290,7 @@ const MATCHED_TRADERS: MatchedTrader[] = [
     payouts: 18920,
     equity: 112400,
     compliance: "Clean (Tier 1)",
-    complianceClass: "bg-primary-fixed/50 text-on-primary-fixed",
+    complianceClass: "bg-primary-fixed/50 text-primary-foreground-fixed",
     dotClass: "bg-primary",
     deskLabel: "Manchester",
   },
@@ -337,7 +337,7 @@ const MATCHED_TRADERS: MatchedTrader[] = [
   {
     id: "tr-5",
     initials: "SR",
-    avatarBg: "bg-primary-fixed text-on-primary-fixed",
+    avatarBg: "bg-primary-fixed text-primary-foreground-fixed",
     name: "Sophia Rodriguez",
     flag: "🇺🇸",
     email: "s.rodriguez@miami.fx",
@@ -370,7 +370,7 @@ const MATCHED_TRADERS: MatchedTrader[] = [
     payouts: 14200,
     equity: 105600,
     compliance: "Clean (Tier 1)",
-    complianceClass: "bg-primary-fixed/50 text-on-primary-fixed",
+    complianceClass: "bg-primary-fixed/50 text-primary-foreground-fixed",
     dotClass: "bg-primary",
     deskLabel: "London Desk",
   },
@@ -689,7 +689,7 @@ export function CustomSegmentationStitchPage() {
         barColor: "bg-primary",
         lastUsed: "Just now",
         ownerInitials: "MV",
-        ownerBadgeClass: "bg-primary text-on-primary",
+        ownerBadgeClass: "bg-primary text-primary-foreground",
         ownerName: "Marcus V.",
         sharedCount: mode === "draft" ? 1 : 8,
         category: segmentCategory,
@@ -802,7 +802,7 @@ export function CustomSegmentationStitchPage() {
             >
               Operations Core
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <button
               type="button"
               onClick={() => navigate("analytics")}
@@ -810,7 +810,7 @@ export function CustomSegmentationStitchPage() {
             >
               Surveillance &amp; Intelligence
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span className="font-bold uppercase tracking-wider text-primary text-[10px]">
               Custom Segmentation Builder
             </span>
@@ -818,15 +818,15 @@ export function CustomSegmentationStitchPage() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-mono text-[11px] text-on-surface">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
-              <span className="text-tsc font-medium">Query Engine:</span>
+              <span className="text-muted-foreground font-medium">Query Engine:</span>
               <span className="font-semibold text-primary">ClickHouse OLAP</span>
             </div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-mono text-[11px] text-on-surface">
-              <span className="text-tsc font-medium">Daemon:</span>
+              <span className="text-muted-foreground font-medium">Daemon:</span>
               <span className="font-semibold text-on-surface">ACTIVE (0.4ms)</span>
             </div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container font-mono text-[11px] text-on-surface">
-              <span className="text-tsc font-medium">Cohort Sync:</span>
+              <span className="text-muted-foreground font-medium">Cohort Sync:</span>
               <span className="font-semibold text-on-surface">18,490 Traders</span>
             </div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-primary/10 text-primary font-mono text-[11px] font-bold">
@@ -838,8 +838,8 @@ export function CustomSegmentationStitchPage() {
         <div className="p-8 space-y-8">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="w-14 h-14 rounded-xl bg-primary flex items-center justify-center shadow-[0_4px_20px_rgba(46,50,48,0.06)] text-on-primary shrink-0">
-                <MsIcon name="filter_alt" className="text-3xl" />
+              <div className="w-14 h-14 rounded-xl bg-primary flex items-center justify-center shadow-[0_4px_20px_rgba(46,50,48,0.06)] text-primary-foreground shrink-0">
+                <PortalIcon name="filter_alt" className="text-3xl" />
               </div>
               <div>
                 <div className="flex items-center gap-3">
@@ -850,7 +850,7 @@ export function CustomSegmentationStitchPage() {
                     v2.4 Live
                   </span>
                 </div>
-                <p className="text-tsc text-sm mt-1 max-w-2xl leading-relaxed">
+                <p className="text-muted-foreground text-sm mt-1 max-w-2xl leading-relaxed">
                   Build reusable trader cohorts with multi-condition rule-based filters, dynamic boolean logic blocks, and real-time live preview.
                 </p>
               </div>
@@ -862,7 +862,7 @@ export function CustomSegmentationStitchPage() {
                 className="px-4 py-2.5 rounded-xl bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-highest transition-colors flex items-center gap-1.5"
                 id="btn-reset"
               >
-                <MsIcon name="restart_alt" className="text-sm" />
+                <PortalIcon name="restart_alt" className="text-sm" />
                 Clear / Reset
               </button>
               <button
@@ -877,18 +877,18 @@ export function CustomSegmentationStitchPage() {
                 }}
                 className="px-4 py-2.5 rounded-xl bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-highest transition-colors flex items-center gap-1.5"
               >
-                <MsIcon name="open_in_new" className="text-sm" />
+                <PortalIcon name="open_in_new" className="text-sm" />
                 Test in Analytics
               </button>
               <div className="relative inline-flex items-center">
                 <button
                   type="button"
                   onClick={handleNewSegment}
-                  className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 transition-all flex items-center gap-2 shadow-[0_4px_20px_rgba(46,50,48,0.06)]"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 transition-all flex items-center gap-2 shadow-[0_4px_20px_rgba(46,50,48,0.06)]"
                 >
-                  <MsIcon name="add_circle" className="text-sm" />
+                  <PortalIcon name="add_circle" className="text-sm" />
                   New Segment
-                  <MsIcon name="expand_more" className="text-sm" />
+                  <PortalIcon name="expand_more" className="text-sm" />
                 </button>
               </div>
             </div>
@@ -897,35 +897,35 @@ export function CustomSegmentationStitchPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-surface-container-low rounded-xl p-5 shadow-[0_4px_20px_rgba(46,50,48,0.06)] relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Saved Segments</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Saved Segments</span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-container text-on-secondary-container">Registry OK</span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-headline font-bold text-on-surface">{savedSegments.length}</span>
-                <span className="text-xs text-tsc font-medium">Defined</span>
+                <span className="text-xs text-muted-foreground font-medium">Defined</span>
               </div>
-              <div className="mt-2 text-xs text-tsc">
+              <div className="mt-2 text-xs text-muted-foreground">
                 {sharedFirmWideCount} shared firm-wide · {savedSegments.length - sharedFirmWideCount} restricted/private
               </div>
             </div>
 
             <div className="bg-surface-container-low rounded-xl p-5 shadow-[0_4px_20px_rgba(46,50,48,0.06)] relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Active Segments</span>
-                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">+3 this wk</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Segments</span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">+3 this wk</span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-headline font-bold text-on-surface">
                   {Math.max(1, savedSegments.length - 1)}
                 </span>
-                <span className="text-xs text-tsc font-medium">In Use</span>
+                <span className="text-xs text-muted-foreground font-medium">In Use</span>
               </div>
-              <div className="mt-2 text-xs text-tsc">Applied in BI &amp; Blotter within 30d</div>
+              <div className="mt-2 text-xs text-muted-foreground">Applied in BI &amp; Blotter within 30d</div>
             </div>
 
             <div className="bg-surface-container-low rounded-xl p-5 shadow-[0_4px_20px_rgba(46,50,48,0.06)] relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Avg Cohort Size</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Avg Cohort Size</span>
                 <span className="text-xs text-tertiary font-bold font-mono">7.7%</span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
@@ -934,23 +934,23 @@ export function CustomSegmentationStitchPage() {
                     savedSegments.reduce((acc, s) => acc + s.cohortSize, 0) / Math.max(1, savedSegments.length)
                   ).toLocaleString()}
                 </span>
-                <span className="text-xs text-tsc font-medium">Traders</span>
+                <span className="text-xs text-muted-foreground font-medium">Traders</span>
               </div>
-              <div className="mt-2 text-xs text-tsc">Normalized active trader base</div>
+              <div className="mt-2 text-xs text-muted-foreground">Normalized active trader base</div>
             </div>
 
             <div className="bg-surface-container-low rounded-xl p-5 shadow-[0_4px_20px_rgba(46,50,48,0.06)] relative overflow-hidden">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Largest Segment</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Largest Segment</span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-container text-on-secondary-container">US+UK L2</span>
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-headline font-bold text-on-surface">
                   {largestSegment.cohortSize.toLocaleString()}
                 </span>
-                <span className="text-xs text-tsc font-medium">Accounts</span>
+                <span className="text-xs text-muted-foreground font-medium">Accounts</span>
               </div>
-              <div className="mt-2 text-xs text-tsc truncate">{largestSegment.name}</div>
+              <div className="mt-2 text-xs text-muted-foreground truncate">{largestSegment.name}</div>
             </div>
           </div>
 
@@ -962,21 +962,21 @@ export function CustomSegmentationStitchPage() {
                     <select
                       value={sourceEntity}
                       onChange={(e) => setSourceEntity(e.target.value)}
-                      className="appearance-none bg-surface-container-lowest text-on-surface text-xs font-bold py-2 pl-3.5 pr-8 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer"
+                      className="appearance-none bg-surface-container-lowest text-on-surface text-xs font-bold py-2 ps-3.5 pe-8 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer"
                     >
                       <option>Source Entity: Trader (Profiles &amp; Behavioral)</option>
                       <option>Source Entity: Account (Risk &amp; Drawdown)</option>
                       <option>Source Entity: Payout (Ledgers &amp; Approval)</option>
                       <option>Source Entity: Order (Executions &amp; Routing)</option>
                     </select>
-                    <MsIcon name="expand_more" className="absolute right-2 top-2 text-sm text-tsc pointer-events-none" />
+                    <PortalIcon name="expand_more" className="absolute end-2 top-2 text-sm text-muted-foreground pointer-events-none" />
                   </div>
                   <div className="flex items-center rounded-lg p-0.5 bg-surface-container">
                     <button
                       type="button"
                       onClick={() => setTopLogic("AND")}
                       className={`px-3 py-1.5 rounded-md text-xs transition-all ${
-                        topLogic === "AND" ? "font-bold bg-primary text-on-primary shadow-sm" : "font-medium text-tsc hover:text-on-surface"
+                        topLogic === "AND" ? "font-bold bg-primary text-primary-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-on-surface"
                       }`}
                     >
                       Match ALL (AND)
@@ -985,7 +985,7 @@ export function CustomSegmentationStitchPage() {
                       type="button"
                       onClick={() => setTopLogic("OR")}
                       className={`px-3 py-1.5 rounded-md text-xs transition-all ${
-                        topLogic === "OR" ? "font-bold bg-primary text-on-primary shadow-sm" : "font-medium text-tsc hover:text-on-surface"
+                        topLogic === "OR" ? "font-bold bg-primary text-primary-foreground shadow-sm" : "font-medium text-muted-foreground hover:text-on-surface"
                       }`}
                     >
                       Match ANY (OR)
@@ -996,16 +996,16 @@ export function CustomSegmentationStitchPage() {
                   <button
                     type="button"
                     onClick={handleValidateSyntax}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                   >
                     Validate Syntax
                   </button>
                   <button
                     type="button"
-                    className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 shadow-sm transition-all flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 shadow-sm transition-all flex items-center gap-1.5"
                     onClick={() => setSo1(true)}
                   >
-                    <MsIcon name="save" className="text-sm" />
+                    <PortalIcon name="save" className="text-sm" />
                     Save Segment
                   </button>
                 </div>
@@ -1037,7 +1037,7 @@ export function CustomSegmentationStitchPage() {
                             <option key={opt}>{opt}</option>
                           ))}
                         </select>
-                        <MsIcon name="unfold_more" className="absolute right-2 top-2 text-xs text-tsc pointer-events-none" />
+                        <PortalIcon name="unfold_more" className="absolute end-2 top-2 text-xs text-muted-foreground pointer-events-none" />
                       </div>
                       <div className="relative">
                         <select
@@ -1053,7 +1053,7 @@ export function CustomSegmentationStitchPage() {
                             <option key={opt}>{opt}</option>
                           ))}
                         </select>
-                        <MsIcon name="unfold_more" className="absolute right-2 top-2 text-xs text-tsc pointer-events-none" />
+                        <PortalIcon name="unfold_more" className="absolute end-2 top-2 text-xs text-muted-foreground pointer-events-none" />
                       </div>
                       {rule.kind === "tags" ? (
                         <div className="flex items-center flex-wrap gap-1.5 bg-surface rounded-lg p-1.5">
@@ -1075,7 +1075,7 @@ export function CustomSegmentationStitchPage() {
                           <button
                             type="button"
                             onClick={() => handleAddTag(rule.id)}
-                            className="text-[11px] text-tertiary cursor-pointer hover:underline pl-1 font-medium"
+                            className="text-[11px] text-tertiary cursor-pointer hover:underline ps-1 font-medium"
                           >
                             + Add...
                           </button>
@@ -1095,7 +1095,7 @@ export function CustomSegmentationStitchPage() {
                               <option key={opt}>{opt}</option>
                             ))}
                           </select>
-                          <MsIcon name="unfold_more" className="absolute right-2 top-2 text-xs text-tsc pointer-events-none" />
+                          <PortalIcon name="unfold_more" className="absolute end-2 top-2 text-xs text-muted-foreground pointer-events-none" />
                         </div>
                       ) : (
                         <input
@@ -1118,7 +1118,7 @@ export function CustomSegmentationStitchPage() {
                       }}
                       className="w-8 h-8 rounded-lg flex items-center justify-center text-outline hover:text-error hover:bg-error-container/20 transition-colors self-end md:self-center shrink-0"
                     >
-                      <MsIcon name="delete" className="text-base" />
+                      <PortalIcon name="delete" className="text-base" />
                     </button>
                   </div>
                 ))}
@@ -1127,7 +1127,7 @@ export function CustomSegmentationStitchPage() {
                   <div className="p-4 rounded-xl bg-surface-container space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded bg-primary text-on-primary text-[10px] font-mono font-bold tracking-wide">
+                        <span className="px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-mono font-bold tracking-wide">
                           GROUP
                         </span>
                         <span className="text-xs font-bold text-on-surface">
@@ -1140,7 +1140,7 @@ export function CustomSegmentationStitchPage() {
                             type="button"
                             onClick={() => setGroupLogic("AND")}
                             className={`px-2 py-1 rounded text-[11px] ${
-                              groupLogic === "AND" ? "font-bold bg-primary text-on-primary" : "font-medium text-tsc"
+                              groupLogic === "AND" ? "font-bold bg-primary text-primary-foreground" : "font-medium text-muted-foreground"
                             }`}
                           >
                             ALL (AND)
@@ -1149,7 +1149,7 @@ export function CustomSegmentationStitchPage() {
                             type="button"
                             onClick={() => setGroupLogic("OR")}
                             className={`px-2 py-1 rounded text-[11px] ${
-                              groupLogic === "OR" ? "font-bold bg-primary text-on-primary" : "font-medium text-tsc"
+                              groupLogic === "OR" ? "font-bold bg-primary text-primary-foreground" : "font-medium text-muted-foreground"
                             }`}
                           >
                             ANY (OR)
@@ -1174,7 +1174,7 @@ export function CustomSegmentationStitchPage() {
                           <span
                             className={`inline-block px-2 py-0.5 rounded text-[11px] font-mono font-bold uppercase text-center w-full ${
                               idx === 0
-                                ? "bg-surface-container text-tsc"
+                                ? "bg-surface-container text-muted-foreground"
                                 : "bg-tertiary-fixed text-on-tertiary-fixed-variant"
                             }`}
                           >
@@ -1223,7 +1223,7 @@ export function CustomSegmentationStitchPage() {
                           onClick={() => setGroupRules((prev) => prev.filter((item) => item.id !== gr.id))}
                           className="w-7 h-7 rounded flex items-center justify-center text-outline hover:text-error transition-colors shrink-0"
                         >
-                          <MsIcon name="close" className="text-sm" />
+                          <PortalIcon name="close" className="text-sm" />
                         </button>
                       </div>
                     ))}
@@ -1244,7 +1244,7 @@ export function CustomSegmentationStitchPage() {
                         }
                         className="text-xs text-primary font-bold hover:underline inline-flex items-center gap-1"
                       >
-                        <MsIcon name="add" className="text-sm" />
+                        <PortalIcon name="add" className="text-sm" />
                         Add Rule to Group
                       </button>
                     </div>
@@ -1259,7 +1259,7 @@ export function CustomSegmentationStitchPage() {
                     onClick={handleAddRule}
                     className="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface text-xs font-bold hover:bg-surface-container-highest transition-colors flex items-center gap-1.5"
                   >
-                    <MsIcon name="add" className="text-base" />
+                    <PortalIcon name="add" className="text-base" />
                     Add Rule
                   </button>
                   <button
@@ -1270,17 +1270,17 @@ export function CustomSegmentationStitchPage() {
                     }}
                     className="px-3.5 py-2 rounded-xl bg-surface-container text-on-surface text-xs font-bold hover:bg-surface-container-highest transition-colors flex items-center gap-1.5"
                   >
-                    <MsIcon name="create_new_folder" className="text-base" />
+                    <PortalIcon name="create_new_folder" className="text-base" />
                     Add Rule Group
                   </button>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-mono text-tsc">Dialect: ClickHouse SQL</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">Dialect: ClickHouse SQL</span>
                 </div>
               </div>
 
               <div className="bg-surface-container-highest/60 rounded-xl p-3.5 font-mono text-xs text-on-surface-variant break-all leading-relaxed">
-                <span className="text-primary font-bold mr-1.5">SQL WHERE</span>
+                <span className="text-primary font-bold me-1.5">SQL WHERE</span>
                 {generatedSql}
               </div>
             </div>
@@ -1302,11 +1302,11 @@ export function CustomSegmentationStitchPage() {
                     <div className="text-4xl font-headline font-extrabold text-primary">
                       {matchedCount.toLocaleString()}
                     </div>
-                    <div className="text-xs text-tsc font-medium mt-0.5">Matching Traders Qualified</div>
+                    <div className="text-xs text-muted-foreground font-medium mt-0.5">Matching Traders Qualified</div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <span className="text-xs font-mono font-bold text-on-surface">{matchedPct}%</span>
-                    <div className="text-[11px] text-tsc">of 18,490 active</div>
+                    <div className="text-[11px] text-muted-foreground">of 18,490 active</div>
                   </div>
                 </div>
                 <div className="w-full bg-surface-container rounded-full h-2 overflow-hidden">
@@ -1317,22 +1317,22 @@ export function CustomSegmentationStitchPage() {
                 </div>
                 <div className="pt-2 grid grid-cols-3 gap-2 border-t border-surface-container text-center">
                   <div>
-                    <div className="text-[10px] uppercase font-bold text-tsc">Avg Win Rate</div>
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground">Avg Win Rate</div>
                     <div className="text-xs font-mono font-bold text-primary mt-0.5">64.2%</div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase font-bold text-tsc">Avg P&amp;L</div>
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground">Avg P&amp;L</div>
                     <div className="text-xs font-mono font-bold text-primary mt-0.5">+$14,820</div>
                   </div>
                   <div>
-                    <div className="text-[10px] uppercase font-bold text-tsc">Avg Equity</div>
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground">Avg Equity</div>
                     <div className="text-xs font-mono font-bold text-on-surface mt-0.5">$108.4k</div>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs font-bold text-tsc uppercase tracking-wider">
+                <div className="flex items-center justify-between text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   <span>Sample Real-time Matches</span>
                   <span className="text-[11px] font-normal lowercase">top 5 preview</span>
                 </div>
@@ -1342,7 +1342,7 @@ export function CustomSegmentationStitchPage() {
                       key={tr.id}
                       type="button"
                       onClick={() => setSo0(true)}
-                      className="w-full text-left p-3 rounded-lg bg-surface-container-lowest hover:bg-surface-container transition-colors flex items-center justify-between gap-3 shadow-sm"
+                      className="w-full text-start p-3 rounded-lg bg-surface-container-lowest hover:bg-surface-container transition-colors flex items-center justify-between gap-3 shadow-sm"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-xs font-bold text-on-surface shrink-0">
@@ -1353,14 +1353,14 @@ export function CustomSegmentationStitchPage() {
                             {tr.name}
                             <span className="text-[10px]">{tr.flag}</span>
                           </div>
-                          <div className="text-[11px] text-tsc truncate">{tr.passAgo}</div>
+                          <div className="text-[11px] text-muted-foreground truncate">{tr.passAgo}</div>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
+                      <div className="text-end shrink-0">
                         <div className="text-xs font-mono font-bold text-primary">
                           +${tr.payouts.toLocaleString()}
                         </div>
-                        <div className="text-[10px] text-tsc">{tr.deskLabel}</div>
+                        <div className="text-[10px] text-muted-foreground">{tr.deskLabel}</div>
                       </div>
                     </button>
                   ))}
@@ -1373,7 +1373,7 @@ export function CustomSegmentationStitchPage() {
                 onClick={() => setSo0(true)}
               >
                 View Full List ({matchedCount.toLocaleString()} Traders)
-                <MsIcon name="arrow_outward" className="text-sm" />
+                <PortalIcon name="arrow_outward" className="text-sm" />
               </button>
             </div>
           </div>
@@ -1388,14 +1388,14 @@ export function CustomSegmentationStitchPage() {
               </div>
               <div className="flex items-center gap-3">
                 <div className="relative">
-                  <MsIcon name="search" className="absolute left-2.5 top-2 text-xs text-tsc" />
+                  <PortalIcon name="search" className="absolute start-2.5 top-2 text-xs text-muted-foreground" />
                   <input
                     value={segmentSearch}
                     onChange={(e) => {
                       setSegmentSearch(e.target.value);
                       setRegistryPage(1);
                     }}
-                    className="pl-8 pr-3 py-1.5 rounded-lg bg-surface-container-lowest text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary w-48 sm:w-64"
+                    className="ps-8 pe-3 py-1.5 rounded-lg bg-surface-container-lowest text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary w-48 sm:w-64"
                     placeholder="Filter saved segments..."
                     type="text"
                   />
@@ -1405,44 +1405,44 @@ export function CustomSegmentationStitchPage() {
                   onClick={handleExportRegistryCsv}
                   className="px-3.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-on-surface text-xs font-semibold flex items-center gap-1.5 transition-colors"
                 >
-                  <MsIcon name="download" className="text-sm" />
+                  <PortalIcon name="download" className="text-sm" />
                   Export CSV
                 </button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
-                  <tr className="text-[11px] uppercase font-bold text-tsc border-b border-surface-container">
-                    <th className="pb-3 pr-4 font-semibold">Name &amp; Description</th>
+                  <tr className="text-[11px] uppercase font-bold text-muted-foreground border-b border-surface-container">
+                    <th className="pb-3 pe-4 font-semibold">Name &amp; Description</th>
                     <th className="pb-3 px-3 font-semibold">Entity</th>
                     <th className="pb-3 px-3 font-semibold">Rules</th>
                     <th className="pb-3 px-3 font-semibold">Logic</th>
                     <th className="pb-3 px-3 font-semibold">Cohort Size</th>
                     <th className="pb-3 px-3 font-semibold">Last Used</th>
                     <th className="pb-3 px-3 font-semibold">Owner &amp; Sharing</th>
-                    <th className="pb-3 pl-3 font-semibold text-right">Actions</th>
+                    <th className="pb-3 ps-3 font-semibold text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container">
                   {pagedSegments.map((seg) => (
                     <tr key={seg.id} className="hover:bg-surface-container/40 transition-colors">
-                      <td className="py-3.5 pr-4">
+                      <td className="py-3.5 pe-4">
                         <div className="font-bold text-on-surface">{seg.name}</div>
-                        <div className="text-[11px] text-tsc">{seg.description}</div>
+                        <div className="text-[11px] text-muted-foreground">{seg.description}</div>
                       </td>
                       <td className="py-3.5 px-3">
                         <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-surface-container text-on-surface">
                           {seg.entity}
                         </span>
                       </td>
-                      <td className="py-3.5 px-3 text-tsc font-mono">{seg.rulesSummary}</td>
+                      <td className="py-3.5 px-3 text-muted-foreground font-mono">{seg.rulesSummary}</td>
                       <td className="py-3.5 px-3">
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                             seg.logic === "AND"
-                              ? "bg-primary-fixed text-on-primary-fixed-variant"
+                              ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                               : "bg-secondary-container text-on-secondary-container"
                           }`}
                         >
@@ -1455,7 +1455,7 @@ export function CustomSegmentationStitchPage() {
                           <div className={`${seg.barColor} h-1 rounded-full`} style={{ width: `${seg.barPct}%` }}></div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-3 text-tsc">{seg.lastUsed}</td>
+                      <td className="py-3.5 px-3 text-muted-foreground">{seg.lastUsed}</td>
                       <td className="py-3.5 px-3">
                         <div className="flex items-center gap-1.5">
                           <span
@@ -1464,12 +1464,12 @@ export function CustomSegmentationStitchPage() {
                             {seg.ownerInitials}
                           </span>
                           <span className="text-on-surface font-medium">{seg.ownerName}</span>
-                          <span className="text-tsc text-[11px]">
+                          <span className="text-muted-foreground text-[11px]">
                             · {seg.visibility === "private" ? "Private" : `Shared (${seg.sharedCount})`}
                           </span>
                         </div>
                       </td>
-                      <td className="py-3.5 pl-3 text-right">
+                      <td className="py-3.5 ps-3 text-end">
                         <div className="flex items-center justify-end gap-1">
                           <button
                             type="button"
@@ -1489,7 +1489,7 @@ export function CustomSegmentationStitchPage() {
                             className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-primary"
                             title="Apply in Blotter"
                           >
-                            <MsIcon name="bolt" className="text-sm" />
+                            <PortalIcon name="bolt" className="text-sm" />
                           </button>
                           <button
                             type="button"
@@ -1502,10 +1502,10 @@ export function CustomSegmentationStitchPage() {
                               setTopLogic(seg.logic);
                               setSo1(true);
                             }}
-                            className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-tsc"
+                            className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-muted-foreground"
                             title="Edit"
                           >
-                            <MsIcon name="edit" className="text-sm" />
+                            <PortalIcon name="edit" className="text-sm" />
                           </button>
                           <button
                             type="button"
@@ -1525,10 +1525,10 @@ export function CustomSegmentationStitchPage() {
                               });
                               toast({ title: "Segment Duplicated", description: `Created "${copy.name}".` });
                             }}
-                            className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-tsc"
+                            className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-muted-foreground"
                             title="Duplicate"
                           >
-                            <MsIcon name="content_copy" className="text-sm" />
+                            <PortalIcon name="content_copy" className="text-sm" />
                           </button>
                           <button
                             type="button"
@@ -1546,7 +1546,7 @@ export function CustomSegmentationStitchPage() {
                             className="w-7 h-7 rounded hover:bg-surface-container flex items-center justify-center text-error"
                             title="Delete"
                           >
-                            <MsIcon name="delete" className="text-sm" />
+                            <PortalIcon name="delete" className="text-sm" />
                           </button>
                         </div>
                       </td>
@@ -1556,7 +1556,7 @@ export function CustomSegmentationStitchPage() {
               </table>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-surface-container text-xs text-tsc">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-3 border-t border-surface-container text-xs text-muted-foreground">
               <div>
                 Showing {filteredSegments.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} to{" "}
                 {Math.min(currentPage * pageSize, filteredSegments.length)} of {filteredSegments.length} segments
@@ -1566,7 +1566,7 @@ export function CustomSegmentationStitchPage() {
                   type="button"
                   disabled={currentPage <= 1}
                   onClick={() => setRegistryPage((p) => Math.max(1, p - 1))}
-                  className="px-2.5 py-1 rounded bg-surface-container text-tsc hover:text-on-surface disabled:opacity-40"
+                  className="px-2.5 py-1 rounded bg-surface-container text-muted-foreground hover:text-on-surface disabled:opacity-40"
                 >
                   Previous
                 </button>
@@ -1577,8 +1577,8 @@ export function CustomSegmentationStitchPage() {
                     onClick={() => setRegistryPage(p)}
                     className={`px-2.5 py-1 rounded ${
                       p === currentPage
-                        ? "bg-primary text-on-primary font-bold"
-                        : "bg-surface-container text-tsc hover:text-on-surface"
+                        ? "bg-primary text-primary-foreground font-bold"
+                        : "bg-surface-container text-muted-foreground hover:text-on-surface"
                     }`}
                   >
                     {p}
@@ -1588,7 +1588,7 @@ export function CustomSegmentationStitchPage() {
                   type="button"
                   disabled={currentPage >= totalPages}
                   onClick={() => setRegistryPage((p) => Math.min(totalPages, p + 1))}
-                  className="px-2.5 py-1 rounded bg-surface-container text-tsc hover:text-on-surface disabled:opacity-40"
+                  className="px-2.5 py-1 rounded bg-surface-container text-muted-foreground hover:text-on-surface disabled:opacity-40"
                 >
                   Next
                 </button>
@@ -1651,7 +1651,7 @@ export function CustomSegmentationStitchPage() {
                   className="p-2 rounded-xl bg-surface-container text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors focus:outline-none"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div className="grid grid-cols-4 gap-3.5 mt-5">
@@ -1693,11 +1693,11 @@ export function CustomSegmentationStitchPage() {
 
             <div className="px-8 py-3.5 bg-surface-container/60 flex items-center justify-between gap-3">
               <div className="relative flex-1 max-w-sm">
-                <MsIcon name="search" className="absolute left-3 top-2.5 text-[18px] text-on-surface-variant" />
+                <PortalIcon name="search" className="absolute start-3 top-2.5 text-[18px] text-on-surface-variant" />
                 <input
                   value={traderSearch}
                   onChange={(e) => setTraderSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                  className="w-full ps-9 pe-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                   placeholder="Search matched traders by name, login, email..."
                   type="text"
                 />
@@ -1707,14 +1707,14 @@ export function CustomSegmentationStitchPage() {
                   <select
                     value={traderSort}
                     onChange={(e) => setTraderSort(e.target.value as "date" | "pnl" | "winrate" | "equity")}
-                    className="appearance-none pl-3 pr-8 py-2 bg-surface-container-lowest text-xs font-semibold text-on-surface rounded-xl shadow-sm focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                    className="appearance-none ps-3 pe-8 py-2 bg-surface-container-lowest text-xs font-semibold text-on-surface rounded-xl shadow-sm focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                   >
                     <option value="date">Sort by: Phase 2 Pass Date (Newest)</option>
                     <option value="pnl">Sort by: Highest Net P&amp;L</option>
                     <option value="winrate">Sort by: Highest Win Rate</option>
                     <option value="equity">Sort by: Largest Balance/Equity</option>
                   </select>
-                  <MsIcon name="unfold_more" className="absolute right-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
+                  <PortalIcon name="unfold_more" className="absolute end-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
                 </div>
                 <button
                   type="button"
@@ -1732,7 +1732,7 @@ export function CustomSegmentationStitchPage() {
                   }}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-lowest hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors shadow-sm"
                 >
-                  <MsIcon name="label" className="text-[16px] text-tertiary" />
+                  <PortalIcon name="label" className="text-[16px] text-tertiary" />
                   <span>{bulkTagged ? "Tagged" : "Bulk Tag"}</span>
                 </button>
                 <button
@@ -1740,24 +1740,24 @@ export function CustomSegmentationStitchPage() {
                   onClick={handleExportCohortTraders}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-lowest hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors shadow-sm"
                 >
-                  <MsIcon name="download" className="text-[16px] text-primary" />
+                  <PortalIcon name="download" className="text-[16px] text-primary" />
                   <span>CSV</span>
                 </button>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto px-8 py-4 space-y-1">
-              <table className="w-full text-left">
+              <table className="w-full text-start">
                 <thead>
                   <tr className="text-[11px] font-mono uppercase tracking-wider text-on-surface-variant bg-surface-container-low/50 rounded-lg">
-                    <th className="py-2.5 pl-3.5 pr-2 rounded-l-lg font-bold">Trader &amp; Country</th>
+                    <th className="py-2.5 ps-3.5 pe-2 rounded-s-lg font-bold">Trader &amp; Country</th>
                     <th className="py-2.5 px-2 font-bold">Platform / Login</th>
                     <th className="py-2.5 px-2 font-bold">P2 Pass</th>
-                    <th className="py-2.5 px-2 font-bold text-right">Win Rate</th>
-                    <th className="py-2.5 px-2 font-bold text-right">Payouts</th>
-                    <th className="py-2.5 px-2 font-bold text-right">Equity</th>
+                    <th className="py-2.5 px-2 font-bold text-end">Win Rate</th>
+                    <th className="py-2.5 px-2 font-bold text-end">Payouts</th>
+                    <th className="py-2.5 px-2 font-bold text-end">Equity</th>
                     <th className="py-2.5 px-3 font-bold text-center">Compliance</th>
-                    <th className="py-2.5 pr-3.5 pl-2 text-right rounded-r-lg font-bold">Action</th>
+                    <th className="py-2.5 pe-3.5 ps-2 text-end rounded-e-lg font-bold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="text-xs">
@@ -1766,7 +1766,7 @@ export function CustomSegmentationStitchPage() {
                       key={tr.id}
                       className={`hover:bg-surface-container transition-colors group ${tr.cautionRow ? "bg-tertiary-fixed/15" : ""}`}
                     >
-                      <td className="py-3 pl-3.5 pr-2">
+                      <td className="py-3 ps-3.5 pe-2">
                         <div className="flex items-center gap-2.5">
                           <div
                             className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-[11px] ${tr.avatarBg}`}
@@ -1790,11 +1790,11 @@ export function CustomSegmentationStitchPage() {
                         <span className="text-primary font-semibold">{tr.passAgo}</span>
                         <span className="block text-[10px] text-tertiary">{tr.passDate}</span>
                       </td>
-                      <td className="py-3 px-2 text-right font-mono font-bold text-on-surface">{tr.winRate.toFixed(1)}%</td>
-                      <td className="py-3 px-2 text-right font-mono font-bold text-primary">
+                      <td className="py-3 px-2 text-end font-mono font-bold text-on-surface">{tr.winRate.toFixed(1)}%</td>
+                      <td className="py-3 px-2 text-end font-mono font-bold text-primary">
                         ${tr.payouts.toLocaleString()}
                       </td>
-                      <td className="py-3 px-2 text-right font-mono font-bold text-on-surface">
+                      <td className="py-3 px-2 text-end font-mono font-bold text-on-surface">
                         ${tr.equity.toLocaleString()}
                       </td>
                       <td className="py-3 px-3 text-center">
@@ -1805,7 +1805,7 @@ export function CustomSegmentationStitchPage() {
                           {tr.compliance}
                         </span>
                       </td>
-                      <td className="py-3 pr-3.5 pl-2 text-right">
+                      <td className="py-3 pe-3.5 ps-2 text-end">
                         <button
                           type="button"
                           onClick={() => {
@@ -1818,10 +1818,10 @@ export function CustomSegmentationStitchPage() {
                             setSo0(false);
                             navigate("trader-detail");
                           }}
-                          className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-on-primary-fixed-variant transition-colors p-1 rounded hover:bg-surface-container-high"
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:text-primary-foreground-fixed-variant transition-colors p-1 rounded hover:bg-surface-container-high"
                         >
                           <span>Inspect</span>
-                          <MsIcon name="arrow_outward" className="text-[13px]" />
+                          <PortalIcon name="arrow_outward" className="text-[13px]" />
                         </button>
                       </td>
                     </tr>
@@ -1836,7 +1836,7 @@ export function CustomSegmentationStitchPage() {
                   Showing <strong className="text-on-surface font-mono">1–{sortedTraders.length}</strong> of{" "}
                   <strong className="text-on-surface font-mono">{matchedCount.toLocaleString()}</strong> matching traders
                 </span>
-                <span className="text-tertiary ml-2 font-mono font-semibold">· Page {sheetPage} of 156</span>
+                <span className="text-tertiary ms-2 font-mono font-semibold">· Page {sheetPage} of 156</span>
               </div>
               <div className="flex items-center gap-1 text-xs">
                 <button
@@ -1854,7 +1854,7 @@ export function CustomSegmentationStitchPage() {
                     onClick={() => setSheetPage(p)}
                     className={`px-2.5 py-1 rounded-lg ${
                       sheetPage === p
-                        ? "bg-primary text-on-primary font-bold shadow-sm"
+                        ? "bg-primary text-primary-foreground font-bold shadow-sm"
                         : "bg-surface-container hover:bg-surface-container-high text-on-surface font-medium"
                     }`}
                   >
@@ -1905,15 +1905,15 @@ export function CustomSegmentationStitchPage() {
                     navigate("trading-accounts");
                   }}
                 >
-                  <MsIcon name="bolt" className="text-[16px] text-tertiary" />
+                  <PortalIcon name="bolt" className="text-[16px] text-tertiary" />
                   <span>Apply Segment to Blotter</span>
                 </button>
                 <button
                   type="button"
-                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container text-xs font-bold transition-all shadow-md active:scale-95"
+                  className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container text-xs font-bold transition-all shadow-md active:scale-95"
                   onClick={handleExportCohortTraders}
                 >
-                  <MsIcon name="file_download" className="text-[17px]" />
+                  <PortalIcon name="file_download" className="text-[17px]" />
                   <span>Export Full Cohort ({matchedCount.toLocaleString()} CSV)</span>
                 </button>
               </div>
@@ -1929,7 +1929,7 @@ export function CustomSegmentationStitchPage() {
           onClick={() => setSo1(false)}
         >
           <div
-            className="fixed top-0 right-0 h-full w-full max-w-[720px] bg-[#fcfbf9] shadow-[0_4px_30px_rgba(46,50,48,0.18)] z-50 flex flex-col justify-between overflow-hidden"
+            className="fixed top-0 end-0 h-full w-full max-w-[720px] bg-[#fcfbf9] shadow-[0_4px_30px_rgba(46,50,48,0.18)] z-50 flex flex-col justify-between overflow-hidden"
             id="segment-modal-drawer"
             onClick={(e) => e.stopPropagation()}
           >
@@ -1939,7 +1939,7 @@ export function CustomSegmentationStitchPage() {
                   <span className="text-[10px] font-mono uppercase tracking-widest text-tertiary font-bold">
                     Segmentation Engine // Cohort Definition Spec
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-mono font-bold tracking-tight">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[11px] font-mono font-bold tracking-tight">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                     READY TO PERSIST // {matchedCount.toLocaleString()} TRADERS
                   </span>
@@ -1950,7 +1950,7 @@ export function CustomSegmentationStitchPage() {
                   id="close-drawer-btn"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="space-y-1">
@@ -1967,7 +1967,7 @@ export function CustomSegmentationStitchPage() {
               <div className="p-4 rounded-xl bg-surface-container-low shadow-[0_4px_20px_rgba(46,50,48,0.06)] space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
-                    <MsIcon name="data_exploration" className="text-primary text-[16px]" />
+                    <PortalIcon name="data_exploration" className="text-primary text-[16px]" />
                     Active Cohort Telemetry
                   </span>
                   <span className="text-[11px] font-mono text-primary font-bold">LIVE CACHE VERIFIED</span>
@@ -2016,7 +2016,7 @@ export function CustomSegmentationStitchPage() {
                       id="segment-name"
                       type="text"
                     />
-                    <span className="absolute right-3 top-2.5 text-[11px] font-mono text-tertiary font-medium">
+                    <span className="absolute end-3 top-2.5 text-[11px] font-mono text-tertiary font-medium">
                       ID: {editingSegmentId ?? "auto_gen"}
                     </span>
                   </div>
@@ -2032,7 +2032,7 @@ export function CustomSegmentationStitchPage() {
                       <select
                         value={segmentCategory}
                         onChange={(e) => setSegmentCategory(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:bg-surface-container appearance-none transition-all pr-9 font-medium"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:bg-surface-container appearance-none transition-all pe-9 font-medium"
                         id="segment-category"
                       >
                         <option value="milestones">Milestone &amp; Retention</option>
@@ -2041,7 +2041,7 @@ export function CustomSegmentationStitchPage() {
                         <option value="styles">Scalpers &amp; High-Frequency Styles</option>
                         <option value="payouts">Pending Milestone Approvals</option>
                       </select>
-                      <MsIcon name="expand_more" className="absolute right-2.5 top-2.5 text-on-surface-variant pointer-events-none text-[18px]" />
+                      <PortalIcon name="expand_more" className="absolute end-2.5 top-2.5 text-on-surface-variant pointer-events-none text-[18px]" />
                     </div>
                   </div>
                   <div>
@@ -2052,7 +2052,7 @@ export function CustomSegmentationStitchPage() {
                       <select
                         value={retentionTtl}
                         onChange={(e) => setRetentionTtl(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:bg-surface-container appearance-none transition-all pr-9 font-medium"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:bg-surface-container appearance-none transition-all pe-9 font-medium"
                         id="retention-ttl"
                       >
                         <option value="realtime">Continuous Real-time (CDC Streams)</option>
@@ -2060,7 +2060,7 @@ export function CustomSegmentationStitchPage() {
                         <option value="daily">Daily EOD Snapshot (21:00 UTC)</option>
                         <option value="static">Freeze Snapshot (Immutable Cohort)</option>
                       </select>
-                      <MsIcon name="schedule" className="absolute right-2.5 top-2.5 text-on-surface-variant pointer-events-none text-[18px]" />
+                      <PortalIcon name="schedule" className="absolute end-2.5 top-2.5 text-on-surface-variant pointer-events-none text-[18px]" />
                     </div>
                   </div>
                 </div>
@@ -2105,7 +2105,7 @@ export function CustomSegmentationStitchPage() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-on-surface">Shared Firm-Wide (All Operations Desks)</span>
-                        <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-mono font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[10px] font-mono font-bold">
                           RECOMMENDED
                         </span>
                       </div>
@@ -2247,7 +2247,7 @@ export function CustomSegmentationStitchPage() {
               </div>
 
               <div className="p-4 rounded-xl bg-secondary-container text-on-secondary-container flex items-start gap-3 text-xs leading-relaxed">
-                <MsIcon name="info" className="text-tertiary text-[20px] shrink-0 mt-0.5" />
+                <PortalIcon name="info" className="text-tertiary text-[20px] shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <span className="font-bold text-on-surface block">Registry Immutability &amp; Cascade Notice</span>
                   <p className="text-[11px] text-on-secondary-container">
@@ -2267,7 +2267,7 @@ export function CustomSegmentationStitchPage() {
                 id="cancel-action-btn"
                 onClick={() => setSo1(false)}
               >
-                <MsIcon name="close" className="text-[16px]" />
+                <PortalIcon name="close" className="text-[16px]" />
                 Cancel
               </button>
               <div className="flex items-center gap-3">
@@ -2281,12 +2281,12 @@ export function CustomSegmentationStitchPage() {
                 </button>
                 <button
                   type="button"
-                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-bold shadow-[0_4px_20px_rgba(46,50,48,0.06)] hover:shadow-md transition-all flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-primary-foreground text-xs font-bold shadow-[0_4px_20px_rgba(46,50,48,0.06)] hover:shadow-md transition-all flex items-center gap-2"
                   id="publish-segment-btn"
                   onClick={() => handleSaveSegment("publish")}
                 >
                   <span>Save &amp; Publish Segment</span>
-                  <MsIcon name="check_circle" className="text-[18px]" />
+                  <PortalIcon name="check_circle" className="text-[18px]" />
                 </button>
               </div>
             </div>

@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -710,7 +710,7 @@ export function PayoutMethodsConfigStitchPage() {
   const renderStatusPill = (status: RailStatus) => {
     if (status === "Active") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[11px] font-bold">
           <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
           Active
         </span>
@@ -727,14 +727,14 @@ export function PayoutMethodsConfigStitchPage() {
     if (status === "Test Mode") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[11px] font-bold">
-          <span className="w-1.5 h-1.5 rounded-full bg-tsc"></span>
+          <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground"></span>
           Test Mode
         </span>
       );
     }
     if (status === "Setup Required") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-on-error-container text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold">
           <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
           Setup Required
         </span>
@@ -756,19 +756,19 @@ export function PayoutMethodsConfigStitchPage() {
             <button
               type="button"
               onClick={() => navigate("overview")}
-              className="font-label text-[11px] font-bold tracking-widest text-tsc uppercase hover:text-on-surface transition-colors"
+              className="font-label text-[11px] font-bold tracking-widest text-muted-foreground uppercase hover:text-on-surface transition-colors"
             >
               Operations Core
             </button>
-            <span className="text-outline-variant text-xs">/</span>
+            <span className="text-muted-foreground/60 text-xs">/</span>
             <button
               type="button"
               onClick={() => navigate("payouts")}
-              className="font-label text-[11px] font-bold tracking-widest text-tsc uppercase hover:text-on-surface transition-colors"
+              className="font-label text-[11px] font-bold tracking-widest text-muted-foreground uppercase hover:text-on-surface transition-colors"
             >
               Payouts
             </button>
-            <span className="text-outline-variant text-xs">/</span>
+            <span className="text-muted-foreground/60 text-xs">/</span>
             <span className="font-label text-[11px] font-extrabold tracking-widest text-primary uppercase">
               Methods Configuration
             </span>
@@ -784,7 +784,7 @@ export function PayoutMethodsConfigStitchPage() {
               </span>
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-semibold">
-              <MsIcon name="lock" className="text-[14px] text-tertiary" />
+              <PortalIcon name="lock" className="text-[14px] text-tertiary" />
               <span>PCI-DSS / ISO 27001 VAULT ENCRYPTED</span>
             </div>
           </div>
@@ -792,8 +792,8 @@ export function PayoutMethodsConfigStitchPage() {
 
         <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed shadow-sm shrink-0">
-              <MsIcon name="account_balance" className="text-[26px]" />
+            <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed shadow-sm shrink-0">
+              <PortalIcon name="account_balance" className="text-[26px]" />
             </div>
             <div>
               <div className="flex items-center gap-3">
@@ -815,15 +815,15 @@ export function PayoutMethodsConfigStitchPage() {
               onClick={handleTestAllConnections}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container text-on-surface text-xs font-bold hover:bg-surface-container-high transition-all shadow-sm active:scale-[0.98]"
             >
-              <MsIcon name="sensors" className="text-[18px] text-primary" />
+              <PortalIcon name="sensors" className="text-[18px] text-primary" />
               <span>Test All Connections</span>
             </button>
             <button
               type="button"
               onClick={openCreateSheet}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:opacity-95 transition-all shadow-sm active:scale-[0.98]"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-95 transition-all shadow-sm active:scale-[0.98]"
             >
-              <MsIcon name="add" className="text-[18px]" />
+              <PortalIcon name="add" className="text-[18px]" />
               <span>Add Payout Method</span>
             </button>
           </div>
@@ -832,9 +832,9 @@ export function PayoutMethodsConfigStitchPage() {
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between relative overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="font-label text-xs font-bold uppercase tracking-wider text-tsc">Active Methods</span>
+              <span className="font-label text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Methods</span>
               <span className="w-8 h-8 rounded-lg bg-primary-fixed/60 flex items-center justify-center text-primary">
-                <MsIcon name="check_circle" className="text-[18px]" />
+                <PortalIcon name="check_circle" className="text-[18px]" />
               </span>
             </div>
             <div>
@@ -851,9 +851,9 @@ export function PayoutMethodsConfigStitchPage() {
 
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between relative overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="font-label text-xs font-bold uppercase tracking-wider text-tsc">Total Configured</span>
-              <span className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-tsc">
-                <MsIcon name="hub" className="text-[18px]" />
+              <span className="font-label text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Configured</span>
+              <span className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-muted-foreground">
+                <PortalIcon name="hub" className="text-[18px]" />
               </span>
             </div>
             <div>
@@ -871,11 +871,11 @@ export function PayoutMethodsConfigStitchPage() {
 
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between relative overflow-hidden">
             <div className="flex items-center justify-between mb-3">
-              <span className="font-label text-xs font-bold uppercase tracking-wider text-tsc">
+              <span className="font-label text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Largest Single Ticket Cap
               </span>
               <span className="w-8 h-8 rounded-lg bg-secondary-container flex items-center justify-center text-on-secondary-container">
-                <MsIcon name="payments" className="text-[18px]" />
+                <PortalIcon name="payments" className="text-[18px]" />
               </span>
             </div>
             <div>
@@ -894,7 +894,7 @@ export function PayoutMethodsConfigStitchPage() {
                 Pending Gateway Review
               </span>
               <span className="w-8 h-8 rounded-lg bg-tertiary-fixed/60 flex items-center justify-center text-on-tertiary-container">
-                <MsIcon name="emergency_home" className="text-[18px]" />
+                <PortalIcon name="emergency_home" className="text-[18px]" />
               </span>
             </div>
             <div>
@@ -924,7 +924,7 @@ export function PayoutMethodsConfigStitchPage() {
               onClick={() => setFilterTab("all")}
               className={`px-3 py-1.5 rounded-lg transition-colors ${
                 filterTab === "all"
-                  ? "bg-primary text-on-primary shadow-sm"
+                  ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
@@ -935,7 +935,7 @@ export function PayoutMethodsConfigStitchPage() {
               onClick={() => setFilterTab("active")}
               className={`px-3 py-1.5 rounded-lg transition-colors ${
                 filterTab === "active"
-                  ? "bg-primary text-on-primary shadow-sm"
+                  ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
@@ -946,7 +946,7 @@ export function PayoutMethodsConfigStitchPage() {
               onClick={() => setFilterTab("review")}
               className={`px-3 py-1.5 rounded-lg transition-colors ${
                 filterTab === "review"
-                  ? "bg-primary text-on-primary shadow-sm"
+                  ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
@@ -957,7 +957,7 @@ export function PayoutMethodsConfigStitchPage() {
               onClick={() => setFilterTab("disabled")}
               className={`px-3 py-1.5 rounded-lg transition-colors ${
                 filterTab === "disabled"
-                  ? "bg-primary text-on-primary shadow-sm"
+                  ? "bg-primary text-primary-foreground shadow-sm"
                   : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
@@ -988,7 +988,7 @@ export function PayoutMethodsConfigStitchPage() {
                           : "bg-surface-container-high text-primary"
                       }`}
                     >
-                      <MsIcon name={rail.icon} className="text-[24px]" />
+                      <PortalIcon name={rail.icon} className="text-[24px]" />
                     </div>
                     <div>
                       <h3 className="font-headline text-base font-bold text-on-surface">{rail.name}</h3>
@@ -1008,7 +1008,7 @@ export function PayoutMethodsConfigStitchPage() {
                     </span>
                   ))}
                   {rail.networkTag && (
-                    <span className="text-[11px] text-on-surface-variant ml-1 font-mono">{rail.networkTag}</span>
+                    <span className="text-[11px] text-on-surface-variant ms-1 font-mono">{rail.networkTag}</span>
                   )}
                 </div>
 
@@ -1051,7 +1051,7 @@ export function PayoutMethodsConfigStitchPage() {
                       rail.status === "Requires Review"
                         ? "bg-tertiary animate-pulse"
                         : rail.status === "Test Mode"
-                        ? "bg-tsc"
+                        ? "bg-muted-foreground"
                         : rail.status === "Disabled" || rail.status === "Setup Required"
                         ? "bg-error"
                         : "bg-primary"
@@ -1069,7 +1069,7 @@ export function PayoutMethodsConfigStitchPage() {
                     className="sr-only peer"
                     type="checkbox"
                   />
-                  <div className="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative"></div>
+                  <div className="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative"></div>
                   <span className="text-xs font-semibold text-on-surface">
                     {rail.enabled ? "Enabled" : rail.status === "Disabled" ? "Disabled" : "Staged"}
                   </span>
@@ -1117,7 +1117,7 @@ export function PayoutMethodsConfigStitchPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-xl bg-tertiary-container/30 flex items-center justify-center text-on-tertiary-container shadow-sm shrink-0">
-                <MsIcon name="shield_lock" className="text-[26px]" />
+                <PortalIcon name="shield_lock" className="text-[26px]" />
               </div>
               <div>
                 <h2 className="font-headline text-xl font-bold tracking-tight text-on-surface">
@@ -1129,7 +1129,7 @@ export function PayoutMethodsConfigStitchPage() {
               </div>
             </div>
             <div className="flex items-center gap-2 self-start md:self-auto">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-mono text-[11px] font-bold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed font-mono text-[11px] font-bold">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                 POLICY ENFORCED
               </span>
@@ -1153,9 +1153,9 @@ export function PayoutMethodsConfigStitchPage() {
                   <option>EUR — European Euro</option>
                   <option>GBP — British Pound Sterling</option>
                 </select>
-                <MsIcon
+                <PortalIcon
                   name="expand_more"
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px] pointer-events-none"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px] pointer-events-none"
                 />
               </div>
               <p className="font-body text-[11px] text-on-surface-variant">
@@ -1168,16 +1168,16 @@ export function PayoutMethodsConfigStitchPage() {
                 Dual-Custody Approval Threshold
               </label>
               <div className="relative">
-                <MsIcon
+                <PortalIcon
                   name="verified"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
                 />
                 <input
                   value={policyDraft.dualCustodyThreshold}
                   onChange={(e) =>
                     setPolicyDraft((prev) => ({ ...prev, dualCustodyThreshold: e.target.value }))
                   }
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-surface-container text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
                   type="text"
                 />
               </div>
@@ -1191,16 +1191,16 @@ export function PayoutMethodsConfigStitchPage() {
                 24h Cumulative Trader Velocity Cap
               </label>
               <div className="relative">
-                <MsIcon
+                <PortalIcon
                   name="speed"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
                 />
                 <input
                   value={policyDraft.velocityCap24h}
                   onChange={(e) =>
                     setPolicyDraft((prev) => ({ ...prev, velocityCap24h: e.target.value }))
                   }
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-surface-container text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
                   type="text"
                 />
               </div>
@@ -1214,16 +1214,16 @@ export function PayoutMethodsConfigStitchPage() {
                 Daily Aggregate Firm Disbursement Limit
               </label>
               <div className="relative">
-                <MsIcon
+                <PortalIcon
                   name="account_balance"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
                 />
                 <input
                   value={policyDraft.dailyFirmLimit}
                   onChange={(e) =>
                     setPolicyDraft((prev) => ({ ...prev, dailyFirmLimit: e.target.value }))
                   }
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-surface-container text-xs font-mono font-bold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
                   type="text"
                 />
               </div>
@@ -1247,7 +1247,7 @@ export function PayoutMethodsConfigStitchPage() {
                   className="sr-only peer"
                   type="checkbox"
                 />
-                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
+                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
                 <div className="space-y-1">
                   <span className="font-headline text-xs font-bold text-on-surface block">
                     Mandatory Crypto Address Whitelisting
@@ -1267,7 +1267,7 @@ export function PayoutMethodsConfigStitchPage() {
                   className="sr-only peer"
                   type="checkbox"
                 />
-                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
+                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
                 <div className="space-y-1">
                   <span className="font-headline text-xs font-bold text-on-surface block">
                     Automated Bank Reconcile &amp; MT940 Matching
@@ -1287,7 +1287,7 @@ export function PayoutMethodsConfigStitchPage() {
                   className="sr-only peer"
                   type="checkbox"
                 />
-                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
+                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
                 <div className="space-y-1">
                   <span className="font-headline text-xs font-bold text-on-surface block">
                     Weekend Disbursement Lock
@@ -1307,7 +1307,7 @@ export function PayoutMethodsConfigStitchPage() {
                   className="sr-only peer"
                   type="checkbox"
                 />
-                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
+                <div className="w-10 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative shrink-0 mt-0.5"></div>
                 <div className="space-y-1">
                   <span className="font-headline text-xs font-bold text-on-surface block">
                     Pre-Flight Algorithmic Anti-Hedging Enforcement
@@ -1322,7 +1322,7 @@ export function PayoutMethodsConfigStitchPage() {
 
           <div className="pt-6 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-surface-container/40 -mx-8 -mb-8 px-8 py-5 rounded-b-2xl">
             <div className="flex items-center gap-2 text-xs text-on-surface-variant font-medium">
-              <MsIcon name="history_edu" className="text-[16px] text-primary" />
+              <PortalIcon name="history_edu" className="text-[16px] text-primary" />
               <span>
                 Last policy update by <strong>Morgan Vance (Senior Desk Operator)</strong> · {savedPolicy.lastUpdated} · SOX 404 Signed
               </span>
@@ -1338,10 +1338,10 @@ export function PayoutMethodsConfigStitchPage() {
               <button
                 type="button"
                 onClick={handleSaveGlobalPolicy}
-                className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:opacity-95 shadow-sm transition-all active:scale-[0.98] inline-flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-95 shadow-sm transition-all active:scale-[0.98] inline-flex items-center gap-2"
               >
                 <span>Save Policy &amp; Thresholds</span>
-                <MsIcon name="check" className="text-[16px]" />
+                <PortalIcon name="check" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -1360,7 +1360,7 @@ export function PayoutMethodsConfigStitchPage() {
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
-                  <span className="font-mono text-[11px] tracking-widest uppercase font-semibold text-tsc">
+                  <span className="font-mono text-[11px] tracking-widest uppercase font-semibold text-muted-foreground">
                     {"Treasury Rails // Gateway Onboarding"}
                   </span>
                 </div>
@@ -1371,7 +1371,7 @@ export function PayoutMethodsConfigStitchPage() {
                   id="close-drawer-btn"
                   title="Close Panel"
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div>
@@ -1387,8 +1387,8 @@ export function PayoutMethodsConfigStitchPage() {
             <div className="flex-1 overflow-y-auto p-6 space-y-7 text-xs bg-surface-container-lowest">
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-label text-[11px] font-bold tracking-wider text-tsc uppercase flex items-center gap-1.5">
-                    <MsIcon name="account_balance" className="text-[15px] text-primary" />
+                  <span className="font-label text-[11px] font-bold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5">
+                    <PortalIcon name="account_balance" className="text-[15px] text-primary" />
                     1. Method Type Corridor
                   </span>
                   <span className="text-[10px] text-on-surface-variant font-medium">
@@ -1441,12 +1441,12 @@ export function PayoutMethodsConfigStitchPage() {
                           value={opt.value}
                         />
                         <div className="flex items-center justify-between mb-1.5">
-                          <MsIcon
+                          <PortalIcon
                             name={opt.icon}
-                            className={`text-[20px] ${active ? "text-primary" : "text-tsc"}`}
+                            className={`text-[20px] ${active ? "text-primary" : "text-muted-foreground"}`}
                           />
                           {active ? (
-                            <MsIcon name="check_circle" className="text-primary text-[18px]" />
+                            <PortalIcon name="check_circle" className="text-primary text-[18px]" />
                           ) : (
                             <span className="w-4 h-4 rounded-full bg-surface-container-highest"></span>
                           )}
@@ -1461,8 +1461,8 @@ export function PayoutMethodsConfigStitchPage() {
 
               <section className="space-y-4 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-label text-[11px] font-bold tracking-wider text-tsc uppercase flex items-center gap-1.5">
-                    <MsIcon name="tune" className="text-[15px] text-tertiary" />
+                  <span className="font-label text-[11px] font-bold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5">
+                    <PortalIcon name="tune" className="text-[15px] text-tertiary" />
                     2. Basic Configuration
                   </span>
                   <span className="text-[10px] text-on-surface-variant">Core Parameters</span>
@@ -1488,7 +1488,7 @@ export function PayoutMethodsConfigStitchPage() {
                       <select
                         value={formAdapter}
                         onChange={(e) => setFormAdapter(e.target.value)}
-                        className="w-full appearance-none px-3.5 py-2.5 pr-10 rounded-lg bg-surface-container-low text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer"
+                        className="w-full appearance-none px-3.5 py-2.5 pe-10 rounded-lg bg-surface-container-low text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer"
                       >
                         <option>SEPA ISO 20022 SCT-Inst Gateway v2.4 (RT1 / TIPS)</option>
                         <option>EBICS Corporate Direct Transfer Service v3.0</option>
@@ -1497,9 +1497,9 @@ export function PayoutMethodsConfigStitchPage() {
                         <option>Wise Platform Batch Transfers API v3</option>
                         <option>PayPal Payouts REST API v1</option>
                       </select>
-                      <MsIcon
+                      <PortalIcon
                         name="expand_more"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[18px]"
+                        className="absolute end-3 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[18px]"
                       />
                     </div>
                   </div>
@@ -1516,12 +1516,12 @@ export function PayoutMethodsConfigStitchPage() {
                             onClick={() => handleToggleCurrency(code)}
                             className={`curr-pill px-3 py-1.5 rounded-full text-xs transition-all flex items-center gap-1.5 ${
                               selected
-                                ? "font-bold bg-primary text-on-primary shadow-sm"
+                                ? "font-bold bg-primary text-primary-foreground shadow-sm"
                                 : "font-semibold bg-surface-container-high text-on-surface-variant hover:bg-surface-container-highest"
                             }`}
                             type="button"
                           >
-                            {selected && <MsIcon name="check" className="text-[14px]" />}
+                            {selected && <PortalIcon name="check" className="text-[14px]" />}
                             {code}
                           </button>
                         );
@@ -1533,8 +1533,8 @@ export function PayoutMethodsConfigStitchPage() {
 
               <section className="space-y-4 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-label text-[11px] font-bold tracking-wider text-tsc uppercase flex items-center gap-1.5">
-                    <MsIcon name="speed" className="text-[15px] text-tertiary" />
+                  <span className="font-label text-[11px] font-bold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5">
+                    <PortalIcon name="speed" className="text-[15px] text-tertiary" />
                     3. Transaction &amp; Clearing Limits
                   </span>
                   <span className="text-[10px] text-on-surface-variant">Tier-1 Safeguards</span>
@@ -1581,7 +1581,7 @@ export function PayoutMethodsConfigStitchPage() {
                         Dual-Custody Override Threshold
                       </label>
                       <span className="text-[10px] text-tertiary font-semibold flex items-center gap-1">
-                        <MsIcon name="gavel" className="text-[13px]" />
+                        <PortalIcon name="gavel" className="text-[13px]" />
                         Supervisor Sign-off
                       </span>
                     </div>
@@ -1597,8 +1597,8 @@ export function PayoutMethodsConfigStitchPage() {
 
               <section className="space-y-4 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-label text-[11px] font-bold tracking-wider text-tsc uppercase flex items-center gap-1.5">
-                    <MsIcon name="key" className="text-[15px] text-tertiary" />
+                  <span className="font-label text-[11px] font-bold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5">
+                    <PortalIcon name="key" className="text-[15px] text-tertiary" />
                     4. Gateway Integration &amp; Authentication
                   </span>
                   <span className="text-[10px] text-on-surface-variant font-mono">TLS 1.3 / mTLS</span>
@@ -1667,16 +1667,16 @@ export function PayoutMethodsConfigStitchPage() {
                         <input
                           value={formSigningKey}
                           onChange={(e) => setFormSigningKey(e.target.value)}
-                          className="w-full px-3.5 py-2.5 pr-9 rounded-lg bg-surface-container-low font-mono text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                          className="w-full px-3.5 py-2.5 pe-9 rounded-lg bg-surface-container-low font-mono text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                           type={showSigningKey ? "text" : "password"}
                         />
                         <button
                           type="button"
                           aria-label={showSigningKey ? "Hide signing key" : "Show signing key"}
                           onClick={() => setShowSigningKey((v) => !v)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
+                          className="absolute end-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface"
                         >
-                          <MsIcon name={showSigningKey ? "visibility" : "visibility_off"} className="text-[16px]" />
+                          <PortalIcon name={showSigningKey ? "visibility" : "visibility_off"} className="text-[16px]" />
                         </button>
                       </div>
                       <button
@@ -1685,7 +1685,7 @@ export function PayoutMethodsConfigStitchPage() {
                         className="px-3.5 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-semibold text-xs whitespace-nowrap shadow-sm transition-colors flex items-center gap-1.5"
                         id="ping-key-btn"
                       >
-                        <MsIcon name="network_ping" className="text-[15px] text-primary" />
+                        <PortalIcon name="network_ping" className="text-[15px] text-primary" />
                         <span>Test Key Ping</span>
                       </button>
                     </div>
@@ -1706,8 +1706,8 @@ export function PayoutMethodsConfigStitchPage() {
 
               <section className="space-y-3.5 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-label text-[11px] font-bold tracking-wider text-tsc uppercase flex items-center gap-1.5">
-                    <MsIcon name="shield" className="text-[15px] text-tertiary" />
+                  <span className="font-label text-[11px] font-bold tracking-wider text-muted-foreground uppercase flex items-center gap-1.5">
+                    <PortalIcon name="shield" className="text-[15px] text-tertiary" />
                     5. Operational Surveillance &amp; Safety Switches
                   </span>
                   <span className="text-[10px] text-primary font-bold">STRICT POLICIES</span>
@@ -1729,7 +1729,7 @@ export function PayoutMethodsConfigStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-10 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-10 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                   <div className="flex items-center justify-between gap-4 pt-2">
@@ -1746,7 +1746,7 @@ export function PayoutMethodsConfigStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-10 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-10 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                   <div className="flex items-center justify-between gap-4 pt-2">
@@ -1763,7 +1763,7 @@ export function PayoutMethodsConfigStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-10 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-10 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                 </div>
@@ -1774,10 +1774,10 @@ export function PayoutMethodsConfigStitchPage() {
               <button
                 type="button"
                 onClick={handleDownloadApiSpecs}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-tsc hover:text-on-surface transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors"
               >
                 <span>Download Adapter Spec JSON</span>
-                <MsIcon name="north_east" className="text-[14px]" />
+                <PortalIcon name="north_east" className="text-[14px]" />
               </button>
               <div className="flex items-center gap-3">
                 <button
@@ -1789,13 +1789,13 @@ export function PayoutMethodsConfigStitchPage() {
                   Cancel
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-[#3d6649] text-on-primary text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
+                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-[#3d6649] text-primary-foreground text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
                   id="submit-rail-btn"
                   type="button"
                   onClick={handleSaveRailSheet}
                 >
                   <span>{editingRailId ? "Save Rail Configuration" : "+ Provision & Enable Rail"}</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1815,10 +1815,10 @@ export function PayoutMethodsConfigStitchPage() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="w-12 h-12 rounded-2xl bg-error-container text-error flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-                    <MsIcon name="block" className="text-[26px]" />
+                    <PortalIcon name="block" className="text-[26px]" />
                   </div>
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-mono font-bold tracking-wider uppercase">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-mono font-bold tracking-wider uppercase">
                       <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
                       <span>{"Treasury Governance // Disbursement Interruption"}</span>
                     </div>
@@ -1836,18 +1836,18 @@ export function PayoutMethodsConfigStitchPage() {
                   type="button"
                   onClick={() => setDisableRailId(null)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
 
               <div className="bg-error-container/40 rounded-xl p-4 space-y-2.5">
                 <div className="flex items-center gap-2 text-error">
-                  <MsIcon name="warning" className="text-[18px]" />
-                  <span className="font-label text-xs font-bold uppercase tracking-wider text-on-error-container">
+                  <PortalIcon name="warning" className="text-[18px]" />
+                  <span className="font-label text-xs font-bold uppercase tracking-wider text-destructive-foreground-container">
                     Immediate Operational Impact:
                   </span>
                 </div>
-                <ul className="space-y-1.5 pl-6 text-xs text-on-error-container font-body leading-relaxed list-disc marker:text-error">
+                <ul className="space-y-1.5 ps-6 text-xs text-destructive-foreground-container font-body leading-relaxed list-disc marker:text-error">
                   <li>
                     <span className="font-semibold text-error">Queued Payouts</span> pending dispatch will follow your fallback routing choice below.
                   </li>
@@ -1865,16 +1865,16 @@ export function PayoutMethodsConfigStitchPage() {
                     <select
                       value={fallbackRail}
                       onChange={(e) => setFallbackRail(e.target.value)}
-                      className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3 py-2 pr-9 appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                      className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3 py-2 pe-9 appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                     >
                       <option>USDC ERC-20 (Ethereum Mainnet MPC Safe)</option>
                       <option>SWIFT Wire (Barclays Commercial Gateway)</option>
                       <option>SEPA Direct &amp; Instant (Eurozone Clearing)</option>
                       <option>None (Suspend Corridor Inflow Entirely)</option>
                     </select>
-                    <MsIcon
+                    <PortalIcon
                       name="expand_more"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[18px]"
+                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[18px]"
                     />
                   </div>
                 </div>
@@ -1930,16 +1930,16 @@ export function PayoutMethodsConfigStitchPage() {
                     <select
                       value={deactivateReason}
                       onChange={(e) => setDeactivateReason(e.target.value)}
-                      className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3 py-2 pr-9 appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                      className="w-full bg-surface-container text-xs font-semibold text-on-surface rounded-lg px-3 py-2 pe-9 appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                     >
                       <option>Scheduled Vault Maintenance</option>
                       <option>Gateway API Key Rotation</option>
                       <option>Regulatory / Compliance Review</option>
                       <option>Emergency Risk Halt</option>
                     </select>
-                    <MsIcon
+                    <PortalIcon
                       name="expand_more"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[18px]"
+                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[18px]"
                     />
                   </div>
                 </div>
@@ -1970,23 +1970,23 @@ export function PayoutMethodsConfigStitchPage() {
 
             <div className="px-7 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-1.5 text-on-surface-variant text-[11px] font-mono">
-                <MsIcon name="lock" className="text-[14px]" />
+                <PortalIcon name="lock" className="text-[14px]" />
                 <span>HSM-AUDIT-ID: #DIS-{disableTargetRail.id.toUpperCase()}</span>
               </div>
               <div className="flex items-center gap-2.5 w-full sm:w-auto justify-end">
                 <button
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                   type="button"
                   onClick={() => setDisableRailId(null)}
                 >
                   Cancel &amp; Keep Rail Active
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold text-on-error bg-error hover:bg-error/90 active:scale-[0.98] transition-all shadow-sm flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold text-destructive-foreground bg-error hover:bg-error/90 active:scale-[0.98] transition-all shadow-sm flex items-center gap-1.5"
                   type="button"
                   onClick={handleConfirmDisableRail}
                 >
-                  <MsIcon name="power_settings_new" className="text-[16px]" />
+                  <PortalIcon name="power_settings_new" className="text-[16px]" />
                   <span>Confirm &amp; Deactivate Rail</span>
                 </button>
               </div>

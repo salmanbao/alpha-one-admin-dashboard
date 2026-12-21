@@ -370,10 +370,10 @@ export function PayoutRulesPage() {
       <PageContent>
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => navigate("payouts-pending")}>
-            <ArrowLeft className="mr-1 h-3 w-3" /> Back to queue
+            <ArrowLeft className="me-1 h-3 w-3" /> Back to queue
           </Button>
           <Button size="sm" className="h-8 text-xs" onClick={() => setEditing({ rule: null })}>
-            <Plus className="mr-1 h-3 w-3" /> New rule
+            <Plus className="me-1 h-3 w-3" /> New rule
           </Button>
         </div>
 
@@ -418,7 +418,7 @@ export function PayoutRulesPage() {
                         aria-label={`Enable rule ${rule.name}`}
                       />
                       <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditing({ rule })}>
-                        <Pencil className="mr-1 h-3 w-3" /> Edit
+                        <Pencil className="me-1 h-3 w-3" /> Edit
                       </Button>
                       {confirmDelete === rule.id ? (
                         <>

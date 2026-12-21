@@ -19,7 +19,7 @@ export function FormsListPage() {
   const rows = listForms();
   const [open,setOpen]=useState(false); const [name,setName]=useState("");
   const cols: Column<FormDef>[] = [
-    {key:"name",header:"Form",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>navigate("form-editor",{id:r.id})}>{r.name}</button>},
+    {key:"name",header:"Form",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>navigate("form-editor",{id:r.id})}>{r.name}</button>},
     {key:"st",header:"Status",cell:r=><StatusBadge tone={r.status==="published"?"success":"warning"}>{r.status}</StatusBadge>},
     {key:"embed",header:"Embed target",cell:r=><span className="text-xs">{r.embedTarget}</span>},
     {key:"sub",header:"Submissions",numeric:true,cell:r=>r.submissions.toLocaleString()},
@@ -29,7 +29,7 @@ export function FormsListPage() {
   return (
     <Page>
       <PageHeader title="Forms & Lead Capture" description="Collect leads into CRM, segments and flows with consent receipts. Embed in landing pages, popups or external sites." icon={ClipboardList}
-        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="mr-1 h-4 w-4"/>New Form</Button>} />
+        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="me-1 h-4 w-4"/>New Form</Button>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-3"><MetricCard label="Forms" value={String(rows.length)} /><MetricCard label="Submissions (total)" value={rows.reduce((s,r)=>s+r.submissions,0).toLocaleString()} tone="positive" /><MetricCard label="Published" value={String(rows.filter(r=>r.status==="published").length)} /></div>
         <DataTable columns={cols} data={rows} rowKey={r=>r.id} pageSize={10} searchableText={r=>`${r.name} ${r.embedTarget}`} />

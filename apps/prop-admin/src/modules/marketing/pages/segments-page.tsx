@@ -53,7 +53,7 @@ export function SegmentsPage() {
 
   const columns: Column<Segment>[] = [
     { key: "name", header: "Name", sortValue: (s) => s.name, cell: (s) => (
-      <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => navigate("marketing-audience-builder", { id: s.id })}>{s.name}</button>
+      <button type="button" className="text-start font-medium text-primary hover:underline" onClick={() => navigate("marketing-audience-builder", { id: s.id })}>{s.name}</button>
     )},
     { key: "owner", header: "Owner", sortValue: (s) => s.owner, cell: (s) => <span className="text-xs">{s.owner}</span> },
     { key: "size", header: "Size", numeric: true, sortValue: (s) => s.size, cell: (s) => <span className="tabular-nums">{s.size.toLocaleString()}</span> },
@@ -83,7 +83,7 @@ export function SegmentsPage() {
   return (
     <Page>
       <PageHeader title="Segments" description="Reusable audience definitions with freshness, usage and consent coverage." icon={Layers}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => exportToCsv(rows, [{ key: "id", header: "ID", value: (s) => s.id }, { key: "name", header: "Segment", value: (s) => s.name }, { key: "owner", header: "Owner", value: (s) => s.owner }, { key: "size", header: "Members", value: (s) => s.size }, { key: "status", header: "Status", value: (s) => s.status }], "segments-export.csv")}><Download className="mr-1 h-4 w-4" />Export members CSV</Button><Button size="sm" onClick={() => navigate("marketing-audience-builder")}><Plus className="mr-1 h-4 w-4" />New Segment</Button></div>}
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => exportToCsv(rows, [{ key: "id", header: "ID", value: (s) => s.id }, { key: "name", header: "Segment", value: (s) => s.name }, { key: "owner", header: "Owner", value: (s) => s.owner }, { key: "size", header: "Members", value: (s) => s.size }, { key: "status", header: "Status", value: (s) => s.status }], "segments-export.csv")}><Download className="me-1 h-4 w-4" />Export members CSV</Button><Button size="sm" onClick={() => navigate("marketing-audience-builder")}><Plus className="me-1 h-4 w-4" />New Segment</Button></div>}
       />
       <PageContent>
         <div className="flex flex-wrap items-center gap-2">
@@ -99,7 +99,7 @@ export function SegmentsPage() {
 
         {all.length === 0 ? (
           <EmptyState title="No segments yet" description="Build a reusable audience over traders, leads and trading activity." icon={Layers}
-            action={<Button size="sm" onClick={() => navigate("marketing-audience-builder")}><Plus className="mr-1 h-4 w-4" />New Segment</Button>}
+            action={<Button size="sm" onClick={() => navigate("marketing-audience-builder")}><Plus className="me-1 h-4 w-4" />New Segment</Button>}
           />
         ) : (
           <DataTable columns={columns} data={rows} rowKey={(s) => s.id} searchableText={(s) => `${s.name} ${s.owner}`} pageSize={10} emptyTitle="No segments match" emptyDescription="Adjust filters or create a new segment."
@@ -119,7 +119,7 @@ export function SegmentsPage() {
             <AlertDialogDescription asChild>
               <div className="space-y-2 text-sm">
                 <p>These segments are referenced by active campaigns/flows and cannot be deleted:</p>
-                <ul className="list-disc pl-5 text-xs">{pendingDelete?.blockers.map((b, i) => <li key={i}>{b.kind}: {b.name}</li>)}</ul>
+                <ul className="list-disc ps-5 text-xs">{pendingDelete?.blockers.map((b, i) => <li key={i}>{b.kind}: {b.name}</li>)}</ul>
                 <p className="text-xs text-muted-foreground">Deactivate or reassign those references first, then try again.</p>
               </div>
             </AlertDialogDescription>

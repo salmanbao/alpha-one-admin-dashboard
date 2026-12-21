@@ -81,7 +81,7 @@ export function EvaluationDetailPage() {
               The evaluation you&apos;re looking for no longer exists.
             </p>
             <Button size="sm" variant="outline" onClick={close}>
-              <ChevronRight className="mr-1 h-4 w-4 rotate-180" /> Back to Evaluation Queue
+              <ChevronRight className="me-1 h-4 w-4 rotate-180" /> Back to Evaluation Queue
             </Button>
           </div>
         </PageContent>
@@ -128,7 +128,7 @@ export function EvaluationDetailPage() {
               <div className="min-w-0">
                 <h1 className="text-xl font-semibold tracking-tight text-foreground">
                   {ev.traderName}
-                  <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  <span className="ms-2 text-sm font-normal text-muted-foreground">
                     · {ev.id}
                   </span>
                 </h1>

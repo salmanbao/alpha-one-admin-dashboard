@@ -157,12 +157,12 @@ export function RecoveryCodesPage() {
             >
               {revealed ? (
                 <>
-                  <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                  <EyeOff className="me-1.5 h-3.5 w-3.5" />
                   Mask Codes
                 </>
               ) : (
                 <>
-                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  <Eye className="me-1.5 h-3.5 w-3.5" />
                   Reveal Codes
                 </>
               )}
@@ -182,21 +182,21 @@ export function RecoveryCodesPage() {
 
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
               <Button size="sm" onClick={handleDownload}>
-                <Download className="mr-1.5 h-3.5 w-3.5" />
+                <Download className="me-1.5 h-3.5 w-3.5" />
                 Download .txt
               </Button>
               <Button size="sm" variant="outline" onClick={handleCopyAll}>
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
+                <Copy className="me-1.5 h-3.5 w-3.5" />
                 Copy All
               </Button>
               <Button size="sm" variant="outline" onClick={handlePrint}>
-                <Printer className="mr-1.5 h-3.5 w-3.5" />
+                <Printer className="me-1.5 h-3.5 w-3.5" />
                 Print Codes
               </Button>
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button size="sm" variant="outline" className="text-amber-700 dark:text-amber-400">
-                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                    <RefreshCw className="me-1.5 h-3.5 w-3.5" />
                     Regenerate Set
                   </Button>
                 </AlertDialogTrigger>

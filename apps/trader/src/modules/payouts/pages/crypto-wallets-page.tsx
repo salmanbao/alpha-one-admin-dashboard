@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { KpiMetricCard, PageHeader } from "@/components/trader/shared";
+import { TraderDetailDrawer, TraderEmptyState } from "@/components/trader/page-micro-states";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 
 export function CryptoWalletsPage() {
@@ -35,6 +36,7 @@ export function CryptoWalletsPage() {
   const [label, setLabel] = useState("");
   const [chain, setChain] = useState<CryptoWhitelistWallet["chain"]>("ARB");
   const [address, setAddress] = useState("");
+  const [inspectedWallet, setInspectedWallet] = useState<CryptoWhitelistWallet | null>(null);
 
   const activeCount = ops.cryptoWallets.filter((w) => w.status === "active").length;
   const cooldownCount = ops.cryptoWallets.filter((w) => w.status === "cooldown").length;
@@ -113,10 +115,15 @@ export function CryptoWalletsPage() {
       <PageHeader
         title="Crypto Wallet Whitelist & 24h Cooldown Guard"
         description="Manage pre-screened TRC20, ERC20, Solana, Arbitrum, and Base addresses protected by Chainalysis/TRM KYT scoring and mandatory 24-hour withdrawal cooldowns."
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Withdrawal Methods", href: "/withdrawal-methods" },
+          { label: "Crypto Wallets" },
+        ]}
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/withdrawal-methods">
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Withdrawal Methods
             </Link>
           </Button>
@@ -155,60 +162,75 @@ export function CryptoWalletsPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="text-xs">Label</TableHead>
-                  <TableHead className="text-xs">Chain</TableHead>
-                  <TableHead className="text-xs">Address</TableHead>
-                  <TableHead className="text-right text-xs">KYT Score</TableHead>
-                  <TableHead className="text-xs">Status</TableHead>
-                  <TableHead className="text-right text-xs">Remove</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {ops.cryptoWallets.map((w) => (
-                  <TableRow key={w.id}>
-                    <TableCell className="text-xs font-semibold">{w.label}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="font-mono text-[10px]">{w.chain}</Badge>
-                    </TableCell>
-                    <TableCell className="max-w-[180px] truncate font-mono text-xs text-muted-foreground">
-                      {w.address}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
-                      {w.kytScore}/100
-                    </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={
-                          w.status === "active"
-                            ? "default"
-                            : w.status === "cooldown"
-                              ? "secondary"
-                              : "destructive"
-                        }
-                        className="text-[10px] capitalize"
-                      >
-                        {w.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                        onClick={() => handleRemoveWallet(w.id)}
-                        aria-label={`Remove ${w.label}`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </TableCell>
+            {ops.cryptoWallets.length === 0 ? (
+              <TraderEmptyState
+                icon={Wallet}
+                title="No whitelisted crypto wallets yet"
+                description="Submit an on-chain address using the form to begin the 24-hour KYT security cooldown."
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs">Label</TableHead>
+                    <TableHead className="text-xs">Chain</TableHead>
+                    <TableHead className="text-xs">Address</TableHead>
+                    <TableHead className="text-end text-xs">KYT Score</TableHead>
+                    <TableHead className="text-xs">Status</TableHead>
+                    <TableHead className="text-end text-xs">Remove</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {ops.cryptoWallets.map((w) => (
+                    <TableRow
+                      key={w.id}
+                      className="cursor-pointer hover:bg-muted/40"
+                      onClick={() => setInspectedWallet(w)}
+                    >
+                      <TableCell className="text-xs font-semibold">{w.label}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="font-mono text-[10px]">{w.chain}</Badge>
+                      </TableCell>
+                      <TableCell className="max-w-[180px] truncate font-mono text-xs text-muted-foreground">
+                        {w.address}
+                      </TableCell>
+                      <TableCell className="text-end font-mono text-xs tabular-nums">
+                        {w.kytScore}/100
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            w.status === "active"
+                              ? "default"
+                              : w.status === "cooldown"
+                                ? "secondary"
+                                : "destructive"
+                          }
+                          className="text-[10px] capitalize"
+                        >
+                          {w.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-end">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveWallet(w.id);
+                          }}
+                          aria-label={`Remove ${w.label}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 
@@ -270,6 +292,34 @@ export function CryptoWalletsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <TraderDetailDrawer
+        open={Boolean(inspectedWallet)}
+        onClose={() => setInspectedWallet(null)}
+        title={inspectedWallet ? inspectedWallet.label : "Wallet Audit"}
+        subtitle={inspectedWallet ? `${inspectedWallet.chain} · KYT Risk Score ${inspectedWallet.kytScore}/100` : undefined}
+      >
+        {inspectedWallet ? (
+          <div className="space-y-3 text-xs">
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Public Settlement Address</div>
+              <div className="mt-1 break-all font-mono text-foreground">{inspectedWallet.address}</div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border p-3">
+                <div className="text-muted-foreground">KYT Status</div>
+                <div className="mt-1 font-semibold capitalize">{inspectedWallet.status}</div>
+              </div>
+              <div className="rounded-lg border p-3">
+                <div className="text-muted-foreground">Cooldown Expiry</div>
+                <div className="mt-1 font-mono tabular-nums">
+                  {inspectedWallet.cooldownEndsAtIso ? inspectedWallet.cooldownEndsAtIso.slice(0, 16).replace("T", " ") : "Cleared"}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </TraderDetailDrawer>
     </div>
   );
 }

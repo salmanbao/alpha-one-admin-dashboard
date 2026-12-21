@@ -12,7 +12,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { toast } from "@/hooks/use-toast";
@@ -73,13 +73,13 @@ export function TeamMembersStitchPage() {
           <div className="relative w-full max-w-xl bg-surface-container-lowest rounded-xl shadow-2xl p-8 space-y-6">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary"><MsIcon name="person_add" className="text-2xl" /></div>
+                <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary"><PortalIcon name="person_add" className="text-2xl" /></div>
                 <div>
                   <h3 className="font-headline font-bold text-lg text-on-surface">Provision Operator Credential</h3>
                   <p className="text-xs text-on-surface-variant font-medium">Issue delegated enclave credentials into tenant directory</p>
                 </div>
               </div>
-              <button onClick={() => setInviteOpen(false)} className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition-colors"><MsIcon name="close" className="text-xl" /></button>
+              <button onClick={() => setInviteOpen(false)} className="w-8 h-8 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition-colors"><PortalIcon name="close" className="text-xl" /></button>
             </div>
             <div className="space-y-4">
               <div>
@@ -112,7 +112,7 @@ export function TeamMembersStitchPage() {
                 </div>
               </div>
               <div className="p-3.5 rounded-lg bg-surface-container-low flex items-start gap-3">
-<MsIcon name="verified_user" className="text-tertiary text-lg mt-0.5" />
+<PortalIcon name="verified_user" className="text-tertiary text-lg mt-0.5" />
                 <p className="text-xs text-on-surface-variant leading-relaxed">
                   Provisioning requires cryptographic counter-signature from active Key Custodian
                   <span className="font-semibold text-on-surface">Vance_M (CRO)</span>
@@ -122,8 +122,8 @@ export function TeamMembersStitchPage() {
             </div>
             <div className="flex items-center justify-end gap-3 pt-2">
               <button onClick={() => setInviteOpen(false)} className="px-4 py-2.5 rounded-lg text-sm font-semibold text-on-surface-variant hover:bg-surface-container transition-colors">                Cancel</button>
-              <button className="px-5 py-2.5 rounded-lg text-sm font-bold bg-primary text-on-primary hover:bg-primary-container hover:text-on-primary-container shadow-sm transition-all flex items-center gap-2" onClick={() => { setInviteOpen(false); setSo0(true); }}>
-<MsIcon name="lock" className="text-sm" />
+              <button className="px-5 py-2.5 rounded-lg text-sm font-bold bg-primary text-primary-foreground hover:bg-primary-container hover:text-primary-foreground-container shadow-sm transition-all flex items-center gap-2" onClick={() => { setInviteOpen(false); setSo0(true); }}>
+<PortalIcon name="lock" className="text-sm" />
                 <span>Generate Enclave Invite</span>
               </button>
             </div>
@@ -133,27 +133,27 @@ export function TeamMembersStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-surface-container-low px-4 py-2.5 rounded-lg shadow-[0_1px_4px_rgba(46,50,48,0.03)]">
             <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant">
               <span>Operations</span>
-<MsIcon name="chevron_right" className="text-xs text-outline-variant" />
+<PortalIcon name="chevron_right" className="text-xs text-muted-foreground/60" />
               <span>Settings &amp; Audit</span>
-<MsIcon name="chevron_right" className="text-xs text-outline-variant" />
+<PortalIcon name="chevron_right" className="text-xs text-muted-foreground/60" />
               <span className="text-primary font-bold">Team Members</span>
             </div>
             <div className="flex items-center gap-2 text-[11px] font-mono tracking-tight text-on-surface-variant">
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
               <span className="font-bold text-on-surface">SEC 17a-4 / SOC 2 TYPE II ENFORCED</span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span>Tenant Staff Ledger v4.2</span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span className="text-tertiary font-medium">FIPS 140-2 L3 HSM Signed</span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span>Active Operators: <span className="text-primary font-bold">14</span></span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span className="bg-surface-container px-2 py-0.5 rounded text-[10px] uppercase font-bold text-on-surface">Level 4 Governance Enclave</span>
             </div>
           </div>
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="w-14 h-14 rounded-xl bg-surface-container-highest flex items-center justify-center text-primary shadow-[0_2px_8px_rgba(74,124,89,0.12)]"><MsIcon name="badge" className="text-3xl" /></div>
+              <div className="w-14 h-14 rounded-xl bg-surface-container-highest flex items-center justify-center text-primary shadow-[0_2px_8px_rgba(74,124,89,0.12)]"><PortalIcon name="badge" className="text-3xl" /></div>
               <div className="space-y-1">
                 <div className="flex items-center gap-3">
                   <h1 className="font-headline font-bold text-3xl tracking-tight text-on-surface">Team Members</h1>
@@ -168,11 +168,11 @@ export function TeamMembersStitchPage() {
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <button className="px-4 py-2.5 rounded-xl bg-surface-container-lowest text-on-surface text-sm font-semibold hover:bg-surface-container shadow-sm flex items-center gap-2 transition-all" onClick={() => exportToCsv(STAFF, [{ key: "name", header: "Name", value: (s) => s.name }, { key: "email", header: "Email", value: (s) => s.email }, { key: "role", header: "Role", value: (s) => s.role }, { key: "status", header: "Status", value: (s) => s.status }], "team-members.csv") }>
-<MsIcon name="download" className="text-[18px] text-on-surface-variant" />
+<PortalIcon name="download" className="text-[18px] text-on-surface-variant" />
                 <span>Export CSV</span>
               </button>
-              <button className="px-4 py-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary-container hover:text-on-primary-container text-sm font-bold shadow-[0_2px_8px_rgba(74,124,89,0.25)] flex items-center gap-2 transition-all" onClick={() => setInviteOpen(true)}>
-<MsIcon name="person_add" className="text-[18px]" />
+              <button className="px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary-container hover:text-primary-foreground-container text-sm font-bold shadow-[0_2px_8px_rgba(74,124,89,0.25)] flex items-center gap-2 transition-all" onClick={() => setInviteOpen(true)}>
+<PortalIcon name="person_add" className="text-[18px]" />
                 <span>+ Invite User</span>
               </button>
             </div>
@@ -181,11 +181,11 @@ export function TeamMembersStitchPage() {
             <div className="bg-surface-container-lowest rounded-xl p-5 shadow-[0_1px_6px_rgba(46,50,48,0.04)] flex flex-col justify-between">
               <div className="flex items-start justify-between">
                 <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Total Staff</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">100% Verified Staff</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">100% Verified Staff</span>
               </div>
               <div className="mt-4 mb-2">                <div className="font-headline font-bold text-3xl text-on-surface">14 <span className="text-lg font-body font-normal text-on-surface-variant">Operators</span></div></div>
               <div className="text-xs text-on-surface-variant flex items-center gap-1.5 pt-2">
-<MsIcon name="trending_up" className="text-xs text-primary font-bold" />
+<PortalIcon name="trending_up" className="text-xs text-primary font-bold" />
                 <span className="font-semibold text-primary">+2</span>
                 added this quarter
               </div>
@@ -197,7 +197,7 @@ export function TeamMembersStitchPage() {
               </div>
               <div className="mt-4 mb-2">                <div className="font-headline font-bold text-3xl text-on-surface">18 <span className="text-lg font-body font-normal text-on-surface-variant">Roles Active</span></div></div>
               <div className="text-xs text-on-surface-variant flex items-center gap-1.5 pt-2">
-<MsIcon name="hub" className="text-xs text-tertiary" />
+<PortalIcon name="hub" className="text-xs text-tertiary" />
                 <span>Across 6 permission tiers</span>
               </div>
             </div>
@@ -208,7 +208,7 @@ export function TeamMembersStitchPage() {
               </div>
               <div className="mt-4 mb-2">                <div className="font-headline font-bold text-3xl text-on-surface">8 <span className="text-lg font-body font-normal text-on-surface-variant">Defined Tiers</span></div></div>
               <div className="text-xs text-on-surface-variant flex items-center gap-1.5 pt-2">
-<MsIcon name="security" className="text-xs text-primary" />
+<PortalIcon name="security" className="text-xs text-primary" />
                 <span>142 granular permissions</span>
               </div>
             </div>
@@ -219,7 +219,7 @@ export function TeamMembersStitchPage() {
               </div>
               <div className="mt-4 mb-2">                <div className="font-headline font-bold text-3xl text-on-surface">2 <span className="text-lg font-body font-normal text-on-surface-variant">In-Flight</span></div></div>
               <div className="text-xs text-tertiary font-semibold flex items-center gap-1.5 pt-2">
-<MsIcon name="hourglass_top" className="text-xs" />
+<PortalIcon name="hourglass_top" className="text-xs" />
                 <span>Expiring in &lt; 48 hours</span>
               </div>
             </div>
@@ -228,11 +228,11 @@ export function TeamMembersStitchPage() {
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3 flex-1">
                 <div className="relative flex-1 min-w-[260px] max-w-md">
-<MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant" />
-<input className="w-full pl-10 pr-4 py-2 rounded-lg bg-surface-container-low text-on-surface text-sm focus:outline-none focus:bg-surface-container placeholder:text-on-surface-variant/60 transition-colors" id="staffSearchInput" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder="Search staff by name, email, or role..." type="text" />
+<PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant" />
+<input className="w-full ps-10 pe-4 py-2 rounded-lg bg-surface-container-low text-on-surface text-sm focus:outline-none focus:bg-surface-container placeholder:text-on-surface-variant/60 transition-colors" id="staffSearchInput" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} placeholder="Search staff by name, email, or role..." type="text" />
                 </div>
                 <div className="relative">
-                  <select className="appearance-none pl-3.5 pr-8 py-2 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold focus:outline-none focus:bg-surface-container transition-colors cursor-pointer" id="roleFilterSelect" value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(0); }}>
+                  <select className="appearance-none ps-3.5 pe-8 py-2 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold focus:outline-none focus:bg-surface-container transition-colors cursor-pointer" id="roleFilterSelect" value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(0); }}>
                     <option value="">All Roles (8)</option>
                     <option value="CRO / Level 4 Ops">CRO / Level 4 Ops</option>
                     <option value="Lead Risk Officer">Lead Risk Officer</option>
@@ -243,20 +243,20 @@ export function TeamMembersStitchPage() {
                     <option value="Junior Risk Analyst">Junior Risk Analyst</option>
                     <option value="Billing & Settlement">Billing &amp; Settlement Specialist</option>
                   </select>
-<MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant pointer-events-none" />
+<PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant pointer-events-none" />
                 </div>
                 <div className="relative">
-                  <select className="appearance-none pl-3.5 pr-8 py-2 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold focus:outline-none focus:bg-surface-container transition-colors cursor-pointer" id="statusFilterSelect" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}>
+                  <select className="appearance-none ps-3.5 pe-8 py-2 rounded-lg bg-surface-container-low text-on-surface text-xs font-semibold focus:outline-none focus:bg-surface-container transition-colors cursor-pointer" id="statusFilterSelect" value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(0); }}>
                     <option value="">All Assignment Statuses</option>
                     <option value="Active">Active</option>
                     <option value="Expiring Soon">Expiring Soon</option>
                     <option value="Pending Acceptance">Pending Acceptance</option>
                     <option value="Revoked">Revoked</option>
                   </select>
-<MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant pointer-events-none" />
+<PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-xs text-on-surface-variant pointer-events-none" />
                 </div>
                 <button onClick={() => { setSearch(""); setRoleFilter(""); setStatusFilter(""); setPage(0); }} className="px-3 py-2 rounded-lg text-xs font-bold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low transition-colors flex items-center gap-1.5">
-<MsIcon name="restart_alt" className="text-sm" />
+<PortalIcon name="restart_alt" className="text-sm" />
                   <span>Reset Filters</span>
                 </button>
               </div>
@@ -265,23 +265,23 @@ export function TeamMembersStitchPage() {
           </div>
           <div className="bg-surface-container-lowest rounded-xl shadow-[0_1px_6px_rgba(46,50,48,0.04)] overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse" id="staffTable">
+              <table className="w-full text-start border-collapse" id="staffTable">
                 <thead>
-                  <tr className="bg-surface-container-low/70 text-[11px] font-bold uppercase tracking-wider text-tsc">
+                  <tr className="bg-surface-container-low/70 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     <th className="py-3.5 px-6">User &amp; Identity</th>
                     <th className="py-3.5 px-4">Assigned Role</th>
                     <th className="py-3.5 px-4">Application &amp; Scope</th>
                     <th className="py-3.5 px-4">Assignment Provenance</th>
                     <th className="py-3.5 px-4">Status</th>
                     <th className="py-3.5 px-4">Expiry Date</th>
-                    <th className="py-3.5 px-6 text-right">Actions</th>
+                    <th className="py-3.5 px-6 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-high/60 text-sm">
                   <tr className="hover:bg-surface-container-low/40 transition-colors staff-row" data-role="CRO / Level 4 Ops" data-status="Active" style={{ display: rowVisible(0) ? undefined : "none" }}>
                     <td className="py-4 px-6">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center font-bold text-on-primary text-xs shrink-0 shadow-sm">                          MV</div>
+                        <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center font-bold text-primary-foreground text-xs shrink-0 shadow-sm">                          MV</div>
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-on-surface text-sm">Marcus Vance</span>
@@ -305,29 +305,29 @@ export function TeamMembersStitchPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span>Active</span>
-<MsIcon name="check" className="text-[14px]" />
+<PortalIcon name="check" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-on-surface-variant">Permanent</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-1"} onClick={() => setOpenMenu((v) => (v === "menu-1" ? null : "menu-1"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-1" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-1">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-1"} onClick={() => setOpenMenu((v) => (v === "menu-1" ? null : "menu-1"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-1" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-1">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "Marcus Vance must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => setSo1(true)}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -360,29 +360,29 @@ export function TeamMembersStitchPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span>Active</span>
-<MsIcon name="check" className="text-[14px]" />
+<PortalIcon name="check" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-on-surface-variant">Dec 31, 2025</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-2"} onClick={() => setOpenMenu((v) => (v === "menu-2" ? null : "menu-2"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-2" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-2">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-2"} onClick={() => setOpenMenu((v) => (v === "menu-2" ? null : "menu-2"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-2" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-2">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "David Chen must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "David Chen", email: "david.chen@terradesk.io" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -415,29 +415,29 @@ export function TeamMembersStitchPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span>Active</span>
-<MsIcon name="check" className="text-[14px]" />
+<PortalIcon name="check" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-on-surface-variant">Nov 30, 2025</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-3"} onClick={() => setOpenMenu((v) => (v === "menu-3" ? null : "menu-3"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-3" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-3">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-3"} onClick={() => setOpenMenu((v) => (v === "menu-3" ? null : "menu-3"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-3" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-3">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "Sofia Rodriguez must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "Sofia Rodriguez", email: "sofia.rodriguez@terradesk.io" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -470,29 +470,29 @@ export function TeamMembersStitchPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span>Active</span>
-<MsIcon name="check" className="text-[14px]" />
+<PortalIcon name="check" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-on-surface-variant">Permanent</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-4"} onClick={() => setOpenMenu((v) => (v === "menu-4" ? null : "menu-4"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-4" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-4">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-4"} onClick={() => setOpenMenu((v) => (v === "menu-4" ? null : "menu-4"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-4" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-4">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "Arthur Pendelton must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "Arthur Pendelton", email: "arthur.pendelton@terradesk.io" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -513,7 +513,7 @@ export function TeamMembersStitchPage() {
                     </td>
                     <td className="py-4 px-4">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container text-xs font-semibold text-on-surface">
-                        <span className="w-2 h-2 rounded-full bg-tsc"></span>
+                        <span className="w-2 h-2 rounded-full bg-muted-foreground"></span>
                         <span>Support Lead</span>
                       </div>
                     </td>
@@ -525,29 +525,29 @@ export function TeamMembersStitchPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span>Active</span>
-<MsIcon name="check" className="text-[14px]" />
+<PortalIcon name="check" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-on-surface-variant">Oct 15, 2025</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-5"} onClick={() => setOpenMenu((v) => (v === "menu-5" ? null : "menu-5"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-5" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-5">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-5"} onClick={() => setOpenMenu((v) => (v === "menu-5" ? null : "menu-5"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-5" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-5">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "Chloe Dupont must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "Chloe Dupont", email: "chloe.dupont@terradesk.io" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -582,27 +582,27 @@ export function TeamMembersStitchPage() {
                     <td className="py-4 px-4">
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-tertiary-fixed text-on-tertiary-fixed-variant">
                         <span>Expiring (14d)</span>
-<MsIcon name="warning" className="text-[14px]" />
+<PortalIcon name="warning" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-tertiary font-bold">Jun 01, 2025</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-6"} onClick={() => setOpenMenu((v) => (v === "menu-6" ? null : "menu-6"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-6" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-6">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-6"} onClick={() => setOpenMenu((v) => (v === "menu-6" ? null : "menu-6"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-6" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-6">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "Henrik Lindqvist must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "Henrik Lindqvist", email: "henrik.lindqvist@terradesk.io" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -635,29 +635,29 @@ export function TeamMembersStitchPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span>Active</span>
-<MsIcon name="check" className="text-[14px]" />
+<PortalIcon name="check" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-on-surface-variant">Aug 12, 2026</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-7"} onClick={() => setOpenMenu((v) => (v === "menu-7" ? null : "menu-7"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-7" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-7">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-7"} onClick={() => setOpenMenu((v) => (v === "menu-7" ? null : "menu-7"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-7" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-7">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "Amara Okafor must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "Amara Okafor", email: "amara.okafor@terradesk.io" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -690,29 +690,29 @@ export function TeamMembersStitchPage() {
                       </div>
                     </td>
                     <td className="py-4 px-4">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span>Active</span>
-<MsIcon name="check" className="text-[14px]" />
+<PortalIcon name="check" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-on-surface-variant">Dec 31, 2025</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-8"} onClick={() => setOpenMenu((v) => (v === "menu-8" ? null : "menu-8"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-8" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-8">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-8"} onClick={() => setOpenMenu((v) => (v === "menu-8" ? null : "menu-8"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-8" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-8">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("roles-management"); }}>
-<MsIcon name="edit" className="text-sm" />
+<PortalIcon name="edit" className="text-sm" />
                           Edit Role Assignment
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Password reset forced", description: "Lucas Meyer must set a new password at next sign-in. All sessions were signed out." }); }}>
-<MsIcon name="lock_reset" className="text-sm" />
+<PortalIcon name="lock_reset" className="text-sm" />
                           Force Password Reset
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "Lucas Meyer", email: "lucas.meyer@terradesk.io" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="block" className="text-sm" />
+<PortalIcon name="block" className="text-sm" />
                           Remove Access
                         </button>
                       </div>
@@ -733,7 +733,7 @@ export function TeamMembersStitchPage() {
                     </td>
                     <td className="py-4 px-4">
                       <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container text-xs font-semibold text-on-surface">
-                        <span className="w-2 h-2 rounded-full bg-tsc"></span>
+                        <span className="w-2 h-2 rounded-full bg-muted-foreground"></span>
                         <span>SecOps Auditor - External</span>
                       </div>
                     </td>
@@ -747,19 +747,19 @@ export function TeamMembersStitchPage() {
                     <td className="py-4 px-4">
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-secondary-container text-on-secondary-container">
                         <span>Pending</span>
-<MsIcon name="hourglass_empty" className="text-[14px]" />
+<PortalIcon name="hourglass_empty" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-tertiary font-medium">48h Timeout</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-9"} onClick={() => setOpenMenu((v) => (v === "menu-9" ? null : "menu-9"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-9" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-9">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-9"} onClick={() => setOpenMenu((v) => (v === "menu-9" ? null : "menu-9"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-9" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-9">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Invitation resent", description: "A new secure invite link was emailed to elena.kova@auditors.global." }); }}>
-<MsIcon name="send" className="text-sm" />
+<PortalIcon name="send" className="text-sm" />
                           Resend Invitation Link
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-error hover:bg-error-container/40 flex items-center gap-2" onClick={() => { setRevokeTarget({ name: "Elena Kova", email: "elena.kova@auditors.global" }); closeMenu(); setSo1(true); }}>
-<MsIcon name="close" className="text-sm" />
+<PortalIcon name="close" className="text-sm" />
                           Revoke Invite
                         </button>
                       </div>
@@ -772,7 +772,7 @@ export function TeamMembersStitchPage() {
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="font-bold text-on-surface-variant text-sm line-through">Tobias Richter</span>
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-error-container text-on-error-container">REVOKED</span>
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase bg-error-container text-destructive-foreground-container">REVOKED</span>
                           </div>
                           <span className="font-mono text-xs text-on-surface-variant/70">tobias.richter@terradesk.io</span>
                         </div>
@@ -794,19 +794,19 @@ export function TeamMembersStitchPage() {
                     <td className="py-4 px-4">
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-surface-container-high text-on-surface-variant">
                         <span>Revoked</span>
-<MsIcon name="close" className="text-[14px]" />
+<PortalIcon name="close" className="text-[14px]" />
                       </span>
                     </td>
                     <td className="py-4 px-4">                      <span className="font-mono text-xs text-error font-medium">Expired Mar 31</span></td>
-                    <td className="py-4 px-6 text-right relative">
-                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-10"} onClick={() => setOpenMenu((v) => (v === "menu-10" ? null : "menu-10"))}><MsIcon name="more_vert" className="text-lg leading-none" /></button>
-                      <div className={`${openMenu === "menu-10" ? "" : "hidden "}absolute right-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-left border-none`} id="menu-10">
+                    <td className="py-4 px-6 text-end relative">
+                      <button className="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors" aria-haspopup="menu" aria-expanded={openMenu === "menu-10"} onClick={() => setOpenMenu((v) => (v === "menu-10" ? null : "menu-10"))}><PortalIcon name="more_vert" className="text-lg leading-none" /></button>
+                      <div className={`${openMenu === "menu-10" ? "" : "hidden "}absolute end-6 top-10 w-48 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 text-start border-none`} id="menu-10">
                         <button className="w-full px-4 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2" onClick={() => { closeMenu(); navigate("audit-log"); }}>
-<MsIcon name="history" className="text-sm" />
+<PortalIcon name="history" className="text-sm" />
                           View Audit Timeline
                         </button>
                         <button className="w-full px-4 py-2 text-xs font-semibold text-primary hover:bg-primary-container/20 flex items-center gap-2" onClick={() => { closeMenu(); toast({ title: "Member restored", description: "Tobias Richter has been re-provisioned with active access." }); }}>
-<MsIcon name="restore" className="text-sm" />
+<PortalIcon name="restore" className="text-sm" />
                           Restore &amp; Re-provision
                         </button>
                       </div>
@@ -835,7 +835,7 @@ export function TeamMembersStitchPage() {
                 {Array.from({ length: maxPage + 1 }, (_, i) => (
                   <button
                     key={i}
-                    className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center ${currentPage === i ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-variant hover:bg-surface-container transition-colors"}`}
+                    className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center ${currentPage === i ? "bg-primary text-primary-foreground shadow-sm" : "text-on-surface-variant hover:bg-surface-container transition-colors"}`}
                     onClick={() => setPage(i)}
                   >
                     {i + 1}
@@ -854,20 +854,20 @@ export function TeamMembersStitchPage() {
           <div className="bg-surface-container-lowest rounded-xl p-6 shadow-[0_1px_6px_rgba(46,50,48,0.04)]">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div className="lg:col-span-8 flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0"><MsIcon name="policy" className="text-xl" /></div>
+                <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0"><PortalIcon name="policy" className="text-xl" /></div>
                 <div className="space-y-1">
                   <h4 className="font-headline font-bold text-sm text-on-surface">Role Governance &amp; Segregation of Duties (SoD)</h4>
                   <p className="text-xs text-on-surface-variant leading-relaxed">                    All administrative role delegations require Tier-1 cryptographic signoff and are permanently appended to the immutable SEC Rule 17a-4 WORM audit log. Dual-authorization is enforced for Root and Risk Level-4 permissions. No single operator possesses unilateral fund-movement or parameter alteration authority.</p>
                 </div>
               </div>
               <div className="lg:col-span-4 bg-surface-container-low p-4 rounded-xl space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-tsc">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <span>Cryptographic Digest</span>
                   <span className="text-primary font-mono text-[10px]">VERIFIED OK</span>
                 </div>
                 <p className="font-mono text-[11px] text-on-surface break-all leading-tight">                  STAFF_REGISTRY_DIGEST: 0x8a1f4b...39c4 · LD4-VAULT-TEAM-01</p>
                 <div className="flex items-center gap-2 pt-1 text-[10px] text-on-surface-variant font-mono">
-<MsIcon name="lock_clock" className="text-[13px] text-tertiary" />
+<PortalIcon name="lock_clock" className="text-[13px] text-tertiary" />
                   <span>PTP IEEE 1588v2 Synchronized · Level-4 Master HSM</span>
                 </div>
               </div>
@@ -877,7 +877,7 @@ export function TeamMembersStitchPage() {
       </div>
       {so0 && (
         <>
-        <div className="fixed inset-0 top-0 left-0 w-screen h-screen z-50 flex justify-end bg-black/40 backdrop-blur-sm transition-opacity duration-300" id="drawerOverlay">
+        <div className="fixed inset-0 top-0 start-0 w-screen h-screen z-50 flex justify-end bg-black/40 backdrop-blur-sm transition-opacity duration-300" id="drawerOverlay">
           <div className="w-full max-w-[640px] h-full bg-[#faf8f5] text-on-surface flex flex-col shadow-2xl relative overflow-hidden transition-transform duration-300 transform translate-x-0" id="slideOverSheet">
             <div className="px-8 pt-7 pb-5 bg-[#faf8f5] border-b border-surface-container-high/60 shrink-0">
               <div className="flex items-start justify-between gap-4">
@@ -888,16 +888,16 @@ export function TeamMembersStitchPage() {
                       Staff Provisioning
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold tracking-wider uppercase bg-surface-container-high text-on-surface-variant">
-<MsIcon name="gavel" className="text-[13px] text-tsc" />
+<PortalIcon name="gavel" className="text-[13px] text-muted-foreground" />
                       SEC 17a-4 / SOC 2 Dual-Sign Enforced
                     </span>
                   </div>
                   <div>
                     <h2 className="font-headline text-2xl font-bold tracking-tight text-on-surface">Invite Platform Staff Operator</h2>
-                    <p className="text-xs text-tsc mt-1 leading-relaxed max-w-md">                      Delegate scoped operational authority, institutional role entitlements, and hardware enclave credentials for Alpha Capital Media.</p>
+                    <p className="text-xs text-muted-foreground mt-1 leading-relaxed max-w-md">                      Delegate scoped operational authority, institutional role entitlements, and hardware enclave credentials for Alpha Capital Media.</p>
                   </div>
                 </div>
-                <button aria-label="Close Drawer" className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors shrink-0 shadow-sm" type="button" onClick={() => setSo0(false)}><MsIcon name="close" className="text-[20px]" /></button>
+                <button aria-label="Close Drawer" className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface flex items-center justify-center transition-colors shrink-0 shadow-sm" type="button" onClick={() => setSo0(false)}><PortalIcon name="close" className="text-[20px]" /></button>
               </div>
             </div>
             <div className="flex-1 overflow-y-auto px-8 py-6 space-y-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -905,9 +905,9 @@ export function TeamMembersStitchPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="flex items-center justify-center w-5 h-5 rounded-md bg-primary/10 text-primary text-[11px] font-bold">1</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-tsc">Staff Identity &amp; Contact</h3>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Staff Identity &amp; Contact</h3>
                   </div>
-                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-surface-container text-[11px] font-semibold text-tsc">
+                  <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-surface-container text-[11px] font-semibold text-muted-foreground">
                     <span className="text-outline">Assigned ID:</span>
                     <span className="font-mono text-on-surface font-bold text-primary">STAFF-OP-015</span>
                   </div>
@@ -916,36 +916,36 @@ export function TeamMembersStitchPage() {
                   <div>
                     <label className="block text-xs font-semibold text-on-surface mb-1.5" htmlFor="fullNameInput">Full Legal Name (Passport / FIPS Match)</label>
                     <div className="relative">
-<MsIcon name="person" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
-<input className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="fullNameInput" placeholder="e.g. Valerie Moreau" type="text" defaultValue="Valerie Moreau" />
+<PortalIcon name="person" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
+<input className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="fullNameInput" placeholder="e.g. Valerie Moreau" type="text" defaultValue="Valerie Moreau" />
                     </div>
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-semibold text-on-surface" htmlFor="corpEmailInput">Corporate Email (Tenant Tied)</label>
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
-<MsIcon name="check_circle" className="text-[13px]" />
+<PortalIcon name="check_circle" className="text-[13px]" />
                         Corporate Domain Matched
                       </span>
                     </div>
                     <div className="relative">
-<MsIcon name="mail" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
-<input className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="corpEmailInput" type="email" defaultValue="valerie.moreau@terradesk.io" />
+<PortalIcon name="mail" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
+<input className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="corpEmailInput" type="email" defaultValue="valerie.moreau@terradesk.io" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-on-surface mb-1.5" htmlFor="phoneInput">Direct Phone (FIDO2 Backup)</label>
                       <div className="relative">
-<MsIcon name="call" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
-<input className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="phoneInput" type="tel" defaultValue="+1 (212) 849-0129" />
+<PortalIcon name="call" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
+<input className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="phoneInput" type="tel" defaultValue="+1 (212) 849-0129" />
                       </div>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-on-surface mb-1.5" htmlFor="telegramInput">Emergency Telegram / Desk Handle</label>
                       <div className="relative">
-<MsIcon name="alternate_email" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
-<input className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="telegramInput" type="text" defaultValue="@valerie_risk_ops" />
+<PortalIcon name="alternate_email" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
+<input className="w-full ps-10 pe-4 py-2.5 rounded-xl bg-surface-container-lowest text-xs font-medium text-on-surface shadow-sm focus:outline-none focus:ring-1 focus:ring-primary" id="telegramInput" type="text" defaultValue="@valerie_risk_ops" />
                       </div>
                     </div>
                   </div>
@@ -955,7 +955,7 @@ export function TeamMembersStitchPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="flex items-center justify-center w-5 h-5 rounded-md bg-primary/10 text-primary text-[11px] font-bold">2</span>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-tsc">Role &amp; Operational Entitlement</h3>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Role &amp; Operational Entitlement</h3>
                   </div>
                   <span className="text-xs font-semibold text-primary">Required Step</span>
                 </div>
@@ -963,28 +963,28 @@ export function TeamMembersStitchPage() {
                   <div className="p-4 rounded-2xl bg-surface-container-low shadow-sm cursor-pointer hover:bg-surface-container transition-colors relative" style={{ boxShadow: '0 0 0 1.5px #4a7c59 inset' }}>
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm mt-0.5"><MsIcon name="shield_with_heart" className="text-[18px]" /></div>
+                        <div className="w-8 h-8 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-sm mt-0.5"><PortalIcon name="shield_with_heart" className="text-[18px]" /></div>
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-bold text-on-surface">Lead Risk Officer</span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary-fixed text-on-primary-fixed-variant">Active Selection</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-primary-fixed text-primary-foreground-fixed-variant">Active Selection</span>
                           </div>
                           <p className="text-xs text-on-surface-variant mt-1 leading-relaxed">                            Scoped to live book risk limits, VaR parameter adjustments, and emergency margin freeze overrides across authorized desks.</p>
                         </div>
                       </div>
-                      <div className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 mt-1"><MsIcon name="check" className="text-[14px]" /></div>
+                      <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-1"><PortalIcon name="check" className="text-[14px]" /></div>
                     </div>
                   </div>
                   <div className="p-4 rounded-2xl bg-surface-container-low shadow-sm cursor-pointer hover:bg-surface-container-high transition-colors">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5"><MsIcon name="verified_user" className="text-[18px]" /></div>
+                        <div className="w-8 h-8 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5"><PortalIcon name="verified_user" className="text-[18px]" /></div>
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-bold text-on-surface">Compliance Analyst</span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-tsc">Read-Only</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-muted-foreground">Read-Only</span>
                           </div>
-                          <p className="text-xs text-tsc mt-1 leading-relaxed">                            Read-only KYC/AML review, audit log inspection, sanction list cross-checks, and FinCEN SAR report pre-filling.</p>
+                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">                            Read-only KYC/AML review, audit log inspection, sanction list cross-checks, and FinCEN SAR report pre-filling.</p>
                         </div>
                       </div>
                       <div className="w-5 h-5 rounded-full bg-surface-container-high shrink-0 mt-1"></div>
@@ -993,13 +993,13 @@ export function TeamMembersStitchPage() {
                   <div className="p-4 rounded-2xl bg-surface-container-low shadow-sm cursor-pointer hover:bg-surface-container-high transition-colors">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <div className="w-8 h-8 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5"><MsIcon name="policy" className="text-[18px]" /></div>
+                        <div className="w-8 h-8 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0 mt-0.5"><PortalIcon name="policy" className="text-[18px]" /></div>
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-bold text-on-surface">Senior Desk Auditor</span>
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-tsc">Forensic Tier</span>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-muted-foreground">Forensic Tier</span>
                           </div>
-                          <p className="text-xs text-tsc mt-1 leading-relaxed">                            Read-only cross-tenant transaction &amp; bridge latency inspection. Full access to raw SIEM immutable audit blocks.</p>
+                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">                            Read-only cross-tenant transaction &amp; bridge latency inspection. Full access to raw SIEM immutable audit blocks.</p>
                         </div>
                       </div>
                       <div className="w-5 h-5 rounded-full bg-surface-container-high shrink-0 mt-1"></div>
@@ -1009,28 +1009,28 @@ export function TeamMembersStitchPage() {
                 <div className="p-5 rounded-2xl bg-surface-container-low space-y-3 shadow-sm">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-semibold text-on-surface">Operating Desks Assignment</label>
-                    <span className="text-[11px] text-tsc">2 desks selected</span>
+                    <span className="text-[11px] text-muted-foreground">2 desks selected</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-fixed text-on-primary-fixed-variant text-xs font-semibold shadow-xs">
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-fixed text-primary-foreground-fixed-variant text-xs font-semibold shadow-xs">
                       <span>Desk Alpha (London)</span>
-                      <button className="hover:text-error transition-colors" type="button" onClick={() => setSo0(false)}><MsIcon name="close" className="text-[14px]" /></button>
+                      <button className="hover:text-error transition-colors" type="button" onClick={() => setSo0(false)}><PortalIcon name="close" className="text-[14px]" /></button>
                     </div>
-                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-fixed text-on-primary-fixed-variant text-xs font-semibold shadow-xs">
+                    <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary-fixed text-primary-foreground-fixed-variant text-xs font-semibold shadow-xs">
                       <span>Desk LatAm</span>
-                      <button className="hover:text-error transition-colors" type="button" onClick={() => setSo0(false)}><MsIcon name="close" className="text-[14px]" /></button>
+                      <button className="hover:text-error transition-colors" type="button" onClick={() => setSo0(false)}><PortalIcon name="close" className="text-[14px]" /></button>
                     </div>
-                    <button className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-tsc hover:text-on-surface text-xs font-semibold transition-all" type="button" onClick={() => setSo0(false)}>
-<MsIcon name="add" className="text-[15px]" />
+                    <button className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-muted-foreground hover:text-on-surface text-xs font-semibold transition-all" type="button" onClick={() => setSo0(false)}>
+<PortalIcon name="add" className="text-[15px]" />
                       <span>Add Desk</span>
                     </button>
                   </div>
                   <div className="mt-3 p-3 rounded-xl bg-surface-container flex items-center justify-between gap-3 text-xs">
                     <div className="flex items-center gap-2">
-<MsIcon name="verified_user" className="text-tertiary text-[18px]" />
+<PortalIcon name="verified_user" className="text-tertiary text-[18px]" />
                       <div>
                         <span className="font-bold text-on-surface block">Segregation of Duties (SoD) Tier:</span>
-                        <span className="text-tsc text-[11px]">Level 3 — Dual Authorization Required for Capital Moves</span>
+                        <span className="text-muted-foreground text-[11px]">Level 3 — Dual Authorization Required for Capital Moves</span>
                       </div>
                     </div>
                     <span className="px-2 py-0.5 rounded-md bg-tertiary-fixed text-on-tertiary-fixed text-[10px] font-bold uppercase">Enforced</span>
@@ -1040,7 +1040,7 @@ export function TeamMembersStitchPage() {
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
                   <span className="flex items-center justify-center w-5 h-5 rounded-md bg-primary/10 text-primary text-[11px] font-bold">3</span>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-tsc">Access Duration &amp; Expiry Governance</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Access Duration &amp; Expiry Governance</h3>
                 </div>
                 <div className="p-5 rounded-2xl bg-surface-container-low space-y-4 shadow-sm">
                   <div className="space-y-2.5">
@@ -1049,26 +1049,26 @@ export function TeamMembersStitchPage() {
                         <div className="w-4 h-4 rounded-full bg-primary flex items-center justify-center">                          <span className="w-1.5 h-1.5 rounded-full bg-on-primary"></span></div>
                         <div>
                           <span className="text-xs font-bold text-on-surface block">Fixed Duration — 1 Year</span>
-                          <span className="text-[11px] text-tsc">Authority expires May 18, 2026. Automatic prompt 30 days prior.</span>
+                          <span className="text-[11px] text-muted-foreground">Authority expires May 18, 2026. Automatic prompt 30 days prior.</span>
                         </div>
                       </div>
-                      <span className="px-2 py-0.5 rounded-md bg-surface-container text-[11px] font-semibold text-tsc">Recommended</span>
+                      <span className="px-2 py-0.5 rounded-md bg-surface-container text-[11px] font-semibold text-muted-foreground">Recommended</span>
                     </label>
                     <label className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container/60 hover:bg-surface-container cursor-pointer transition-colors">
                       <div className="flex items-center gap-3">
                         <div className="w-4 h-4 rounded-full bg-surface-variant flex items-center justify-center"></div>
                         <div>
                           <span className="text-xs font-bold text-on-surface block">Permanent Staff Access</span>
-                          <span className="text-[11px] text-tsc">Requires unanimous Level-4 CRO Quorum ratification before activation.</span>
+                          <span className="text-[11px] text-muted-foreground">Requires unanimous Level-4 CRO Quorum ratification before activation.</span>
                         </div>
                       </div>
-<MsIcon name="lock" className="text-tsc text-[16px]" />
+<PortalIcon name="lock" className="text-muted-foreground text-[16px]" />
                     </label>
                   </div>
                   <div className="flex items-center justify-between pt-2">
                     <div>
                       <p className="text-xs font-bold text-on-surface">Auto-Revoke on Inactivity</p>
-                      <p className="text-[11px] text-tsc">Revokes enclave session if no hardware token handshake for 90 days.</p>
+                      <p className="text-[11px] text-muted-foreground">Revokes enclave session if no hardware token handshake for 90 days.</p>
                     </div>
                     <div className="w-11 h-6 rounded-full bg-primary p-0.5 flex items-center justify-end cursor-pointer shadow-xs">                      <div className="w-5 h-5 rounded-full bg-on-primary shadow-sm"></div></div>
                   </div>
@@ -1077,11 +1077,11 @@ export function TeamMembersStitchPage() {
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
                   <span className="flex items-center justify-center w-5 h-5 rounded-md bg-primary/10 text-primary text-[11px] font-bold">4</span>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-tsc">Security Enclave &amp; 2FA Binding</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Security Enclave &amp; 2FA Binding</h3>
                 </div>
                 <div className="p-5 rounded-2xl bg-surface-container-low space-y-4 shadow-sm">
                   <div className="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-lowest shadow-xs">
-<MsIcon name="key" className="text-primary text-[22px] shrink-0 mt-0.5" />
+<PortalIcon name="key" className="text-primary text-[22px] shrink-0 mt-0.5" />
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-on-surface">FIPS 140-2 Level 3 Hardware Token</span>
@@ -1092,10 +1092,10 @@ export function TeamMembersStitchPage() {
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-container flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2.5">
-<MsIcon name="enhanced_encryption" className="text-tsc text-[18px]" />
+<PortalIcon name="enhanced_encryption" className="text-muted-foreground text-[18px]" />
                       <div>
                         <span className="font-bold text-on-surface block">Enclave Initial Handshake</span>
-                        <span className="text-[11px] text-tsc">Magic enclave link dispatched via PGP-encrypted corporate mail</span>
+                        <span className="text-[11px] text-muted-foreground">Magic enclave link dispatched via PGP-encrypted corporate mail</span>
                       </div>
                     </div>
                     <span className="font-mono text-[11px] text-primary font-bold">PGP 4096-bit</span>
@@ -1105,18 +1105,18 @@ export function TeamMembersStitchPage() {
               <section className="space-y-4 pb-4">
                 <div className="flex items-center gap-2">
                   <span className="flex items-center justify-center w-5 h-5 rounded-md bg-primary/10 text-primary text-[11px] font-bold">5</span>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-tsc">Governance &amp; Approval Justification</h3>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Governance &amp; Approval Justification</h3>
                 </div>
                 <div className="p-5 rounded-2xl bg-surface-container-low space-y-4 shadow-sm">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-xs font-semibold text-on-surface" htmlFor="justificationNotes">Institutional Charter Justification</label>
-                      <span className="text-[10px] font-mono text-tsc">ID: #GOV-2025-04</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">ID: #GOV-2025-04</span>
                     </div>
 <textarea className="w-full p-3.5 rounded-xl bg-surface-container-lowest text-xs text-on-surface font-medium leading-relaxed shadow-sm focus:outline-none focus:ring-1 focus:ring-primary resize-none" id="justificationNotes" rows={3} defaultValue="Onboarding newly appointed Deputy Chief Risk Officer under Q2 Institutional Governance charter #GOV-2025-04." />
                   </div>
                   <label className="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-lowest cursor-pointer shadow-xs">
-                    <div className="w-5 h-5 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0 mt-0.5 shadow-xs"><MsIcon name="check" className="text-[15px]" /></div>
+                    <div className="w-5 h-5 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5 shadow-xs"><PortalIcon name="check" className="text-[15px]" /></div>
                     <p className="text-xs text-on-surface leading-relaxed">
                       I certify that this staff delegation complies with
                       <span className="font-bold">SOC 2 Type II Segregation of Duties</span>
@@ -1127,11 +1127,11 @@ export function TeamMembersStitchPage() {
               </section>
             </div>
             <div className="px-8 py-4 bg-[#faf8f5] border-t border-surface-container-high/60 shrink-0 flex items-center justify-between gap-4">
-              <button className="px-4 py-2.5 rounded-xl bg-transparent hover:bg-surface-container text-tsc hover:text-on-surface text-xs font-semibold transition-all" type="button" onClick={() => setSo0(false)}>                Cancel</button>
+              <button className="px-4 py-2.5 rounded-xl bg-transparent hover:bg-surface-container text-muted-foreground hover:text-on-surface text-xs font-semibold transition-all" type="button" onClick={() => setSo0(false)}>                Cancel</button>
               <div className="flex items-center gap-3">
                 <button className="px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-all shadow-xs" type="button" onClick={() => setSo0(false)}>                  Save as Draft</button>
                 <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#4a7c59] hover:bg-[#3d6749] text-white text-xs font-semibold transition-all shadow-sm" type="button" onClick={() => { toast({ title: "Staff invite dispatched", description: "Enclave credentials and the invite link were sent to the operator." }); setSo0(false); }}>
-<MsIcon name="send" className="text-[17px]" />
+<PortalIcon name="send" className="text-[17px]" />
                   <span>+ Dispatch Staff Invite &amp; Enclave Key</span>
                 </button>
               </div>
@@ -1144,69 +1144,69 @@ export function TeamMembersStitchPage() {
         <>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto backdrop-blur-sm bg-black/60 transition-all duration-300" id="confirmation-modal">
           <div aria-describedby="dialog-desc" aria-labelledby="dialog-title" aria-modal="true" className="relative w-full max-w-[550px] my-auto bg-surface-container-lowest rounded-2xl p-6 sm:p-7 shadow-2xl flex flex-col gap-5 text-on-surface overflow-hidden" role="alertdialog">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-error via-tertiary to-error"></div>
+            <div className="absolute top-0 start-0 end-0 h-1.5 bg-gradient-to-r from-error via-tertiary to-error"></div>
             <div className="flex items-start justify-between gap-4 pt-1">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-error-container flex items-center justify-center text-error shadow-sm flex-shrink-0"><MsIcon name="shield_lock" className="text-[26px]" /></div>
+                <div className="w-12 h-12 rounded-2xl bg-error-container flex items-center justify-center text-error shadow-sm flex-shrink-0"><PortalIcon name="shield_lock" className="text-[26px]" /></div>
                 <div className="flex flex-col gap-1">
                   <div className="flex items-center flex-wrap gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold tracking-wide uppercase">                      Destructive Revocation</span>
-                    <span className="text-[10px] font-bold tracking-wider text-tsc uppercase bg-surface-container px-2 py-0.5 rounded">                      SEC RULE 17A-4 ENFORCED</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold tracking-wide uppercase">                      Destructive Revocation</span>
+                    <span className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase bg-surface-container px-2 py-0.5 rounded">                      SEC RULE 17A-4 ENFORCED</span>
                   </div>
-                  <span className="text-xs text-tsc flex items-center gap-1">
+                  <span className="text-xs text-muted-foreground flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></span>
                     Level-4 Authorization Required
                   </span>
                 </div>
               </div>
-              <button aria-label="Close dialog" className="w-8 h-8 rounded-xl bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button" onClick={() => setSo1(false)}><MsIcon name="close" className="text-[18px]" /></button>
+              <button aria-label="Close dialog" className="w-8 h-8 rounded-xl bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" type="button" onClick={() => setSo1(false)}><PortalIcon name="close" className="text-[18px]" /></button>
             </div>
             <div className="space-y-1.5">
               <h2 className="font-headline text-xl sm:text-2xl font-bold text-on-surface leading-tight" id="dialog-title">                Revoke Operator Access &amp; Terminate Sessions?</h2>
-              <p className="text-xs sm:text-sm text-tsc leading-relaxed" id="dialog-desc">                Immediately suspend institutional privileges, invalidate cryptographic enclave session keys, and sever all active desk connections for this operator.</p>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed" id="dialog-desc">                Immediately suspend institutional privileges, invalidate cryptographic enclave session keys, and sever all active desk connections for this operator.</p>
             </div>
             <div className="p-4 rounded-xl bg-surface-container-low flex flex-col gap-3 shadow-sm">
               <div className="flex items-center justify-between pb-2 border-b border-surface-container">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-tsc text-on-secondary flex items-center justify-center font-bold text-sm shadow-sm">                    {revokeTarget.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</div>
+                  <div className="w-10 h-10 rounded-xl bg-muted-foreground text-on-secondary flex items-center justify-center font-bold text-sm shadow-sm">                    {revokeTarget.name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase()}</div>
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-sm text-on-surface">{revokeTarget.name}</span>
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-surface-container text-tsc tracking-wider">STAFF</span>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-surface-container text-muted-foreground tracking-wider">STAFF</span>
                     </div>
-                    <p className="text-xs text-tsc">{revokeTarget.email}</p>
+                    <p className="text-xs text-muted-foreground">{revokeTarget.email}</p>
                   </div>
                 </div>
                 <span className="text-[11px] font-bold text-error px-2 py-0.5 rounded bg-error-container">CRITICAL</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                 <div className="space-y-0.5">
-                  <span className="text-[10px] uppercase font-bold text-tsc tracking-wider block">Assigned Role &amp; Scope</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">Assigned Role &amp; Scope</span>
                   <span className="font-semibold text-on-surface flex items-center gap-1">
-<MsIcon name="support_agent" className="text-[14px] text-tertiary" />
+<PortalIcon name="support_agent" className="text-[14px] text-tertiary" />
                     Former Support Specialist
                   </span>
-                  <span className="text-tsc text-[11px] block">Helpdesk Desk • Tier 2 Tickets</span>
+                  <span className="text-muted-foreground text-[11px] block">Helpdesk Desk • Tier 2 Tickets</span>
                 </div>
                 <div className="space-y-0.5">
-                  <span className="text-[10px] uppercase font-bold text-tsc tracking-wider block">Active Sessions</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block">Active Sessions</span>
                   <span className="font-semibold text-error flex items-center gap-1">
-<MsIcon name="cell_tower" className="text-[14px]" />
+<PortalIcon name="cell_tower" className="text-[14px]" />
                     2 Active WebAuthn Sessions
                   </span>
-                  <span className="text-tsc text-[11px] block">Chrome on macOS, iOS Authenticator</span>
+                  <span className="text-muted-foreground text-[11px] block">Chrome on macOS, iOS Authenticator</span>
                 </div>
               </div>
-              <div className="pt-2 border-t border-surface-container flex items-center justify-between text-[11px] text-tsc">
+              <div className="pt-2 border-t border-surface-container flex items-center justify-between text-[11px] text-muted-foreground">
                 <span className="font-mono flex items-center gap-1.5">
-<MsIcon name="fingerprint" className="text-[13px] text-primary" />
+<PortalIcon name="fingerprint" className="text-[13px] text-primary" />
                   Enclave Key #0x9f
                 </span>
                 <span>Appointed Jan 10, 2024 by <strong className="text-on-surface font-semibold">Dupont_C</strong></span>
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-error-container/40 flex items-start gap-3">
-<MsIcon name="warning" className="text-error text-[20px] flex-shrink-0 mt-0.5" />
+<PortalIcon name="warning" className="text-error text-[20px] flex-shrink-0 mt-0.5" />
               <div className="text-xs text-on-surface leading-snug space-y-1">
                 <strong className="font-bold text-error uppercase text-[11px] tracking-wide block">Compliance Notice: Immutable WORM Ledger Entry</strong>
                 <p>
@@ -1234,14 +1234,14 @@ export function TeamMembersStitchPage() {
               </label>
             </div>
             <div className="pt-2 flex flex-col-reverse sm:flex-row items-center justify-end gap-3">
-              <button className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface bg-surface-container hover:bg-surface-container-high transition-colors text-center" type="button" onClick={() => setSo1(false)}>                Cancel &amp; Retain Operator</button>
-              <button className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-on-error bg-error hover:bg-red-700 transition-all flex items-center justify-center gap-2 shadow-md hover:shadow" id="confirm-revoke-btn" type="button" onClick={() => { toast({ title: "Access revoked", description: `${revokeTarget.name}'s access was revoked and all sessions terminated.`, variant: "destructive" }); setSo1(false); }}>
-<MsIcon name="lock_reset" className="text-[16px]" />
+              <button className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface bg-surface-container hover:bg-surface-container-high transition-colors text-center" type="button" onClick={() => setSo1(false)}>                Cancel &amp; Retain Operator</button>
+              <button className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-destructive-foreground bg-error hover:bg-red-700 transition-all flex items-center justify-center gap-2 shadow-md hover:shadow" id="confirm-revoke-btn" type="button" onClick={() => { toast({ title: "Access revoked", description: `${revokeTarget.name}'s access was revoked and all sessions terminated.`, variant: "destructive" }); setSo1(false); }}>
+<PortalIcon name="lock_reset" className="text-[16px]" />
                 Confirm &amp; Revoke Access Permanently
               </button>
             </div>
-            <div className="pt-1 flex items-center justify-center gap-2 text-[10px] text-tsc">
-<MsIcon name="security" className="text-[12px] text-primary" />
+            <div className="pt-1 flex items-center justify-center gap-2 text-[10px] text-muted-foreground">
+<PortalIcon name="security" className="text-[12px] text-primary" />
               <span>Cryptographically signed by Marcus Vance (CRO / L4)</span>
               <span>•</span>
               <span>Audit Ticket #REV-8841-SEC</span>

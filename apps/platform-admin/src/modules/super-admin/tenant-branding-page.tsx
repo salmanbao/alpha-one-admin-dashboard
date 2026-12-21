@@ -287,7 +287,7 @@ export function TenantBrandingPage() {
               e.stopPropagation();
               navigate("tenant-detail", { id: c.tenantId });
             }}
-            className="font-medium text-foreground underline-offset-2 hover:underline text-left"
+            className="font-medium text-foreground underline-offset-2 hover:underline text-start"
           >
             {c.tenantName}
           </button>
@@ -388,7 +388,7 @@ export function TenantBrandingPage() {
               openWizard(c);
             }}
           >
-            <Wand2 className="h-3 w-3 mr-1" /> DNS &amp; SSL Wizard
+            <Wand2 className="h-3 w-3 me-1" /> DNS &amp; SSL Wizard
           </Button>
           {!c.cnameVerified || c.sslStatus !== "Issued" ? (
             <Button
@@ -405,7 +405,7 @@ export function TenantBrandingPage() {
                 });
               }}
             >
-              <RefreshCw className="h-3 w-3 mr-1" /> Verify DNS
+              <RefreshCw className="h-3 w-3 me-1" /> Verify DNS
             </Button>
           ) : !c.emailDkimVerified ? (
             <Button
@@ -422,7 +422,7 @@ export function TenantBrandingPage() {
                 });
               }}
             >
-              <Mail className="h-3 w-3 mr-1" /> Verify DKIM
+              <Mail className="h-3 w-3 me-1" /> Verify DKIM
             </Button>
           ) : null}
           <Button
@@ -434,7 +434,7 @@ export function TenantBrandingPage() {
               openEdit(c);
             }}
           >
-            <Edit3 className="h-3 w-3 mr-1" /> Configure
+            <Edit3 className="h-3 w-3 me-1" /> Configure
           </Button>
         </div>
       ),
@@ -460,7 +460,7 @@ export function TenantBrandingPage() {
             )}
             <Button variant="outline" size="sm" onClick={() => navigate("tenants")}>
               All Tenants
-              <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
+              <ArrowUpRight className="h-3.5 w-3.5 ms-1" />
             </Button>
           </div>
         }
@@ -569,7 +569,7 @@ export function TenantBrandingPage() {
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
           <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 pe-6">
                 <DialogTitle className="flex items-center gap-2">
                   <Globe className="h-5 w-5 text-primary" />
                   White-Label Studio &amp; Domain Config — {selectedConfig?.tenantName}
@@ -585,7 +585,7 @@ export function TenantBrandingPage() {
                       openWizard(selectedConfig);
                     }}
                   >
-                    <Wand2 className="mr-1 h-3.5 w-3.5" /> Guided DNS &amp; DKIM Wizard
+                    <Wand2 className="me-1 h-3.5 w-3.5" /> Guided DNS &amp; DKIM Wizard
                   </Button>
                 ) : null}
               </div>
@@ -746,7 +746,7 @@ export function TenantBrandingPage() {
                       toast({ title: res.title, description: res.description });
                     }}
                   >
-                    <RefreshCw className="h-3 w-3 mr-1" /> Force ACME Renew
+                    <RefreshCw className="h-3 w-3 me-1" /> Force ACME Renew
                   </Button>
                 </div>
               </TabsContent>
@@ -813,7 +813,7 @@ export function TenantBrandingPage() {
                       toast({ title: "Test email sent", description: `Dispatched test mail from ${editEmailDomain} with valid DKIM header signature.` });
                     }}
                   >
-                    <Mail className="h-3.5 w-3.5 mr-1.5" /> Send Test Email
+                    <Mail className="h-3.5 w-3.5 me-1.5" /> Send Test Email
                   </Button>
                 </div>
               </TabsContent>
@@ -1007,14 +1007,14 @@ export function TenantBrandingPage() {
                   Publish these 5 DNS records at your registrar (Cloudflare, Route53, or Namecheap) before running verification.
                 </p>
                 <div className="rounded-lg border overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead>
                       <tr className="border-b bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
                         <th className="px-2.5 py-2">Type</th>
                         <th className="px-2.5 py-2">Host / Name</th>
                         <th className="px-2.5 py-2">Value</th>
                         <th className="px-2.5 py-2">Status</th>
-                        <th className="px-2.5 py-2 text-right">Copy</th>
+                        <th className="px-2.5 py-2 text-end">Copy</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y font-mono text-[11px]">
@@ -1039,7 +1039,7 @@ export function TenantBrandingPage() {
                                 {verified ? "Verified" : "Pending"}
                               </StatusBadge>
                             </td>
-                            <td className="px-2.5 py-2 text-right">
+                            <td className="px-2.5 py-2 text-end">
                               <Button
                                 type="button"
                                 size="sm"
@@ -1141,14 +1141,14 @@ export function TenantBrandingPage() {
                   >
                     {dnsVerifyPhase === "querying" || dnsVerifyPhase === "dns_verified" ? (
                       <>
-                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                        <Loader2 className="me-1.5 h-4 w-4 animate-spin" />
                         {dnsVerifyPhase === "querying"
                           ? "Querying Resolvers…"
                           : "Validating DKIM & SPF Keys…"}
                       </>
                     ) : (
                       <>
-                        <RefreshCw className="mr-1.5 h-4 w-4" />
+                        <RefreshCw className="me-1.5 h-4 w-4" />
                         Verify DNS &amp; DKIM Records
                       </>
                     )}
@@ -1250,14 +1250,14 @@ export function TenantBrandingPage() {
                       {sslProvisionPhase === "requesting_acme" ||
                       sslProvisionPhase === "issuing_tls" ? (
                         <>
-                          <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                          <Loader2 className="me-1.5 h-4 w-4 animate-spin" />
                           {sslProvisionPhase === "requesting_acme"
                             ? "Requesting ACME Challenge…"
                             : "Issuing TLS 1.3 Certificate…"}
                         </>
                       ) : (
                         <>
-                          <ShieldCheck className="mr-1.5 h-4 w-4" />
+                          <ShieldCheck className="me-1.5 h-4 w-4" />
                           Provision ACME TLS 1.3 Certificate
                         </>
                       )}
@@ -1280,7 +1280,7 @@ export function TenantBrandingPage() {
                   "Close"
                 ) : (
                   <>
-                    <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back
+                    <ArrowLeft className="me-1 h-3.5 w-3.5" /> Back
                   </>
                 )}
               </Button>
@@ -1289,7 +1289,7 @@ export function TenantBrandingPage() {
                   type="button"
                   onClick={() => setWizardStep((s) => (s + 1) as 1 | 2 | 3 | 4)}
                 >
-                  Next Step <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  Next Step <ArrowRight className="ms-1 h-3.5 w-3.5" />
                 </Button>
               ) : (
                 <Button type="button" onClick={closeWizard}>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -613,7 +613,7 @@ export function AffiliateComparisonStitchPage() {
       <div className="flex flex-col w-full space-y-6">
         {/* Top Breadcrumb + Telemetry Pills */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-          <nav className="flex items-center gap-2 text-tsc font-medium tracking-wide">
+          <nav className="flex items-center gap-2 text-muted-foreground font-medium tracking-wide">
             <button
               className="hover:text-primary cursor-pointer transition-colors"
               type="button"
@@ -621,7 +621,7 @@ export function AffiliateComparisonStitchPage() {
             >
               OPERATIONS CORE
             </button>
-            <span className="text-outline-variant text-[10px]">/</span>
+            <span className="text-muted-foreground/60 text-[10px]">/</span>
             <button
               className="hover:text-primary cursor-pointer transition-colors"
               type="button"
@@ -629,7 +629,7 @@ export function AffiliateComparisonStitchPage() {
             >
               GROWTH &amp; ECOSYSTEM
             </button>
-            <span className="text-outline-variant text-[10px]">/</span>
+            <span className="text-muted-foreground/60 text-[10px]">/</span>
             <button
               className="hover:text-primary cursor-pointer transition-colors"
               type="button"
@@ -637,7 +637,7 @@ export function AffiliateComparisonStitchPage() {
             >
               AFFILIATES
             </button>
-            <span className="text-outline-variant text-[10px]">/</span>
+            <span className="text-muted-foreground/60 text-[10px]">/</span>
             <span className="text-on-surface font-semibold">AFFILIATE COMPARISON</span>
           </nav>
           <div className="flex flex-wrap items-center gap-2">
@@ -646,15 +646,15 @@ export function AffiliateComparisonStitchPage() {
               <span className="font-bold">ENGINE:</span>
               {selectedAffiliates.length}-WAY ACTIVE
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container font-mono text-[11px] text-tsc">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container font-mono text-[11px] text-muted-foreground">
               <span className="font-semibold text-on-surface">ATTRIBUTION:</span>
               {attributionModel.split(" ")[0].toUpperCase()}
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container font-mono text-[11px] text-tsc">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container font-mono text-[11px] text-muted-foreground">
               <span className="font-semibold text-on-surface">CACHE:</span>
               LIVE (30s)
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container font-mono text-[11px] text-tsc">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container font-mono text-[11px] text-muted-foreground">
               <span className="font-semibold text-on-surface">NODE:</span>
               LDN-01A
             </div>
@@ -670,7 +670,7 @@ export function AffiliateComparisonStitchPage() {
             <h1 className="text-3xl font-headline font-bold text-on-surface tracking-tight mt-1">
               Affiliate Performance Comparison
             </h1>
-            <p className="text-sm text-tsc mt-1 font-body">
+            <p className="text-sm text-muted-foreground mt-1 font-body">
               Side-by-side A/B comparison of up to 4 affiliates across acquisition volume, conversion efficiency, and net ROI.
             </p>
           </div>
@@ -680,7 +680,7 @@ export function AffiliateComparisonStitchPage() {
               type="button"
               onClick={handleShareView}
             >
-              <MsIcon name="link" className="text-[17px]" />
+              <PortalIcon name="link" className="text-[17px]" />
               <span>Share View</span>
             </button>
             <button
@@ -688,15 +688,15 @@ export function AffiliateComparisonStitchPage() {
               type="button"
               onClick={handleScheduleReport}
             >
-              <MsIcon name="schedule" className="text-[17px]" />
+              <PortalIcon name="schedule" className="text-[17px]" />
               <span>Schedule Report ↗</span>
             </button>
             <button
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-[#3d694b] text-on-primary text-xs font-bold shadow-md transition-all"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-[#3d694b] text-primary-foreground text-xs font-bold shadow-md transition-all"
               type="button"
               onClick={handleExportComparisonCsv}
             >
-              <MsIcon name="download" className="text-[18px]" />
+              <PortalIcon name="download" className="text-[18px]" />
               <span>Export Comparison CSV ↓</span>
             </button>
           </div>
@@ -706,13 +706,13 @@ export function AffiliateComparisonStitchPage() {
         <div className="bg-surface-container-lowest rounded-xl p-5 shadow-[0_4px_20px_rgba(46,50,48,0.06)]">
           <div className="flex items-center justify-between pb-3.5">
             <div className="flex items-center gap-2">
-              <MsIcon name="tune" className="text-primary text-[20px]" />
+              <PortalIcon name="tune" className="text-primary text-[20px]" />
               <span className="text-xs font-bold uppercase tracking-wider text-on-surface">
                 Selected Affiliates ({selectedAffiliates.length} of 4 Active)
               </span>
               {selectedAffiliates.length < 4 ? (
                 <button
-                  className="px-2 py-0.5 rounded-full bg-surface-container-high hover:bg-primary hover:text-on-primary text-[10px] font-semibold text-tsc transition-colors"
+                  className="px-2 py-0.5 rounded-full bg-surface-container-high hover:bg-primary hover:text-primary-foreground text-[10px] font-semibold text-muted-foreground transition-colors"
                   type="button"
                   onClick={() => setAddModalOpen(true)}
                 >
@@ -725,14 +725,14 @@ export function AffiliateComparisonStitchPage() {
               )}
             </div>
             <button
-              className="text-xs text-tsc hover:text-error transition-colors font-semibold flex items-center gap-1"
+              className="text-xs text-muted-foreground hover:text-error transition-colors font-semibold flex items-center gap-1"
               type="button"
               onClick={() => {
                 setSelectedIds(DEFAULT_SELECTED_IDS);
                 toast({ title: "Comparison bench reset", description: "Restored default 3 baseline partners." });
               }}
             >
-              <MsIcon name="restart_alt" className="text-[15px]" />
+              <PortalIcon name="restart_alt" className="text-[15px]" />
               <span>Reset Selection</span>
             </button>
           </div>
@@ -743,11 +743,11 @@ export function AffiliateComparisonStitchPage() {
                 key={aff.id}
                 className="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between relative overflow-hidden group"
               >
-                <div className="absolute top-0 left-0 bottom-0 w-1.5" style={{ backgroundColor: aff.color }}></div>
-                <div className="flex items-start justify-between pl-2">
+                <div className="absolute top-0 start-0 bottom-0 w-1.5" style={{ backgroundColor: aff.color }}></div>
+                <div className="flex items-start justify-between ps-2">
                   <div className="flex items-center gap-2.5">
                     <div
-                      className="w-8 h-8 rounded-lg text-on-primary font-bold flex items-center justify-center text-xs"
+                      className="w-8 h-8 rounded-lg text-primary-foreground font-bold flex items-center justify-center text-xs"
                       style={{ backgroundColor: aff.color }}
                     >
                       {aff.initials}
@@ -757,29 +757,29 @@ export function AffiliateComparisonStitchPage() {
                         <span>{aff.name}</span>
                         <span className="w-2 h-2 rounded-full" style={{ backgroundColor: aff.color }}></span>
                       </div>
-                      <div className="text-[11px] text-tsc font-mono">
+                      <div className="text-[11px] text-muted-foreground font-mono">
                         {aff.handle} · {aff.id}
                       </div>
                     </div>
                   </div>
                   <button
                     aria-label={`Remove ${aff.name}`}
-                    className="text-tsc hover:text-error transition-colors p-1"
+                    className="text-muted-foreground hover:text-error transition-colors p-1"
                     title="Remove affiliate"
                     type="button"
                     onClick={() => handleRemoveAffiliate(aff)}
                   >
-                    <MsIcon name="close" className="text-[16px]" />
+                    <PortalIcon name="close" className="text-[16px]" />
                   </button>
                 </div>
-                <div className="flex items-center justify-between pl-2 pt-3 mt-1">
+                <div className="flex items-center justify-between ps-2 pt-3 mt-1">
                   <span
                     className="px-2 py-0.5 rounded bg-surface-container-highest font-semibold text-[10px] uppercase tracking-wide"
                     style={{ color: aff.color }}
                   >
                     {aff.tier} Tier
                   </span>
-                  <span className="text-[11px] font-mono text-tsc font-medium">{aff.volShare} Vol Share</span>
+                  <span className="text-[11px] font-mono text-muted-foreground font-medium">{aff.volShare} Vol Share</span>
                 </div>
               </div>
             ))}
@@ -787,13 +787,13 @@ export function AffiliateComparisonStitchPage() {
             {selectedAffiliates.length < 4 && (
               <div className="p-3.5 rounded-xl bg-surface-container-low/60 flex flex-col justify-between hover:bg-surface-container-low transition-colors">
                 <div className="relative">
-                  <MsIcon
+                  <PortalIcon
                     name="add_circle"
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-tsc text-[16px]"
+                    className="absolute start-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-[16px]"
                   />
                   <input
                     aria-label="Search affiliate to add"
-                    className="w-full bg-surface-container-lowest pl-8 pr-14 py-1.5 rounded-lg text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                    className="w-full bg-surface-container-lowest ps-8 pe-14 py-1.5 rounded-lg text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     placeholder="Search affiliate, handle, UID..."
                     type="text"
                     value={quickSearch}
@@ -814,7 +814,7 @@ export function AffiliateComparisonStitchPage() {
                     }}
                   />
                   <button
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded bg-primary text-on-primary text-[10px] font-bold hover:opacity-90"
+                    className="absolute end-1.5 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded bg-primary text-primary-foreground text-[10px] font-bold hover:opacity-90"
                     type="button"
                     onClick={() => {
                       setModalSearch(quickSearch);
@@ -824,7 +824,7 @@ export function AffiliateComparisonStitchPage() {
                     Browse
                   </button>
                 </div>
-                <div className="flex items-center gap-1.5 pt-2 text-[10px] text-tsc">
+                <div className="flex items-center gap-1.5 pt-2 text-[10px] text-muted-foreground">
                   <span className="font-medium">Quick add:</span>
                   <button
                     className="px-1.5 py-0.5 rounded bg-surface-container hover:bg-surface-container-high font-mono text-on-surface"
@@ -849,7 +849,7 @@ export function AffiliateComparisonStitchPage() {
         {/* Metric Filters & Timeframe Bar */}
         <div className="bg-surface-container-lowest rounded-xl p-4 shadow-[0_4px_20px_rgba(46,50,48,0.06)] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-bold text-tsc uppercase tracking-wider mr-1">Metrics:</span>
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider me-1">Metrics:</span>
             {(
               [
                 { key: "clicks", label: "Clicks", val: `${(totalClicksSum / 1000).toFixed(1)}k` },
@@ -872,14 +872,14 @@ export function AffiliateComparisonStitchPage() {
                   onChange={(e) => setEnabledMetrics((prev) => ({ ...prev, [m.key]: e.target.checked }))}
                 />
                 <span>
-                  {m.label} <span className="font-mono text-tsc">({m.val})</span>
+                  {m.label} <span className="font-mono text-muted-foreground">({m.val})</span>
                 </span>
               </label>
             ))}
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0 self-end lg:self-auto">
-            <div className="flex items-center rounded-lg bg-surface-container p-0.5 text-xs font-semibold text-tsc">
+            <div className="flex items-center rounded-lg bg-surface-container p-0.5 text-xs font-semibold text-muted-foreground">
               {(
                 [
                   { id: "7d", label: "7d" },
@@ -904,7 +904,7 @@ export function AffiliateComparisonStitchPage() {
                     }}
                   >
                     <span>{tf.label}</span>
-                    {tf.id === "custom" && <MsIcon name="calendar_today" className="text-[14px]" />}
+                    {tf.id === "custom" && <PortalIcon name="calendar_today" className="text-[14px]" />}
                   </button>
                 );
               })}
@@ -913,7 +913,7 @@ export function AffiliateComparisonStitchPage() {
             <div className="relative">
               <select
                 aria-label="Attribution Model"
-                className="appearance-none bg-surface-container pl-3 pr-8 py-1.5 rounded-lg text-xs font-medium text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                className="appearance-none bg-surface-container ps-3 pe-8 py-1.5 rounded-lg text-xs font-medium text-on-surface focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 value={attributionModel}
                 onChange={(e) => {
                   setAttributionModel(e.target.value);
@@ -925,7 +925,7 @@ export function AffiliateComparisonStitchPage() {
                 <option>Last-Touch (Checkout Conversion)</option>
                 <option>Linear Uniform Distribution</option>
               </select>
-              <MsIcon name="expand_more" className="absolute right-2 top-1/2 -translate-y-1/2 text-tsc text-[16px] pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground text-[16px] pointer-events-none" />
             </div>
           </div>
         </div>
@@ -956,14 +956,14 @@ export function AffiliateComparisonStitchPage() {
                   <div className="flex items-center justify-between pb-3">
                     <div className="flex items-center gap-3">
                       <div
-                        className="w-10 h-10 rounded-xl text-on-primary font-bold flex items-center justify-center text-sm shadow-sm"
+                        className="w-10 h-10 rounded-xl text-primary-foreground font-bold flex items-center justify-center text-sm shadow-sm"
                         style={{ backgroundColor: aff.color }}
                       >
                         {aff.initials}
                       </div>
                       <div>
                         <div className="font-bold text-sm text-on-surface">{aff.name}</div>
-                        <div className="text-xs text-tsc font-mono">
+                        <div className="text-xs text-muted-foreground font-mono">
                           {aff.handle} · {aff.tier}
                         </div>
                       </div>
@@ -977,7 +977,7 @@ export function AffiliateComparisonStitchPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-3 py-3">
                     <div className="bg-surface-container-low rounded-lg p-2.5">
-                      <div className="text-[10px] uppercase font-bold text-tsc tracking-wider">Gross Revenue</div>
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Gross Revenue</div>
                       <div className="text-lg font-bold font-mono text-on-surface mt-0.5">
                         ${Math.round(revScaled).toLocaleString("en-US")}
                       </div>
@@ -985,56 +985,56 @@ export function AffiliateComparisonStitchPage() {
                         className="text-[10px] font-semibold mt-0.5 flex items-center gap-0.5"
                         style={{ color: aff.color }}
                       >
-                        <MsIcon name="trending_up" className="text-[12px]" />
+                        <PortalIcon name="trending_up" className="text-[12px]" />
                         {aff.momDelta}
                       </div>
                     </div>
                     <div className="bg-surface-container-low rounded-lg p-2.5">
-                      <div className="text-[10px] uppercase font-bold text-tsc tracking-wider">Conversions</div>
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Conversions</div>
                       <div className="text-lg font-bold font-mono text-on-surface mt-0.5">
-                        {convScaled.toLocaleString("en-US")} <span className="text-xs text-tsc font-normal">acts</span>
+                        {convScaled.toLocaleString("en-US")} <span className="text-xs text-muted-foreground font-normal">acts</span>
                       </div>
-                      <div className="text-[10px] text-tsc font-medium mt-0.5">
+                      <div className="text-[10px] text-muted-foreground font-medium mt-0.5">
                         {((convScaled / Math.max(1, totalConvSum)) * 100).toFixed(1)}% share
                       </div>
                     </div>
                     <div className="bg-surface-container-low rounded-lg p-2.5">
-                      <div className="text-[10px] uppercase font-bold text-tsc tracking-wider flex items-center justify-between">
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider flex items-center justify-between">
                         <span>Conv. Rate</span>
                         {aff.cr >= 3.0 && <span className="text-[10px] text-[#4a7c59] font-bold">★ Top CR</span>}
                       </div>
                       <div className="text-lg font-bold font-mono text-on-surface mt-0.5">{aff.cr.toFixed(2)}%</div>
-                      <div className="text-[10px] text-tsc font-medium mt-0.5">
+                      <div className="text-[10px] text-muted-foreground font-medium mt-0.5">
                         {aff.cr >= avgCr ? `+${(aff.cr - avgCr).toFixed(2)}%` : `${(aff.cr - avgCr).toFixed(2)}%`} vs avg
                       </div>
                     </div>
                     <div className="bg-surface-container-low rounded-lg p-2.5">
-                      <div className="text-[10px] uppercase font-bold text-tsc tracking-wider">Commission</div>
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Commission</div>
                       <div className="text-lg font-bold font-mono text-on-surface mt-0.5">
                         ${Math.round(commScaled).toLocaleString("en-US")}
                       </div>
-                      <div className="text-[10px] text-tsc font-medium mt-0.5">
+                      <div className="text-[10px] text-muted-foreground font-medium mt-0.5">
                         Tier rate {aff.effectiveCommRate.toFixed(1)}%
                       </div>
                     </div>
                     <div className="bg-surface-container-low rounded-lg p-2.5">
-                      <div className="text-[10px] uppercase font-bold text-tsc tracking-wider">Blended CPA</div>
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Blended CPA</div>
                       <div className="text-lg font-bold font-mono text-on-surface mt-0.5">${aff.cpa.toFixed(2)}</div>
-                      <div className="text-[10px] text-tsc font-medium mt-0.5">{aff.campaigns} campaigns</div>
+                      <div className="text-[10px] text-muted-foreground font-medium mt-0.5">{aff.campaigns} campaigns</div>
                     </div>
                     <div className="bg-surface-container-low rounded-lg p-2.5">
-                      <div className="text-[10px] uppercase font-bold text-tsc tracking-wider">Net ROI Multiplier</div>
+                      <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Net ROI Multiplier</div>
                       <div className="text-lg font-bold font-mono mt-0.5" style={{ color: aff.color }}>
                         {aff.roi.toFixed(2)}x
                       </div>
-                      <div className="text-[10px] text-tsc font-medium mt-0.5">
+                      <div className="text-[10px] text-muted-foreground font-medium mt-0.5">
                         ${(marginScaled / 1000).toFixed(1)}k margin
                       </div>
                     </div>
                   </div>
                 </div>
                 <div className="pt-3">
-                  <div className="flex items-center justify-between text-[11px] text-tsc pb-1">
+                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pb-1">
                     <span>{timeframe.toUpperCase()} Revenue Trend</span>
                     <span className="font-mono font-bold" style={{ color: aff.color }}>
                       ${(dailyAvg / 1000).toFixed(1)}k/day avg
@@ -1065,12 +1065,12 @@ export function AffiliateComparisonStitchPage() {
                     : "Ingress Click"}{" "}
                 Velocity ({timeframe.toUpperCase()})
               </h2>
-              <p className="text-xs text-tsc mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Overlaid comparative trajectory across selected attribution cohort nodes ({attributionModel}).
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <div className="flex items-center rounded-lg bg-surface-container p-0.5 text-xs font-semibold text-tsc">
+              <div className="flex items-center rounded-lg bg-surface-container p-0.5 text-xs font-semibold text-muted-foreground">
                 {(
                   [
                     { id: "revenue", label: "Revenue ($)" },
@@ -1092,7 +1092,7 @@ export function AffiliateComparisonStitchPage() {
                   </button>
                 ))}
               </div>
-              <div className="flex items-center rounded-lg bg-surface-container p-0.5 text-xs font-semibold text-tsc">
+              <div className="flex items-center rounded-lg bg-surface-container p-0.5 text-xs font-semibold text-muted-foreground">
                 <button
                   className={`px-2 py-1 rounded transition-colors ${
                     chartGranularity === "daily"
@@ -1128,8 +1128,8 @@ export function AffiliateComparisonStitchPage() {
                     idx < yAxisLabels.length - 1 ? "border-b border-surface-container" : ""
                   }`}
                 >
-                  <span className="text-[10px] font-mono text-tsc">{lbl}</span>
-                  <div className="w-full ml-3 border-t border-dashed border-outline-variant/30"></div>
+                  <span className="text-[10px] font-mono text-muted-foreground">{lbl}</span>
+                  <div className="w-full ms-3 border-t border-dashed border-border/30"></div>
                 </div>
               ))}
             </div>
@@ -1176,7 +1176,7 @@ export function AffiliateComparisonStitchPage() {
               <line stroke="#74796e" strokeDasharray="3 3" strokeWidth={1.5} x1={733} x2={733} y1={0} y2={240}></line>
             </svg>
 
-            <div className="absolute left-[70%] top-8 bg-inverse-surface text-inverse-on-surface p-3 rounded-xl shadow-xl z-20 text-xs w-60 backdrop-blur pointer-events-none transform -translate-x-1/2">
+            <div className="absolute start-[70%] top-8 bg-inverse-surface text-inverse-on-surface p-3 rounded-xl shadow-xl z-20 text-xs w-60 backdrop-blur pointer-events-none transform -translate-x-1/2">
               <div className="flex items-center justify-between pb-1.5 border-b border-surface-variant/20">
                 <span className="font-bold font-mono text-[11px] text-[#f5f0e8]">May 22, 2025</span>
                 <span className="text-[10px] text-tertiary-fixed font-semibold">
@@ -1193,18 +1193,18 @@ export function AffiliateComparisonStitchPage() {
                         : `${Math.round((aff.clicks * timeframeMult) / 24).toLocaleString("en-US")}`;
                   return (
                     <div key={aff.id} className="flex items-center justify-between font-mono">
-                      <span className="flex items-center gap-1.5 text-surface-dim truncate pr-2">
+                      <span className="flex items-center gap-1.5 text-surface-dim truncate pe-2">
                         <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: aff.color }}></span>
                         {aff.name}
                       </span>
-                      <span className="font-bold text-on-primary">{valLabel}</span>
+                      <span className="font-bold text-primary-foreground">{valLabel}</span>
                     </div>
                   );
                 })}
               </div>
             </div>
 
-            <div className="absolute inset-x-14 bottom-3 flex justify-between text-[10px] font-mono text-tsc pointer-events-none">
+            <div className="absolute inset-x-14 bottom-3 flex justify-between text-[10px] font-mono text-muted-foreground pointer-events-none">
               <span>May 01</span>
               <span>May 05</span>
               <span>May 10</span>
@@ -1222,7 +1222,7 @@ export function AffiliateComparisonStitchPage() {
                 <div key={aff.id} className="flex items-center gap-2">
                   <span className="w-3.5 h-1 rounded-full" style={{ backgroundColor: aff.color }}></span>
                   <span className="text-xs font-bold text-on-surface">{aff.name}:</span>
-                  <span className="text-xs font-mono text-tsc">
+                  <span className="text-xs font-mono text-muted-foreground">
                     ${Math.round(aff.revenue * timeframeMult).toLocaleString("en-US")} Total
                   </span>
                   <span
@@ -1234,8 +1234,8 @@ export function AffiliateComparisonStitchPage() {
                 </div>
               ))}
             </div>
-            <div className="text-[11px] font-mono text-tsc flex items-center gap-1">
-              <MsIcon name="info" className="text-[15px]" />
+            <div className="text-[11px] font-mono text-muted-foreground flex items-center gap-1">
+              <PortalIcon name="info" className="text-[15px]" />
               <span>Dual-touch decay: 14d half-life applied</span>
             </div>
           </div>
@@ -1246,21 +1246,21 @@ export function AffiliateComparisonStitchPage() {
           <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-surface-container">
             <div>
               <h2 className="text-base font-headline font-bold text-on-surface">Head-to-Head Metric Matrix</h2>
-              <p className="text-xs text-tsc mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Click any metric row or cell for daily cohort telemetry and ledger audit verification.
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-tsc">
+            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
               <span className="flex items-center gap-1">
                 <span className="text-[#4a7c59] font-bold">★</span> Leader in Category
               </span>
-              <span className="text-outline-variant">•</span>
+              <span className="text-muted-foreground/60">•</span>
               <span>Values in USD ($) / Count</span>
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+            <table className="w-full text-start text-xs border-collapse">
               <thead>
                 <tr className="bg-surface-container-low text-on-surface text-[11px] uppercase tracking-wider font-semibold">
                   <th className="py-3.5 px-5 min-w-[220px]">Metric Name &amp; Attribution Category</th>
@@ -1272,7 +1272,7 @@ export function AffiliateComparisonStitchPage() {
                       </div>
                     </th>
                   ))}
-                  <th className="py-3.5 px-4 text-tsc">Variance / Spread</th>
+                  <th className="py-3.5 px-4 text-muted-foreground">Variance / Spread</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
@@ -1283,7 +1283,7 @@ export function AffiliateComparisonStitchPage() {
                     <React.Fragment key={grp}>
                       <tr className="bg-surface-container/60">
                         <td
-                          className="py-2 px-5 text-[10px] font-bold uppercase tracking-widest text-tsc font-mono"
+                          className="py-2 px-5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground font-mono"
                           colSpan={selectedAffiliates.length + 2}
                         >
                           {grp}
@@ -1300,7 +1300,7 @@ export function AffiliateComparisonStitchPage() {
                           >
                             <td className="py-3 px-5 font-semibold text-on-surface flex items-center justify-between">
                               <span>{row.label}</span>
-                              <MsIcon name="info" className="text-[15px] text-tsc opacity-0 group-hover:opacity-100 transition-opacity" />
+                              <PortalIcon name="info" className="text-[15px] text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
                             </td>
                             {selectedAffiliates.map((aff, idx) => {
                               const val = values[idx];
@@ -1313,14 +1313,14 @@ export function AffiliateComparisonStitchPage() {
                                 >
                                   {row.format(val)}
                                   {isWinner && (
-                                    <span className="text-[10px] ml-1.5 font-sans font-bold" style={{ color: aff.color }}>
+                                    <span className="text-[10px] ms-1.5 font-sans font-bold" style={{ color: aff.color }}>
                                       ★ Winner
                                     </span>
                                   )}
                                 </td>
                               );
                             })}
-                            <td className="py-3 px-4 font-mono text-tsc">
+                            <td className="py-3 px-4 font-mono text-muted-foreground">
                               {row.varianceLabel(selectedAffiliates, timeframeMult)}
                             </td>
                           </tr>
@@ -1337,7 +1337,7 @@ export function AffiliateComparisonStitchPage() {
         {/* Algorithmic Attribution Insights */}
         <div className="bg-surface-container-lowest rounded-xl p-5 shadow-[0_4px_20px_rgba(46,50,48,0.06)] space-y-4">
           <div className="flex items-center gap-2">
-            <MsIcon name="psychology" className="text-tertiary text-[20px]" />
+            <PortalIcon name="psychology" className="text-tertiary text-[20px]" />
             <h2 className="text-sm font-headline font-bold text-on-surface uppercase tracking-wide">
               Algorithmic Attribution Insights &amp; Strategic Recommendations
             </h2>
@@ -1345,11 +1345,11 @@ export function AffiliateComparisonStitchPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
             <div className="p-3.5 rounded-xl bg-surface-container-low flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#b45309]/15 text-[#b45309] flex items-center justify-center shrink-0">
-                <MsIcon name="account_balance_wallet" className="text-[18px]" />
+                <PortalIcon name="account_balance_wallet" className="text-[18px]" />
               </div>
               <div>
                 <div className="text-xs font-bold text-on-surface">High-Value Whale Acquisition · London Trading Desk</div>
-                <p className="text-xs text-tsc mt-0.5 leading-relaxed">
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                   <span className="font-semibold text-on-surface">London Trading Desk (@londontrades)</span> exhibits an
                   Average Order Value of <span className="font-mono font-bold text-on-surface">$161.74</span> (+10.6% vs
                   cohort average), driven by a 42% preference for $200k Enterprise accounts.
@@ -1358,11 +1358,11 @@ export function AffiliateComparisonStitchPage() {
             </div>
             <div className="p-3.5 rounded-xl bg-surface-container-low flex items-start gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#4a7c59]/15 text-[#4a7c59] flex items-center justify-center shrink-0">
-                <MsIcon name="speed" className="text-[18px]" />
+                <PortalIcon name="speed" className="text-[18px]" />
               </div>
               <div>
                 <div className="text-xs font-bold text-on-surface">Conversion Velocity Leader · Alpha Capital Media</div>
-                <p className="text-xs text-tsc mt-0.5 leading-relaxed">
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                   <span className="font-semibold text-on-surface">Alpha Capital Media (@alphacap)</span> leads in gross
                   volume and conversion efficiency (<span className="font-mono font-bold text-[#4a7c59]">3.12%</span> vs
                   2.80% benchmark), delivering 46.2% of inbound challenge signups.
@@ -1372,7 +1372,7 @@ export function AffiliateComparisonStitchPage() {
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2 text-[11px] font-mono text-tsc pt-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2 text-[11px] font-mono text-muted-foreground pt-1">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-primary"></span>
             <span>SEC Rule 17a-4 / MiFID II Compliant Performance Ledger</span>
@@ -1382,7 +1382,7 @@ export function AffiliateComparisonStitchPage() {
             <span>Merkle: 0x9f2a4b88e14d</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <MsIcon name="verified_user" className="text-[13px]" />
+            <PortalIcon name="verified_user" className="text-[13px]" />
             <span>Updated: Just now (14:32:08 UTC)</span>
           </div>
         </div>
@@ -1409,32 +1409,32 @@ export function AffiliateComparisonStitchPage() {
                 </div>
                 <h2 className="font-headline text-xl sm:text-2xl font-bold tracking-tight text-on-surface pt-1">
                   Add Affiliate to Comparison{" "}
-                  <span className="text-tsc text-base font-normal">
+                  <span className="text-muted-foreground text-base font-normal">
                     (Slot {Math.min(4, selectedAffiliates.length + 1)} of 4)
                   </span>
                 </h2>
-                <p className="text-xs text-tsc leading-relaxed pt-0.5">
+                <p className="text-xs text-muted-foreground leading-relaxed pt-0.5">
                   Select an active institutional partner to compare alongside your active benchmark cohort.
                 </p>
               </div>
               <button
                 aria-label="Close modal"
-                className="shrink-0 p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                className="shrink-0 p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                 id="closeModalBtn"
                 title="Close modal"
                 type="button"
                 onClick={() => setAddModalOpen(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
             <div className="space-y-3 pt-2 pb-4">
               <div className="relative w-full">
-                <MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-outline" />
+                <PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[18px] text-outline" />
                 <input
                   aria-label="Search partners"
-                  className="w-full bg-surface-container-low pl-10 pr-4 py-2.5 rounded-xl text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                  className="w-full bg-surface-container-low ps-10 pe-4 py-2.5 rounded-xl text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                   id="partnerSearchInput"
                   placeholder="Search partner by brand name, @handle, or UID..."
                   type="text"
@@ -1458,8 +1458,8 @@ export function AffiliateComparisonStitchPage() {
                       key={t.key}
                       className={`filter-chip px-3 py-1.5 rounded-full text-xs transition-colors shrink-0 ${
                         active
-                          ? "font-semibold bg-primary text-on-primary shadow-xs"
-                          : "font-medium bg-surface-container text-tsc hover:bg-surface-container-high"
+                          ? "font-semibold bg-primary text-primary-foreground shadow-xs"
+                          : "font-medium bg-surface-container text-muted-foreground hover:bg-surface-container-high"
                       }`}
                       type="button"
                       onClick={() => setModalTierFilter(t.key)}
@@ -1471,9 +1471,9 @@ export function AffiliateComparisonStitchPage() {
               </div>
             </div>
 
-            <div className="space-y-2 max-h-56 overflow-y-auto pr-1 py-1" id="affiliateRowsList">
+            <div className="space-y-2 max-h-56 overflow-y-auto pe-1 py-1" id="affiliateRowsList">
               {availableCandidates.length === 0 ? (
-                <div className="p-6 text-center text-xs text-tsc bg-surface-container-low rounded-xl">
+                <div className="p-6 text-center text-xs text-muted-foreground bg-surface-container-low rounded-xl">
                   All matching affiliates are already in the comparison bench or filtered out.
                 </div>
               ) : (
@@ -1508,11 +1508,11 @@ export function AffiliateComparisonStitchPage() {
                         <div className="flex flex-col min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="font-headline font-bold text-sm text-on-surface truncate">{cand.name}</span>
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase bg-primary-container text-on-primary-container">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase bg-primary-container text-primary-foreground-container">
                               {cand.tier.toUpperCase()} TIER
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-tsc">
+                          <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                             <span>{cand.handle}</span>
                             <span>•</span>
                             <span className="font-mono">{cand.id}</span>
@@ -1521,16 +1521,16 @@ export function AffiliateComparisonStitchPage() {
                           </div>
                         </div>
                       </div>
-                      <div className="flex items-center gap-4 shrink-0 text-right">
+                      <div className="flex items-center gap-4 shrink-0 text-end">
                         <div>
                           <div className="text-xs font-bold font-headline text-on-surface">
                             ${cand.revenue.toLocaleString("en-US")}
                           </div>
-                          <div className="text-[10px] text-tsc">
+                          <div className="text-[10px] text-muted-foreground">
                             CR: <span className="font-semibold text-primary">{cand.cr.toFixed(2)}%</span>
                           </div>
                         </div>
-                        <MsIcon
+                        <PortalIcon
                           name={isSelected ? "check_circle" : "radio_button_unchecked"}
                           className={`text-[18px] ${isSelected ? "text-primary" : "text-outline opacity-30 group-hover:opacity-100"}`}
                         />
@@ -1541,34 +1541,34 @@ export function AffiliateComparisonStitchPage() {
               )}
             </div>
 
-            <div className="mt-4 p-4 rounded-xl bg-surface-container border-l-4 border-tertiary-container shadow-xs" id="quickPreviewCard">
+            <div className="mt-4 p-4 rounded-xl bg-surface-container border-s-4 border-tertiary-container shadow-xs" id="quickPreviewCard">
               <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-tertiary"></span>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     Projected Line In Matrix: {activeCandidate.name}
                   </span>
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-tsc">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
                   <span className="w-2.5 h-0.5 rounded-full" style={{ backgroundColor: activeCandidate.color }}></span>
                   <span>{activeCandidate.tier} Tier</span>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3 pt-1">
                 <div className="p-2.5 rounded-lg bg-surface-container-low">
-                  <span className="text-[10px] font-semibold text-tsc uppercase tracking-wider block">30-Day Gross Vol</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">30-Day Gross Vol</span>
                   <span className="font-headline font-bold text-base text-on-surface" id="previewRev">
                     ${(activeCandidate.revenue / 1000).toFixed(1)}k
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-surface-container-low">
-                  <span className="text-[10px] font-semibold text-tsc uppercase tracking-wider block">Conversion Rate</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Conversion Rate</span>
                   <span className="font-headline font-bold text-base text-primary" id="previewCr">
                     {activeCandidate.cr.toFixed(2)}%
                   </span>
                 </div>
                 <div className="p-2.5 rounded-lg bg-surface-container-low">
-                  <span className="text-[10px] font-semibold text-tsc uppercase tracking-wider block">Cohort Net ROI</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider block">Cohort Net ROI</span>
                   <span className="font-headline font-bold text-base text-tertiary" id="previewRoi">
                     {activeCandidate.roi.toFixed(2)}x
                   </span>
@@ -1578,7 +1578,7 @@ export function AffiliateComparisonStitchPage() {
 
             <div className="mt-6 pt-3 flex items-center justify-between gap-3">
               <button
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                 id="cancelModalBtn"
                 type="button"
                 onClick={() => setAddModalOpen(false)}
@@ -1586,14 +1586,14 @@ export function AffiliateComparisonStitchPage() {
                 Cancel
               </button>
               <button
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:opacity-95 shadow-sm transition-all disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-95 shadow-sm transition-all disabled:opacity-50"
                 disabled={availableCandidates.length === 0}
                 id="submitAddAffiliate"
                 type="button"
                 onClick={() => handleAddAffiliateById(activeCandidate.id)}
               >
                 <span id="submitBtnText">Add {activeCandidate.name} to Comparison</span>
-                <MsIcon name="arrow_forward" className="text-[16px]" />
+                <PortalIcon name="arrow_forward" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -1611,15 +1611,15 @@ export function AffiliateComparisonStitchPage() {
           <aside
             aria-labelledby="drawer-title"
             aria-modal="true"
-            className="fixed top-0 right-0 h-full w-full max-w-[660px] bg-surface z-50 shadow-[0_4px_30px_rgba(46,50,48,0.18)] flex flex-col justify-between transition-transform duration-300 ease-out transform translate-x-0"
+            className="fixed top-0 end-0 h-full w-full max-w-[660px] bg-surface z-50 shadow-[0_4px_30px_rgba(46,50,48,0.18)] flex flex-col justify-between transition-transform duration-300 ease-out transform translate-x-0"
             id="slideover-drawer"
             role="dialog"
           >
             <div className="flex-1 flex flex-col min-h-0">
               <div className="px-7 py-5 bg-surface-container-low shrink-0 flex items-start justify-between">
-                <div className="space-y-1.5 pr-4">
+                <div className="space-y-1.5 pe-4">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-tsc">
+                    <span className="text-[10px] font-mono font-bold tracking-widest uppercase text-muted-foreground">
                       AFFILIATE BENCHMARK // GRANULAR DRILL-DOWN
                     </span>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
@@ -1629,44 +1629,44 @@ export function AffiliateComparisonStitchPage() {
                   <h2 className="font-headline text-xl font-bold tracking-tight text-on-surface" id="drawer-title">
                     Metric Drill-Down — {drillRow.label}
                   </h2>
-                  <p className="text-xs text-tsc font-medium">
+                  <p className="text-xs text-muted-foreground font-medium">
                     {primaryLead.name} (<span className="font-mono text-on-surface">{primaryLead.handle}</span> ·{" "}
                     <span className="text-tertiary font-semibold">{primaryLead.tier} Tier</span>) vs Cohort Baseline ({timeframe.toUpperCase()})
                   </p>
                 </div>
                 <button
                   aria-label="Close Inspection Drawer"
-                  className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container-highest transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container-highest transition-colors cursor-pointer"
                   type="button"
                   onClick={() => setDrillMetricId(null)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
 
               <div className="flex-1 overflow-y-auto px-7 py-6 space-y-6">
                 <div className="grid grid-cols-3 gap-3">
                   <div className="bg-surface-container-lowest p-3.5 rounded-xl shadow-[0_1px_6px_rgba(46,50,48,0.04)] flex flex-col justify-between">
-                    <span className="text-[11px] font-semibold text-tsc uppercase tracking-wider">Primary Benchmark</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Primary Benchmark</span>
                     <div className="flex items-baseline gap-1.5 my-1.5">
                       <span className="font-headline text-2xl font-bold text-primary">{drillLeadValue}</span>
                     </div>
                     <span className="text-[10px] text-on-surface-variant font-medium">{primaryLead.name}</span>
                   </div>
                   <div className="bg-surface-container-lowest p-3.5 rounded-xl shadow-[0_1px_6px_rgba(46,50,48,0.04)] flex flex-col justify-between">
-                    <span className="text-[11px] font-semibold text-tsc uppercase tracking-wider">Cohort Baseline</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Cohort Baseline</span>
                     <div className="flex items-baseline gap-1.5 my-1.5">
                       <span className="font-headline text-2xl font-bold text-on-surface">{drillRow.cohortAvgLabel}</span>
                     </div>
-                    <span className="text-[10px] text-tsc font-medium">14 active peers blended</span>
+                    <span className="text-[10px] text-muted-foreground font-medium">14 active peers blended</span>
                   </div>
                   <div className="bg-surface-container-lowest p-3.5 rounded-xl shadow-[0_1px_6px_rgba(46,50,48,0.04)] flex flex-col justify-between">
-                    <span className="text-[11px] font-semibold text-tsc uppercase tracking-wider">Peers Compared</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Peers Compared</span>
                     <div className="flex items-baseline gap-1.5 my-1.5">
                       <span className="font-headline text-lg font-bold text-primary">{selectedAffiliates.length} Active</span>
                     </div>
                     <div className="flex items-center gap-1 text-[10px] font-semibold text-tertiary">
-                      <MsIcon name="military_tech" className="text-[14px]" />
+                      <PortalIcon name="military_tech" className="text-[14px]" />
                       <span>{attributionModel.split(" ")[0]}</span>
                     </div>
                   </div>
@@ -1675,39 +1675,39 @@ export function AffiliateComparisonStitchPage() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <MsIcon name="query_stats" className="text-primary text-[18px]" />
+                      <PortalIcon name="query_stats" className="text-primary text-[18px]" />
                       <h3 className="font-headline font-bold text-sm text-on-surface">
                         Partner Breakdown for {drillRow.label}
                       </h3>
                     </div>
-                    <span className="text-[10px] font-mono text-tsc uppercase">UTC Timestamped</span>
+                    <span className="text-[10px] font-mono text-muted-foreground uppercase">UTC Timestamped</span>
                   </div>
                   <div className="bg-surface-container-lowest rounded-xl overflow-hidden shadow-[0_1px_6px_rgba(46,50,48,0.04)]">
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-start text-xs">
                         <thead>
-                          <tr className="bg-surface-container-low text-[10px] font-bold text-tsc uppercase tracking-wider">
+                          <tr className="bg-surface-container-low text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                             <th className="py-2.5 px-3 font-semibold">Partner</th>
-                            <th className="py-2.5 px-2 font-semibold text-right">Clicks</th>
-                            <th className="py-2.5 px-2 font-semibold text-right">Conv</th>
-                            <th className="py-2.5 px-3 font-semibold text-right">{drillRow.unitLabel}</th>
-                            <th className="py-2.5 px-3 font-semibold text-right">Net Margin</th>
+                            <th className="py-2.5 px-2 font-semibold text-end">Clicks</th>
+                            <th className="py-2.5 px-2 font-semibold text-end">Conv</th>
+                            <th className="py-2.5 px-3 font-semibold text-end">{drillRow.unitLabel}</th>
+                            <th className="py-2.5 px-3 font-semibold text-end">Net Margin</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-surface-container-low text-[11px] font-mono">
                           {selectedAffiliates.map((aff) => (
                             <tr key={aff.id} className="hover:bg-surface-container transition-colors">
                               <td className="py-2.5 px-3 font-sans font-semibold text-on-surface">{aff.name}</td>
-                              <td className="py-2.5 px-2 text-right text-tsc">
+                              <td className="py-2.5 px-2 text-end text-muted-foreground">
                                 {Math.round(aff.clicks * timeframeMult).toLocaleString()}
                               </td>
-                              <td className="py-2.5 px-2 text-right font-bold text-on-surface">
+                              <td className="py-2.5 px-2 text-end font-bold text-on-surface">
                                 {Math.round(aff.conversions * timeframeMult).toLocaleString()}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-bold text-primary">
+                              <td className="py-2.5 px-3 text-end font-bold text-primary">
                                 {drillRow.format(drillRow.getRaw(aff, timeframeMult))}
                               </td>
-                              <td className="py-2.5 px-3 text-right font-semibold text-on-surface">
+                              <td className="py-2.5 px-3 text-end font-semibold text-on-surface">
                                 ${Math.round((aff.revenue - aff.commission) * timeframeMult).toLocaleString()}
                               </td>
                             </tr>
@@ -1745,7 +1745,7 @@ export function AffiliateComparisonStitchPage() {
                     });
                   }}
                 >
-                  <MsIcon name="download" className="text-[16px] text-tsc" />
+                  <PortalIcon name="download" className="text-[16px] text-muted-foreground" />
                   <span>Export Metric CSV</span>
                 </button>
                 <button
@@ -1764,16 +1764,16 @@ export function AffiliateComparisonStitchPage() {
                     });
                   }}
                 >
-                  <MsIcon name="event_repeat" className="text-[16px] text-tsc" />
+                  <PortalIcon name="event_repeat" className="text-[16px] text-muted-foreground" />
                   <span>Schedule Deep-Dive</span>
                 </button>
               </div>
               <button
-                className="h-10 px-5 rounded-xl bg-primary text-on-primary hover:bg-primary/90 transition-colors text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer"
+                className="h-10 px-5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors text-xs font-bold flex items-center gap-1.5 shadow-md cursor-pointer"
                 type="button"
                 onClick={() => setDrillMetricId(null)}
               >
-                <MsIcon name="done" className="text-[16px]" />
+                <PortalIcon name="done" className="text-[16px]" />
                 <span>Close Drawer</span>
               </button>
             </div>

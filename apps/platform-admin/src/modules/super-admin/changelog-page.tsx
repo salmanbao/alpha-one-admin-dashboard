@@ -130,7 +130,7 @@ export function ChangelogPage() {
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)}>
-              <Plus className="mr-1 h-4 w-4" /> {showForm ? "Cancel" : "New Release"}
+              <Plus className="me-1 h-4 w-4" /> {showForm ? "Cancel" : "New Release"}
             </Button>
           </>
         }
@@ -246,7 +246,7 @@ export function ChangelogPage() {
                               className="text-xs"
                               onClick={() => setReleaseAction({ kind: "publish", release: r })}
                             >
-                              <UploadCloud className="mr-1 h-3.5 w-3.5" /> Publish
+                              <UploadCloud className="me-1 h-3.5 w-3.5" /> Publish
                             </Button>
                           )}
                           {r.status === "published" && (

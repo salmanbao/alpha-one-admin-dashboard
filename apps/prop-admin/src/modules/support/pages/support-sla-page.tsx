@@ -536,7 +536,7 @@ export function SupportSlaPage() {
             openSheet(p);
           }}
         >
-          <Pencil className="mr-1 h-3 w-3" /> Edit
+          <Pencil className="me-1 h-3 w-3" /> Edit
         </Button>
       ),
     },
@@ -719,7 +719,7 @@ export function SupportSlaPage() {
                 )
               }
             >
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
             <Button
               size="sm"
@@ -739,7 +739,7 @@ export function SupportSlaPage() {
                 });
               }}
             >
-              <Save className="mr-1 h-4 w-4" /> Save Changes
+              <Save className="me-1 h-4 w-4" /> Save Changes
             </Button>
           </div>
         }
@@ -1137,7 +1137,7 @@ export function SupportSlaPage() {
                   Cancel
                 </Button>
                 <Button size="sm" onClick={saveDraft}>
-                  <Save className="mr-1 h-3 w-3" /> Save Policy
+                  <Save className="me-1 h-3 w-3" /> Save Policy
                 </Button>
               </SheetFooter>
             </div>

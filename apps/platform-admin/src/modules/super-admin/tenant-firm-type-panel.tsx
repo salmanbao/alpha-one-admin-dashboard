@@ -263,7 +263,7 @@ export function TenantFirmTypePanel({
           </p>
         </div>
         <Button size="sm" onClick={handleSave}>
-          <Save className="mr-1.5 h-3.5 w-3.5" />
+          <Save className="me-1.5 h-3.5 w-3.5" />
           Save model
         </Button>
       </CardHeader>
@@ -278,7 +278,7 @@ export function TenantFirmTypePanel({
                 type="button"
                 onClick={() => handleSelectArchetype(typeId)}
                 className={cn(
-                  "rounded-lg border p-3 text-left transition-colors",
+                  "rounded-lg border p-3 text-start transition-colors",
                   active
                     ? "border-primary bg-primary/5"
                     : "border-border hover:bg-muted/40",
@@ -333,7 +333,7 @@ export function TenantFirmTypePanel({
                       <span className="text-[10px] font-semibold text-primary">Primary</span>
                     ) : null}
                   </div>
-                  <div className="flex items-center justify-between pl-6 text-[10px] text-muted-foreground">
+                  <div className="flex items-center justify-between ps-6 text-[10px] text-muted-foreground">
                     <span>
                       {ARCHETYPE_FEATURE_CATALOG[arch].propAdminDesks.length} admin desks ·{" "}
                       {ARCHETYPE_FEATURE_CATALOG[arch].traderRoutes.length} trader tools

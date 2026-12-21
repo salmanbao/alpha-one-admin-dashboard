@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -57,7 +57,7 @@ const INITIAL_EVENTS: ActivityEvent[] = [
     dayLabel: "Today — May 18, 2025",
     eventType: "deal",
     actorInitials: "MV",
-    actorBg: "bg-primary-container text-on-primary-container",
+    actorBg: "bg-primary-container text-primary-foreground-container",
     actorName: "Marcus Vance",
     actorRole: "Ops Principal",
     deskOwnerFilter: "Marcus Vance (Ops Principal)",
@@ -66,9 +66,9 @@ const INITIAL_EVENTS: ActivityEvent[] = [
     timestamp: "10:14 UTC (18 mins ago)",
     badgeIcon: "military_tech",
     badgeText: "Deal Advanced to Closed-Won",
-    badgeClass: "bg-primary text-on-primary",
+    badgeClass: "bg-primary text-primary-foreground",
     nodeIcon: "check_circle",
-    nodeClass: "bg-primary text-on-primary",
+    nodeClass: "bg-primary text-primary-foreground",
     contactLabel: "Target Contact:",
     contactName: "Elena Althaus",
     contactEmail: "elena.a@scalper.ch",
@@ -99,7 +99,7 @@ const INITIAL_EVENTS: ActivityEvent[] = [
     badgeText: "Inbound Email Received",
     badgeClass: "bg-surface-container text-on-surface",
     nodeIcon: "mail",
-    nodeClass: "bg-tsc text-on-secondary",
+    nodeClass: "bg-muted-foreground text-on-secondary",
     contactLabel: "Contact:",
     contactName: "Elena Althaus",
     contactEmail: "elena.a@scalper.ch",
@@ -177,7 +177,7 @@ const INITIAL_EVENTS: ActivityEvent[] = [
     dayLabel: "Yesterday — May 17, 2025",
     eventType: "demo",
     actorInitials: "SYS",
-    actorBg: "bg-primary-fixed text-on-primary-fixed",
+    actorBg: "bg-primary-fixed text-primary-foreground-fixed",
     actorName: "TerraDesk Telemetry Engine",
     actorRole: "Automated Evaluation Monitor",
     deskOwnerFilter: "Automated Engine",
@@ -186,9 +186,9 @@ const INITIAL_EVENTS: ActivityEvent[] = [
     timestamp: "Yesterday, 15:20 UTC",
     badgeIcon: "military_tech",
     badgeText: "Phase 1 Verification Cleared",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed",
     nodeIcon: "done_all",
-    nodeClass: "bg-primary-container text-on-primary-container",
+    nodeClass: "bg-primary-container text-primary-foreground-container",
     contactLabel: "Trader:",
     contactName: "Sophia Lindqvist",
     contactEmail: "sophia@nordicscalp.se",
@@ -239,7 +239,7 @@ const EXTRA_EVENT_TEMPLATES: Omit<ActivityEvent, "id">[] = [
     dayLabel: "Earlier This Week — May 15–16, 2025",
     eventType: "click",
     actorInitials: "SYS",
-    actorBg: "bg-primary-fixed text-on-primary-fixed",
+    actorBg: "bg-primary-fixed text-primary-foreground-fixed",
     actorName: "Attribution Telemetry Collector",
     actorRole: "ClickHouse Funnel Event",
     deskOwnerFilter: "Automated Engine",
@@ -250,7 +250,7 @@ const EXTRA_EVENT_TEMPLATES: Omit<ActivityEvent, "id">[] = [
     badgeText: "Checkout Funnel Click & Coupon",
     badgeClass: "bg-surface-container text-on-surface",
     nodeIcon: "ads_click",
-    nodeClass: "bg-primary-container text-on-primary-container",
+    nodeClass: "bg-primary-container text-primary-foreground-container",
     contactLabel: "Contact:",
     contactName: "Lukas Weber",
     contactEmail: "lukas@quantdesk.de",
@@ -279,7 +279,7 @@ const EXTRA_EVENT_TEMPLATES: Omit<ActivityEvent, "id">[] = [
     badgeText: "Outbound Desk Follow-up Sent",
     badgeClass: "bg-secondary-fixed text-on-secondary-fixed",
     nodeIcon: "mail",
-    nodeClass: "bg-tsc text-on-secondary",
+    nodeClass: "bg-muted-foreground text-on-secondary",
     contactLabel: "Recipient:",
     contactName: "Tariq Al-Mansoor",
     contactEmail: "tariq@gulfprop.ae",
@@ -305,9 +305,9 @@ const EXTRA_EVENT_TEMPLATES: Omit<ActivityEvent, "id">[] = [
     timestamp: "May 15, 16:05 UTC",
     badgeIcon: "trending_up",
     badgeText: "Scaling Milestone Approved (+25%)",
-    badgeClass: "bg-primary text-on-primary",
+    badgeClass: "bg-primary text-primary-foreground",
     nodeIcon: "trending_up",
-    nodeClass: "bg-primary text-on-primary",
+    nodeClass: "bg-primary text-primary-foreground",
     contactLabel: "Trader:",
     contactName: "Sophia Lindqvist",
     contactEmail: "sophia@nordicscalp.se",
@@ -325,7 +325,7 @@ const EXTRA_EVENT_TEMPLATES: Omit<ActivityEvent, "id">[] = [
     dayLabel: "Earlier This Week — May 15–16, 2025",
     eventType: "note",
     actorInitials: "MV",
-    actorBg: "bg-primary-container text-on-primary-container",
+    actorBg: "bg-primary-container text-primary-foreground-container",
     actorName: "Marcus Vance",
     actorRole: "Ops Principal",
     deskOwnerFilter: "Marcus Vance (Ops Principal)",
@@ -540,7 +540,7 @@ export function CrmActivityLogStitchPage() {
       <div className="flex flex-col w-full">
         <div className="px-8 py-8 flex flex-col gap-8 max-w-[1600px] mx-auto w-full">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-xs font-label uppercase tracking-widest text-tsc font-semibold">
+            <div className="flex items-center gap-2 text-xs font-label uppercase tracking-widest text-muted-foreground font-semibold">
               <button
                 type="button"
                 onClick={() => navigate("overview")}
@@ -548,7 +548,7 @@ export function CrmActivityLogStitchPage() {
               >
                 Operations &amp; Traders
               </button>
-              <span className="text-outline-variant font-normal">/</span>
+              <span className="text-muted-foreground/60 font-normal">/</span>
               <button
                 type="button"
                 onClick={() => navigate("crm")}
@@ -556,7 +556,7 @@ export function CrmActivityLogStitchPage() {
               >
                 CRM
               </button>
-              <span className="text-outline-variant font-normal">/</span>
+              <span className="text-muted-foreground/60 font-normal">/</span>
               <span className="text-primary font-bold">Activity Log</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -585,10 +585,10 @@ export function CrmActivityLogStitchPage() {
                   ></span>
                 </span>
                 <span>EVENT INGESTION: {liveIngest ? "Stream Active" : "Paused"}</span>
-                <span className="text-tsc font-mono">· 18ms</span>
+                <span className="text-muted-foreground font-mono">· 18ms</span>
               </button>
-              <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-low text-[11px] font-mono text-tsc">
-                <MsIcon name="lock" className="text-[14px] text-tertiary" />
+              <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-low text-[11px] font-mono text-muted-foreground">
+                <PortalIcon name="lock" className="text-[14px] text-tertiary" />
                 <span>ClickHouse Event Lake v3.2 · WORM 17a-4 Compliant</span>
               </div>
             </div>
@@ -597,18 +597,18 @@ export function CrmActivityLogStitchPage() {
           <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-2">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-surface-container flex items-center justify-center text-primary shadow-sm mt-1">
-                <MsIcon name="file_download_done" className="text-2xl" />
+                <PortalIcon name="file_download_done" className="text-2xl" />
               </div>
               <div className="flex flex-col">
                 <div className="flex items-center gap-3">
                   <h1 className="font-headline text-3xl md:text-4xl font-normal tracking-tight text-on-surface">
                     Activity Log Timeline
                   </h1>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-primary-fixed text-on-primary-fixed">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-primary-fixed text-primary-foreground-fixed">
                     {liveIngest ? "Live Stream" : "Frozen Snapshot"}
                   </span>
                 </div>
-                <p className="font-body text-tsc text-sm md:text-base mt-1.5 max-w-3xl leading-relaxed">
+                <p className="font-body text-muted-foreground text-sm md:text-base mt-1.5 max-w-3xl leading-relaxed">
                   Aggregated, real-time cross-contact event feed recording trader communications, deal progressions, stage transitions, and inbound lifecycle telemetry.
                 </p>
               </div>
@@ -619,7 +619,7 @@ export function CrmActivityLogStitchPage() {
                 type="button"
                 onClick={handleExportCsv}
               >
-                <MsIcon name="download" className="text-[18px] text-primary group-hover:-translate-y-0.5 transition-transform" />
+                <PortalIcon name="download" className="text-[18px] text-primary group-hover:-translate-y-0.5 transition-transform" />
                 <span>Export Feed CSV</span>
               </button>
             </div>
@@ -628,9 +628,9 @@ export function CrmActivityLogStitchPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-tsc">Total Events (7D)</span>
-                <span className="w-8 h-8 rounded-xl bg-primary-fixed/40 text-on-primary-fixed-variant flex items-center justify-center">
-                  <MsIcon name="query_stats" className="text-[18px]" />
+                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-muted-foreground">Total Events (7D)</span>
+                <span className="w-8 h-8 rounded-xl bg-primary-fixed/40 text-primary-foreground-fixed-variant flex items-center justify-center">
+                  <PortalIcon name="query_stats" className="text-[18px]" />
                 </span>
               </div>
               <div>
@@ -639,11 +639,11 @@ export function CrmActivityLogStitchPage() {
                     {totalCatalogCount.toLocaleString()}
                   </span>
                   <span className="text-xs font-bold text-primary flex items-center">
-                    <MsIcon name="arrow_upward" className="text-[14px]" />
+                    <PortalIcon name="arrow_upward" className="text-[14px]" />
                     18.4%
                   </span>
                 </div>
-                <p className="text-xs text-tsc mt-1">All ingested touchpoints</p>
+                <p className="text-xs text-muted-foreground mt-1">All ingested touchpoints</p>
               </div>
               <div className="mt-4 pt-3 flex items-end gap-1.5 h-6">
                 <span className="w-full bg-surface-container-high rounded-t-sm h-3"></span>
@@ -658,9 +658,9 @@ export function CrmActivityLogStitchPage() {
 
             <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-tsc">Emails &amp; Messages</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-muted-foreground">Emails &amp; Messages</span>
                 <span className="w-8 h-8 rounded-xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center">
-                  <MsIcon name="mail" className="text-[18px]" />
+                  <PortalIcon name="mail" className="text-[18px]" />
                 </span>
               </div>
               <div>
@@ -668,23 +668,23 @@ export function CrmActivityLogStitchPage() {
                   <span className="font-headline text-3xl font-medium text-on-surface tracking-tight">
                     {841 + events.filter((e) => e.eventType === "email").length}
                   </span>
-                  <span className="text-[11px] font-mono text-tsc">59% out / 41% in</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">59% out / 41% in</span>
                 </div>
-                <p className="text-xs text-tsc mt-1">Automated &amp; 1:1 communications</p>
+                <p className="text-xs text-muted-foreground mt-1">Automated &amp; 1:1 communications</p>
               </div>
               <div className="mt-4 pt-3 flex items-center gap-1.5">
                 <div className="h-2 flex-1 rounded-full bg-surface-container-high overflow-hidden flex">
-                  <div className="bg-primary h-full rounded-l-full" style={{ width: "59%" }}></div>
-                  <div className="bg-tertiary-container h-full rounded-r-full" style={{ width: "41%" }}></div>
+                  <div className="bg-primary h-full rounded-s-full" style={{ width: "59%" }}></div>
+                  <div className="bg-tertiary-container h-full rounded-e-full" style={{ width: "41%" }}></div>
                 </div>
               </div>
             </div>
 
             <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-tsc">Desk &amp; Phone Calls</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-muted-foreground">Desk &amp; Phone Calls</span>
                 <span className="w-8 h-8 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center">
-                  <MsIcon name="phone_in_talk" className="text-[18px]" />
+                  <PortalIcon name="phone_in_talk" className="text-[18px]" />
                 </span>
               </div>
               <div>
@@ -694,9 +694,9 @@ export function CrmActivityLogStitchPage() {
                   </span>
                   <span className="text-[11px] font-mono text-tertiary font-bold">11m 42s avg</span>
                 </div>
-                <p className="text-xs text-tsc mt-1">Recorded compliance calls</p>
+                <p className="text-xs text-muted-foreground mt-1">Recorded compliance calls</p>
               </div>
-              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-tsc">
+              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary"></span> 100% SEC 17a-4 Audio
                 </span>
@@ -706,9 +706,9 @@ export function CrmActivityLogStitchPage() {
 
             <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-tsc">Stage &amp; Pipeline Moves</span>
-                <span className="w-8 h-8 rounded-xl bg-primary-fixed/60 text-on-primary-fixed-variant flex items-center justify-center">
-                  <MsIcon name="swap_horiz" className="text-[18px]" />
+                <span className="text-[11px] font-label uppercase font-bold tracking-widest text-muted-foreground">Stage &amp; Pipeline Moves</span>
+                <span className="w-8 h-8 rounded-xl bg-primary-fixed/60 text-primary-foreground-fixed-variant flex items-center justify-center">
+                  <PortalIcon name="swap_horiz" className="text-[18px]" />
                 </span>
               </div>
               <div>
@@ -718,9 +718,9 @@ export function CrmActivityLogStitchPage() {
                   </span>
                   <span className="text-xs font-bold text-primary">+34 Funded</span>
                 </div>
-                <p className="text-xs text-tsc mt-1">Kanban state updates</p>
+                <p className="text-xs text-muted-foreground mt-1">Kanban state updates</p>
               </div>
-              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-tsc">
+              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Conversion Velocity:</span>
                 <span className="font-mono text-primary font-bold">4.2d avg to Funded</span>
               </div>
@@ -729,7 +729,7 @@ export function CrmActivityLogStitchPage() {
 
           <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm flex flex-col gap-5">
             <div className="flex flex-col gap-2">
-              <span className="text-[11px] font-label uppercase tracking-widest text-tsc font-bold">Filter By Ingest Event Type</span>
+              <span className="text-[11px] font-label uppercase tracking-widest text-muted-foreground font-bold">Filter By Ingest Event Type</span>
               <div className="flex flex-wrap items-center gap-2 pt-1" id="filter-chip-group">
                 {EVENT_TYPE_CHIPS.map((chip) => {
                   const active = selectedType === chip.id;
@@ -744,17 +744,17 @@ export function CrmActivityLogStitchPage() {
                       onClick={() => setSelectedType(chip.id)}
                       className={
                         active
-                          ? "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-sm transition-all"
+                          ? "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-sm transition-all"
                           : "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-medium transition-all"
                       }
                     >
-                      <MsIcon name={chip.icon} className={`text-[16px] ${active ? "" : "text-tsc"}`} />
+                      <PortalIcon name={chip.icon} className={`text-[16px] ${active ? "" : "text-muted-foreground"}`} />
                       <span>{chip.label}</span>
                       <span
                         className={
                           active
                             ? "px-1.5 py-0.5 rounded-full bg-on-primary/20 text-[10px] font-mono"
-                            : "px-1.5 py-0.5 rounded-full bg-surface-container-high text-tsc text-[10px] font-mono"
+                            : "px-1.5 py-0.5 rounded-full bg-surface-container-high text-muted-foreground text-[10px] font-mono"
                         }
                       >
                         {count.toLocaleString()}
@@ -770,12 +770,12 @@ export function CrmActivityLogStitchPage() {
                 <div className="relative">
                   <label className="sr-only" htmlFor="activity-desk-owner">Desk Owner</label>
                   <div className="flex items-center gap-2 px-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface font-medium shadow-sm cursor-pointer">
-                    <MsIcon name="support_agent" className="text-[16px] text-tsc" />
+                    <PortalIcon name="support_agent" className="text-[16px] text-muted-foreground" />
                     <select
                       id="activity-desk-owner"
                       value={deskOwner}
                       onChange={(e) => setDeskOwner(e.target.value)}
-                      className="bg-transparent text-xs font-body text-on-surface focus:outline-none cursor-pointer pr-4 appearance-none"
+                      className="bg-transparent text-xs font-body text-on-surface focus:outline-none cursor-pointer pe-4 appearance-none"
                     >
                       <option>All Desk Owners</option>
                       <option>Marcus Vance (Ops Principal)</option>
@@ -783,19 +783,19 @@ export function CrmActivityLogStitchPage() {
                       <option>Elena Rostova (Risk Ops)</option>
                       <option>Automated Engine</option>
                     </select>
-                    <MsIcon name="expand_more" className="text-[16px] text-tsc -ml-3 pointer-events-none" />
+                    <PortalIcon name="expand_more" className="text-[16px] text-muted-foreground -ms-3 pointer-events-none" />
                   </div>
                 </div>
 
                 <div className="relative">
                   <label className="sr-only" htmlFor="activity-crm-stage">CRM Stage</label>
                   <div className="flex items-center gap-2 px-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface font-medium shadow-sm cursor-pointer">
-                    <MsIcon name="layers" className="text-[16px] text-tsc" />
+                    <PortalIcon name="layers" className="text-[16px] text-muted-foreground" />
                     <select
                       id="activity-crm-stage"
                       value={crmStage}
                       onChange={(e) => setCrmStage(e.target.value)}
-                      className="bg-transparent text-xs font-body text-on-surface focus:outline-none cursor-pointer pr-4 appearance-none"
+                      className="bg-transparent text-xs font-body text-on-surface focus:outline-none cursor-pointer pe-4 appearance-none"
                     >
                       <option>All CRM Stages</option>
                       <option>Stage 0: Lead Ingested</option>
@@ -804,11 +804,11 @@ export function CrmActivityLogStitchPage() {
                       <option>Stage 3: Funded / Capital Allocated</option>
                       <option>Stage 4: Institutional Scale</option>
                     </select>
-                    <MsIcon name="expand_more" className="text-[16px] text-tsc -ml-3 pointer-events-none" />
+                    <PortalIcon name="expand_more" className="text-[16px] text-muted-foreground -ms-3 pointer-events-none" />
                   </div>
                 </div>
 
-                <div className="flex items-center bg-surface-container-lowest p-1 rounded-xl shadow-sm text-xs font-medium text-tsc">
+                <div className="flex items-center bg-surface-container-lowest p-1 rounded-xl shadow-sm text-xs font-medium text-muted-foreground">
                   {(
                     [
                       { id: "24h", label: "24 Hours" },
@@ -839,7 +839,7 @@ export function CrmActivityLogStitchPage() {
                     }`}
                   >
                     <span>Custom</span>
-                    <MsIcon name="calendar_today" className="text-[14px]" />
+                    <PortalIcon name="calendar_today" className="text-[14px]" />
                   </button>
                 </div>
 
@@ -851,7 +851,7 @@ export function CrmActivityLogStitchPage() {
                       onChange={(e) => setCustomFrom(e.target.value)}
                       className="bg-transparent text-on-surface font-mono text-[11px] focus:outline-none"
                     />
-                    <span className="text-tsc">to</span>
+                    <span className="text-muted-foreground">to</span>
                     <input
                       type="date"
                       value={customTo}
@@ -864,18 +864,18 @@ export function CrmActivityLogStitchPage() {
 
               <div className="flex items-center gap-3">
                 <button
-                  className="text-xs font-semibold text-tsc hover:text-on-surface px-2 py-1.5 transition-colors"
+                  className="text-xs font-semibold text-muted-foreground hover:text-on-surface px-2 py-1.5 transition-colors"
                   type="button"
                   onClick={handleResetFilters}
                 >
                   Reset Filters
                 </button>
                 <button
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary font-label text-xs font-bold uppercase tracking-wider shadow-sm hover:bg-surface-tint transition-all active:scale-95"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground font-label text-xs font-bold uppercase tracking-wider shadow-sm hover:bg-surface-tint transition-all active:scale-95"
                   type="button"
                   onClick={handleApplyFilters}
                 >
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                   <span>Apply Filters</span>
                 </button>
               </div>
@@ -885,11 +885,11 @@ export function CrmActivityLogStitchPage() {
           <div className="bg-surface-container-lowest rounded-2xl shadow-sm flex flex-col overflow-hidden">
             <div className="px-6 py-4 bg-surface-container-low/40 flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="relative w-full md:w-96">
-                <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-tsc" />
+                <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-[18px] text-muted-foreground" />
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-9 pl-9 pr-4 rounded-xl bg-surface-container-lowest text-xs font-body text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm transition-all"
+                  className="w-full h-9 ps-9 pe-4 rounded-xl bg-surface-container-lowest text-xs font-body text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm transition-all"
                   placeholder="Search activity, contacts, deals, or keywords..."
                   type="text"
                 />
@@ -906,8 +906,8 @@ export function CrmActivityLogStitchPage() {
                     Live Ingest: {liveIngest ? "ON" : "PAUSED"}
                   </span>
                 </div>
-                <div className="h-4 w-px bg-outline-variant/60 hidden md:block"></div>
-                <span className="text-xs text-tsc font-mono">
+                <div className="h-4 w-px bg-border/60 hidden md:block"></div>
+                <span className="text-xs text-muted-foreground font-mono">
                   Displaying <strong className="text-on-surface font-semibold">{filteredEvents.length}</strong> of{" "}
                   {totalCatalogCount.toLocaleString()} events
                 </span>
@@ -917,17 +917,17 @@ export function CrmActivityLogStitchPage() {
             <div className="p-6 md:p-8 flex flex-col gap-6">
               {groupedEvents.length === 0 ? (
                 <div className="py-16 text-center flex flex-col items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-surface-container flex items-center justify-center text-tsc">
-                    <MsIcon name="filter_alt_off" className="text-2xl" />
+                  <div className="w-12 h-12 rounded-2xl bg-surface-container flex items-center justify-center text-muted-foreground">
+                    <PortalIcon name="filter_alt_off" className="text-2xl" />
                   </div>
                   <p className="text-sm font-semibold text-on-surface">No events match the active filters</p>
-                  <p className="text-xs text-tsc max-w-md">
+                  <p className="text-xs text-muted-foreground max-w-md">
                     Clear your search keyword or reset desk owner and stage filters to view all ingested timeline activity.
                   </p>
                   <button
                     type="button"
                     onClick={handleResetFilters}
-                    className="mt-1 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                    className="mt-1 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
                   >
                     Reset All Filters
                   </button>
@@ -936,28 +936,28 @@ export function CrmActivityLogStitchPage() {
                 groupedEvents.map((grp, grpIdx) => (
                   <React.Fragment key={grp.group}>
                     <div className={`flex items-center gap-4 my-2 ${grpIdx > 0 ? "pt-4" : ""}`}>
-                      <div className="px-3 py-1 rounded-full bg-surface-container text-[11px] font-label font-bold uppercase tracking-widest text-tsc flex items-center gap-1.5 shadow-sm">
-                        <MsIcon
+                      <div className="px-3 py-1 rounded-full bg-surface-container text-[11px] font-label font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-1.5 shadow-sm">
+                        <PortalIcon
                           name={grp.group === "today" ? "today" : "history"}
                           className={`text-[14px] ${grp.group === "today" ? "text-primary" : ""}`}
                         />
                         <span>{grp.label}</span>
                       </div>
                       <div className="h-px flex-1 bg-surface-container-high"></div>
-                      <span className="text-[11px] text-tsc font-mono">
+                      <span className="text-[11px] text-muted-foreground font-mono">
                         {grp.items.length} Ingested Event{grp.items.length === 1 ? "" : "s"}
                       </span>
                     </div>
 
-                    <div className="relative pl-6 md:pl-8 flex flex-col gap-8 before:absolute before:left-3 md:before:left-4 before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container-high">
+                    <div className="relative ps-6 md:ps-8 flex flex-col gap-8 before:absolute before:start-3 md:before:start-4 before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container-high">
                       {grp.items.map((ev) => {
                         const isPlaying = playingCallId === ev.id;
                         return (
                           <div key={ev.id} className="relative flex flex-col gap-3 group">
                             <div
-                              className={`absolute -left-6 md:-left-8 top-1 w-6 h-6 rounded-full flex items-center justify-center shadow-md ring-4 ring-surface-container-lowest ${ev.nodeClass}`}
+                              className={`absolute -start-6 md:-start-8 top-1 w-6 h-6 rounded-full flex items-center justify-center shadow-md ring-4 ring-surface-container-lowest ${ev.nodeClass}`}
                             >
-                              <MsIcon name={ev.nodeIcon} className="text-[13px]" />
+                              <PortalIcon name={ev.nodeIcon} className="text-[13px]" />
                             </div>
 
                             <div className="bg-surface-container-low rounded-2xl p-5 hover:bg-surface-container transition-all shadow-sm">
@@ -971,38 +971,38 @@ export function CrmActivityLogStitchPage() {
                                   <div>
                                     <div className="flex items-center gap-2">
                                       <span className="text-xs font-bold text-on-surface">{ev.actorName}</span>
-                                      <span className="text-[11px] text-tsc font-medium">{ev.actorRole}</span>
+                                      <span className="text-[11px] text-muted-foreground font-medium">{ev.actorRole}</span>
                                     </div>
-                                    <span className="text-[10px] text-tsc font-mono">{ev.timestamp}</span>
+                                    <span className="text-[10px] text-muted-foreground font-mono">{ev.timestamp}</span>
                                   </div>
                                 </div>
                                 <span
                                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide shadow-sm ${ev.badgeClass}`}
                                 >
-                                  <MsIcon name={ev.badgeIcon} className="text-[13px]" />
+                                  <PortalIcon name={ev.badgeIcon} className="text-[13px]" />
                                   <span>{ev.badgeText}</span>
                                 </span>
                               </div>
 
                               <div className="flex flex-wrap items-center gap-2 text-xs mb-3 p-2.5 rounded-xl bg-surface-container-lowest">
-                                <span className="text-tsc font-medium">{ev.contactLabel}</span>
+                                <span className="text-muted-foreground font-medium">{ev.contactLabel}</span>
                                 <button
                                   type="button"
                                   onClick={() => setInspectedEvent(ev)}
-                                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline text-left"
+                                  className="inline-flex items-center gap-1 font-semibold text-primary hover:underline text-start"
                                 >
-                                  <MsIcon name="account_circle" className="text-[14px]" />
+                                  <PortalIcon name="account_circle" className="text-[14px]" />
                                   <span>{ev.contactName}</span>
-                                  <span className="text-tsc font-mono text-[10px] font-normal">({ev.contactEmail})</span>
+                                  <span className="text-muted-foreground font-mono text-[10px] font-normal">({ev.contactEmail})</span>
                                 </button>
-                                <span className="text-outline-variant font-light mx-1">|</span>
-                                <span className="text-tsc font-medium">{ev.contextLabel}</span>
+                                <span className="text-muted-foreground/60 font-light mx-1">|</span>
+                                <span className="text-muted-foreground font-medium">{ev.contextLabel}</span>
                                 <button
                                   type="button"
                                   onClick={() => setInspectedEvent(ev)}
-                                  className="inline-flex items-center gap-1.5 font-semibold text-on-surface hover:text-primary transition-colors text-left"
+                                  className="inline-flex items-center gap-1.5 font-semibold text-on-surface hover:text-primary transition-colors text-start"
                                 >
-                                  {ev.contextAmount && <MsIcon name="monetization_on" className="text-[14px] text-tertiary" />}
+                                  {ev.contextAmount && <PortalIcon name="monetization_on" className="text-[14px] text-tertiary" />}
                                   <span>{ev.contextTitle}</span>
                                   {ev.contextAmount && (
                                     <span className="px-1.5 py-0.5 rounded-md bg-secondary-fixed text-on-secondary-fixed text-[10px] font-mono font-bold">
@@ -1018,18 +1018,18 @@ export function CrmActivityLogStitchPage() {
                                 <div className="mt-4 p-3 rounded-xl bg-surface-container-lowest flex items-center justify-between gap-4">
                                   <div className="flex items-center gap-3">
                                     <button
-                                      className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
+                                      className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-sm hover:scale-105 transition-transform"
                                       type="button"
                                       onClick={() => handleToggleCall(ev)}
                                       aria-label={isPlaying ? "Pause recording" : "Play recording"}
                                     >
-                                      <MsIcon name={isPlaying ? "pause" : "play_arrow"} className="text-[18px]" />
+                                      <PortalIcon name={isPlaying ? "pause" : "play_arrow"} className="text-[18px]" />
                                     </button>
                                     <div className="flex flex-col">
                                       <span className="text-xs font-semibold text-on-surface">
                                         Call Recording {ev.recordingId}
                                       </span>
-                                      <span className="text-[10px] text-tsc font-mono">
+                                      <span className="text-[10px] text-muted-foreground font-mono">
                                         {isPlaying ? formatDuration(playbackSec) : "00:00"} /{" "}
                                         {formatDuration(ev.recordingDurationSec ?? 1090)} · 320kbps Opus Voice
                                       </span>
@@ -1051,7 +1051,7 @@ export function CrmActivityLogStitchPage() {
 
                               {ev.progressBar && (
                                 <div className="mt-3.5 pt-3 flex flex-col gap-1.5">
-                                  <div className="flex justify-between text-[11px] font-mono text-tsc">
+                                  <div className="flex justify-between text-[11px] font-mono text-muted-foreground">
                                     <span>{ev.progressBar.label}</span>
                                     <span className="text-primary font-bold">{ev.progressBar.pctLabel}</span>
                                   </div>
@@ -1067,10 +1067,10 @@ export function CrmActivityLogStitchPage() {
                               {ev.leadScoreBadge && (
                                 <div className="mt-3.5 pt-3 flex items-center justify-between text-[11px]">
                                   <div className="flex items-center gap-2">
-                                    <span className="px-2 py-0.5 rounded-md bg-primary-fixed text-on-primary-fixed font-bold font-mono text-[10px]">
+                                    <span className="px-2 py-0.5 rounded-md bg-primary-fixed text-primary-foreground-fixed font-bold font-mono text-[10px]">
                                       {ev.leadScoreBadge}
                                     </span>
-                                    <span className="text-tsc">Owner Assigned: {ev.ownerAssigned}</span>
+                                    <span className="text-muted-foreground">Owner Assigned: {ev.ownerAssigned}</span>
                                   </div>
                                   {ev.canViewContactSheet && (
                                     <button
@@ -1079,14 +1079,14 @@ export function CrmActivityLogStitchPage() {
                                       onClick={() => handleOpenContactSheet(ev.contactName)}
                                     >
                                       <span>View Contact Sheet</span>
-                                      <MsIcon name="arrow_forward" className="text-[14px]" />
+                                      <PortalIcon name="arrow_forward" className="text-[14px]" />
                                     </button>
                                   )}
                                 </div>
                               )}
 
                               {ev.meta.length > 0 && (
-                                <div className="mt-3.5 pt-3 flex flex-wrap items-center gap-3 text-[10px] text-tsc font-mono">
+                                <div className="mt-3.5 pt-3 flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground font-mono">
                                   {ev.meta.map((m, idx) => (
                                     <span
                                       key={idx}
@@ -1094,7 +1094,7 @@ export function CrmActivityLogStitchPage() {
                                         m.highlight ? "text-primary font-semibold" : ""
                                       }`}
                                     >
-                                      {m.icon && <MsIcon name={m.icon} className="text-[12px]" />}
+                                      {m.icon && <PortalIcon name={m.icon} className="text-[12px]" />}
                                       {m.text}
                                     </span>
                                   ))}
@@ -1111,7 +1111,7 @@ export function CrmActivityLogStitchPage() {
             </div>
 
             <div className="px-8 py-6 bg-surface-container-low/50 flex flex-col items-center gap-4">
-              <span className="text-xs text-tsc font-medium">
+              <span className="text-xs text-muted-foreground font-medium">
                 Showing <strong className="text-on-surface">{filteredEvents.length}</strong> of{" "}
                 <strong className="text-on-surface">{totalCatalogCount.toLocaleString()}</strong> events across{" "}
                 <strong className="text-on-surface">4 active desk operators</strong>
@@ -1122,11 +1122,11 @@ export function CrmActivityLogStitchPage() {
                 disabled={loadingMore}
                 onClick={handleLoadMore}
               >
-                <MsIcon name="sync" className={`text-[18px] text-primary ${loadingMore ? "animate-spin" : ""}`} />
+                <PortalIcon name="sync" className={`text-[18px] text-primary ${loadingMore ? "animate-spin" : ""}`} />
                 <span>{loadingMore ? "Loading Historical Archive..." : "Load More Activities (+25)"}</span>
               </button>
-              <div className="flex items-center gap-2 text-[11px] text-tsc font-mono mt-1 text-center">
-                <MsIcon name="verified" className="text-[14px] text-tertiary" />
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground font-mono mt-1 text-center">
+                <PortalIcon name="verified" className="text-[14px] text-tertiary" />
                 <span>Immutable append-only WORM stream · Cryptographic checksum: 0x9f4b...38e1 · SEC Rule 17a-4 compliant</span>
               </div>
             </div>
@@ -1140,10 +1140,10 @@ export function CrmActivityLogStitchPage() {
           onClick={() => setInspectedEvent(null)}
         >
           <div
-            className="h-full w-full max-w-lg bg-surface-container-lowest shadow-2xl border-l border-outline-variant/20 flex flex-col"
+            className="h-full w-full max-w-lg bg-surface-container-lowest shadow-2xl border-s border-border/20 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-5 border-b border-outline-variant/15 flex items-start justify-between gap-4">
+            <div className="px-6 py-5 border-b border-border/15 flex items-start justify-between gap-4">
               <div>
                 <span className="text-[10px] font-mono uppercase tracking-widest text-primary font-bold">
                   WORM Event Record · {inspectedEvent.id}
@@ -1151,47 +1151,47 @@ export function CrmActivityLogStitchPage() {
                 <h2 className="font-headline text-xl font-bold text-on-surface mt-1">
                   {inspectedEvent.contactName}
                 </h2>
-                <p className="text-xs font-mono text-tsc">{inspectedEvent.contactEmail}</p>
+                <p className="text-xs font-mono text-muted-foreground">{inspectedEvent.contactEmail}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectedEvent(null)}
                 className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
             <div className="p-6 flex-1 overflow-y-auto space-y-5 text-xs">
               <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-tsc uppercase font-bold tracking-wider text-[10px]">Event Classification</span>
+                  <span className="text-muted-foreground uppercase font-bold tracking-wider text-[10px]">Event Classification</span>
                   <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${inspectedEvent.badgeClass}`}>
                     {inspectedEvent.badgeText}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-tsc">CRM Stage</span>
+                  <span className="text-muted-foreground">CRM Stage</span>
                   <span className="font-semibold text-on-surface">{inspectedEvent.crmStage}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-tsc">Actor / Operator</span>
+                  <span className="text-muted-foreground">Actor / Operator</span>
                   <span className="font-semibold text-on-surface">{inspectedEvent.actorName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-tsc">Ingested At</span>
+                  <span className="text-muted-foreground">Ingested At</span>
                   <span className="font-mono text-on-surface">{inspectedEvent.timestamp}</span>
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Deal / Context</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Deal / Context</span>
                 <p className="font-semibold text-on-surface text-sm">{inspectedEvent.contextTitle}</p>
                 <p className="text-on-surface-variant leading-relaxed">{inspectedEvent.body}</p>
               </div>
             </div>
 
-            <div className="p-6 border-t border-outline-variant/15 flex items-center justify-between gap-3 bg-surface-container-low/50">
+            <div className="p-6 border-t border-border/15 flex items-center justify-between gap-3 bg-surface-container-low/50">
               <button
                 type="button"
                 onClick={() => {
@@ -1213,10 +1213,10 @@ export function CrmActivityLogStitchPage() {
                   setInspectedEvent(null);
                   handleOpenContactSheet(name);
                 }}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary font-bold text-xs hover:opacity-90 flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-xs hover:opacity-90 flex items-center gap-1.5"
               >
                 <span>Open CRM Contacts</span>
-                <MsIcon name="arrow_forward" className="text-[15px]" />
+                <PortalIcon name="arrow_forward" className="text-[15px]" />
               </button>
             </div>
           </div>

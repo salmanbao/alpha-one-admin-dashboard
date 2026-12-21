@@ -423,7 +423,7 @@ export function MarketingEmailCampaignsPage() {
             size="sm"
             onClick={() => setSheetState({ mode: "create" })}
           >
-            <Plus className="mr-1 h-4 w-4" /> Create Campaign
+            <Plus className="me-1 h-4 w-4" /> Create Campaign
           </Button>
         }
       />
@@ -508,7 +508,7 @@ export function MarketingEmailCampaignsPage() {
               )}
             </div>
             <Button size="sm" variant="outline" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
           </div>
         </div>
@@ -858,7 +858,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                       })
                     }
                   >
-                    <TestTube2 className="mr-1 h-4 w-4" /> Send Test Email
+                    <TestTube2 className="me-1 h-4 w-4" /> Send Test Email
                   </Button>
                 </TabsContent>
 
@@ -899,7 +899,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                   onClose();
                 }}
               >
-                <Save className="mr-1 h-3.5 w-3.5" /> Save Draft
+                <Save className="me-1 h-3.5 w-3.5" /> Save Draft
               </Button>
               <Button
                 variant="outline"
@@ -913,7 +913,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                   onClose();
                 }}
               >
-                <Calendar className="mr-1 h-3.5 w-3.5" /> Schedule
+                <Calendar className="me-1 h-3.5 w-3.5" /> Schedule
               </Button>
               <Button
                 size="sm"
@@ -925,7 +925,7 @@ function EmailCampaignSheet({ state, onClose, defaultAudienceLabel }: EmailCampa
                   onClose();
                 }}
               >
-                <Send className="mr-1 h-3.5 w-3.5" /> Send Now
+                <Send className="me-1 h-3.5 w-3.5" /> Send Now
               </Button>
             </SheetFooter>
           </div>

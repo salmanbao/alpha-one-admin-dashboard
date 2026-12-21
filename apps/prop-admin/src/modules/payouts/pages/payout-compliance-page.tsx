@@ -322,7 +322,7 @@ export function PayoutCompliancePage() {
               variant="outline"
               onClick={() => navigate("payout-reversal")}
             >
-              <Undo2 className="mr-1.5 h-3.5 w-3.5" />
+              <Undo2 className="me-1.5 h-3.5 w-3.5" />
               Reversals &amp; Clawbacks
             </Button>
             <Button
@@ -330,7 +330,7 @@ export function PayoutCompliancePage() {
               variant="outline"
               onClick={() => handleExportPacket(filtered)}
             >
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export Audit Packet
             </Button>
           </div>

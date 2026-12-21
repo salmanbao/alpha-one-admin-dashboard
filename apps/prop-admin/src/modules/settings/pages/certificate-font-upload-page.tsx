@@ -185,14 +185,14 @@ export function CertificateFontUploadPage() {
               size="sm"
               onClick={() => navigate("certificate-management")}
             >
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              <ArrowLeft className="me-1.5 h-4 w-4" />
               Hub
             </Button>
             <Button
               size="sm"
               onClick={() => navigate("certificate-template-designer")}
             >
-              <Paintbrush className="mr-1.5 h-4 w-4" />
+              <Paintbrush className="me-1.5 h-4 w-4" />
               Open Visual Designer
             </Button>
           </div>
@@ -313,7 +313,7 @@ export function CertificateFontUploadPage() {
               className="w-full"
               disabled={!state.policy.allowFirmCustomFonts}
             >
-              <Type className="mr-1.5 h-4 w-4" />
+              <Type className="me-1.5 h-4 w-4" />
               Save &amp; Sync to Designer
             </Button>
           </form>

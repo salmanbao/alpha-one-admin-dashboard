@@ -278,13 +278,13 @@ export function PreTradeRestrictionsPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setNewsOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> News Window
+              <Plus className="me-1 h-3.5 w-3.5" /> News Window
             </Button>
             <Button size="sm" variant="outline" onClick={() => setSymOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Symbol Rule
+              <Plus className="me-1 h-3.5 w-3.5" /> Symbol Rule
             </Button>
             <Button size="sm" onClick={() => setHolOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Holiday
+              <Plus className="me-1 h-3.5 w-3.5" /> Holiday
             </Button>
           </div>
         }
@@ -388,7 +388,7 @@ export function PreTradeRestrictionsPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">News Windows</h2>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setNewsOpen(true)}>
-              <Plus className="mr-1 h-3 w-3" /> Add Window
+              <Plus className="me-1 h-3 w-3" /> Add Window
             </Button>
           </div>
           <DataTable
@@ -438,7 +438,7 @@ export function PreTradeRestrictionsPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Symbol Restrictions</h2>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setSymOpen(true)}>
-              <Plus className="mr-1 h-3 w-3" /> Add Symbol Rule
+              <Plus className="me-1 h-3 w-3" /> Add Symbol Rule
             </Button>
           </div>
           <DataTable
@@ -567,7 +567,7 @@ export function PreTradeRestrictionsPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Holiday Calendar</h2>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setHolOpen(true)}>
-              <Plus className="mr-1 h-3 w-3" /> Add Holiday
+              <Plus className="me-1 h-3 w-3" /> Add Holiday
             </Button>
           </div>
           <DataTable

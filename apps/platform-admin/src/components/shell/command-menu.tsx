@@ -381,10 +381,10 @@ export function CommandMenu() {
                     setCommandOpen(false);
                   }}
                 >
-                  {Icon ? <Icon className="mr-2 h-4 w-4" /> : null}
+                  {Icon ? <Icon className="me-2 h-4 w-4" /> : null}
                   <span className="flex-1">{a.label}</span>
                   {a.shortcut ? (
-                    <kbd className="ml-2 rounded border bg-muted px-1.5 text-[10px]">{a.shortcut}</kbd>
+                    <kbd className="ms-2 rounded border bg-muted px-1.5 text-[10px]">{a.shortcut}</kbd>
                   ) : null}
                 </CommandItem>
               );
@@ -399,7 +399,7 @@ export function CommandMenu() {
               setCommandOpen(false);
             }}
           >
-            <Boxes className="mr-2 h-4 w-4" />
+            <Boxes className="me-2 h-4 w-4" />
             Architecture overview
           </CommandItem>
         </CommandGroup>

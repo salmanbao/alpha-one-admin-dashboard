@@ -653,7 +653,7 @@ function RuleTabContent({
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium">
               Detection Rules{" "}
-              <span className="ml-1 text-xs text-muted-foreground">
+              <span className="ms-1 text-xs text-muted-foreground">
                 ({rules.length})
               </span>
             </p>

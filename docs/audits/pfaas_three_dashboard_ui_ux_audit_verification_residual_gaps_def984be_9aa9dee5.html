@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PFaaS Three-Dashboard UI/UX Audit Verification &amp; Residual Gaps (def984be)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian · Code-Verified UI/UX Audit Verification · Answer-first hero + 4-metric strip · 6 sections · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp White + Deep Forest Green + Deep Cobalt + Warm Amber · 0px radius · 1 emphasis metric strip · 1 full-bleed residual-gaps band · 2 inline SVG charts (14-item scorecard + RTL physical vs logical class debt) */
+
+:root {
+  --paper: #FFFFFF;
+  --band: #EFF6FF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #15803D;
+  --accent-text: #166534;
+  --accent-2: #B45309;
+  --accent-2-text: #92400E;
+  --cobalt: #1D4ED8;
+  --cobalt-text: #1E3A8A;
+  --danger-text: #991B1B;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 64px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+main > * { grid-column: 1 / -1; }
+
+h1, h2, h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(34px, 4.2vw, 50px);
+  font-weight: 700;
+  line-height: 1.09;
+  letter-spacing: -0.028em;
+  max-width: 34ch;
+}
+
+h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin-bottom: 16px;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 16px;
+  color: var(--ink2);
+  max-width: 68ch;
+}
+
+p strong { color: var(--ink); font-weight: 600; }
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+}
+h1 code, h2 code {
+  font-size: 0.82em;
+  padding: 2px 8px;
+}
+code {
+  color: var(--cobalt-text);
+  background: #EFF6FF;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ink2);
+  max-width: 68ch;
+  margin-top: 18px;
+  margin-bottom: 0;
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+
+.sec-first {
+  margin-top: 48px;
+  padding-top: 32px;
+  border-top: 2px solid var(--ink);
+}
+
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+}
+
+.metric-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(36px, 4vw, 48px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+
+.metric-num.green { color: var(--accent-text); }
+.metric-num.amber { color: var(--accent-2-text); }
+.metric-num.danger { color: var(--danger-text); }
+.metric-num.cobalt { color: var(--cobalt-text); }
+
+.metric-desc {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+  margin: 0;
+}
+
+.cols-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 36px;
+  margin-top: 24px;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 28px;
+  margin-top: 24px;
+}
+
+.col-item {
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+
+.col-item p { font-size: 14.5px; margin-bottom: 10px; }
+
+/* Full-bleed band (max 1) */
+.full-band {
+  grid-column: 1 / -1;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 48px var(--pad-x);
+  background: var(--band);
+  margin-top: 64px;
+  border-top: 1px solid #BFDBFE;
+  border-bottom: 1px solid #BFDBFE;
+}
+
+/* Open tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.46;
+  text-align: left;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 10px 10px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 11px 10px 11px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody td strong { color: var(--ink); }
+
+.st-pass { color: var(--accent-text); font-weight: 600; white-space: nowrap; }
+.st-part { color: var(--accent-2-text); font-weight: 600; white-space: nowrap; }
+.st-open { color: var(--danger-text); font-weight: 600; white-space: nowrap; }
+
+figure {
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0 0 14px;
+}
+
+figcaption {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 10px;
+  line-height: 1.45;
+}
+
+svg.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+svg.chart .hover-grp { transition: opacity 0.15s ease; }
+svg.chart:hover .hover-grp { opacity: 0.45; }
+svg.chart .hover-grp:hover { opacity: 1; }
+
+blockquote.verdict {
+  margin: 44px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 4px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(21px, 2.3vw, 27px);
+  font-weight: 600;
+  line-height: 1.34;
+  color: var(--ink);
+  max-width: 50ch;
+}
+
+@media screen and (max-width: 900px) {
+  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-2, .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child), .metric-strip, .cols-2, .cols-3 { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <header>
+    <h1>Commit <code>def984be</code> closes 9 of 14 UI/UX audit gaps—leaving 6 concrete residual UX defects to finish</h1>
+    <p class="deck">Line-by-line verification of commit <code>def984be</code> (11 files added, 32 modified across 645 total screens) against our 14-item UI/UX audit of <code>e4b85772</code>. Major commercial UX flows shipped cleanly, while RTL physical-CSS debt (3,397 classes), Trader micro-state sparsity, and shallow Recharts rollout remain open.</p>
+
+    <div class="metric-strip">
+      <div>
+        <div class="metric-num green">9 / 14</div>
+        <p class="metric-desc">UI/UX audit items fully verified in code—including Payout Lock, Adaptive Sidebar, Widget Studio, Copy-Mirroring, and Prediction Markets</p>
+      </div>
+      <div>
+        <div class="metric-num amber">5 / 14</div>
+        <p class="metric-desc">Items partially implemented or still open (RTL CSS, Stitch tokens, Recharts breadth, Trader micro-states, Admin IA collapse)</p>
+      </div>
+      <div>
+        <div class="metric-num danger">3,397</div>
+        <p class="metric-desc">Physical directional Tailwind classes (<code>ml-</code>, <code>pr-</code>, <code>left-</code>) vs. only 81 logical classes—breaking 97.7% of Arabic RTL alignment</p>
+      </div>
+      <div>
+        <div class="metric-num cobalt">645</div>
+        <p class="metric-desc">Wired screens across Platform Admin (141), Prop Admin (392), and Trader Portal (112) backed by shared <code>ui-ux-governance.ts</code></p>
+      </div>
+    </div>
+  </header>
+
+  <section class="sec-first">
+    <h2>Verification scorecard: 14 UI/UX audit items checked against <code>def984be</code></h2>
+    <p>Every item from our previous UI/UX audit was verified directly against file diffs, component imports, manifests, and route registrations in commit <code>def984be</code>. The team introduced a strong shared <code>packages/platform-core/src/ui-ux-governance.ts</code> module (852 lines, 70 exports + unit tests) and wired all three newly requested commercial studios into <code>view-router.tsx</code>.</p>
+
+    <figure>
+      <p class="fig-title">9 items passed full verification, 4 shipped partially, and 1 (Trader micro-states) saw zero net progress</p>
+      <svg class="chart" viewBox="0 0 700 220" width="100%" role="img" aria-label="Horizontal stacked bar chart showing 9 verified complete, 4 partial, and 1 still open out of 14 UI/UX audit items">
+        <!-- Stacked bar -->
+        <g class="hover-grp">
+          <title>Verified Complete: 9 of 14 items (64.3%)</title>
+          <rect x="20" y="34" width="424" height="44" fill="#15803D"/>
+          <text x="232" y="61" font-family="Space Grotesk, sans-serif" font-size="16" font-weight="700" fill="#FFFFFF" text-anchor="middle">9 Verified Complete (64%)</text>
+        </g>
+        <g class="hover-grp">
+          <title>Partial Implementation: 4 of 14 items (28.6%) — Stitch tokens, Recharts rollout, RTL logical CSS, Admin IA collapse</title>
+          <rect x="444" y="34" width="188" height="44" fill="#B45309"/>
+          <text x="538" y="61" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">4 Partial (29%)</text>
+        </g>
+        <g class="hover-grp">
+          <title>Still Open: 1 of 14 items (7.1%) — Trader Portal Skeletons, Drawers &amp; Empty States</title>
+          <rect x="632" y="34" width="48" height="44" fill="#991B1B"/>
+          <text x="656" y="61" font-family="Space Grotesk, sans-serif" font-size="15" font-weight="700" fill="#FFFFFF" text-anchor="middle">1</text>
+        </g>
+
+        <!-- Key metric delta row -->
+        <line x1="20" y1="108" x2="680" y2="108" stroke="#CBD5E1" stroke-width="1"/>
+        <text x="20" y="132" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#475569">KEY CODE METRIC DELTAS (e4b85772 → def984be)</text>
+
+        <text x="20" y="160" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Locale/RTL Files</text>
+        <text x="20" y="182" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" fill="#166534">2 → 30 files</text>
+
+        <text x="190" y="160" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Payout-Lock UI</text>
+        <text x="190" y="182" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" fill="#166534">0 → 69 files</text>
+
+        <text x="360" y="160" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Recharts Usage</text>
+        <text x="360" y="182" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" fill="#92400E">6 → 9 files</text>
+
+        <text x="530" y="160" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0F172A">Trader Skeletons</text>
+        <text x="530" y="182" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" fill="#991B1B">3 → 3 (unchanged)</text>
+      </svg>
+      <figcaption>Audit verification summary comparing commit <code>e4b85772</code> against commit <code>def984be</code> across all three apps.</figcaption>
+    </figure>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Audit Item</th>
+            <th>Status</th>
+            <th>Verified Code Evidence in <code>def984be</code></th>
+            <th>Remaining Work (If Any)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Adaptive Trader Sidebar</strong></td>
+            <td class="st-pass">Verified</td>
+            <td><code>apps/trader/src/components/shell/sidebar.tsx</code> (484 lines) adds adaptive primary mode &amp; asset-class filtering.</td>
+            <td>None—core nav bloat resolved.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Retire 78 Legacy Stitch UIs</strong></td>
+            <td class="st-part">Partial</td>
+            <td><code>stitch.tsx</code> refactored to import <code>lucide-react</code> and map primitives onto <code>bg-card</code> / <code>text-foreground</code> / <code>border-border</code>.</td>
+            <td>78 page files still directly reference <code>bg-sfc</code> / <code>text-ink</code> / <code>MsIcon</code> classes.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Interactive Financial Charts</strong></td>
+            <td class="st-part">Partial</td>
+            <td><code>recharts</code> added to root, <code>packages/ui</code>, Platform &amp; Prop Admin; <code>super-overview.tsx</code> adds <code>BarChart</code>; <code>terminal-pro-chart.tsx</code> adds drag SL/TP.</td>
+            <td>Only 9 files total use Recharts across 645 screens; <code>apps/trader/package.json</code> omits <code>recharts</code> / <code>lightweight-charts</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Mobile Trader Bar &amp; Admin Cards</strong></td>
+            <td class="st-pass">Verified</td>
+            <td><code>trader-shell.tsx</code> adds <code>bottom-nav</code>; <code>payout-pages.tsx</code> adds <code>md:hidden</code> mobile approval cards with Approve/Lock.</td>
+            <td>Extend mobile approval cards beyond Payouts to KYC Review and Appeals queues.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Language Switcher &amp; RTL Layout</strong></td>
+            <td class="st-part">Partial</td>
+            <td><code>ui-ux-governance.ts</code> + <code>use-ui-preferences.ts</code> + topbar Locale/Currency switchers + <code>dir="rtl"</code> wired across all 3 apps.</td>
+            <td><strong>3,397 physical classes</strong> (<code>ml-</code>, <code>pr-</code>, <code>left-</code>) vs. 81 logical classes break Arabic RTL layout; page copy stays English.</td>
+          </tr>
+          <tr>
+            <td><strong>6. Role-Tailored Prop Admin Desks</strong></td>
+            <td class="st-pass">Verified</td>
+            <td><code>overview-layout.ts</code> (+ unit tests), <code>role-desk-workbench.tsx</code>, <code>overview-page.tsx</code>, and <code>sidebar.tsx</code> updated.</td>
+            <td>Collapse 44 marketing pages &amp; 42 risk pages into tabbed hubs.</td>
+          </tr>
+          <tr>
+            <td><strong>7. Pending-Payout Lock Banner</strong></td>
+            <td class="st-pass">Verified</td>
+            <td><code>trader-shell.tsx</code> (16 hits: <code>Payout Audit Lock Active</code>), <code>web-terminal-page.tsx</code>, and <code>payout-pages.tsx</code> (51 hits) wired.</td>
+            <td>None—end-to-end UX verified.</td>
+          </tr>
+          <tr>
+            <td><strong>8. Persistent Account &amp; DD Header</strong></td>
+            <td class="st-pass">Verified</td>
+            <td><code>trader-shell.tsx</code> pins <code>activeAccount</code> switcher with live Equity and Daily DD pill across routes.</td>
+            <td>None—verified across shell.</td>
+          </tr>
+          <tr>
+            <td><strong>9. Trader Micro-States Parity</strong></td>
+            <td class="st-open">Open</td>
+            <td>Across 112 Trader routes: Skeletons stayed at <strong>3</strong>, Empty States stayed at <strong>9</strong>, Drawers moved only 3 → <strong>4</strong>.</td>
+            <td>Add reusable Skeleton, EmptyState, Breadcrumb, and Slide-Over Drawer coverage to top 30 Trader routes.</td>
+          </tr>
+          <tr>
+            <td><strong>10. Interactive Checkout Simulator</strong></td>
+            <td class="st-pass">Verified</td>
+            <td><code>apps/trader/src/modules/marketplace/pages/marketplace-pages.tsx</code> updated with dynamic rule/add-on simulation.</td>
+            <td>None—verified in diff.</td>
+          </tr>
+          <tr>
+            <td><strong>11. Embeddable Widget Customizer</strong></td>
+            <td class="st-pass">Verified</td>
+            <td>New <code>widget-studio-page.tsx</code> created and wired in <code>marketing/manifest.ts</code> and <code>view-router.tsx</code>.</td>
+            <td>None—verified wired.</td>
+          </tr>
+          <tr>
+            <td><strong>12. A-Book Copy-Mirroring Studio</strong></td>
+            <td class="st-pass">Verified</td>
+            <td>New <code>copy-mirroring-page.tsx</code> created and wired in <code>trading/manifest.ts</code> and <code>view-router.tsx</code>.</td>
+            <td>None—verified wired.</td>
+          </tr>
+          <tr>
+            <td><strong>13. Prediction Markets Ticket UI</strong></td>
+            <td class="st-pass">Verified</td>
+            <td>New <code>/prediction-markets</code> route in Trader + <code>prediction-markets-desk-page.tsx</code> in Prop Admin wired in router &amp; sidebar.</td>
+            <td>None—verified wired.</td>
+          </tr>
+          <tr>
+            <td><strong>14. Hybrid Toggle &amp; Platform IA</strong></td>
+            <td class="st-part">Partial</td>
+            <td>Hybrid Brokerage/Prop toggle wired via <code>ui-ux-governance.ts</code> across all 3 shells.</td>
+            <td>Platform Admin <code>sidebar.tsx</code> remains 662 lines (141 views) without 6-pillar tabbed consolidation.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="full-band">
+    <h2>The 6 residual UI/UX gaps still open in commit <code>def984be</code></h2>
+    <p>Shipping the 9 commercial UX flows in a single sprint is impressive execution. Six concrete, code-verified interface gaps remain before the three dashboards achieve production-grade visual and ergonomic parity.</p>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>1. 97.7% Physical RTL CSS Debt</h3>
+        <p>Flipping <code>dir="rtl"</code> in the topbar works on the shell frame, but <strong>3,397 physical classes</strong> (<code>ml-</code>, <code>mr-</code>, <code>pl-</code>, <code>pr-</code>, <code>left-</code>, <code>right-</code>, <code>text-left</code>) vs. <strong>81 logical classes</strong> cause misaligned icons, overlapping badges, and reversed table alignment in Arabic mode. Page-level strings also remain untranslated English.</p>
+      </div>
+      <div class="col-item">
+        <h3>2. Trader Portal Micro-State Deficit</h3>
+        <p>Despite growing to 112 routes, <code>apps/trader</code> still has only <strong>3 skeleton loaders, 4 slide-over drawers, and 9 empty states</strong> (unchanged from <code>e4b85772</code>). Similarly, <code>apps/platform-admin</code> has only <strong>6 skeleton loaders</strong> across 141 views.</p>
+      </div>
+      <div class="col-item">
+        <h3>3. Shallow Interactive Chart Rollout</h3>
+        <p><code>recharts</code> is now installed in root and admin apps, but only <strong>9 files out of 645</strong> render Recharts (2 Platform, 6 Prop, 1 Trader). High-visibility Trader analytics pages (<code>/performance-analytics</code>, <code>/risk-dashboard</code>, <code>/options-greeks</code>) still lack zoomable Recharts / <code>lightweight-charts</code> views.</p>
+      </div>
+      <div class="col-item">
+        <h3>4. Residual Stitch Tokens in 78 Files</h3>
+        <p>Refactoring <code>stitch.tsx</code> unified the base wrapper, but <strong>78 Prop Admin page files</strong> still carry inline <code>bg-sfc</code>, <code>text-ink</code>, and <code>MsIcon</code> markup—leaving subtle dark-mode contrast and spacing mismatches between legacy and modern pages.</p>
+      </div>
+      <div class="col-item">
+        <h3>5. Partial Mobile Admin &amp; Uncollapsed IA</h3>
+        <p>Mobile <code>md:hidden</code> approval cards shipped in <code>payout-pages.tsx</code> only—not yet in <strong>KYC Review</strong> or <strong>Appeals/Outage</strong> queues. Meanwhile, Prop Admin still spans <strong>392 views</strong> (44 marketing, 42 risk) and Platform Admin's sidebar remains <strong>662 lines</strong>.</p>
+      </div>
+      <div class="col-item">
+        <h3>6. Internal Audit HTML in <code>public/assets</code></h3>
+        <p>Commit <code>def984be</code> placed <code>pfaas_three_dashboard_ui_ux_audit_competitive_gap_report_bf5f0cdb.html</code> inside <code>public/assets/aistudio/</code>. Move internal audit artifacts out of <code>public/</code> into <code>docs/</code> so they are not publicly served in production builds.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>Measuring the RTL physical-vs-logical CSS gap across all three apps</h2>
+    <p>Because Tailwind v3/v4 supports logical directional utilities natively (<code>ms-*</code>, <code>me-*</code>, <code>ps-*</code>, <code>pe-*</code>, <code>start-*</code>, <code>end-*</code>, <code>text-start</code>, <code>text-end</code>), converting physical classes can be largely automated via a single regex codemod followed by visual RTL QA.</p>
+
+    <figure>
+      <p class="fig-title">Over 96% of directional spacing and alignment classes in every app are still physical (non-RTL-safe)</p>
+      <svg class="chart" viewBox="0 0 700 264" width="100%" role="img" aria-label="Horizontal stacked bar chart showing physical vs logical Tailwind directional class counts across Platform Admin, Prop Admin, and Trader">
+        <!-- Legend -->
+        <rect x="200" y="6" width="14" height="10" fill="#B45309"/>
+        <text x="220" y="15" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#0F172A">Physical classes (ml-/mr-/pl-/pr-/left-/right-)</text>
+        <rect x="510" y="6" width="14" height="10" fill="#15803D"/>
+        <text x="530" y="15" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#0F172A">Logical RTL-safe (ms-/me-)</text>
+
+        <g class="hover-grp">
+          <title>Platform Admin: 769 physical classes (97.8%) vs. 17 logical classes (2.2%)</title>
+          <text x="188" y="68" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end">Platform Super Admin</text>
+          <rect x="200" y="48" width="401" height="28" fill="#B45309"/>
+          <rect x="601" y="48" width="9" height="28" fill="#15803D"/>
+          <text x="620" y="67" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#92400E">769 / 17</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Prop Firm Admin: 2,103 physical classes (97.8%) vs. 47 logical classes (2.2%)</title>
+          <text x="188" y="132" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end">Prop Firm Admin</text>
+          <rect x="200" y="112" width="401" height="28" fill="#B45309"/>
+          <rect x="601" y="112" width="9" height="28" fill="#15803D"/>
+          <text x="620" y="131" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#92400E">2,103 / 47</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Trader Portal: 525 physical classes (96.9%) vs. 17 logical classes (3.1%)</title>
+          <text x="188" y="196" font-family="IBM Plex Sans, sans-serif" font-size="14" font-weight="600" fill="#0F172A" text-anchor="end">Trader Portal</text>
+          <rect x="200" y="176" width="397" height="28" fill="#B45309"/>
+          <rect x="597" y="176" width="13" height="28" fill="#15803D"/>
+          <text x="620" y="195" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="600" fill="#92400E">525 / 17</text>
+        </g>
+
+        <line x1="200" y1="224" x2="610" y2="224" stroke="#CBD5E1" stroke-width="1"/>
+        <text x="200" y="244" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569">0%</text>
+        <text x="405" y="244" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569" text-anchor="middle">50%</text>
+        <text x="610" y="244" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569" text-anchor="end">100% of directional classes</text>
+      </svg>
+      <figcaption>Counts of physical directional Tailwind classes vs. logical RTL-safe classes scanned across all <code>.tsx</code> files in commit <code>def984be</code>.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec-s">
+    <h2>Final 6-ticket UI/UX closure plan</h2>
+    <p>Clearing these six targeted tickets finishes 14/14 items from the UI/UX audit cleanly—most can be completed via automated codemods and shared <code>@pfaas/ui</code> wrappers in under two weeks.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Priority &amp; Ticket</th>
+            <th>Target Scope</th>
+            <th>Done Criteria</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="st-open">P0 · 1. RTL Logical-CSS Codemod + Core Translation Keys</td>
+            <td>All 3 apps (3,397 classes)</td>
+            <td>Convert <code>ml-/mr-/pl-/pr-/left-/right-/text-left/text-right</code> to <code>ms-/me-/ps-/pe-/start-/end-/text-start/text-end</code>; translate top 20 Trader routes (Dashboard, Checkout, Objectives, Payouts) into AR/ES/PT-BR/ZH.</td>
+          </tr>
+          <tr>
+            <td class="st-open">P0 · 2. Trader &amp; Platform Micro-States Sweep</td>
+            <td><code>apps/trader</code> (112 routes), <code>platform-admin</code></td>
+            <td>Add shared <code>PageSkeleton</code>, <code>EmptyState</code>, and slide-over detail drawers across the top 30 Trader routes (lifting Skeletons 3 → 30+, Empty States 9 → 35+, Drawers 4 → 20+) and top 25 Platform Admin views.</td>
+          </tr>
+          <tr>
+            <td class="st-part">P1 · 3. Expand Recharts / TradingView Across Analytics</td>
+            <td><code>apps/trader/package.json</code> + Analytics pages</td>
+            <td>Declare <code>recharts</code> (or <code>lightweight-charts</code>) directly in <code>apps/trader</code> and wire zoomable equity/drawdown/Greeks charts on <code>/performance-analytics</code>, <code>/risk-dashboard</code>, <code>/trade-replay</code>, <code>/options-greeks</code>, and key Platform Admin fleet KPIs.</td>
+          </tr>
+          <tr>
+            <td class="st-part">P1 · 4. Strip Residual Stitch Tokens in 78 Files</td>
+            <td><code>apps/prop-admin/src/modules/**</code></td>
+            <td>Run codemod replacing inline <code>bg-sfc*</code> and <code>text-ink*</code> classes with <code>@pfaas/ui</code> semantic tokens (<code>bg-card</code>, <code>bg-muted</code>, <code>text-foreground</code>, <code>text-muted-foreground</code>) and replace raw <code>MsIcon</code> calls with Lucide icons.</td>
+          </tr>
+          <tr>
+            <td class="st-part">P1 · 5. Mobile KYC/Appeals Cards &amp; Tabbed Hub Collapse</td>
+            <td><code>prop-admin</code> + <code>platform-admin</code></td>
+            <td>Replicate <code>payout-pages.tsx</code> mobile <code>md:hidden</code> approval cards on KYC Review and Appeals queues; collapse Prop Admin's 44 marketing / 42 risk pages into tabbed hubs and group Platform Admin's 662-line sidebar into 6 lean pillars.</td>
+          </tr>
+          <tr>
+            <td class="st-pass">P2 · 6. Remove Internal Audit HTML from <code>public/</code></td>
+            <td><code>public/assets/aistudio/</code></td>
+            <td>Move <code>pfaas_three_dashboard_ui_ux_audit_competitive_gap_report_bf5f0cdb.html</code> out of <code>public/</code> into <code>docs/audits/</code> so internal audit reports are not exposed on public web origins.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">Commit <code>def984be</code> is a major leap—9 of 14 UI/UX gaps are cleanly closed. Run the RTL logical-CSS codemod, finish Trader micro-states, expand Recharts, and strip the remaining Stitch utility classes to hit 14/14.</blockquote>
+  </section>
+
+</main>
+</body>
+</html>

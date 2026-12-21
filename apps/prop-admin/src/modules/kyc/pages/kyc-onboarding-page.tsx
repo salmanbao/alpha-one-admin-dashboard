@@ -40,7 +40,7 @@ export function KycOnboardingPage() {
             <div><Label className="text-xs">Full name (as on ID)</Label><Input placeholder="Tom Allen" className="mt-1" /></div>
             <div><Label className="text-xs">Date of birth</Label><Input type="date" className="mt-1" /></div>
             <div><Label className="text-xs">Country of residence</Label><select className="mt-1 w-full rounded-md border border-input bg-background px-2 py-1.5 text-sm"><option>United States</option><option>United Kingdom</option><option>UAE</option><option>Singapore</option></select></div>
-            <Button onClick={() => { setStep(1); setStatus("in-progress"); }}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+            <Button onClick={() => { setStep(1); setStatus("in-progress"); }}>Continue <ArrowRight className="ms-1 h-4 w-4" /></Button>
           </CardContent></Card>}
 
         {step === 1 && <Card><CardHeader className="pb-2"><span className="text-sm font-medium">Residential address</span></CardHeader>
@@ -51,8 +51,8 @@ export function KycOnboardingPage() {
               <div><Label className="text-xs">Postal code</Label><Input placeholder="10001" className="mt-1" /></div>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(0)}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
-              <Button onClick={() => setStep(2)}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              <Button variant="outline" onClick={() => setStep(0)}><ArrowLeft className="me-1 h-4 w-4" /> Back</Button>
+              <Button onClick={() => setStep(2)}>Continue <ArrowRight className="ms-1 h-4 w-4" /></Button>
             </div>
           </CardContent></Card>}
 
@@ -80,8 +80,8 @@ export function KycOnboardingPage() {
               <Button size="sm" variant="outline" className="mt-2" onClick={() => fileRef.current?.click()}>{docUploaded ? "Replace file" : "Browse files"}</Button>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(1)}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
-              <Button onClick={() => setStep(3)}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              <Button variant="outline" onClick={() => setStep(1)}><ArrowLeft className="me-1 h-4 w-4" /> Back</Button>
+              <Button onClick={() => setStep(3)}>Continue <ArrowRight className="ms-1 h-4 w-4" /></Button>
             </div>
           </CardContent></Card>}
 
@@ -94,8 +94,8 @@ export function KycOnboardingPage() {
               <Button size="sm" variant="outline" className="mt-2" onClick={() => { setSelfieCaptured(true); toast({ title: "Selfie captured", description: "Liveness check passed." }); }}>{selfieCaptured ? "Retake selfie" : "Open camera"}</Button>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(2)}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
-              <Button onClick={() => setStep(4)}>Continue <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              <Button variant="outline" onClick={() => setStep(2)}><ArrowLeft className="me-1 h-4 w-4" /> Back</Button>
+              <Button onClick={() => setStep(4)}>Continue <ArrowRight className="ms-1 h-4 w-4" /></Button>
             </div>
           </CardContent></Card>}
 
@@ -114,8 +114,8 @@ export function KycOnboardingPage() {
               <p className="text-muted-foreground">By submitting, you consent to identity verification by our KYC provider. Your data is processed according to our privacy policy.</p>
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" onClick={() => setStep(3)}><ArrowLeft className="mr-1 h-4 w-4" /> Back</Button>
-              <Button onClick={() => { setStatus("submitted"); toast({ title: "KYC submitted!", description: "Verification typically takes 5-15 minutes." }); navigate("kyc-status"); }}>Submit for verification <ArrowRight className="ml-1 h-4 w-4" /></Button>
+              <Button variant="outline" onClick={() => setStep(3)}><ArrowLeft className="me-1 h-4 w-4" /> Back</Button>
+              <Button onClick={() => { setStatus("submitted"); toast({ title: "KYC submitted!", description: "Verification typically takes 5-15 minutes." }); navigate("kyc-status"); }}>Submit for verification <ArrowRight className="ms-1 h-4 w-4" /></Button>
             </div>
           </CardContent></Card>}
       </PageContent>

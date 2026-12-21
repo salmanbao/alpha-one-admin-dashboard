@@ -13,6 +13,7 @@ import {
   type TenantRiskExposureRow,
 } from "@/lib/platform/fleet-governance";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { BarSeries } from "@/components/platform/charts";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency, formatCompact } from "@/components/platform/status";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -205,7 +206,7 @@ export function FleetRiskExposurePage() {
             setSelectedTenantId(r.tenantId);
           }}
         >
-          Intervene <ArrowUpRight className="ml-1 h-3 w-3" />
+          Intervene <ArrowUpRight className="ms-1 h-3 w-3" />
         </Button>
       ),
     },
@@ -238,10 +239,10 @@ export function FleetRiskExposurePage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("risk-engine")}>
-              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" /> Risk Engine
+              <SlidersHorizontal className="me-1.5 h-3.5 w-3.5" /> Risk Engine
             </Button>
             <Button variant="outline" size="sm" onClick={handleExport} disabled={filteredRows.length === 0}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
           </>
         }
@@ -277,6 +278,47 @@ export function FleetRiskExposurePage() {
             icon={ShieldAlert}
             tone={summary.criticalFirms > 0 ? "negative" : "positive"}
           />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="pb-2">
+              <h2 className="text-sm font-semibold">Funded Capital Allocation by Prop Firm</h2>
+              <p className="text-xs text-muted-foreground">Live funded exposure across active tenants</p>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={summary.rows.slice(0, 8).map((r) => ({
+                  firm: r.tenantName.split(" ")[0],
+                  capital: r.fundedCapital,
+                }))}
+                xKey="firm"
+                yKey="capital"
+                color="#16a34a"
+                height={200}
+                formatValue={(v) => `$${Math.round(v / 1000)}k`}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <h2 className="text-sm font-semibold">Capital Utilization % by Prop Firm</h2>
+              <p className="text-xs text-muted-foreground">Approaching 85%+ triggers automated risk tier watch</p>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={summary.rows.slice(0, 8).map((r) => ({
+                  firm: r.tenantName.split(" ")[0],
+                  utilizationPct: r.utilizationPct,
+                }))}
+                xKey="firm"
+                yKey="utilizationPct"
+                color="#d97706"
+                height={200}
+                formatValue={(v) => `${v}%`}
+              />
+            </CardContent>
+          </Card>
         </div>
 
         <Card>
@@ -403,7 +445,7 @@ export function FleetRiskExposurePage() {
                     navigate("tenant-detail", { id, tab: "risk" });
                   }}
                 >
-                  Open Tenant Detail <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                  Open Tenant Detail <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                 </Button>
                 <Button className="w-full sm:w-auto" onClick={() => setSelectedTenantId(null)}>
                   Done

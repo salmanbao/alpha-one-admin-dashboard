@@ -47,6 +47,12 @@ import {
 } from "@pfaas/platform-core/trader-math";
 import { BarSeries } from "@pfaas/ui/platform-charts";
 import {
+  TraderDrawdownBufferChart,
+  TraderEquityCurveChart,
+  TraderSignedBarChart,
+} from "@/components/charts/trader-analytics-charts";
+import { TraderDetailDrawer, TraderEmptyState } from "@/components/trader/page-micro-states";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -743,6 +749,7 @@ export function RiskDashboardPage() {
     Boolean(store.profile.autoFlattenOnPersonalLimit ?? true),
   );
   const [whatIfLossUsd, setWhatIfLossUsd] = useState<number>(1000);
+  const [inspectedRiskPosId, setInspectedRiskPosId] = useState<string | null>(null);
 
   const positions = store.positions.filter((p) => p.accountId === active.id);
   const trades = store.closedTrades.filter((t) => t.accountId === active.id);
@@ -861,6 +868,7 @@ export function RiskDashboardPage() {
       <PageHeader
         title="Risk & Exposure Monitor"
         description="Real-time drawdown protection, personal daily loss locks, correlated beta exposure, what-if stress testing, and consistency audit."
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Risk & Exposure Monitor" }]}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
@@ -1072,6 +1080,17 @@ export function RiskDashboardPage() {
                 </span>
               )}
             </div>
+            <TraderDrawdownBufferChart
+              dailyFloor={dd.dailyFloorEquity}
+              maxFloor={dd.maxFloorEquity}
+              height={180}
+              data={[0, 0.25, 0.5, 0.75, 1].map((frac) => ({
+                step: frac === 0 ? "Now" : `-${Math.round(frac * 100)}%`,
+                equity: Number((active.equity - whatIfLossUsd * frac).toFixed(2)),
+                dailyFloor: Number(dd.dailyFloorEquity.toFixed(2)),
+                maxFloor: Number(dd.maxFloorEquity.toFixed(2)),
+              }))}
+            />
           </CardContent>
         </Card>
       </div>
@@ -1083,23 +1102,36 @@ export function RiskDashboardPage() {
             <CardTitle className="text-base">Correlated Exposure Breakdown</CardTitle>
             <CardDescription>Net directional lot exposure across macro beta buckets</CardDescription>
           </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3 text-xs">
-            {correlatedExposure.map((item) => (
-              <div key={item.bucket} className="rounded-lg border p-3">
-                <div className="text-muted-foreground">{item.bucket}</div>
-                <div
-                  className={`mt-1 font-mono text-base font-semibold tabular-nums ${
-                    item.lots > 0
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : item.lots < 0
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                  }`}
-                >
-                  {item.lots > 0 ? `+${item.lots}L Long` : item.lots < 0 ? `${item.lots}L Short` : "0.00L Flat"}
+          <CardContent className="space-y-4 text-xs">
+            <TraderSignedBarChart
+              data={correlatedExposure.map((item) => ({
+                bucket: item.bucket.replace(" Exposure", "").replace(" (XAU/XAG)", ""),
+                lots: item.lots,
+              }))}
+              xKey="bucket"
+              yKey="lots"
+              unit="L"
+              height={185}
+              testId="recharts-correlated-exposure"
+            />
+            <div className="grid grid-cols-2 gap-3">
+              {correlatedExposure.map((item) => (
+                <div key={item.bucket} className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">{item.bucket}</div>
+                  <div
+                    className={`mt-1 font-mono text-base font-semibold tabular-nums ${
+                      item.lots > 0
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : item.lots < 0
+                          ? "text-destructive"
+                          : "text-muted-foreground"
+                    }`}
+                  >
+                    {item.lots > 0 ? `+${item.lots}L Long` : item.lots < 0 ? `${item.lots}L Short` : "0.00L Flat"}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </CardContent>
         </Card>
 
@@ -1154,9 +1186,16 @@ export function RiskDashboardPage() {
         </CardHeader>
         <CardContent className="overflow-x-auto">
           {positionRisks.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              Account {active.id} is currently 100% flat with zero open market exposure.
-            </p>
+            <TraderEmptyState
+              icon={ShieldCheck}
+              title={`Account ${active.id} is 100% flat`}
+              description="No open positions are consuming margin or intraday drawdown headroom right now."
+              action={
+                <Button size="sm" asChild>
+                  <Link href="/web-terminal">Open Web Terminal</Link>
+                </Button>
+              }
+            />
           ) : (
             <Table>
               <TableHeader>
@@ -1166,8 +1205,8 @@ export function RiskDashboardPage() {
                   <TableHead>SL Distance</TableHead>
                   <TableHead>Stop-Out Risk</TableHead>
                   <TableHead>Margin Used</TableHead>
-                  <TableHead className="text-right">Floating P&amp;L</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-end">Floating P&amp;L</TableHead>
+                  <TableHead className="text-end">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1216,7 +1255,7 @@ export function RiskDashboardPage() {
                       >
                         {formatUsd(pos.unrealizedPnl, true)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <div className="flex justify-end gap-1">
                           <Button
                             variant="ghost"
@@ -1245,6 +1284,14 @@ export function RiskDashboardPage() {
                           >
                             Close
                           </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => setInspectedRiskPosId(pos.id)}
+                          >
+                            Inspect
+                          </Button>
                           <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" asChild>
                             <Link href={`/web-terminal?symbol=${pos.symbol}`}>Terminal</Link>
                           </Button>
@@ -1258,6 +1305,63 @@ export function RiskDashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      {(() => {
+        const inspected = positionRisks.find((r) => r.pos.id === inspectedRiskPosId);
+        return (
+          <TraderDetailDrawer
+            open={Boolean(inspected)}
+            onClose={() => setInspectedRiskPosId(null)}
+            title={inspected ? `${inspected.pos.symbol} Risk Audit` : "Position Risk Audit"}
+            subtitle={inspected ? `${inspected.pos.side} ${inspected.pos.lots.toFixed(2)}L · Ticket ${inspected.pos.id}` : undefined}
+            footer={
+              inspected ? (
+                <div className="flex justify-end gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setInspectedRiskPosId(null)}>
+                    Close
+                  </Button>
+                  <Button size="sm" asChild>
+                    <Link href={`/web-terminal?symbol=${inspected.pos.symbol}`}>Manage in Terminal</Link>
+                  </Button>
+                </div>
+              ) : null
+            }
+          >
+            {inspected ? (
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Entry → Mark</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums">
+                    {inspected.pos.openPrice} → {inspected.pos.currentPrice}
+                  </div>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Stop-Out Risk</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums">
+                    {inspected.hasSl ? formatUsd(inspected.metrics.riskUsd) : "UNCAPPED (No SL)"}
+                  </div>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Margin Allocated</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums">
+                    {formatUsd(inspected.metrics.marginRequiredUsd)}
+                  </div>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Floating P&amp;L</div>
+                  <div
+                    className={`mt-1 font-mono font-semibold tabular-nums ${
+                      inspected.pos.unrealizedPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                    }`}
+                  >
+                    {formatUsd(inspected.pos.unrealizedPnl, true)}
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </TraderDetailDrawer>
+        );
+      })()}
     </div>
   );
 }
@@ -1266,130 +1370,12 @@ export function RiskDashboardPage() {
 /* 3. PERFORMANCE ANALYTICS PAGE                                              */
 /* ========================================================================== */
 
-function AnalyticsEquityBalanceSvg({
-  data,
-  maxFloor,
-  profitTargetEquity,
-}: {
-  data: Array<{ day: string; equity: number; balance: number }>;
-  maxFloor: number;
-  profitTargetEquity?: number;
-}) {
-  if (data.length === 0) {
-    return <div className="py-12 text-center text-xs text-muted-foreground">No equity data.</div>;
-  }
-  const width = 560;
-  const height = 225;
-  const padL = 62;
-  const padR = 14;
-  const padT = 16;
-  const padB = 26;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-
-  const vals = [
-    ...data.flatMap((d) => [d.equity, d.balance]),
-    maxFloor,
-    ...(profitTargetEquity ? [profitTargetEquity] : []),
-  ];
-  const minY = Math.min(...vals) - 250;
-  const maxY = Math.max(...vals) + 250;
-  const span = Math.max(400, maxY - minY);
-
-  const xOf = (i: number) =>
-    data.length === 1 ? padL + plotW / 2 : padL + (i / (data.length - 1)) * plotW;
-  const yOf = (v: number) => padT + ((maxY - v) / span) * plotH;
-
-  const eqPath = data.map((d, i) => `${i === 0 ? "M" : "L"}${xOf(i)},${yOf(d.equity)}`).join(" ");
-  const balPath = data.map((d, i) => `${i === 0 ? "M" : "L"}${xOf(i)},${yOf(d.balance)}`).join(" ");
-
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-[225px] w-full overflow-visible">
-      {[maxY, (maxY + minY) / 2, minY].map((t, idx) => (
-        <g key={idx}>
-          <line x1={padL} x2={width - padR} y1={yOf(t)} y2={yOf(t)} stroke="var(--border)" strokeDasharray="2 3" />
-          <text x={padL - 8} y={yOf(t) + 3} textAnchor="end" className="fill-muted-foreground text-[10px] font-mono">
-            ${Math.round(t).toLocaleString()}
-          </text>
-        </g>
-      ))}
-      <line x1={padL} x2={width - padR} y1={yOf(maxFloor)} y2={yOf(maxFloor)} stroke="#ef4444" strokeDasharray="4 4" strokeWidth="1.25" />
-      {profitTargetEquity ? (
-        <line x1={padL} x2={width - padR} y1={yOf(profitTargetEquity)} y2={yOf(profitTargetEquity)} stroke="#10b981" strokeDasharray="4 4" strokeWidth="1.25" />
-      ) : null}
-      <path d={balPath} fill="none" stroke="#0ea5e9" strokeWidth="1.6" strokeDasharray="5 3" />
-      <path d={eqPath} fill="none" stroke="#10b981" strokeWidth="2.2" />
-      {data.map((pt, i) => (
-        <text
-          key={`${pt.day}-${i}`}
-          x={xOf(i)}
-          y={height - 6}
-          textAnchor="middle"
-          className="fill-muted-foreground text-[10px]"
-        >
-          {data.length <= 7 || i === 0 || i === data.length - 1 || i % 2 === 0 ? pt.day : ""}
-        </text>
-      ))}
-    </svg>
-  );
-}
-
-function SymbolPolarityBarSvg({ items }: { items: Array<{ symbol: string; netPnl: number }> }) {
-  if (items.length === 0) {
-    return <div className="py-12 text-center text-xs text-muted-foreground">No instruments yet.</div>;
-  }
-  const width = 520;
-  const height = 220;
-  const padL = 56;
-  const padR = 12;
-  const padT = 16;
-  const padB = 34;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const maxV = Math.max(100, ...items.map((i) => i.netPnl));
-  const minV = Math.min(0, ...items.map((i) => i.netPnl));
-  const span = Math.max(100, maxV - minV);
-  const yOf = (v: number) => padT + ((maxV - v) / span) * plotH;
-  const zeroY = yOf(0);
-  const step = plotW / items.length;
-  const bw = Math.min(42, Math.max(14, step * 0.6));
-
-  return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-[220px] w-full overflow-visible">
-      <line x1={padL} x2={width - padR} y1={zeroY} y2={zeroY} stroke="var(--foreground)" strokeOpacity="0.35" />
-      <text x={padL - 6} y={zeroY + 3} textAnchor="end" className="fill-muted-foreground text-[10px] font-mono">
-        $0
-      </text>
-      {items.map((item, idx) => {
-        const cx = padL + idx * step + step / 2;
-        const valY = yOf(item.netPnl);
-        const top = item.netPnl >= 0 ? valY : zeroY;
-        const h = Math.max(2, Math.abs(valY - zeroY));
-        return (
-          <g key={item.symbol}>
-            <rect
-              x={cx - bw / 2}
-              y={top}
-              width={bw}
-              height={h}
-              rx={3}
-              fill={item.netPnl >= 0 ? "#10b981" : "#ef4444"}
-            />
-            <text x={cx} y={height - 10} textAnchor="middle" className="fill-muted-foreground text-[10px] font-mono">
-              {item.symbol}
-            </text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 export function PerformanceAnalyticsPage() {
   const store = useTraderStore();
   const active = getActiveAccount(store);
   const [symbolFilter, setSymbolFilter] = useState("ALL");
   const [sessionFilter, setSessionFilter] = useState("ALL");
+  const [inspectedCell, setInspectedCell] = useState<{ day: string; session: string } | null>(null);
 
   const accountTrades = store.closedTrades.filter((t) => t.accountId === active.id);
   const allSymbols = Array.from(new Set(accountTrades.map((t) => t.symbol)));
@@ -1553,6 +1539,7 @@ export function PerformanceAnalyticsPage() {
       <PageHeader
         title="Performance Analytics"
         description="Institutional edge telemetry: Equity vs Balance, Sharpe/Sortino, R-distribution, Weekday × Session heatmap, and full trade CSV."
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Performance Analytics" }]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Select value={symbolFilter} onValueChange={setSymbolFilter}>
@@ -1582,7 +1569,7 @@ export function PerformanceAnalyticsPage() {
               </SelectContent>
             </Select>
             <Button variant="outline" size="sm" onClick={exportFullCsv}>
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Export Full Trade CSV
             </Button>
           </div>
@@ -1617,16 +1604,36 @@ export function PerformanceAnalyticsPage() {
         />
       </div>
 
+      {trades.length === 0 ? (
+        <TraderEmptyState
+          icon={Sparkles}
+          title="No closed trades match your active filter"
+          description="Clear the symbol or session filter to inspect your complete institutional performance telemetry."
+          action={
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSymbolFilter("ALL");
+                setSessionFilter("ALL");
+              }}
+            >
+              Reset Analytics Filters
+            </Button>
+          }
+        />
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Equity vs Balance + Guardrail Floors</CardTitle>
             <CardDescription>
-              Solid green = Equity · Dashed blue = Balance · Dashed red = Max loss floor
+              Interactive Recharts curve · Solid green = Equity · Dashed blue = Balance · Dashed red = Max loss floor
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <AnalyticsEquityBalanceSvg
+            <TraderEquityCurveChart
               data={active.equitySeries}
               maxFloor={headroom.maxFloorEquity}
               profitTargetEquity={
@@ -1634,6 +1641,7 @@ export function PerformanceAnalyticsPage() {
                   ? active.startingBalance * (1 + active.profitTargetPct / 100)
                   : undefined
               }
+              height={235}
             />
           </CardContent>
         </Card>
@@ -1651,7 +1659,7 @@ export function PerformanceAnalyticsPage() {
               xKey="day"
               yKey="drawdownPct"
               color="#b45309"
-              height={225}
+              height={235}
               formatValue={(v) => `${Number(v).toFixed(2)}%`}
             />
           </CardContent>
@@ -1662,10 +1670,27 @@ export function PerformanceAnalyticsPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Net P&amp;L by Instrument (Polarity Colored)</CardTitle>
-            <CardDescription>Green = profitable instrument · Red = net drag</CardDescription>
+            <CardDescription>Interactive Recharts attribution · Green = profitable · Red = net drag</CardDescription>
           </CardHeader>
           <CardContent>
-            <SymbolPolarityBarSvg items={perf.bySymbol} />
+            {perf.bySymbol.length === 0 ? (
+              <TraderEmptyState
+                title="No instrument executions yet"
+                description="Close trades across instruments to see per-symbol net P&L attribution."
+              />
+            ) : (
+              <TraderSignedBarChart
+                data={perf.bySymbol.map((item) => ({
+                  symbol: item.symbol,
+                  netPnl: Number(item.netPnl.toFixed(2)),
+                }))}
+                xKey="symbol"
+                yKey="netPnl"
+                unit=" USD"
+                height={225}
+                testId="recharts-symbol-pnl"
+              />
+            )}
           </CardContent>
         </Card>
 
@@ -1689,7 +1714,7 @@ export function PerformanceAnalyticsPage() {
                       style={{ width: `${widthPct}%` }}
                     />
                   </div>
-                  <span className="w-8 text-right font-mono font-semibold">{b.count}</span>
+                  <span className="w-8 text-end font-mono font-semibold">{b.count}</span>
                 </div>
               );
             })}
@@ -1729,9 +1754,14 @@ export function PerformanceAnalyticsPage() {
                           : "bg-destructive/15 text-destructive font-semibold";
                       return (
                         <TableCell key={s} className="p-1.5 text-center">
-                          <div className={`rounded-md px-2 py-1.5 ${tone}`}>
+                          <button
+                            type="button"
+                            disabled={!cell}
+                            onClick={() => cell && setInspectedCell({ day: d, session: s })}
+                            className={`w-full rounded-md px-2 py-1.5 transition hover:ring-1 hover:ring-primary/50 disabled:cursor-default disabled:hover:ring-0 ${tone}`}
+                          >
                             {cell ? `${formatUsd(cell.pnl, true)} (${cell.count})` : "—"}
-                          </div>
+                          </button>
                         </TableCell>
                       );
                     })}
@@ -1785,7 +1815,7 @@ export function PerformanceAnalyticsPage() {
                   <TableHead>Session</TableHead>
                   <TableHead>Trades</TableHead>
                   <TableHead>Win Rate</TableHead>
-                  <TableHead className="text-right">Net P&amp;L</TableHead>
+                  <TableHead className="text-end">Net P&amp;L</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1808,6 +1838,58 @@ export function PerformanceAnalyticsPage() {
           </CardContent>
         </Card>
       </div>
+
+      <TraderDetailDrawer
+        open={Boolean(inspectedCell)}
+        onClose={() => setInspectedCell(null)}
+        title={inspectedCell ? `${inspectedCell.day} · ${inspectedCell.session} Session` : "Session Drill-Down"}
+        subtitle={`Closed executions on ${active.id}`}
+      >
+        {inspectedCell ? (
+          <div className="space-y-3 text-xs">
+            {trades
+              .filter((t) => {
+                const dt = new Date(t.closedAt);
+                const dayLbl = ["Mon", "Tue", "Wed", "Thu", "Fri"][dt.getUTCDay() - 1];
+                const rawSess = (t.session ?? "New York").toLowerCase();
+                const sessLbl =
+                  rawSess.includes("asia") || rawSess.includes("tokyo")
+                    ? "Asian"
+                    : rawSess.includes("london")
+                      ? "London"
+                      : "New York";
+                return dayLbl === inspectedCell.day && sessLbl === inspectedCell.session;
+              })
+              .map((t) => (
+                <div key={t.id} className="flex items-center justify-between rounded-lg border p-3">
+                  <div>
+                    <div className="font-mono font-semibold text-foreground">
+                      {t.symbol} · {t.side} {t.lots}L
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {t.setupTag} · {t.closedAt.slice(0, 10)}
+                    </div>
+                  </div>
+                  <div className="text-end">
+                    <div
+                      className={`font-mono font-semibold tabular-nums ${
+                        t.netPnl >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                      }`}
+                    >
+                      {formatUsd(t.netPnl, true)}
+                    </div>
+                    <Link
+                      href={`/trade-replay?id=${t.id}`}
+                      className="text-[11px] text-primary hover:underline"
+                    >
+                      Replay →
+                    </Link>
+                  </div>
+                </div>
+              ))}
+          </div>
+        ) : null}
+      </TraderDetailDrawer>
     </div>
   );
 }
@@ -2043,7 +2125,7 @@ export function TradingCalendarPage() {
                     >
                       <div className="flex items-center justify-between text-muted-foreground">
                         <span className="font-mono">
-                          <span className="mr-1 font-sans text-[10px] md:hidden">
+                          <span className="me-1 font-sans text-[10px] md:hidden">
                             {WEEKDAY_SHORT[cellIdx]}
                           </span>
                           {cell.dayNum}
@@ -2155,8 +2237,8 @@ export function TradingCalendarPage() {
                       <TableHead>Side</TableHead>
                       <TableHead>Setup</TableHead>
                       <TableHead>R-Multiple</TableHead>
-                      <TableHead className="text-right">Net P&amp;L</TableHead>
-                      <TableHead className="text-right">Action</TableHead>
+                      <TableHead className="text-end">Net P&amp;L</TableHead>
+                      <TableHead className="text-end">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -2179,7 +2261,7 @@ export function TradingCalendarPage() {
                         >
                           {formatUsd(t.netPnl, true)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <div className="flex justify-end gap-1">
                             <Button variant="ghost" size="sm" asChild>
                               <Link href={`/trade-detail?id=${t.id}`}>Detail</Link>
@@ -2346,12 +2428,12 @@ export function EconomicCalendarPage() {
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 py-4">
           <div className="relative min-w-52 flex-1">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search event, currency, or rule..."
-              className="pl-8"
+              className="ps-8"
             />
           </div>
 
@@ -2404,7 +2486,7 @@ export function EconomicCalendarPage() {
                 setQuery("");
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" />
               Reset
             </Button>
           ) : null}
@@ -2430,10 +2512,10 @@ export function EconomicCalendarPage() {
                   <TableHead>Time / T-Minus</TableHead>
                   <TableHead>CCY / Impact</TableHead>
                   <TableHead>Event &amp; Affected Pairs</TableHead>
-                  <TableHead className="text-right">Actual</TableHead>
-                  <TableHead className="text-right">Forecast / Prev</TableHead>
+                  <TableHead className="text-end">Actual</TableHead>
+                  <TableHead className="text-end">Forecast / Prev</TableHead>
                   <TableHead>Rule Note</TableHead>
-                  <TableHead className="text-right">Alert</TableHead>
+                  <TableHead className="text-end">Alert</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -2476,7 +2558,7 @@ export function EconomicCalendarPage() {
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs font-semibold">
+                      <TableCell className="text-end font-mono text-xs font-semibold">
                         {ev.actual ? (
                           <Badge
                             variant={ev.actual === ev.forecast ? "secondary" : "default"}
@@ -2488,13 +2570,13 @@ export function EconomicCalendarPage() {
                           <span className="text-muted-foreground">Pending</span>
                         )}
                       </TableCell>
-                      <TableCell className="whitespace-nowrap text-right font-mono text-xs">
+                      <TableCell className="whitespace-nowrap text-end font-mono text-xs">
                         {ev.forecast} / {ev.previous}
                       </TableCell>
                       <TableCell className="max-w-xs text-xs text-muted-foreground">
                         {ev.propFirmRuleNote}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <Button
                           variant={armed ? "default" : "ghost"}
                           size="icon"
@@ -2778,7 +2860,7 @@ function JournalComposeCard({
             <Input id="jrn-lesson" value={lesson} onChange={(e) => setLesson(e.target.value)} />
           </div>
           <Button type="submit" className="w-full">
-            <Plus className="mr-1.5 h-4 w-4" />
+            <Plus className="me-1.5 h-4 w-4" />
             Save Journal Entry
           </Button>
         </form>
@@ -3030,12 +3112,12 @@ export function TradingJournalPage() {
           <Card>
             <CardContent className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center">
               <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Search journal entries by symbol, setup, mistake tag..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-8"
+                  className="ps-8"
                 />
               </div>
               <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 text-xs">
@@ -3124,7 +3206,7 @@ export function TradingJournalPage() {
                       </CardDescription>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="text-right">
+                      <div className="text-end">
                         <div
                           className={`font-mono text-sm font-semibold tabular-nums ${
                             entry.pnlUsd >= 0
@@ -3190,13 +3272,13 @@ export function TradingJournalPage() {
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
                           <Link href={`/trade-detail?id=${entry.tradeId}`}>
-                            <ExternalLink className="mr-1 h-3 w-3" />
+                            <ExternalLink className="me-1 h-3 w-3" />
                             Trade Detail ({entry.tradeId})
                           </Link>
                         </Button>
                         <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
                           <Link href={`/trade-replay?id=${entry.tradeId}`}>
-                            <Play className="mr-1 h-3 w-3" />
+                            <Play className="me-1 h-3 w-3" />
                             Replay 20-Bar OHLC
                           </Link>
                         </Button>
@@ -3475,7 +3557,7 @@ export function TradingPlanBuilderPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleExportPrintable}>
-              <Printer className="mr-1.5 h-4 w-4" />
+              <Printer className="me-1.5 h-4 w-4" />
               Export Plan
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -3582,7 +3664,7 @@ export function TradingPlanBuilderPage() {
         <CardContent className="flex flex-wrap gap-2">
           {Object.entries(PLAYBOOK_TEMPLATES).map(([key, tpl]) => (
             <Button key={key} variant="outline" size="sm" onClick={() => applyTemplate(key)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               {tpl.name}
             </Button>
           ))}

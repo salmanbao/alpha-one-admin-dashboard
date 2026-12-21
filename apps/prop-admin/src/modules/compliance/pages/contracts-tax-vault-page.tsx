@@ -155,14 +155,14 @@ export function ContractsTaxVaultPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Trader &amp; Contract Seal</th>
                     <th className="px-4 py-2.5">Tax Form &amp; TIN</th>
-                    <th className="px-4 py-2.5 text-right">YTD Payouts</th>
+                    <th className="px-4 py-2.5 text-end">YTD Payouts</th>
                     <th className="px-4 py-2.5">Compliance Status</th>
-                    <th className="px-4 py-2.5 text-right">Actions</th>
+                    <th className="px-4 py-2.5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -187,7 +187,7 @@ export function ContractsTaxVaultPage() {
                           {rec.country} · {rec.tinMatched ? "TIN Matched" : "TIN Mismatch — Hold Payout"}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                      <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                         <div>{formatCurrency(rec.ytdPayoutsUsd, tenant.currency)}</div>
                         <div className="text-[10px] font-normal text-muted-foreground">
                           {tax.requires1099Nec ? `1099-NEC (${rec.filed1099Status})` : "Non-1099"}
@@ -219,7 +219,7 @@ export function ContractsTaxVaultPage() {
                           ) : null}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <Button
                           size="sm"
                           variant="outline"

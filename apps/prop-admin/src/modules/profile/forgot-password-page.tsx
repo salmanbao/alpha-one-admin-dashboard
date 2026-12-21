@@ -172,7 +172,7 @@ export function ForgotPasswordPage() {
                 <Button type="submit" className="w-full" disabled={status === "sending"}>
                   {status === "sending" ? (
                     <>
-                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Sending…
+                      <Loader2 className="me-1.5 h-4 w-4 animate-spin" /> Sending…
                     </>
                   ) : (
                     "Send reset link"
@@ -213,7 +213,7 @@ export function ForgotPasswordPage() {
                 </p>
               )}
               <Button className="w-full" onClick={() => setStatus("reset")}>
-                <ShieldCheck className="mr-1.5 h-4 w-4" /> I&apos;ve opened the link
+                <ShieldCheck className="me-1.5 h-4 w-4" /> I&apos;ve opened the link
               </Button>
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <button

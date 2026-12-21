@@ -222,7 +222,7 @@ export function SidebarContent({
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
   const { config: archetypeConfig } = useTenantArchetype();
   const { policy: terminalPolicy } = useTerminalGovernance();
-  const { prefs: uiPrefs, update: updateUiPrefs } = useUiPreferences();
+  const { prefs: uiPrefs, update: updateUiPrefs, translateCopy } = useUiPreferences();
 
   const effectiveArchetypes = useMemo(
     () => getEffectiveTraderArchetypes(archetypeConfig),
@@ -432,7 +432,7 @@ export function SidebarContent({
                     onClick={() => toggleGroup(group.label)}
                     className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-start text-[11px] font-semibold tracking-tight text-muted-foreground transition-colors hover:bg-sidebar-accent/60 hover:text-foreground"
                   >
-                    <span className="truncate">{group.label}</span>
+                    <span className="truncate">{translateCopy(group.label)}</span>
                     <ChevronDown
                       aria-hidden="true"
                       className={cn(
@@ -447,6 +447,7 @@ export function SidebarContent({
                   <div className="space-y-0.5">
                     {group.items.map((item) => {
                       const Icon = item.icon;
+                      const translatedLabel = translateCopy(item.label);
                       const active =
                         pathname === item.href ||
                         (item.href === "/dashboard" && pathname === "/") ||
@@ -457,7 +458,7 @@ export function SidebarContent({
                           href={item.href}
                           onClick={onNavigate}
                           aria-current={active ? "page" : undefined}
-                          title={collapsed ? item.label : undefined}
+                          title={collapsed ? translatedLabel : undefined}
                           className={cn(
                             "flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium whitespace-nowrap transition-colors",
                             active
@@ -467,7 +468,7 @@ export function SidebarContent({
                           )}
                         >
                           <Icon className="h-4 w-4 shrink-0" />
-                          {!collapsed ? <span className="truncate">{item.label}</span> : null}
+                          {!collapsed ? <span className="truncate">{translatedLabel}</span> : null}
                         </Link>
                       );
                     })}

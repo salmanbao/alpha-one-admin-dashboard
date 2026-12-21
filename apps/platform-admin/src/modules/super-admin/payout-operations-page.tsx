@@ -391,22 +391,22 @@ export function PayoutOperationsPage() {
           {p.status === "pending" && (
             <>
               <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setDialog({ action: "approve", payout: p })}>
-                <CheckCircle className="mr-1 h-3 w-3" /> Approve
+                <CheckCircle className="me-1 h-3 w-3" /> Approve
               </Button>
               <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setDialog({ action: "compliance-hold", payout: p })}>
-                <AlertTriangle className="mr-1 h-3 w-3" /> Compliance Hold
+                <AlertTriangle className="me-1 h-3 w-3" /> Compliance Hold
               </Button>
               <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setDialog({ action: "hold", payout: p })}>
-                <PauseCircle className="mr-1 h-3 w-3" /> Hold
+                <PauseCircle className="me-1 h-3 w-3" /> Hold
               </Button>
               <Button size="sm" variant="destructive" className="h-7 px-2 text-[10px]" onClick={() => setDialog({ action: "reject", payout: p })}>
-                <XCircle className="mr-1 h-3 w-3" /> Reject
+                <XCircle className="me-1 h-3 w-3" /> Reject
               </Button>
             </>
           )}
           {p.status === "on-hold" && (
             <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setDialog({ action: "release", payout: p })}>
-              <PlayCircle className="mr-1 h-3 w-3" /> Release
+              <PlayCircle className="me-1 h-3 w-3" /> Release
             </Button>
           )}
           {["pending", "approved", "on-hold"].includes(p.status) && (
@@ -416,7 +416,7 @@ export function PayoutOperationsPage() {
           )}
           {p.status === "failed" && (
             <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setDialog({ action: "release", payout: p })}>
-              <RotateCcw className="mr-1 h-3 w-3" /> Retry
+              <RotateCcw className="me-1 h-3 w-3" /> Retry
             </Button>
           )}
         </div>
@@ -433,10 +433,10 @@ export function PayoutOperationsPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={exportRows}>
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
             <Button variant="outline" size="sm" disabled={selected.size === 0} onClick={() => setBulkHoldOpen(true)}>
-              <PauseCircle className="mr-1 h-4 w-4" /> Hold selected ({selected.size})
+              <PauseCircle className="me-1 h-4 w-4" /> Hold selected ({selected.size})
             </Button>
           </>
         }
@@ -491,12 +491,12 @@ export function PayoutOperationsPage() {
         {/* Unified Filter Bar */}
         <div className="mb-4 flex flex-wrap items-center gap-2.5">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search reference, trader, tenant…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <Select value={tenantFilter} onValueChange={setTenantFilter}>
@@ -723,32 +723,32 @@ export function PayoutOperationsPage() {
                       navigate("payout-detail", { payoutId: id });
                     }}
                   >
-                    <ExternalLink className="mr-1 h-4 w-4" /> Full detail
+                    <ExternalLink className="me-1 h-4 w-4" /> Full detail
                   </Button>
                   {detail.status === "pending" && (
                     <>
                       <Button size="sm" onClick={() => setDialog({ action: "approve", payout: detail })}>
-                        <CheckCircle className="mr-1 h-4 w-4" /> Approve
+                        <CheckCircle className="me-1 h-4 w-4" /> Approve
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setDialog({ action: "compliance-hold", payout: detail })}>
-                        <AlertTriangle className="mr-1 h-4 w-4" /> Compliance Hold
+                        <AlertTriangle className="me-1 h-4 w-4" /> Compliance Hold
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setDialog({ action: "hold", payout: detail })}>
-                        <PauseCircle className="mr-1 h-4 w-4" /> Hold
+                        <PauseCircle className="me-1 h-4 w-4" /> Hold
                       </Button>
                       <Button size="sm" variant="destructive" onClick={() => setDialog({ action: "reject", payout: detail })}>
-                        <XCircle className="mr-1 h-4 w-4" /> Reject
+                        <XCircle className="me-1 h-4 w-4" /> Reject
                       </Button>
                     </>
                   )}
                   {detail.status === "on-hold" && (
                     <Button size="sm" variant="outline" onClick={() => setDialog({ action: "release", payout: detail })}>
-                      <PlayCircle className="mr-1 h-4 w-4" /> Release
+                      <PlayCircle className="me-1 h-4 w-4" /> Release
                     </Button>
                   )}
                   {detail.status === "failed" && (
                     <Button size="sm" variant="outline" onClick={() => setDialog({ action: "release", payout: detail })}>
-                      <RotateCcw className="mr-1 h-4 w-4" /> Retry
+                      <RotateCcw className="me-1 h-4 w-4" /> Retry
                     </Button>
                   )}
                   {["pending", "approved", "on-hold"].includes(detail.status) && (

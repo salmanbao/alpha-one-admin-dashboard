@@ -163,15 +163,15 @@ export function PurchaseHistoryPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => navigate("purchase-queue")}>
-              <ArrowLeft className="mr-1 h-4 w-4" />
+              <ArrowLeft className="me-1 h-4 w-4" />
               Purchase Queue
             </Button>
             <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" />
+              <Download className="me-1 h-4 w-4" />
               Export CSV
             </Button>
             <Button size="sm" onClick={() => navigate("checkout")}>
-              <Receipt className="mr-1 h-4 w-4" />
+              <Receipt className="me-1 h-4 w-4" />
               New Order
             </Button>
           </div>

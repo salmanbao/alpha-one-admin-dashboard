@@ -274,7 +274,7 @@ export function PromoErrorPage() {
               className="font-mono uppercase sm:max-w-sm"
             />
             <Button type="submit" variant="secondary">
-              <Tag className="mr-1.5 h-3.5 w-3.5" />
+              <Tag className="me-1.5 h-3.5 w-3.5" />
               Validate Code
             </Button>
           </form>
@@ -300,7 +300,7 @@ export function PromoErrorPage() {
                     })}
                   >
                     Apply at Checkout
-                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                   </Link>
                 </Button>
               </div>
@@ -342,7 +342,7 @@ export function PromoErrorPage() {
                     })}
                   >
                     Apply {c.code}
-                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                   </Link>
                 </Button>
               </CardContent>

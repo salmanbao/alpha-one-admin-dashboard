@@ -396,13 +396,13 @@ export function PromoWalletPage() {
                     className="flex-1"
                     onClick={() => copyCode(c.code)}
                   >
-                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    <Copy className="me-1.5 h-3.5 w-3.5" />
                     Copy
                   </Button>
                   <Button size="sm" className="flex-1" asChild>
                     <Link href={`/checkout?promo=${encodeURIComponent(c.code)}`}>
                       Apply
-                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                      <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                     </Link>
                   </Button>
                 </CardFooter>

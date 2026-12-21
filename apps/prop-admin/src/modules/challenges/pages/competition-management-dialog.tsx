@@ -840,7 +840,7 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
                       Reset from split
                     </Button>
                     <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={addTier}>
-                      <Plus className="mr-1 h-3 w-3" /> Add tier
+                      <Plus className="me-1 h-3 w-3" /> Add tier
                     </Button>
                   </div>
                 </div>
@@ -1033,7 +1033,7 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
                   setPick("");
                 }}
               >
-                <UserPlus className="mr-1 h-4 w-4" /> Enroll
+                <UserPlus className="me-1 h-4 w-4" /> Enroll
               </Button>
             </div>
           )}
@@ -1055,7 +1055,7 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
                         eligiblePending.forEach((e) => onDecide(e.id, "approved"));
                       }}
                     >
-                      <Check className="mr-1 h-3 w-3" /> Approve All Eligible ({eligiblePending.length})
+                      <Check className="me-1 h-3 w-3" /> Approve All Eligible ({eligiblePending.length})
                     </Button>
                   ) : null}
                   <label className="text-[10px] font-semibold text-muted-foreground" htmlFor="elig-filter">
@@ -1113,13 +1113,13 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
                           title={elig.eligible ? undefined : `⚠ ${elig.note}`}
                           onClick={() => onDecide(e.id, "approved")}
                         >
-                          <Check className="mr-1 h-3 w-3" /> Approve
+                          <Check className="me-1 h-3 w-3" /> Approve
                         </Button>
                         <Button size="sm" variant="outline" className="h-7 px-2 text-rose-600" onClick={() => onDecide(e.id, "rejected")}>
-                          <X className="mr-1 h-3 w-3" /> Reject
+                          <X className="me-1 h-3 w-3" /> Reject
                         </Button>
                       </div>
-                      <p className="mt-0.5 pl-0.5 text-[10px] text-muted-foreground">{elig.note}</p>
+                      <p className="mt-0.5 ps-0.5 text-[10px] text-muted-foreground">{elig.note}</p>
                     </div>
                   );
                 })}

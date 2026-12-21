@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -188,7 +188,7 @@ export function AddGroupSheetStitchPage() {
       <div className={`w-full px-8 py-7 transition-all ${sheetOpen ? "select-none filter blur-[1.5px] opacity-75" : ""}`}>
         <div className="flex items-center justify-between pb-6">
           <div className="flex flex-col gap-1">
-            <div className="flex items-center gap-2 text-xs font-semibold text-tsc tracking-wide uppercase">
+            <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground tracking-wide uppercase">
               <span>Tenant Governance</span>
               <span>/</span>
               <button
@@ -207,15 +207,15 @@ export function AddGroupSheetStitchPage() {
               onClick={handleExportLedger}
               className="px-4 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface flex items-center gap-2 shadow-sm cursor-pointer"
             >
-              <MsIcon name="file_download" className="text-[16px]" />
+              <PortalIcon name="file_download" className="text-[16px]" />
               Export Ledger
             </button>
             <button
               type="button"
               onClick={() => setSheetOpen(true)}
-              className="px-4 py-2 rounded-lg bg-primary hover:bg-[#3d6749] text-xs font-bold text-on-primary flex items-center gap-2 shadow-sm cursor-pointer"
+              className="px-4 py-2 rounded-lg bg-primary hover:bg-[#3d6749] text-xs font-bold text-primary-foreground flex items-center gap-2 shadow-sm cursor-pointer"
             >
-              <MsIcon name="add" className="text-[16px]" />
+              <PortalIcon name="add" className="text-[16px]" />
               New Cohort
             </button>
           </div>
@@ -224,9 +224,9 @@ export function AddGroupSheetStitchPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Active Cohorts</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Cohorts</span>
               <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="groups" className="text-[18px]" />
+                <PortalIcon name="groups" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3 flex items-baseline gap-2">
@@ -239,9 +239,9 @@ export function AddGroupSheetStitchPage() {
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Dynamic Traced</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Dynamic Traced</span>
               <span className="w-8 h-8 rounded-lg bg-secondary-container flex items-center justify-center text-tertiary">
-                <MsIcon name="auto_mode" className="text-[18px]" />
+                <PortalIcon name="auto_mode" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3 flex items-baseline gap-2">
@@ -254,9 +254,9 @@ export function AddGroupSheetStitchPage() {
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Risk Isolation Pool</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Risk Isolation Pool</span>
               <span className="w-8 h-8 rounded-lg bg-error-container flex items-center justify-center text-error">
-                <MsIcon name="warning" className="text-[18px]" />
+                <PortalIcon name="warning" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3 flex items-baseline gap-2">
@@ -269,9 +269,9 @@ export function AddGroupSheetStitchPage() {
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Allocated Margin</span>
-              <span className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant">
-                <MsIcon name="account_balance_wallet" className="text-[18px]" />
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Allocated Margin</span>
+              <span className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant">
+                <PortalIcon name="account_balance_wallet" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3 flex items-baseline gap-2">
@@ -288,19 +288,19 @@ export function AddGroupSheetStitchPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
             <div className="flex items-center gap-3">
               <span className="text-sm font-bold text-on-surface">Configured Groups</span>
-              <span className="px-2 py-0.5 rounded-full bg-surface-container text-xs font-semibold text-tsc">
+              <span className="px-2 py-0.5 rounded-full bg-surface-container text-xs font-semibold text-muted-foreground">
                 Showing {filteredCohorts.length} ({35 + cohorts.length} total)
               </span>
             </div>
             <div className="flex items-center gap-2">
               <div className="relative">
-                <MsIcon name="filter_list" className="text-[16px] text-tsc absolute left-3 top-2" />
+                <PortalIcon name="filter_list" className="text-[16px] text-muted-foreground absolute start-3 top-2" />
                 <input
                   type="text"
                   value={cohortSearch}
                   onChange={(e) => setCohortSearch(e.target.value)}
                   placeholder="Filter by desk or risk tag..."
-                  className="h-8 w-64 rounded-lg bg-surface-container-low pl-9 pr-3 text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="h-8 w-64 rounded-lg bg-surface-container-low ps-9 pe-3 text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </div>
               <button
@@ -314,7 +314,7 @@ export function AddGroupSheetStitchPage() {
           </div>
           <div className="space-y-3">
             {filteredCohorts.length === 0 ? (
-              <div className="p-6 text-center text-xs text-tsc">
+              <div className="p-6 text-center text-xs text-muted-foreground">
                 No cohorts match "{cohortSearch}".{" "}
                 <button type="button" onClick={() => setCohortSearch("")} className="text-primary font-semibold hover:underline cursor-pointer">
                   Reset filter
@@ -326,18 +326,18 @@ export function AddGroupSheetStitchPage() {
                   key={cohort.id}
                   type="button"
                   onClick={() => navigate("group-management")}
-                  className="w-full text-left p-3 rounded-lg bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors cursor-pointer"
+                  className="w-full text-start p-3 rounded-lg bg-surface-container-low hover:bg-surface-container flex items-center justify-between transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: cohort.color }}></div>
                     <div>
                       <p className="text-xs font-bold text-on-surface">{cohort.name}</p>
-                      <p className="text-[11px] text-tsc">
+                      <p className="text-[11px] text-muted-foreground">
                         {cohort.mode} · {cohort.memberCount} accounts enrolled
                       </p>
                     </div>
                   </div>
-                  <span className={`text-xs font-semibold ${cohort.tag === "error" ? "text-error" : "text-tsc"}`}>{cohort.note}</span>
+                  <span className={`text-xs font-semibold ${cohort.tag === "error" ? "text-error" : "text-muted-foreground"}`}>{cohort.note}</span>
                 </button>
               ))
             )}
@@ -349,27 +349,27 @@ export function AddGroupSheetStitchPage() {
         <>
           <div
             onClick={() => setSheetOpen(false)}
-            className="fixed inset-0 top-16 left-72 bg-inverse-surface/35 backdrop-blur-[2px] z-50 transition-opacity"
+            className="fixed inset-0 top-16 start-72 bg-inverse-surface/35 backdrop-blur-[2px] z-50 transition-opacity"
           ></div>
           <aside
-            className="fixed top-16 right-0 bottom-0 w-[570px] max-w-[95vw] bg-surface-container-lowest z-50 shadow-2xl flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-300"
+            className="fixed top-16 end-0 bottom-0 w-[570px] max-w-[95vw] bg-surface-container-lowest z-50 shadow-2xl flex flex-col justify-between overflow-hidden animate-in slide-in-from-right duration-300"
             id="addGroupSheet"
           >
             <div className="shrink-0 bg-surface-container-low px-7 pt-6 pb-5 shadow-[0_1px_6px_rgba(46,50,48,0.04)]">
               <div className="flex items-center justify-between gap-2 mb-2.5">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-highest text-[10px] font-bold tracking-wider text-tsc uppercase">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-highest text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                   Tenant Governance · RBAC &amp; Cohort Structuring
                 </span>
                 <span className="text-[10px] font-mono text-on-surface-variant flex items-center gap-1">
-                  <MsIcon name="verified" className="text-[13px] text-primary" />
+                  <PortalIcon name="verified" className="text-[13px] text-primary" />
                   WORM Audit: ACTIVE
                 </span>
               </div>
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-full bg-surface-container-highest flex items-center justify-center text-primary shadow-sm">
-                    <MsIcon name="group_add" className="text-[24px]" />
+                    <PortalIcon name="group_add" className="text-[24px]" />
                   </div>
                   <div>
                     <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight leading-snug">Add Group</h2>
@@ -384,16 +384,16 @@ export function AddGroupSheetStitchPage() {
                   title="Close sheet"
                   type="button"
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div className="mt-3.5 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container text-[11px] text-on-surface-variant font-medium">
-                <MsIcon name="corporate_fare" className="text-[14px] text-tertiary" />
+                <PortalIcon name="corporate_fare" className="text-[14px] text-tertiary" />
                 <span>
                   Scope: <strong className="text-on-surface font-semibold">Alpha Capital Media</strong> (Node-04 · LD4 Core)
                 </span>
-                <span className="text-outline-variant">•</span>
-                <span className="text-tsc">Policy: Multi-Tenant L4</span>
+                <span className="text-muted-foreground/60">•</span>
+                <span className="text-muted-foreground">Policy: Multi-Tenant L4</span>
               </div>
             </div>
 
@@ -406,7 +406,7 @@ export function AddGroupSheetStitchPage() {
                     </span>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface">Basic Identification</h3>
                   </div>
-                  <span className="text-[10px] font-semibold text-tsc">Required Settings</span>
+                  <span className="text-[10px] font-semibold text-muted-foreground">Required Settings</span>
                 </div>
                 <div className="space-y-1.5">
                   <div className="flex justify-between items-center">
@@ -414,7 +414,7 @@ export function AddGroupSheetStitchPage() {
                       Group Name
                       <span className="text-error">*</span>
                     </label>
-                    <span className="text-[11px] font-mono text-tsc" id="nameCount">
+                    <span className="text-[11px] font-mono text-muted-foreground" id="nameCount">
                       {groupName.length} / 64
                     </span>
                   </div>
@@ -427,12 +427,12 @@ export function AddGroupSheetStitchPage() {
                     value={groupName}
                     onChange={(e) => setGroupName(e.target.value)}
                   />
-                  <p className="text-[11px] text-tsc">Max 64 characters. Must be globally unique within your institutional tenant.</p>
+                  <p className="text-[11px] text-muted-foreground">Max 64 characters. Must be globally unique within your institutional tenant.</p>
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-bold text-on-surface flex items-center justify-between" htmlFor="groupDesc">
                     <span>Description</span>
-                    <span className="text-[10px] font-normal text-tsc">Optional metadata</span>
+                    <span className="text-[10px] font-normal text-muted-foreground">Optional metadata</span>
                   </label>
                   <textarea
                     className="w-full p-3.5 rounded-xl bg-surface-container-low text-xs text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container transition-all resize-none leading-relaxed"
@@ -459,11 +459,11 @@ export function AddGroupSheetStitchPage() {
                             active ? "ring-2 ring-primary ring-offset-2 ring-offset-surface-container-lowest" : ""
                           }`}
                         >
-                          {active && <MsIcon name="check" className="text-[16px]" />}
+                          {active && <PortalIcon name="check" className="text-[16px]" />}
                         </button>
                       );
                     })}
-                    <div className="ml-auto flex items-center gap-2 pl-3 py-1 rounded-lg bg-surface-container-low">
+                    <div className="ms-auto flex items-center gap-2 ps-3 py-1 rounded-lg bg-surface-container-low">
                       <span className="w-4 h-4 rounded-md shrink-0" style={{ backgroundColor: accentColor }}></span>
                       <span className="text-[11px] font-mono font-bold text-on-surface uppercase">{accentColor}</span>
                       <button
@@ -473,9 +473,9 @@ export function AddGroupSheetStitchPage() {
                           const idx = COLOR_SWATCHES.findIndex((s) => s.hex === accentColor);
                           setAccentColor(COLOR_SWATCHES[(idx + 1) % COLOR_SWATCHES.length].hex);
                         }}
-                        className="text-on-surface-variant hover:text-on-surface pr-1.5 cursor-pointer"
+                        className="text-on-surface-variant hover:text-on-surface pe-1.5 cursor-pointer"
                       >
-                        <MsIcon name="colorize" className="text-[15px]" />
+                        <PortalIcon name="colorize" className="text-[15px]" />
                       </button>
                     </div>
                   </div>
@@ -513,13 +513,13 @@ export function AddGroupSheetStitchPage() {
                         }`}
                       >
                         <div className="flex items-center justify-between w-full">
-                          <MsIcon
+                          <PortalIcon
                             name={mode.icon}
-                            className={`text-[18px] ${mode.id === "Risk Pool" ? "text-error" : active ? "text-primary" : "text-tsc"}`}
+                            className={`text-[18px] ${mode.id === "Risk Pool" ? "text-error" : active ? "text-primary" : "text-muted-foreground"}`}
                           />
                           {active ? (
-                            <span className="w-3.5 h-3.5 rounded-full bg-primary flex items-center justify-center text-on-primary">
-                              <MsIcon name="check" className="text-[10px]" />
+                            <span className="w-3.5 h-3.5 rounded-full bg-primary flex items-center justify-center text-primary-foreground">
+                              <PortalIcon name="check" className="text-[10px]" />
                             </span>
                           ) : (
                             <span className="w-3.5 h-3.5 rounded-full bg-surface-container-high"></span>
@@ -527,7 +527,7 @@ export function AddGroupSheetStitchPage() {
                         </div>
                         <div>
                           <p className="font-bold text-xs text-on-surface">{mode.id}</p>
-                          <p className={`text-[10px] leading-snug ${active ? "text-on-secondary-container" : "text-tsc"}`}>{mode.desc}</p>
+                          <p className={`text-[10px] leading-snug ${active ? "text-on-secondary-container" : "text-muted-foreground"}`}>{mode.desc}</p>
                         </div>
                       </button>
                     );
@@ -538,13 +538,13 @@ export function AddGroupSheetStitchPage() {
                   <div className="rounded-xl bg-surface-container p-4 space-y-3.5">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <MsIcon name="rule" className="text-[16px] text-primary" />
+                        <PortalIcon name="rule" className="text-[16px] text-primary" />
                         <h4 className="text-xs font-bold text-on-surface">
                           {ingestionMode === "Risk Pool" ? "Risk Isolation Rules" : "Dynamic Ingestion Rules"}
                         </h4>
                       </div>
                       <div className="px-2.5 py-1 rounded-full bg-surface-container-lowest text-primary font-bold text-[10px] flex items-center gap-1.5 shadow-sm">
-                        <MsIcon name="bolt" className="text-[12px] text-tertiary" />
+                        <PortalIcon name="bolt" className="text-[12px] text-tertiary" />
                         <span>{selectedTiers.length * 42} matching accounts qualified</span>
                       </div>
                     </div>
@@ -561,7 +561,7 @@ export function AddGroupSheetStitchPage() {
                               type="button"
                               onClick={() => handleToggleTier(tier)}
                               title="Click to remove tier"
-                              className="px-2 py-0.5 rounded bg-primary text-on-primary font-bold text-[10px] cursor-pointer hover:opacity-85"
+                              className="px-2 py-0.5 rounded bg-primary text-primary-foreground font-bold text-[10px] cursor-pointer hover:opacity-85"
                             >
                               {tier} ×
                             </button>
@@ -616,20 +616,20 @@ export function AddGroupSheetStitchPage() {
                     className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                     type="button"
                   >
-                    <MsIcon name="dataset" className="text-[13px]" />
+                    <PortalIcon name="dataset" className="text-[13px]" />
                     + Select from Saved Segment
                   </button>
                 </div>
 
                 {segmentMenuOpen && (
-                  <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant/30 space-y-1.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-tsc px-1">Saved Institutional Segments</div>
+                  <div className="p-2.5 rounded-xl bg-surface-container border border-border/30 space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground px-1">Saved Institutional Segments</div>
                     {SAVED_SEGMENTS.map((seg) => (
                       <button
                         key={seg.label}
                         type="button"
                         onClick={() => handleAddSavedSegment(seg)}
-                        className="w-full text-left px-3 py-2 rounded-lg bg-surface-container-lowest hover:bg-primary/10 text-xs font-semibold text-on-surface flex items-center justify-between cursor-pointer"
+                        className="w-full text-start px-3 py-2 rounded-lg bg-surface-container-lowest hover:bg-primary/10 text-xs font-semibold text-on-surface flex items-center justify-between cursor-pointer"
                       >
                         <span>{seg.label}</span>
                         <span className="text-primary text-[11px]">Merge →</span>
@@ -639,18 +639,18 @@ export function AddGroupSheetStitchPage() {
                 )}
 
                 <div className="relative">
-                  <MsIcon name="search" className="absolute left-3.5 top-3 text-[18px] text-tsc" />
+                  <PortalIcon name="search" className="absolute start-3.5 top-3 text-[18px] text-muted-foreground" />
                   <input
                     value={memberSearch}
                     onChange={(e) => setMemberSearch(e.target.value)}
-                    className="w-full h-10 pl-10 pr-4 rounded-xl bg-surface-container-low text-xs text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container transition-all"
+                    className="w-full h-10 ps-10 pe-4 rounded-xl bg-surface-container-low text-xs text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container transition-all"
                     placeholder="Search traders or operators by name, email, or MT5/DXT ID..."
                     type="text"
                   />
                 </div>
                 <div className="space-y-2">
                   {filteredMembers.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-surface-container-low text-center text-xs text-tsc">
+                    <div className="p-4 rounded-xl bg-surface-container-low text-center text-xs text-muted-foreground">
                       No seed members found.{" "}
                       <button
                         type="button"
@@ -675,7 +675,7 @@ export function AddGroupSheetStitchPage() {
                           </div>
                           <div className="min-w-0">
                             <p className="font-bold text-xs text-on-surface truncate">{member.name}</p>
-                            <p className="text-[10px] font-mono text-tsc truncate">{member.meta}</p>
+                            <p className="text-[10px] font-mono text-muted-foreground truncate">{member.meta}</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -685,10 +685,10 @@ export function AddGroupSheetStitchPage() {
                           <button
                             onClick={() => setSeedMembers((prev) => prev.filter((m) => m.id !== member.id))}
                             title={`Remove ${member.name}`}
-                            className="w-5 h-5 rounded-full flex items-center justify-center text-tsc hover:text-error hover:bg-error-container/50 transition-colors cursor-pointer"
+                            className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground hover:text-error hover:bg-error-container/50 transition-colors cursor-pointer"
                             type="button"
                           >
-                            <MsIcon name="close" className="text-[14px]" />
+                            <PortalIcon name="close" className="text-[14px]" />
                           </button>
                         </div>
                       </div>
@@ -701,16 +701,16 @@ export function AddGroupSheetStitchPage() {
                 <button
                   type="button"
                   onClick={() => setPermsOpen((v) => !v)}
-                  className="w-full flex items-center justify-between cursor-pointer text-left"
+                  className="w-full flex items-center justify-between cursor-pointer text-start"
                 >
                   <div className="flex items-center gap-2">
-                    <MsIcon name="key" className="text-[18px] text-primary" />
+                    <PortalIcon name="key" className="text-[18px] text-primary" />
                     <div>
                       <h4 className="text-xs font-bold text-on-surface">Inherited Permissions</h4>
-                      <p className="text-[10px] text-tsc">Optional Cohort Privileges · {grantedCount} Granted</p>
+                      <p className="text-[10px] text-muted-foreground">Optional Cohort Privileges · {grantedCount} Granted</p>
                     </div>
                   </div>
-                  <MsIcon name={permsOpen ? "expand_less" : "expand_more"} className="text-[18px] text-tsc" />
+                  <PortalIcon name={permsOpen ? "expand_less" : "expand_more"} className="text-[18px] text-muted-foreground" />
                 </button>
 
                 {permsOpen && (
@@ -741,7 +741,7 @@ export function AddGroupSheetStitchPage() {
                         {
                           key: "risk.override_daily_drawdown",
                           tag: "Restricted Root",
-                          tone: "text-tsc",
+                          tone: "text-muted-foreground",
                           desc: "Manual override rights for trader daily equity threshold locks.",
                         },
                       ].map((perm) => (
@@ -759,20 +759,20 @@ export function AddGroupSheetStitchPage() {
                                 {perm.tag}
                               </span>
                             </div>
-                            <p className="text-[10px] text-tsc mt-0.5">{perm.desc}</p>
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{perm.desc}</p>
                           </div>
                         </label>
                       ))}
                       <div className="p-2.5 rounded-lg bg-surface-container-lowest flex items-start gap-3 opacity-50 cursor-not-allowed">
-                        <MsIcon name="lock" className="text-[16px] text-tsc mt-0.5" />
+                        <PortalIcon name="lock" className="text-[16px] text-muted-foreground mt-0.5" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">
-                            <span className="font-mono text-[11px] font-bold text-tsc">platform.admin_bypass</span>
-                            <span className="px-2 py-0.5 rounded bg-surface-container text-[9px] font-bold text-tsc uppercase">
+                            <span className="font-mono text-[11px] font-bold text-muted-foreground">platform.admin_bypass</span>
+                            <span className="px-2 py-0.5 rounded bg-surface-container text-[9px] font-bold text-muted-foreground uppercase">
                               Dual-Auth Required
                             </span>
                           </div>
-                          <p className="text-[10px] text-tsc mt-0.5">Segregation of duties enforced. Cannot be inherited via cohort tier.</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">Segregation of duties enforced. Cannot be inherited via cohort tier.</p>
                         </div>
                       </div>
                     </div>
@@ -782,8 +782,8 @@ export function AddGroupSheetStitchPage() {
             </div>
 
             <div className="shrink-0 bg-surface-container-low px-7 py-4 shadow-[0_-1px_6px_rgba(46,50,48,0.04)] space-y-3">
-              <div className="flex items-center gap-1.5 text-[10px] text-tsc font-mono">
-                <MsIcon name="verified_user" className="text-[13px] text-primary" />
+              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-mono">
+                <PortalIcon name="verified_user" className="text-[13px] text-primary" />
                 <span>Cryptographic append-only ledger logged (FINRA 4511 / SEC 17a-4).</span>
               </div>
               <div className="flex items-center justify-between gap-3">
@@ -796,11 +796,11 @@ export function AddGroupSheetStitchPage() {
                 </button>
                 <button
                   onClick={handleCreateGroup}
-                  className="flex-1 px-5 py-2.5 rounded-xl bg-primary text-xs font-bold text-on-primary hover:bg-[#3d6749] shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="flex-1 px-5 py-2.5 rounded-xl bg-primary text-xs font-bold text-primary-foreground hover:bg-[#3d6749] shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                   type="button"
                 >
                   <span>Create Group ({seedMembers.length} Seed Members)</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>

@@ -266,7 +266,7 @@ export function StateAdaptiveDashboardPage() {
               setPreviewOverride((prev) => (prev === "provisioning" ? "live" : "provisioning"))
             }
           >
-            <Server className="mr-1.5 h-3.5 w-3.5" />
+            <Server className="me-1.5 h-3.5 w-3.5" />
             Preview Provisioning
           </Button>
           <Button
@@ -276,7 +276,7 @@ export function StateAdaptiveDashboardPage() {
               setPreviewOverride((prev) => (prev === "locked" ? "live" : "locked"))
             }
           >
-            <Lock className="mr-1.5 h-3.5 w-3.5" />
+            <Lock className="me-1.5 h-3.5 w-3.5" />
             Preview Locked Hold
           </Button>
           {previewOverride !== "live" ? (
@@ -360,7 +360,7 @@ export function StateAdaptiveDashboardPage() {
           <Button asChild className="shrink-0">
             <Link href={stateBanner.ctaHref}>
               {stateBanner.ctaLabel}
-              <ArrowRight className="ml-1.5 h-4 w-4" />
+              <ArrowRight className="ms-1.5 h-4 w-4" />
             </Link>
           </Button>
         </CardContent>
@@ -422,7 +422,7 @@ export function StateAdaptiveDashboardPage() {
                   }
                 }}
               >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Reset Account to Phase 1
               </Button>
               <Button variant="outline" size="sm" asChild>

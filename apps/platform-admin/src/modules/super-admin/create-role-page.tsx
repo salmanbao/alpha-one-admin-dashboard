@@ -110,7 +110,7 @@ export function CreateRolePage() {
         className="w-fit"
         onClick={() => navigate(scope === "platform" ? "platform-roles" : "role-management")}
       >
-        <ArrowLeft className="mr-1 h-4 w-4" /> Back
+        <ArrowLeft className="me-1 h-4 w-4" /> Back
       </Button>
       <PageHeader
         title="Create Role"
@@ -247,7 +247,7 @@ export function CreateRolePage() {
                     Cancel
                   </Button>
                   <Button disabled={!formOk} onClick={() => setDialogOpen(true)}>
-                    <Plus className="mr-1 h-4 w-4" /> Save role
+                    <Plus className="me-1 h-4 w-4" /> Save role
                   </Button>
                 </div>
               </CardContent>

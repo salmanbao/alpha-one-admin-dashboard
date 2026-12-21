@@ -205,13 +205,13 @@ export function MakerCheckerDiffViewer({
 
       {mode === "table" ? (
         <div className={cn("overflow-x-auto", compact ? "max-h-56 overflow-y-auto" : "")}>
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="w-full border-collapse text-start text-xs">
             <thead>
               <tr className="border-b bg-muted/20 text-xs text-muted-foreground">
                 <th className="px-3 py-1.5 font-medium">Field</th>
                 <th className="px-3 py-1.5 font-medium">Before (Current)</th>
                 <th className="px-3 py-1.5 font-medium">After (Proposed)</th>
-                <th className="px-3 py-1.5 text-right font-medium">Delta</th>
+                <th className="px-3 py-1.5 text-end font-medium">Delta</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -259,7 +259,7 @@ export function MakerCheckerDiffViewer({
                         {formatDiffValue(row.after)}
                       </span>
                     </td>
-                    <td className="px-3 py-1.5 align-top text-right whitespace-nowrap">
+                    <td className="px-3 py-1.5 align-top text-end whitespace-nowrap">
                       <Badge
                         variant="outline"
                         className={cn(

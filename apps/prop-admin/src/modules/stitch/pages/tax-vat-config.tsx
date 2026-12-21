@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -964,25 +964,25 @@ export function TaxVatConfigStitchPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-outline">
               <span>Financial Ledger</span>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span>Tax &amp; Statutory Compliance</span>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span className="text-primary font-bold">Tax / VAT Configuration</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight bg-surface-container-high text-on-surface-variant">
-                <MsIcon name="verified" className="text-[13px] text-primary" />
+                <PortalIcon name="verified" className="text-[13px] text-primary" />
                 SEC RULE 17A-4 WORM LEDGER
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight bg-primary-fixed text-on-primary-fixed-variant">
-                <MsIcon name="swap_horizontal_circle" className="text-[13px]" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight bg-primary-fixed text-primary-foreground-fixed-variant">
+                <PortalIcon name="swap_horizontal_circle" className="text-[13px]" />
                 CROSS-BORDER REVERSE CHARGE READY
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight bg-secondary-container text-on-secondary-container">
-                <MsIcon name="policy" className="text-[13px]" />
+                <PortalIcon name="policy" className="text-[13px]" />
                 OECD BEPS MLI COMPLIANT
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight bg-primary-container/60 text-on-primary-fixed">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-tight bg-primary-container/60 text-primary-foreground-fixed">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                 JURISDICTION GATEWAY: ACTIVE
               </span>
@@ -1004,16 +1004,16 @@ export function TaxVatConfigStitchPage() {
                 type="button"
                 onClick={handleExportTaxCsv}
               >
-                <MsIcon name="file_download" className="text-[18px] text-tsc" />
+                <PortalIcon name="file_download" className="text-[18px] text-muted-foreground" />
                 <span>Export Tax Ledger CSV</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary font-semibold text-sm hover:bg-primary/90 active:scale-95 transition-all shadow-sm"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:bg-primary/90 active:scale-95 transition-all shadow-sm"
                 id="btnAddTaxRate"
                 type="button"
                 onClick={openAddTaxRateDrawer}
               >
-                <MsIcon name="add" className="text-[19px]" />
+                <PortalIcon name="add" className="text-[19px]" />
                 <span>Add Tax Rate</span>
               </button>
             </div>
@@ -1026,7 +1026,7 @@ export function TaxVatConfigStitchPage() {
             <div className="flex items-start justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-outline font-label">Tax Regions</span>
               <div className="w-8 h-8 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                <MsIcon name="public" className="text-[18px]" />
+                <PortalIcon name="public" className="text-[18px]" />
               </div>
             </div>
             <div className="mt-4">
@@ -1043,7 +1043,7 @@ export function TaxVatConfigStitchPage() {
             <div className="flex items-start justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-outline font-label">Default Tax Rate</span>
               <div className="w-8 h-8 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                <MsIcon name="percent" className="text-[18px]" />
+                <PortalIcon name="percent" className="text-[18px]" />
               </div>
             </div>
             <div className="mt-4">
@@ -1060,14 +1060,14 @@ export function TaxVatConfigStitchPage() {
           <div className="bg-surface-container-low rounded-2xl p-5 shadow-sm hover:shadow transition-shadow flex flex-col justify-between">
             <div className="flex items-start justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-outline font-label">Tax Collected (MTD / Q2)</span>
-              <div className="w-8 h-8 rounded-xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant">
-                <MsIcon name="account_balance_wallet" className="text-[18px]" />
+              <div className="w-8 h-8 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant">
+                <PortalIcon name="account_balance_wallet" className="text-[18px]" />
               </div>
             </div>
             <div className="mt-4">
               <div className="text-2xl font-bold font-headline text-on-surface font-mono tracking-tight">$142,850.00</div>
-              <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed-variant">
-                <MsIcon name="check_circle" className="text-[14px]" />
+              <div className="mt-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-primary-foreground-fixed-variant">
+                <PortalIcon name="check_circle" className="text-[14px]" />
                 <span>100% Reconciled to GL</span>
               </div>
             </div>
@@ -1077,7 +1077,7 @@ export function TaxVatConfigStitchPage() {
             <div className="flex items-start justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-outline font-label">Pending Filing</span>
               <div className="w-8 h-8 rounded-xl bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed-variant">
-                <MsIcon name="schedule" className="text-[18px]" />
+                <PortalIcon name="schedule" className="text-[18px]" />
               </div>
             </div>
             <div className="mt-4">
@@ -1085,7 +1085,7 @@ export function TaxVatConfigStitchPage() {
                 <span>{pendingFilingsCount > 0 ? `${pendingFilingsCount} Pending` : "All Settled"}</span>
               </div>
               <div className="mt-2 text-xs font-medium text-tertiary flex items-center gap-1">
-                <MsIcon name="alarm" className="text-[14px]" />
+                <PortalIcon name="alarm" className="text-[14px]" />
                 <span className="truncate">June 30, 2025 (EU OSS / VAT)</span>
               </div>
             </div>
@@ -1095,7 +1095,7 @@ export function TaxVatConfigStitchPage() {
             <div className="flex items-start justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-outline font-label">Firm Tax IDs</span>
               <div className="w-8 h-8 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                <MsIcon name="domain_verification" className="text-[18px]" />
+                <PortalIcon name="domain_verification" className="text-[18px]" />
               </div>
             </div>
             <div className="mt-4">
@@ -1124,17 +1124,17 @@ export function TaxVatConfigStitchPage() {
                     </p>
                   </div>
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-surface-container text-on-surface-variant shrink-0">
-                    <MsIcon name="rule" className="text-[14px] text-primary" />
+                    <PortalIcon name="rule" className="text-[14px] text-primary" />
                     {taxRates.length} Rules Configured
                   </span>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2">
                   <div className="relative flex-1">
-                    <MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-outline" />
+                    <PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[18px] text-outline" />
                     <input
                       aria-label="Filter configured tax rates"
-                      className="w-full pl-10 pr-4 py-2 bg-surface rounded-xl text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest transition-all"
+                      className="w-full ps-10 pe-4 py-2 bg-surface rounded-xl text-xs sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest transition-all"
                       id="searchTaxRates"
                       placeholder="Filter by country, ISO code, or tax type..."
                       type="text"
@@ -1160,7 +1160,7 @@ export function TaxVatConfigStitchPage() {
                           key={chip.key}
                           className={`filter-chip px-3 py-1.5 rounded-lg text-xs transition-all whitespace-nowrap ${
                             active
-                              ? "font-semibold bg-primary text-on-primary"
+                              ? "font-semibold bg-primary text-primary-foreground"
                               : "font-medium bg-surface-container text-on-surface hover:bg-surface-container-high"
                           }`}
                           type="button"
@@ -1178,16 +1178,16 @@ export function TaxVatConfigStitchPage() {
               </div>
 
               <div className="mt-6 overflow-x-auto -mx-6 px-6">
-                <table className="w-full text-left border-collapse">
+                <table className="w-full text-start border-collapse">
                   <thead>
                     <tr className="text-[11px] font-bold uppercase tracking-wider font-label text-outline bg-surface-container/60 rounded-xl">
-                      <th className="py-3 px-3.5 rounded-l-xl">Region</th>
+                      <th className="py-3 px-3.5 rounded-s-xl">Region</th>
                       <th className="py-3 px-3">Tax Type</th>
-                      <th className="py-3 px-3 text-right">Rate (%)</th>
+                      <th className="py-3 px-3 text-end">Rate (%)</th>
                       <th className="py-3 px-3">Effective Date</th>
                       <th className="py-3 px-3">Expiry Date</th>
                       <th className="py-3 px-3 text-center">Status</th>
-                      <th className="py-3 px-3 text-right rounded-r-xl">Actions</th>
+                      <th className="py-3 px-3 text-end rounded-e-xl">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y-0 text-xs text-on-surface divide-transparent" id="taxRateTableBody">
@@ -1201,7 +1201,7 @@ export function TaxVatConfigStitchPage() {
                       pagedRates.map((rule) => {
                         const typeBadgeClass =
                           rule.taxType === "VAT"
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : rule.taxType === "GST"
                               ? "bg-tertiary-fixed text-on-tertiary-fixed-variant"
                               : "bg-secondary-container text-on-secondary-container";
@@ -1223,7 +1223,7 @@ export function TaxVatConfigStitchPage() {
                                 {rule.taxType}
                               </span>
                             </td>
-                            <td className="py-3.5 px-3 text-right font-mono font-bold text-sm text-on-surface">
+                            <td className="py-3.5 px-3 text-end font-mono font-bold text-sm text-on-surface">
                               {rule.rate.toFixed(2)}%
                             </td>
                             <td className="py-3.5 px-3 text-on-surface-variant font-mono text-[11px]">
@@ -1238,7 +1238,7 @@ export function TaxVatConfigStitchPage() {
                                 {rule.status}
                               </span>
                             </td>
-                            <td className="py-3.5 px-3 text-right">
+                            <td className="py-3.5 px-3 text-end">
                               <div className="flex items-center justify-end gap-1 opacity-90 group-hover:opacity-100">
                                 <button
                                   aria-label={`Edit ${rule.country} tax rate`}
@@ -1247,7 +1247,7 @@ export function TaxVatConfigStitchPage() {
                                   type="button"
                                   onClick={() => openEditTaxRateDrawer(rule)}
                                 >
-                                  <MsIcon name="edit" className="text-[18px]" />
+                                  <PortalIcon name="edit" className="text-[18px]" />
                                 </button>
                                 <button
                                   aria-label={`Delete ${rule.country} tax rate`}
@@ -1256,7 +1256,7 @@ export function TaxVatConfigStitchPage() {
                                   type="button"
                                   onClick={() => handleDeleteTaxRate(rule)}
                                 >
-                                  <MsIcon name="delete" className="text-[18px]" />
+                                  <PortalIcon name="delete" className="text-[18px]" />
                                 </button>
                               </div>
                             </td>
@@ -1296,7 +1296,7 @@ export function TaxVatConfigStitchPage() {
                         key={pageNum}
                         className={`w-7 h-7 rounded-lg text-xs flex items-center justify-center ${
                           pageNum === safePage
-                            ? "bg-primary text-on-primary font-bold"
+                            ? "bg-primary text-primary-foreground font-bold"
                             : "bg-surface-container text-on-surface-variant font-semibold hover:bg-surface-container-high"
                         }`}
                         type="button"
@@ -1331,7 +1331,7 @@ export function TaxVatConfigStitchPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="font-headline text-lg font-bold text-on-surface">Firm Statutory Tax IDs</h3>
-                    <MsIcon name="verified" className="text-primary text-[18px]" />
+                    <PortalIcon name="verified" className="text-primary text-[18px]" />
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Corporate legal tax registrations</p>
                 </div>
@@ -1340,7 +1340,7 @@ export function TaxVatConfigStitchPage() {
                   type="button"
                   onClick={() => setAddTaxIdOpen((v) => !v)}
                 >
-                  <MsIcon name={addTaxIdOpen ? "close" : "add"} className="text-[16px]" />
+                  <PortalIcon name={addTaxIdOpen ? "close" : "add"} className="text-[16px]" />
                   <span>{addTaxIdOpen ? "Cancel" : "Add Tax ID"}</span>
                 </button>
               </div>
@@ -1387,7 +1387,7 @@ export function TaxVatConfigStitchPage() {
                   />
                   <div className="flex justify-end">
                     <button
-                      className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90"
+                      className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90"
                       type="submit"
                     >
                       Register Tax ID
@@ -1410,7 +1410,7 @@ export function TaxVatConfigStitchPage() {
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           item.badgeVariant === "primary"
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : "bg-secondary-container text-on-secondary-container"
                         }`}
                       >
@@ -1433,7 +1433,7 @@ export function TaxVatConfigStitchPage() {
                   <h3 className="font-headline text-lg font-bold text-on-surface">Billing &amp; Pricing Tax Rules</h3>
                   <p className="text-xs text-on-surface-variant mt-0.5">Real-time checkout tax evaluation parameters</p>
                 </div>
-                <MsIcon name="tune" className="text-outline text-[20px]" />
+                <PortalIcon name="tune" className="text-outline text-[20px]" />
               </div>
 
               <div className="space-y-4 pt-1">
@@ -1444,7 +1444,7 @@ export function TaxVatConfigStitchPage() {
                       <span
                         className={`px-1.5 py-0.2 rounded text-[10px] ${
                           taxInclusive
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : "bg-surface-container-high text-on-surface-variant"
                         }`}
                       >
@@ -1479,7 +1479,7 @@ export function TaxVatConfigStitchPage() {
                   </label>
                   <div className="relative">
                     <select
-                      className="w-full bg-surface-container-low text-xs font-medium text-on-surface px-3 py-2 rounded-lg appearance-none focus:outline-none focus:bg-surface-container cursor-pointer pr-8"
+                      className="w-full bg-surface-container-low text-xs font-medium text-on-surface px-3 py-2 rounded-lg appearance-none focus:outline-none focus:bg-surface-container cursor-pointer pe-8"
                       id="fallback-jurisdiction-select"
                       value={fallbackJurisdiction}
                       onChange={(e) => setFallbackJurisdiction(e.target.value)}
@@ -1489,7 +1489,7 @@ export function TaxVatConfigStitchPage() {
                       <option>🇺🇸 United States (US-DE) — 0.00% Delaware (US Base)</option>
                       <option>🇨🇭 Switzerland (CH) — 8.10% MWST</option>
                     </select>
-                    <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[16px]" />
+                    <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[16px]" />
                   </div>
                   <p className="text-[11px] text-on-surface-variant leading-relaxed">
                     Applied when trader geo-IP resolution fails and no billing address is supplied during initial checkout intent.
@@ -1503,7 +1503,7 @@ export function TaxVatConfigStitchPage() {
                       <span
                         className={`px-1.5 py-0.2 rounded text-[10px] ${
                           reverseChargeGlobal
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : "bg-surface-container-high text-on-surface-variant"
                         }`}
                       >
@@ -1539,7 +1539,7 @@ export function TaxVatConfigStitchPage() {
                       <span
                         className={`px-1.5 py-0.2 rounded text-[10px] ${
                           taxExemptInstitutional
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : "bg-surface-container-high text-on-surface-variant"
                         }`}
                       >
@@ -1575,7 +1575,7 @@ export function TaxVatConfigStitchPage() {
                   <span>Auto-synced to Engine</span>
                 </div>
                 <button
-                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 active:scale-95 transition-all shadow-sm"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 active:scale-95 transition-all shadow-sm"
                   id="btnSavePolicies"
                   type="button"
                   onClick={handleSavePolicies}
@@ -1602,7 +1602,7 @@ export function TaxVatConfigStitchPage() {
               <div className="relative">
                 <select
                   aria-label="Fiscal Year Filter"
-                  className="bg-surface text-xs font-semibold text-on-surface px-3 py-2 rounded-xl appearance-none focus:outline-none focus:bg-surface-container pr-8 cursor-pointer"
+                  className="bg-surface text-xs font-semibold text-on-surface px-3 py-2 rounded-xl appearance-none focus:outline-none focus:bg-surface-container pe-8 cursor-pointer"
                   value={fiscalYearFilter}
                   onChange={(e) => setFiscalYearFilter(e.target.value as "All" | "FY 2025" | "FY 2024")}
                 >
@@ -1610,30 +1610,30 @@ export function TaxVatConfigStitchPage() {
                   <option value="FY 2025">FY 2025 Current</option>
                   <option value="FY 2024">FY 2024 Prior</option>
                 </select>
-                <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[16px]" />
+                <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-outline pointer-events-none text-[16px]" />
               </div>
               <button
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface text-on-surface hover:bg-surface-container text-xs font-semibold transition-all"
                 type="button"
                 onClick={() => setSelectedFilingId(filings[1]?.id ?? filings[0]?.id ?? null)}
               >
-                <MsIcon name="folder_zip" className="text-[16px] text-primary" />
+                <PortalIcon name="folder_zip" className="text-[16px] text-primary" />
                 <span>Export Filing Packet</span>
               </button>
             </div>
           </div>
 
           <div className="mt-6 overflow-x-auto -mx-6 px-6">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-start border-collapse">
               <thead>
                 <tr className="text-[11px] font-bold uppercase tracking-wider font-label text-outline bg-surface-container/60 rounded-xl">
-                  <th className="py-3 px-3.5 rounded-l-xl">Period</th>
+                  <th className="py-3 px-3.5 rounded-s-xl">Period</th>
                   <th className="py-3 px-3">Region / Jurisdiction</th>
-                  <th className="py-3 px-3 text-right">Taxable Gross Amount</th>
-                  <th className="py-3 px-3 text-right">Tax Collected</th>
+                  <th className="py-3 px-3 text-end">Taxable Gross Amount</th>
+                  <th className="py-3 px-3 text-end">Tax Collected</th>
                   <th className="py-3 px-3 text-center">Filing Status</th>
                   <th className="py-3 px-3">Filing Date / Deadline</th>
-                  <th className="py-3 px-3 text-right rounded-r-xl">Actions</th>
+                  <th className="py-3 px-3 text-end rounded-e-xl">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y-0 text-xs text-on-surface divide-transparent">
@@ -1660,7 +1660,7 @@ export function TaxVatConfigStitchPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-3 text-right font-mono font-semibold text-on-surface">
+                      <td className="py-3.5 px-3 text-end font-mono font-semibold text-on-surface">
                         ${filing.taxableGross.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                       </td>
                       <td
@@ -1677,10 +1677,10 @@ export function TaxVatConfigStitchPage() {
                               ? "bg-error-container text-error"
                               : isDue
                                 ? "bg-tertiary-fixed text-on-tertiary-fixed-variant"
-                                : "bg-primary-fixed text-on-primary-fixed-variant"
+                                : "bg-primary-fixed text-primary-foreground-fixed-variant"
                           }`}
                         >
-                          <MsIcon
+                          <PortalIcon
                             name={isFlagged ? "flag" : isDue ? "notification_important" : "check_circle"}
                             className="text-[13px]"
                           />
@@ -1694,14 +1694,14 @@ export function TaxVatConfigStitchPage() {
                       >
                         {filing.dateText}
                       </td>
-                      <td className="py-3.5 px-3 text-right">
+                      <td className="py-3.5 px-3 text-end">
                         {isDue ? (
                           <button
-                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-primary text-on-primary hover:bg-primary/90 text-xs font-bold transition-all shadow-sm"
+                            className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold transition-all shadow-sm"
                             type="button"
                             onClick={() => setSelectedFilingId(filing.id)}
                           >
-                            <MsIcon name="send" className="text-[15px]" />
+                            <PortalIcon name="send" className="text-[15px]" />
                             <span>File Now</span>
                           </button>
                         ) : (
@@ -1710,7 +1710,7 @@ export function TaxVatConfigStitchPage() {
                             type="button"
                             onClick={() => setSelectedFilingId(filing.id)}
                           >
-                            <MsIcon name="visibility" className="text-[15px] text-tsc" />
+                            <PortalIcon name="visibility" className="text-[15px] text-muted-foreground" />
                             <span>View Filing</span>
                           </button>
                         )}
@@ -1727,7 +1727,7 @@ export function TaxVatConfigStitchPage() {
         <div className="rounded-2xl bg-surface-container-low p-5 shadow-sm text-xs text-on-surface-variant flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center text-primary shrink-0">
-              <MsIcon name="security" className="text-[20px]" />
+              <PortalIcon name="security" className="text-[20px]" />
             </div>
             <div>
               <div className="font-bold text-on-surface">
@@ -1742,7 +1742,7 @@ export function TaxVatConfigStitchPage() {
             </div>
           </div>
           <div className="flex items-center gap-2 self-end md:self-auto font-mono text-[11px] text-outline">
-            <MsIcon name="schedule" className="text-[14px] text-primary" />
+            <PortalIcon name="schedule" className="text-[14px] text-primary" />
             <span>Ledger Timestamp: 2025-05-18T14:29:40 UTC</span>
           </div>
         </div>
@@ -1758,14 +1758,14 @@ export function TaxVatConfigStitchPage() {
           ></div>
           <aside
             aria-label="Configure Statutory Tax Rate"
-            className="fixed top-0 right-0 h-screen w-full max-w-[700px] bg-surface-container-lowest shadow-2xl z-50 flex flex-col transition-transform duration-300 transform translate-x-0 overflow-hidden"
+            className="fixed top-0 end-0 h-screen w-full max-w-[700px] bg-surface-container-lowest shadow-2xl z-50 flex flex-col transition-transform duration-300 transform translate-x-0 overflow-hidden"
             id="tax-sheet"
             role="dialog"
           >
             <div className="bg-surface-container-low px-8 pt-7 pb-6 relative shrink-0">
               <div className="flex items-center justify-between gap-4 mb-3">
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-[11px] font-mono tracking-wider font-bold text-tsc uppercase bg-surface-container-high px-2.5 py-1 rounded-md">
+                  <span className="text-[11px] font-mono tracking-wider font-bold text-muted-foreground uppercase bg-surface-container-high px-2.5 py-1 rounded-md">
                     JURISDICTION TAX RULES // SEC RULE 17A-4 &amp; OECD BEPS COMPLIANT
                   </span>
                   <span className="inline-flex items-center gap-1.5 bg-primary/15 text-primary text-[11px] font-bold px-2.5 py-1 rounded-full">
@@ -1781,7 +1781,7 @@ export function TaxVatConfigStitchPage() {
                   type="button"
                   onClick={() => setRateSheetOpen(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <h2 className="font-headline text-2xl font-bold tracking-tight text-on-surface leading-tight">
@@ -1811,10 +1811,10 @@ export function TaxVatConfigStitchPage() {
                       Statutory Tax Authority &amp; Country
                     </label>
                     <div className="relative flex items-center bg-surface-container-low rounded-xl px-3.5 py-2.5">
-                      <span className="text-xl mr-2.5">{selectedAuthority.flag}</span>
+                      <span className="text-xl me-2.5">{selectedAuthority.flag}</span>
                       <div className="flex-1 min-w-0">
                         <select
-                          className="w-full bg-transparent text-xs font-semibold text-on-surface appearance-none focus:outline-none cursor-pointer pr-6"
+                          className="w-full bg-transparent text-xs font-semibold text-on-surface appearance-none focus:outline-none cursor-pointer pe-6"
                           id="authority-select"
                           value={formAuthorityCode}
                           onChange={(e) => setFormAuthorityCode(e.target.value)}
@@ -1827,7 +1827,7 @@ export function TaxVatConfigStitchPage() {
                         </select>
                         <div className="text-[11px] text-on-surface-variant truncate">{selectedAuthority.sub}</div>
                       </div>
-                      <MsIcon name="expand_more" className="text-outline text-[18px] pointer-events-none" />
+                      <PortalIcon name="expand_more" className="text-outline text-[18px] pointer-events-none" />
                     </div>
                   </div>
 
@@ -1870,7 +1870,7 @@ export function TaxVatConfigStitchPage() {
                     </div>
                     <div className="flex items-center justify-between bg-surface-container rounded-xl px-4 py-2.5 font-mono text-xs text-on-surface">
                       <div className="flex items-center gap-2">
-                        <MsIcon name="fingerprint" className="text-primary text-[16px]" />
+                        <PortalIcon name="fingerprint" className="text-primary text-[16px]" />
                         <span className="font-bold tracking-wider" id="rule-key">
                           {editingRuleId ?? generatedRuleKey}
                         </span>
@@ -1881,7 +1881,7 @@ export function TaxVatConfigStitchPage() {
                         type="button"
                         onClick={() => handleCopyText(editingRuleId ?? generatedRuleKey, "Rule identifier")}
                       >
-                        <MsIcon name="content_copy" className="text-[16px]" />
+                        <PortalIcon name="content_copy" className="text-[16px]" />
                         <span id="copy-text">Copy Key</span>
                       </button>
                     </div>
@@ -1914,7 +1914,7 @@ export function TaxVatConfigStitchPage() {
                         value={formRateStr}
                         onChange={(e) => setFormRateStr(e.target.value)}
                       />
-                      <div className="pr-4 text-xs font-mono font-bold text-on-surface-variant">%</div>
+                      <div className="pe-4 text-xs font-mono font-bold text-on-surface-variant">%</div>
                     </div>
                     <span className="text-[11px] text-on-surface-variant">
                       Standard rate enforced per {selectedAuthority.authority}
@@ -1929,7 +1929,7 @@ export function TaxVatConfigStitchPage() {
                       Effective Inception Date
                     </label>
                     <div className="relative rounded-xl bg-surface-container-low flex items-center px-3.5 py-2.5">
-                      <MsIcon name="calendar_today" className="text-outline text-[18px] mr-2" />
+                      <PortalIcon name="calendar_today" className="text-outline text-[18px] me-2" />
                       <input
                         className="w-full bg-transparent text-xs font-medium text-on-surface focus:outline-none"
                         id="effective-date-input"
@@ -1937,7 +1937,7 @@ export function TaxVatConfigStitchPage() {
                         value={formEffectiveDate}
                         onChange={(e) => setFormEffectiveDate(e.target.value)}
                       />
-                      <span className="text-[10px] font-mono uppercase bg-primary-container/40 text-on-primary-fixed-variant px-1.5 py-0.5 rounded font-bold">
+                      <span className="text-[10px] font-mono uppercase bg-primary-container/40 text-primary-foreground-fixed-variant px-1.5 py-0.5 rounded font-bold">
                         00:00 UTC
                       </span>
                     </div>
@@ -1960,7 +1960,7 @@ export function TaxVatConfigStitchPage() {
                           type="checkbox"
                           onChange={(e) => setFormPerpetual(e.target.checked)}
                         />
-                        <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                        <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                       </label>
                     </div>
                     <div className="flex items-center gap-3 pt-2">
@@ -2002,7 +2002,7 @@ export function TaxVatConfigStitchPage() {
                         type="checkbox"
                         onChange={(e) => setFormCompound(e.target.checked)}
                       />
-                      <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                 </div>
@@ -2037,7 +2037,7 @@ export function TaxVatConfigStitchPage() {
                         type="checkbox"
                         onChange={(e) => setFormReverseCharge(e.target.checked)}
                       />
-                      <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
 
@@ -2117,7 +2117,7 @@ export function TaxVatConfigStitchPage() {
                       Tax Payable GL Account (Balance Sheet Liability)
                     </label>
                     <div className="relative bg-surface-container-low rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                      <MsIcon name="account_balance" className="text-primary text-[18px] shrink-0" />
+                      <PortalIcon name="account_balance" className="text-primary text-[18px] shrink-0" />
                       <select
                         className="w-full bg-transparent text-xs font-semibold text-on-surface appearance-none focus:outline-none cursor-pointer"
                         id="payable-gl-select"
@@ -2131,7 +2131,7 @@ export function TaxVatConfigStitchPage() {
                         <option>GL #2032-01 — ATO GST Output Payable</option>
                         <option>GL #2035-01 — US State Sales Tax Clearing</option>
                       </select>
-                      <MsIcon name="unfold_more" className="text-outline text-[18px] pointer-events-none shrink-0" />
+                      <PortalIcon name="unfold_more" className="text-outline text-[18px] pointer-events-none shrink-0" />
                     </div>
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
@@ -2142,7 +2142,7 @@ export function TaxVatConfigStitchPage() {
                       Contra / Input VAT Reclaim Clearing Account
                     </label>
                     <div className="relative bg-surface-container-low rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-                      <MsIcon name="swap_horiz" className="text-tertiary text-[18px] shrink-0" />
+                      <PortalIcon name="swap_horiz" className="text-tertiary text-[18px] shrink-0" />
                       <select
                         className="w-full bg-transparent text-xs font-semibold text-on-surface appearance-none focus:outline-none cursor-pointer"
                         id="contra-gl-select"
@@ -2153,7 +2153,7 @@ export function TaxVatConfigStitchPage() {
                         <option>GL #1200-05 — US Nexus Offset Clearing</option>
                         <option>GL #1200-06 — APAC GST Input Credit</option>
                       </select>
-                      <MsIcon name="unfold_more" className="text-outline text-[18px] pointer-events-none shrink-0" />
+                      <PortalIcon name="unfold_more" className="text-outline text-[18px] pointer-events-none shrink-0" />
                     </div>
                   </div>
                 </div>
@@ -2185,7 +2185,7 @@ export function TaxVatConfigStitchPage() {
                     />
                   </div>
                   <div className="bg-surface-container p-4 rounded-xl flex items-start gap-3">
-                    <MsIcon name="verified_user" className="text-primary text-[20px] shrink-0 mt-0.5" />
+                    <PortalIcon name="verified_user" className="text-primary text-[20px] shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <div className="text-xs font-bold text-on-surface">Cryptographic Policy Immutability</div>
                       <div className="text-[11px] text-on-surface-variant font-mono">
@@ -2214,17 +2214,17 @@ export function TaxVatConfigStitchPage() {
                   type="button"
                   onClick={handleTestRateSimulation}
                 >
-                  <MsIcon name="science" className="text-[16px]" />
+                  <PortalIcon name="science" className="text-[16px]" />
                   <span>Test Rate Simulation</span>
                 </button>
               </div>
               <button
-                className="w-full sm:w-auto bg-primary hover:bg-[#3f6d4d] text-on-primary px-6 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-sm flex items-center justify-center gap-2"
+                className="w-full sm:w-auto bg-primary hover:bg-[#3f6d4d] text-primary-foreground px-6 py-2.5 rounded-xl font-semibold text-xs transition-all shadow-sm flex items-center justify-center gap-2"
                 id="save-btn"
                 type="button"
                 onClick={handleSaveTaxRate}
               >
-                <MsIcon name="check_circle" className="text-[18px]" />
+                <PortalIcon name="check_circle" className="text-[18px]" />
                 <span>Save &amp; Deploy Tax Rate →</span>
               </button>
             </div>
@@ -2254,7 +2254,7 @@ export function TaxVatConfigStitchPage() {
                       Statutory Filing Packet // Audit Attestation
                     </span>
                     <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-secondary-container text-on-secondary-container text-[11px] font-label font-bold tracking-wide">
-                      <MsIcon name="pending_actions" className="text-[14px]" />
+                      <PortalIcon name="pending_actions" className="text-[14px]" />
                       {selectedFiling.status === "Due Soon"
                         ? "AWAITING DISBURSEMENT & REMITTANCE"
                         : selectedFiling.status.toUpperCase()}
@@ -2276,7 +2276,7 @@ export function TaxVatConfigStitchPage() {
                   type="button"
                   onClick={() => setSelectedFilingId(null)}
                 >
-                  <MsIcon name="close" className="text-[22px]" />
+                  <PortalIcon name="close" className="text-[22px]" />
                 </button>
               </div>
 
@@ -2294,7 +2294,7 @@ export function TaxVatConfigStitchPage() {
                     </div>
                   </div>
                   <div className="mt-2 pt-2 text-[10px] font-label font-semibold text-primary flex items-center gap-1">
-                    <MsIcon name="verified" className="text-[13px]" />
+                    <PortalIcon name="verified" className="text-[13px]" />
                     Reconciled to GL #2030
                   </div>
                 </div>
@@ -2327,7 +2327,7 @@ export function TaxVatConfigStitchPage() {
                   </div>
                   <div className="mt-2 pt-2">
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-label font-bold">
-                      <MsIcon name="schedule" className="text-[12px]" />
+                      <PortalIcon name="schedule" className="text-[12px]" />
                       {selectedFiling.daysRemainingText}
                     </span>
                   </div>
@@ -2361,7 +2361,7 @@ export function TaxVatConfigStitchPage() {
                         Direct card checkouts, sim trader fee components, evaluations
                       </div>
                     </div>
-                    <div className="col-span-3 text-right">
+                    <div className="col-span-3 text-end">
                       <span className="text-xs font-bold font-headline text-on-surface">
                         ${selectedFiling.taxCollected.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                       </span>
@@ -2370,7 +2370,7 @@ export function TaxVatConfigStitchPage() {
 
                   <div className="grid grid-cols-12 gap-3 p-3 rounded-lg bg-surface hover:bg-surface-container-high transition-colors items-center">
                     <div className="col-span-2 sm:col-span-1">
-                      <span className="inline-block px-2 py-1 rounded bg-primary-fixed text-xs font-bold font-label text-on-primary-fixed-variant text-center w-full">
+                      <span className="inline-block px-2 py-1 rounded bg-primary-fixed text-xs font-bold font-label text-primary-foreground-fixed-variant text-center w-full">
                         Box 4
                       </span>
                     </div>
@@ -2382,7 +2382,7 @@ export function TaxVatConfigStitchPage() {
                         Equinix LD4 colocation, market data feeds, AWS EMEA
                       </div>
                     </div>
-                    <div className="col-span-3 text-right">
+                    <div className="col-span-3 text-end">
                       <span className="text-xs font-bold font-headline text-primary">
                         -$
                         {Math.max(0, selectedFiling.taxCollected - selectedFiling.netRemittanceUsd).toLocaleString(
@@ -2395,7 +2395,7 @@ export function TaxVatConfigStitchPage() {
 
                   <div className="grid grid-cols-12 gap-3 p-3 rounded-lg bg-primary-container/20 items-center">
                     <div className="col-span-2 sm:col-span-1">
-                      <span className="inline-block px-2 py-1 rounded bg-primary text-xs font-bold font-label text-on-primary text-center w-full">
+                      <span className="inline-block px-2 py-1 rounded bg-primary text-xs font-bold font-label text-primary-foreground text-center w-full">
                         Box 5
                       </span>
                     </div>
@@ -2407,7 +2407,7 @@ export function TaxVatConfigStitchPage() {
                         Authoritative balance scheduled for Automated Bacs / CHAPS
                       </div>
                     </div>
-                    <div className="col-span-3 text-right">
+                    <div className="col-span-3 text-end">
                       <span className="text-sm font-bold font-headline text-on-surface">
                         ${selectedFiling.netRemittanceUsd.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                       </span>
@@ -2429,7 +2429,7 @@ export function TaxVatConfigStitchPage() {
                       <span className="text-[11px] font-label font-bold uppercase tracking-wider text-primary">
                         1st Controller Sign-Off
                       </span>
-                      <MsIcon name="verified" className="text-primary text-[18px]" />
+                      <PortalIcon name="verified" className="text-primary text-[18px]" />
                     </div>
                     <div className="font-bold text-sm text-on-surface">Marcus Vance</div>
                     <div className="text-xs text-on-surface-variant font-body">Chief Risk Officer • Desk Principal</div>
@@ -2442,7 +2442,7 @@ export function TaxVatConfigStitchPage() {
                       <span className="text-[11px] font-label font-bold uppercase tracking-wider text-on-secondary-container">
                         2nd Controller Sign-Off
                       </span>
-                      <MsIcon
+                      <PortalIcon
                         name={selectedFiling.status === "Filed & Settled" ? "verified" : "hourglass_top"}
                         className="text-tertiary text-[18px]"
                       />
@@ -2485,7 +2485,7 @@ export function TaxVatConfigStitchPage() {
                       type="button"
                       onClick={() => handleCopyText(selectedFiling.merkleRoot, "Merkle root hash")}
                     >
-                      <MsIcon name="content_copy" className="text-[14px]" />
+                      <PortalIcon name="content_copy" className="text-[14px]" />
                       <span id="copy-btn-text">Copy Hash</span>
                     </button>
                     <button
@@ -2500,7 +2500,7 @@ export function TaxVatConfigStitchPage() {
                         });
                       }}
                     >
-                      <MsIcon name="code" className="text-[14px]" />
+                      <PortalIcon name="code" className="text-[14px]" />
                       <span>Filing XML</span>
                     </button>
                   </div>
@@ -2529,7 +2529,7 @@ export function TaxVatConfigStitchPage() {
                   );
                 }}
               >
-                <MsIcon name="file_download" className="text-[16px]" />
+                <PortalIcon name="file_download" className="text-[16px]" />
                 Export Full Audit Ledger (CSV)
               </button>
               <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -2541,12 +2541,12 @@ export function TaxVatConfigStitchPage() {
                   Reject / Flag Discrepancy
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-on-primary hover:opacity-95 shadow-md flex items-center gap-2 transition-all active:scale-[0.99]"
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:opacity-95 shadow-md flex items-center gap-2 transition-all active:scale-[0.99]"
                   id="sign-auth-btn"
                   type="button"
                   onClick={() => handleAuthorizeFilingWire(selectedFiling)}
                 >
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                   <span>
                     Sign &amp; Authorize {selectedFiling.authorityShort} Wire ({selectedFiling.netRemittanceLocal})
                   </span>

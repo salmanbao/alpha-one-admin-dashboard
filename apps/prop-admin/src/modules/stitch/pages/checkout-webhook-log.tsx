@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -52,7 +52,7 @@ const INITIAL_WEBHOOK_EVENTS: WebhookEventRecord[] = [
     utcTime: "14:52:12.408 UTC",
     windowBucket: "1h",
     eventType: "checkout.session.completed",
-    eventBadgeClass: "bg-primary-fixed text-on-primary-fixed",
+    eventBadgeClass: "bg-primary-fixed text-primary-foreground-fixed",
     signature: "sha256:7f4a...92b1",
     fullSignatureHeader: "t=1716303132,v1=7f4a0a5592b1e4c9",
     firm: "Alpha Capital Media",
@@ -143,7 +143,7 @@ const INITIAL_WEBHOOK_EVENTS: WebhookEventRecord[] = [
     utcTime: "14:48:02.890 UTC",
     windowBucket: "1h",
     eventType: "payment.intent.failed",
-    eventBadgeClass: "bg-error-container text-on-error-container",
+    eventBadgeClass: "bg-error-container text-destructive-foreground-container",
     signature: "ed25519:mismatch_0x...",
     fullSignatureHeader: "t=1716302882,v1=mismatch_0x8f2d91aa",
     firm: "FundFlow Global",
@@ -620,7 +620,7 @@ export function CheckoutWebhookLogStitchPage() {
     }
     if (status === "Failed Signature") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-on-error-container text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold">
           <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
           Failed Signature
         </span>
@@ -628,14 +628,14 @@ export function CheckoutWebhookLogStitchPage() {
     }
     if (status === "IP Quarantined") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error text-on-error text-[11px] font-bold">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error text-destructive-foreground text-[11px] font-bold">
           <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
           IP Quarantined
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error text-on-error text-[11px] font-bold">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-error text-destructive-foreground text-[11px] font-bold">
         <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
         {status}
       </span>
@@ -659,7 +659,7 @@ export function CheckoutWebhookLogStitchPage() {
             >
               Super-Admin
             </button>
-            <span className="text-outline-variant font-mono">/</span>
+            <span className="text-muted-foreground/60 font-mono">/</span>
             <button
               type="button"
               onClick={() => navigate("orders")}
@@ -667,7 +667,7 @@ export function CheckoutWebhookLogStitchPage() {
             >
               Checkout &amp; Revenue
             </button>
-            <span className="text-outline-variant font-mono">/</span>
+            <span className="text-muted-foreground/60 font-mono">/</span>
             <span className="text-primary font-bold">Webhook Log</span>
           </div>
           <div className="flex items-center gap-3">
@@ -677,13 +677,13 @@ export function CheckoutWebhookLogStitchPage() {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
               </span>
               <span className="font-bold text-on-surface">EDGE INGRESS TELEMETRY</span>
-              <span className="text-outline-variant font-normal">·</span>
+              <span className="text-muted-foreground/60 font-normal">·</span>
               <span>{events.length} SAMPLED EVENTS</span>
-              <span className="text-outline-variant font-normal">·</span>
+              <span className="text-muted-foreground/60 font-normal">·</span>
               <span>{blockedIps.length} BLOCKED IPs</span>
-              <span className="text-outline-variant font-normal">·</span>
+              <span className="text-muted-foreground/60 font-normal">·</span>
               <span className="text-primary font-bold">TLS 1.3</span>
-              <span className="text-outline-variant font-normal">·</span>
+              <span className="text-muted-foreground/60 font-normal">·</span>
               <span className="text-tertiary font-bold">WORM: #WH-9041</span>
             </div>
           </div>
@@ -693,7 +693,7 @@ export function CheckoutWebhookLogStitchPage() {
           <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-2">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-xl bg-surface-container-high text-primary flex items-center justify-center shadow-sm flex-shrink-0">
-                <MsIcon name="webhook" className="text-[30px]" fill />
+                <PortalIcon name="webhook" className="text-[30px]" fill />
               </div>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -716,15 +716,15 @@ export function CheckoutWebhookLogStitchPage() {
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container text-xs font-bold text-on-surface hover:bg-surface-container-high transition shadow-sm active:scale-95"
                 id="btn-replay-failed"
               >
-                <MsIcon name="replay" className="text-[16px] text-tertiary" />
+                <PortalIcon name="replay" className="text-[16px] text-tertiary" />
                 <span>Replay Failed ({failedEvents.length})</span>
               </button>
               <button
                 type="button"
                 onClick={handleExportCsv}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-xs font-bold text-on-primary hover:bg-primary/90 transition shadow-sm active:scale-95"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 transition shadow-sm active:scale-95"
               >
-                <MsIcon name="file_download" className="text-[16px]" />
+                <PortalIcon name="file_download" className="text-[16px]" />
                 <span>Export CSV ({filteredEvents.length} Events)</span>
               </button>
             </div>
@@ -734,14 +734,14 @@ export function CheckoutWebhookLogStitchPage() {
             <div className="p-5 rounded-xl bg-surface-container-low shadow-sm hover:shadow-md transition">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Webhooks (24h Stream)</span>
-                <MsIcon name="stacked_line_chart" className="text-outline text-[18px]" />
+                <PortalIcon name="stacked_line_chart" className="text-outline text-[18px]" />
               </div>
               <div className="flex items-baseline gap-2 mb-2">
                 <span className="font-headline font-semibold text-2xl text-on-surface tracking-tight">
                   {(48282 + events.length).toLocaleString()}
                 </span>
                 <span className="text-[11px] font-bold text-primary flex items-center">
-                  <MsIcon name="arrow_drop_up" className="text-[14px]" />
+                  <PortalIcon name="arrow_drop_up" className="text-[14px]" />
                   12.4%
                 </span>
               </div>
@@ -753,11 +753,11 @@ export function CheckoutWebhookLogStitchPage() {
             <div className="p-5 rounded-xl bg-surface-container-low shadow-sm hover:shadow-md transition">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Verified Ratio</span>
-                <MsIcon name="verified" className="text-primary text-[18px]" />
+                <PortalIcon name="verified" className="text-primary text-[18px]" />
               </div>
               <div className="flex items-baseline gap-2 mb-2">
                 <span className="font-headline font-semibold text-2xl text-primary tracking-tight">{verifiedPct}%</span>
-                <span className="inline-flex px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed text-[10px] font-mono font-bold">
+                <span className="inline-flex px-1.5 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed text-[10px] font-mono font-bold">
                   Sample Buffer
                 </span>
               </div>
@@ -769,13 +769,13 @@ export function CheckoutWebhookLogStitchPage() {
             <div className="p-5 rounded-xl bg-surface-container-low shadow-sm hover:shadow-md transition">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Failed / Blocked</span>
-                <MsIcon name="gpp_maybe" className="text-error text-[18px]" />
+                <PortalIcon name="gpp_maybe" className="text-error text-[18px]" />
               </div>
               <div className="flex items-baseline gap-2 mb-2">
                 <span className="font-headline font-semibold text-2xl text-error tracking-tight">
                   {failedEvents.length}
                 </span>
-                <span className="inline-flex px-1.5 py-0.5 rounded bg-error-container text-on-error-container text-[10px] font-mono font-bold">
+                <span className="inline-flex px-1.5 py-0.5 rounded bg-error-container text-destructive-foreground-container text-[10px] font-mono font-bold">
                   {blockedIps.length} Quarantined
                 </span>
               </div>
@@ -790,7 +790,7 @@ export function CheckoutWebhookLogStitchPage() {
             <div className="p-5 rounded-xl bg-surface-container-low shadow-sm hover:shadow-md transition">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Avg Ingress Latency</span>
-                <MsIcon name="speed" className="text-tertiary text-[18px]" />
+                <PortalIcon name="speed" className="text-tertiary text-[18px]" />
               </div>
               <div className="flex items-baseline gap-2 mb-2">
                 <span className="font-headline font-semibold text-2xl text-on-surface tracking-tight">
@@ -810,7 +810,7 @@ export function CheckoutWebhookLogStitchPage() {
           <section className="p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 flex-grow">
               <div className="flex items-center px-3 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-medium shadow-sm">
-                <MsIcon name="filter_alt" className="text-outline text-[16px] mr-2" />
+                <PortalIcon name="filter_alt" className="text-outline text-[16px] me-2" />
                 <select
                   aria-label="Event Type"
                   value={eventTypeFilter}
@@ -832,7 +832,7 @@ export function CheckoutWebhookLogStitchPage() {
                 </select>
               </div>
               <div className="flex items-center px-3 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-medium shadow-sm">
-                <MsIcon name="verified_user" className="text-outline text-[16px] mr-2" />
+                <PortalIcon name="verified_user" className="text-outline text-[16px] me-2" />
                 <select
                   aria-label="Verification Status"
                   value={statusFilter}
@@ -850,7 +850,7 @@ export function CheckoutWebhookLogStitchPage() {
                 </select>
               </div>
               <div className="flex items-center px-3 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-medium shadow-sm">
-                <MsIcon name="apartment" className="text-outline text-[16px] mr-2" />
+                <PortalIcon name="apartment" className="text-outline text-[16px] me-2" />
                 <select
                   aria-label="Prop Firm Partition"
                   value={firmFilter}
@@ -870,7 +870,7 @@ export function CheckoutWebhookLogStitchPage() {
                 </select>
               </div>
               <div className="flex items-center px-3 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-medium shadow-sm">
-                <MsIcon name="schedule" className="text-outline text-[16px] mr-2" />
+                <PortalIcon name="schedule" className="text-outline text-[16px] me-2" />
                 <select
                   aria-label="Time Window"
                   value={timeWindow}
@@ -895,7 +895,7 @@ export function CheckoutWebhookLogStitchPage() {
                 onClick={resetFilters}
                 className="px-3 py-2 rounded-xl bg-surface-container text-xs font-bold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition flex items-center gap-1.5 shadow-sm active:scale-95"
               >
-                <MsIcon name="restart_alt" className="text-[14px]" />
+                <PortalIcon name="restart_alt" className="text-[14px]" />
                 <span>Reset</span>
               </button>
             </div>
@@ -919,7 +919,7 @@ export function CheckoutWebhookLogStitchPage() {
                     <button
                       type="button"
                       onClick={() => setInspectorOpen(true)}
-                      className="px-2.5 py-1 rounded-lg bg-primary text-on-primary text-[11px] font-bold"
+                      className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold"
                     >
                       Open Inspector
                     </button>
@@ -930,7 +930,7 @@ export function CheckoutWebhookLogStitchPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="w-full text-start border-collapse">
                   <thead>
                     <tr className="bg-surface-container-low text-[10px] font-bold uppercase tracking-wider text-outline font-mono">
                       <th className="py-3 px-4">Received (UTC)</th>
@@ -939,7 +939,7 @@ export function CheckoutWebhookLogStitchPage() {
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4">Latency</th>
                       <th className="py-3 px-4">Attempts</th>
-                      <th className="py-3 px-4 text-right">Actions</th>
+                      <th className="py-3 px-4 text-end">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="text-xs divide-y-0" id="events-table-body">
@@ -997,7 +997,7 @@ export function CheckoutWebhookLogStitchPage() {
                                     }}
                                     className="hover:text-on-surface"
                                   >
-                                    <MsIcon name="content_copy" className="text-[12px]" />
+                                    <PortalIcon name="content_copy" className="text-[12px]" />
                                   </button>
                                 </span>
                               </div>
@@ -1029,7 +1029,7 @@ export function CheckoutWebhookLogStitchPage() {
                             >
                               {ev.attempts}/{ev.maxAttempts}
                             </td>
-                            <td className="py-3 px-4 whitespace-nowrap text-right">
+                            <td className="py-3 px-4 whitespace-nowrap text-end">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
@@ -1040,7 +1040,7 @@ export function CheckoutWebhookLogStitchPage() {
                                   }}
                                   className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
                                     isSelected
-                                      ? "bg-primary text-on-primary shadow-sm"
+                                      ? "bg-primary text-primary-foreground shadow-sm"
                                       : "bg-surface-container text-on-surface hover:bg-surface-container-high"
                                   }`}
                                 >
@@ -1055,7 +1055,7 @@ export function CheckoutWebhookLogStitchPage() {
                                   }}
                                   className="p-1 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container-high transition"
                                 >
-                                  <MsIcon name="replay" className="text-[16px]" />
+                                  <PortalIcon name="replay" className="text-[16px]" />
                                 </button>
                               </div>
                             </td>
@@ -1108,7 +1108,7 @@ export function CheckoutWebhookLogStitchPage() {
                   <div className="flex items-start justify-between">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary text-on-primary font-mono text-xs font-bold">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary text-primary-foreground font-mono text-xs font-bold">
                           {selectedEvent.eventType}
                         </span>
                         {statusBadge(selectedEvent.status)}
@@ -1124,7 +1124,7 @@ export function CheckoutWebhookLogStitchPage() {
                       onClick={() => setInspectorOpen(false)}
                       className="p-1.5 rounded-lg bg-surface-container-high text-outline hover:text-on-surface hover:bg-surface-container-highest transition"
                     >
-                      <MsIcon name="close" className="text-[18px]" />
+                      <PortalIcon name="close" className="text-[18px]" />
                     </button>
                   </div>
                   <div className="flex items-center gap-1 border-b-0 pt-1">
@@ -1193,7 +1193,7 @@ export function CheckoutWebhookLogStitchPage() {
                               selectedEvent.status === "Verified" ? "text-primary" : "text-error"
                             }`}
                           >
-                            <MsIcon
+                            <PortalIcon
                               name={selectedEvent.status === "Verified" ? "check_circle" : "gpp_bad"}
                               className="text-[14px]"
                             />
@@ -1230,23 +1230,23 @@ export function CheckoutWebhookLogStitchPage() {
                         HTTP Ingress Headers
                       </span>
                       <div className="p-4 rounded-xl bg-surface-container font-mono text-[11px] space-y-2 text-on-surface">
-                        <div className="flex justify-between border-b pb-1 border-outline-variant/30">
+                        <div className="flex justify-between border-b pb-1 border-border/30">
                           <span className="text-outline">Host:</span>
                           <span className="font-semibold">ingress-edge.terradesk.trade</span>
                         </div>
-                        <div className="flex justify-between border-b pb-1 border-outline-variant/30">
+                        <div className="flex justify-between border-b pb-1 border-border/30">
                           <span className="text-outline">Content-Type:</span>
                           <span className="font-semibold">application/json; charset=utf-8</span>
                         </div>
-                        <div className="flex justify-between border-b pb-1 border-outline-variant/30 gap-3">
+                        <div className="flex justify-between border-b pb-1 border-border/30 gap-3">
                           <span className="text-outline">X-Terra-Signature:</span>
                           <span className="font-semibold text-primary truncate">{selectedEvent.fullSignatureHeader}</span>
                         </div>
-                        <div className="flex justify-between border-b pb-1 border-outline-variant/30">
+                        <div className="flex justify-between border-b pb-1 border-border/30">
                           <span className="text-outline">X-Forwarded-For:</span>
                           <span className="font-semibold">{selectedEvent.ip}</span>
                         </div>
-                        <div className="flex justify-between border-b pb-1 border-outline-variant/30">
+                        <div className="flex justify-between border-b pb-1 border-border/30">
                           <span className="text-outline">CF-RAY:</span>
                           <span className="font-semibold">{selectedEvent.cfRay}</span>
                         </div>
@@ -1308,7 +1308,7 @@ export function CheckoutWebhookLogStitchPage() {
                       onClick={() => void handleCopyText(formattedPayload, "Raw JSON payload")}
                       className="px-3.5 py-2 rounded-xl bg-surface-container text-xs font-bold text-on-surface hover:bg-surface-container-high transition shadow-sm flex items-center gap-1.5 active:scale-95"
                     >
-                      <MsIcon name="content_copy" className="text-[16px]" />
+                      <PortalIcon name="content_copy" className="text-[16px]" />
                       <span>Copy Raw JSON</span>
                     </button>
                     <div className="flex items-center gap-2">
@@ -1317,7 +1317,7 @@ export function CheckoutWebhookLogStitchPage() {
                         onClick={() => openReplayModal(selectedEvent)}
                         className="px-3.5 py-2 rounded-xl bg-secondary-container text-on-secondary-container text-xs font-bold hover:bg-secondary-fixed transition flex items-center gap-1.5 shadow-sm active:scale-95"
                       >
-                        <MsIcon name="replay" className="text-[16px]" />
+                        <PortalIcon name="replay" className="text-[16px]" />
                         <span>Replay Event ↺</span>
                       </button>
                       <button
@@ -1337,7 +1337,7 @@ export function CheckoutWebhookLogStitchPage() {
           <section className="mt-4 p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-surface-container-high text-tertiary flex items-center justify-center flex-shrink-0">
-                <MsIcon name="policy" className="text-[22px]" />
+                <PortalIcon name="policy" className="text-[22px]" />
               </div>
               <div className="space-y-0.5">
                 <span className="text-xs font-bold text-on-surface block">
@@ -1351,7 +1351,7 @@ export function CheckoutWebhookLogStitchPage() {
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
               <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-container font-mono text-[11px] font-bold text-on-surface shadow-sm">
-                <MsIcon name="format_image_left" className="text-primary text-[14px]" />
+                <PortalIcon name="format_image_left" className="text-primary text-[14px]" />
                 AUDIT SEAL VERIFIED
               </span>
             </div>
@@ -1379,7 +1379,7 @@ export function CheckoutWebhookLogStitchPage() {
                       Ingress Gateway LD4
                     </span>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container text-primary text-[10px] font-semibold tracking-wider uppercase">
-                      <MsIcon name="verified" className="text-[12px]" />
+                      <PortalIcon name="verified" className="text-[12px]" />
                       Audit Tracked
                     </span>
                   </div>
@@ -1396,7 +1396,7 @@ export function CheckoutWebhookLogStitchPage() {
                   type="button"
                   onClick={() => setModalEventId(null)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
             </div>
@@ -1417,7 +1417,7 @@ export function CheckoutWebhookLogStitchPage() {
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-bold text-outline block mb-0.5">Event Type</span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-error text-on-error uppercase">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-error text-destructive-foreground uppercase">
                       {modalEvent.eventType}
                     </span>
                   </div>
@@ -1430,7 +1430,7 @@ export function CheckoutWebhookLogStitchPage() {
                 </div>
                 <div className="flex items-center justify-between bg-surface-container px-3 py-2 rounded-lg text-xs">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="public_off" className="text-[16px] text-error" />
+                    <PortalIcon name="public_off" className="text-[16px] text-error" />
                     <span className="font-semibold text-on-surface">Originating IP:</span>
                     <span className="font-mono font-bold text-error">
                       {modalEvent.ip} ({modalEvent.country})
@@ -1443,7 +1443,7 @@ export function CheckoutWebhookLogStitchPage() {
                 {modalEvent.failureReason && (
                   <div className="bg-surface-container-high/60 rounded-lg p-3 text-xs space-y-1">
                     <div className="flex items-center gap-1.5 text-error font-bold text-[11px]">
-                      <MsIcon name="warning" className="text-[14px]" />
+                      <PortalIcon name="warning" className="text-[14px]" />
                       Failure Diagnostics ({modalEvent.status})
                     </div>
                     <p className="font-mono text-[11px] text-on-surface-variant leading-relaxed break-all">
@@ -1453,7 +1453,7 @@ export function CheckoutWebhookLogStitchPage() {
                 )}
                 <div className="flex items-center justify-between text-[11px] text-on-surface-variant pt-0.5 px-1">
                   <div className="flex items-center gap-1.5">
-                    <MsIcon
+                    <PortalIcon
                       name={modalEvent.status === "Verified" ? "verified" : "gpp_bad"}
                       className={`text-[14px] ${modalEvent.status === "Verified" ? "text-primary" : "text-error"}`}
                     />
@@ -1517,7 +1517,7 @@ export function CheckoutWebhookLogStitchPage() {
                 </label>
 
                 <div className="p-4 rounded-xl bg-surface-container-low shadow-sm space-y-3 relative overflow-hidden">
-                  <div className="absolute left-0 top-0 bottom-0 w-1 bg-error"></div>
+                  <div className="absolute start-0 top-0 bottom-0 w-1 bg-error"></div>
                   <label className="flex items-start gap-3 cursor-pointer">
                     <input
                       checked={actionMode === "block"}
@@ -1542,13 +1542,13 @@ export function CheckoutWebhookLogStitchPage() {
                       </p>
                     </div>
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 pl-7">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 ps-7">
                     <div className="bg-surface-container rounded-lg p-2.5">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-outline block">
                         Quarantine Scope
                       </span>
                       <span className="text-xs font-semibold text-on-surface flex items-center gap-1.5 mt-0.5">
-                        <MsIcon name="domain" className="text-[14px] text-tertiary" />
+                        <PortalIcon name="domain" className="text-[14px] text-tertiary" />
                         All 42 Prop Firms (Global Ingress)
                       </span>
                     </div>
@@ -1557,12 +1557,12 @@ export function CheckoutWebhookLogStitchPage() {
                         Enforcement Duration
                       </span>
                       <span className="text-xs font-semibold text-error flex items-center gap-1.5 mt-0.5">
-                        <MsIcon name="lock_clock" className="text-[14px]" />
+                        <PortalIcon name="lock_clock" className="text-[14px]" />
                         Permanent (Requires Super-Admin Unblock)
                       </span>
                     </div>
                   </div>
-                  <div className="pl-7 space-y-1.5">
+                  <div className="ps-7 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label className="text-[10px] font-bold uppercase text-outline">
                         Mandatory Enforcement Justification
@@ -1583,7 +1583,7 @@ export function CheckoutWebhookLogStitchPage() {
               <div className="p-3.5 bg-surface-container rounded-xl space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="fingerprint" className="text-[16px] text-primary" />
+                    <PortalIcon name="fingerprint" className="text-[16px] text-primary" />
                     <span className="text-on-surface-variant">Attestation:</span>
                     <span className="font-bold text-on-surface">Marcus Vance (CRO / Ops Principal)</span>
                   </div>
@@ -1617,7 +1617,7 @@ export function CheckoutWebhookLogStitchPage() {
                   type="button"
                   onClick={() => handleReplaySingle(modalEvent, overrideReason)}
                 >
-                  <MsIcon name="fast_forward" className="text-[16px] text-outline" />
+                  <PortalIcon name="fast_forward" className="text-[16px] text-outline" />
                   Replay Without Blocking
                 </button>
                 <button
@@ -1634,7 +1634,7 @@ export function CheckoutWebhookLogStitchPage() {
                       ? `Confirm Replay (${modalEvent.id})`
                       : `Confirm & Block IP (${modalEvent.ip})`}
                   </span>
-                  <MsIcon name={actionMode === "replay" ? "replay" : "block"} className="text-[15px]" />
+                  <PortalIcon name={actionMode === "replay" ? "replay" : "block"} className="text-[15px]" />
                 </button>
               </div>
             </div>

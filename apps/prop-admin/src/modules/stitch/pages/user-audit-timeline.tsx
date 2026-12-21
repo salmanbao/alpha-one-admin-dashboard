@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -245,7 +245,7 @@ export function UserAuditTimelineStitchPage() {
                   onClick={() => navigate("team-members")}
                   className="hover:text-primary transition-colors flex items-center gap-1.5 font-semibold text-primary"
                 >
-                  <MsIcon name="arrow_back" className="text-[16px]" />
+                  <PortalIcon name="arrow_back" className="text-[16px]" />
                   Back to Platform Staff
                 </button>
                 <span className="opacity-40">/</span>
@@ -259,11 +259,11 @@ export function UserAuditTimelineStitchPage() {
               </div>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase rounded-md bg-surface-container-highest text-on-surface-variant flex items-center gap-1.5 shadow-sm">
-                  <MsIcon name="lan" className="text-[13px] text-primary" />
+                  <PortalIcon name="lan" className="text-[13px] text-primary" />
                   Cross-Tenant Audit Scope · All 8 Prop Tenants + Platform Core
                 </span>
                 <span className="px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase rounded-md bg-surface-container-high text-primary flex items-center gap-1 shadow-sm">
-                  <MsIcon name="verified" className="text-[13px]" />
+                  <PortalIcon name="verified" className="text-[13px]" />
                   SEC Rule 17a-4 Immutable WORM Attested
                 </span>
               </div>
@@ -276,7 +276,7 @@ export function UserAuditTimelineStitchPage() {
                 className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container transition-all flex items-center gap-2 shadow-sm"
                 id="openImpersonationModal"
               >
-                <MsIcon name="theater_comedy" className="text-[18px] text-tertiary" />
+                <PortalIcon name="theater_comedy" className="text-[18px] text-tertiary" />
                 <span>Impersonation Trail</span>
                 <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-tertiary-fixed text-on-tertiary-container font-bold">
                   3 Active
@@ -287,7 +287,7 @@ export function UserAuditTimelineStitchPage() {
                 onClick={() => setHashOpen(true)}
                 className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container transition-all flex items-center gap-1.5 shadow-sm"
               >
-                <MsIcon name="fingerprint" className="text-[18px] text-primary" />
+                <PortalIcon name="fingerprint" className="text-[18px] text-primary" />
                 <span>Audit Manifest (.sig)</span>
               </button>
               <button
@@ -295,7 +295,7 @@ export function UserAuditTimelineStitchPage() {
                 onClick={() => setSo0(true)}
                 className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-surface-container-low text-on-surface hover:bg-surface-container transition-all flex items-center gap-1.5 shadow-sm"
               >
-                <MsIcon name="file_download" className="text-[18px]" />
+                <PortalIcon name="file_download" className="text-[18px]" />
                 <span>Export Activity CSV</span>
               </button>
               <button
@@ -304,9 +304,9 @@ export function UserAuditTimelineStitchPage() {
                   setIncidentEventId(null);
                   setSo1(true);
                 }}
-                className="px-3.5 py-2 text-xs font-bold rounded-lg bg-error-container text-on-error-container hover:bg-error/20 transition-all flex items-center gap-1.5 shadow-sm"
+                className="px-3.5 py-2 text-xs font-bold rounded-lg bg-error-container text-destructive-foreground-container hover:bg-error/20 transition-all flex items-center gap-1.5 shadow-sm"
               >
-                <MsIcon name="warning" className="text-[18px]" />
+                <PortalIcon name="warning" className="text-[18px]" />
                 <span>Create Security Incident</span>
               </button>
             </div>
@@ -315,7 +315,7 @@ export function UserAuditTimelineStitchPage() {
           <div className="relative overflow-hidden bg-surface-container-lowest rounded-xl p-6 shadow-sm">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="flex items-start md:items-center gap-5">
-                <div className="w-16 h-16 rounded-xl bg-primary text-on-primary flex items-center justify-center font-headline text-2xl font-bold shadow-md">
+                <div className="w-16 h-16 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-headline text-2xl font-bold shadow-md">
                   EA
                 </div>
                 <div className="space-y-1.5">
@@ -324,11 +324,11 @@ export function UserAuditTimelineStitchPage() {
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-xs font-semibold flex items-center gap-1 ${
                         quarantined
-                          ? "bg-error-container text-on-error-container"
-                          : "bg-primary-fixed text-on-primary-fixed-variant"
+                          ? "bg-error-container text-destructive-foreground-container"
+                          : "bg-primary-fixed text-primary-foreground-fixed-variant"
                       }`}
                     >
-                      <MsIcon name={quarantined ? "gavel" : "check_circle"} className="text-[14px]" />
+                      <PortalIcon name={quarantined ? "gavel" : "check_circle"} className="text-[14px]" />
                       {quarantined ? "Quarantined · Cold Custody" : "Active · Security Cleared"}
                     </span>
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container-high text-on-surface-variant font-mono">
@@ -359,14 +359,14 @@ export function UserAuditTimelineStitchPage() {
           <div className="bg-surface-container-lowest rounded-xl p-4 shadow-sm flex flex-col gap-3">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
               <div className="lg:col-span-4 relative">
-                <MsIcon
+                <PortalIcon
                   name="search"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]"
                 />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-surface-container-low rounded-lg text-on-surface placeholder:text-on-surface-variant outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full ps-9 pe-3 py-2 text-xs bg-surface-container-low rounded-lg text-on-surface placeholder:text-on-surface-variant outline-none focus:ring-1 focus:ring-primary"
                   placeholder="Search actions, reason, IP, hash, tenant..."
                   type="text"
                 />
@@ -457,7 +457,7 @@ export function UserAuditTimelineStitchPage() {
                       <span
                         className={`px-2 py-0.5 text-[10px] font-black uppercase rounded tracking-wider ${
                           evt.severity === "CRITICAL"
-                            ? "bg-error text-on-error"
+                            ? "bg-error text-destructive-foreground"
                             : evt.severity === "WARNING"
                               ? "bg-tertiary-fixed text-on-tertiary-container"
                               : "bg-secondary-container text-on-secondary-container"
@@ -467,7 +467,7 @@ export function UserAuditTimelineStitchPage() {
                       </span>
                     </div>
                     <div className="text-xs font-mono text-on-surface-variant flex items-center gap-1.5">
-                      <MsIcon name="schedule" className="text-[14px]" />
+                      <PortalIcon name="schedule" className="text-[14px]" />
                       <span>{evt.timestamp}</span>
                       <span className="opacity-40">•</span>
                       <span className="text-on-surface font-semibold">{evt.relativeTime}</span>
@@ -494,7 +494,7 @@ export function UserAuditTimelineStitchPage() {
                         }}
                         className="px-3 py-1.5 text-xs font-bold rounded-lg bg-tertiary-fixed text-on-tertiary-container hover:opacity-90 flex items-center gap-1.5"
                       >
-                        <MsIcon name="report_problem" className="text-[16px]" />
+                        <PortalIcon name="report_problem" className="text-[16px]" />
                         Create Incident from {evt.id}
                       </button>
                       <button
@@ -510,7 +510,7 @@ export function UserAuditTimelineStitchPage() {
                           onClick={() => setImpOpen(true)}
                           className="px-3 py-1.5 text-xs font-bold rounded-lg bg-surface-container text-on-surface hover:bg-surface-container-high flex items-center gap-1.5"
                         >
-                          <MsIcon name="visibility" className="text-[15px] text-tertiary" />
+                          <PortalIcon name="visibility" className="text-[15px] text-tertiary" />
                           View Impersonation Trail
                         </button>
                       )}
@@ -565,7 +565,7 @@ export function UserAuditTimelineStitchPage() {
                 className="shrink-0 px-3 py-1 text-xs font-semibold rounded bg-surface-container hover:bg-surface-container-high text-on-surface flex items-center gap-1.5"
                 id="copyHashBtn"
               >
-                <MsIcon name="content_copy" className="text-[15px]" />
+                <PortalIcon name="content_copy" className="text-[15px]" />
                 <span>{copiedHash ? "Copied ✓" : "Copy Hash"}</span>
               </button>
             </div>
@@ -579,7 +579,7 @@ export function UserAuditTimelineStitchPage() {
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="theater_comedy" className="text-tertiary text-[24px]" />
+                  <PortalIcon name="theater_comedy" className="text-tertiary text-[24px]" />
                   <div>
                     <h3 className="text-lg font-headline font-bold text-on-surface">Impersonation Session Ledger</h3>
                     <p className="text-xs text-on-surface-variant font-mono">
@@ -593,7 +593,7 @@ export function UserAuditTimelineStitchPage() {
                   onClick={() => setImpOpen(false)}
                   className="p-2 rounded-lg hover:bg-surface-container text-on-surface-variant"
                 >
-                  <MsIcon name="close" />
+                  <PortalIcon name="close" />
                 </button>
               </div>
               <div className="space-y-4">
@@ -629,7 +629,7 @@ export function UserAuditTimelineStitchPage() {
                       <span className="font-mono text-on-surface-variant">{sess.ts}</span>
                     </div>
                     <div className="text-xs font-semibold text-on-surface">Assumed Identity: {sess.identity}</div>
-                    <div className="text-xs text-tsc leading-relaxed">{sess.note}</div>
+                    <div className="text-xs text-muted-foreground leading-relaxed">{sess.note}</div>
                     {activeReplayId === sess.id && (
                       <div className="p-2.5 rounded-lg bg-inverse-surface text-inverse-on-surface font-mono text-[11px]">
                         Replay telemetry loaded :: Session #{sess.id} :: 1080p stream verified (SHA-256 intact).
@@ -657,7 +657,7 @@ export function UserAuditTimelineStitchPage() {
               <button
                 type="button"
                 onClick={() => setImpOpen(false)}
-                className="px-4 py-2 bg-primary text-on-primary text-xs font-bold rounded-lg"
+                className="px-4 py-2 bg-primary text-primary-foreground text-xs font-bold rounded-lg"
               >
                 Close Ledger
               </button>
@@ -668,13 +668,13 @@ export function UserAuditTimelineStitchPage() {
 
       {so0 && (
         <div
-          className="fixed inset-0 top-16 left-72 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 top-16 start-72 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-black/60 backdrop-blur-sm"
           id="dossier-modal"
         >
           <div className="relative w-full max-w-2xl bg-surface-container-lowest rounded-2xl shadow-2xl p-6 sm:p-7 text-on-surface my-auto">
             <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant shrink-0">
-                <MsIcon name="verified" className="text-[24px]" />
+              <div className="w-12 h-12 rounded-full bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant shrink-0">
+                <PortalIcon name="verified" className="text-[24px]" />
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="font-headline text-xl font-bold text-on-surface tracking-tight">
@@ -686,11 +686,11 @@ export function UserAuditTimelineStitchPage() {
               </div>
               <button
                 aria-label="Close dossier modal"
-                className="p-1 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container"
+                className="p-1 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container"
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
@@ -785,15 +785,15 @@ export function UserAuditTimelineStitchPage() {
                   type="button"
                   onClick={() => setHashOpen(true)}
                 >
-                  <MsIcon name="fingerprint" className="text-[16px]" />
+                  <PortalIcon name="fingerprint" className="text-[16px]" />
                   <span>Inspect SHA-256 Hashes</span>
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-md flex items-center gap-2"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-md flex items-center gap-2"
                   type="button"
                   onClick={handleGenerateDossier}
                 >
-                  <MsIcon name="download" className="text-[18px]" />
+                  <PortalIcon name="download" className="text-[18px]" />
                   <span>Generate &amp; Download Dossier</span>
                 </button>
               </div>
@@ -811,26 +811,26 @@ export function UserAuditTimelineStitchPage() {
               </h3>
               <button
                 aria-label="Close fingerprints"
-                className="text-tsc hover:text-on-surface"
+                className="text-muted-foreground hover:text-on-surface"
                 type="button"
                 onClick={() => setHashOpen(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="bg-surface-container-low p-3 rounded-lg font-mono text-[11px] space-y-2 text-on-surface-variant">
               <div>
-                <span className="text-tsc">BUNDLE_SHA256:</span>
+                <span className="text-muted-foreground">BUNDLE_SHA256:</span>
                 <div className="text-on-surface break-all">
                   e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
                 </div>
               </div>
               <div>
-                <span className="text-tsc">WORM_ROOT_MERKLE:</span>
+                <span className="text-muted-foreground">WORM_ROOT_MERKLE:</span>
                 <div className="text-on-surface break-all">{merkleHash}</div>
               </div>
               <div>
-                <span className="text-tsc">SIGNING_CERT_SERIAL:</span>
+                <span className="text-muted-foreground">SIGNING_CERT_SERIAL:</span>
                 <div className="text-primary font-bold">HSM-SEC-CLOUDTRAIL-V2-00942-AFF8</div>
               </div>
             </div>
@@ -850,7 +850,7 @@ export function UserAuditTimelineStitchPage() {
                 Download .sig
               </button>
               <button
-                className="px-4 py-1.5 rounded-lg bg-primary text-xs font-semibold text-on-primary"
+                className="px-4 py-1.5 rounded-lg bg-primary text-xs font-semibold text-primary-foreground"
                 type="button"
                 onClick={() => setHashOpen(false)}
               >
@@ -871,10 +871,10 @@ export function UserAuditTimelineStitchPage() {
           >
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-full bg-error-container text-error flex items-center justify-center flex-shrink-0">
-                <MsIcon name="gavel" className="text-[26px]" />
+                <PortalIcon name="gavel" className="text-[26px]" />
               </div>
               <div className="flex-1 min-w-0">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-error-container text-on-error-container mb-1.5">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-error-container text-destructive-foreground-container mb-1.5">
                   Destructive Operational Freeze {incidentEventId ? `· ${incidentEventId}` : ""}
                 </span>
                 <h2 className="font-headline text-xl font-bold text-on-surface" id="dialog-title-quarantine">
@@ -896,7 +896,7 @@ export function UserAuditTimelineStitchPage() {
                   <label
                     key={opt.id}
                     className={`flex flex-col p-3 rounded-xl cursor-pointer ${
-                      freezeScope === opt.id ? "bg-primary-container text-on-primary-container" : "bg-surface-container"
+                      freezeScope === opt.id ? "bg-primary-container text-primary-foreground-container" : "bg-surface-container"
                     }`}
                   >
                     <input
@@ -961,12 +961,12 @@ export function UserAuditTimelineStitchPage() {
                 Cancel &amp; Dismiss
               </button>
               <button
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-error text-on-error hover:bg-error/90 flex items-center gap-2 shadow-sm"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-error text-destructive-foreground hover:bg-error/90 flex items-center gap-2 shadow-sm"
                 id="confirm-freeze-btn"
                 type="button"
                 onClick={handleConfirmQuarantine}
               >
-                <MsIcon name="verified_user" className="text-[18px]" />
+                <PortalIcon name="verified_user" className="text-[18px]" />
                 <span>Confirm &amp; Enforce Quarantine</span>
               </button>
             </div>

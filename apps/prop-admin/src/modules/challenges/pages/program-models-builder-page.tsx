@@ -277,7 +277,7 @@ export function ProgramModelsBuilderPage() {
                       </Badge>
                       {model.conversionNudgeEnabled ? (
                         <Badge variant="outline" className="border-emerald-500/40 text-[10px] text-emerald-700 dark:text-emerald-400">
-                          <CheckCircle2 className="mr-1 h-3 w-3" /> Auto Paid-Conversion Nudges
+                          <CheckCircle2 className="me-1 h-3 w-3" /> Auto Paid-Conversion Nudges
                         </Badge>
                       ) : null}
                     </div>

@@ -1326,7 +1326,7 @@ export function SlaMonitoringPage() {
 
         <Button variant="outline" size="sm" className="mb-0.5" onClick={exportSla}>
 
-          <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+          <Download className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
 
           Export CSV
 
@@ -1334,7 +1334,7 @@ export function SlaMonitoringPage() {
 
 
 
-        <div className="ml-auto flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="ms-auto flex items-center gap-2 text-[11px] text-muted-foreground">
 
           <Clock className="h-3.5 w-3.5" aria-hidden="true" />
 
@@ -1366,7 +1366,7 @@ export function SlaMonitoringPage() {
 
           <Button size="sm" variant="outline" onClick={() => navigate("incident-center")}>
 
-            <AlertTriangle className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+            <AlertTriangle className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
 
             Incident center
 
@@ -1605,7 +1605,7 @@ export function SlaMonitoringPage() {
 
                               Tenant
 
-                              <ArrowRight className="ml-1 h-3 w-3" aria-hidden="true" />
+                              <ArrowRight className="ms-1 h-3 w-3" aria-hidden="true" />
 
                             </Button>
 
@@ -1643,7 +1643,7 @@ export function SlaMonitoringPage() {
 
                     </span>
 
-                    <Badge variant="outline" className="ml-auto text-[10px] text-muted-foreground">
+                    <Badge variant="outline" className="ms-auto text-[10px] text-muted-foreground">
 
                       projected from 12-month trend
 
@@ -1743,7 +1743,7 @@ export function SlaMonitoringPage() {
 
                                 Tenant
 
-                                <ArrowRight className="ml-1 h-3 w-3" aria-hidden="true" />
+                                <ArrowRight className="ms-1 h-3 w-3" aria-hidden="true" />
 
                               </Button>
 
@@ -1777,7 +1777,7 @@ export function SlaMonitoringPage() {
 
                     <span className="text-sm font-medium">Early warning — inside the margin</span>
 
-                    <div className="ml-auto flex items-center gap-2">
+                    <div className="ms-auto flex items-center gap-2">
 
                       <span className="text-[11px] text-muted-foreground">Warn when within</span>
 
@@ -1905,7 +1905,7 @@ export function SlaMonitoringPage() {
 
                             Tenant
 
-                            <ArrowRight className="ml-1 h-3 w-3" aria-hidden="true" />
+                            <ArrowRight className="ms-1 h-3 w-3" aria-hidden="true" />
 
                           </Button>
 
@@ -1937,7 +1937,7 @@ export function SlaMonitoringPage() {
 
                     <span className="text-sm font-medium">Root-cause patterns</span>
 
-                    <Badge variant="outline" className="ml-auto text-[10px] text-muted-foreground">
+                    <Badge variant="outline" className="ms-auto text-[10px] text-muted-foreground">
 
                       {rootCause.atRisk} tenant{rootCause.atRisk === 1 ? "" : "s"} at risk
 
@@ -2334,7 +2334,7 @@ export function SlaMonitoringPage() {
                               onClick={() => navigate("tenant-detail", { id: r.id })}
                             >
                               Tenant
-                              <ArrowRight className="ml-1 h-3 w-3" aria-hidden="true" />
+                              <ArrowRight className="ms-1 h-3 w-3" aria-hidden="true" />
                             </Button>
 
                           </div>
@@ -2389,7 +2389,7 @@ export function SlaMonitoringPage() {
                         <p className="font-medium text-foreground">{def.label}</p>
                         <p className="text-muted-foreground">Target {def.format(target)}</p>
                       </div>
-                      <div className="text-right">
+                      <div className="text-end">
                         <p className={cn("font-mono text-sm font-semibold", ok ? "text-emerald-600" : "text-rose-600")}>
                           {def.format(val)}
                         </p>
@@ -2407,7 +2407,7 @@ export function SlaMonitoringPage() {
                     }}
                   >
                     Open Tenant Profile
-                    <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                   </Button>
                   <Button
                     variant="outline"

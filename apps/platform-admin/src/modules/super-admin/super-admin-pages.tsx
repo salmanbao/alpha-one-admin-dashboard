@@ -164,12 +164,12 @@ export function ModuleCatalogPage() {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative max-w-sm flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search modules, categories, or permissions…"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

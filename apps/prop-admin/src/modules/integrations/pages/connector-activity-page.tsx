@@ -318,7 +318,7 @@ export function ConnectorActivityPage() {
         icon={RotateCcw}
         actions={(
           <Button size="sm" variant="outline" onClick={onExport}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         )}
       />
@@ -412,7 +412,7 @@ export function ConnectorActivityPage() {
             <label className="text-xs font-semibold text-muted-foreground">&nbsp;</label>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={onClearFilters}>
-                <ArrowUpDown className="mr-1 h-3 w-3" /> Clear filters
+                <ArrowUpDown className="me-1 h-3 w-3" /> Clear filters
               </Button>
             </div>
           </div>
@@ -561,7 +561,7 @@ export function ConnectorActivityPage() {
                         });
                       }}
                     >
-                      <RotateCcw className="mr-1 h-3.5 w-3.5" /> Retry delivery
+                      <RotateCcw className="me-1 h-3.5 w-3.5" /> Retry delivery
                     </Button>
                   </div>
                 )}

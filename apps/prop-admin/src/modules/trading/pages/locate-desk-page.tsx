@@ -156,16 +156,16 @@ export function LocateDeskPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y bg-muted/40 text-[11px] uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Symbol &amp; Borrow Status</th>
-                    <th className="px-4 py-2.5 text-right">Available Shares</th>
-                    <th className="px-4 py-2.5 text-right">Fee / Share</th>
-                    <th className="px-4 py-2.5 text-right">Requested</th>
+                    <th className="px-4 py-2.5 text-end">Available Shares</th>
+                    <th className="px-4 py-2.5 text-end">Fee / Share</th>
+                    <th className="px-4 py-2.5 text-end">Requested</th>
                     <th className="px-4 py-2.5">Trader / Pool</th>
                     <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5 text-right">Action</th>
+                    <th className="px-4 py-2.5 text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -173,17 +173,17 @@ export function LocateDeskPage() {
                     <tr key={loc.id} className="hover:bg-muted/20">
                       <td className="px-4 py-2.5">
                         <span className="font-mono font-semibold">{loc.symbol}</span>{" "}
-                        <Badge variant="outline" className="ml-1 text-[10px]">
+                        <Badge variant="outline" className="ms-1 text-[10px]">
                           {loc.borrowStatus}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                         {loc.availableShares.toLocaleString()}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                         ${loc.feePerShareUsd.toFixed(3)}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                         {loc.requestedShares.toLocaleString()}
                       </td>
                       <td className="px-4 py-2.5 text-muted-foreground">{loc.requestedBy}</td>
@@ -200,13 +200,13 @@ export function LocateDeskPage() {
                           {loc.status}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-right space-x-1.5">
+                      <td className="px-4 py-2.5 text-end space-x-1.5">
                         <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => allocate(loc.id)}>
-                          <CheckCircle2 className="mr-1 h-3 w-3" />
+                          <CheckCircle2 className="me-1 h-3 w-3" />
                           Allocate
                         </Button>
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => reject(loc.id)}>
-                          <XCircle className="mr-1 h-3 w-3" />
+                          <XCircle className="me-1 h-3 w-3" />
                           Reject
                         </Button>
                       </td>

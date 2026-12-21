@@ -139,7 +139,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
           description="The requested certificate record could not be located."
           actions={
             <Button variant="outline" size="sm" onClick={() => navigate("certificates-issued")}>
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              <ArrowLeft className="me-1.5 h-4 w-4" />
               Back to Registry
             </Button>
           }
@@ -215,7 +215,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
               size="sm"
               onClick={() => navigate("certificates-issued")}
             >
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              <ArrowLeft className="me-1.5 h-4 w-4" />
               Registry
             </Button>
             <Button
@@ -229,7 +229,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
                 });
               }}
             >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              <Copy className="me-1.5 h-3.5 w-3.5" />
               Copy Verify Link
             </Button>
             <Button
@@ -251,7 +251,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
                 }
               }}
             >
-              <Mail className="mr-1.5 h-3.5 w-3.5" />
+              <Mail className="me-1.5 h-3.5 w-3.5" />
               Resend Email
             </Button>
           </div>
@@ -357,7 +357,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
                           }
                         }}
                       >
-                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                        <RefreshCw className="me-1.5 h-3.5 w-3.5" />
                         Reissue Replacement
                       </Button>
                       <Button
@@ -369,7 +369,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
                           setRevokeOpen(true);
                         }}
                       >
-                        <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+                        <ShieldAlert className="me-1.5 h-3.5 w-3.5" />
                         Revoke
                       </Button>
                     </>
@@ -391,7 +391,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
                         });
                       }}
                     >
-                      <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                      <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                       Reinstate
                     </Button>
                   ) : null}
@@ -403,7 +403,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
                   className="text-rose-600 hover:text-rose-700"
                   onClick={() => setDeleteOpen(true)}
                 >
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  <Trash2 className="me-1.5 h-3.5 w-3.5" />
                   Delete Record
                 </Button>
               </div>
@@ -514,7 +514,7 @@ export function CertificateDetailPage({ params }: { params?: Record<string, stri
 
               <div className="flex justify-end pt-1">
                 <Button type="submit" size="sm">
-                  <Save className="mr-1.5 h-3.5 w-3.5" />
+                  <Save className="me-1.5 h-3.5 w-3.5" />
                   Save Changes
                 </Button>
               </div>

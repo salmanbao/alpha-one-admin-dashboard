@@ -20,6 +20,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
+import { TraderDetailDrawer, TraderEmptyState } from "@/components/trader/page-micro-states";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 
 const FLATTEN_EVENTS = [
@@ -58,6 +59,7 @@ const FLATTEN_EVENTS = [
 export function FuturesFlattenLogPage() {
   const { ops } = useTenantArchetype();
   const [mode, setMode] = useState<"eod" | "intraday">("eod");
+  const [inspectedEvent, setInspectedEvent] = useState<(typeof FLATTEN_EVENTS)[number] | null>(null);
 
   const ddEval = useMemo(() => {
     const input = {
@@ -90,10 +92,15 @@ export function FuturesFlattenLogPage() {
       <PageHeader
         title="Futures Session Flatten Log & Trailing Watermarks"
         description="Inspect EOD vs. Intraday Unrealized trailing high-water mark progression, starting-balance lock status, and CME session auto-flatten history."
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Futures Hub", href: "/futures-hub" },
+          { label: "Session Flatten Log" },
+        ]}
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/futures-hub">
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Futures Hub
             </Link>
           </Button>
@@ -159,44 +166,84 @@ export function FuturesFlattenLogPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-xs">Event ID</TableHead>
-                <TableHead className="text-xs">Session Date &amp; Cutoff</TableHead>
-                <TableHead className="text-xs">Account</TableHead>
-                <TableHead className="text-xs">Flattened Contracts</TableHead>
-                <TableHead className="text-right text-xs">EOD HWM</TableHead>
-                <TableHead className="text-right text-xs">Intraday HWM</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {FLATTEN_EVENTS.map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell className="font-mono text-xs font-semibold">{row.id}</TableCell>
-                  <TableCell className="text-xs">
-                    <div>{row.date}</div>
-                    <div className="font-mono text-[11px] text-muted-foreground">{row.cutoffEt}</div>
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">{row.accountId}</TableCell>
-                  <TableCell className="text-xs">
-                    <Badge variant="outline" className="mr-1.5 font-mono text-[10px]">
-                      {row.contractsClosed}
-                    </Badge>
-                    <span className="text-muted-foreground">{row.reason}</span>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
-                    {formatUsd(row.eodHwmUsd)}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
-                    {formatUsd(row.intradayHwmUsd)}
-                  </TableCell>
+          {FLATTEN_EVENTS.length === 0 ? (
+            <TraderEmptyState
+              icon={CalendarClock}
+              title="No session flatten events recorded"
+              description="CME RTH cutoff executions and trailing high-water mark snapshots will appear here."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-xs">Event ID</TableHead>
+                  <TableHead className="text-xs">Session Date &amp; Cutoff</TableHead>
+                  <TableHead className="text-xs">Account</TableHead>
+                  <TableHead className="text-xs">Flattened Contracts</TableHead>
+                  <TableHead className="text-end text-xs">EOD HWM</TableHead>
+                  <TableHead className="text-end text-xs">Intraday HWM</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {FLATTEN_EVENTS.map((row) => (
+                  <TableRow
+                    key={row.id}
+                    className="cursor-pointer hover:bg-muted/40"
+                    onClick={() => setInspectedEvent(row)}
+                  >
+                    <TableCell className="font-mono text-xs font-semibold">{row.id}</TableCell>
+                    <TableCell className="text-xs">
+                      <div>{row.date}</div>
+                      <div className="font-mono text-[11px] text-muted-foreground">{row.cutoffEt}</div>
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">{row.accountId}</TableCell>
+                    <TableCell className="text-xs">
+                      <Badge variant="outline" className="me-1.5 font-mono text-[10px]">
+                        {row.contractsClosed}
+                      </Badge>
+                      <span className="text-muted-foreground">{row.reason}</span>
+                    </TableCell>
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
+                      {formatUsd(row.eodHwmUsd)}
+                    </TableCell>
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
+                      {formatUsd(row.intradayHwmUsd)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
+
+      <TraderDetailDrawer
+        open={Boolean(inspectedEvent)}
+        onClose={() => setInspectedEvent(null)}
+        title={inspectedEvent ? `Flatten Event ${inspectedEvent.id}` : "Flatten Audit"}
+        subtitle={inspectedEvent ? `${inspectedEvent.date} · ${inspectedEvent.cutoffEt}` : undefined}
+      >
+        {inspectedEvent ? (
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Account</div>
+              <div className="mt-1 font-mono font-semibold">{inspectedEvent.accountId}</div>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Contracts Liquidated</div>
+              <div className="mt-1 font-mono font-semibold">{inspectedEvent.contractsClosed}</div>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">EOD Settlement HWM</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums">{formatUsd(inspectedEvent.eodHwmUsd)}</div>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Intraday Peak HWM</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums">{formatUsd(inspectedEvent.intradayHwmUsd)}</div>
+            </div>
+          </div>
+        ) : null}
+      </TraderDetailDrawer>
     </div>
   );
 }

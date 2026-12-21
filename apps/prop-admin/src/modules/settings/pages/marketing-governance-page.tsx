@@ -303,15 +303,15 @@ export function MarketingGovernancePage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-xs">
                 <thead>
-                  <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">
-                    <th className="py-1 pr-2">Segment</th>
+                  <tr className="text-start text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <th className="py-1 pe-2">Segment</th>
                     {CHANNELS.map((ch) => <th key={ch} className="py-1 px-2 text-center">{ch} ({CAPS[ch]})</th>)}
                   </tr>
                 </thead>
                 <tbody>
                   {matrix.map((row) => (
                     <tr key={row.seg} className="border-t">
-                      <td className="py-1.5 pr-2 font-medium">{row.seg}</td>
+                      <td className="py-1.5 pe-2 font-medium">{row.seg}</td>
                       {row.cells.map((cell) => (
                         <td key={cell.ch} className="p-1">
                           <div className={`rounded px-2 py-1.5 text-center tabular-nums ${cellClass(cell.status)}`} title={`${row.seg} · ${cell.ch}: ${cell.pct}% of ${cell.cap}`}>

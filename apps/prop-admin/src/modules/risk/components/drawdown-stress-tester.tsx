@@ -400,15 +400,15 @@ export function DrawdownStressTester({
         </div>
 
         <div className="overflow-x-auto rounded-lg border">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="bg-muted/50 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-3 py-2">Day</th>
                 <th className="px-3 py-2">Realized P&amp;L ($)</th>
                 <th className="px-3 py-2">Intraday Peak Delta ($)</th>
                 <th className="px-3 py-2">Intraday Trough Delta ($)</th>
-                <th className="px-3 py-2 text-right">End Balance</th>
-                <th className="px-3 py-2 text-right">Intraday Floor</th>
+                <th className="px-3 py-2 text-end">End Balance</th>
+                <th className="px-3 py-2 text-end">Intraday Floor</th>
                 <th className="w-10 px-2 py-2" />
               </tr>
             </thead>
@@ -456,13 +456,13 @@ export function DrawdownStressTester({
                         className="h-7 w-28 font-mono text-xs"
                       />
                     </td>
-                    <td className="px-3 py-2 text-right font-mono font-medium text-foreground">
+                    <td className="px-3 py-2 text-end font-mono font-medium text-foreground">
                       {intraPt ? formatCurrencyValue(intraPt.endBalance, "USD") : "—"}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-rose-600 dark:text-rose-400">
+                    <td className="px-3 py-2 text-end font-mono text-rose-600 dark:text-rose-400">
                       {intraPt ? formatCurrencyValue(intraPt.maxFloor, "USD") : "—"}
                     </td>
-                    <td className="px-2 py-1.5 text-right">
+                    <td className="px-2 py-1.5 text-end">
                       <Button
                         type="button"
                         variant="ghost"

@@ -232,7 +232,7 @@ export function OfferChangeHistoryPage() {
           icon={History}
           actions={
             <Button size="sm" variant="outline" onClick={() => navigate("offer-management")}>
-              <ChevronLeft className="mr-1 h-4 w-4" /> Back to Offers
+              <ChevronLeft className="me-1 h-4 w-4" /> Back to Offers
             </Button>
           }
         />
@@ -297,10 +297,10 @@ export function OfferChangeHistoryPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={onExportCsv}>
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("offer-edit", { id })}>
-              <ChevronLeft className="mr-1 h-4 w-4" /> Back to Offer
+              <ChevronLeft className="me-1 h-4 w-4" /> Back to Offer
             </Button>
           </div>
         }
@@ -311,7 +311,7 @@ export function OfferChangeHistoryPage() {
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium text-foreground">
               Change Entries
-              <Badge variant="outline" className="ml-2 text-[10px]">
+              <Badge variant="outline" className="ms-2 text-[10px]">
                 {filtered.length}
               </Badge>
             </p>

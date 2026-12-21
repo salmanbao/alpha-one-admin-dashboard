@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -92,7 +92,7 @@ const KPI_GROUPS = [
   {
     group: "Activity & Vol",
     icon: "candlestick_chart",
-    accent: "text-tsc",
+    accent: "text-muted-foreground",
     items: [
       { id: "traded_lots", label: "Total Traded Lots", sub: "Aggregate book volume" },
       { id: "active_accounts", label: "Active Account Count", sub: "Accounts with >1 open position" },
@@ -478,7 +478,7 @@ function categoryBadgeClass(cat: ReportCategory): string {
     case "Executive":
       return "bg-tertiary-container/30 text-on-tertiary-container";
     case "Compliance":
-      return "bg-error-container text-on-error-container";
+      return "bg-error-container text-destructive-foreground-container";
     case "Operational":
       return "bg-secondary-container text-on-secondary-container";
     case "Risk":
@@ -1055,7 +1055,7 @@ export function SavedReportsStitchPage() {
               </span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-container/30 text-xs font-semibold text-on-tertiary-container">
-              <MsIcon name="verified_user" className="text-[14px]" />
+              <PortalIcon name="verified_user" className="text-[14px]" />
               <span>WORM Storage: SEC 17a-4</span>
             </div>
           </div>
@@ -1065,20 +1065,20 @@ export function SavedReportsStitchPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-surface-container flex items-center justify-center text-primary shadow-sm">
-              <MsIcon name="insights" className="text-3xl" fill />
+              <PortalIcon name="insights" className="text-3xl" fill />
             </div>
             <div>
               <h1 className="text-2xl lg:text-3xl font-headline font-bold text-on-surface tracking-tight leading-tight">
                 Saved Reports
               </h1>
-              <p className="text-sm text-tsc mt-0.5">
+              <p className="text-sm text-muted-foreground mt-0.5">
                 Your saved institutional analytics snapshots, scheduled compliance digests, and operational queries.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold text-sm transition-all shadow-sm cursor-pointer">
-              <MsIcon name="file_upload" className="text-[18px]" />
+              <PortalIcon name="file_upload" className="text-[18px]" />
               <span>Import Report</span>
               <input
                 type="file"
@@ -1090,9 +1090,9 @@ export function SavedReportsStitchPage() {
             <button
               type="button"
               onClick={openBuilderForNew}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-semibold text-sm transition-all shadow-sm"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground font-semibold text-sm transition-all shadow-sm"
             >
-              <MsIcon name="add" className="text-[18px]" />
+              <PortalIcon name="add" className="text-[18px]" />
               <span>New Report</span>
             </button>
           </div>
@@ -1101,26 +1101,26 @@ export function SavedReportsStitchPage() {
         {/* Search & Filters */}
         <div className="p-4 rounded-2xl bg-surface-container-low shadow-sm flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
           <div className="relative flex-1">
-            <MsIcon
+            <PortalIcon
               name="search"
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-outline text-[19px]"
+              className="absolute start-3.5 top-1/2 -translate-y-1/2 text-outline text-[19px]"
             />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-11 pl-11 pr-4 rounded-xl bg-surface-container text-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest transition-all"
+              className="w-full h-11 ps-11 pe-4 rounded-xl bg-surface-container text-sm text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-lowest transition-all"
               placeholder="Search saved reports by name, owner, or filter snapshot..."
               type="text"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative flex items-center h-11 px-3.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface">
-              <span className="text-outline mr-1.5">Source:</span>
+              <span className="text-outline me-1.5">Source:</span>
               <select
                 value={sourceFilter}
                 onChange={(e) => setSourceFilter(e.target.value)}
                 aria-label="Filter by source view"
-                className="bg-transparent pr-5 text-xs font-semibold text-on-surface focus:outline-none cursor-pointer appearance-none"
+                className="bg-transparent pe-5 text-xs font-semibold text-on-surface focus:outline-none cursor-pointer appearance-none"
               >
                 {uniqueSources.map((src) => (
                   <option key={src} value={src}>
@@ -1128,16 +1128,16 @@ export function SavedReportsStitchPage() {
                   </option>
                 ))}
               </select>
-              <MsIcon name="expand_more" className="text-[16px] pointer-events-none -ml-4 text-outline" />
+              <PortalIcon name="expand_more" className="text-[16px] pointer-events-none -ms-4 text-outline" />
             </div>
 
             <div className="relative flex items-center h-11 px-3.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface">
-              <span className="text-outline mr-1.5">Category:</span>
+              <span className="text-outline me-1.5">Category:</span>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
                 aria-label="Filter by category"
-                className="bg-transparent pr-5 text-xs font-semibold text-on-surface focus:outline-none cursor-pointer appearance-none"
+                className="bg-transparent pe-5 text-xs font-semibold text-on-surface focus:outline-none cursor-pointer appearance-none"
               >
                 <option value="All Categories">All Categories</option>
                 <option value="Executive">Executive</option>
@@ -1146,22 +1146,22 @@ export function SavedReportsStitchPage() {
                 <option value="Risk">Risk</option>
                 <option value="Custom">Custom</option>
               </select>
-              <MsIcon name="expand_more" className="text-[16px] pointer-events-none -ml-4 text-outline" />
+              <PortalIcon name="expand_more" className="text-[16px] pointer-events-none -ms-4 text-outline" />
             </div>
 
             <div className="relative flex items-center h-11 px-3.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface">
-              <span className="text-outline mr-1.5">Sort:</span>
+              <span className="text-outline me-1.5">Sort:</span>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as "recent" | "name" | "members")}
                 aria-label="Sort saved reports"
-                className="bg-transparent pr-5 text-xs font-semibold text-on-surface focus:outline-none cursor-pointer appearance-none"
+                className="bg-transparent pe-5 text-xs font-semibold text-on-surface focus:outline-none cursor-pointer appearance-none"
               >
                 <option value="recent">Recent</option>
                 <option value="name">Name (A-Z)</option>
                 <option value="members">Shared Team Size</option>
               </select>
-              <MsIcon name="expand_more" className="text-[16px] pointer-events-none -ml-4 text-outline" />
+              <PortalIcon name="expand_more" className="text-[16px] pointer-events-none -ms-4 text-outline" />
             </div>
 
             <button
@@ -1169,17 +1169,17 @@ export function SavedReportsStitchPage() {
               onClick={() => setSharedOnly((prev) => !prev)}
               className={`flex items-center gap-2 h-11 px-4 rounded-xl font-semibold text-xs transition-colors ${
                 sharedOnly
-                  ? "bg-primary text-on-primary shadow-sm"
-                  : "bg-primary-fixed text-on-primary-fixed hover:bg-primary-fixed/80"
+                  ? "bg-primary text-primary-foreground shadow-sm"
+                  : "bg-primary-fixed text-primary-foreground-fixed hover:bg-primary-fixed/80"
               }`}
             >
-              <MsIcon name="groups" className="text-[16px]" />
+              <PortalIcon name="groups" className="text-[16px]" />
               <span>Shared with me</span>
               <span
                 className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
                   sharedOnly
                     ? "bg-on-primary text-primary"
-                    : "bg-primary text-on-primary"
+                    : "bg-primary text-primary-foreground"
                 }`}
               >
                 {sharedCount}
@@ -1206,12 +1206,12 @@ export function SavedReportsStitchPage() {
         {filteredReports.length === 0 ? (
           <div className="p-12 rounded-2xl bg-surface-container-low text-center space-y-3 shadow-sm">
             <div className="w-12 h-12 rounded-xl bg-surface-container mx-auto flex items-center justify-center text-outline">
-              <MsIcon name="search_off" className="text-[26px]" />
+              <PortalIcon name="search_off" className="text-[26px]" />
             </div>
             <h3 className="font-headline font-bold text-base text-on-surface">
               No saved reports match your active filters
             </h3>
-            <p className="text-xs text-tsc max-w-md mx-auto">
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
               Clear your search or category filter, or launch the Report Builder to configure a new custom snapshot.
             </p>
             <div className="flex items-center justify-center gap-2 pt-2">
@@ -1225,7 +1225,7 @@ export function SavedReportsStitchPage() {
               <button
                 type="button"
                 onClick={openBuilderForNew}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 New Report
               </button>
@@ -1269,7 +1269,7 @@ export function SavedReportsStitchPage() {
                           : "bg-surface-container-high text-outline"
                       }`}
                     >
-                      <MsIcon
+                      <PortalIcon
                         name={
                           !rep.scheduleEnabled
                             ? "alarm_off"
@@ -1288,16 +1288,16 @@ export function SavedReportsStitchPage() {
                       <span>{rep.scheduleLabel}</span>
                     </div>
                   </div>
-                  <p className="text-xs leading-relaxed text-tsc line-clamp-2">{rep.synopsis}</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground line-clamp-2">{rep.synopsis}</p>
                 </div>
 
                 <div className="mt-4 pt-3.5 space-y-3">
-                  <div className="flex items-center justify-between text-xs text-tsc">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <div className="flex items-center gap-2">
                       <div
                         className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] ${
                           rep.isMine
-                            ? "bg-primary-container text-on-primary-container"
+                            ? "bg-primary-container text-primary-foreground-container"
                             : "bg-secondary-fixed text-on-secondary-fixed"
                         }`}
                       >
@@ -1316,7 +1316,7 @@ export function SavedReportsStitchPage() {
                       )}
                       {rep.isPrivate ? (
                         <span className="flex items-center gap-1 text-outline">
-                          <MsIcon name="lock" className="text-[13px]" /> Private
+                          <PortalIcon name="lock" className="text-[13px]" /> Private
                         </span>
                       ) : (
                         <span className="text-outline">👥 {rep.memberCount} members</span>
@@ -1329,9 +1329,9 @@ export function SavedReportsStitchPage() {
                       <button
                         type="button"
                         onClick={() => executeReportRun(rep.title, rep.sourceView, rep.id)}
-                        className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary text-xs font-bold flex items-center gap-1 transition-colors"
+                        className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-primary-foreground text-xs font-bold flex items-center gap-1 transition-colors"
                       >
-                        <MsIcon name="bolt" className="text-[15px]" />
+                        <PortalIcon name="bolt" className="text-[15px]" />
                         <span>Run</span>
                       </button>
                       <button
@@ -1339,7 +1339,7 @@ export function SavedReportsStitchPage() {
                         onClick={() => openBuilderForEdit(rep)}
                         className="px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold flex items-center gap-1 transition-colors"
                       >
-                        <MsIcon name="edit" className="text-[15px]" />
+                        <PortalIcon name="edit" className="text-[15px]" />
                         <span>Edit</span>
                       </button>
                       <button
@@ -1347,7 +1347,7 @@ export function SavedReportsStitchPage() {
                         onClick={() => handleDuplicateReport(rep)}
                         className="px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold flex items-center gap-1 transition-colors"
                       >
-                        <MsIcon name="content_copy" className="text-[15px]" />
+                        <PortalIcon name="content_copy" className="text-[15px]" />
                         <span>Duplicate</span>
                       </button>
                     </div>
@@ -1358,18 +1358,18 @@ export function SavedReportsStitchPage() {
                           setShareTarget(rep);
                           setShareEmailInput("");
                         }}
-                        className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-on-surface transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-on-surface transition-colors"
                         title="Share Snapshot"
                       >
-                        <MsIcon name="share" className="text-[18px]" />
+                        <PortalIcon name="share" className="text-[18px]" />
                       </button>
                       <button
                         type="button"
                         onClick={() => openDeleteModal(rep)}
-                        className="p-1.5 rounded-lg hover:bg-error-container text-tsc hover:text-error transition-colors"
+                        className="p-1.5 rounded-lg hover:bg-error-container text-muted-foreground hover:text-error transition-colors"
                         title="Delete Template"
                       >
-                        <MsIcon name="delete" className="text-[18px]" />
+                        <PortalIcon name="delete" className="text-[18px]" />
                       </button>
                     </div>
                   </div>
@@ -1395,13 +1395,13 @@ export function SavedReportsStitchPage() {
               onClick={handleExportRunsCsv}
               className="flex items-center gap-2 text-xs font-bold text-primary hover:text-primary-container transition-colors"
             >
-              <MsIcon name="download" className="text-[16px]" />
+              <PortalIcon name="download" className="text-[16px]" />
               <span>Export Run History (CSV)</span>
             </button>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="text-[11px] font-bold uppercase tracking-wider text-outline border-b-0">
                   <th className="py-3 px-3">Timestamp</th>
@@ -1410,14 +1410,14 @@ export function SavedReportsStitchPage() {
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3">Duration</th>
                   <th className="py-3 px-3">Snapshot Result</th>
-                  <th className="py-3 px-3 text-right">Actions</th>
+                  <th className="py-3 px-3 text-end">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
                 {runs.map((run) => (
                   <tr key={run.id} className="hover:bg-surface-container transition-colors">
                     <td className="py-3 px-3 font-semibold text-on-surface whitespace-nowrap">
-                      <span className="mr-1.5">{run.timestampRelative}</span>
+                      <span className="me-1.5">{run.timestampRelative}</span>
                       <span className="text-outline font-normal">{run.timestampUtc}</span>
                     </td>
                     <td className="py-3 px-3 font-bold text-on-surface">{run.reportName}</td>
@@ -1426,19 +1426,19 @@ export function SavedReportsStitchPage() {
                     </td>
                     <td className="py-3 px-3 whitespace-nowrap">
                       {run.status === "Running" && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-container/40 text-on-primary-fixed-variant">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-container/40 text-primary-foreground-fixed-variant">
                           <span className="w-2 h-2 rounded-full bg-primary animate-ping"></span>
                           <span>Running</span>
                         </span>
                       )}
                       {run.status === "Success" && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-on-primary-fixed">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-primary-foreground-fixed">
                           <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                           <span>Success</span>
                         </span>
                       )}
                       {run.status === "Failed" && (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-error-container text-on-error-container">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-error-container text-destructive-foreground-container">
                           <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
                           <span>Failed</span>
                         </span>
@@ -1462,7 +1462,7 @@ export function SavedReportsStitchPage() {
                     >
                       {run.resultSummary}
                     </td>
-                    <td className="py-3 px-3 text-right space-x-2 whitespace-nowrap">
+                    <td className="py-3 px-3 text-end space-x-2 whitespace-nowrap">
                       {run.status === "Running" && (
                         <button
                           type="button"
@@ -1517,9 +1517,9 @@ export function SavedReportsStitchPage() {
         </div>
 
         {/* Footer Compliance Banner */}
-        <div className="px-5 py-4 rounded-xl bg-surface-container flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-tsc">
+        <div className="px-5 py-4 rounded-xl bg-surface-container flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-2">
-            <MsIcon name="gavel" className="text-[17px] text-primary" />
+            <PortalIcon name="gavel" className="text-[17px] text-primary" />
             <span className="font-semibold text-on-surface">
               SEC Rule 17a-4 / FINRA 4511 Compliant Snapshot Engine
             </span>
@@ -1550,7 +1550,7 @@ export function SavedReportsStitchPage() {
             <div className="p-6 md:p-8 space-y-5">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-error-container text-error flex items-center justify-center shrink-0 shadow-sm">
-                  <MsIcon name="delete_forever" className="text-[26px]" />
+                  <PortalIcon name="delete_forever" className="text-[26px]" />
                 </div>
                 <div className="space-y-1">
                   <h2
@@ -1571,7 +1571,7 @@ export function SavedReportsStitchPage() {
               <div className="bg-surface-container-low rounded-xl p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <MsIcon
+                    <PortalIcon
                       name={categoryIconName(deleteTarget.category)}
                       className="text-[20px] text-tertiary"
                     />
@@ -1588,12 +1588,12 @@ export function SavedReportsStitchPage() {
                     </span>
                   </div>
                 </div>
-                <p className="text-xs text-tsc leading-relaxed italic bg-surface-container-lowest/60 p-2.5 rounded-lg">
+                <p className="text-xs text-muted-foreground leading-relaxed italic bg-surface-container-lowest/60 p-2.5 rounded-lg">
                   “{deleteTarget.synopsis}”
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-on-surface-variant">
                   <div className="flex items-center gap-1.5">
-                    <MsIcon name="schedule" className="text-[15px] text-primary" />
+                    <PortalIcon name="schedule" className="text-[15px] text-primary" />
                     <span className="font-semibold text-on-surface">
                       {deleteTarget.scheduleLabel}
                     </span>
@@ -1603,7 +1603,7 @@ export function SavedReportsStitchPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <MsIcon name="group" className="text-[15px] text-tsc" />
+                    <PortalIcon name="group" className="text-[15px] text-muted-foreground" />
                     <span>
                       Owned by{" "}
                       <strong className="text-on-surface font-semibold">
@@ -1618,7 +1618,7 @@ export function SavedReportsStitchPage() {
 
               <div className="bg-error-container/30 rounded-xl p-4 space-y-2.5">
                 <div className="flex items-center gap-2 text-error font-bold text-xs uppercase tracking-wider">
-                  <MsIcon name="warning" className="text-[18px]" />
+                  <PortalIcon name="warning" className="text-[18px]" />
                   <span>Irreversible Action &amp; Cron Cancellation</span>
                 </div>
                 <ul className="space-y-2 text-xs text-on-surface-variant leading-relaxed">
@@ -1672,7 +1672,7 @@ export function SavedReportsStitchPage() {
                     autoComplete="off"
                     value={confirmDeleteText}
                     onChange={(e) => setConfirmDeleteText(e.target.value)}
-                    className="w-full h-10 px-3.5 pr-20 rounded-xl bg-surface-container text-sm font-mono text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-error transition-all"
+                    className="w-full h-10 px-3.5 pe-20 rounded-xl bg-surface-container text-sm font-mono text-on-surface placeholder:text-outline/60 focus:outline-none focus:ring-2 focus:ring-error transition-all"
                     id="confirm-input"
                     placeholder="DELETE"
                     type="text"
@@ -1701,7 +1701,7 @@ export function SavedReportsStitchPage() {
                   Cancel &amp; Keep Report
                 </button>
                 <button
-                  className={`w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error text-on-error font-semibold text-xs tracking-wide shadow-sm transition-all duration-150 flex items-center justify-center gap-2 ${
+                  className={`w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error text-destructive-foreground font-semibold text-xs tracking-wide shadow-sm transition-all duration-150 flex items-center justify-center gap-2 ${
                     confirmDeleteText.trim() === "DELETE"
                       ? "hover:bg-on-error-container active:scale-[0.98] cursor-pointer"
                       : "opacity-50 cursor-not-allowed"
@@ -1711,12 +1711,12 @@ export function SavedReportsStitchPage() {
                   type="button"
                   onClick={handleConfirmDelete}
                 >
-                  <MsIcon name="delete" className="text-[18px]" />
+                  <PortalIcon name="delete" className="text-[18px]" />
                   <span>Confirm &amp; Delete Report</span>
                 </button>
               </div>
             </div>
-            <div className="px-6 py-2.5 bg-surface-container flex items-center justify-between text-[11px] text-tsc">
+            <div className="px-6 py-2.5 bg-surface-container flex items-center justify-between text-[11px] text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                 <span>
@@ -1743,7 +1743,7 @@ export function SavedReportsStitchPage() {
                   <span className="text-[11px] font-bold uppercase tracking-wider text-outline font-label">
                     Report Builder &amp; Analytics Composer // Custom View Configuration
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-on-primary-container tracking-wide">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-container text-primary-foreground-container tracking-wide">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                     {editingReportId ? "EDIT // SPECIFICATION" : "DRAFT // NEW SPECIFICATION"}
                   </span>
@@ -1755,7 +1755,7 @@ export function SavedReportsStitchPage() {
                   title="Close Drawer"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div>
@@ -1769,7 +1769,7 @@ export function SavedReportsStitchPage() {
               <div className="mt-4 p-3 rounded-lg bg-surface-container flex items-center justify-between shadow-sm">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-                    <MsIcon name="insights" className="text-[18px]" />
+                    <PortalIcon name="insights" className="text-[18px]" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
@@ -1794,8 +1794,8 @@ export function SavedReportsStitchPage() {
                     </span>
                   </div>
                 </div>
-                <div className="hidden sm:flex items-center gap-4 text-right">
-                  <div className="text-right">
+                <div className="hidden sm:flex items-center gap-4 text-end">
+                  <div className="text-end">
                     <span className="text-[10px] text-outline uppercase font-bold tracking-wider block">
                       Estimated Latency
                     </span>
@@ -1832,11 +1832,11 @@ export function SavedReportsStitchPage() {
                         <div
                           className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold ${
                             completed || active
-                              ? "bg-primary text-on-primary shadow-sm"
+                              ? "bg-primary text-primary-foreground shadow-sm"
                               : "bg-surface-variant text-on-surface-variant"
                           }`}
                         >
-                          {completed ? <MsIcon name="check" className="text-[14px]" /> : st.num}
+                          {completed ? <PortalIcon name="check" className="text-[14px]" /> : st.num}
                         </div>
                         <div className="flex flex-col">
                           <span
@@ -1897,7 +1897,7 @@ export function SavedReportsStitchPage() {
                       <select
                         value={draftSource}
                         onChange={(e) => setDraftSource(e.target.value)}
-                        className="w-full h-10 px-3 pr-8 rounded-lg bg-surface-container text-xs font-semibold text-on-surface appearance-none focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer"
+                        className="w-full h-10 px-3 pe-8 rounded-lg bg-surface-container text-xs font-semibold text-on-surface appearance-none focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer"
                       >
                         <option value="Analytics Overview">Analytics Overview</option>
                         <option value="Trader Analytics">Trader Analytics</option>
@@ -1907,9 +1907,9 @@ export function SavedReportsStitchPage() {
                         <option value="Bridge Sync Log">Bridge Sync Log</option>
                         <option value="Risk Analytics">Risk Analytics</option>
                       </select>
-                      <MsIcon
+                      <PortalIcon
                         name="expand_more"
-                        className="absolute right-2.5 top-2.5 text-outline pointer-events-none text-[18px]"
+                        className="absolute end-2.5 top-2.5 text-outline pointer-events-none text-[18px]"
                       />
                     </div>
                   </div>
@@ -1921,7 +1921,7 @@ export function SavedReportsStitchPage() {
                       <select
                         value={draftCategory}
                         onChange={(e) => setDraftCategory(e.target.value as ReportCategory)}
-                        className="w-full h-10 px-3 pr-8 rounded-lg bg-surface-container text-xs font-semibold text-on-surface appearance-none focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer"
+                        className="w-full h-10 px-3 pe-8 rounded-lg bg-surface-container text-xs font-semibold text-on-surface appearance-none focus:outline-none focus:ring-1 focus:ring-primary shadow-sm cursor-pointer"
                       >
                         <option value="Executive">Executive</option>
                         <option value="Compliance">Compliance</option>
@@ -1929,9 +1929,9 @@ export function SavedReportsStitchPage() {
                         <option value="Risk">Risk</option>
                         <option value="Custom">Custom</option>
                       </select>
-                      <MsIcon
+                      <PortalIcon
                         name="expand_more"
-                        className="absolute right-2.5 top-2.5 text-outline pointer-events-none text-[18px]"
+                        className="absolute end-2.5 top-2.5 text-outline pointer-events-none text-[18px]"
                       />
                     </div>
                   </div>
@@ -2032,7 +2032,7 @@ export function SavedReportsStitchPage() {
                           }
                           className="hover:text-error transition-colors"
                         >
-                          <MsIcon name="close" className="text-[14px]" />
+                          <PortalIcon name="close" className="text-[14px]" />
                         </button>
                       </div>
                     ))}
@@ -2041,7 +2041,7 @@ export function SavedReportsStitchPage() {
                       onClick={() => setAddingDimension((prev) => !prev)}
                       className="px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-primary text-xs font-bold flex items-center gap-1 transition-colors"
                     >
-                      <MsIcon name="add" className="text-[14px]" />
+                      <PortalIcon name="add" className="text-[14px]" />
                       Add Dimension Filter
                     </button>
                   </div>
@@ -2065,7 +2065,7 @@ export function SavedReportsStitchPage() {
                       <button
                         type="button"
                         onClick={addDimension}
-                        className="h-9 px-3 rounded-lg bg-primary text-on-primary text-xs font-bold"
+                        className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-bold"
                       >
                         Add
                       </button>
@@ -2082,7 +2082,7 @@ export function SavedReportsStitchPage() {
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-md bg-primary text-on-primary flex items-center justify-center text-[12px] font-bold">
+                    <span className="w-5 h-5 rounded-md bg-primary text-primary-foreground flex items-center justify-center text-[12px] font-bold">
                       3
                     </span>
                     <div>
@@ -2110,7 +2110,7 @@ export function SavedReportsStitchPage() {
                           <span
                             className={`text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 ${grp.accent}`}
                           >
-                            <MsIcon name={grp.icon} className="text-[16px]" />
+                            <PortalIcon name={grp.icon} className="text-[16px]" />
                             {grp.group}
                           </span>
                           <span className="text-[10px] text-outline font-semibold">
@@ -2161,7 +2161,7 @@ export function SavedReportsStitchPage() {
               <div className="p-5 rounded-xl bg-surface-container border border-primary/20 space-y-3 shadow-sm">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="preview" className="text-primary text-[18px]" />
+                    <PortalIcon name="preview" className="text-primary text-[18px]" />
                     <span className="text-xs font-bold text-on-surface uppercase tracking-wider">
                       Live Synthesis Preview
                     </span>
@@ -2179,7 +2179,7 @@ export function SavedReportsStitchPage() {
                       +$418,920.40
                     </span>
                     <span className="text-[10px] text-primary flex items-center font-bold mt-0.5">
-                      <MsIcon name="arrow_upward" className="text-[12px]" /> +14.2% vs 30d avg
+                      <PortalIcon name="arrow_upward" className="text-[12px]" /> +14.2% vs 30d avg
                     </span>
                   </div>
                   <div className="p-3 rounded-lg bg-surface-container-lowest shadow-xs">
@@ -2238,7 +2238,7 @@ export function SavedReportsStitchPage() {
                     onClick={() => setAddingViz((prev) => !prev)}
                     className="text-xs font-bold text-primary flex items-center gap-1 hover:underline"
                   >
-                    <MsIcon name="add_chart" className="text-[16px]" />
+                    <PortalIcon name="add_chart" className="text-[16px]" />
                     Add Visualization
                   </button>
                 </div>
@@ -2263,7 +2263,7 @@ export function SavedReportsStitchPage() {
                     <button
                       type="button"
                       onClick={addVisualization}
-                      className="h-9 px-3 rounded-lg bg-primary text-on-primary text-xs font-bold"
+                      className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-bold"
                     >
                       Insert Chart
                     </button>
@@ -2277,7 +2277,7 @@ export function SavedReportsStitchPage() {
                       className="p-3 rounded-lg bg-surface-container flex items-center justify-between shadow-xs hover:bg-surface-container-high transition-colors"
                     >
                       <div className="flex items-center gap-3">
-                        <MsIcon name="drag_indicator" className="text-outline text-[18px]" />
+                        <PortalIcon name="drag_indicator" className="text-outline text-[18px]" />
                         <span className="w-7 h-7 rounded-md bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
                           {idx + 1}
                         </span>
@@ -2302,7 +2302,7 @@ export function SavedReportsStitchPage() {
                           }
                           className="w-7 h-7 rounded flex items-center justify-center text-outline hover:text-error transition-colors"
                         >
-                          <MsIcon name="delete" className="text-[16px]" />
+                          <PortalIcon name="delete" className="text-[16px]" />
                         </button>
                       </div>
                     </div>
@@ -2334,7 +2334,7 @@ export function SavedReportsStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-10 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-10 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                 </div>
@@ -2391,7 +2391,7 @@ export function SavedReportsStitchPage() {
                           key={email}
                           className="px-2.5 py-1 rounded-md bg-surface-container-lowest text-xs font-semibold text-on-surface flex items-center gap-1.5"
                         >
-                          <MsIcon name="mail" className="text-[14px] text-primary" />
+                          <PortalIcon name="mail" className="text-[14px] text-primary" />
                           {email}
                           <button
                             type="button"
@@ -2401,7 +2401,7 @@ export function SavedReportsStitchPage() {
                             }
                             className="hover:text-error"
                           >
-                            <MsIcon name="close" className="text-[12px]" />
+                            <PortalIcon name="close" className="text-[12px]" />
                           </button>
                         </span>
                       ))}
@@ -2423,7 +2423,7 @@ export function SavedReportsStitchPage() {
                       <button
                         type="button"
                         onClick={addRecipient}
-                        className="h-8 px-3 rounded-lg bg-primary text-on-primary text-xs font-bold"
+                        className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-bold"
                       >
                         Add
                       </button>
@@ -2447,7 +2447,7 @@ export function SavedReportsStitchPage() {
                       Sharing Permissions &amp; Data Governance
                     </h4>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-primary-container text-on-primary-container">
+                  <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-primary-container text-primary-foreground-container">
                     {draftTeamAccess === "Revoke Access"
                       ? "Private Workspace"
                       : `Team Shared (${draftRecipients.length + 11} Members)`}
@@ -2456,7 +2456,7 @@ export function SavedReportsStitchPage() {
                 <div className="space-y-2.5">
                   <div className="p-3 rounded-lg bg-surface-container flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs">
+                      <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-xs">
                         MV
                       </div>
                       <div>
@@ -2514,7 +2514,7 @@ export function SavedReportsStitchPage() {
                   onClick={() => handleSaveBuilder(false)}
                   className="px-4 py-2.5 rounded-lg bg-secondary-container hover:bg-secondary-fixed text-xs font-bold text-on-secondary-container transition-colors flex items-center gap-1.5"
                 >
-                  <MsIcon name="bookmark_border" className="text-[16px]" />
+                  <PortalIcon name="bookmark_border" className="text-[16px]" />
                   Save as Draft
                 </button>
               </div>
@@ -2525,7 +2525,7 @@ export function SavedReportsStitchPage() {
                   onClick={() => setActiveStage((s) => Math.max(1, s - 1))}
                   className="px-4 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high disabled:opacity-40 text-xs font-bold text-on-surface flex items-center gap-1 transition-colors"
                 >
-                  <MsIcon name="arrow_back" className="text-[16px]" />
+                  <PortalIcon name="arrow_back" className="text-[16px]" />
                   Previous Step
                 </button>
                 {activeStage < 6 && (
@@ -2535,16 +2535,16 @@ export function SavedReportsStitchPage() {
                     className="px-4 py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-xs font-bold text-on-surface flex items-center gap-1 transition-colors"
                   >
                     Next Step
-                    <MsIcon name="arrow_forward" className="text-[16px]" />
+                    <PortalIcon name="arrow_forward" className="text-[16px]" />
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => handleSaveBuilder(true)}
-                  className="px-6 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-xs font-bold text-on-primary shadow-lg flex items-center gap-2 transition-all active:scale-95"
+                  className="px-6 py-2.5 rounded-lg bg-primary hover:bg-primary-container text-xs font-bold text-primary-foreground shadow-lg flex items-center gap-2 transition-all active:scale-95"
                 >
                   <span>Save &amp; Run Now</span>
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -2558,7 +2558,7 @@ export function SavedReportsStitchPage() {
           <div className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <MsIcon name="share" className="text-primary text-[20px]" />
+                <PortalIcon name="share" className="text-primary text-[20px]" />
                 <h3 className="font-headline font-bold text-lg text-on-surface">
                   Share Snapshot Configuration
                 </h3>
@@ -2568,10 +2568,10 @@ export function SavedReportsStitchPage() {
                 onClick={() => setShareTarget(null)}
                 className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-outline"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
-            <p className="text-xs text-tsc leading-relaxed">
+            <p className="text-xs text-muted-foreground leading-relaxed">
               Grant internal desk members read/export access to{" "}
               <strong className="text-on-surface">{shareTarget.title}</strong> or copy its SEC 17a-4 permalink.
             </p>
@@ -2602,7 +2602,7 @@ export function SavedReportsStitchPage() {
                     variant: "success",
                   });
                 }}
-                className="px-2.5 py-1 rounded-lg bg-primary text-on-primary font-sans font-bold shrink-0"
+                className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-sans font-bold shrink-0"
               >
                 Copy Link
               </button>
@@ -2649,7 +2649,7 @@ export function SavedReportsStitchPage() {
                   });
                   setShareTarget(null);
                 }}
-                className="h-10 px-4 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="h-10 px-4 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 Invite
               </button>
@@ -2676,7 +2676,7 @@ export function SavedReportsStitchPage() {
                 onClick={() => setResultModalRun(null)}
                 className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-outline"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="grid grid-cols-3 gap-3 text-xs">
@@ -2713,7 +2713,7 @@ export function SavedReportsStitchPage() {
                   setResultModalRun(null);
                   navigate(target);
                 }}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 Open Live {resultModalRun.sourceView} ↗
               </button>
@@ -2731,7 +2731,7 @@ export function SavedReportsStitchPage() {
                 <h3 className="font-headline font-bold text-lg text-on-surface">
                   Execution Trace &amp; OLAP Logs
                 </h3>
-                <p className="text-xs text-tsc">
+                <p className="text-xs text-muted-foreground">
                   {logModalRun.reportName} ({logModalRun.timestampUtc})
                 </p>
               </div>
@@ -2740,7 +2740,7 @@ export function SavedReportsStitchPage() {
                 onClick={() => setLogModalRun(null)}
                 className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-outline"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="p-4 rounded-xl bg-surface-container font-mono text-[11px] text-on-surface space-y-1.5 max-h-64 overflow-y-auto">
@@ -2768,7 +2768,7 @@ export function SavedReportsStitchPage() {
                     executeReportRun(logModalRun.reportName, logModalRun.sourceView);
                     setLogModalRun(null);
                   }}
-                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
                 >
                   Retry Execution Now ⚡
                 </button>

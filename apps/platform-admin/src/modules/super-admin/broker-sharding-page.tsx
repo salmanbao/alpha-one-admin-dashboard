@@ -213,7 +213,7 @@ export function BrokerShardingPage() {
         description="Allocate collision-free MT5/cTrader/TradeLocker/Rithmic login blocks across multi-tenant servers, monitor 80% exhaustion thresholds, and rotate Manager API keys."
         actions={
           <Button size="sm" onClick={() => setAllocOpen(true)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            <Plus className="me-1.5 h-3.5 w-3.5" />
             Allocate Login Range Block
           </Button>
         }
@@ -258,14 +258,14 @@ export function BrokerShardingPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Block / Server</th>
                     <th className="px-4 py-2.5">Tenant</th>
                     <th className="px-4 py-2.5">Login Range</th>
                     <th className="px-4 py-2.5">Capacity Utilization</th>
-                    <th className="px-4 py-2.5 text-right">Actions</th>
+                    <th className="px-4 py-2.5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -303,7 +303,7 @@ export function BrokerShardingPage() {
                           </div>
                           <Progress value={Math.min(100, cap.utilizationPct)} />
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           <Button
                             size="sm"
                             variant="outline"
@@ -359,7 +359,7 @@ export function BrokerShardingPage() {
                     className="h-7 w-full text-[11px]"
                     onClick={() => handleRotateManagerKey(srv.id)}
                   >
-                    <RefreshCw className="mr-1.5 h-3 w-3" />
+                    <RefreshCw className="me-1.5 h-3 w-3" />
                     Rotate Manager Key
                   </Button>
                 </div>

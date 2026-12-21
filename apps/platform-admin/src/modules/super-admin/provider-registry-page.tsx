@@ -298,7 +298,7 @@ export function ProviderRegistryPage() {
             <span className="text-muted-foreground/70">
               — click Refresh to re-evaluate provider status checks.
             </span>
-            <span className="ml-auto flex items-center gap-1.5">
+            <span className="ms-auto flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5" aria-hidden />
               <span>As of {new Date(asOf).toLocaleTimeString()}</span>
               <Button size="sm" variant="outline" onClick={handleRefresh} disabled={loading} data-readonly-allow>
@@ -345,7 +345,7 @@ export function ProviderRegistryPage() {
                 className="h-8 max-w-sm rounded-md border bg-background px-3 text-sm"
                 data-readonly-allow
               />
-              <div className="ml-auto flex items-center gap-1.5">
+              <div className="ms-auto flex items-center gap-1.5">
                 {(["operational", "degraded", "down"] as const).map((s) => (
                   <button
                     key={s}
@@ -395,7 +395,7 @@ export function ProviderRegistryPage() {
                     <button
                       key={p.id}
                       className={cn(
-                        "flex w-full flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/40",
+                        "flex w-full flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-start transition-colors hover:bg-muted/40",
                         selected?.id === p.id && "border-primary ring-1 ring-primary/30",
                       )}
                       onClick={() => setSelected(p)}
@@ -508,7 +508,7 @@ export function ProviderRegistryPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <tr className="border-b bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
                       <th className="px-4 py-2.5">Provider & Domain</th>
                       <th className="px-4 py-2.5">Active Tenant Mode</th>
                       <th className="px-4 py-2.5">Shared Pool</th>
@@ -697,7 +697,7 @@ export function ProviderRegistryPage() {
                       </div>
                     </div>
                     <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-50/30 p-2 text-[11px] text-muted-foreground dark:bg-amber-950/10">
-                      <ShieldCheck className="mr-1 inline h-3 w-3" />
+                      <ShieldCheck className="me-1 inline h-3 w-3" />
                       API credentials are never displayed in the UI. Only the fingerprint (
                       {selected.credentialFingerprint}) is shown.
                     </div>

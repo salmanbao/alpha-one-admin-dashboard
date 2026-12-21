@@ -319,7 +319,7 @@ export function TenantSessionsPage() {
                                 variant="outline"
                                 className="border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-400"
                               >
-                                <MapPin className="mr-0.5 h-2.5 w-2.5" /> Unusual location
+                                <MapPin className="me-0.5 h-2.5 w-2.5" /> Unusual location
                               </Badge>
                             )}
                           </div>

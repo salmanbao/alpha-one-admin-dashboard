@@ -288,7 +288,7 @@ export function TenantApiUsagePage() {
           <Building2 className="h-4 w-4 text-muted-foreground" />
           <div>
             <span className="font-medium">{r.row.name}</span>
-            <Badge variant="outline" className="text-[10px] ml-1">
+            <Badge variant="outline" className="text-[10px] ms-1">
               {r.row.plan}
             </Badge>
           </div>
@@ -378,7 +378,7 @@ export function TenantApiUsagePage() {
               openLimitDialog(r.row);
             }}
           >
-            <Save className="mr-1 h-3 w-3" />Edit Limit
+            <Save className="me-1 h-3 w-3" />Edit Limit
           </Button>
           <Button
             size="sm"
@@ -508,7 +508,7 @@ export function TenantApiUsagePage() {
                   </div>
                   <div className="flex flex-wrap gap-2 pt-2">
                     <Button size="sm" onClick={() => openLimitDialog(selectedItem.row)}>
-                      <Save className="mr-1.5 h-3.5 w-3.5" /> Edit Custom Limit
+                      <Save className="me-1.5 h-3.5 w-3.5" /> Edit Custom Limit
                     </Button>
                     <Button
                       size="sm"
@@ -518,7 +518,7 @@ export function TenantApiUsagePage() {
                         navigate("tenant-detail", { id: selectedItem.row.tenantId });
                       }}
                     >
-                      Open Tenant Detail <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                      Open Tenant Detail <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>

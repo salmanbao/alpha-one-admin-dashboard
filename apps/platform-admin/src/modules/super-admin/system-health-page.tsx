@@ -124,12 +124,12 @@ export function SystemHealthPage() {
             <>
               {canOpenBridgeSync ? (
                 <Button variant="outline" size="sm" onClick={() => navigate("bridge-sync-log")}>
-                  <Activity className="mr-1.5 h-4 w-4" /> Bridge Sync
+                  <Activity className="me-1.5 h-4 w-4" /> Bridge Sync
                 </Button>
               ) : null}
               {canOpenIncidents ? (
                 <Button variant="outline" size="sm" onClick={() => navigate("incident-center")}>
-                  <Clock className="mr-1.5 h-4 w-4" /> Incident Center
+                  <Clock className="me-1.5 h-4 w-4" /> Incident Center
                 </Button>
               ) : null}
             </>
@@ -193,7 +193,7 @@ export function SystemHealthPage() {
                     className="h-7 px-2.5 text-xs capitalize"
                   >
                     {s}
-                    <span className="ml-1 text-[11px] tabular-nums opacity-75">
+                    <span className="ms-1 text-[11px] tabular-nums opacity-75">
                       ({filterCounts[s] ?? 0})
                     </span>
                   </Button>

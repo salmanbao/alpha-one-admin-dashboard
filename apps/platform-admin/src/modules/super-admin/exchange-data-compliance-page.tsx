@@ -77,7 +77,7 @@ export function ExchangeDataCompliancePage() {
         icon={FileSpreadsheet}
         actions={
           <Button size="sm" onClick={handleExportMonthlyCmeReport}>
-            <Download className="mr-1.5 h-3.5 w-3.5" />
+            <Download className="me-1.5 h-3.5 w-3.5" />
             Export Monthly CME CSV
           </Button>
         }
@@ -126,11 +126,11 @@ export function ExchangeDataCompliancePage() {
                 <TableRow>
                   <TableHead>Tenant & Feed Vendor</TableHead>
                   <TableHead>Exchanges</TableHead>
-                  <TableHead className="text-right">Non-Pro / Pro</TableHead>
-                  <TableHead className="text-right">Flagged Pro</TableHead>
-                  <TableHead className="text-right">Expected vs. Billed</TableHead>
+                  <TableHead className="text-end">Non-Pro / Pro</TableHead>
+                  <TableHead className="text-end">Flagged Pro</TableHead>
+                  <TableHead className="text-end">Expected vs. Billed</TableHead>
                   <TableHead>Audit Status</TableHead>
-                  <TableHead className="text-right">Remediation</TableHead>
+                  <TableHead className="text-end">Remediation</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -143,15 +143,15 @@ export function ExchangeDataCompliancePage() {
                       </div>
                     </TableCell>
                     <TableCell className="font-mono text-xs">{row.exchanges.join(", ")}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {row.nonProSeats.toLocaleString()} / {row.proSeats}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    <TableCell className="text-end font-mono font-semibold tabular-nums">
                       <span className={row.flaggedProDiscrepancies > 0 ? "text-rose-600" : "text-emerald-600"}>
                         {row.flaggedProDiscrepancies}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
                       <div>Exp: {formatCurrency(recon.expectedExchangeFeeUsd)}</div>
                       <div className="text-muted-foreground">Billed: {formatCurrency(row.billedToTenantUsd)}</div>
                     </TableCell>
@@ -168,7 +168,7 @@ export function ExchangeDataCompliancePage() {
                         {recon.status.replace(/_/g, " ")}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button
                         size="sm"
                         variant={row.flaggedProDiscrepancies > 0 ? "default" : "outline"}
@@ -181,7 +181,7 @@ export function ExchangeDataCompliancePage() {
                           });
                         }}
                       >
-                        <Send className="mr-1.5 h-3.5 w-3.5" />
+                        <Send className="me-1.5 h-3.5 w-3.5" />
                         {row.flaggedProDiscrepancies > 0 ? "Issue Pro Notice" : "Compliant"}
                       </Button>
                     </TableCell>

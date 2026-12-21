@@ -97,7 +97,7 @@ export function ConfigFieldControl({
         <>
           {field.label}
           {field.required ? (
-            <span className="ml-1 text-destructive" aria-hidden="true">
+            <span className="ms-1 text-destructive" aria-hidden="true">
               *
             </span>
           ) : null}

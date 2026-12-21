@@ -231,7 +231,7 @@ export function TenantOffboardingPage() {
       cell: (r) => (
         <button
           type="button"
-          className="flex items-center gap-2 text-left hover:underline underline-offset-2"
+          className="flex items-center gap-2 text-start hover:underline underline-offset-2"
           onClick={(e) => {
             e.stopPropagation();
             navigate("tenant-detail", { id: r.tenantId });
@@ -358,7 +358,7 @@ export function TenantOffboardingPage() {
                   setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "purge" });
                 }}
               >
-                <Trash2 className="h-3 w-3 mr-1" /> Schedule Purge
+                <Trash2 className="h-3 w-3 me-1" /> Schedule Purge
               </Button>
             ) : (
               <Button
@@ -370,7 +370,7 @@ export function TenantOffboardingPage() {
                   setPending({ tenantId: r.tenantId, tenant: r.tenant, action: "export" });
                 }}
               >
-                <Download className="h-3 w-3 mr-1" /> Export
+                <Download className="h-3 w-3 me-1" /> Export
               </Button>
             )}
             {canRestore ? (
@@ -384,7 +384,7 @@ export function TenantOffboardingPage() {
                 }}
                 aria-label={`Restore ${r.tenant} from purge window`}
               >
-                <RotateCcw className="h-3 w-3 mr-1" /> Restore
+                <RotateCcw className="h-3 w-3 me-1" /> Restore
               </Button>
             ) : null}
           </div>
@@ -429,7 +429,7 @@ export function TenantOffboardingPage() {
               onClick={handleLaunchWizard}
               disabled={tenantRoster.length === 0}
             >
-              <Plus className="h-3.5 w-3.5 mr-1" /> Offboard tenant…
+              <Plus className="h-3.5 w-3.5 me-1" /> Offboard tenant…
             </Button>
           </div>
         }
@@ -867,7 +867,7 @@ export function TenantOffboardingPage() {
                           variant="outline"
                           onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "export" })}
                         >
-                          <Download className="h-3.5 w-3.5 mr-1" /> Export Archive
+                          <Download className="h-3.5 w-3.5 me-1" /> Export Archive
                         </Button>
                         <Button
                           size="sm"
@@ -886,7 +886,7 @@ export function TenantOffboardingPage() {
                             variant="outline"
                             onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "restore" })}
                           >
-                            <RotateCcw className="h-3.5 w-3.5 mr-1" /> Restore Tenant
+                            <RotateCcw className="h-3.5 w-3.5 me-1" /> Restore Tenant
                           </Button>
                         ) : null}
                         {canPurge ? (
@@ -900,7 +900,7 @@ export function TenantOffboardingPage() {
                             }
                             onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "purge" })}
                           >
-                            <Trash2 className="h-3.5 w-3.5 mr-1" /> Schedule Purge
+                            <Trash2 className="h-3.5 w-3.5 me-1" /> Schedule Purge
                           </Button>
                         ) : null}
                       </div>

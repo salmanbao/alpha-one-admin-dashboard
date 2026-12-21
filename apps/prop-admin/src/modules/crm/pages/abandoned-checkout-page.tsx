@@ -627,7 +627,7 @@ export function AbandonedCheckoutsPage() {
         icon={ShoppingBag}
         actions={
           <Button size="sm" onClick={handleExecuteWinBackBatch}>
-            <Send className="mr-1.5 h-3.5 w-3.5" /> Execute Win-Back Batch (WINBACK15)
+            <Send className="me-1.5 h-3.5 w-3.5" /> Execute Win-Back Batch (WINBACK15)
           </Button>
         }
       />
@@ -790,13 +790,13 @@ export function AbandonedCheckoutsPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search trader, ID, tier…"
                 aria-label="Search abandoned checkouts"
-                className="h-8 w-52 pl-8 text-xs"
+                className="h-8 w-52 ps-8 text-xs"
               />
             </div>
 
@@ -845,7 +845,7 @@ export function AbandonedCheckoutsPage() {
                   setStatusFilter("all");
                 }}
               >
-                <X className="mr-1 h-3.5 w-3.5" /> Clear
+                <X className="me-1 h-3.5 w-3.5" /> Clear
               </Button>
             )}
           </div>
@@ -942,7 +942,7 @@ export function AbandonedCheckoutsPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <div className="mr-2 text-right">
+                      <div className="me-2 text-end">
                         <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                           {r.status === "recovered" && calc.discountPct > 0
                             ? "Net Recovered"

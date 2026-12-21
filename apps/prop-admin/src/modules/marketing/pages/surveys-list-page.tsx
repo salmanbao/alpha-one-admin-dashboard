@@ -21,7 +21,7 @@ export function SurveysListPage(){
   const [,tick]=useState(0); const rows=listSurveys();
   const [open,setOpen]=useState(false); const [name,setName]=useState(""); const [type,setType]=useState("nps"); const [ch,setCh]=useState("email");
   const cols: Column<Survey>[] = [
-    {key:"name",header:"Survey",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>navigate("survey-builder",{id:r.id})}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.type} · {r.channel}</span></button>},
+    {key:"name",header:"Survey",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>navigate("survey-builder",{id:r.id})}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.type} · {r.channel}</span></button>},
     {key:"st",header:"Status",cell:r=><StatusBadge tone={stTone(r.status) as any}>{r.status}</StatusBadge>},
     {key:"trig",header:"Trigger / segment",cell:r=><span className="text-xs">{r.trigger.event||r.trigger.milestone||"—"} · {r.segment||"all"}</span>},
     {key:"resp",header:"Responses",numeric:true,cell:r=>r.responses.toLocaleString()},
@@ -31,7 +31,7 @@ export function SurveysListPage(){
   return (
     <Page>
       <PageHeader title="Surveys & NPS" description="Structured voice-of-customer: NPS after payout, post-challenge surveys; responses feed retention segments and automation flows." icon={ClipboardList}
-        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="mr-1 h-4 w-4"/>New survey</Button>} />
+        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="me-1 h-4 w-4"/>New survey</Button>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-4"><MetricCard label="Surveys" value={String(rows.length)}/><MetricCard label="Active" value={String(rows.filter(r=>r.status==="active").length)} tone="positive"/><MetricCard label="Responses" value={String(rows.reduce((s,r)=>s+r.responses,0))}/><MetricCard label="Avg NPS" value="74" tone="positive"/></div>
         <DataTable columns={cols} data={rows} rowKey={r=>r.id} pageSize={10} searchableText={r=>`${r.name} ${r.type} ${r.channel}`}/>

@@ -88,7 +88,7 @@ export function FuturesEconomicsConsole() {
         actions={
           <Button size="sm" variant="outline" onClick={() => navigate("futures-billing")}>
             Open CME Seats &amp; Recurring Billing
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
           </Button>
         }
       />
@@ -130,7 +130,7 @@ export function FuturesEconomicsConsole() {
               </CardDescription>
             </CardHeader>
             <CardContent className="p-0">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Tier</th>
@@ -138,7 +138,7 @@ export function FuturesEconomicsConsole() {
                     <th className="px-3 py-2.5">Max Minis</th>
                     <th className="px-3 py-2.5">Max Micros</th>
                     <th className="px-3 py-2.5">Ratio</th>
-                    <th className="px-4 py-2.5 text-right">Unlocked</th>
+                    <th className="px-4 py-2.5 text-end">Unlocked</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -191,7 +191,7 @@ export function FuturesEconomicsConsole() {
                         <td className="px-3 py-2.5 font-mono">
                           <Badge variant="outline">{ratio}:1</Badge>
                         </td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 text-end">
                           <Switch
                             checked={tier.unlocked}
                             onCheckedChange={(checked) =>
@@ -241,7 +241,7 @@ export function FuturesEconomicsConsole() {
                   </div>
                 </div>
                 <Button size="sm" onClick={handleAddTier} className="sm:col-span-2">
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  <Plus className="me-1.5 h-3.5 w-3.5" />
                   Append Ladder Tier
                 </Button>
               </CardContent>

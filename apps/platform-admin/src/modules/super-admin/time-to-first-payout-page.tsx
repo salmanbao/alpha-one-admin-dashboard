@@ -100,7 +100,7 @@ export function TimeToFirstPayoutPage() {
         icon={TrendingUp}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={tenantData.length === 0}>
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         }
       />

@@ -262,7 +262,7 @@ export function TenantCheckoutMethodsWorkspace({
                   className="h-7 px-2 text-xs"
                   onClick={onOpenTenantDetail}
                 >
-                  Open Tenant Detail <ExternalLink className="ml-1 h-3 w-3" />
+                  Open Tenant Detail <ExternalLink className="ms-1 h-3 w-3" />
                 </Button>
               )}
             </div>
@@ -285,7 +285,7 @@ export function TenantCheckoutMethodsWorkspace({
               </SelectContent>
             </Select>
             <Button size="sm" variant="outline" onClick={handleApplyPreset}>
-              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+              <SlidersHorizontal className="me-1.5 h-3.5 w-3.5" />
               Apply Preset
             </Button>
           </div>
@@ -339,7 +339,7 @@ export function TenantCheckoutMethodsWorkspace({
           </div>
         </CardHeader>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-start text-sm">
             <thead className="border-b bg-muted/20 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">Payment Method</th>
@@ -349,7 +349,7 @@ export function TenantCheckoutMethodsWorkspace({
                 <th className="px-4 py-3">Platform Provisioned</th>
                 <th className="px-4 py-3">Policy Lock</th>
                 <th className="px-4 py-3">Prop Firm Status</th>
-                <th className="px-4 py-3 text-right">Configure</th>
+                <th className="px-4 py-3 text-end">Configure</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -439,12 +439,12 @@ export function TenantCheckoutMethodsWorkspace({
                       >
                         {cfg.platformLocked ? (
                           <>
-                            <Lock className="mr-1 h-3 w-3 text-amber-600" />
+                            <Lock className="me-1 h-3 w-3 text-amber-600" />
                             Locked
                           </>
                         ) : (
                           <>
-                            <LockOpen className="mr-1 h-3 w-3 text-muted-foreground" />
+                            <LockOpen className="me-1 h-3 w-3 text-muted-foreground" />
                             Unlocked
                           </>
                         )}
@@ -480,7 +480,7 @@ export function TenantCheckoutMethodsWorkspace({
                       )}
                     </td>
 
-                    <td className="px-4 py-3 text-right align-top">
+                    <td className="px-4 py-3 text-end align-top">
                       <Button
                         size="sm"
                         variant="outline"
@@ -493,7 +493,7 @@ export function TenantCheckoutMethodsWorkspace({
                           })
                         }
                       >
-                        <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+                        <Settings2 className="me-1.5 h-3.5 w-3.5" />
                         Configure
                       </Button>
                     </td>
@@ -985,7 +985,7 @@ export function TenantCheckoutMethodsPage() {
                         setDecisionModal({ req, decision: "declined" });
                       }}
                     >
-                      <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                      <XCircle className="me-1.5 h-3.5 w-3.5" />
                       Decline
                     </Button>
                     <Button
@@ -996,7 +996,7 @@ export function TenantCheckoutMethodsPage() {
                         setDecisionModal({ req, decision: "approved" });
                       }}
                     >
-                      <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                      <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                       Approve &amp; Provision
                     </Button>
                   </div>
@@ -1041,14 +1041,14 @@ export function TenantCheckoutMethodsPage() {
             </div>
           </CardHeader>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead className="border-b bg-muted/20 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 <tr>
                   <th className="px-4 py-2.5">Prop Firm</th>
                   <th className="px-4 py-2.5">Provisioned</th>
                   <th className="px-4 py-2.5">Firm Live</th>
                   <th className="px-4 py-2.5">Method Coverage</th>
-                  <th className="px-4 py-2.5 text-right">Action</th>
+                  <th className="px-4 py-2.5 text-end">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -1077,7 +1077,7 @@ export function TenantCheckoutMethodsPage() {
                       <td className="px-4 py-2.5 tabular-nums font-medium">
                         {row.firmActive} active
                         {row.locked > 0 && (
-                          <span className="ml-1.5 text-amber-600">
+                          <span className="ms-1.5 text-amber-600">
                             ({row.locked} locked)
                           </span>
                         )}
@@ -1103,7 +1103,7 @@ export function TenantCheckoutMethodsPage() {
                           })}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-2.5 text-end">
                         <Button
                           size="sm"
                           variant={isSelected ? "default" : "outline"}

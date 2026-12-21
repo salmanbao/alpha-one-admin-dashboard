@@ -334,19 +334,19 @@ export function ProfilePage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href={`/trader-record/${recordSlug}`}>
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                 Public Track Record
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/verification">
-                <UserCheck className="mr-1.5 h-3.5 w-3.5" />
+                <UserCheck className="me-1.5 h-3.5 w-3.5" />
                 KYC Status
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/profile-security">
-                <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                <ShieldCheck className="me-1.5 h-3.5 w-3.5" />
                 Security Hub
               </Link>
             </Button>
@@ -377,7 +377,7 @@ export function ProfilePage() {
                   onClick={() => fileInputRef.current?.click()}
                   aria-label="Upload profile photo"
                   title="Upload profile photo"
-                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105"
+                  className="absolute -bottom-1 -end-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105"
                 >
                   <Camera className="h-3.5 w-3.5" />
                 </button>
@@ -438,7 +438,7 @@ export function ProfilePage() {
             <div className="flex flex-wrap items-center gap-2">
               {store.profile.avatarUrl ? (
                 <Button variant="ghost" size="sm" onClick={handleRemoveAvatar}>
-                  <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                  <Trash2 className="me-1.5 h-3.5 w-3.5" />
                   Remove Photo
                 </Button>
               ) : null}
@@ -447,7 +447,7 @@ export function ProfilePage() {
                 size="sm"
                 onClick={() => copyText("Referral Code", store.profile.referralCode)}
               >
-                <Copy className="mr-1.5 h-3.5 w-3.5" />
+                <Copy className="me-1.5 h-3.5 w-3.5" />
                 {store.profile.referralCode}
               </Button>
             </div>
@@ -519,7 +519,7 @@ export function ProfilePage() {
                         <Label htmlFor="prof-name">Full Legal Name</Label>
                         {kycLocked ? (
                           <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
-                            <Lock className="mr-1 h-2.5 w-2.5" />
+                            <Lock className="me-1 h-2.5 w-2.5" />
                             KYC Verified
                           </Badge>
                         ) : null}
@@ -564,7 +564,7 @@ export function ProfilePage() {
                         <Label htmlFor="prof-country">Country / Jurisdiction</Label>
                         {kycLocked ? (
                           <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
-                            <Lock className="mr-1 h-2.5 w-2.5" />
+                            <Lock className="me-1 h-2.5 w-2.5" />
                             KYC Verified
                           </Badge>
                         ) : null}
@@ -682,7 +682,7 @@ export function ProfilePage() {
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <Button type="submit">
-                      <Check className="mr-1.5 h-4 w-4" />
+                      <Check className="me-1.5 h-4 w-4" />
                       Save Profile
                     </Button>
                     <Button variant="ghost" size="sm" asChild>
@@ -756,7 +756,7 @@ export function ProfilePage() {
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button variant="outline" size="sm" className="w-full">
-                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                        <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                         Reset Demo Workspace
                       </Button>
                     </AlertDialogTrigger>
@@ -998,7 +998,7 @@ export function ProfilePage() {
                   </div>
                   <Button variant="outline" size="sm" asChild>
                     <Link href="/trading-credentials">
-                      <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                      <KeyRound className="me-1.5 h-3.5 w-3.5" />
                       Credentials
                     </Link>
                   </Button>
@@ -1027,7 +1027,7 @@ export function ProfilePage() {
                     <TableHead>Location</TableHead>
                     <TableHead>IP Address</TableHead>
                     <TableHead>Last Active</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead className="text-end">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1042,7 +1042,7 @@ export function ProfilePage() {
                       </TableCell>
                       <TableCell className="font-mono text-xs">{ses.ip}</TableCell>
                       <TableCell className="text-xs">{ses.lastActive}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         {ses.current ? (
                           <Badge>Current Device</Badge>
                         ) : (

@@ -247,7 +247,7 @@ export function RiskUnprofitableCountriesPage() {
         icon={Globe}
         actions={
           <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -280,18 +280,18 @@ export function RiskUnprofitableCountriesPage() {
             <Filter className="h-3.5 w-3.5" />
             <span>Filters</span>
             {activeFilters > 0 ? (
-              <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+              <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
                 {activeFilters}
               </Badge>
             ) : null}
           </div>
           <div className="relative w-full md:w-56">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search country code…"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
               aria-label="Search countries"
             />
           </div>
@@ -316,7 +316,7 @@ export function RiskUnprofitableCountriesPage() {
               <X className="h-3 w-3" /> Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ms-auto text-xs text-muted-foreground">
             {filtered.length} of {allRows.length} countries
           </span>
         </div>

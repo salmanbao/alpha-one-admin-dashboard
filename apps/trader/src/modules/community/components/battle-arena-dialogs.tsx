@@ -300,7 +300,7 @@ function CreateBattleForm({
               disabled={!policy.sameChallengeEnabled}
               onClick={() => setMode("same_challenge")}
               className={cn(
-                "rounded-lg border p-3 text-left transition-colors",
+                "rounded-lg border p-3 text-start transition-colors",
                 mode === "same_challenge"
                   ? "border-primary bg-primary/5"
                   : "border-border hover:bg-muted/40",
@@ -320,7 +320,7 @@ function CreateBattleForm({
               disabled={!policy.crossChallengeEnabled}
               onClick={() => setMode("cross_challenge")}
               className={cn(
-                "rounded-lg border p-3 text-left transition-colors",
+                "rounded-lg border p-3 text-start transition-colors",
                 mode === "cross_challenge"
                   ? "border-primary bg-primary/5"
                   : "border-border hover:bg-muted/40",
@@ -699,7 +699,7 @@ function AcceptBattleBody({
               {match.challenger.challengeTierLabel} · {match.challenger.eloRating} ELO
             </div>
           </div>
-          <div className="sm:text-right">
+          <div className="sm:text-end">
             <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
               Prize Pool &amp; Window
             </div>
@@ -1255,11 +1255,11 @@ function BattleInspectorBody({
             {sandboxOpen ? (
               <div className="mt-2.5 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2.5">
                 <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleTick}>
-                  <Play className="mr-1.5 h-3 w-3" />
+                  <Play className="me-1.5 h-3 w-3" />
                   Simulate Session Tick
                 </Button>
                 <Button variant="secondary" size="sm" className="h-7 text-xs" onClick={handleSettle}>
-                  <Trophy className="mr-1.5 h-3 w-3" />
+                  <Trophy className="me-1.5 h-3 w-3" />
                   Force Settle Now
                 </Button>
               </div>
@@ -1272,7 +1272,7 @@ function BattleInspectorBody({
         {match.status === "live" && (
           <>
             <Button variant="ghost" size="sm" onClick={() => setFlagMode((v) => !v)}>
-              <Flag className="mr-1.5 h-3.5 w-3.5" />
+              <Flag className="me-1.5 h-3.5 w-3.5" />
               Report / Flag
             </Button>
             <Button size="sm" asChild>
@@ -1285,7 +1285,7 @@ function BattleInspectorBody({
                       : activeAccountId,
                 )}`}
               >
-                <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                <Terminal className="me-1.5 h-3.5 w-3.5" />
                 Open Terminal to Trade Duel
               </Link>
             </Button>
@@ -1303,7 +1303,7 @@ function BattleInspectorBody({
               onRematch(targetId);
             }}
           >
-            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+            <RotateCcw className="me-1.5 h-3.5 w-3.5" />
             Rematch {challenger.traderId === traderId ? opponent.traderName.split(" ")[0] : challenger.traderName.split(" ")[0]}
           </Button>
         ) : null}

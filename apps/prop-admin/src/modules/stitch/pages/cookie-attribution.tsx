@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -316,7 +316,7 @@ export function CookieAttributionStitchPage() {
       <div className="flex flex-col w-full">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-6">
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase text-tsc">
+            <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground">
               <span>OPERATIONS CORE</span>
               <span>/</span>
               <span>GROWTH &amp; ECOSYSTEM</span>
@@ -327,9 +327,9 @@ export function CookieAttributionStitchPage() {
             </div>
             <div className="flex items-baseline gap-3 flex-wrap">
               <h1 className="font-headline text-3xl font-bold tracking-tight text-on-surface">Cookie Attribution Report</h1>
-              <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-surface-container-high text-tsc">MODEL_V4_PROD_REVISION_88c</span>
+              <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-surface-container-high text-muted-foreground">MODEL_V4_PROD_REVISION_88c</span>
             </div>
-            <p className="text-xs text-tsc max-w-3xl leading-relaxed">
+            <p className="text-xs text-muted-foreground max-w-3xl leading-relaxed">
               First-touch vs. last-touch attribution comparative variance, multi-touch payout modeling, and revenue shift simulation across institutional
               affiliate tiers.
             </p>
@@ -337,11 +337,11 @@ export function CookieAttributionStitchPage() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container text-[11px] font-mono text-on-surface-variant shadow-sm">
-                <MsIcon name="verified_user" className="text-[14px] text-primary" />
+                <PortalIcon name="verified_user" className="text-[14px] text-primary" />
                 <span className="font-bold">SEC 17a-4 / WORM</span>
-                <span className="text-[9px] text-tsc">#a8f9c2</span>
+                <span className="text-[9px] text-muted-foreground">#a8f9c2</span>
               </div>
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container text-[11px] font-medium text-tsc shadow-sm">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container text-[11px] font-medium text-muted-foreground shadow-sm">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                 <span>{activeStats.name.toUpperCase()}</span>
               </div>
@@ -353,15 +353,15 @@ export function CookieAttributionStitchPage() {
                 id="toggle-settings-btn"
                 onClick={() => setSo1(true)}
               >
-                <MsIcon name="tune" className="text-[16px]" />
+                <PortalIcon name="tune" className="text-[16px]" />
                 <span>Model Settings</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleExportCsv(filteredPartners, "cookie-attribution-model")}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-all shadow-md cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all shadow-md cursor-pointer"
               >
-                <MsIcon name="download" className="text-[16px]" />
+                <PortalIcon name="download" className="text-[16px]" />
                 <span>Export Model CSV</span>
               </button>
             </div>
@@ -375,19 +375,19 @@ export function CookieAttributionStitchPage() {
               onClick={() => setDateRangeIdx((i) => (i + 1) % DATE_RANGES.length)}
               className="flex items-center gap-2 px-3 py-1.5 bg-surface-container-lowest rounded-lg text-xs font-medium text-on-surface shadow-sm cursor-pointer hover:bg-surface-container transition-colors"
             >
-              <MsIcon name="calendar_today" className="text-[16px] text-primary" />
+              <PortalIcon name="calendar_today" className="text-[16px] text-primary" />
               <span className="font-semibold">{currentRange.label}</span>
-              <span className="text-tsc">({currentRange.span})</span>
-              <MsIcon name="expand_more" className="text-[14px] text-tsc ml-1" />
+              <span className="text-muted-foreground">({currentRange.span})</span>
+              <PortalIcon name="expand_more" className="text-[14px] text-muted-foreground ms-1" />
             </button>
             <div className="h-4 w-px bg-surface-variant hidden sm:block"></div>
-            <div className="flex items-center gap-1.5 text-xs text-tsc">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="font-medium">Lookback Window:</span>
               <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-[11px] text-on-surface font-semibold">
                 {lookbackWindow} Days (Rolling)
               </span>
             </div>
-            <div className="flex items-center gap-1.5 text-xs text-tsc">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span className="font-medium">Direct Ingress Grace:</span>
               <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-[11px] text-on-surface font-semibold">
                 {gracePeriod} Hours
@@ -395,12 +395,12 @@ export function CookieAttributionStitchPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-tsc">AUDIT HASH:</span>
+            <span className="text-[11px] font-mono text-muted-foreground">AUDIT HASH:</span>
             <code className="text-[10px] font-mono bg-surface-container px-2 py-0.5 rounded text-on-surface-variant font-semibold">
               sha256:7f9b8c0...4102d
             </code>
-            <button type="button" onClick={handleCopyHash} className="p-1 text-tsc hover:text-on-surface transition-colors cursor-pointer" title="Copy Hash">
-              <MsIcon name="content_copy" className="text-[14px]" />
+            <button type="button" onClick={handleCopyHash} className="p-1 text-muted-foreground hover:text-on-surface transition-colors cursor-pointer" title="Copy Hash">
+              <PortalIcon name="content_copy" className="text-[14px]" />
             </button>
           </div>
         </div>
@@ -409,11 +409,11 @@ export function CookieAttributionStitchPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 gap-2">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
-                <MsIcon name="account_tree" className="text-[18px]" />
+                <PortalIcon name="account_tree" className="text-[18px]" />
               </div>
               <div>
                 <h2 className="text-sm font-bold text-on-surface font-headline tracking-tight">Active Attribution Model Simulation</h2>
-                <p className="text-[11px] text-tsc">
+                <p className="text-[11px] text-muted-foreground">
                   Switch dynamic attribution algorithms to re-weight gross pipeline conversion and calculate partner variance in real time.
                 </p>
               </div>
@@ -422,20 +422,20 @@ export function CookieAttributionStitchPage() {
               <button
                 type="button"
                 onClick={() => setMethodologyOpen((v) => !v)}
-                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-container-low text-xs font-semibold text-tsc hover:text-primary transition-colors cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-container-low text-xs font-semibold text-muted-foreground hover:text-primary transition-colors cursor-pointer"
               >
-                <MsIcon name="info" className="text-[16px] text-primary" />
+                <PortalIcon name="info" className="text-[16px] text-primary" />
                 <span>Methodology &amp; Rule Weighting</span>
               </button>
               {methodologyOpen && (
-                <div className="absolute right-0 top-full mt-2 w-80 p-3.5 bg-surface-container-lowest rounded-xl shadow-xl z-30 border border-surface-container">
+                <div className="absolute end-0 top-full mt-2 w-80 p-3.5 bg-surface-container-lowest rounded-xl shadow-xl z-30 border border-surface-container">
                   <div className="flex items-center justify-between mb-2">
                     <h3 className="text-xs font-bold font-headline text-on-surface">Model Definitions</h3>
-                    <button type="button" onClick={() => setMethodologyOpen(false)} className="text-tsc hover:text-on-surface cursor-pointer">
-                      <MsIcon name="close" className="text-[14px]" />
+                    <button type="button" onClick={() => setMethodologyOpen(false)} className="text-muted-foreground hover:text-on-surface cursor-pointer">
+                      <PortalIcon name="close" className="text-[14px]" />
                     </button>
                   </div>
-                  <ul className="text-[11px] text-tsc space-y-1.5 leading-snug">
+                  <ul className="text-[11px] text-muted-foreground space-y-1.5 leading-snug">
                     <li>
                       <strong className="text-on-surface">First-Touch:</strong> 100% credit to the discovery campaign introducing the trader.
                     </li>
@@ -515,23 +515,23 @@ export function CookieAttributionStitchPage() {
                     <span
                       className={`text-[9px] font-bold tracking-wider uppercase px-2 py-0.5 rounded-full ${
                         selected
-                          ? "bg-primary text-on-primary"
+                          ? "bg-primary text-primary-foreground"
                           : m.id === "position-based"
                             ? "bg-tertiary-container text-on-tertiary-container"
-                            : "bg-surface-container text-tsc"
+                            : "bg-surface-container text-muted-foreground"
                       }`}
                     >
                       {m.badge}
                     </span>
-                    <MsIcon
+                    <PortalIcon
                       name={selected ? "radio_button_checked" : "radio_button_unchecked"}
-                      className={`text-[18px] ${selected ? "text-primary" : "text-tsc"}`}
+                      className={`text-[18px] ${selected ? "text-primary" : "text-muted-foreground"}`}
                       fill={selected}
                     />
                   </div>
                   <div className="text-xs font-bold text-on-surface">{m.title}</div>
-                  <div className="text-[11px] text-tsc mt-1 leading-snug">{m.desc}</div>
-                  <div className="mt-3 pt-2 flex items-center justify-between text-[10px] font-mono text-tsc">
+                  <div className="text-[11px] text-muted-foreground mt-1 leading-snug">{m.desc}</div>
+                  <div className="mt-3 pt-2 flex items-center justify-between text-[10px] font-mono text-muted-foreground">
                     <span>Formula</span>
                     <span className={`font-bold ${m.id === "position-based" || selected ? "text-primary" : "text-on-surface"}`}>{m.formula}</span>
                   </div>
@@ -544,8 +544,8 @@ export function CookieAttributionStitchPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
           <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Total Attributed Revenue</span>
-              <MsIcon name="payments" className="text-[18px] text-primary" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Attributed Revenue</span>
+              <PortalIcon name="payments" className="text-[18px] text-primary" />
             </div>
             <div className="my-3">
               <div className="text-2xl font-bold font-mono text-on-surface tracking-tight" id="kpi-total-revenue">
@@ -553,13 +553,13 @@ export function CookieAttributionStitchPage() {
               </div>
               <div className="flex items-center gap-1.5 mt-1.5">
                 <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-primary px-2 py-0.5 rounded-full bg-primary-fixed/30">
-                  <MsIcon name="trending_up" className="text-[12px]" />
+                  <PortalIcon name="trending_up" className="text-[12px]" />
                   {activeStats.variance}
                 </span>
-                <span className="text-[11px] text-tsc">vs. First-Touch</span>
+                <span className="text-[11px] text-muted-foreground">vs. First-Touch</span>
               </div>
             </div>
-            <div className="pt-2 text-[11px] text-tsc flex items-center gap-1.5">
+            <div className="pt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
               <span>Based on 3,428 qualified challenge orders</span>
             </div>
@@ -567,19 +567,19 @@ export function CookieAttributionStitchPage() {
 
           <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Payout Discrepancy Risk</span>
-              <MsIcon name="warning" className="text-[18px] text-tertiary" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Payout Discrepancy Risk</span>
+              <PortalIcon name="warning" className="text-[18px] text-tertiary" />
             </div>
             <div className="my-3">
               <div className="text-2xl font-bold font-mono text-on-surface tracking-tight">{activeStats.riskPartners}</div>
               <div className="flex items-center gap-1.5 mt-1.5">
                 <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-tertiary px-2 py-0.5 rounded-full bg-tertiary-fixed/40">
-                  <MsIcon name="priority_high" className="text-[12px]" />
+                  <PortalIcon name="priority_high" className="text-[12px]" />
                   High Variance (&gt;10%)
                 </span>
               </div>
             </div>
-            <div className="pt-2 text-[11px] text-tsc flex items-center gap-1.5">
+            <div className="pt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
               <span>Model: {activeStats.name}</span>
             </div>
@@ -587,8 +587,8 @@ export function CookieAttributionStitchPage() {
 
           <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Affiliates Gaining</span>
-              <MsIcon name="north_east" className="text-[18px] text-primary" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Affiliates Gaining</span>
+              <PortalIcon name="north_east" className="text-[18px] text-primary" />
             </div>
             <div className="my-3">
               <div className="text-2xl font-bold font-mono text-on-surface tracking-tight">{activeStats.gaining}</div>
@@ -598,16 +598,16 @@ export function CookieAttributionStitchPage() {
                 </span>
               </div>
             </div>
-            <div className="pt-2 text-[11px] text-tsc flex items-center gap-1.5">
-              <MsIcon name="arrow_upward" className="text-[13px] text-primary" />
+            <div className="pt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
+              <PortalIcon name="arrow_upward" className="text-[13px] text-primary" />
               <span>Closers, review portals &amp; promo bots</span>
             </div>
           </div>
 
           <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Affiliates Losing</span>
-              <MsIcon name="south_east" className="text-[18px] text-error" />
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Affiliates Losing</span>
+              <PortalIcon name="south_east" className="text-[18px] text-error" />
             </div>
             <div className="my-3">
               <div className="text-2xl font-bold font-mono text-on-surface tracking-tight">{activeStats.losing}</div>
@@ -617,8 +617,8 @@ export function CookieAttributionStitchPage() {
                 </span>
               </div>
             </div>
-            <div className="pt-2 text-[11px] text-tsc flex items-center gap-1.5">
-              <MsIcon name="arrow_downward" className="text-[13px] text-error" />
+            <div className="pt-2 text-[11px] text-muted-foreground flex items-center gap-1.5">
+              <PortalIcon name="arrow_downward" className="text-[13px] text-error" />
               <span>YouTubers, trading coaches &amp; discovery hubs</span>
             </div>
           </div>
@@ -628,18 +628,18 @@ export function CookieAttributionStitchPage() {
           <div className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex flex-col gap-1">
               <h2 className="text-base font-bold font-headline text-on-surface">Affiliate Multi-Model Ledger</h2>
-              <span className="text-xs text-tsc">Click any partner row to inspect touchpoint attribution audit trail.</span>
+              <span className="text-xs text-muted-foreground">Click any partner row to inspect touchpoint attribution audit trail.</span>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative w-64">
-                <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[16px] text-outline" />
+                <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-[16px] text-outline" />
                 <input
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full bg-surface-container-low pl-9 pr-3 py-1.5 rounded-lg text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-1 focus:ring-primary"
+                  className="w-full bg-surface-container-low ps-9 pe-3 py-1.5 rounded-lg text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-1 focus:ring-primary"
                   id="partner-search-input"
                   placeholder="Filter partner, tier, or slug..."
                   type="text"
@@ -661,33 +661,33 @@ export function CookieAttributionStitchPage() {
               <button
                 type="button"
                 onClick={() => handleExportCsv(filteredPartners, "affiliate-multi-model-ledger")}
-                className="p-1.5 rounded-lg bg-surface-container-low text-tsc hover:text-on-surface transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg bg-surface-container-low text-muted-foreground hover:text-on-surface transition-colors cursor-pointer"
                 title="Export Ledger"
               >
-                <MsIcon name="file_download" className="text-[18px]" />
+                <PortalIcon name="file_download" className="text-[18px]" />
               </button>
             </div>
           </div>
 
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse" id="attribution-table">
+            <table className="w-full text-start border-collapse" id="attribution-table">
               <thead>
-                <tr className="bg-surface-container-low/70 text-[11px] font-semibold text-tsc uppercase tracking-wider">
+                <tr className="bg-surface-container-low/70 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                   <th className="py-3 px-5">Affiliate Partner</th>
-                  <th className="py-3 px-4 text-right">Conversions</th>
-                  <th className="py-3 px-4 text-right">First-Touch</th>
-                  <th className="py-3 px-4 text-right">Last-Touch</th>
-                  <th className="py-3 px-4 text-right">Linear (1/N)</th>
-                  <th className="py-3 px-4 text-right">Time-Decay (7d)</th>
-                  <th className="py-3 px-4 text-right">Delta (FT vs LT)</th>
+                  <th className="py-3 px-4 text-end">Conversions</th>
+                  <th className="py-3 px-4 text-end">First-Touch</th>
+                  <th className="py-3 px-4 text-end">Last-Touch</th>
+                  <th className="py-3 px-4 text-end">Linear (1/N)</th>
+                  <th className="py-3 px-4 text-end">Time-Decay (7d)</th>
+                  <th className="py-3 px-4 text-end">Delta (FT vs LT)</th>
                   <th className="py-3 px-4 text-center">Recommended Model</th>
-                  <th className="py-3 px-5 text-right">Action</th>
+                  <th className="py-3 px-5 text-end">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-low text-xs">
                 {pagedPartners.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-8 text-center text-tsc">
+                    <td colSpan={9} className="py-8 text-center text-muted-foreground">
                       No partners match current filters.{" "}
                       <button
                         type="button"
@@ -716,7 +716,7 @@ export function CookieAttributionStitchPage() {
                           <div className="flex flex-col">
                             <div className="font-bold text-on-surface flex items-center gap-1.5">
                               <span>{partner.name}</span>
-                              <span className="text-[10px] font-mono text-tsc">{partner.handle}</span>
+                              <span className="text-[10px] font-mono text-muted-foreground">{partner.handle}</span>
                             </div>
                             <div className="flex items-center gap-1.5">
                               <span className="text-[10px] font-semibold text-primary uppercase">{partner.tier}</span>
@@ -729,12 +729,12 @@ export function CookieAttributionStitchPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-right font-mono font-medium text-on-surface">{partner.conversions}</td>
-                      <td className="py-3.5 px-4 text-right font-mono text-tsc">${partner.firstTouch.toLocaleString()}</td>
-                      <td className="py-3.5 px-4 text-right font-mono font-bold text-on-surface">${partner.lastTouch.toLocaleString()}</td>
-                      <td className="py-3.5 px-4 text-right font-mono text-tsc">${partner.linear.toLocaleString()}</td>
-                      <td className="py-3.5 px-4 text-right font-mono text-tsc">${partner.timeDecay.toLocaleString()}</td>
-                      <td className="py-3.5 px-4 text-right font-mono font-bold">
+                      <td className="py-3.5 px-4 text-end font-mono font-medium text-on-surface">{partner.conversions}</td>
+                      <td className="py-3.5 px-4 text-end font-mono text-muted-foreground">${partner.firstTouch.toLocaleString()}</td>
+                      <td className="py-3.5 px-4 text-end font-mono font-bold text-on-surface">${partner.lastTouch.toLocaleString()}</td>
+                      <td className="py-3.5 px-4 text-end font-mono text-muted-foreground">${partner.linear.toLocaleString()}</td>
+                      <td className="py-3.5 px-4 text-end font-mono text-muted-foreground">${partner.timeDecay.toLocaleString()}</td>
+                      <td className="py-3.5 px-4 text-end font-mono font-bold">
                         <span
                           className={`inline-block px-2 py-0.5 rounded-full text-[11px] ${
                             partner.positiveDelta ? "bg-primary-fixed/40 text-primary" : "bg-error-container text-error"
@@ -748,14 +748,14 @@ export function CookieAttributionStitchPage() {
                           {partner.recommendedModel}
                         </span>
                       </td>
-                      <td className="py-3.5 px-5 text-right">
+                      <td className="py-3.5 px-5 text-end">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleOpenPartner(partner);
                           }}
-                          className="px-2.5 py-1 rounded-md bg-surface-container-low text-[11px] font-semibold text-primary hover:bg-primary hover:text-on-primary transition-all cursor-pointer"
+                          className="px-2.5 py-1 rounded-md bg-surface-container-low text-[11px] font-semibold text-primary hover:bg-primary hover:text-primary-foreground transition-all cursor-pointer"
                         >
                           Audit Trail
                         </button>
@@ -767,7 +767,7 @@ export function CookieAttributionStitchPage() {
             </table>
           </div>
 
-          <div className="p-4 bg-surface-container-low/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-tsc">
+          <div className="p-4 bg-surface-container-low/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
               <span>
                 Showing{" "}
@@ -793,7 +793,7 @@ export function CookieAttributionStitchPage() {
                     type="button"
                     onClick={() => setPage(n)}
                     className={`w-7 h-7 flex items-center justify-center rounded-md font-bold cursor-pointer ${
-                      n === safePage ? "bg-primary text-on-primary" : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
+                      n === safePage ? "bg-primary text-primary-foreground" : "bg-surface-container-lowest text-on-surface hover:bg-surface-container"
                     }`}
                   >
                     {n}
@@ -816,7 +816,7 @@ export function CookieAttributionStitchPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-tertiary-container/30 text-tertiary flex items-center justify-center">
-                <MsIcon name="psychology" className="text-[24px]" />
+                <PortalIcon name="psychology" className="text-[24px]" />
               </div>
               <div>
                 <span className="text-[10px] font-bold tracking-widest uppercase px-2 py-0.5 rounded bg-tertiary-fixed text-on-tertiary-fixed">
@@ -841,7 +841,7 @@ export function CookieAttributionStitchPage() {
                   setActiveModel("position-based");
                   toast({ title: "Transition impact simulated", description: "Switched simulation matrix to Position-Based (40/20/40)." });
                 }}
-                className="px-3.5 py-1.5 rounded-lg bg-primary text-xs font-bold text-on-primary hover:bg-primary/90 transition-all shadow-sm cursor-pointer"
+                className="px-3.5 py-1.5 rounded-lg bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 transition-all shadow-sm cursor-pointer"
               >
                 Simulate Transition Impact
               </button>
@@ -851,16 +851,16 @@ export function CookieAttributionStitchPage() {
             <div className="p-4 rounded-xl bg-surface-container-low/60 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 text-error text-xs font-bold mb-1.5">
-                  <MsIcon name="trending_down" className="text-[16px]" />
+                  <PortalIcon name="trending_down" className="text-[16px]" />
                   <span>Top-of-Funnel Attrition Risk</span>
                 </div>
-                <p className="text-xs text-tsc leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Educational creators (<strong className="text-on-surface">PipMasters Academy</strong>,{" "}
                   <strong className="text-on-surface">London Trading Desk</strong>) lose{" "}
                   <span className="font-mono text-error font-semibold">-$161,200/mo</span> under Last-Touch.
                 </p>
               </div>
-              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-tsc">
+              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Partner Churn Hazard:</span>
                 <span className="font-bold text-error">High (72% at risk)</span>
               </div>
@@ -868,15 +868,15 @@ export function CookieAttributionStitchPage() {
             <div className="p-4 rounded-xl bg-surface-container-low/60 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 text-tertiary text-xs font-bold mb-1.5">
-                  <MsIcon name="content_cut" className="text-[16px]" />
+                  <PortalIcon name="content_cut" className="text-[16px]" />
                   <span>Coupon &amp; Aggregator Arbitrage</span>
                 </div>
-                <p className="text-xs text-tsc leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Promo extensions (<strong className="text-on-surface">Apex Forex Reviews</strong>) capture{" "}
                   <span className="font-mono text-tertiary font-semibold">+$100,000</span> via late-checkout cookie injection.
                 </p>
               </div>
-              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-tsc">
+              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Arbitrage Factor:</span>
                 <span className="font-bold text-tertiary">3.4x organic baseline</span>
               </div>
@@ -884,14 +884,14 @@ export function CookieAttributionStitchPage() {
             <div className="p-4 rounded-xl bg-surface-container-low/60 flex flex-col justify-between">
               <div>
                 <div className="flex items-center gap-2 text-primary text-xs font-bold mb-1.5">
-                  <MsIcon name="balance" className="text-[16px]" />
+                  <PortalIcon name="balance" className="text-[16px]" />
                   <span>Equilibrium Modeling ({firstWeight}/{middleWeight}/{lastWeight})</span>
                 </div>
-                <p className="text-xs text-tsc leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Balanced U-shape allocation reduces monthly payout disputes from <strong className="text-on-surface">14 down to 2</strong> partners.
                 </p>
               </div>
-              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-tsc">
+              <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Projected Dispute Reduction:</span>
                 <span className="font-bold text-primary">-85.7%</span>
               </div>
@@ -905,8 +905,8 @@ export function CookieAttributionStitchPage() {
           <form onSubmit={handleScheduleTownhall} className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-headline font-bold text-lg text-on-surface">Schedule Partner Townhall</h3>
-              <button type="button" onClick={() => setTownhallOpen(false)} className="text-tsc hover:text-on-surface cursor-pointer">
-                <MsIcon name="close" className="text-[18px]" />
+              <button type="button" onClick={() => setTownhallOpen(false)} className="text-muted-foreground hover:text-on-surface cursor-pointer">
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="space-y-3 text-xs">
@@ -933,11 +933,11 @@ export function CookieAttributionStitchPage() {
               <button
                 type="button"
                 onClick={() => setTownhallOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container cursor-pointer"
               >
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer">
                 Dispatch Calendar Invites
               </button>
             </div>
@@ -949,7 +949,7 @@ export function CookieAttributionStitchPage() {
         <aside
           aria-labelledby="sheet-title"
           aria-modal="true"
-          className="fixed right-0 top-0 bottom-0 w-full md:w-[700px] bg-surface-container-lowest shadow-2xl z-50 overflow-y-auto flex flex-col"
+          className="fixed end-0 top-0 bottom-0 w-full md:w-[700px] bg-surface-container-lowest shadow-2xl z-50 overflow-y-auto flex flex-col"
           id="attribution-sheet"
           role="dialog"
         >
@@ -960,23 +960,23 @@ export function CookieAttributionStitchPage() {
                 <span className="text-[11px] font-mono font-bold tracking-widest uppercase text-primary">
                   Attribution Audit // Partner Inspection
                 </span>
-                <span className="text-xs text-tsc">•</span>
-                <span className="text-[11px] font-mono text-tsc">SEC 17a-4 Verified</span>
+                <span className="text-xs text-muted-foreground">•</span>
+                <span className="text-[11px] font-mono text-muted-foreground">SEC 17a-4 Verified</span>
               </div>
               <button
                 aria-label="Close sheet"
-                className="w-8 h-8 rounded-full flex items-center justify-center text-tsc hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
                 id="btn-close-sheet"
                 title="Close sheet (Esc)"
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="flex items-start justify-between gap-4 pt-1">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-xl bg-primary-container text-on-primary-container font-headline font-bold text-lg flex items-center justify-center shadow-sm shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-primary-container text-primary-foreground-container font-headline font-bold text-lg flex items-center justify-center shadow-sm shrink-0">
                   {selectedPartner.initials}
                 </div>
                 <div>
@@ -984,11 +984,11 @@ export function CookieAttributionStitchPage() {
                     <h2 className="font-headline font-bold text-xl text-on-surface" id="sheet-title">
                       {selectedPartner.name}
                     </h2>
-                    <span className="text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant">
+                    <span className="text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant">
                       {selectedPartner.tier}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-tsc mt-0.5">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
                     <span className="font-mono text-on-surface-variant font-medium">{selectedPartner.handle}</span>
                     <span>•</span>
                     <span>
@@ -999,18 +999,18 @@ export function CookieAttributionStitchPage() {
                   </div>
                 </div>
               </div>
-              <div className="hidden sm:flex flex-col items-end text-right">
-                <span className="text-[11px] uppercase tracking-wider font-semibold text-tsc">Assigned Settlement</span>
+              <div className="hidden sm:flex flex-col items-end text-end">
+                <span className="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">Assigned Settlement</span>
                 <span className="text-xs font-mono font-bold text-primary bg-primary/10 px-2 py-1 rounded mt-0.5">NET-7 Automated</span>
               </div>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mt-4 pt-4 bg-surface-container-low p-3 rounded-xl">
               <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Total Conv.</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total Conv.</span>
                 <span className="text-base font-bold font-headline text-on-surface mt-0.5">{selectedPartner.conversions}</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">First-Touch</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">First-Touch</span>
                 <span className="text-sm font-semibold font-mono text-on-surface mt-0.5">${selectedPartner.firstTouch.toLocaleString()}</span>
               </div>
               <div className="flex flex-col">
@@ -1018,15 +1018,15 @@ export function CookieAttributionStitchPage() {
                 <span className="text-sm font-bold font-mono text-primary mt-0.5">${selectedPartner.lastTouch.toLocaleString()}</span>
               </div>
               <div className="flex flex-col">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Position ({firstWeight}/{middleWeight}/{lastWeight})</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Position ({firstWeight}/{middleWeight}/{lastWeight})</span>
                 <span className="text-sm font-semibold font-mono text-on-surface mt-0.5">
                   ${selectedPartner.positionBased.toLocaleString()}
                 </span>
               </div>
               <div className="flex flex-col col-span-2 sm:col-span-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Dispute Risk</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Dispute Risk</span>
                 <span className="text-xs font-bold text-primary flex items-center gap-1 mt-0.5">
-                  <MsIcon name="verified_user" className="text-[14px]" />
+                  <PortalIcon name="verified_user" className="text-[14px]" />
                   {selectedPartner.flag || "Low (0.4%)"}
                 </span>
               </div>
@@ -1038,9 +1038,9 @@ export function CookieAttributionStitchPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-headline font-bold text-sm text-on-surface">Model Weight Comparison Matrix</h3>
-                  <p className="text-xs text-tsc mt-0.5">Simulated credit across {selectedPartner.conversions} partner transactions</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Simulated credit across {selectedPartner.conversions} partner transactions</p>
                 </div>
-                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-surface-container text-tsc font-semibold">
+                <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-surface-container text-muted-foreground font-semibold">
                   Recommended: {selectedPartner.recommendedModel}
                 </span>
               </div>
@@ -1049,7 +1049,7 @@ export function CookieAttributionStitchPage() {
                 { label: "Time-Decay Half-Life (7-Day)", val: selectedPartner.timeDecay, color: "bg-tertiary-container" },
                 { label: `Position-Based (${firstWeight}/${middleWeight}/${lastWeight})`, val: selectedPartner.positionBased, color: "bg-secondary-fixed-dim" },
                 { label: "Linear Equal Distribution", val: selectedPartner.linear, color: "bg-surface-variant" },
-                { label: "First-Touch (Discovery Origin)", val: selectedPartner.firstTouch, color: "bg-outline-variant" },
+                { label: "First-Touch (Discovery Origin)", val: selectedPartner.firstTouch, color: "bg-border" },
               ].map((bar) => {
                 const maxVal = Math.max(selectedPartner.lastTouch, selectedPartner.firstTouch, 1);
                 const pct = Math.round((bar.val / maxVal) * 100);
@@ -1074,7 +1074,7 @@ export function CookieAttributionStitchPage() {
               type="button"
               onClick={() => handleExportCsv([selectedPartner], `attribution-${selectedPartner.id.toLowerCase()}`)}
             >
-              <MsIcon name="download" className="text-[16px] text-primary" />
+              <PortalIcon name="download" className="text-[16px] text-primary" />
               <span>Export CSV Audit Log</span>
             </button>
             <div className="flex items-center gap-2.5">
@@ -1091,10 +1091,10 @@ export function CookieAttributionStitchPage() {
                   setSo0(false);
                   setSo1(true);
                 }}
-                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-xs font-bold text-on-primary hover:opacity-90 shadow-sm transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-xs font-bold text-primary-foreground hover:opacity-90 shadow-sm transition-all cursor-pointer"
                 type="button"
               >
-                <MsIcon name="tune" className="text-[16px]" />
+                <PortalIcon name="tune" className="text-[16px]" />
                 <span>Simulate Custom Weighting</span>
               </button>
             </div>
@@ -1113,24 +1113,24 @@ export function CookieAttributionStitchPage() {
           >
             <div className="px-6 pt-6 pb-4 bg-surface-container-low flex flex-col gap-2 relative">
               <div className="flex items-center justify-between">
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-surface-container-highest text-tsc">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-surface-container-highest text-muted-foreground">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                   ATTRIBUTION ENGINE // CONFIGURATION &amp; METHODOLOGY
                 </span>
                 <button
                   aria-label="Close dialog"
-                  className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-tsc hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-muted-foreground hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div>
                 <h2 className="font-headline text-xl font-bold text-on-surface tracking-tight" id="modalTitle">
                   Attribution Engine Parameters &amp; Model Weights
                 </h2>
-                <p className="text-xs text-tsc mt-1 leading-relaxed">
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                   Configure lookback attribution windows, edge-redirect grace periods, and custom position-based ratio parameters.
                 </p>
               </div>
@@ -1140,8 +1140,8 @@ export function CookieAttributionStitchPage() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between pb-1">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="schedule" className="text-[18px] text-primary" />
-                    <span className="text-xs font-bold tracking-wider uppercase text-tsc">Section A: Ingress &amp; Cookie Windows</span>
+                    <PortalIcon name="schedule" className="text-[18px] text-primary" />
+                    <span className="text-xs font-bold tracking-wider uppercase text-muted-foreground">Section A: Ingress &amp; Cookie Windows</span>
                   </div>
                   <span className="text-[11px] font-mono text-tertiary">RULESET v4.8-LIVE</span>
                 </div>
@@ -1181,11 +1181,11 @@ export function CookieAttributionStitchPage() {
                 <div className="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                   <div>
                     <span className="text-xs font-semibold text-on-surface block">Sub-Affiliate / Referral Chain Attribution</span>
-                    <span className="text-[11px] text-tsc">Enable Multi-Tier Ingress Pass-Through (5% parent override).</span>
+                    <span className="text-[11px] text-muted-foreground">Enable Multi-Tier Ingress Pass-Through (5% parent override).</span>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
                     <input checked={multiTier} onChange={(e) => setMultiTier(e.target.checked)} className="sr-only peer" type="checkbox" />
-                    <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                    <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                   </label>
                 </div>
               </div>
@@ -1193,15 +1193,15 @@ export function CookieAttributionStitchPage() {
               <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between pb-1">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="linear_scale" className="text-[18px] text-primary" />
-                    <span className="text-xs font-bold tracking-wider uppercase text-tsc">Section B: Position-Based Weighting Ratios</span>
+                    <PortalIcon name="linear_scale" className="text-[18px] text-primary" />
+                    <span className="text-xs font-bold tracking-wider uppercase text-muted-foreground">Section B: Position-Based Weighting Ratios</span>
                   </div>
                   <div
                     className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold ${
-                      weightSum === 100 ? "bg-primary-fixed text-on-primary-fixed-variant" : "bg-error-container text-error"
+                      weightSum === 100 ? "bg-primary-fixed text-primary-foreground-fixed-variant" : "bg-error-container text-error"
                     }`}
                   >
-                    <MsIcon name={weightSum === 100 ? "check_circle" : "error"} className="text-[12px]" />
+                    <PortalIcon name={weightSum === 100 ? "check_circle" : "error"} className="text-[12px]" />
                     <span>Total Allocation: {weightSum}% {weightSum === 100 ? "(Balanced)" : "(Must equal 100%)"}</span>
                   </div>
                 </div>
@@ -1251,8 +1251,8 @@ export function CookieAttributionStitchPage() {
 
               <div className="space-y-3 pt-1">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="security" className="text-[18px] text-primary" />
-                  <span className="text-xs font-bold tracking-wider uppercase text-tsc">Section C: Arbitrage &amp; Hijacking Guardrails</span>
+                  <PortalIcon name="security" className="text-[18px] text-primary" />
+                  <span className="text-xs font-bold tracking-wider uppercase text-muted-foreground">Section C: Arbitrage &amp; Hijacking Guardrails</span>
                 </div>
                 <div className="bg-surface-container-low p-4 rounded-xl space-y-3.5">
                   <div className="flex items-center justify-between gap-3">
@@ -1277,7 +1277,7 @@ export function CookieAttributionStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                   <div className="flex items-center justify-between gap-4">
@@ -1289,7 +1289,7 @@ export function CookieAttributionStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-9 h-5 bg-surface-variant rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                 </div>
@@ -1298,11 +1298,11 @@ export function CookieAttributionStitchPage() {
 
             <div className="px-6 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3">
               <button
-                className="text-xs font-semibold text-tsc hover:text-on-surface flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="text-xs font-semibold text-muted-foreground hover:text-on-surface flex items-center gap-1.5 transition-colors cursor-pointer"
                 type="button"
                 onClick={handleResetDefaults}
               >
-                <MsIcon name="restart_alt" className="text-[16px]" />
+                <PortalIcon name="restart_alt" className="text-[16px]" />
                 <span>Reset to Production Defaults</span>
               </button>
               <div className="flex items-center gap-3">
@@ -1315,12 +1315,12 @@ export function CookieAttributionStitchPage() {
                 </button>
                 <button
                   disabled={weightSum !== 100}
-                  className="px-5 py-2 rounded-xl bg-primary hover:bg-on-primary-fixed-variant disabled:opacity-40 text-on-primary text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-primary hover:bg-on-primary-fixed-variant disabled:opacity-40 text-primary-foreground text-xs font-semibold flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
                   id="saveBtn"
                   type="button"
                   onClick={handleSaveModelParams}
                 >
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                   <span>Save &amp; Apply Model Parameters</span>
                 </button>
               </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { useToast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -541,7 +541,7 @@ export function DashboardTemplateLibraryStitchPage() {
     <>
       <div className="flex flex-col w-full pb-16 space-y-6">
         <div className="space-y-3">
-          <div className="flex items-center gap-2 text-xs text-tsc font-medium tracking-wide">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium tracking-wide">
             <button
               type="button"
               onClick={() => navigate("overview")}
@@ -549,7 +549,7 @@ export function DashboardTemplateLibraryStitchPage() {
             >
               Platform Governance
             </button>
-            <span className="text-tsc/50 font-normal">/</span>
+            <span className="text-muted-foreground/50 font-normal">/</span>
             <button
               type="button"
               onClick={() => navigate("overview-saved-views")}
@@ -557,7 +557,7 @@ export function DashboardTemplateLibraryStitchPage() {
             >
               Dashboard Manager
             </button>
-            <span className="text-tsc/50 font-normal">/</span>
+            <span className="text-muted-foreground/50 font-normal">/</span>
             <span className="text-on-surface font-semibold">Template Library</span>
           </div>
 
@@ -566,7 +566,7 @@ export function DashboardTemplateLibraryStitchPage() {
               <div className="w-2 h-2 rounded-full bg-primary animate-ping" />
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="font-bold text-on-surface">Template Sync Active:</span>
-                <span className="text-tsc">
+                <span className="text-muted-foreground">
                   {templates.length} platform templates cached · Active desk:{" "}
                   <strong className="text-on-surface">{activeTemplate?.title}</strong>
                 </span>
@@ -581,8 +581,8 @@ export function DashboardTemplateLibraryStitchPage() {
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-2 text-[11px] font-mono text-tsc">
-              <MsIcon name="verified" className="text-[15px] text-primary" />
+            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
+              <PortalIcon name="verified" className="text-[15px] text-primary" />
               <span>SHA-256 Digest Confirmed</span>
             </div>
           </div>
@@ -593,7 +593,7 @@ export function DashboardTemplateLibraryStitchPage() {
             <h1 className="font-headline text-3xl font-bold tracking-tight text-on-surface">
               Dashboard Template Library
             </h1>
-            <p className="text-sm text-tsc max-w-3xl leading-relaxed">
+            <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
               Curate, publish, and deploy standardized institutional operations layouts across tenant environments and
               operator roles.
             </p>
@@ -604,15 +604,15 @@ export function DashboardTemplateLibraryStitchPage() {
               onClick={() => setImportOpen(true)}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-all shadow-[0_2px_8px_rgba(46,50,48,0.04)]"
             >
-              <MsIcon name="file_upload" className="text-[18px]" />
+              <PortalIcon name="file_upload" className="text-[18px]" />
               <span>Import Template</span>
             </button>
             <button
               type="button"
               onClick={() => setSo0(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-semibold transition-all shadow-[0_4px_16px_rgba(74,124,89,0.24)]"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground text-xs font-semibold transition-all shadow-[0_4px_16px_rgba(74,124,89,0.24)]"
             >
-              <MsIcon name="bookmark_add" className="text-[18px]" />
+              <PortalIcon name="bookmark_add" className="text-[18px]" />
               <span>Save Current as Template</span>
             </button>
           </div>
@@ -620,28 +620,28 @@ export function DashboardTemplateLibraryStitchPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-[0_4px_20px_rgba(46,50,48,0.03)]">
-            <div className="flex items-center justify-between text-tsc">
+            <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs uppercase tracking-wider font-semibold">Total Templates</span>
-              <MsIcon name="layers" className="text-[18px] text-primary" />
+              <PortalIcon name="layers" className="text-[18px] text-primary" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-headline text-2xl font-bold text-on-surface">{templates.length}</span>
-              <span className="text-xs font-medium text-tsc">Available</span>
+              <span className="text-xs font-medium text-muted-foreground">Available</span>
             </div>
             <div className="mt-2 text-[11px] text-on-surface-variant flex items-center gap-1.5 font-medium">
               <span className="w-1.5 h-1.5 rounded-full bg-primary" />
               <span>{scopeCounts.my} Custom</span>
-              <span className="text-tsc/40">·</span>
+              <span className="text-muted-foreground/40">·</span>
               <span>{scopeCounts.defaults} Defaults</span>
-              <span className="text-tsc/40">·</span>
+              <span className="text-muted-foreground/40">·</span>
               <span>{scopeCounts.community} Community</span>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-[0_4px_20px_rgba(46,50,48,0.03)]">
-            <div className="flex items-center justify-between text-tsc">
+            <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs uppercase tracking-wider font-semibold">Most Applied</span>
-              <MsIcon name="trending_up" className="text-[18px] text-tertiary" />
+              <PortalIcon name="trending_up" className="text-[18px] text-tertiary" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-headline text-lg font-bold text-on-surface truncate">
@@ -649,22 +649,22 @@ export function DashboardTemplateLibraryStitchPage() {
               </span>
               <span className="text-xs font-mono text-tertiary font-semibold">{activeTemplate?.version}</span>
             </div>
-            <div className="mt-2 text-[11px] text-tsc font-medium flex items-center gap-1">
-              <MsIcon name="domain" className="text-[14px] text-primary" />
+            <div className="mt-2 text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+              <PortalIcon name="domain" className="text-[14px] text-primary" />
               <span>Applied to {activeTemplate?.tenantsCount ?? 6} Institutional Tenants</span>
             </div>
           </div>
 
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-[0_4px_20px_rgba(46,50,48,0.03)]">
-            <div className="flex items-center justify-between text-tsc">
+            <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs uppercase tracking-wider font-semibold">Active In Production</span>
-              <MsIcon name="bolt" className="text-[18px] text-primary" />
+              <PortalIcon name="bolt" className="text-[18px] text-primary" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-headline text-2xl font-bold text-on-surface">
                 {templates.reduce((acc, t) => acc + t.tenantsCount, 0)}
               </span>
-              <span className="text-xs font-medium text-tsc">Tenant Bindings</span>
+              <span className="text-xs font-medium text-muted-foreground">Tenant Bindings</span>
             </div>
             <div className="mt-2 text-[11px] text-on-surface-variant font-medium flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -673,15 +673,15 @@ export function DashboardTemplateLibraryStitchPage() {
           </div>
 
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-[0_4px_20px_rgba(46,50,48,0.03)]">
-            <div className="flex items-center justify-between text-tsc">
+            <div className="flex items-center justify-between text-muted-foreground">
               <span className="text-xs uppercase tracking-wider font-semibold">Cluster Sync Status</span>
-              <MsIcon name="sync_saved_locally" className="text-[18px] text-primary" />
+              <PortalIcon name="sync_saved_locally" className="text-[18px] text-primary" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-headline text-2xl font-bold text-on-surface">100%</span>
               <span className="text-xs font-semibold text-primary">Synchronized</span>
             </div>
-            <div className="mt-2 text-[11px] font-mono text-tsc flex items-center gap-1">
+            <div className="mt-2 text-[11px] font-mono text-muted-foreground flex items-center gap-1">
               <span>LD4 / NY4 enclaves synced &lt;14ms</span>
             </div>
           </div>
@@ -695,10 +695,10 @@ export function DashboardTemplateLibraryStitchPage() {
               className={`px-4 py-2 rounded-lg text-xs flex items-center gap-2 transition-all ${
                 scopeTab === "my"
                   ? "bg-surface-container-lowest text-primary font-bold shadow-sm"
-                  : "text-tsc hover:text-on-surface hover:bg-surface-container font-medium"
+                  : "text-muted-foreground hover:text-on-surface hover:bg-surface-container font-medium"
               }`}
             >
-              <MsIcon name="dashboard_customize" className="text-[16px]" />
+              <PortalIcon name="dashboard_customize" className="text-[16px]" />
               <span>My Templates ({scopeCounts.my})</span>
               {scopeTab === "my" && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
             </button>
@@ -708,10 +708,10 @@ export function DashboardTemplateLibraryStitchPage() {
               className={`px-4 py-2 rounded-lg text-xs flex items-center gap-2 transition-all ${
                 scopeTab === "defaults"
                   ? "bg-surface-container-lowest text-primary font-bold shadow-sm"
-                  : "text-tsc hover:text-on-surface hover:bg-surface-container font-medium"
+                  : "text-muted-foreground hover:text-on-surface hover:bg-surface-container font-medium"
               }`}
             >
-              <MsIcon name="verified" className="text-[16px]" />
+              <PortalIcon name="verified" className="text-[16px]" />
               <span>Platform Defaults ({scopeCounts.defaults})</span>
               {scopeTab === "defaults" && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
             </button>
@@ -721,16 +721,16 @@ export function DashboardTemplateLibraryStitchPage() {
               className={`px-4 py-2 rounded-lg text-xs flex items-center gap-2 transition-all ${
                 scopeTab === "community"
                   ? "bg-surface-container-lowest text-primary font-bold shadow-sm"
-                  : "text-tsc hover:text-on-surface hover:bg-surface-container font-medium"
+                  : "text-muted-foreground hover:text-on-surface hover:bg-surface-container font-medium"
               }`}
             >
-              <MsIcon name="public" className="text-[16px]" />
+              <PortalIcon name="public" className="text-[16px]" />
               <span>Community &amp; Exchange ({scopeCounts.community})</span>
               {scopeTab === "community" && <span className="w-1.5 h-1.5 rounded-full bg-primary" />}
             </button>
           </div>
-          <div className="hidden sm:flex items-center gap-2 pr-2 text-[11px] text-tsc">
-            <MsIcon name="tune" className="text-[14px]" />
+          <div className="hidden sm:flex items-center gap-2 pe-2 text-[11px] text-muted-foreground">
+            <PortalIcon name="tune" className="text-[14px]" />
             <span>Live Tenant Engine Scope</span>
           </div>
         </div>
@@ -738,11 +738,11 @@ export function DashboardTemplateLibraryStitchPage() {
         <div className="p-3 rounded-xl bg-surface-container-low shadow-[0_2px_12px_rgba(46,50,48,0.03)] flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
             <div className="relative flex-1 min-w-[220px] max-w-md">
-              <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-tsc text-[17px]" />
+              <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[17px]" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 bg-surface-container rounded-lg text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary transition-all"
+                className="w-full ps-9 pe-3 py-2 bg-surface-container rounded-lg text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary transition-all"
                 placeholder="Search templates by name, tag, or author..."
                 type="text"
               />
@@ -790,9 +790,9 @@ export function DashboardTemplateLibraryStitchPage() {
             <button
               type="button"
               onClick={clearFilters}
-              className="px-2.5 py-2 text-xs text-tsc hover:text-error hover:bg-error-container/40 rounded-lg transition-colors font-medium flex items-center gap-1"
+              className="px-2.5 py-2 text-xs text-muted-foreground hover:text-error hover:bg-error-container/40 rounded-lg transition-colors font-medium flex items-center gap-1"
             >
-              <MsIcon name="filter_alt_off" className="text-[15px]" />
+              <PortalIcon name="filter_alt_off" className="text-[15px]" />
               <span>Clear Filters</span>
             </button>
           </div>
@@ -805,10 +805,10 @@ export function DashboardTemplateLibraryStitchPage() {
               className={`p-1.5 rounded-md transition-all ${
                 viewMode === "grid"
                   ? "bg-surface-container-lowest text-primary shadow-sm"
-                  : "text-tsc hover:text-on-surface hover:bg-surface-container-high"
+                  : "text-muted-foreground hover:text-on-surface hover:bg-surface-container-high"
               }`}
             >
-              <MsIcon name="grid_view" className="text-[16px]" />
+              <PortalIcon name="grid_view" className="text-[16px]" />
             </button>
             <button
               type="button"
@@ -817,25 +817,25 @@ export function DashboardTemplateLibraryStitchPage() {
               className={`p-1.5 rounded-md transition-all ${
                 viewMode === "list"
                   ? "bg-surface-container-lowest text-primary shadow-sm"
-                  : "text-tsc hover:text-on-surface hover:bg-surface-container-high"
+                  : "text-muted-foreground hover:text-on-surface hover:bg-surface-container-high"
               }`}
             >
-              <MsIcon name="view_agenda" className="text-[16px]" />
+              <PortalIcon name="view_agenda" className="text-[16px]" />
             </button>
           </div>
         </div>
 
         {filteredTemplates.length === 0 ? (
           <div className="rounded-xl bg-surface-container-low p-10 text-center space-y-3">
-            <MsIcon name="layers_clear" className="text-[36px] text-tsc mx-auto" />
+            <PortalIcon name="layers_clear" className="text-[36px] text-muted-foreground mx-auto" />
             <h3 className="font-headline font-bold text-base text-on-surface">No templates match your filters</h3>
-            <p className="text-xs text-tsc">
+            <p className="text-xs text-muted-foreground">
               Try switching template scope tabs or resetting category and tag filters.
             </p>
             <button
               type="button"
               onClick={clearFilters}
-              className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
             >
               Reset Filters
             </button>
@@ -873,11 +873,11 @@ export function DashboardTemplateLibraryStitchPage() {
                             />
                             <span className="text-[10px] font-mono font-bold text-on-surface">{tpl.codeLabel}</span>
                           </div>
-                          <span className="text-[9px] font-mono font-semibold text-tsc">{tpl.telemetryTag}</span>
+                          <span className="text-[9px] font-mono font-semibold text-muted-foreground">{tpl.telemetryTag}</span>
                         </div>
                         <div className="grid grid-cols-3 gap-1.5 flex-1 items-stretch">
                           <div className="col-span-2 bg-surface-container-lowest rounded-md p-2 flex flex-col justify-between">
-                            <span className="text-[9px] text-tsc font-mono">{tpl.widgets[0]?.name ?? "Telemetry Stream"}</span>
+                            <span className="text-[9px] text-muted-foreground font-mono">{tpl.widgets[0]?.name ?? "Telemetry Stream"}</span>
                             <div className="flex items-end gap-1 h-8">
                               <span className="flex-1 bg-primary/25 h-3 rounded-t-sm" />
                               <span className="flex-1 bg-primary/45 h-5 rounded-t-sm" />
@@ -887,11 +887,11 @@ export function DashboardTemplateLibraryStitchPage() {
                             </div>
                           </div>
                           <div className="col-span-1 bg-surface-container-lowest rounded-md p-2 flex flex-col justify-center items-center text-center">
-                            <span className="text-[8px] text-tsc uppercase">Tenants</span>
+                            <span className="text-[8px] text-muted-foreground uppercase">Tenants</span>
                             <span className="text-xs font-mono font-bold text-primary">{tpl.tenantsCount}</span>
                           </div>
                         </div>
-                        <div className="mt-1.5 h-4 bg-surface-container-lowest/80 rounded flex items-center px-1.5 justify-between text-[8px] font-mono text-tsc">
+                        <div className="mt-1.5 h-4 bg-surface-container-lowest/80 rounded flex items-center px-1.5 justify-between text-[8px] font-mono text-muted-foreground">
                           <span>{tpl.widgets.length} Active Modules</span>
                           <span className="text-primary font-semibold">{isApplied ? "ACTIVE WORKSPACE" : tpl.version}</span>
                         </div>
@@ -903,9 +903,9 @@ export function DashboardTemplateLibraryStitchPage() {
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                             tpl.distribution === "Platform-Wide"
-                              ? "bg-primary text-on-primary"
+                              ? "bg-primary text-primary-foreground"
                               : tpl.distribution === "Tenant-Wide"
-                              ? "bg-tsc text-on-secondary"
+                              ? "bg-muted-foreground text-on-secondary"
                               : "bg-tertiary-container text-on-tertiary-container"
                           }`}
                         >
@@ -915,16 +915,16 @@ export function DashboardTemplateLibraryStitchPage() {
                           {tpl.category}
                         </span>
                         {isApplied && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary-fixed text-on-primary-fixed">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed">
                             Active Layout
                           </span>
                         )}
-                        <span className="text-[10px] font-mono text-tsc ml-auto">{tpl.version}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground ms-auto">{tpl.version}</span>
                       </div>
                       <h3 className="font-headline font-bold text-base text-on-surface leading-snug group-hover:text-primary transition-colors">
                         {tpl.title}
                       </h3>
-                      <p className="text-xs text-tsc leading-relaxed line-clamp-2">{tpl.description}</p>
+                      <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{tpl.description}</p>
                     </div>
 
                     <div className="pt-1 flex items-center justify-between text-xs">
@@ -934,7 +934,7 @@ export function DashboardTemplateLibraryStitchPage() {
                         </div>
                         <span className="text-[11px] font-medium text-on-surface">{tpl.author}</span>
                       </div>
-                      <span className="text-[11px] text-tsc">{tpl.appliedLabel}</span>
+                      <span className="text-[11px] text-muted-foreground">{tpl.appliedLabel}</span>
                     </div>
 
                     <div className="flex flex-wrap gap-1">
@@ -945,8 +945,8 @@ export function DashboardTemplateLibraryStitchPage() {
                           onClick={() => setTagFilter(tagFilter === tag ? "All" : tag)}
                           className={`px-2 py-0.5 rounded text-[10px] font-medium transition-colors ${
                             tagFilter === tag
-                              ? "bg-primary text-on-primary"
-                              : "bg-surface-container text-tsc hover:text-on-surface"
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-surface-container text-muted-foreground hover:text-on-surface"
                           }`}
                         >
                           {tag}
@@ -968,11 +968,11 @@ export function DashboardTemplateLibraryStitchPage() {
                         onClick={() => handleApplyTemplate(tpl)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 ${
                           isApplied
-                            ? "bg-primary-fixed text-on-primary-fixed"
-                            : "bg-primary hover:bg-primary-container text-on-primary"
+                            ? "bg-primary-fixed text-primary-foreground-fixed"
+                            : "bg-primary hover:bg-primary-container text-primary-foreground"
                         }`}
                       >
-                        <MsIcon name={isApplied ? "check_circle" : "send"} className="text-[15px]" />
+                        <PortalIcon name={isApplied ? "check_circle" : "send"} className="text-[15px]" />
                         <span>{isApplied ? "Active" : "Apply Template"}</span>
                       </button>
                       <button
@@ -989,18 +989,18 @@ export function DashboardTemplateLibraryStitchPage() {
                         type="button"
                         onClick={() => setMenuOpenId(menuOpenId === tpl.id ? null : tpl.id)}
                         title="More actions"
-                        className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-all"
+                        className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all"
                       >
-                        <MsIcon name="more_vert" className="text-[18px]" />
+                        <PortalIcon name="more_vert" className="text-[18px]" />
                       </button>
                       {menuOpenId === tpl.id && (
-                        <div className="absolute right-0 bottom-full mb-1 w-44 rounded-xl bg-surface-container-lowest shadow-xl border border-outline-variant/20 py-1.5 z-30">
+                        <div className="absolute end-0 bottom-full mb-1 w-44 rounded-xl bg-surface-container-lowest shadow-xl border border-border/20 py-1.5 z-30">
                           <button
                             type="button"
                             onClick={() => handleDuplicateTemplate(tpl)}
-                            className="w-full px-3 py-2 text-left text-xs font-medium text-on-surface hover:bg-surface-container flex items-center gap-2"
+                            className="w-full px-3 py-2 text-start text-xs font-medium text-on-surface hover:bg-surface-container flex items-center gap-2"
                           >
-                            <MsIcon name="content_copy" className="text-[15px]" />
+                            <PortalIcon name="content_copy" className="text-[15px]" />
                             <span>Duplicate as Custom</span>
                           </button>
                           <button
@@ -1009,18 +1009,18 @@ export function DashboardTemplateLibraryStitchPage() {
                               setMenuOpenId(null);
                               handleExportTemplateJson(tpl);
                             }}
-                            className="w-full px-3 py-2 text-left text-xs font-medium text-on-surface hover:bg-surface-container flex items-center gap-2"
+                            className="w-full px-3 py-2 text-start text-xs font-medium text-on-surface hover:bg-surface-container flex items-center gap-2"
                           >
-                            <MsIcon name="file_download" className="text-[15px]" />
+                            <PortalIcon name="file_download" className="text-[15px]" />
                             <span>Export JSON</span>
                           </button>
                           {!tpl.isSystem && (
                             <button
                               type="button"
                               onClick={() => handleDeleteTemplate(tpl)}
-                              className="w-full px-3 py-2 text-left text-xs font-medium text-error hover:bg-error-container/30 flex items-center gap-2"
+                              className="w-full px-3 py-2 text-start text-xs font-medium text-error hover:bg-error-container/30 flex items-center gap-2"
                             >
-                              <MsIcon name="delete" className="text-[15px]" />
+                              <PortalIcon name="delete" className="text-[15px]" />
                               <span>Remove Template</span>
                             </button>
                           )}
@@ -1034,16 +1034,16 @@ export function DashboardTemplateLibraryStitchPage() {
           </div>
         )}
 
-        <div className="mt-8 p-4 rounded-xl bg-surface-container-low shadow-[0_2px_12px_rgba(46,50,48,0.02)] flex flex-col sm:flex-row items-center justify-between gap-3 text-tsc text-xs">
+        <div className="mt-8 p-4 rounded-xl bg-surface-container-low shadow-[0_2px_12px_rgba(46,50,48,0.02)] flex flex-col sm:flex-row items-center justify-between gap-3 text-muted-foreground text-xs">
           <div className="flex items-center gap-2">
-            <MsIcon name="policy" className="text-[18px] text-primary" />
+            <PortalIcon name="policy" className="text-[18px] text-primary" />
             <span className="font-medium">TerraDesk PFaaS Core v4.2.8 · Template Registry Enclave</span>
           </div>
           <div className="flex items-center gap-4 text-[11px] font-mono">
             <span>
               Cryptographic Checksum: <strong className="text-on-surface font-semibold">0x9f4a7c88b432...</strong>
             </span>
-            <span className="hidden md:inline text-tsc/40">|</span>
+            <span className="hidden md:inline text-muted-foreground/40">|</span>
             <span className="hidden md:inline text-primary font-semibold">SEC Rule 17a-4 / FINRA 4511 WORM Audited</span>
           </div>
         </div>
@@ -1056,10 +1056,10 @@ export function DashboardTemplateLibraryStitchPage() {
             onClick={() => setSo0(false)}
             className="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 transition-opacity duration-300"
           />
-          <aside className="fixed top-0 right-0 h-full w-full max-w-[560px] bg-surface-container-lowest shadow-[0_10px_40px_rgba(46,50,48,0.25)] z-50 flex flex-col justify-between overflow-hidden">
+          <aside className="fixed top-0 end-0 h-full w-full max-w-[560px] bg-surface-container-lowest shadow-[0_10px_40px_rgba(46,50,48,0.25)] z-50 flex flex-col justify-between overflow-hidden">
             <div className="px-8 pt-7 pb-5 bg-surface-container-low shrink-0 relative">
               <div className="flex items-center justify-between gap-4">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary-fixed/60 text-on-primary-fixed-variant text-[10px] font-bold uppercase tracking-widest">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary-fixed/60 text-primary-foreground-fixed-variant text-[10px] font-bold uppercase tracking-widest">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                   TEMPLATE BUILDER · WORKSPACE ENGINE
                 </div>
@@ -1069,13 +1069,13 @@ export function DashboardTemplateLibraryStitchPage() {
                   title="Close Panel"
                   className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant flex items-center justify-center transition-colors"
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <h2 className="font-headline font-bold text-2xl text-on-surface mt-3 tracking-tight">
                 Save Current Layout as Template
               </h2>
-              <p className="text-xs text-tsc leading-relaxed mt-1.5 font-normal">
+              <p className="text-xs text-muted-foreground leading-relaxed mt-1.5 font-normal">
                 Capture your current 6-widget grid configuration, time horizons, and metric bindings into a reusable
                 institutional template.
               </p>
@@ -1090,7 +1090,7 @@ export function DashboardTemplateLibraryStitchPage() {
                     </span>
                     <span className="font-headline font-bold text-sm text-on-surface">Template Identity &amp; Metadata</span>
                   </div>
-                  <span className="text-[11px] font-medium text-tsc uppercase tracking-wider">Required Fields</span>
+                  <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Required Fields</span>
                 </div>
 
                 <div className="space-y-1.5">
@@ -1103,9 +1103,9 @@ export function DashboardTemplateLibraryStitchPage() {
                       type="text"
                     />
                     {formName.trim().length > 0 && (
-                      <MsIcon
+                      <PortalIcon
                         name="check_circle"
-                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-primary text-[18px]"
+                        className="absolute end-3.5 top-1/2 -translate-y-1/2 text-primary text-[18px]"
                       />
                     )}
                   </div>
@@ -1116,7 +1116,7 @@ export function DashboardTemplateLibraryStitchPage() {
                     <label className="block text-xs font-bold text-on-surface uppercase tracking-wide">
                       Description &amp; Operational Objective
                     </label>
-                    <span className="text-[11px] text-tsc font-mono">{formDesc.length} / 280</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">{formDesc.length} / 280</span>
                   </div>
                   <textarea
                     value={formDesc}
@@ -1193,14 +1193,14 @@ export function DashboardTemplateLibraryStitchPage() {
                               <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                   selected
-                                    ? "bg-primary text-on-primary"
-                                    : "bg-surface-container text-tsc font-mono"
+                                    ? "bg-primary text-primary-foreground"
+                                    : "bg-surface-container text-muted-foreground font-mono"
                                 }`}
                               >
                                 {selected ? "Active Selection" : opt.badge}
                               </span>
                             </div>
-                            <p className="text-[11px] text-tsc mt-0.5">{opt.desc}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">{opt.desc}</p>
                           </div>
                         </label>
                       );
@@ -1222,7 +1222,7 @@ export function DashboardTemplateLibraryStitchPage() {
                         <button
                           type="button"
                           onClick={() => setFormTags((prev) => prev.filter((item) => item !== tag))}
-                          className="hover:text-error text-tsc transition-colors text-xs leading-none"
+                          className="hover:text-error text-muted-foreground transition-colors text-xs leading-none"
                         >
                           ✕
                         </button>
@@ -1245,7 +1245,7 @@ export function DashboardTemplateLibraryStitchPage() {
                         <button
                           type="button"
                           onClick={handleAddTag}
-                          className="px-2 py-1 rounded bg-primary text-on-primary text-[11px] font-bold"
+                          className="px-2 py-1 rounded bg-primary text-primary-foreground text-[11px] font-bold"
                         >
                           Add
                         </button>
@@ -1256,7 +1256,7 @@ export function DashboardTemplateLibraryStitchPage() {
                         onClick={() => setShowTagInput(true)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-primary hover:bg-surface text-xs font-bold transition-all"
                       >
-                        <MsIcon name="add" className="text-[14px]" />
+                        <PortalIcon name="add" className="text-[14px]" />
                         <span>Add Tag</span>
                       </button>
                     )}
@@ -1284,11 +1284,11 @@ export function DashboardTemplateLibraryStitchPage() {
                     >
                       <div>
                         <div className="text-xs font-bold text-on-surface">{w.name}</div>
-                        <div className="text-[10px] text-tsc font-mono">{w.meta}</div>
+                        <div className="text-[10px] text-muted-foreground font-mono">{w.meta}</div>
                       </div>
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                          w.mandatory ? "bg-error-container text-on-error-container" : "bg-surface-container text-tsc"
+                          w.mandatory ? "bg-error-container text-destructive-foreground-container" : "bg-surface-container text-muted-foreground"
                         }`}
                       >
                         {w.slot}
@@ -1331,7 +1331,7 @@ export function DashboardTemplateLibraryStitchPage() {
                     <div key={item.label} className="flex items-center justify-between gap-4">
                       <div>
                         <div className="text-xs font-bold text-on-surface">{item.label}</div>
-                        <div className="text-[11px] text-tsc">{item.desc}</div>
+                        <div className="text-[11px] text-muted-foreground">{item.desc}</div>
                       </div>
                       <button
                         type="button"
@@ -1354,8 +1354,8 @@ export function DashboardTemplateLibraryStitchPage() {
               </div>
 
               <div className="p-3.5 rounded-xl bg-surface-container-low flex items-start gap-3">
-                <MsIcon name="encrypted" className="text-primary text-[20px] shrink-0 mt-0.5" />
-                <div className="text-[11px] text-tsc leading-relaxed">
+                <PortalIcon name="encrypted" className="text-primary text-[20px] shrink-0 mt-0.5" />
+                <div className="text-[11px] text-muted-foreground leading-relaxed">
                   Saved templates are cryptographically signed with your operator key (
                   <span className="font-mono text-on-surface font-semibold">Vance_M#0x8F9A</span>) and replicated with
                   zero-loss consensus to LD4, NY4, and TY3 cluster nodes.
@@ -1375,7 +1375,7 @@ export function DashboardTemplateLibraryStitchPage() {
                     setAutoSync(true);
                     setIncludeFilters(true);
                   }}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                 >
                   Discard &amp; Reset
                 </button>
@@ -1383,17 +1383,17 @@ export function DashboardTemplateLibraryStitchPage() {
                   <button
                     type="button"
                     onClick={() => setSo0(false)}
-                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface transition-colors"
+                    className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={handleSaveNewTemplate}
-                    className="bg-primary hover:bg-[#3d6849] text-on-primary text-xs font-bold px-6 py-2.5 rounded-xl shadow-sm flex items-center gap-2 transition-all"
+                    className="bg-primary hover:bg-[#3d6849] text-primary-foreground text-xs font-bold px-6 py-2.5 rounded-xl shadow-sm flex items-center gap-2 transition-all"
                   >
                     <span>Save &amp; Publish Template</span>
-                    <MsIcon name="check" className="text-[16px]" />
+                    <PortalIcon name="check" className="text-[16px]" />
                   </button>
                 </div>
               </div>
@@ -1419,8 +1419,8 @@ export function DashboardTemplateLibraryStitchPage() {
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                     TEMPLATE INSPECTION · {previewTemplate.version} · {previewTemplate.distribution.toUpperCase()}
                   </span>
-                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-primary-fixed/60 text-on-primary-fixed-variant flex items-center gap-1">
-                    <MsIcon name="verified" className="text-[13px]" />
+                  <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-primary-fixed/60 text-primary-foreground-fixed-variant flex items-center gap-1">
+                    <PortalIcon name="verified" className="text-[13px]" />
                     Applied across {previewTemplate.tenantsCount} Institutional Tenants
                   </span>
                 </div>
@@ -1430,16 +1430,16 @@ export function DashboardTemplateLibraryStitchPage() {
                     onClick={() => handleExportTemplateJson(previewTemplate)}
                     className="px-3.5 py-1.5 rounded-xl bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors flex items-center gap-1.5"
                   >
-                    <MsIcon name="file_download" className="text-[16px] text-tsc" />
+                    <PortalIcon name="file_download" className="text-[16px] text-muted-foreground" />
                     <span>Export JSON</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setPreviewTemplateId(null)}
                     title="Close Inspection View"
-                    className="w-8 h-8 rounded-xl bg-surface-container text-tsc hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-colors"
+                    className="w-8 h-8 rounded-xl bg-surface-container text-muted-foreground hover:text-on-surface hover:bg-surface-container-high flex items-center justify-center transition-colors"
                   >
-                    <MsIcon name="close" className="text-[18px]" />
+                    <PortalIcon name="close" className="text-[18px]" />
                   </button>
                 </div>
               </div>
@@ -1447,7 +1447,7 @@ export function DashboardTemplateLibraryStitchPage() {
                 <h2 className="text-xl md:text-2xl font-headline font-bold text-on-surface tracking-tight">
                   {previewTemplate.title}
                 </h2>
-                <p className="text-xs text-tsc mt-1 max-w-3xl leading-relaxed">{previewTemplate.description}</p>
+                <p className="text-xs text-muted-foreground mt-1 max-w-3xl leading-relaxed">{previewTemplate.description}</p>
               </div>
             </div>
 
@@ -1455,9 +1455,9 @@ export function DashboardTemplateLibraryStitchPage() {
               <div className="lg:w-[64%] p-6 bg-surface-container-lowest flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-mono font-semibold text-on-surface">
-                    <MsIcon name="sensors" className="text-primary text-[17px]" />
+                    <PortalIcon name="sensors" className="text-primary text-[17px]" />
                     <span>{previewTemplate.codeLabel}</span>
-                    <span className="text-tsc">{"//"}</span>
+                    <span className="text-muted-foreground">{"//"}</span>
                     <span className="text-primary font-bold">{previewTemplate.telemetryTag}</span>
                   </div>
                   <div className="flex items-center bg-surface-container-low p-1 rounded-xl gap-1">
@@ -1467,7 +1467,7 @@ export function DashboardTemplateLibraryStitchPage() {
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
                         previewDensity === "fit"
                           ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                          : "text-tsc hover:text-on-surface"
+                          : "text-muted-foreground hover:text-on-surface"
                       }`}
                     >
                       100% Fit
@@ -1478,7 +1478,7 @@ export function DashboardTemplateLibraryStitchPage() {
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
                         previewDensity === "tablet"
                           ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                          : "text-tsc hover:text-on-surface"
+                          : "text-muted-foreground hover:text-on-surface"
                       }`}
                     >
                       Tablet Density
@@ -1487,10 +1487,10 @@ export function DashboardTemplateLibraryStitchPage() {
                       type="button"
                       onClick={() => setPreviewDensity("dark")}
                       className={`px-2 py-1 rounded-lg text-[11px] font-semibold transition-colors flex items-center gap-1 ${
-                        previewDensity === "dark" ? "bg-stone-900 text-white shadow-sm" : "text-tsc hover:text-on-surface"
+                        previewDensity === "dark" ? "bg-stone-900 text-white shadow-sm" : "text-muted-foreground hover:text-on-surface"
                       }`}
                     >
-                      <MsIcon name="dark_mode" className="text-[13px]" />
+                      <PortalIcon name="dark_mode" className="text-[13px]" />
                       <span>Dark</span>
                     </button>
                   </div>
@@ -1533,12 +1533,12 @@ export function DashboardTemplateLibraryStitchPage() {
                   <div className="bg-surface-container-lowest p-3.5 rounded-xl shadow-sm flex flex-col gap-2 text-on-surface">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <MsIcon name="security" className="text-tertiary text-[16px]" />
+                        <PortalIcon name="security" className="text-tertiary text-[16px]" />
                         <span className="text-xs font-headline font-bold">
                           Live Quarantined Accounts ({quarantinedAccounts.length} Flagged)
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono text-tsc">Auto-Mitigation: Armed</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">Auto-Mitigation: Armed</span>
                     </div>
                     <div className="space-y-1.5 pt-1">
                       {quarantinedAccounts.map((acc) => (
@@ -1548,15 +1548,15 @@ export function DashboardTemplateLibraryStitchPage() {
                         >
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-on-surface">{acc.id}</span>
-                            <span className="text-tsc">· {acc.firm} ·</span>
+                            <span className="text-muted-foreground">· {acc.firm} ·</span>
                             <span className="text-error font-medium">{acc.reason}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <span
                               className={`px-2 py-0.5 rounded-md text-[10px] font-semibold ${
                                 acc.status === "Released"
-                                  ? "bg-primary-fixed text-on-primary-fixed"
-                                  : "bg-error-container text-on-error-container"
+                                  ? "bg-primary-fixed text-primary-foreground-fixed"
+                                  : "bg-error-container text-destructive-foreground-container"
                               }`}
                             >
                               {acc.status}
@@ -1603,17 +1603,17 @@ export function DashboardTemplateLibraryStitchPage() {
 
               <div className="lg:w-[36%] p-6 bg-surface-container flex flex-col gap-5 overflow-y-auto">
                 <div className="flex flex-col gap-2 pb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Blueprint Provenance</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Blueprint Provenance</span>
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-sm">
+                    <div className="w-10 h-10 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm">
                       {previewTemplate.authorInitials}
                     </div>
                     <div className="flex flex-col">
                       <span className="text-xs font-bold text-on-surface">{previewTemplate.author}</span>
-                      <span className="text-[11px] text-tsc">{previewTemplate.authorRole}</span>
+                      <span className="text-[11px] text-muted-foreground">{previewTemplate.authorRole}</span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono text-tsc pt-1">
+                  <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground pt-1">
                     <span>{previewTemplate.appliedLabel}</span>
                     <span>SHA-256: 0x9f4a...e12</span>
                   </div>
@@ -1631,8 +1631,8 @@ export function DashboardTemplateLibraryStitchPage() {
                   </div>
                 </div>
 
-                <div className="p-3 rounded-xl bg-surface-container-low text-xs text-tsc leading-relaxed flex items-start gap-2">
-                  <MsIcon name="history_edu" className="text-tsc text-[16px] shrink-0 mt-0.5" />
+                <div className="p-3 rounded-xl bg-surface-container-low text-xs text-muted-foreground leading-relaxed flex items-start gap-2">
+                  <PortalIcon name="history_edu" className="text-muted-foreground text-[16px] shrink-0 mt-0.5" />
                   <span>
                     <strong className="text-on-surface">{previewTemplate.version} Changelog:</strong>{" "}
                     {previewTemplate.changelog}
@@ -1642,8 +1642,8 @@ export function DashboardTemplateLibraryStitchPage() {
             </div>
 
             <div className="px-7 py-4 bg-surface-container-low flex flex-col md:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5 text-xs text-tsc max-w-md">
-                <MsIcon name="info" className="text-tertiary text-[18px] shrink-0" />
+              <div className="flex items-center gap-2.5 text-xs text-muted-foreground max-w-md">
+                <PortalIcon name="info" className="text-tertiary text-[18px] shrink-0" />
                 <span>
                   Applying this template updates your active operations desk while preserving layout history snapshots.
                 </span>
@@ -1661,7 +1661,7 @@ export function DashboardTemplateLibraryStitchPage() {
                   onClick={() => handleDuplicateTemplate(previewTemplate)}
                   className="px-4 py-2.5 rounded-xl bg-secondary-container hover:bg-secondary-fixed-dim text-xs font-semibold text-on-secondary-container transition-colors flex items-center gap-1.5"
                 >
-                  <MsIcon name="content_copy" className="text-[15px]" />
+                  <PortalIcon name="content_copy" className="text-[15px]" />
                   <span>Duplicate as Custom</span>
                 </button>
                 <button
@@ -1670,10 +1670,10 @@ export function DashboardTemplateLibraryStitchPage() {
                     handleApplyTemplate(previewTemplate);
                     setPreviewTemplateId(null);
                   }}
-                  className="px-6 py-2.5 rounded-xl bg-primary text-on-primary hover:bg-[#3d6849] text-xs font-bold shadow-md transition-all flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-[#3d6849] text-xs font-bold shadow-md transition-all flex items-center gap-2"
                 >
                   <span>Apply Template to My Workspace</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1698,11 +1698,11 @@ export function DashboardTemplateLibraryStitchPage() {
                 onClick={() => setImportOpen(false)}
                 className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="p-6 space-y-3">
-              <p className="text-xs text-tsc">
+              <p className="text-xs text-muted-foreground">
                 Paste a valid TerraDesk PFaaS dashboard blueprint specification JSON payload below.
               </p>
               <textarea
@@ -1716,14 +1716,14 @@ export function DashboardTemplateLibraryStitchPage() {
               <button
                 type="button"
                 onClick={() => setImportOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleImportSubmit}
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary-container"
+                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary-container"
               >
                 Validate &amp; Import
               </button>

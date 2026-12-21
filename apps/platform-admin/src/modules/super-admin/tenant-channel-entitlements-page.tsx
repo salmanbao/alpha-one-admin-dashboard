@@ -100,7 +100,7 @@ export function TenantChannelEntitlementsPage() {
     {key:"caps",header:"Usage/cap (email)",cell:r=><span className="text-xs tabular-nums">{r.usage.email.toLocaleString()} / {r.caps.email.toLocaleString()}</span>},
     {key:"cost",header:"Cost used/ceiling",cell:r=><span className="text-xs">${r.costUsed.email}/${r.costCeilings.email} email</span>},
     {key:"appr",header:"Approval",cell:r=>r.approval==="pending"?<div className="flex gap-1" onClick={(e)=>e.stopPropagation()}><StatusBadge tone="warning">pending</StatusBadge><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={()=>setApproveTarget(r)}>Approve</Button></div>:<StatusBadge tone="muted">{r.approval||"—"}</StatusBadge>},
-    {key:"a",header:"",cell:r=><div onClick={(e)=>e.stopPropagation()}><Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>setEdit(JSON.parse(JSON.stringify(r)))}><Settings2 className="mr-1 h-3 w-3" />Edit</Button></div>},
+    {key:"a",header:"",cell:r=><div onClick={(e)=>e.stopPropagation()}><Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>setEdit(JSON.parse(JSON.stringify(r)))}><Settings2 className="me-1 h-3 w-3" />Edit</Button></div>},
   ];
   function save(e:Ent){ setRows(rs=>rs.map(r=>r.tenantId===e.tenantId?e:r)); recordAudit({actor:"operator",action:"channel.entitlement",target:e.tenantId,detail:`Updated entitlements for ${e.name}.`,severity:"warning"}); toast({title:"Entitlements updated"}); setEdit(null); }
   return (

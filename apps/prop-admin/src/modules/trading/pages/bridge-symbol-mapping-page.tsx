@@ -178,7 +178,7 @@ export function BridgeSymbolMappingPage() {
                 </div>
                 <div className="flex items-end">
                   <Button size="sm" className="h-8 w-full" onClick={handleAddMapping}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    <Plus className="me-1.5 h-3.5 w-3.5" />
                     Add Rule
                   </Button>
                 </div>
@@ -244,14 +244,14 @@ export function BridgeSymbolMappingPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y bg-muted/40 text-[11px] uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Canonical</th>
                     <th className="px-4 py-2.5">Platform</th>
                     <th className="px-4 py-2.5">Broker Symbol</th>
-                    <th className="px-4 py-2.5 text-right">Commission</th>
-                    <th className="px-4 py-2.5 text-right">Max Lot</th>
+                    <th className="px-4 py-2.5 text-end">Commission</th>
+                    <th className="px-4 py-2.5 text-end">Max Lot</th>
                     <th className="px-4 py-2.5">Swap-Free</th>
                   </tr>
                 </thead>
@@ -263,10 +263,10 @@ export function BridgeSymbolMappingPage() {
                         <Badge variant="outline">{m.brokerPlatform}</Badge>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-muted-foreground">{m.brokerSymbol}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                         ${m.commissionPerLotUsd.toFixed(2)}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{m.maxLotPerOrder}</td>
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">{m.maxLotPerOrder}</td>
                       <td className="px-4 py-2.5">
                         <Switch
                           checked={m.swapFreeEligible}

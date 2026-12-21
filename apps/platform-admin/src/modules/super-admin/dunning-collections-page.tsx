@@ -192,12 +192,12 @@ export function DunningCollectionsPage() {
             </div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1 max-w-sm">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search tenant or invoice number…"
-                  className="h-8 pl-8 text-xs"
+                  className="h-8 ps-8 text-xs"
                 />
               </div>
               <div className="flex flex-wrap items-center gap-1">
@@ -227,11 +227,11 @@ export function DunningCollectionsPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Tenant &amp; Invoice</TableHead>
-                    <TableHead className="text-right">Past Due Amount</TableHead>
+                    <TableHead className="text-end">Past Due Amount</TableHead>
                     <TableHead>Stage &amp; Cadence</TableHead>
                     <TableHead>Checkout Soft-Lock</TableHead>
                     <TableHead>Grace / Payment Link</TableHead>
-                    <TableHead className="text-right">Collections Actions</TableHead>
+                    <TableHead className="text-end">Collections Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -255,7 +255,7 @@ export function DunningCollectionsPage() {
                               {rec.invoiceNumber} · {rec.daysOverdue}d overdue
                             </div>
                           </TableCell>
-                          <TableCell className="text-right font-mono font-semibold tabular-nums">
+                          <TableCell className="text-end font-mono font-semibold tabular-nums">
                             {formatCurrency(rec.amount)}
                           </TableCell>
                           <TableCell>
@@ -314,7 +314,7 @@ export function DunningCollectionsPage() {
                               </div>
                             ) : null}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <div className="flex flex-wrap justify-end gap-1.5">
                               <Button
                                 size="sm"
@@ -335,7 +335,7 @@ export function DunningCollectionsPage() {
                                   });
                                 }}
                               >
-                                <Mail className="mr-1 h-3 w-3" />
+                                <Mail className="me-1 h-3 w-3" />
                                 Pay Link
                               </Button>
                               <Button
@@ -353,7 +353,7 @@ export function DunningCollectionsPage() {
                                     toast({ title: res.title, description: res.description });
                                   }}
                                 >
-                                  <RotateCcw className="mr-1 h-3 w-3" />
+                                  <RotateCcw className="me-1 h-3 w-3" />
                                   Reinstate
                                 </Button>
                               ) : rec.status !== "normal" ? (
@@ -366,7 +366,7 @@ export function DunningCollectionsPage() {
                                 </Button>
                               ) : (
                                 <StatusBadge tone="success">
-                                  <ShieldCheck className="mr-1 h-3 w-3" />
+                                  <ShieldCheck className="me-1 h-3 w-3" />
                                   Settled
                                 </StatusBadge>
                               )}

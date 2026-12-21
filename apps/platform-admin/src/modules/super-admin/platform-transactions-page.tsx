@@ -182,10 +182,10 @@ export function PlatformTransactionsPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
             <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
-              <RefreshCw className={cn("mr-1 h-4 w-4", refreshing && "animate-spin")} />
+              <RefreshCw className={cn("me-1 h-4 w-4", refreshing && "animate-spin")} />
               {refreshing ? "Refreshing…" : "Refresh"}
             </Button>
           </>
@@ -228,7 +228,7 @@ export function PlatformTransactionsPage() {
                     </div>
                     <span className="text-sm capitalize">{type}</span>
                   </div>
-                  <span className="text-right text-sm font-bold">{formatCurrencyTotals(totals)}</span>
+                  <span className="text-end text-sm font-bold">{formatCurrencyTotals(totals)}</span>
                 </div>
               ))}
             </div>
@@ -238,12 +238,12 @@ export function PlatformTransactionsPage() {
         {/* Search + filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by transaction ID or tenant..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -294,15 +294,15 @@ export function PlatformTransactionsPage() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">ID</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Amount</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Fee</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Method</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">ID</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Type</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Amount</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Fee</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Method</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -462,7 +462,7 @@ export function PlatformTransactionsPage() {
 
                 <SheetFooter className="flex-col sm:flex-row gap-2 pt-2">
                   <Button variant="outline" size="sm" onClick={() => openTenantForTx(inspectedTx.tenant)}>
-                    <Building2 className="mr-1 h-3.5 w-3.5" /> Open Tenant
+                    <Building2 className="me-1 h-3.5 w-3.5" /> Open Tenant
                   </Button>
                   {(inspectedTx.status === "pending" || inspectedTx.status === "failed") && (
                     <Button
@@ -472,7 +472,7 @@ export function PlatformTransactionsPage() {
                         setInspectedTx(null);
                       }}
                     >
-                      <RefreshCw className="mr-1 h-3.5 w-3.5" /> Retry Settlement
+                      <RefreshCw className="me-1 h-3.5 w-3.5" /> Retry Settlement
                     </Button>
                   )}
                   {inspectedTx.type === "revenue" && inspectedTx.status === "completed" && (

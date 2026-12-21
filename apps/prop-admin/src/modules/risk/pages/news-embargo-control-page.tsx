@@ -163,14 +163,14 @@ export function NewsEmbargoControlPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Release &amp; UTC Time</th>
                     <th className="px-4 py-2.5">Blackout Window</th>
                     <th className="px-4 py-2.5">Enforcement Policy</th>
                     <th className="px-4 py-2.5">Pre-News Leverage Drop</th>
-                    <th className="px-4 py-2.5 text-right">Armed</th>
+                    <th className="px-4 py-2.5 text-end">Armed</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -242,7 +242,7 @@ export function NewsEmbargoControlPage() {
                           </span>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <Switch
                           checked={ev.active}
                           onCheckedChange={(checked) => {

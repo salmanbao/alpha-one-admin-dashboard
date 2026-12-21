@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -155,7 +155,7 @@ export function HelpModuleDetailStitchPage() {
                 onClick={() => navigate("help")}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface transition-all cursor-pointer"
               >
-                <MsIcon name="arrow_back" className="text-[16px] text-primary" />
+                <PortalIcon name="arrow_back" className="text-[16px] text-primary" />
                 <span>Back to Modules</span>
               </button>
               <span className="text-outline/40">/</span>
@@ -174,19 +174,19 @@ export function HelpModuleDetailStitchPage() {
               <span className="text-primary font-bold">Trading &amp; Execution</span>
             </div>
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-secondary-container/60 text-on-secondary-container text-xs font-medium self-start lg:self-auto shadow-sm">
-              <MsIcon name="verified" className="text-[15px] text-primary" fill />
+              <PortalIcon name="verified" className="text-[15px] text-primary" fill />
               <span className="tracking-wide font-semibold text-[11px] uppercase">Core Engine Protocol</span>
-              <span className="w-1 h-1 rounded-full bg-tsc"></span>
+              <span className="w-1 h-1 rounded-full bg-muted-foreground"></span>
               <span className="text-[11px]">Schema {schemaVersion}</span>
-              <span className="w-1 h-1 rounded-full bg-tsc"></span>
+              <span className="w-1 h-1 rounded-full bg-muted-foreground"></span>
               <span className="text-[11px] text-primary font-bold">Cryptographic Spec Verified</span>
             </div>
           </div>
 
           <div className="bg-surface-container-low rounded-xl p-6 md:p-8 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-6">
             <div className="flex items-start md:items-center gap-5">
-              <div className="w-16 h-16 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-md">
-                <MsIcon name="candlestick_chart" className="text-[34px]" />
+              <div className="w-16 h-16 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-md">
+                <PortalIcon name="candlestick_chart" className="text-[34px]" />
               </div>
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2.5">
@@ -196,11 +196,11 @@ export function HelpModuleDetailStitchPage() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container font-medium text-on-surface-variant">
-                    <MsIcon name="dns" className="text-[15px] text-primary" />
+                    <PortalIcon name="dns" className="text-[15px] text-primary" />
                     Core Infrastructure
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container font-medium text-tertiary">
-                    <MsIcon name="verified_user" className="text-[15px]" />
+                    <PortalIcon name="verified_user" className="text-[15px]" />
                     SEC Rule 17a-4 / MiFID II RTS 25
                   </span>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-primary">
@@ -220,7 +220,7 @@ export function HelpModuleDetailStitchPage() {
                 }}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all shadow-sm cursor-pointer"
               >
-                <MsIcon name="edit_note" className="text-[18px] text-on-surface-variant" />
+                <PortalIcon name="edit_note" className="text-[18px] text-on-surface-variant" />
                 <span>Edit Documentation</span>
               </button>
               <button
@@ -228,16 +228,16 @@ export function HelpModuleDetailStitchPage() {
                 onClick={handleExportSpec}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface-variant hover:text-on-surface transition-all cursor-pointer"
               >
-                <MsIcon name="download" className="text-[18px]" />
+                <PortalIcon name="download" className="text-[18px]" />
                 <span>Export Spec (.json/.pdf)</span>
               </button>
               <button
                 type="button"
                 onClick={() => navigate("trading")}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold shadow-md transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold shadow-md transition-all cursor-pointer"
               >
                 <span>Open Module Primary View</span>
-                <MsIcon name="arrow_forward" className="text-[16px]" />
+                <PortalIcon name="arrow_forward" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -246,7 +246,7 @@ export function HelpModuleDetailStitchPage() {
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between text-on-surface-variant">
                 <span className="text-xs font-bold uppercase tracking-wider">Permissions Declared</span>
-                <MsIcon name="shield_person" className="text-primary text-[20px]" />
+                <PortalIcon name="shield_person" className="text-primary text-[20px]" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-on-surface">28</span>
@@ -261,7 +261,7 @@ export function HelpModuleDetailStitchPage() {
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between text-on-surface-variant">
                 <span className="text-xs font-bold uppercase tracking-wider">Adopting Tenants</span>
-                <MsIcon name="apartment" className="text-primary text-[20px]" />
+                <PortalIcon name="apartment" className="text-primary text-[20px]" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-on-surface">8 / 8</span>
@@ -274,7 +274,7 @@ export function HelpModuleDetailStitchPage() {
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between text-on-surface-variant">
                 <span className="text-xs font-bold uppercase tracking-wider">Dependencies &amp; Mesh</span>
-                <MsIcon name="hub" className="text-primary text-[20px]" />
+                <PortalIcon name="hub" className="text-primary text-[20px]" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-on-surface">4 Up / 6 Down</span>
@@ -284,7 +284,7 @@ export function HelpModuleDetailStitchPage() {
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between text-on-surface-variant">
                 <span className="text-xs font-bold uppercase tracking-wider">Last Protocol Update</span>
-                <MsIcon name="history_edu" className="text-tertiary text-[20px]" />
+                <PortalIcon name="history_edu" className="text-tertiary text-[20px]" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-xl font-bold text-on-surface">May 18, 2025</span>
@@ -302,7 +302,7 @@ export function HelpModuleDetailStitchPage() {
               <div className="bg-surface-container-low rounded-xl p-6 md:p-8 shadow-sm space-y-6">
                 <div className="flex items-center justify-between">
                   <h2 className="font-headline text-xl font-bold text-on-surface flex items-center gap-2.5">
-                    <MsIcon name="architecture" className="text-primary text-[22px]" />
+                    <PortalIcon name="architecture" className="text-primary text-[22px]" />
                     Module Architecture &amp; Conduit Overview
                   </h2>
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant font-mono">ENCLAVE-ENGINE-01</span>
@@ -314,7 +314,7 @@ export function HelpModuleDetailStitchPage() {
                     <div className="bg-surface-container p-4 rounded-xl space-y-2 flex flex-col justify-between">
                       <div className="space-y-2">
                         <div className="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary">
-                          <MsIcon name="sync_saved_locally" className="text-[20px]" />
+                          <PortalIcon name="sync_saved_locally" className="text-[20px]" />
                         </div>
                         <h3 className="font-headline text-sm font-bold text-on-surface">Zero-Drop State Machine</h3>
                         <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -326,7 +326,7 @@ export function HelpModuleDetailStitchPage() {
                     <div className="bg-surface-container p-4 rounded-xl space-y-2 flex flex-col justify-between">
                       <div className="space-y-2">
                         <div className="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary">
-                          <MsIcon name="receipt_long" className="text-[20px]" />
+                          <PortalIcon name="receipt_long" className="text-[20px]" />
                         </div>
                         <h3 className="font-headline text-sm font-bold text-on-surface">Immutable Tick &amp; Order Ledger</h3>
                         <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -338,7 +338,7 @@ export function HelpModuleDetailStitchPage() {
                     <div className="bg-surface-container p-4 rounded-xl space-y-2 flex flex-col justify-between">
                       <div className="space-y-2">
                         <div className="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary">
-                          <MsIcon name="speed" className="text-[20px]" />
+                          <PortalIcon name="speed" className="text-[20px]" />
                         </div>
                         <h3 className="font-headline text-sm font-bold text-on-surface">Sub-Millisecond Routing</h3>
                         <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -353,28 +353,28 @@ export function HelpModuleDetailStitchPage() {
                   <span className="text-xs font-bold uppercase tracking-wider text-on-surface">Primary Use Cases &amp; Operational Workflows</span>
                   <div className="space-y-2 text-xs">
                     <div className="p-3.5 rounded-xl bg-surface-container flex items-start gap-3">
-                      <MsIcon name="point_of_sale" className="text-primary text-[18px] mt-0.5" />
+                      <PortalIcon name="point_of_sale" className="text-primary text-[18px] mt-0.5" />
                       <div>
                         <span className="font-bold text-on-surface">Trader Lifecycle Order Execution:</span>
-                        <span className="text-on-surface-variant ml-1">
+                        <span className="text-on-surface-variant ms-1">
                           Ingests market, limit, stop, and trailing bracket orders through high-frequency ingress gateways, validating challenge stage constraints before transmitting to liquidity pools.
                         </span>
                       </div>
                     </div>
                     <div className="p-3.5 rounded-xl bg-surface-container flex items-start gap-3">
-                      <MsIcon name="rule" className="text-primary text-[18px] mt-0.5" />
+                      <PortalIcon name="rule" className="text-primary text-[18px] mt-0.5" />
                       <div>
                         <span className="font-bold text-on-surface">Real-Time Margin &amp; Max Drawdown Interception:</span>
-                        <span className="text-on-surface-variant ml-1">
+                        <span className="text-on-surface-variant ms-1">
                           Continuous calculation against multi-broker synthetic equity feeds. Breaches instantly trigger execution throttles and automatic soft/hard position liquidations.
                         </span>
                       </div>
                     </div>
                     <div className="p-3.5 rounded-xl bg-surface-container flex items-start gap-3">
-                      <MsIcon name="waterfall_chart" className="text-primary text-[18px] mt-0.5" />
+                      <PortalIcon name="waterfall_chart" className="text-primary text-[18px] mt-0.5" />
                       <div>
                         <span className="font-bold text-on-surface">Automated Slippage &amp; Latency Arbitrage Interception:</span>
-                        <span className="text-on-surface-variant ml-1">
+                        <span className="text-on-surface-variant ms-1">
                           Real-time delta monitoring between client click price and LP fill timestamp, flagging toxic execution flows and manipulative book-stacking maneuvers.
                         </span>
                       </div>
@@ -386,7 +386,7 @@ export function HelpModuleDetailStitchPage() {
               <div className="bg-surface-container-low rounded-xl p-6 md:p-8 shadow-sm space-y-6">
                 <div className="flex items-center justify-between">
                   <h2 className="font-headline text-xl font-bold text-on-surface flex items-center gap-2.5">
-                    <MsIcon name="fact_check" className="text-primary text-[22px]" />
+                    <PortalIcon name="fact_check" className="text-primary text-[22px]" />
                     Architectural Design Decisions &amp; Rationale
                   </h2>
                   <span className="text-xs text-on-surface-variant">4 ADRs Certified</span>
@@ -450,9 +450,9 @@ export function HelpModuleDetailStitchPage() {
                     <p className="text-xs text-on-surface-variant mt-0.5">{filteredScreens.length} of {MODULE_SCREENS.length} certified application screens wired to this execution core</p>
                   </div>
                   <div className="relative w-full sm:w-64">
-                    <MsIcon name="search" className="absolute left-3 top-2.5 text-[18px] text-on-surface-variant" />
+                    <PortalIcon name="search" className="absolute start-3 top-2.5 text-[18px] text-on-surface-variant" />
                     <input
-                      className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-surface-container text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full ps-9 pe-3 py-1.5 rounded-xl bg-surface-container text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary"
                       id="screenSearchInput"
                       placeholder="Filter registered screens..."
                       type="text"
@@ -462,14 +462,14 @@ export function HelpModuleDetailStitchPage() {
                   </div>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs" id="screensTable">
+                  <table className="w-full text-start text-xs" id="screensTable">
                     <thead>
                       <tr className="text-on-surface-variant uppercase text-[10px] tracking-wider bg-surface-container/60">
-                        <th className="py-3 px-4 rounded-l-lg font-bold">View ID</th>
+                        <th className="py-3 px-4 rounded-s-lg font-bold">View ID</th>
                         <th className="py-3 px-4 font-bold">Screen Title</th>
                         <th className="py-3 px-4 font-bold">View Type</th>
                         <th className="py-3 px-4 font-bold">Status</th>
-                        <th className="py-3 px-4 text-right rounded-r-lg font-bold">Action</th>
+                        <th className="py-3 px-4 text-end rounded-e-lg font-bold">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-surface-container">
@@ -491,14 +491,14 @@ export function HelpModuleDetailStitchPage() {
                               {row.status}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-right">
+                          <td className="py-3.5 px-4 text-end">
                             <button
                               type="button"
                               onClick={() => navigate(row.viewId)}
-                              className="inline-flex items-center gap-1 text-primary hover:text-on-primary-fixed-variant font-bold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 text-primary hover:text-primary-foreground-fixed-variant font-bold transition-colors cursor-pointer"
                             >
                               <span>Open Screen</span>
-                              <MsIcon name="open_in_new" className="text-[14px]" />
+                              <PortalIcon name="open_in_new" className="text-[14px]" />
                             </button>
                           </td>
                         </tr>
@@ -520,7 +520,7 @@ export function HelpModuleDetailStitchPage() {
               <div className="bg-surface-container-low rounded-xl p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-headline text-lg font-bold text-on-surface flex items-center gap-2">
-                    <MsIcon name="share" className="text-primary text-[20px]" />
+                    <PortalIcon name="share" className="text-primary text-[20px]" />
                     Intersecting Modules
                   </h3>
                   <span className="text-xs text-on-surface-variant font-medium">4 Core Integrations</span>
@@ -532,7 +532,7 @@ export function HelpModuleDetailStitchPage() {
                       iconColor: "text-error",
                       name: "Risk Management & Breaches",
                       badge: "Tight Coupling",
-                      badgeStyle: "bg-error-container text-on-error-container",
+                      badgeStyle: "bg-error-container text-destructive-foreground-container",
                       desc: "Live margin calls, drawdowns & synthetic equity tracking via low-latency UDP broadcast.",
                       target: "risk" as ViewId,
                     },
@@ -567,7 +567,7 @@ export function HelpModuleDetailStitchPage() {
                     <div key={mod.target} className="p-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors">
                       <div className="flex items-center justify-between mb-1">
                         <span className="font-bold text-xs text-on-surface flex items-center gap-1.5">
-                          <MsIcon name={mod.icon} className={`${mod.iconColor} text-[16px]`} />
+                          <PortalIcon name={mod.icon} className={`${mod.iconColor} text-[16px]`} />
                           {mod.name}
                         </span>
                         <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${mod.badgeStyle}`}>{mod.badge}</span>
@@ -587,7 +587,7 @@ export function HelpModuleDetailStitchPage() {
 
               <div className="bg-surface-container-low rounded-xl p-6 shadow-sm space-y-4">
                 <h3 className="font-headline text-lg font-bold text-on-surface flex items-center gap-2">
-                  <MsIcon name="folder_special" className="text-primary text-[20px]" />
+                  <PortalIcon name="folder_special" className="text-primary text-[20px]" />
                   Engineering Artifacts
                 </h3>
                 <div className="space-y-2.5 text-xs">
@@ -596,10 +596,10 @@ export function HelpModuleDetailStitchPage() {
                       key={artifact.id}
                       type="button"
                       onClick={() => setActiveArtifact(artifact)}
-                      className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors group text-left cursor-pointer"
+                      className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors group text-start cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5">
-                        <MsIcon name={artifact.icon} className="text-on-surface-variant group-hover:text-primary transition-colors text-[18px]" />
+                        <PortalIcon name={artifact.icon} className="text-on-surface-variant group-hover:text-primary transition-colors text-[18px]" />
                         <span className="font-semibold text-on-surface">{artifact.title}</span>
                       </div>
                       <span className="text-[11px] font-bold text-primary shrink-0">{artifact.badge}</span>
@@ -611,7 +611,7 @@ export function HelpModuleDetailStitchPage() {
               <div className="bg-surface-container-low rounded-xl p-6 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-headline text-lg font-bold text-on-surface flex items-center gap-2">
-                    <MsIcon name="update" className="text-primary text-[20px]" />
+                    <PortalIcon name="update" className="text-primary text-[20px]" />
                     Protocol Changelog
                   </h3>
                   <button
@@ -622,7 +622,7 @@ export function HelpModuleDetailStitchPage() {
                     Full Log
                   </button>
                 </div>
-                <div className="space-y-3.5 text-xs relative pl-3">
+                <div className="space-y-3.5 text-xs relative ps-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary text-[10px]">{schemaVersion}</span>
@@ -652,12 +652,12 @@ export function HelpModuleDetailStitchPage() {
 
               <div className="bg-surface-container-low rounded-xl p-6 shadow-sm space-y-4">
                 <h3 className="font-headline text-lg font-bold text-on-surface flex items-center gap-2">
-                  <MsIcon name="badge" className="text-primary text-[20px]" />
+                  <PortalIcon name="badge" className="text-primary text-[20px]" />
                   Module Custodians
                 </h3>
                 <div className="space-y-3 text-xs">
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-container">
-                    <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold">MV</div>
+                    <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold">MV</div>
                     <div className="flex-1">
                       <div className="font-bold text-on-surface">Marcus Vance</div>
                       <div className="text-[11px] text-on-surface-variant">Lead Architect · Principal Bridge Eng</div>
@@ -682,7 +682,7 @@ export function HelpModuleDetailStitchPage() {
 
           <div className="mt-8 p-4 rounded-xl bg-surface-container-low flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-on-surface-variant shadow-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <MsIcon name="verified" className="text-primary text-[18px]" />
+              <PortalIcon name="verified" className="text-primary text-[18px]" />
               <span className="font-bold uppercase tracking-wider text-[11px]">SEC 17a-4 / FINRA WORM Audited</span>
               <span className="text-outline/40">·</span>
               <span>Schema: <span className="font-mono font-semibold text-on-surface">{schemaVersion}</span></span>
@@ -712,14 +712,14 @@ export function HelpModuleDetailStitchPage() {
               <button
                 type="button"
                 onClick={() => setEditModalOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-tsc hover:bg-surface-container cursor-pointer"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-surface-container cursor-pointer"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="space-y-3">
               <div>
-                <label className="block text-xs font-bold text-tsc mb-1">Schema Version</label>
+                <label className="block text-xs font-bold text-muted-foreground mb-1">Schema Version</label>
                 <input
                   type="text"
                   value={draftVersion}
@@ -728,7 +728,7 @@ export function HelpModuleDetailStitchPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-tsc mb-1">Architecture Overview</label>
+                <label className="block text-xs font-bold text-muted-foreground mb-1">Architecture Overview</label>
                 <textarea
                   rows={5}
                   value={draftOverview}
@@ -741,11 +741,11 @@ export function HelpModuleDetailStitchPage() {
               <button
                 type="button"
                 onClick={() => setEditModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold text-tsc cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer">
                 Save Documentation
               </button>
             </div>
@@ -770,9 +770,9 @@ export function HelpModuleDetailStitchPage() {
               <button
                 type="button"
                 onClick={() => setActiveArtifact(null)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-tsc hover:bg-surface-container cursor-pointer"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-surface-container cursor-pointer"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <p className="text-xs text-on-surface-variant leading-relaxed">{activeArtifact.summary}</p>
@@ -797,7 +797,7 @@ export function HelpModuleDetailStitchPage() {
               <button
                 type="button"
                 onClick={() => downloadArtifact(activeArtifact)}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
               >
                 Download Spec (.json)
               </button>

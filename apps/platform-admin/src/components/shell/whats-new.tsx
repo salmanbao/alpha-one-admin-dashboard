@@ -182,7 +182,7 @@ export function WhatsNewButton() {
         <Gift className="h-4 w-4" />
         {hasNew ? (
           <span
-            className="absolute right-1 top-1 h-2 w-2 rounded-full bg-primary"
+            className="absolute end-1 top-1 h-2 w-2 rounded-full bg-primary"
             aria-label="Unread updates"
           />
         ) : null}
@@ -227,7 +227,7 @@ function WhatsNewDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
                     <p className="text-[10px] text-muted-foreground">{entry.date}</p>
                   </div>
                 </div>
-                <ul className="ml-1 space-y-1">
+                <ul className="ms-1 space-y-1">
                   {entry.items.map((item, i) => (
                     <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
                       <span

@@ -300,13 +300,13 @@ export function CompetitionsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/battle-arena" className="whitespace-nowrap">
-                <Swords className="mr-1.5 h-4 w-4" />
+                <Swords className="me-1.5 h-4 w-4" />
                 Battle Arena
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/leaderboard" className="whitespace-nowrap">
-                <BarChart3 className="mr-1.5 h-4 w-4" />
+                <BarChart3 className="me-1.5 h-4 w-4" />
                 Global Leaderboard
               </Link>
             </Button>
@@ -468,7 +468,7 @@ export function CompetitionsPage() {
                 )}
               </div>
 
-              <div className="flex flex-col justify-between gap-4 border-t border-white/15 pt-5 lg:col-span-5 lg:border-t-0 lg:border-l lg:pl-6 lg:pt-0">
+              <div className="flex flex-col justify-between gap-4 border-t border-white/15 pt-5 lg:col-span-5 lg:border-t-0 lg:border-s lg:ps-6 lg:pt-0">
                 {spotlightComp.joined ? (
                   <div className="space-y-3">
                     <div className="space-y-1.5">
@@ -534,7 +534,7 @@ export function CompetitionsPage() {
                   >
                     <Link href={`/competitions/${spotlightComp.id}`}>
                       {spotlightComp.joined ? "View Standings & Rules" : "Inspect Rules & Prizes"}
-                      <ArrowRight className="ml-1.5 h-4 w-4" />
+                      <ArrowRight className="ms-1.5 h-4 w-4" />
                     </Link>
                   </Button>
                   {spotlightComp.joined ? (
@@ -544,7 +544,7 @@ export function CompetitionsPage() {
                         disabled
                         className="whitespace-nowrap border-destructive/40 bg-destructive/15 text-red-200"
                       >
-                        <ShieldAlert className="mr-1.5 h-4 w-4" />
+                        <ShieldAlert className="me-1.5 h-4 w-4" />
                         Entry Disqualified
                       </Button>
                     ) : (
@@ -554,7 +554,7 @@ export function CompetitionsPage() {
                         className="whitespace-nowrap border-white/25 bg-white/10 text-white hover:bg-white/20 hover:text-white"
                       >
                         <Link href={terminalHrefFor(spotlightComp.competitionAccountId)}>
-                          <Terminal className="mr-1.5 h-4 w-4" />
+                          <Terminal className="me-1.5 h-4 w-4" />
                           Open Terminal
                         </Link>
                       </Button>
@@ -637,13 +637,13 @@ export function CompetitionsPage() {
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label="Search competitions"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search brackets, pairs, rules..."
-              className="pl-8"
+              className="ps-8"
             />
           </div>
 
@@ -652,7 +652,7 @@ export function CompetitionsPage() {
             onValueChange={(v) => setSortBy(v as CompetitionSortBy)}
           >
             <SelectTrigger aria-label="Sort competitions" className="w-full sm:w-48">
-              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" />
+              <SlidersHorizontal className="me-1.5 h-3.5 w-3.5 text-muted-foreground" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -751,7 +751,7 @@ export function CompetitionsPage() {
                       </CardDescription>
                     </div>
 
-                    <div className="shrink-0 text-right">
+                    <div className="shrink-0 text-end">
                       <div className="text-[11px] font-medium text-muted-foreground">
                         Prize Pool
                       </div>
@@ -765,7 +765,7 @@ export function CompetitionsPage() {
                 <CardContent className="flex flex-1 flex-col justify-between space-y-4 px-6 pt-4 pb-5">
                   <div className="space-y-4">
                     <div className="grid grid-cols-3 divide-x divide-border/60 border-b border-border/60 pb-3.5">
-                      <div className="min-w-0 pr-3">
+                      <div className="min-w-0 pe-3">
                         <div className="truncate text-[11px] text-muted-foreground">
                           Entrants
                         </div>
@@ -781,7 +781,7 @@ export function CompetitionsPage() {
                           {comp.maxDailyLossPct ?? 5}% / {comp.maxDrawdownPct ?? 10}%
                         </div>
                       </div>
-                      <div className="min-w-0 pl-3">
+                      <div className="min-w-0 ps-3">
                         <div className="truncate text-[11px] text-muted-foreground">
                           Paid Spots
                         </div>
@@ -815,7 +815,7 @@ export function CompetitionsPage() {
                           <Trophy className="h-3.5 w-3.5 text-amber-700 dark:text-amber-400" />
                           1st Place Award
                         </span>
-                        <span className="max-w-[65%] truncate text-right font-semibold text-foreground">
+                        <span className="max-w-[65%] truncate text-end font-semibold text-foreground">
                           {comp.prizes[0]?.reward ?? "Cash + Funded Account"}
                         </span>
                       </div>
@@ -823,7 +823,7 @@ export function CompetitionsPage() {
                         <span className="shrink-0 text-muted-foreground">
                           Instruments
                         </span>
-                        <span className="max-w-[65%] truncate text-right text-foreground/85">
+                        <span className="max-w-[65%] truncate text-end text-foreground/85">
                           {comp.allowedInstruments ?? "FX Majors & Metals"}
                         </span>
                       </div>
@@ -911,7 +911,7 @@ export function CompetitionsPage() {
                       <>
                         <Button size="sm" asChild className="flex-1 whitespace-nowrap">
                           <Link href={terminalHrefFor(comp.competitionAccountId)}>
-                            <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                            <Terminal className="me-1.5 h-3.5 w-3.5" />
                             Trade Arena
                           </Link>
                         </Button>
@@ -937,7 +937,7 @@ export function CompetitionsPage() {
                           {comp.status === "completed"
                             ? "Final Standings & Results"
                             : "Rules & Standings"}
-                          <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                         </Link>
                       </Button>
                     )}
@@ -965,13 +965,13 @@ export function CompetitionsPage() {
                 Verify your trader profile once and enroll in any live or upcoming bracket with an instant {formatUsd(100_000)} tournament demo account.
               </p>
             </div>
-            <div className="space-y-1 md:pl-6">
+            <div className="space-y-1 md:ps-6">
               <div className="text-xs font-semibold text-primary">02. Respect Drawdown &amp; Min Days</div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Breaching daily or max overall equity loss locks your tournament entry while keeping your live funded accounts completely isolated.
               </p>
             </div>
-            <div className="space-y-1 md:pl-6">
+            <div className="space-y-1 md:ps-6">
               <div className="text-xs font-semibold text-primary">03. Automatic Settlement</div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Final standings settle at 22:00 UTC on closing day. Cash rewards credit to your payout wallet and challenge vouchers auto-issue.
@@ -1114,7 +1114,7 @@ export function CompetitionsPage() {
                 </Button>
                 <Button asChild>
                   <Link href={terminalHrefFor(provisionedCreds.accountId)}>
-                    <Terminal className="mr-1.5 h-4 w-4" />
+                    <Terminal className="me-1.5 h-4 w-4" />
                     Launch Web Terminal
                   </Link>
                 </Button>

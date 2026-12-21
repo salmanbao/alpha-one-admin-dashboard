@@ -4,15 +4,18 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  PLATFORM_SIX_PILLARS,
   ROLE_WORKSPACE_PROFILES,
   canAccessRouteView,
   classifyApprovalForOperator,
+  collapseToSixPillars,
   describeRoleForSwitcher,
   filterEmergencyAuditEvents,
   filterNavGroupsForRole,
   getLoginRolePersonas,
   getRoleTaskCategories,
   getRoleWorkspaceProfile,
+  mapGroupToPillar,
   resolvePlatformRoleId,
   resolveRoleProfileForStoredRole,
   shouldRedirectOnRoleSwitch,
@@ -240,3 +243,30 @@ test("filterEmergencyAuditEvents isolates emergency control actions from general
   );
 });
 
+test("collapseToSixPillars consolidates 7+ manifest groups and legacy aliases into 6 ordered pillars without dropping items", () => {
+  assert.equal(PLATFORM_SIX_PILLARS.length, 6);
+  assert.equal(mapGroupToPillar("Fleet Risk & Compliance"), "Risk & Compliance");
+  assert.equal(mapGroupToPillar("Treasury, Billing & Payouts"), "Treasury & Billing");
+  assert.equal(mapGroupToPillar("Trading Infra & Releases"), "Trading Infrastructure");
+  assert.equal(mapGroupToPillar("Platform Config & Ecosystem"), "Platform & Analytics");
+  assert.equal(mapGroupToPillar("Analytics, Content & Docs"), "Platform & Analytics");
+
+  const collapsed = collapseToSixPillars([
+    { label: "Analytics, Content & Docs", items: [{ id: "a1", label: "Analytics", href: "platform-analytics" }] as NavigationItem[] },
+    { label: "Command Center", items: [{ id: "c1", label: "Overview", href: "super-overview" }] as NavigationItem[] },
+    { label: "Tenants & Channels", items: [{ id: "t1", label: "Tenants", href: "tenants" }] as NavigationItem[] },
+    { label: "Fleet Risk & Compliance", items: [{ id: "r1", label: "Risk", href: "fleet-risk-exposure" }] as NavigationItem[] },
+    { label: "Treasury, Billing & Payouts", items: [{ id: "b1", label: "Billing", href: "platform-billing" }] as NavigationItem[] },
+    { label: "Trading Infra & Releases", items: [{ id: "i1", label: "Health", href: "system-health" }] as NavigationItem[] },
+    { label: "Platform Config & Ecosystem", items: [{ id: "p1", label: "Modules", href: "module-catalog" }] as NavigationItem[] },
+  ]);
+
+  assert.deepEqual(
+    collapsed.map((g) => g.label),
+    [...PLATFORM_SIX_PILLARS],
+  );
+  const totalItems = collapsed.reduce((sum, g) => sum + g.items.length, 0);
+  assert.equal(totalItems, 7);
+  const platformAnalytics = collapsed.find((g) => g.label === "Platform & Analytics");
+  assert.equal(platformAnalytics?.items.length, 2);
+});

@@ -241,10 +241,10 @@ export function CustomConnectorBuilderPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => window.history.back()}>
-              <ArrowLeft className="mr-1 h-4 w-4" /> Back
+              <ArrowLeft className="me-1 h-4 w-4" /> Back
             </Button>
             <Button size="sm" onClick={handleSave}>
-              <Save className="mr-1 h-4 w-4" /> Save Connector
+              <Save className="me-1 h-4 w-4" /> Save Connector
             </Button>
           </div>
         }
@@ -306,15 +306,15 @@ export function CustomConnectorBuilderPage() {
             {/* Navigation */}
             <div className="flex items-center justify-between mt-6">
               <Button variant="outline" onClick={goBack} disabled={stepIndex === 0}>
-                <ArrowLeft className="mr-1 h-4 w-4" /> Back
+                <ArrowLeft className="me-1 h-4 w-4" /> Back
               </Button>
               {step === "Test" ? (
                 <Button onClick={handleSave}>
-                  <Save className="mr-1 h-4 w-4" /> Save Connector
+                  <Save className="me-1 h-4 w-4" /> Save Connector
                 </Button>
               ) : (
                 <Button onClick={goNext}>
-                  Next <ArrowRight className="ml-1 h-4 w-4" />
+                  Next <ArrowRight className="ms-1 h-4 w-4" />
                 </Button>
               )}
             </div>
@@ -513,7 +513,7 @@ function EventsStep({
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="text-base">Event Mapping</CardTitle>
         <Button variant="outline" size="sm" onClick={addMapping}>
-          <Plus className="mr-1 h-4 w-4" /> Add Event
+          <Plus className="me-1 h-4 w-4" /> Add Event
         </Button>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -529,7 +529,7 @@ function EventsStep({
             description="Add at least one event mapping to define how this connector handles data."
             action={
               <Button size="sm" onClick={addMapping}>
-                <Plus className="mr-1 h-4 w-4" /> Add Event
+                <Plus className="me-1 h-4 w-4" /> Add Event
               </Button>
             }
           />
@@ -627,12 +627,12 @@ function TestStep({
 
         <div className="flex items-center gap-3">
           <Button onClick={runTest} disabled={testing === "running" || !form.baseUrl}>
-            <FlaskConical className="mr-1 h-4 w-4" />
+            <FlaskConical className="me-1 h-4 w-4" />
             {testing === "running" ? "Testing…" : "Run Test"}
           </Button>
           {testing === "ok" && (
             <Badge variant="outline" className="text-emerald-600 border-emerald-200">
-              <Check className="mr-1 h-3 w-3" /> Connection OK — 240 ms
+              <Check className="me-1 h-3 w-3" /> Connection OK — 240 ms
             </Badge>
           )}
           {testing === "fail" && (

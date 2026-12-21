@@ -71,13 +71,13 @@ import {
 } from "@/modules/kyc/kyc-store";
 import { AccountInterventionDrawer } from "@/modules/trading/components/account-intervention-drawer";
 
-function MsIconSafe({ name = "more_vert" }: { name?: string }) {
+function PortalIconSafe({ name = "more_vert" }: { name?: string }) {
   return <span aria-hidden className="ms-icon text-[18px] leading-none">{name}</span>;
 }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-semibold text-ink">{label}</Label>
+      <Label className="text-xs font-semibold text-foreground">{label}</Label>
       {children}
     </div>
   );
@@ -178,8 +178,8 @@ export function AccountWorkspaceStitchPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <button className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-tp transition-colors hover:bg-sfc" onClick={() => navigate("trading-accounts")}>
-        <MsIconSafe name="arrow_back" /> Back to Accounts
+      <button className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-primary transition-colors hover:bg-muted/60" onClick={() => navigate("trading-accounts")}>
+        <PortalIconSafe name="arrow_back" /> Back to Accounts
       </button>
 
       <StitchPageHeader
@@ -213,8 +213,8 @@ export function AccountWorkspaceStitchPage() {
       </section>
 
       {/* Status badge row */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low px-4 py-2.5 shadow-sm">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-tsc">Account ID</span>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/40 px-4 py-2.5 shadow-sm">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Account ID</span>
         <StitchMonoChip>{account.id}</StitchMonoChip>
         <StitchStateBadge state={account.status} tone={toneFor(account.status)} meaning="Live account state" />
         <StitchPill tone="muted">{account.platform}</StitchPill>
@@ -226,10 +226,10 @@ export function AccountWorkspaceStitchPage() {
       </div>
 
       {/* Tabs */}
-      <div className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-sfc-low p-1 shadow-sm">
+      <div className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-muted/40 p-1 shadow-sm">
         {TABS.map((t) => (
           <button key={t.id} type="button" onClick={() => setTab(t.id)}
-            className={cn("no-scrollbar shrink-0 rounded-lg px-4 py-2 text-xs font-semibold transition-colors", tab === t.id ? "bg-tp text-on-primary shadow-sm" : "text-ink-variant hover:bg-sfc hover:text-ink")}>
+            className={cn("no-scrollbar shrink-0 rounded-lg px-4 py-2 text-xs font-semibold transition-colors", tab === t.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground")}>
             {t.label}
             {t.id === "positions" && positions.length > 0 ? ` (${positions.length})` : ""}
           </button>
@@ -318,7 +318,7 @@ export function AccountWorkspaceStitchPage() {
         }}
       />
       {override.statusOverride || statePatch?.status ? (
-        <div className="rounded-xl border border-tp/30 bg-tp-fixed/30 px-4 py-2 text-xs font-semibold text-tp-fixed-variant">
+        <div className="rounded-xl border border-primary/30 bg-primary/30 px-4 py-2 text-xs font-semibold text-primary">
           Active session override: status is <span className="font-mono uppercase">{account.status}</span>
           {statePatch?.failedReason ? ` · ${statePatch.failedReason}` : ""}
         </div>
@@ -418,17 +418,17 @@ function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, 
           <Field label="User Email"><Input className="stitch-input" value={traderEmail} readOnly /></Field>
           <Field label="Phase"><Input className="stitch-input" value={account.phase} readOnly /></Field>
           <Field label="Start Date"><Input className="stitch-input" type="datetime-local" defaultValue={(account.createdAt || "2026-05-01T08:00").slice(0, 16)} /></Field>
-          <Field label="End Date"><Input className="stitch-input" type="datetime-local" /><span className="text-[10px] text-ink-muted">Leave empty for no limit</span></Field>
-          <Field label="Profit Split %"><Input className="stitch-input" type="number" value={profitSplit} onChange={(e) => setProfitSplit(Number(e.target.value) || 0)} /><span className="text-[10px] text-ink-variant">Trader keeps {Math.max(0, 100 - profitSplit)}%, firm {profitSplit}%</span></Field>
+          <Field label="End Date"><Input className="stitch-input" type="datetime-local" /><span className="text-[10px] text-muted-foreground">Leave empty for no limit</span></Field>
+          <Field label="Profit Split %"><Input className="stitch-input" type="number" value={profitSplit} onChange={(e) => setProfitSplit(Number(e.target.value) || 0)} /><span className="text-[10px] text-muted-foreground">Trader keeps {Math.max(0, 100 - profitSplit)}%, firm {profitSplit}%</span></Field>
           <Field label="Payout Frequency">
-            <select value={payoutFreq} onChange={(e) => setPayoutFreq(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+            <select value={payoutFreq} onChange={(e) => setPayoutFreq(e.target.value)} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary">
               <option>Weekly</option><option>Bi-Weekly</option><option>Monthly</option><option>Quarterly</option>
             </select>
           </Field>
           <Field label="First Withdrawal Delay"><Input className="stitch-input" defaultValue="14 days" /></Field>
           <Field label="Next Withdrawal Date"><Input className="stitch-input" type="datetime-local" /></Field>
           <Field label="Account Label">
-            <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+            <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary">
               <option>Paid</option><option>Giveaway</option><option>Third Party</option><option>Standard</option>
             </select>
           </Field>
@@ -441,7 +441,7 @@ function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, 
           <StitchDetailRow label="Initial Balance" value={money(initialBalance, currency)} />
           <StitchDetailRow label="Live Balance" value={money(account.balance, currency)} />
           <StitchDetailRow label="Live Equity" value={money(account.equity, currency)} />
-          <StitchDetailRow label="P&L" value={<span className={account.equity >= account.balance ? "text-tp" : "text-terr"}>{money(account.equity - account.balance, currency)}</span>} />
+          <StitchDetailRow label="P&L" value={<span className={account.equity >= account.balance ? "text-primary" : "text-destructive"}>{money(account.equity - account.balance, currency)}</span>} />
           <StitchDetailRow label="Daily Starting Balance" value={money(account.balance, currency)} />
           <StitchDetailRow label="Daily Drawdown Limit" value={`${money(initialBalance * (dailyDrawdownLimitPct / 100), currency)} · ${dailyDrawdownLimitPct}%`} />
           <StitchDetailRow label="Profit Target Amount" value={`${money(profitTargetUsd, currency)} · ${profitTargetLimitPct}%`} />
@@ -457,7 +457,7 @@ function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, 
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Login"><Input className="stitch-input font-mono" value={account.login} readOnly /></Field>
             <Field label="Broker Type">
-              <select defaultValue={account.platform} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+              <select defaultValue={account.platform} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary">
                 <option value="MT5">MetaTrader 5</option>
                 <option value="MT4">MetaTrader 4</option>
                 <option value="cTrader">cTrader</option>
@@ -485,13 +485,13 @@ function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, 
           <StitchCardHeader icon="toggles" title="Account Status Details" />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Status Reason">
-              <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+              <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary">
                 <option>None</option><option>Manual Review</option><option>Policy Violation</option><option>Risk Concern</option><option>Documentation Issue</option><option>Payment Failed</option>
               </select>
             </Field>
             <Field label="Status Finalised At"><Input className="stitch-input" type="datetime-local" /></Field>
             <Field label="Custom Status Reason"><Textarea className="stitch-input" placeholder="Free-text context for the status" /></Field>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               Copy Trading Detected
               <Switch defaultChecked={false} />
             </label>
@@ -510,11 +510,11 @@ function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, 
             { k: "PUBLIC_TRADE_HISTORY", d: "Show trade history publicly", on: false },
             { k: "PUBLIC_LOTS", d: "Show traded lots publicly", on: false },
           ].map((f) => (
-            <label key={f.k} className="flex items-start gap-3 rounded-lg bg-sfc-low px-3 py-2.5">
-              <Checkbox defaultChecked={f.on} className="mt-0.5 border-ink-variant/40" />
+            <label key={f.k} className="flex items-start gap-3 rounded-lg bg-muted/40 px-3 py-2.5">
+              <Checkbox defaultChecked={f.on} className="mt-0.5 border-border/40" />
               <span className="min-w-0">
-                <span className="block font-mono text-xs font-semibold text-ink">{f.k}</span>
-                <span className="block text-[10px] text-ink-variant">{f.d}</span>
+                <span className="block font-mono text-xs font-semibold text-foreground">{f.k}</span>
+                <span className="block text-[10px] text-muted-foreground">{f.d}</span>
               </span>
             </label>
           ))}
@@ -522,11 +522,11 @@ function ConfigurationTab({ account, traderEmail, initialBalance, extendedDays, 
       </StitchCard>
 
       {/* Footer action bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-3 shadow-sm">
         <div className="flex flex-wrap items-center gap-2">
           <StitchButton variant="primary" icon="save" onClick={() => persistConfig(false)}>Save Changes</StitchButton>
           <StitchButton variant="surface" icon="save" onClick={() => persistConfig(true)}>Save and Continue</StitchButton>
-          {savedAt ? <span className="text-[11px] font-semibold text-tp">Saved at {savedAt}</span> : null}
+          {savedAt ? <span className="text-[11px] font-semibold text-primary">Saved at {savedAt}</span> : null}
         </div>
         <div className="flex gap-2">
           <StitchButton variant="primary" icon="task_alt" onClick={onOverridePass}>Override Pass</StitchButton>
@@ -567,19 +567,19 @@ function Meter({
           : "positive";
   const textToneClass =
     resolvedTone === "negative"
-      ? "text-terr"
+      ? "text-destructive"
       : resolvedTone === "warning"
-        ? "text-tt-fixed-variant"
-        : "text-tp";
+        ? "text-amber-700"
+        : "text-primary";
 
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="text-xs font-bold text-ink">{label}</span>
+        <span className="text-xs font-bold text-foreground">{label}</span>
         <span className={cn("text-xs font-bold tabular-nums", textToneClass)}>{Math.round(clamped)}%</span>
       </div>
       <StitchProgress value={clamped} tone={resolvedTone} />
-      <p className="mt-1 text-[10px] text-ink-variant">{detail}</p>
+      <p className="mt-1 text-[10px] text-muted-foreground">{detail}</p>
     </div>
   );
 }
@@ -620,8 +620,8 @@ function OpenPositionsTab({
           onRowClick={(p) => navigate("position-detail-live", { id: p.id })}
           rows={positions}
           columns={[
-            { header: "Position ID", cell: (p) => <span className="font-mono text-xs font-semibold text-ink">{p.id}</span> },
-            { header: "Symbol", cell: (p) => <span className="font-mono text-xs font-bold text-ink">{p.symbol}</span> },
+            { header: "Position ID", cell: (p) => <span className="font-mono text-xs font-semibold text-foreground">{p.id}</span> },
+            { header: "Symbol", cell: (p) => <span className="font-mono text-xs font-bold text-foreground">{p.symbol}</span> },
             { header: "Side", cell: (p) => <StitchPill tone={p.side === "buy" ? "positive" : "negative"}>{p.side.toUpperCase()}</StitchPill> },
             { header: "Volume", cell: (p) => `${p.volume.toFixed(2)} L`, numeric: true },
             { header: "Entry", cell: (p) => p.entryPrice, numeric: true },
@@ -630,7 +630,7 @@ function OpenPositionsTab({
             {
               header: "Unrealized P&L",
               cell: (p) => (
-                <span className={cn("font-mono text-xs font-bold", p.pnl >= 0 ? "text-tp" : "text-terr")}>
+                <span className={cn("font-mono text-xs font-bold", p.pnl >= 0 ? "text-primary" : "text-destructive")}>
                   {p.pnl >= 0 ? "+" : ""}{money(p.pnl, currency)}
                 </span>
               ),
@@ -705,21 +705,21 @@ function ClosedTradesTab({
           keyOf={(t) => t.id}
           rows={closedTrades}
           columns={[
-            { header: "Deal ID", cell: (t) => <span className="font-mono text-xs font-semibold text-ink">{t.id}</span> },
-            { header: "Symbol", cell: (t) => <span className="font-mono text-xs font-bold text-ink">{t.symbol}</span> },
+            { header: "Deal ID", cell: (t) => <span className="font-mono text-xs font-semibold text-foreground">{t.id}</span> },
+            { header: "Symbol", cell: (t) => <span className="font-mono text-xs font-bold text-foreground">{t.symbol}</span> },
             { header: "Side", cell: (t) => <StitchPill tone={t.side === "buy" ? "positive" : "negative"}>{t.side.toUpperCase()}</StitchPill> },
             { header: "Lots", cell: (t) => `${t.lots.toFixed(2)} L`, numeric: true },
             { header: "Commission", cell: (t) => money(t.commission, currency), numeric: true },
             {
               header: "Realized P&L",
               cell: (t) => (
-                <span className={cn("font-mono text-xs font-bold", t.pnl >= 0 ? "text-tp" : "text-terr")}>
+                <span className={cn("font-mono text-xs font-bold", t.pnl >= 0 ? "text-primary" : "text-destructive")}>
                   {t.pnl >= 0 ? "+" : ""}{money(t.pnl, currency)}
                 </span>
               ),
               numeric: true,
             },
-            { header: "Closed At", cell: (t) => <span className="font-mono text-[11px] text-ink-variant">{t.closedAt}</span> },
+            { header: "Closed At", cell: (t) => <span className="font-mono text-[11px] text-muted-foreground">{t.closedAt}</span> },
           ]}
           emptyState={<StitchEmpty icon="history" title="No closed deals" body="Settled trades for this account will appear here." />}
         />
@@ -776,10 +776,10 @@ function EventsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[
         <StitchKpi label="Breach Events" value={0} icon="gpp_maybe" tone="positive" />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl bg-sfc-low p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events…" className="h-8 w-44 rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none placeholder:text-ink-muted focus:ring-1 focus:ring-tp" />
-          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="h-8 rounded-lg bg-sfc-lowest px-2.5 text-xs font-medium text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search events…" className="h-8 w-44 rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-primary" />
+          <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary">
             <option value="all">All types</option>
             {Array.from(new Set(MOCK_EVENTS.map((e) => e.type))).map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
@@ -801,9 +801,9 @@ function EventsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[
           rows={filtered}
           columns={[
             { header: "Event Type", cell: (e) => <StitchPill tone={e.type.startsWith("Breach") ? "negative" : e.type.startsWith("Payout") ? "positive" : e.type.startsWith("Status") ? "warning" : "info"}>{e.type}</StitchPill> },
-            { header: "Description", cell: (e) => <span className="text-ink">{e.desc}</span> },
-            { header: "Actor", cell: (e) => <span className="flex items-center gap-1.5"><span className="font-semibold text-ink">{e.actor}</span><StitchPill tone="muted">{e.role}</StitchPill></span> },
-            { header: "Created", cell: (e) => <span className="font-mono text-[11px] text-ink-variant">{e.at}</span> },
+            { header: "Description", cell: (e) => <span className="text-foreground">{e.desc}</span> },
+            { header: "Actor", cell: (e) => <span className="flex items-center gap-1.5"><span className="font-semibold text-foreground">{e.actor}</span><StitchPill tone="muted">{e.role}</StitchPill></span> },
+            { header: "Created", cell: (e) => <span className="font-mono text-[11px] text-muted-foreground">{e.at}</span> },
           ]}
           emptyState={<StitchEmpty icon="contactless_off" title="No events match" body="Adjust filters to see lifecycle events for this account." />}
         />
@@ -860,11 +860,11 @@ function EventsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[
           <Field label="Notification Channels">
             <div className="space-y-1.5">
               {["Email", "Slack", "Webhook"].map((c) => (
-                <label key={c} className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2 text-xs font-medium text-ink">
+                <label key={c} className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2 text-xs font-medium text-foreground">
                   <Checkbox
                     checked={subscribedChannels.includes(c)}
                     onCheckedChange={(v) => setSubscribedChannels((prev) => v ? [...prev, c] : prev.filter((x) => x !== c))}
-                    className="border-ink-variant/40"
+                    className="border-border/40"
                   />
                   {c}
                 </label>
@@ -874,8 +874,8 @@ function EventsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[
           <Field label="Event Types">
             <div className="space-y-1.5">
               {["Status Changed", "Phase Upgraded", "Breach Detected", "Drawdown Alert", "Payout Events"].map((c) => (
-                <label key={c} className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2 text-xs font-medium text-ink">
-                  <Checkbox defaultChecked className="border-ink-variant/40" /> {c}
+                <label key={c} className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2 text-xs font-medium text-foreground">
+                  <Checkbox defaultChecked className="border-border/40" /> {c}
                 </label>
               ))}
             </div>
@@ -883,7 +883,7 @@ function EventsTab({ account }: { account: ReturnType<typeof getTenantAccounts>[
           <Field label="Cadence">
             <div className="flex gap-2">
               {["Real-time", "Daily digest", "Weekly digest"].map((c) => (
-                <button key={c} type="button" onClick={() => setSubCadence(c)} className={cn("flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", subCadence === c ? "bg-tp text-on-primary" : "bg-sfc-low text-ink")}>
+                <button key={c} type="button" onClick={() => setSubCadence(c)} className={cn("flex flex-1 items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-medium", subCadence === c ? "bg-primary text-primary-foreground" : "bg-muted/40 text-foreground")}>
                   {c}
                 </button>
               ))}
@@ -939,8 +939,8 @@ function VersionHistoryTab({ account }: { account: ReturnType<typeof getTenantAc
         <StitchKpi label="Latest Change" value="May 28" icon="update" />
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl bg-sfc-low p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-        <span className="text-xs text-ink-variant" aria-live="polite">{versions.length} snapshots · every save creates one</span>
+      <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+        <span className="text-xs text-muted-foreground" aria-live="polite">{versions.length} snapshots · every save creates one</span>
         <div className="flex gap-2">
           <StitchButton variant="surface" icon="compare_arrows" onClick={() => setCompareOpen(true)}>Compare two versions</StitchButton>
           <StitchButton variant="surface" icon="download" onClick={exportVersionsCsv}>Export CSV</StitchButton>
@@ -953,11 +953,11 @@ function VersionHistoryTab({ account }: { account: ReturnType<typeof getTenantAc
           onRowClick={(v) => setExpanded((e) => (e === v.id ? null : v.id))}
           rows={versions}
           columns={[
-            { header: "Object", cell: (v) => <span className="text-ink">{v.obj}</span> },
-            { header: "Date/Time", cell: (v) => <span className="font-mono text-[11px] text-ink-variant">{v.at}</span> },
+            { header: "Object", cell: (v) => <span className="text-foreground">{v.obj}</span> },
+            { header: "Date/Time", cell: (v) => <span className="font-mono text-[11px] text-muted-foreground">{v.at}</span> },
             { header: "Comment", cell: (v) => v.comment },
             { header: "Changed By", cell: (v) => <span className="flex items-center gap-1.5">{v.by}<StitchPill tone="muted">{v.role}</StitchPill></span> },
-            { header: "Changes", cell: (v) => <span className="font-mono text-[10px] text-ink">{v.diff}</span> },
+            { header: "Changes", cell: (v) => <span className="font-mono text-[10px] text-foreground">{v.diff}</span> },
             {
               header: "Action",
               cell: (v) => (
@@ -989,29 +989,29 @@ function VersionHistoryTab({ account }: { account: ReturnType<typeof getTenantAc
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             <Field label="Version A">
-              <select value={verA} onChange={(e) => setVerA(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none">
+              <select value={verA} onChange={(e) => setVerA(e.target.value)} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none">
                 {versions.map((v) => <option key={v.id} value={v.id}>{v.id} ({v.at})</option>)}
               </select>
             </Field>
             <Field label="Version B">
-              <select value={verB} onChange={(e) => setVerB(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none">
+              <select value={verB} onChange={(e) => setVerB(e.target.value)} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none">
                 {versions.map((v) => <option key={v.id} value={v.id}>{v.id} ({v.at})</option>)}
               </select>
             </Field>
           </div>
-          <div className="rounded-xl border border-sfc-high">
+          <div className="rounded-xl border border-border">
             {verA === verB ? (
-              <div className="px-4 py-6 text-center text-xs text-ink-variant">Select two distinct snapshots above to inspect field-level deltas.</div>
+              <div className="px-4 py-6 text-center text-xs text-muted-foreground">Select two distinct snapshots above to inspect field-level deltas.</div>
             ) : (
               [
                 ["Profit Split", verA === "v-1040" ? "15%" : "18%", verB === "v-1042" ? "20%" : "15%"],
                 ["Payout Frequency", verA === "v-1040" ? "Monthly" : "Bi-Weekly", verB === "v-1042" ? "Weekly" : "Monthly"],
                 ["Account Label", "Standard", verB === "v-1042" ? "Paid" : "Standard"],
               ].map(([f, a, b]) => (
-                <div key={f} className="grid grid-cols-3 items-center gap-2 border-b border-sfc-high px-3 py-2 text-xs last:border-0">
-                  <span className="font-semibold text-ink">{f}</span>
-                  <span className="rounded bg-terr-container/40 px-2 py-0.5 font-mono text-[10px] text-terr line-through">{a}</span>
-                  <span className="rounded bg-tp-fixed px-2 py-0.5 font-mono text-[10px] font-bold text-tp-fixed-variant">{b}</span>
+                <div key={f} className="grid grid-cols-3 items-center gap-2 border-b border-border px-3 py-2 text-xs last:border-0">
+                  <span className="font-semibold text-foreground">{f}</span>
+                  <span className="rounded bg-destructive/40 px-2 py-0.5 font-mono text-[10px] text-destructive line-through">{a}</span>
+                  <span className="rounded bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-bold text-primary">{b}</span>
                 </div>
               ))
             )}
@@ -1047,12 +1047,12 @@ function VersionHistoryTab({ account }: { account: ReturnType<typeof getTenantAc
       >
         <div className="space-y-1.5">
           {(revertTarget?.diff ?? "").split(", ").map((d) => (
-            <div key={d} className="rounded-lg bg-sfc-low px-3 py-2 font-mono text-[10px] text-ink">{d}</div>
+            <div key={d} className="rounded-lg bg-muted/40 px-3 py-2 font-mono text-[10px] text-foreground">{d}</div>
           ))}
         </div>
         <Field label="Reason (required)"><Textarea className="stitch-input" value={revertReason} onChange={(e) => setRevertReason(e.target.value)} /></Field>
-        <label className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
-          <Checkbox defaultChecked className="border-ink-variant/40" /> Acknowledge: revert will be logged as a new version
+        <label className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
+          <Checkbox defaultChecked className="border-border/40" /> Acknowledge: revert will be logged as a new version
         </label>
       </StitchConfirm>
     </div>
@@ -1084,9 +1084,9 @@ function BrokerDetailsTab({ account, serverGroup, onSync }: { account: ReturnTyp
         <StitchKpi label="Margin Level" value={`${marginLevel.toFixed(1)}%`} icon="speed" tone={marginLevel >= 120 ? "positive" : "warning"} hint="Above 100% is safe" />
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-3 shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="text-xs font-semibold text-ink">Edit broker configuration</span>
+          <span className="text-xs font-semibold text-foreground">Edit broker configuration</span>
           <StitchInfoHint text="Changes are applied to the bridge on save and are fully audited." />
         </div>
         {editing ? (
@@ -1118,7 +1118,7 @@ function BrokerDetailsTab({ account, serverGroup, onSync }: { account: ReturnTyp
           <StitchCardHeader icon="dns" title="Broker Configuration" description={editing ? "Editable — changes audited on save" : "Read-only — press Edit to change"} />
           <div className="space-y-3">
             <Field label="Broker Type">
-              <select disabled={!editing} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none disabled:opacity-50">
+              <select disabled={!editing} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none disabled:opacity-50">
                 <option>MT5</option>
                 <option>MT4</option>
                 <option>cTrader</option>
@@ -1142,22 +1142,22 @@ function BrokerDetailsTab({ account, serverGroup, onSync }: { account: ReturnTyp
       <StitchCard>
         <StitchCardHeader icon="hub" title="Trading Account Matching" description="Bridge match + live sync state" right={<StitchPill tone="positive" icon="link">Matched</StitchPill>} />
         <div className="grid gap-2 sm:grid-cols-4">
-          <StitchDetailRow label="Matched Account" value={<span className="text-tp">Matched to broker login</span>} />
+          <StitchDetailRow label="Matched Account" value={<span className="text-primary">Matched to broker login</span>} />
           <StitchDetailRow label="Bridge Status" value={<StitchStateBadge state={bridgeStatus} tone="positive" />} />
           <StitchDetailRow label="Last Sync" value={lastSync} />
           <StitchDetailRow label="Sync Action" value={<StitchButton variant="surface" className="h-7 px-2" onClick={() => { setLastSync("Just now"); onSync(); }}>Sync Now</StitchButton>} />
         </div>
         {diagResult ? (
-          <div className="mt-3 rounded-lg bg-tp-fixed/30 px-3 py-2 font-mono text-[11px] text-tp-fixed-variant">
+          <div className="mt-3 rounded-lg bg-primary/30 px-3 py-2 font-mono text-[11px] text-primary">
             {diagResult}
           </div>
         ) : null}
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-sfc-high pt-3">
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-border pt-3">
           <StitchButton variant="ghost" onClick={() => setBridgeLogOpen(true)}>Bridge Connection Log</StitchButton>
           <StitchButton variant="surface" icon="wifi" onClick={() => { setDiagResult(`TLS 1.3 handshake OK · RTT 14ms · FIX sequence verified (${new Date().toLocaleTimeString()})`); toast({ title: "Connection diagnostics passed", description: "RTT 14ms · Equinix LD4 healthy." }); }}>Test Connection</StitchButton>
           <StitchButton variant="surface" icon="cable" onClick={() => { setBridgeStatus("Connected (Failover Sync)"); setLastSync("Just now"); setDiagResult("Bridge session rotated on Terra-LD4-01 with zero dropped ticks."); toast({ title: "Bridge reconnected" }); }}>Reconnect Bridge</StitchButton>
         </div>
-        <p className="mt-2 text-[10px] text-ink-variant">The bridge keeps broker login ↔ platform account state synchronized. Connection events are retained for 90 days.</p>
+        <p className="mt-2 text-[10px] text-muted-foreground">The bridge keeps broker login ↔ platform account state synchronized. Connection events are retained for 90 days.</p>
       </StitchCard>
 
       {/* Bridge connection log sheet */}
@@ -1174,9 +1174,9 @@ function BrokerDetailsTab({ account, serverGroup, onSync }: { account: ReturnTyp
             { t: "13:39:58", e: "DISCONNECT", lat: "—", s: "TIMEOUT" },
             { t: "12:15:40", e: "EQUITY_SYNC", lat: "22ms", s: "OK" },
           ].map((l, i) => (
-            <div key={i} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2 text-xs">
-              <span className="flex items-center gap-3"><span className="font-mono text-[11px] text-ink-variant">{l.t}</span><StitchPill tone={l.s === "OK" ? "positive" : l.s === "RETRY" ? "warning" : "negative"}>{l.e}</StitchPill></span>
-              <span className="font-mono text-[11px] text-ink-variant">{l.lat}</span>
+            <div key={i} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-xs">
+              <span className="flex items-center gap-3"><span className="font-mono text-[11px] text-muted-foreground">{l.t}</span><StitchPill tone={l.s === "OK" ? "positive" : l.s === "RETRY" ? "warning" : "negative"}>{l.e}</StitchPill></span>
+              <span className="font-mono text-[11px] text-muted-foreground">{l.lat}</span>
             </div>
           ))}
         </div>
@@ -1215,7 +1215,7 @@ function RotatePasswordSheetWrapped({ open, onOpenChange, title }: { open: boole
             <StitchButton variant="surface" icon="casino" onClick={() => setPw(`Xk${Math.random().toString(36).slice(2, 7)}#${Math.random().toString(36).slice(2, 5)}`)}>Regen</StitchButton>
           </div>
         </Field>
-        <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Send to trader<Switch checked={send} onCheckedChange={setSend} /></label>
+        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Send to trader<Switch checked={send} onCheckedChange={setSend} /></label>
         <Field label="Audit Reason (required)"><Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
       </div>
     </StitchSheet>
@@ -1281,8 +1281,8 @@ function ResetAccountConfirm({
       <Field label="Reason (required, min 5 chars)">
         <Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Explain why this account is being reset…" />
       </Field>
-      <label className="flex items-center gap-2.5 rounded-lg bg-terr-container/40 px-3 py-2.5 text-xs font-semibold text-terr">
-        <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} className="border-terr/40" />
+      <label className="flex items-center gap-2.5 rounded-lg bg-destructive/40 px-3 py-2.5 text-xs font-semibold text-destructive">
+        <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} className="border-destructive/40" />
         I acknowledge all progress will be lost
       </label>
     </StitchConfirm>
@@ -1320,11 +1320,11 @@ function AddNoteSheet({ open, onOpenChange, accountId, login }: { open: boolean;
         <Field label="Note"><Textarea className="stitch-input min-h-24" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} /></Field>
         <Field label="Visibility">
           <div className="flex gap-2">
-            <label className="flex flex-1 items-center gap-2 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink"><Checkbox defaultChecked className="border-ink-variant/40" />Internal Only</label>
-            <label className="flex flex-1 items-center gap-2 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink"><Checkbox className="border-ink-variant/40" />Visible to Trader</label>
+            <label className="flex flex-1 items-center gap-2 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground"><Checkbox defaultChecked className="border-border/40" />Internal Only</label>
+            <label className="flex flex-1 items-center gap-2 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground"><Checkbox className="border-border/40" />Visible to Trader</label>
           </div>
         </Field>
-        <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Pin to top<Switch defaultChecked={false} /></label>
+        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Pin to top<Switch defaultChecked={false} /></label>
       </div>
     </StitchSheet>
   );
@@ -1346,7 +1346,7 @@ function ResendCredentialsSheet({ open, onOpenChange, traderEmail }: { open: boo
     >
       <div className="space-y-3">
         <Field label="Template">
-          <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none">
+          <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none">
             <option>Welcome</option><option>Reset Password</option><option>Account Reactivation</option>
           </select>
         </Field>
@@ -1372,12 +1372,12 @@ function SyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: bo
     >
       <div className="space-y-2">
         {steps.map((s, i) => (
-          <div key={s} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs">
-            <span className="flex items-center gap-2 font-medium text-ink">
-              {i < done ? <span className="flex h-4 w-4 items-center justify-center rounded-full bg-tp text-[9px] text-on-primary">✓</span> : <span className="h-4 w-4 rounded-full border-2 border-outline-variant" />}
+          <div key={s} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs">
+            <span className="flex items-center gap-2 font-medium text-foreground">
+              {i < done ? <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] text-primary-foreground">✓</span> : <span className="h-4 w-4 rounded-full border-2 border-border" />}
               {s}
             </span>
-            <span className={cn("text-[10px] font-bold", i < done ? "text-tp" : "text-ink-muted")}>{i < done ? "DONE" : i === done ? "RUNNING…" : "PENDING"}</span>
+            <span className={cn("text-[10px] font-bold", i < done ? "text-primary" : "text-muted-foreground")}>{i < done ? "DONE" : i === done ? "RUNNING…" : "PENDING"}</span>
           </div>
         ))}
       </div>
@@ -1431,12 +1431,12 @@ function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAcc
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-3 shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-tp/15 text-xs font-bold text-tp">{initials}</span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/15 text-xs font-bold text-primary">{initials}</span>
           <div>
-            <p className="text-sm font-bold text-ink">{account.traderName}</p>
-            <p className="text-[11px] text-ink-variant">Login {account.login} · {account.platform}</p>
+            <p className="text-sm font-bold text-foreground">{account.traderName}</p>
+            <p className="text-[11px] text-muted-foreground">Login {account.login} · {account.platform}</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -1458,10 +1458,10 @@ function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAcc
           onRowClick={(r) => setDocOpen(r)}
           rows={kycRows}
           columns={[
-            { header: "Provider", cell: (r) => <span className="font-mono text-xs font-bold text-ink">{r.provider}</span> },
+            { header: "Provider", cell: (r) => <span className="font-mono text-xs font-bold text-foreground">{r.provider}</span> },
             { header: "Status", cell: (r) => <StitchStateBadge state={r.status} tone={toneFor(r.status)} /> },
             { header: "Documents", cell: (r) => <StitchPill tone="info">{r.docs}</StitchPill>, numeric: true },
-            { header: "Last Checked", cell: (r) => <span className="font-mono text-[11px] text-ink-variant">{r.lastChecked}</span> },
+            { header: "Last Checked", cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.lastChecked}</span> },
             {
               header: "Action",
               cell: (r) => (
@@ -1492,7 +1492,7 @@ function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAcc
             },
           ]}
         />
-        <div className="rounded-b-xl border-t border-sfc-high bg-tp-fixed/40 px-4 py-2.5 text-[11px] text-tp-fixed-variant">
+        <div className="rounded-b-xl border-t border-border bg-primary/40 px-4 py-2.5 text-[11px] text-primary">
           Tip: payout eligibility requires at least one approved provider per compliance policy.
         </div>
       </StitchCard>
@@ -1507,7 +1507,7 @@ function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAcc
           <StitchButton variant="primary" onClick={() => setReinitLink(null)}>Done</StitchButton>
         </>}
       >
-        <div className="rounded-lg bg-sfc-low p-3 font-mono text-xs text-ink break-all">
+        <div className="rounded-lg bg-muted/40 p-3 font-mono text-xs text-foreground break-all">
           {reinitLink?.url}
         </div>
       </StitchSheet>
@@ -1527,14 +1527,14 @@ function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAcc
       >
         <div className="space-y-3">
           <Field label="Provider">
-            <select value={newProvider} onChange={(e) => setNewProvider(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>VERIFF</option><option>SUMSUB</option><option>ONFIDO</option><option>MANUAL</option></select>
+            <select value={newProvider} onChange={(e) => setNewProvider(e.target.value)} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>VERIFF</option><option>SUMSUB</option><option>ONFIDO</option><option>MANUAL</option></select>
           </Field>
           <Field label="API Key"><Input className="stitch-input font-mono" type="password" /></Field>
           <Field label="Webhook URL (optional)"><Input className="stitch-input" /></Field>
           <Field label="Default Document Type">
-            <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Passport</option><option>Driver's License</option><option>National ID</option><option>Residence Permit</option></select>
+            <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Passport</option><option>Driver's License</option><option>National ID</option><option>Residence Permit</option></select>
           </Field>
-          <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Auto-verify on submission<Switch defaultChecked /></label>
+          <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Auto-verify on submission<Switch defaultChecked /></label>
         </div>
       </StitchSheet>
 
@@ -1551,8 +1551,8 @@ function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAcc
       >
         <div className="space-y-2">
           {["passport_front.jpg", "passport_back.jpg", "proof_address.pdf"].slice(0, Math.max(1, docOpen?.docs ?? 1)).map((f) => (
-            <div key={f} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs">
-              <span className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded bg-sfc-high"><MsIconSafe name="description" /></span><span className="font-medium text-ink">{f}</span></span>
+            <div key={f} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs">
+              <span className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded bg-muted"><PortalIconSafe name="description" /></span><span className="font-medium text-foreground">{f}</span></span>
               <StitchPill tone={toneFor(docOpen?.status ?? "")}>{docOpen?.status}</StitchPill>
             </div>
           ))}
@@ -1574,7 +1574,7 @@ function KycTab({ account, tenantId }: { account: ReturnType<typeof getTenantAcc
         }}
       >
         <Field label="Rejection Reason">
-          <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Document Expired</option><option>Document Unclear</option><option>Identity Mismatch</option><option>Other</option></select>
+          <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Document Expired</option><option>Document Unclear</option><option>Identity Mismatch</option><option>Other</option></select>
         </Field>
         <Field label="Notes (required)"><Textarea className="stitch-input" /></Field>
       </StitchConfirm>
@@ -1606,13 +1606,13 @@ function RowMenu({ provider, onVerify, onReject }: { provider: string; onVerify:
   }, []);
   return (
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
-      <button type="button" aria-label={`Actions for ${provider}`} onClick={() => setOpen((o) => !o)} className="rounded-lg p-1.5 text-ink-variant transition-colors hover:bg-sfc hover:text-ink">
-        <MsIconSafe />
+      <button type="button" aria-label={`Actions for ${provider}`} onClick={() => setOpen((o) => !o)} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
+        <PortalIconSafe />
       </button>
       {open ? (
-        <div className="absolute right-0 top-9 z-40 w-40 overflow-hidden rounded-xl bg-sfc-lowest py-1 shadow-xl ring-1 ring-sfc-high">
-          <button type="button" onClick={() => { setOpen(false); onVerify(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ink-variant hover:bg-sfc hover:text-ink"><MsIconSafe name="check_circle" />Verify</button>
-          <button type="button" onClick={() => { setOpen(false); onReject(); }} className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-terr hover:bg-terr-container/30"><MsIconSafe name="cancel" />Reject</button>
+        <div className="absolute end-0 top-9 z-40 w-40 overflow-hidden rounded-xl bg-card py-1 shadow-xl ring-1 ring-border">
+          <button type="button" onClick={() => { setOpen(false); onVerify(); }} className="flex w-full items-center gap-2 px-3 py-2 text-start text-xs text-muted-foreground hover:bg-muted/60 hover:text-foreground"><PortalIconSafe name="check_circle" />Verify</button>
+          <button type="button" onClick={() => { setOpen(false); onReject(); }} className="flex w-full items-center gap-2 px-3 py-2 text-start text-xs text-destructive hover:bg-destructive/30"><PortalIconSafe name="cancel" />Reject</button>
         </div>
       ) : null}
     </div>
@@ -1651,8 +1651,8 @@ function RelatedAccountsTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
-        <p className="text-sm font-bold text-ink">{account.traderName} <span className="text-xs font-medium text-ink-variant">· showing {related.length} accounts · current {account.login}</span></p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-3 shadow-sm">
+        <p className="text-sm font-bold text-foreground">{account.traderName} <span className="text-xs font-medium text-muted-foreground">· showing {related.length} accounts · current {account.login}</span></p>
         <div className="flex gap-2">
           <StitchButton variant="surface" icon="compare_arrows" disabled={selected.size < 2} onClick={() => setCompareOpen(true)}>Compare</StitchButton>
           <StitchButton variant="destructive" icon="merge" disabled={selected.size !== 2} onClick={() => setMergeOpen(true)}>Merge</StitchButton>
@@ -1675,10 +1675,10 @@ function RelatedAccountsTab({
           columns={[
             {
               header: "",
-              cell: (a) => <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleOne(a.id)} className="border-ink-variant/40" onClick={(e: React.MouseEvent) => e.stopPropagation()} />,
+              cell: (a) => <Checkbox checked={selected.has(a.id)} onCheckedChange={() => toggleOne(a.id)} className="border-border/40" onClick={(e: React.MouseEvent) => e.stopPropagation()} />,
               className: "w-10",
             },
-            { header: "Login", cell: (a) => <span className="flex items-center gap-1.5"><span className="font-mono text-xs font-semibold text-ink">{a.login}</span>{a.id === account.id ? <StitchPill tone="info">current</StitchPill> : null}</span> },
+            { header: "Login", cell: (a) => <span className="flex items-center gap-1.5"><span className="font-mono text-xs font-semibold text-foreground">{a.login}</span>{a.id === account.id ? <StitchPill tone="info">current</StitchPill> : null}</span> },
             { header: "Phase", cell: (a) => <StitchPill tone="muted">{a.phase}</StitchPill> },
             { header: "Broker Type", cell: (a) => <StitchPill tone="info">{a.platform}</StitchPill> },
             { header: "Initial Balance", cell: (a) => money(a.balance, currency), numeric: true },
@@ -1688,7 +1688,7 @@ function RelatedAccountsTab({
             {
               header: "Actions",
               cell: (a) => (a.id === account.id ? null : (
-                <StitchButton variant="ghost" className="h-7 px-2 text-terr" onClick={(e) => { e.stopPropagation(); setUnlinkTarget(a); }}>Unlink</StitchButton>
+                <StitchButton variant="ghost" className="h-7 px-2 text-destructive" onClick={(e) => { e.stopPropagation(); setUnlinkTarget(a); }}>Unlink</StitchButton>
               )),
             },
           ]}
@@ -1714,10 +1714,10 @@ function RelatedAccountsTab({
         <div className="space-y-3">
           <Field label="Broker Login"><Input className="stitch-input font-mono" value={linkLogin} onChange={(e) => setLinkLogin(e.target.value)} placeholder="e.g. MT5-993201" /></Field>
           <Field label="Broker Type">
-            <select value={linkPlatform} onChange={(e) => setLinkPlatform(e.target.value as "MT5" | "MT4" | "DXTrade")} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT5</option><option>MT4</option><option>DXTrade</option></select>
+            <select value={linkPlatform} onChange={(e) => setLinkPlatform(e.target.value as "MT5" | "MT4" | "DXTrade")} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>MT5</option><option>MT4</option><option>DXTrade</option></select>
           </Field>
           <Field label="Trader Email"><Input className="stitch-input" value={traderEmail} readOnly /></Field>
-          <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Verify identity (email match)<Switch defaultChecked /></label>
+          <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Verify identity (email match)<Switch defaultChecked /></label>
         </div>
       </StitchSheet>
 
@@ -1746,7 +1746,7 @@ function RelatedAccountsTab({
           rows={related.filter((a) => selected.has(a.id))}
           columns={[
             { header: "Field", cell: () => "" },
-            ...related.filter((a) => selected.has(a.id)).map((a) => ({ header: a.login, cell: (r: (typeof related)[number]) => (r.id === a.id ? <span className="font-bold text-tp">selected</span> : "") })),
+            ...related.filter((a) => selected.has(a.id)).map((a) => ({ header: a.login, cell: (r: (typeof related)[number]) => (r.id === a.id ? <span className="font-bold text-primary">selected</span> : "") })),
           ]}
         />
         <div className="mt-3 grid gap-2">
@@ -1774,15 +1774,15 @@ function RelatedAccountsTab({
         <Field label="Primary Account (wins)">
           <div className="space-y-1.5">
             {related.filter((a) => selected.has(a.id)).map((a, i) => (
-              <label key={a.id} className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2 text-xs font-medium text-ink">
-                <Checkbox defaultChecked={i === 0} className="border-ink-variant/40" /> {a.login}
+              <label key={a.id} className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2 text-xs font-medium text-foreground">
+                <Checkbox defaultChecked={i === 0} className="border-border/40" /> {a.login}
               </label>
             ))}
           </div>
         </Field>
         <Field label="Reason (required)"><Textarea className="stitch-input" /></Field>
-        <label className="flex items-center gap-2.5 rounded-lg bg-terr-container/40 px-3 py-2.5 text-xs font-semibold text-terr">
-          <Checkbox className="border-terr/40" /> Acknowledge data loss on secondary
+        <label className="flex items-center gap-2.5 rounded-lg bg-destructive/40 px-3 py-2.5 text-xs font-semibold text-destructive">
+          <Checkbox className="border-destructive/40" /> Acknowledge data loss on secondary
         </label>
       </StitchConfirm>
     </div>

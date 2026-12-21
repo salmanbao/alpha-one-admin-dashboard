@@ -206,7 +206,7 @@ export function AccountLinkageGraphPage() {
                             variant="outline"
                             onClick={() => setDismissOpen(true)}
                           >
-                            <XCircle className="mr-1 h-3.5 w-3.5" /> Dismiss
+                            <XCircle className="me-1 h-3.5 w-3.5" /> Dismiss
                           </Button>
                           <Button
                             size="sm"
@@ -215,13 +215,13 @@ export function AccountLinkageGraphPage() {
                             title={activeCluster.signals.length < 2 ? "Requires at least 2 independent signals" : undefined}
                             onClick={handleEscalate}
                           >
-                            <ShieldAlert className="mr-1 h-3.5 w-3.5" /> Escalate Syndicate
+                            <ShieldAlert className="me-1 h-3.5 w-3.5" /> Escalate Syndicate
                           </Button>
                         </>
                       )}
                       {activeCluster.status === "escalated" && (
                         <Button size="sm" variant="outline" onClick={() => navigate("payout-fraud-queue")}>
-                          <ExternalLink className="mr-1 h-3.5 w-3.5" /> Open Fraud Flag ({activeCluster.fraudFlagId ?? "Active"})
+                          <ExternalLink className="me-1 h-3.5 w-3.5" /> Open Fraud Flag ({activeCluster.fraudFlagId ?? "Active"})
                         </Button>
                       )}
                     </div>
@@ -356,7 +356,7 @@ export function AccountLinkageGraphPage() {
                           className="text-xs"
                         />
                         <Button size="sm" variant="outline" className="shrink-0 self-end" onClick={handleAddNote} disabled={!noteText.trim()}>
-                          <MessageSquarePlus className="mr-1 h-3.5 w-3.5" /> Add Note
+                          <MessageSquarePlus className="me-1 h-3.5 w-3.5" /> Add Note
                         </Button>
                       </div>
                     </div>

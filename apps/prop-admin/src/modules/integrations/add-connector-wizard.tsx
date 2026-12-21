@@ -274,12 +274,12 @@ export function AddConnectorWizard({
         {step === 1 ? (
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
             <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search the catalog…"
-                className="pl-8"
+                className="ps-8"
                 aria-label="Search connector catalog"
               />
             </div>
@@ -317,7 +317,7 @@ export function AddConnectorWizard({
                             <button
                               type="button"
                               onClick={() => pickDefinition(d)}
-                              className="flex w-full flex-col gap-1.5 text-left"
+                              className="flex w-full flex-col gap-1.5 text-start"
                             >
                               <span className="flex items-start gap-2">
                                 <span className="rounded-md bg-muted p-1.5">
@@ -549,7 +549,7 @@ export function AddConnectorWizard({
               </Button>
             )}
 
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ms-auto flex items-center gap-2">
               {step === 1 ? (
                 <Button size="sm" disabled={!defId} onClick={() => setStep(2)}>
                   Continue
@@ -561,13 +561,13 @@ export function AddConnectorWizard({
                   disabled={Object.keys(errors).length > 0 || test.status === "running"}
                 >
                   {test.status === "running" ? (
-                    <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="me-1 h-3.5 w-3.5 animate-spin" />
                   ) : null}
                   {def?.authKind === "oauth2" ? "Authorize & test" : "Test & continue"}
                 </Button>
               ) : (
                 <Button size="sm" onClick={onFinish} disabled={finishing}>
-                  {finishing ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+                  {finishing ? <Loader2 className="me-1 h-3.5 w-3.5 animate-spin" /> : null}
                   Finish
                 </Button>
               )}

@@ -101,17 +101,17 @@ export function CryptoFundingWashAuditPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y bg-muted/40 text-[11px] uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Trader &amp; Venue</th>
                     <th className="px-4 py-2.5">Contract</th>
-                    <th className="px-4 py-2.5 text-right">Gross P&amp;L</th>
-                    <th className="px-4 py-2.5 text-right">Funding Fee</th>
-                    <th className="px-4 py-2.5 text-right">Net Payable</th>
-                    <th className="px-4 py-2.5 text-right">Wash Score</th>
+                    <th className="px-4 py-2.5 text-end">Gross P&amp;L</th>
+                    <th className="px-4 py-2.5 text-end">Funding Fee</th>
+                    <th className="px-4 py-2.5 text-end">Net Payable</th>
+                    <th className="px-4 py-2.5 text-end">Wash Score</th>
                     <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5 text-right">Action</th>
+                    <th className="px-4 py-2.5 text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -124,16 +124,16 @@ export function CryptoFundingWashAuditPage() {
                           <div className="text-[11px] text-muted-foreground">{r.venue}</div>
                         </td>
                         <td className="px-4 py-2.5 font-mono">{r.symbol}</td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                        <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                           {formatCurrency(r.grossTradingPnlUsd, tenant.currency)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                        <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                           {formatCurrency(r.fundingPaidUsd, tenant.currency)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono font-semibold tabular-nums">
+                        <td className="px-4 py-2.5 text-end font-mono font-semibold tabular-nums">
                           {formatCurrency(net, tenant.currency)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums">{r.washScorePct}%</td>
+                        <td className="px-4 py-2.5 text-end font-mono tabular-nums">{r.washScorePct}%</td>
                         <td className="px-4 py-2.5">
                           <Badge
                             variant={
@@ -147,7 +147,7 @@ export function CryptoFundingWashAuditPage() {
                             {r.status.replace("_", " ")}
                           </Badge>
                         </td>
-                        <td className="px-4 py-2.5 text-right">
+                        <td className="px-4 py-2.5 text-end">
                           <Button
                             size="sm"
                             variant="outline"

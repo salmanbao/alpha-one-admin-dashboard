@@ -140,7 +140,7 @@ export function PayoutSummaryStrip({
       <Button variant={isReady ? "default" : "outline"} size="sm" asChild>
         <Link href={ctaHref}>
           {ctaLabel}
-          <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+          <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
         </Link>
       </Button>
     </div>

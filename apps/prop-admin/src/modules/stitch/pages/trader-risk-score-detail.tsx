@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon, StitchButton, StitchSheet } from "@/components/stitch/stitch";
+import { PortalIcon, StitchButton, StitchSheet } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -188,10 +188,10 @@ export function TraderRiskScoreDetailStitchPage() {
               onClick={() => navigate("trader-detail", { id: "TR-1049" })}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors"
             >
-              <MsIcon name="arrow_back" className="text-[16px]" />
+              <PortalIcon name="arrow_back" className="text-[16px]" />
               Back to Elena Althaus (TR-1049)
             </button>
-            <span className="text-outline-variant font-light">/</span>
+            <span className="text-muted-foreground/60 font-light">/</span>
             <nav className="flex items-center gap-2 text-[11px] font-bold tracking-wider uppercase text-outline">
               <button type="button" onClick={() => navigate("overview")} className="hover:text-on-surface transition-colors uppercase">Operations Core</button>
               <span>/</span>
@@ -209,16 +209,16 @@ export function TraderRiskScoreDetailStitchPage() {
         </section>
         <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 pb-2">
           <div className="flex items-start gap-4">
-            <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 shadow-sm"><MsIcon name="speed" className="text-[32px]" /></div>
+            <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0 shadow-sm"><PortalIcon name="speed" className="text-[32px]" /></div>
             <div>
               <h1 className="font-headline font-bold text-2xl lg:text-3xl text-on-surface tracking-tight leading-tight">Trader Risk Score — Elena Althaus</h1>
               <p className="text-sm text-on-surface-variant font-body mt-1 flex flex-wrap items-center gap-2">
                 <span>elena.althaus@berlin-capital.de</span>
-                <span className="inline-block w-1 h-1 rounded-full bg-outline-variant"></span>
+                <span className="inline-block w-1 h-1 rounded-full bg-border"></span>
                 <span>Germany (DE)</span>
-                <span className="inline-block w-1 h-1 rounded-full bg-outline-variant"></span>
+                <span className="inline-block w-1 h-1 rounded-full bg-border"></span>
                 <span className="font-mono text-xs bg-surface-container px-1.5 py-0.5 rounded text-on-surface">UID #TR-1049</span>
-                <span className="inline-block w-1 h-1 rounded-full bg-outline-variant"></span>
+                <span className="inline-block w-1 h-1 rounded-full bg-border"></span>
                 <span className="font-mono text-xs bg-surface-container px-1.5 py-0.5 rounded text-on-surface">MT5-882049</span>
               </p>
             </div>
@@ -229,7 +229,7 @@ export function TraderRiskScoreDetailStitchPage() {
               onClick={() => setScheduleOpen(true)}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold transition-all"
             >
-              <MsIcon name="calendar_clock" className="text-[18px]" />
+              <PortalIcon name="calendar_clock" className="text-[18px]" />
               {scheduleSaved ? "Weekly Report Active" : "Schedule Weekly Score Report"}
             </button>
             <button
@@ -237,15 +237,15 @@ export function TraderRiskScoreDetailStitchPage() {
               onClick={handleRecalculate}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-all"
             >
-              <MsIcon name="refresh" className="text-[18px]" />
+              <PortalIcon name="refresh" className="text-[18px]" />
               Recalculate
             </button>
             <button
               type="button"
               onClick={handleExportReport}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-on-primary text-xs font-semibold transition-all shadow-sm"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold transition-all shadow-sm"
             >
-              <MsIcon name="file_download" className="text-[18px]" />
+              <PortalIcon name="file_download" className="text-[18px]" />
               Export Report
             </button>
           </div>
@@ -257,7 +257,7 @@ export function TraderRiskScoreDetailStitchPage() {
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <h2 className="font-headline font-semibold text-lg text-on-surface">Elena Althaus</h2>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-error-container text-on-error-container">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-error-container text-destructive-foreground-container">
                     <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
                     Suspended (Rule Breached)
                   </span>
@@ -279,7 +279,7 @@ export function TraderRiskScoreDetailStitchPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-headline font-bold text-base text-on-surface">Overall Risk: {overallScore} / 100</span>
-                    <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-error-container text-on-error-container">Tier 3 Surveillance</span>
+                    <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-error-container text-destructive-foreground-container">Tier 3 Surveillance</span>
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">
                     Actuarial percentile: <strong className="text-error font-semibold">Top 12% riskiest active fleet</strong> · 90d Loss Velocity: <strong className="text-error font-semibold">High</strong>
@@ -293,7 +293,7 @@ export function TraderRiskScoreDetailStitchPage() {
           <div className="rounded-xl bg-surface-container-low p-5 flex flex-col justify-between hover:bg-surface-container transition-all">
             <div className="flex items-center justify-between text-xs text-on-surface-variant">
               <span>Overall Score</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-on-error-container">High Risk</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-destructive-foreground-container">High Risk</span>
             </div>
             <div className="my-3"><div className="font-headline font-bold text-2xl text-error">{overallScore} <span className="text-sm font-normal text-on-surface-variant font-body">/ 100</span></div></div>
             <p className="text-[11px] text-on-surface-variant leading-snug">Threshold ≥75 triggers immediate desk sign-off requirement.</p>
@@ -301,7 +301,7 @@ export function TraderRiskScoreDetailStitchPage() {
           <div className="rounded-xl bg-surface-container-low p-5 flex flex-col justify-between hover:bg-surface-container transition-all">
             <div className="flex items-center justify-between text-xs text-on-surface-variant">
               <span>7-Day Trend</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-on-error-container">+14 pts ↑</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-destructive-foreground-container">+14 pts ↑</span>
             </div>
             <div className="my-3"><div className="font-headline font-bold text-2xl text-error">+14 <span className="text-sm font-normal text-on-surface-variant font-body">pts</span></div></div>
             <p className="text-[11px] text-on-surface-variant leading-snug">Deteriorated from 64/100 following breach incident BR-84920.</p>
@@ -317,7 +317,7 @@ export function TraderRiskScoreDetailStitchPage() {
           <div className="rounded-xl bg-surface-container-low p-5 flex flex-col justify-between hover:bg-surface-container transition-all">
             <div className="flex items-center justify-between text-xs text-on-surface-variant">
               <span>Open Breaches</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-on-error-container">1 Active</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-destructive-foreground-container">1 Active</span>
             </div>
             <div className="my-3"><div className="font-headline font-bold text-2xl text-error">1 <span className="text-sm font-normal text-on-surface-variant font-body">Critical</span></div></div>
             <p className="text-[11px] text-on-surface-variant leading-snug">BR-84920: Daily Loss Exceeded (3 historical resolved).</p>
@@ -336,13 +336,13 @@ export function TraderRiskScoreDetailStitchPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-headline font-semibold text-lg text-on-surface">Weighted Risk Contribution Breakdown</h3>
-                <MsIcon name="info" className="text-[18px] text-outline cursor-help" />
+                <PortalIcon name="info" className="text-[18px] text-outline cursor-help" />
               </div>
               <p className="text-xs text-on-surface-variant mt-0.5">Normalized actuarial sub-scores aggregating to the composite {overallScore}/100 profile risk index.</p>
             </div>
             <div className="px-3 py-1.5 rounded-lg bg-surface-container text-xs font-semibold text-on-surface-variant self-start sm:self-auto">
               Formula:
-              <span className="font-mono text-primary font-bold ml-1">Sum(Weight × SubScore) = {overallScore}.0 Pts</span>
+              <span className="font-mono text-primary font-bold ms-1">Sum(Weight × SubScore) = {overallScore}.0 Pts</span>
             </div>
           </div>
           <div className="w-full space-y-2">
@@ -350,7 +350,7 @@ export function TraderRiskScoreDetailStitchPage() {
               <div className="h-full bg-error transition-all hover:brightness-110" style={{ width: '24.6%' }} title="Breach History: 24.6 pts (30% weight)"></div>
               <div className="h-full bg-tertiary transition-all hover:brightness-110" style={{ width: '22.0%' }} title="Drawdown Behavior: 22.0 pts (25% weight)"></div>
               <div className="h-full bg-tertiary-container transition-all hover:brightness-110" style={{ width: '12.8%' }} title="Account Health: 12.8 pts (20% weight)"></div>
-              <div className="h-full bg-tsc transition-all hover:brightness-110" style={{ width: '10.8%' }} title="Copy Trading Signals: 10.8 pts (15% weight)"></div>
+              <div className="h-full bg-muted-foreground transition-all hover:brightness-110" style={{ width: '10.8%' }} title="Copy Trading Signals: 10.8 pts (15% weight)"></div>
               <div className="h-full bg-primary transition-all hover:brightness-110" style={{ width: '4.5%' }} title="IP & Geo Risk: 4.5 pts (10% weight)"></div>
               <div className="h-full bg-outline transition-all hover:brightness-110" style={{ width: '3.3%' }} title="Trading Anomalies: 3.3 pts (5% weight)"></div>
               <div className="h-full bg-surface-container-highest" style={{ width: '22.0%' }} title="Unallocated Safe Margin: 22.0 pts"></div>
@@ -396,7 +396,7 @@ export function TraderRiskScoreDetailStitchPage() {
             </div>
             <div className="p-3 rounded-lg bg-surface-container flex flex-col justify-between">
               <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-tsc shrink-0"></span>
+                <span className="w-2.5 h-2.5 rounded-full bg-muted-foreground shrink-0"></span>
                 <span className="text-xs font-semibold text-on-surface truncate">Copy Trading</span>
               </div>
               <div className="mt-2 text-[11px] text-on-surface-variant flex justify-between">
@@ -437,13 +437,13 @@ export function TraderRiskScoreDetailStitchPage() {
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Critical compliance &amp; threshold adherence</p>
                 </div>
-                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[0])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><MsIcon name="north_east" className="text-[18px]" /></button>
+                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[0])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><PortalIcon name="north_east" className="text-[18px]" /></button>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-surface-container">
                 <span className="text-xs text-on-surface-variant">Component Subscore</span>
                 <div className="flex items-center gap-2">
                   <span className="font-headline font-bold text-lg text-error">82 / 100</span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-on-error-container">Severe</span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-destructive-foreground-container">Severe</span>
                 </div>
               </div>
               <div className="space-y-2 text-xs">
@@ -490,13 +490,13 @@ export function TraderRiskScoreDetailStitchPage() {
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Peak-to-trough velocity and margin drift</p>
                 </div>
-                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[1])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><MsIcon name="north_east" className="text-[18px]" /></button>
+                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[1])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><PortalIcon name="north_east" className="text-[18px]" /></button>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-surface-container">
                 <span className="text-xs text-on-surface-variant">Component Subscore</span>
                 <div className="flex items-center gap-2">
                   <span className="font-headline font-bold text-lg text-error">88 / 100</span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-on-error-container">Critical</span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-destructive-foreground-container">Critical</span>
                 </div>
               </div>
               <div className="space-y-2 text-xs">
@@ -543,7 +543,7 @@ export function TraderRiskScoreDetailStitchPage() {
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Capital stability and collateral buffer</p>
                 </div>
-                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[2])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><MsIcon name="north_east" className="text-[18px]" /></button>
+                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[2])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><PortalIcon name="north_east" className="text-[18px]" /></button>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-surface-container">
                 <span className="text-xs text-on-surface-variant">Component Subscore</span>
@@ -596,7 +596,7 @@ export function TraderRiskScoreDetailStitchPage() {
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Algorithmic synchronization &amp; syndicates</p>
                 </div>
-                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[3])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><MsIcon name="north_east" className="text-[18px]" /></button>
+                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[3])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><PortalIcon name="north_east" className="text-[18px]" /></button>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-surface-container">
                 <span className="text-xs text-on-surface-variant">Component Subscore</span>
@@ -649,13 +649,13 @@ export function TraderRiskScoreDetailStitchPage() {
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Infrastructure &amp; network provenance</p>
                 </div>
-                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[4])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><MsIcon name="north_east" className="text-[18px]" /></button>
+                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[4])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><PortalIcon name="north_east" className="text-[18px]" /></button>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-surface-container">
                 <span className="text-xs text-on-surface-variant">Component Subscore</span>
                 <div className="flex items-center gap-2">
                   <span className="font-headline font-bold text-lg text-primary">45 / 100</span>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-container/40 text-on-primary-fixed-variant">Nominal</span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-container/40 text-primary-foreground-fixed-variant">Nominal</span>
                 </div>
               </div>
               <div className="space-y-2 text-xs">
@@ -702,7 +702,7 @@ export function TraderRiskScoreDetailStitchPage() {
                   </div>
                   <p className="text-xs text-on-surface-variant mt-0.5">Execution cadence &amp; event restrictions</p>
                 </div>
-                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[5])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><MsIcon name="north_east" className="text-[18px]" /></button>
+                <button type="button" onClick={() => setDrillFactor(RISK_FACTORS[5])} className="p-1.5 rounded-lg text-outline hover:text-on-surface hover:bg-surface-container transition-colors" title="Drill Down"><PortalIcon name="north_east" className="text-[18px]" /></button>
               </div>
               <div className="flex items-center justify-between p-3 rounded-lg bg-surface-container">
                 <span className="text-xs text-on-surface-variant">Component Subscore</span>
@@ -748,7 +748,7 @@ export function TraderRiskScoreDetailStitchPage() {
         </section>
         <section className="rounded-xl bg-surface-container p-4 lg:p-5 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant shadow-sm">
           <div className="flex items-center gap-3">
-            <MsIcon name="verified_user" className="text-[20px] text-primary" />
+            <PortalIcon name="verified_user" className="text-[20px] text-primary" />
             <p className="leading-relaxed">
               SEC Rule 17a-4 / MiFID II RTS 25 Algorithmic Actuarial Risk Engine · Model Hash: <span className="font-mono text-on-surface font-semibold">0x8e2b91f4</span> · Valuation Gateway: <span className="font-mono text-on-surface font-semibold">LDN-01A (Primary)</span>
             </p>
@@ -783,7 +783,7 @@ export function TraderRiskScoreDetailStitchPage() {
               id="schedule-cadence"
               value={scheduleCadence}
               onChange={(e) => setScheduleCadence(e.target.value)}
-              className="w-full rounded-xl bg-sfc border border-outline-variant/40 px-3 py-2 text-ink"
+              className="w-full rounded-xl bg-muted/60 border border-border/40 px-3 py-2 text-foreground"
             >
               <option>Every Monday 08:00 UTC</option>
               <option>Every Friday Close (22:00 UTC)</option>
@@ -796,7 +796,7 @@ export function TraderRiskScoreDetailStitchPage() {
               id="schedule-recipient"
               value={scheduleRecipient}
               onChange={(e) => setScheduleRecipient(e.target.value)}
-              className="w-full rounded-xl bg-sfc border border-outline-variant/40 px-3 py-2 text-ink font-mono"
+              className="w-full rounded-xl bg-muted/60 border border-border/40 px-3 py-2 text-foreground font-mono"
             />
           </div>
         </div>
@@ -832,9 +832,9 @@ export function TraderRiskScoreDetailStitchPage() {
             <p className="text-on-surface-variant leading-relaxed">{drillFactor.summary}</p>
             <div className="space-y-2">
               {drillFactor.metrics.map((m) => (
-                <div key={m.label} className="flex items-center justify-between rounded-xl bg-sfc p-3">
-                  <span className="text-tsc font-medium">{m.label}</span>
-                  <span className="font-mono font-bold text-ink">{m.value}</span>
+                <div key={m.label} className="flex items-center justify-between rounded-xl bg-muted/60 p-3">
+                  <span className="text-muted-foreground font-medium">{m.label}</span>
+                  <span className="font-mono font-bold text-foreground">{m.value}</span>
                 </div>
               ))}
             </div>

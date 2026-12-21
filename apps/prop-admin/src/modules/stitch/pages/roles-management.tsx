@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -80,7 +80,7 @@ const ACCENT_PALETTE = [
   { id: "blue", label: "Cobalt Blue", dot: "bg-[#3b82f6]", ring: "ring-[#3b82f6]/20" },
   { id: "tertiary", label: "Amber Ochre", dot: "bg-tertiary", ring: "ring-tertiary/20" },
   { id: "error", label: "Crimson Alert", dot: "bg-error", ring: "ring-error/20" },
-  { id: "tsc", label: "Slate Charcoal", dot: "bg-tsc", ring: "ring-tsc/20" },
+  { id: "tsc", label: "Slate Charcoal", dot: "bg-muted-foreground", ring: "ring-muted-foreground/20" },
 ];
 
 const INITIAL_ROLES: RoleRecord[] = [
@@ -626,7 +626,7 @@ export function RolesManagementStitchPage() {
             <span>SOC 2 Type II Enforced</span>
           </div>
           <div className="hidden lg:flex items-center gap-2 font-body">
-            <span className="text-tsc">Active Scope:</span>
+            <span className="text-muted-foreground">Active Scope:</span>
             <span className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface font-semibold text-[11px]">
               Alpha Capital Media (Node-04)
             </span>
@@ -636,7 +636,7 @@ export function RolesManagementStitchPage() {
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-6 pb-6">
           <div className="flex items-start gap-4 max-w-3xl">
             <div className="w-12 h-12 rounded-xl bg-[#e8f0ec] text-primary flex items-center justify-center shrink-0 shadow-sm">
-              <MsIcon name="security" className="text-2xl" fill />
+              <PortalIcon name="security" className="text-2xl" fill />
             </div>
             <div>
               <div className="flex items-center gap-3">
@@ -659,7 +659,7 @@ export function RolesManagementStitchPage() {
               className="px-3.5 py-2 rounded-xl bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container transition-all flex items-center gap-1.5 shadow-sm"
               onClick={() => setSo1(true)}
             >
-              <MsIcon name="local_library" className="text-base" />
+              <PortalIcon name="local_library" className="text-base" />
               <span>Modify Entitlement</span>
             </button>
             <button
@@ -667,7 +667,7 @@ export function RolesManagementStitchPage() {
               className="px-3.5 py-2 rounded-xl bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container transition-all flex items-center gap-1.5 shadow-sm"
               onClick={() => setSo0(true)}
             >
-              <MsIcon name="difference" className="text-base" />
+              <PortalIcon name="difference" className="text-base" />
               <span>Compare Roles</span>
             </button>
             <button
@@ -675,16 +675,16 @@ export function RolesManagementStitchPage() {
               className="px-3.5 py-2 rounded-xl bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container transition-all flex items-center gap-1.5 shadow-sm"
               onClick={() => navigate("team-members")}
             >
-              <MsIcon name="person_add" className="text-base" />
+              <PortalIcon name="person_add" className="text-base" />
               <span>Invite Member</span>
             </button>
             <button
               type="button"
-              className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-all flex items-center gap-2 shadow-sm"
+              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all flex items-center gap-2 shadow-sm"
               id="openNewRoleBtn"
               onClick={() => setNewRoleOpen(true)}
             >
-              <MsIcon name="add" className="text-base" />
+              <PortalIcon name="add" className="text-base" />
               <span>New Role</span>
             </button>
           </div>
@@ -694,7 +694,7 @@ export function RolesManagementStitchPage() {
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
             <div className="flex items-center justify-between text-on-surface-variant">
               <span className="text-xs uppercase tracking-wider font-semibold">Active Roles</span>
-              <MsIcon name="admin_panel_settings" className="text-primary text-lg" />
+              <PortalIcon name="admin_panel_settings" className="text-primary text-lg" />
             </div>
             <div className="my-2">
               <div className="flex items-baseline gap-2">
@@ -712,7 +712,7 @@ export function RolesManagementStitchPage() {
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
             <div className="flex items-center justify-between text-on-surface-variant">
               <span className="text-xs uppercase tracking-wider font-semibold">Custom Roles</span>
-              <MsIcon name="tune" className="text-tertiary text-lg" />
+              <PortalIcon name="tune" className="text-tertiary text-lg" />
             </div>
             <div className="my-2">
               <div className="flex items-baseline gap-2">
@@ -730,7 +730,7 @@ export function RolesManagementStitchPage() {
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
             <div className="flex items-center justify-between text-on-surface-variant">
               <span className="text-xs uppercase tracking-wider font-semibold">Distinct Granted</span>
-              <MsIcon name="fact_check" className="text-primary text-lg" />
+              <PortalIcon name="fact_check" className="text-primary text-lg" />
             </div>
             <div className="my-2">
               <div className="flex items-baseline gap-2">
@@ -746,7 +746,7 @@ export function RolesManagementStitchPage() {
           <div className="p-4 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
             <div className="flex items-center justify-between text-on-surface-variant">
               <span className="text-xs uppercase tracking-wider font-semibold">Members in Scope</span>
-              <MsIcon name="supervised_user_circle" className="text-tsc text-lg" />
+              <PortalIcon name="supervised_user_circle" className="text-muted-foreground text-lg" />
             </div>
             <div className="my-2">
               <div className="flex items-baseline gap-2">
@@ -766,9 +766,9 @@ export function RolesManagementStitchPage() {
         <div className="bg-surface-container-low p-3.5 rounded-xl mb-6 flex flex-col lg:flex-row items-center justify-between gap-4 shadow-sm">
           <div className="flex items-center gap-3 w-full lg:w-auto flex-1">
             <div className="relative flex-1 max-w-md">
-              <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-base" />
+              <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-base" />
               <input
-                className="w-full pl-9 pr-4 py-2 bg-surface rounded-lg text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                className="w-full ps-9 pe-4 py-2 bg-surface rounded-lg text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                 id="searchInput"
                 value={roleSearch}
                 onChange={(e) => setRoleSearch(e.target.value)}
@@ -804,7 +804,7 @@ export function RolesManagementStitchPage() {
               className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-container text-xs font-medium text-on-surface-variant flex items-center gap-1.5 shadow-sm transition-colors"
               onClick={exportMatrix}
             >
-              <MsIcon name="file_download" className="text-base" />
+              <PortalIcon name="file_download" className="text-base" />
               <span>Export Matrix</span>
             </button>
             <button
@@ -812,7 +812,7 @@ export function RolesManagementStitchPage() {
               className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-container text-xs font-medium text-on-surface-variant flex items-center gap-1.5 shadow-sm transition-colors"
               onClick={() => navigate("audit-log")}
             >
-              <MsIcon name="history" className="text-base" />
+              <PortalIcon name="history" className="text-base" />
               <span>Audit Timeline</span>
             </button>
             <button
@@ -820,7 +820,7 @@ export function RolesManagementStitchPage() {
               className="px-3 py-1.5 rounded-lg bg-surface hover:bg-surface-container text-xs font-medium text-on-surface-variant flex items-center gap-1.5 shadow-sm transition-colors"
               onClick={() => setBulkOpen(true)}
             >
-              <MsIcon name="checklist" className="text-base" />
+              <PortalIcon name="checklist" className="text-base" />
               <span>Bulk Actions</span>
             </button>
           </div>
@@ -832,7 +832,7 @@ export function RolesManagementStitchPage() {
             className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${tab === "roles" ? "border-primary text-on-surface font-semibold" : "border-transparent text-on-surface-variant hover:text-on-surface"}`}
             onClick={() => setTab("roles")}
           >
-            <MsIcon name="groups" className={`text-base ${tab === "roles" ? "text-primary" : ""}`} />
+            <PortalIcon name="groups" className={`text-base ${tab === "roles" ? "text-primary" : ""}`} />
             <span>{`Roles (${filteredRoles.length})`}</span>
           </button>
           <button
@@ -840,7 +840,7 @@ export function RolesManagementStitchPage() {
             className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${tab === "matrix" ? "border-primary text-on-surface font-semibold" : "border-transparent text-on-surface-variant hover:text-on-surface"}`}
             onClick={() => setTab("matrix")}
           >
-            <MsIcon name="table_view" className={`text-base ${tab === "matrix" ? "text-primary" : ""}`} />
+            <PortalIcon name="table_view" className={`text-base ${tab === "matrix" ? "text-primary" : ""}`} />
             <span>Permission Matrix</span>
           </button>
           <button
@@ -848,7 +848,7 @@ export function RolesManagementStitchPage() {
             className="pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface flex items-center gap-2 transition-colors"
             onClick={() => navigate("team-members")}
           >
-            <MsIcon name="badge" className="text-base" />
+            <PortalIcon name="badge" className="text-base" />
             <span>{`Team Assignments (${roles.reduce((acc, r) => acc + r.members, 0)})`}</span>
           </button>
           <button
@@ -856,7 +856,7 @@ export function RolesManagementStitchPage() {
             className={`pb-3 border-b-2 flex items-center gap-2 transition-colors ${tab === "access" ? "border-primary text-on-surface font-semibold" : "border-transparent text-on-surface-variant hover:text-on-surface"}`}
             onClick={() => setTab("access")}
           >
-            <MsIcon name="account_circle" className={`text-base ${tab === "access" ? "text-primary" : ""}`} />
+            <PortalIcon name="account_circle" className={`text-base ${tab === "access" ? "text-primary" : ""}`} />
             <span>{`My Access (${user?.name ?? "Marcus Vance"} · Level 4)`}</span>
           </button>
         </div>
@@ -874,7 +874,7 @@ export function RolesManagementStitchPage() {
                       setScopeFilter("all");
                       setTypeFilter("all");
                     }}
-                    className="mt-3 px-4 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                    className="mt-3 px-4 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                   >
                     Reset Filters
                   </button>
@@ -891,7 +891,7 @@ export function RolesManagementStitchPage() {
                       }`}
                     >
                       {isActive && (
-                        <span className="absolute -top-2.5 right-4 bg-primary text-on-primary text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full shadow-sm">
+                        <span className="absolute -top-2.5 end-4 bg-primary text-primary-foreground text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full shadow-sm">
                           Active in Editor
                         </span>
                       )}
@@ -946,7 +946,7 @@ export function RolesManagementStitchPage() {
                           className="text-xs font-semibold text-primary hover:text-primary/80 flex items-center gap-1 transition-colors"
                         >
                           <span>View {role.members} Members</span>
-                          <MsIcon name="arrow_forward" className="text-sm" />
+                          <PortalIcon name="arrow_forward" className="text-sm" />
                         </button>
                         <button
                           type="button"
@@ -957,7 +957,7 @@ export function RolesManagementStitchPage() {
                           }}
                           className="p-1 rounded hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors"
                         >
-                          <MsIcon name="more_horiz" className="text-lg" />
+                          <PortalIcon name="more_horiz" className="text-lg" />
                         </button>
                       </div>
                     </div>
@@ -970,7 +970,7 @@ export function RolesManagementStitchPage() {
               <div>
                 <div className="flex items-center justify-between pb-3 border-b border-surface-container">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="edit_note" className="text-primary text-xl" />
+                    <PortalIcon name="edit_note" className="text-primary text-xl" />
                     <h2 className="font-headline font-bold text-base text-on-surface">Edit Role Config</h2>
                   </div>
                   <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold text-[11px]">
@@ -1027,7 +1027,7 @@ export function RolesManagementStitchPage() {
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg bg-surface-container text-[11px] text-on-surface-variant flex items-start gap-2">
-                    <MsIcon name="lock_clock" className="text-sm text-tertiary shrink-0 mt-0.5" />
+                    <PortalIcon name="lock_clock" className="text-sm text-tertiary shrink-0 mt-0.5" />
                     <span>
                       {selectedRole.type === "System" ? (
                         <>
@@ -1049,7 +1049,7 @@ export function RolesManagementStitchPage() {
                         {selectedRole.permCount} Granted ({activeDraftCheckedCount} modules)
                       </span>
                     </div>
-                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    <div className="space-y-2 max-h-64 overflow-y-auto pe-1">
                       {PERMISSION_GROUPS.map((group) => {
                         const isExpanded = Boolean(expandedGroups[group.id]);
                         const activeInGroup = group.items.filter((i) => draftPerms[i.key]).length;
@@ -1062,10 +1062,10 @@ export function RolesManagementStitchPage() {
                               onClick={() =>
                                 setExpandedGroups((prev) => ({ ...prev, [group.id]: !prev[group.id] }))
                               }
-                              className="w-full p-2 flex items-center justify-between text-left hover:bg-surface-container transition-colors"
+                              className="w-full p-2 flex items-center justify-between text-start hover:bg-surface-container transition-colors"
                             >
                               <div className="flex items-center gap-2">
-                                <MsIcon
+                                <PortalIcon
                                   name={
                                     allChecked
                                       ? "check_box"
@@ -1088,7 +1088,7 @@ export function RolesManagementStitchPage() {
                                   </p>
                                 </div>
                               </div>
-                              <MsIcon
+                              <PortalIcon
                                 name={group.restricted ? "lock" : isExpanded ? "expand_less" : "expand_more"}
                                 className="text-sm text-on-surface-variant"
                               />
@@ -1124,10 +1124,10 @@ export function RolesManagementStitchPage() {
               <div className="mt-6 pt-4 border-t border-surface-container flex flex-col gap-2">
                 <button
                   type="button"
-                  className="w-full py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                  className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all flex items-center justify-center gap-1.5 shadow-sm"
                   onClick={handleSaveRoleChanges}
                 >
-                  <MsIcon name="check_circle" className="text-base" />
+                  <PortalIcon name="check_circle" className="text-base" />
                   <span>Save Role Changes</span>
                 </button>
                 <div className="grid grid-cols-2 gap-2">
@@ -1136,7 +1136,7 @@ export function RolesManagementStitchPage() {
                     className="py-2 rounded-xl bg-surface hover:bg-surface-container text-xs font-semibold text-on-surface-variant transition-colors flex items-center justify-center gap-1 shadow-sm"
                     onClick={handleExportSingleRoleJson}
                   >
-                    <MsIcon name="code" className="text-sm" />
+                    <PortalIcon name="code" className="text-sm" />
                     <span>Export JSON</span>
                   </button>
                   <button
@@ -1158,7 +1158,7 @@ export function RolesManagementStitchPage() {
                   className="w-full py-2 rounded-xl bg-surface-container text-[11px] font-semibold text-on-surface-variant hover:text-error transition-colors flex items-center justify-center gap-1 mt-1"
                   onClick={handleDeleteSelectedRole}
                 >
-                  <MsIcon name="delete" className="text-sm" />
+                  <PortalIcon name="delete" className="text-sm" />
                   <span>
                     {selectedRole.members > 0 ? `Delete Role (${selectedRole.members} Assigned)` : "Delete Custom Role"}
                   </span>
@@ -1170,19 +1170,19 @@ export function RolesManagementStitchPage() {
 
         {tab === "matrix" ? (
           <div className="bg-surface-container-low rounded-xl p-5 shadow-sm overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-start border-collapse">
               <thead>
                 <tr className="border-b border-surface-container-high">
-                  <th className="py-2.5 pr-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
+                  <th className="py-2.5 pe-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
                     Permission
                   </th>
-                  <th className="py-2.5 pr-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
+                  <th className="py-2.5 pe-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
                     Category
                   </th>
-                  <th className="py-2.5 pr-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
+                  <th className="py-2.5 pe-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
                     {compareA.name}
                   </th>
-                  <th className="py-2.5 pr-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
+                  <th className="py-2.5 pe-4 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
                     {compareB.name}
                   </th>
                   <th className="py-2.5 text-xs uppercase tracking-wider font-semibold text-on-surface-variant">
@@ -1193,12 +1193,12 @@ export function RolesManagementStitchPage() {
               <tbody className="divide-y divide-surface-container-high/60">
                 {filteredComparisonRows.map((r) => (
                   <tr key={r.permission} className="hover:bg-surface-container-low/40 transition-colors">
-                    <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-on-surface">{r.permission}</td>
-                    <td className="py-2.5 pr-4 text-xs text-on-surface-variant">{r.category}</td>
-                    <td className={`py-2.5 pr-4 text-xs font-semibold ${r.aGranted ? "text-primary" : "text-on-surface-variant"}`}>
+                    <td className="py-2.5 pe-4 font-mono text-xs font-semibold text-on-surface">{r.permission}</td>
+                    <td className="py-2.5 pe-4 text-xs text-on-surface-variant">{r.category}</td>
+                    <td className={`py-2.5 pe-4 text-xs font-semibold ${r.aGranted ? "text-primary" : "text-on-surface-variant"}`}>
                       {r.roleAStatus}
                     </td>
-                    <td className={`py-2.5 pr-4 text-xs font-semibold ${r.bGranted ? "text-tertiary" : "text-on-surface-variant"}`}>
+                    <td className={`py-2.5 pe-4 text-xs font-semibold ${r.bGranted ? "text-tertiary" : "text-on-surface-variant"}`}>
                       {r.roleBStatus}
                     </td>
                     <td className="py-2.5">
@@ -1226,30 +1226,30 @@ export function RolesManagementStitchPage() {
               <button
                 type="button"
                 onClick={() => setDiffFilter("all")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${diffFilter === "all" ? "bg-primary text-on-primary shadow-sm" : "bg-surface text-on-surface-variant hover:bg-surface-container"}`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${diffFilter === "all" ? "bg-primary text-primary-foreground shadow-sm" : "bg-surface text-on-surface-variant hover:bg-surface-container"}`}
               >
                 All
               </button>
               <button
                 type="button"
                 onClick={() => setDiffFilter("diff")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${diffFilter === "diff" ? "bg-primary text-on-primary shadow-sm" : "bg-surface text-on-surface-variant hover:bg-surface-container"}`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${diffFilter === "diff" ? "bg-primary text-primary-foreground shadow-sm" : "bg-surface text-on-surface-variant hover:bg-surface-container"}`}
               >
                 Differences
               </button>
               <button
                 type="button"
                 onClick={() => setDiffFilter("common")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${diffFilter === "common" ? "bg-primary text-on-primary shadow-sm" : "bg-surface text-on-surface-variant hover:bg-surface-container"}`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${diffFilter === "common" ? "bg-primary text-primary-foreground shadow-sm" : "bg-surface text-on-surface-variant hover:bg-surface-container"}`}
               >
                 Common
               </button>
               <button
                 type="button"
                 onClick={exportMatrix}
-                className="ml-auto px-3 py-1.5 rounded-lg bg-surface text-on-surface text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 shadow-sm transition-colors"
+                className="ms-auto px-3 py-1.5 rounded-lg bg-surface text-on-surface text-xs font-semibold hover:bg-surface-container flex items-center gap-1.5 shadow-sm transition-colors"
               >
-                <MsIcon name="file_download" className="text-base" />
+                <PortalIcon name="file_download" className="text-base" />
                 Export Matrix
               </button>
             </div>
@@ -1260,7 +1260,7 @@ export function RolesManagementStitchPage() {
           <div className="bg-surface-container-low rounded-xl p-5 shadow-sm">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-xl bg-[#e8f0ec] text-primary flex items-center justify-center shadow-sm">
-                <MsIcon name="account_circle" className="text-2xl" />
+                <PortalIcon name="account_circle" className="text-2xl" />
               </div>
               <div>
                 <p className="text-sm font-bold text-on-surface">{user?.name ?? "Marcus Vance"}</p>
@@ -1290,7 +1290,7 @@ export function RolesManagementStitchPage() {
 
         <div className="mt-8 mb-6 p-4 rounded-xl bg-surface-container-high/60 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant">
           <div className="flex items-center gap-3">
-            <MsIcon name="verified" className="text-primary text-xl shrink-0" />
+            <PortalIcon name="verified" className="text-primary text-xl shrink-0" />
             <p className="leading-relaxed">
               <strong className="text-on-surface">Statutory Access Governance:</strong>
               FINRA Rule 4511 &amp; SEC Rule 17a-4 require all entitlement grants, revocations, and administrative role modifications
@@ -1309,8 +1309,8 @@ export function RolesManagementStitchPage() {
           <div className="relative w-full max-w-[1100px] max-h-[921px] bg-surface-container-lowest rounded-2xl shadow-xl flex flex-col overflow-hidden text-on-surface">
             <div className="px-8 py-6 bg-surface-container-low/70 flex items-center justify-between gap-4">
               <div className="flex items-center gap-4 min-w-0">
-                <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed shrink-0">
-                  <MsIcon name="difference" className="text-2xl" />
+                <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed shrink-0">
+                  <PortalIcon name="difference" className="text-2xl" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2.5">
@@ -1332,7 +1332,7 @@ export function RolesManagementStitchPage() {
                   className="px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-dim text-on-surface font-semibold text-xs tracking-wide transition-colors flex items-center gap-2"
                   onClick={handleExportComparisonDiff}
                 >
-                  <MsIcon name="download" className="text-[17px]" />
+                  <PortalIcon name="download" className="text-[17px]" />
                   Export Diff (JSON)
                 </button>
                 <button
@@ -1341,7 +1341,7 @@ export function RolesManagementStitchPage() {
                   className="w-9 h-9 rounded-xl hover:bg-surface-container-high text-on-surface-variant flex items-center justify-center transition-colors"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-xl" />
+                  <PortalIcon name="close" className="text-xl" />
                 </button>
               </div>
             </div>
@@ -1372,7 +1372,7 @@ export function RolesManagementStitchPage() {
                       <span className="font-bold text-primary">{compareA.permCount} Permissions</span>
                     </div>
                   </div>
-                  <MsIcon name="shield" className="text-primary/70 text-2xl pr-1" />
+                  <PortalIcon name="shield" className="text-primary/70 text-2xl pe-1" />
                 </div>
                 <div className="flex justify-center">
                   <div className="w-10 h-10 rounded-full bg-secondary-container text-on-secondary-container font-headline font-bold text-xs flex items-center justify-center shadow-sm">
@@ -1403,15 +1403,15 @@ export function RolesManagementStitchPage() {
                       <span className="font-bold text-tertiary">{compareB.permCount} Permissions</span>
                     </div>
                   </div>
-                  <MsIcon name="policy" className="text-tertiary/70 text-2xl pr-1" />
+                  <PortalIcon name="policy" className="text-tertiary/70 text-2xl pe-1" />
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-on-surface text-xs font-semibold">
-                  <MsIcon name="handshake" className="text-base text-tsc" />
+                  <PortalIcon name="handshake" className="text-base text-muted-foreground" />
                   <span>{commonCount} Common Permissions</span>
                 </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-fixed/60 text-on-primary-fixed-variant text-xs font-semibold">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary-fixed/60 text-primary-foreground-fixed-variant text-xs font-semibold">
                   <span className="w-2 h-2 rounded-full bg-primary"></span>
                   <span>
                     {uniqueACount} Unique to {compareA.name.split(" ")[0]}
@@ -1423,8 +1423,8 @@ export function RolesManagementStitchPage() {
                     {uniqueBCount} Unique to {compareB.name.split(" ")[0]}
                   </span>
                 </div>
-                <div className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-bold">
-                  <MsIcon name="verified_user" className="text-base" />
+                <div className="ms-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-bold">
+                  <PortalIcon name="verified_user" className="text-base" />
                   <span>0 SoD Toxic Combinations</span>
                 </div>
               </div>
@@ -1456,9 +1456,9 @@ export function RolesManagementStitchPage() {
                 </button>
               </div>
               <div className="relative sm:w-72">
-                <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
+                <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
                 <input
-                  className="w-full bg-surface-container-lowest rounded-xl pl-9 pr-3.5 py-1.5 text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-primary/40 font-body"
+                  className="w-full bg-surface-container-lowest rounded-xl ps-9 pe-3.5 py-1.5 text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-primary/40 font-body"
                   value={permSearch}
                   onChange={(e) => setPermSearch(e.target.value)}
                   placeholder="Filter permissions in comparison..."
@@ -1473,7 +1473,7 @@ export function RolesManagementStitchPage() {
                   key={row.permission}
                   className="grid grid-cols-12 items-center p-3 rounded-xl bg-surface hover:bg-surface-container-low/60 transition-colors"
                 >
-                  <div className="col-span-5 pr-4">
+                  <div className="col-span-5 pe-4">
                     <p className="font-mono text-xs font-semibold text-on-surface">{row.permission}</p>
                     <p className="text-[11px] text-on-surface-variant mt-0.5">{row.note}</p>
                   </div>
@@ -1491,7 +1491,7 @@ export function RolesManagementStitchPage() {
                       {row.roleBStatus}
                     </span>
                   </div>
-                  <div className="col-span-2 text-right">
+                  <div className="col-span-2 text-end">
                     <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-surface-container text-on-surface-variant">
                       {row.impact}
                     </span>
@@ -1502,7 +1502,7 @@ export function RolesManagementStitchPage() {
 
             <div className="px-8 py-4 bg-surface-container-low flex flex-col md:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-2.5 text-xs text-on-surface-variant max-w-xl">
-                <MsIcon name="verified" className="text-primary text-lg shrink-0" />
+                <PortalIcon name="verified" className="text-primary text-lg shrink-0" />
                 <span className="leading-relaxed">
                   <span className="font-bold text-on-surface">Segregation of Duties (SoD) Verified:</span> Risk liquidation
                   and AML SAR reporting remain strictly separated unless explicitly united in a custom draft.
@@ -1525,7 +1525,7 @@ export function RolesManagementStitchPage() {
                 </button>
                 <button
                   type="button"
-                  className="px-5 py-2 rounded-xl bg-primary text-on-primary font-semibold text-xs tracking-wide hover:bg-primary/90 transition-colors shadow-sm"
+                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-semibold text-xs tracking-wide hover:bg-primary/90 transition-colors shadow-sm"
                   onClick={handleApplyCompareTemplate}
                 >
                   Apply Role Template
@@ -1543,8 +1543,8 @@ export function RolesManagementStitchPage() {
         >
           <div className="bg-surface-container-lowest max-w-xl w-full rounded-2xl shadow-2xl p-6 sm:p-8 flex flex-col gap-6 relative">
             <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-error-container text-on-error-container flex items-center justify-center shrink-0 shadow-sm">
-                <MsIcon name="warning" className="text-2xl" />
+              <div className="w-12 h-12 rounded-xl bg-error-container text-destructive-foreground-container flex items-center justify-center shrink-0 shadow-sm">
+                <PortalIcon name="warning" className="text-2xl" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
@@ -1555,7 +1555,7 @@ export function RolesManagementStitchPage() {
                     className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors"
                     onClick={() => setSo1(false)}
                   >
-                    <MsIcon name="close" className="text-lg" />
+                    <PortalIcon name="close" className="text-lg" />
                   </button>
                 </div>
                 <h2 className="text-2xl font-headline font-bold text-on-surface mt-0.5">Modify Role Entitlement?</h2>
@@ -1568,19 +1568,19 @@ export function RolesManagementStitchPage() {
             <div className="bg-surface-container p-4 rounded-xl flex flex-col gap-3">
               <div className="flex items-center justify-between bg-surface-container-high/30 px-3 py-2 rounded-lg">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="group" className="text-base text-tsc" />
+                  <PortalIcon name="group" className="text-base text-muted-foreground" />
                   <span className="text-xs text-on-surface-variant font-medium">Target Role:</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold text-on-surface">{selectedRole.name}</span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-highest text-tsc font-semibold">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-highest text-muted-foreground font-semibold">
                     {selectedRole.members} Active Members
                   </span>
                 </div>
               </div>
               <div className="flex items-center justify-between bg-surface-container-high/30 px-3 py-2 rounded-lg gap-3">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="key" className="text-base text-tsc" />
+                  <PortalIcon name="key" className="text-base text-muted-foreground" />
                   <span className="text-xs text-on-surface-variant font-medium">Permission:</span>
                 </div>
                 <select
@@ -1600,18 +1600,18 @@ export function RolesManagementStitchPage() {
                 <div className="flex items-center gap-1 bg-surface p-1 rounded-xl shadow-inner">
                   <button
                     type="button"
-                    className={`px-3 py-1 rounded-lg text-xs shadow-sm flex items-center gap-1 transition-colors ${mutation === "revoke" ? "font-bold bg-error text-on-error" : "font-semibold text-on-surface-variant hover:text-on-surface"}`}
+                    className={`px-3 py-1 rounded-lg text-xs shadow-sm flex items-center gap-1 transition-colors ${mutation === "revoke" ? "font-bold bg-error text-destructive-foreground" : "font-semibold text-on-surface-variant hover:text-on-surface"}`}
                     onClick={() => setMutation("revoke")}
                   >
-                    <MsIcon name="remove_circle" className="text-xs" />
+                    <PortalIcon name="remove_circle" className="text-xs" />
                     Revoke Entitlement
                   </button>
                   <button
                     type="button"
-                    className={`px-3 py-1 rounded-lg text-xs shadow-sm flex items-center gap-1 transition-colors ${mutation === "grant" ? "font-bold bg-primary text-on-primary" : "font-semibold text-on-surface-variant hover:text-on-surface"}`}
+                    className={`px-3 py-1 rounded-lg text-xs shadow-sm flex items-center gap-1 transition-colors ${mutation === "grant" ? "font-bold bg-primary text-primary-foreground" : "font-semibold text-on-surface-variant hover:text-on-surface"}`}
                     onClick={() => setMutation("grant")}
                   >
-                    <MsIcon name="check_circle" className="text-xs" />
+                    <PortalIcon name="check_circle" className="text-xs" />
                     Grant
                   </button>
                 </div>
@@ -1660,10 +1660,10 @@ export function RolesManagementStitchPage() {
               </button>
               <button
                 type="button"
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-on-primary shadow-md transition-all flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-md transition-all flex items-center justify-center gap-2"
                 onClick={handleConfirmEntitlementMutation}
               >
-                <MsIcon name="lock" className="text-base" />
+                <PortalIcon name="lock" className="text-base" />
                 Confirm Entitlement Change
               </button>
             </div>
@@ -1675,8 +1675,8 @@ export function RolesManagementStitchPage() {
         <div className="fixed inset-0 z-50 bg-inverse-surface/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-surface-container-lowest w-full max-w-md rounded-2xl shadow-2xl p-6 flex flex-col gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
-                <MsIcon name="add" className="text-xl" />
+              <div className="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed">
+                <PortalIcon name="add" className="text-xl" />
               </div>
               <div>
                 <h2 className="text-lg font-headline font-bold text-on-surface">New Custom Role</h2>
@@ -1720,7 +1720,7 @@ export function RolesManagementStitchPage() {
               <button
                 type="button"
                 disabled={!newRoleName.trim()}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 transition-all shadow-sm disabled:opacity-40"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 transition-all shadow-sm disabled:opacity-40"
                 onClick={handleCreateCustomRole}
               >
                 Create Role
@@ -1746,7 +1746,7 @@ export function RolesManagementStitchPage() {
                 onClick={() => setBulkOpen(false)}
                 className="p-1 rounded-lg hover:bg-surface-container text-on-surface-variant"
               >
-                <MsIcon name="close" className="text-lg" />
+                <PortalIcon name="close" className="text-lg" />
               </button>
             </div>
             <div className="space-y-2 max-h-64 overflow-y-auto">
@@ -1809,7 +1809,7 @@ export function RolesManagementStitchPage() {
                     setBulkOpen(false);
                     navigate("team-members");
                   }}
-                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold disabled:opacity-40"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-40"
                 >
                   Reassign Members
                 </button>

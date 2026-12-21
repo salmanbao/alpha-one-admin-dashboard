@@ -462,7 +462,7 @@ export function ContentManagementPage() {
       cell: (row) => (
         <div className="flex gap-1">
           <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => openSeoEditor(row)}>
-            <Search className="mr-1 h-3 w-3" /> SEO
+            <Search className="me-1 h-3 w-3" /> SEO
           </Button>
           <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => togglePublish(row)}>
             {row.status === "published" ? "Unpublish" : "Publish"}
@@ -545,10 +545,10 @@ export function ContentManagementPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => setPostDialogOpen(true)}>
-              <PenLine className="mr-1 h-4 w-4" /> New Post
+              <PenLine className="me-1 h-4 w-4" /> New Post
             </Button>
             <Button size="sm" onClick={() => setPageDialogOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> New Page
+              <Plus className="me-1 h-4 w-4" /> New Page
             </Button>
           </>
         }
@@ -570,7 +570,7 @@ export function ContentManagementPage() {
                 <Globe className="h-4 w-4" /> Site & Domain
               </h2>
               <Button size="sm" variant="outline" onClick={submitSitemap}>
-                <Send className="mr-1 h-3 w-3" /> Submit Sitemap
+                <Send className="me-1 h-3 w-3" /> Submit Sitemap
               </Button>
             </div>
           </CardHeader>
@@ -609,7 +609,7 @@ export function ContentManagementPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">Website Pages</h2>
               <Button size="sm" onClick={() => setPageDialogOpen(true)}>
-                <Plus className="mr-1 h-3 w-3" /> New Page
+                <Plus className="me-1 h-3 w-3" /> New Page
               </Button>
             </div>
           </CardHeader>
@@ -633,7 +633,7 @@ export function ContentManagementPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold">Blog / Content</h2>
               <Button size="sm" variant="outline" onClick={() => setPostDialogOpen(true)}>
-                <Plus className="mr-1 h-3 w-3" /> New Post
+                <Plus className="me-1 h-3 w-3" /> New Post
               </Button>
             </div>
           </CardHeader>
@@ -696,7 +696,7 @@ export function ContentManagementPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPageDialogOpen(false)}>Cancel</Button>
-            <Button onClick={createPage}><FileText className="mr-1 h-4 w-4" /> Create Draft</Button>
+            <Button onClick={createPage}><FileText className="me-1 h-4 w-4" /> Create Draft</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -720,7 +720,7 @@ export function ContentManagementPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPostDialogOpen(false)}>Cancel</Button>
-            <Button onClick={createPost}><PenLine className="mr-1 h-4 w-4" /> Save Draft</Button>
+            <Button onClick={createPost}><PenLine className="me-1 h-4 w-4" /> Save Draft</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -763,7 +763,7 @@ export function ContentManagementPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setSeoTargetId(null)}>Cancel</Button>
-            <Button onClick={saveSeo}><CheckCircle2 className="mr-1 h-4 w-4" /> Save Metadata</Button>
+            <Button onClick={saveSeo}><CheckCircle2 className="me-1 h-4 w-4" /> Save Metadata</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

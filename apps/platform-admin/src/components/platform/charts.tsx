@@ -299,7 +299,7 @@ export function DonutSeries({
           <div key={d.label} className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-sm" style={{ background: d.color }} />
             <span className="text-muted-foreground">{d.label}</span>
-            <span className="ml-auto font-medium text-foreground">
+            <span className="ms-auto font-medium text-foreground">
               {total ? Math.round((d.value / total) * 100) : 0}%
             </span>
           </div>

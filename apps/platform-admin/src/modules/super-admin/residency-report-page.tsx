@@ -234,11 +234,11 @@ export function ResidencyReportPage() {
                     </span>{" "}
                     {(policy as any).note}{" "}
                     {(policy as any).followsPin ? (
-                      <Badge variant="outline" className="ml-1 text-[10px]">
+                      <Badge variant="outline" className="ms-1 text-[10px]">
                         follows pin
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="ml-1 text-[10px]">
+                      <Badge variant="outline" className="ms-1 text-[10px]">
                         does not follow pin
                       </Badge>
                     )}
@@ -308,7 +308,7 @@ export function ResidencyReportPage() {
                             navigate("tenant-detail", { id: selectedRow.tenantId, tab: "configuration" });
                           }}
                         >
-                          Configure Tenant Region Pin <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          Configure Tenant Region Pin <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>

@@ -192,7 +192,7 @@ export function TraderDisputesPage() {
               className="h-7 px-2 text-xs"
               onClick={() => setCasePayoutId(e.id)}
             >
-              <Gavel className="mr-1 h-3 w-3" /> Hold Case
+              <Gavel className="me-1 h-3 w-3" /> Hold Case
             </Button>
           ) : null}
           <Button
@@ -205,7 +205,7 @@ export function TraderDisputesPage() {
               setDisputeReason(resolutions[e.id]?.reason ?? "");
             }}
           >
-            <Scale className="mr-1 h-3 w-3" /> {resolutions[e.id] ? "Review" : "Adjudicate"}
+            <Scale className="me-1 h-3 w-3" /> {resolutions[e.id] ? "Review" : "Adjudicate"}
           </Button>
         </div>
       ),
@@ -220,7 +220,7 @@ export function TraderDisputesPage() {
         icon={AlertTriangle}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={disputeCandidates.length === 0}>
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         }
       />
@@ -286,7 +286,7 @@ export function TraderDisputesPage() {
                         setCasePayoutId(targetId);
                       }}
                     >
-                      <Gavel className="mr-1.5 h-3.5 w-3.5" />
+                      <Gavel className="me-1.5 h-3.5 w-3.5" />
                       {selectedPayout.status === "on-hold"
                         ? "Open Linked Hold Case & Evidence Drawer"
                         : "Open Compliance Evidence Drawer"}

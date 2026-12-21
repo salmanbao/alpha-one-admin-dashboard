@@ -174,7 +174,7 @@ export function CorporateActionsFeedPage() {
               </div>
               <div className="flex items-end">
                 <Button size="sm" className="w-full h-9" onClick={handlePublish}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  <Plus className="me-1.5 h-3.5 w-3.5" />
                   Publish Feed Event
                 </Button>
               </div>
@@ -195,7 +195,7 @@ export function CorporateActionsFeedPage() {
                   <TableHead>Effective Date</TableHead>
                   <TableHead>Ratio / Adjustment</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-end">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -210,7 +210,7 @@ export function CorporateActionsFeedPage() {
                         {item.status}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button
                         size="sm"
                         variant={item.status === "scheduled" ? "default" : "outline"}

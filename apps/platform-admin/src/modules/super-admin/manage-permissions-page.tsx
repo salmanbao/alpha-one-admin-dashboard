@@ -137,7 +137,7 @@ export function ManagePermissionsPage() {
   return (
     <Page>
       <Button variant="ghost" size="sm" className="w-fit" onClick={() => navigate("role-management")}>
-        <ArrowLeft className="mr-1 h-4 w-4" /> Back to roles
+        <ArrowLeft className="me-1 h-4 w-4" /> Back to roles
       </Button>
       <PageHeader
         title="Manage Permissions"
@@ -340,7 +340,7 @@ export function ManagePermissionsPage() {
                       : "Save opens the 2FA → two-operator flow; nothing applies before approval."}
                   </span>
                   <Button disabled={!canSave} onClick={() => setDialogOpen(true)}>
-                    <Save className="mr-1 h-4 w-4" /> Save changes
+                    <Save className="me-1 h-4 w-4" /> Save changes
                   </Button>
                 </div>
               </CardContent>

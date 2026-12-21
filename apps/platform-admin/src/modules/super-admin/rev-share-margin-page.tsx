@@ -256,16 +256,16 @@ export function RevShareMarginPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Tenant</th>
-                    <th className="px-3 py-2.5 text-right">Monthly GMV</th>
+                    <th className="px-3 py-2.5 text-end">Monthly GMV</th>
                     <th className="px-3 py-2.5">Rev-Share (bps)</th>
-                    <th className="px-3 py-2.5 text-right">Total Revenue</th>
-                    <th className="px-3 py-2.5 text-right">Pass-Through COGS</th>
-                    <th className="px-3 py-2.5 text-right">Gross Margin</th>
-                    <th className="px-4 py-2.5 text-right">Settlement</th>
+                    <th className="px-3 py-2.5 text-end">Total Revenue</th>
+                    <th className="px-3 py-2.5 text-end">Pass-Through COGS</th>
+                    <th className="px-3 py-2.5 text-end">Gross Margin</th>
+                    <th className="px-4 py-2.5 text-end">Settlement</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -289,7 +289,7 @@ export function RevShareMarginPage() {
                             Base {fmtUsd(input.baseSaasFeeUsd)} · {input.kycVerificationsCount} KYC · {input.cmeSeatsCount} CME seats
                           </div>
                         </td>
-                        <td className="px-3 py-3 text-right font-mono tabular-nums">
+                        <td className="px-3 py-3 text-end font-mono tabular-nums">
                           {fmtUsd(input.monthlyGmvUsd)}
                         </td>
                         <td className="px-3 py-3">
@@ -303,16 +303,16 @@ export function RevShareMarginPage() {
                             className="h-7 w-20 font-mono text-xs"
                           />
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-semibold tabular-nums">
+                        <td className="px-3 py-3 text-end font-mono font-semibold tabular-nums">
                           {fmtUsd(metrics.totalRevenueUsd)}
                           <div className="text-[10px] font-normal text-muted-foreground">
                             Rev-share {fmtUsd(metrics.revShareUsd)}
                           </div>
                         </td>
-                        <td className="px-3 py-3 text-right font-mono tabular-nums">
+                        <td className="px-3 py-3 text-end font-mono tabular-nums">
                           {fmtUsd(metrics.totalPassThroughCogsUsd)}
                         </td>
-                        <td className="px-3 py-3 text-right font-mono font-bold tabular-nums">
+                        <td className="px-3 py-3 text-end font-mono font-bold tabular-nums">
                           <span
                             className={
                               metrics.unprofitable
@@ -326,7 +326,7 @@ export function RevShareMarginPage() {
                             {fmtUsd(metrics.grossProfitUsd)}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           <Button
                             size="sm"
                             variant={invoiced ? "outline" : "default"}

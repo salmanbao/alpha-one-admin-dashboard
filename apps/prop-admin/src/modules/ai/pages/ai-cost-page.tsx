@@ -304,12 +304,12 @@ export function AiCostPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleExportDaily}>
-              <Download className="mr-1 h-4 w-4" />
+              <Download className="me-1 h-4 w-4" />
               Export daily
             </Button>
             {isPlatform ? (
               <Button variant="outline" size="sm" onClick={handleExportTenants}>
-                <Download className="mr-1 h-4 w-4" />
+                <Download className="me-1 h-4 w-4" />
                 Export tenants
               </Button>
             ) : null}
@@ -640,7 +640,7 @@ export function AiCostPage() {
               </span>
             </div>
             <Button onClick={handleSaveConfig}>
-              <Save className="mr-1 h-4 w-4" />
+              <Save className="me-1 h-4 w-4" />
               Save configuration
             </Button>
           </CardFooter>
@@ -735,7 +735,7 @@ export function AiCostPage() {
               })
             }
           >
-            <DollarSign className="mr-1 h-4 w-4" />
+            <DollarSign className="me-1 h-4 w-4" />
             Cost status
           </Button>
         </div>

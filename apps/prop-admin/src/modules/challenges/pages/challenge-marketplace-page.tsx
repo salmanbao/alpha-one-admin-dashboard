@@ -57,7 +57,7 @@ export function ChallengeMarketplacePage() {
                   </div>
                   <p className="text-xs text-muted-foreground">{c.accountSize === 0 ? "Direct funding" : `${formatCurrency(c.accountSize, currency)} account`}</p>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <p className="text-lg font-bold">{formatCurrency(c.price, currency)}</p>
                   <p className="text-[10px] text-muted-foreground">one-time</p>
                 </div>

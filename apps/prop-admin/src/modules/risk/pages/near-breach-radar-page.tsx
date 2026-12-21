@@ -121,15 +121,15 @@ export function NearBreachRadarPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Trader &amp; Account</th>
-                    <th className="px-4 py-2.5 text-right">Size &amp; Floating P&amp;L</th>
-                    <th className="px-4 py-2.5 text-right">Daily Loss Headroom</th>
-                    <th className="px-4 py-2.5 text-right">Max DD Headroom</th>
+                    <th className="px-4 py-2.5 text-end">Size &amp; Floating P&amp;L</th>
+                    <th className="px-4 py-2.5 text-end">Daily Loss Headroom</th>
+                    <th className="px-4 py-2.5 text-end">Max DD Headroom</th>
                     <th className="px-4 py-2.5">Book &amp; State</th>
-                    <th className="px-4 py-2.5 text-right">1-Click Interventions</th>
+                    <th className="px-4 py-2.5 text-end">1-Click Interventions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -158,13 +158,13 @@ export function NearBreachRadarPage() {
                             {lastPing ? ` · Pinged (${lastPing.split(" @ ")[0]})` : ""}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        <td className="px-4 py-3 text-end font-mono tabular-nums">
                           <div className="font-semibold">{formatCurrency(row.accountSizeUsd, tenant.currency)}</div>
                           <div className="text-rose-600 dark:text-rose-400">
                             {formatCurrency(row.floatingPnlUsd, tenant.currency)}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        <td className="px-4 py-3 text-end font-mono tabular-nums">
                           <div className={row.dailyHeadroomPct <= 0.6 ? "font-bold text-rose-600" : "font-semibold"}>
                             {row.dailyHeadroomPct.toFixed(2)}% left
                           </div>
@@ -172,7 +172,7 @@ export function NearBreachRadarPage() {
                             {row.dailyLossUsedPct.toFixed(2)}% / {row.dailyLossLimitPct.toFixed(1)}%
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        <td className="px-4 py-3 text-end font-mono tabular-nums">
                           <div className={row.maxDdHeadroomPct <= 0.6 ? "font-bold text-rose-600" : "font-semibold"}>
                             {row.maxDdHeadroomPct.toFixed(2)}% left
                           </div>
@@ -192,7 +192,7 @@ export function NearBreachRadarPage() {
                             ) : null}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           <div className="flex flex-wrap justify-end gap-1.5">
                             <Button
                               size="sm"

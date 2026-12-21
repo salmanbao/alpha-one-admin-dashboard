@@ -3,7 +3,7 @@
  * Includes Breaches (spec section 7 — Breaches is a sub-area of Risk).
  */
 
-import { ShieldAlert, ShieldCheck, Activity, TrendingDown, BarChart3, Radar, TrendingUp, Tag, Globe2, DollarSign, Copy, ArrowLeftRight, MapPin, CalendarClock, Gauge, Landmark, FileText, ScanSearch, Scale, Microscope, AlertOctagon, Clock } from "lucide-react";
+import { ShieldAlert, ShieldCheck, Activity, TrendingDown, BarChart3, Radar, TrendingUp, Tag, Globe2, DollarSign, Copy, ArrowLeftRight, MapPin, CalendarClock, Gauge, Landmark, FileText, ScanSearch, Scale, Microscope, AlertOctagon, Clock, LayoutGrid } from "lucide-react";
 import type { FrontendModule, NavigationItem, RouteDefinition, WidgetDefinition } from "@/lib/platform/types";
 import { RiskOverviewWidget, RiskDistributionWidget, BreachTrendWidget, OpenBreachesWidget } from "./widgets/risk-widgets";
 
@@ -13,7 +13,7 @@ const navigation: NavigationItem[] = [
     label: "Risk",
     icon: ShieldCheck,
     order: 30,
-    href: "risk",
+    href: "risk-hub",
     // R11 F3 — any-of union of child permissions (incl. the AML/STR/
     // screening compliance gates) so partially filtered sections survive
     // the registry's dead-leaf drop.
@@ -28,6 +28,7 @@ const navigation: NavigationItem[] = [
     ],
     children: [
       // ───────── Dealing Desk & Forensics ─────────
+      { id: "risk.hub", label: "Risk Hub (5 Tabs)", href: "risk-hub", icon: LayoutGrid, permission: ["risk.read", "risk.self", "breach.self"], group: "Dealing Desk & Forensics" },
       { id: "risk.pre-payout-audit", label: "Pre-Payout Audit Desk", href: "pre-payout-audit", icon: Scale, permission: "risk.read", group: "Dealing Desk & Forensics" },
       { id: "risk.execution-forensics", label: "Execution Forensics", href: "execution-forensics", icon: Microscope, permission: "risk.read", group: "Dealing Desk & Forensics" },
       { id: "risk.near-breach-radar", label: "Near-Breach Radar", href: "near-breach-radar", icon: Activity, permission: "risk.read", group: "Dealing Desk & Forensics" },
@@ -89,6 +90,7 @@ const routes: RouteDefinition[] = [
   // so Tom Allen (trader role with risk.self-equivalent permissions) can
   // access his own risk overview + breaches. Analytics-style pages stay
   // admin-only (risk.read).
+  { path: "risk-hub", viewId: "risk-hub", label: "Risk & Dealing Hub", permission: ["risk.read", "breach.self"], module: "risk" },
   { path: "risk", viewId: "risk", label: "Risk Overview", permission: ["risk.read", "breach.self"], module: "risk" },
   { path: "trader-risk-scoring", viewId: "trader-risk-scoring", label: "Trader Risk Scoring", permission: "risk.read", module: "risk" },
   { path: "risk-cases", viewId: "risk-cases", label: "Risk Cases", permission: ["risk.read", "breach.self"], module: "risk" },

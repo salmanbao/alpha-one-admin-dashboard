@@ -218,15 +218,15 @@ function SuspensionDataHandlingPanel({ tenants }: { tenants: TenantContext[] }) 
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b text-muted-foreground">
-                  <th className="py-1.5 pr-4 font-medium">Tenant</th>
-                  <th className="py-1.5 pr-4 font-medium">Traders</th>
-                  <th className="py-1.5 pr-4 font-medium">Trade history</th>
-                  <th className="py-1.5 pr-4 font-medium">Payout records</th>
-                  <th className="py-1.5 pr-4 font-medium">Last backup</th>
-                  <th className="py-1.5 pr-4 font-medium">Retention</th>
+                  <th className="py-1.5 pe-4 font-medium">Tenant</th>
+                  <th className="py-1.5 pe-4 font-medium">Traders</th>
+                  <th className="py-1.5 pe-4 font-medium">Trade history</th>
+                  <th className="py-1.5 pe-4 font-medium">Payout records</th>
+                  <th className="py-1.5 pe-4 font-medium">Last backup</th>
+                  <th className="py-1.5 pe-4 font-medium">Retention</th>
                   <th className="py-1.5 font-medium">Purge-eligible</th>
                 </tr>
               </thead>
@@ -250,12 +250,12 @@ function SuspensionDataHandlingPanel({ tenants }: { tenants: TenantContext[] }) 
                   );
                   return (
                     <tr key={t.id} className="border-b last:border-0">
-                      <td className="py-1.5 pr-4 font-medium text-foreground">{t.name}</td>
-                      <td className="py-1.5 pr-4 tabular-nums">{traders}</td>
-                      <td className="py-1.5 pr-4 tabular-nums">{trades.toLocaleString("en-US")}</td>
-                      <td className="py-1.5 pr-4 tabular-nums">{payouts}</td>
-                      <td className="py-1.5 pr-4 text-muted-foreground tabular-nums">{hoursSinceBackup}h ago</td>
-                      <td className="py-1.5 pr-4">
+                      <td className="py-1.5 pe-4 font-medium text-foreground">{t.name}</td>
+                      <td className="py-1.5 pe-4 tabular-nums">{traders}</td>
+                      <td className="py-1.5 pe-4 tabular-nums">{trades.toLocaleString("en-US")}</td>
+                      <td className="py-1.5 pe-4 tabular-nums">{payouts}</td>
+                      <td className="py-1.5 pe-4 text-muted-foreground tabular-nums">{hoursSinceBackup}h ago</td>
+                      <td className="py-1.5 pe-4">
                         <div className="flex items-center gap-2">
                           <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
                             <div
@@ -993,7 +993,7 @@ export function TenantLifecyclePage() {
                     type="button"
                     onClick={() => setStageFilter(activeFilter === s.id ? "all" : s.id)}
                     className={cn(
-                      "flex-1 rounded-lg border p-3 text-left transition-colors",
+                      "flex-1 rounded-lg border p-3 text-start transition-colors",
                       isSelected
                         ? "ring-2 ring-primary/40 bg-primary/5"
                         : "hover:border-primary/30",
@@ -1064,7 +1064,7 @@ export function TenantLifecyclePage() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" aria-label="Saved segments">
-                    <Bookmark className="mr-1 h-3 w-3" /> Segments ({views.length})
+                    <Bookmark className="me-1 h-3 w-3" /> Segments ({views.length})
                     <ChevronDown className="h-3 w-3" />
                   </Button>
                 </DropdownMenuTrigger>

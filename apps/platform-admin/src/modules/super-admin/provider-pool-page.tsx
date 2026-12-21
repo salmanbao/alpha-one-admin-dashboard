@@ -173,7 +173,7 @@ function QuarantineDrawer({
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader className="p-0 pr-8">
+        <SheetHeader className="p-0 pe-8">
           <SheetTitle className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4 text-destructive" /> Quarantine {allocation.tenant}
           </SheetTitle>
@@ -236,7 +236,7 @@ function QuarantineDrawer({
           {/* Reversal path */}
           <section>
             <h3 className="mb-1 text-sm font-semibold">Reversal path</h3>
-            <ol className="list-decimal space-y-1 pl-5 text-xs text-muted-foreground">
+            <ol className="list-decimal space-y-1 ps-5 text-xs text-muted-foreground">
               <li>Operator files an incident with the offending evidence (complaint samples, spam-trap hits).</li>
               <li>Tenant remediates: suppression list sync + campaign pause confirmed.</li>
               <li>After 7 clean days on the isolated pool, an operator releases the tenant back to the shared pool — 2-operator approval in the Approval Center.</li>
@@ -264,7 +264,7 @@ function QuarantineDrawer({
           </div>
 
           <Button variant="destructive" className="w-full" disabled={!ok} onClick={() => reason && onConfirm(reason)}>
-            <ShieldAlert className="mr-1 h-4 w-4" /> Confirm quarantine
+            <ShieldAlert className="me-1 h-4 w-4" /> Confirm quarantine
           </Button>
         </div>
       </SheetContent>
@@ -457,10 +457,10 @@ export function ProviderPoolPage() {
         actions={
           <>
             <Button size="sm" onClick={() => setAddOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> Add shared provider
+              <Plus className="me-1 h-4 w-4" /> Add shared provider
             </Button>
             <Button size="sm" variant="outline" onClick={() => setCapacityOpen(true)}>
-              <Settings2 className="mr-1 h-4 w-4" /> Capacity settings
+              <Settings2 className="me-1 h-4 w-4" /> Capacity settings
             </Button>
           </>
         }
@@ -480,7 +480,7 @@ export function ProviderPoolPage() {
               description="Connect a shared SendGrid, Twilio or WhatsApp business account to isolate tenants into subaccounts with per-tenant quotas, IP pools and reputation quarantine."
               action={
                 <Button size="sm" onClick={() => setAddOpen(true)}>
-                  <Plus className="mr-1 h-4 w-4" /> Add shared provider
+                  <Plus className="me-1 h-4 w-4" /> Add shared provider
                 </Button>
               }
             />

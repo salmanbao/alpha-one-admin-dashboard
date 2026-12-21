@@ -360,7 +360,7 @@ export function TenantHealthPage() {
           title={r.score.recommendations.join(" ")}
         >
           {r.score.score}
-          <span className="ml-0.5 font-normal text-muted-foreground">/100</span>
+          <span className="ms-0.5 font-normal text-muted-foreground">/100</span>
         </span>
       ),
       sortValue: (r) => r.score.score,
@@ -381,7 +381,7 @@ export function TenantHealthPage() {
         >
           <span
             className={cn(
-              "mr-1.5 text-[10px] font-semibold uppercase tracking-wide",
+              "me-1.5 text-[10px] font-semibold uppercase tracking-wide",
               r.forecast.churnRisk === "high"
                 ? "text-destructive"
                 : r.forecast.churnRisk === "medium"
@@ -553,7 +553,7 @@ export function TenantHealthPage() {
                         </Button>
                       )}
                       <Button size="sm" variant="outline" className="h-8 text-xs whitespace-nowrap" onClick={rec.action.onClick}>
-                        {rec.action.label} <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                        {rec.action.label} <ArrowRight className="ms-1 h-3.5 w-3.5" />
                       </Button>
                     </li>
                   );
@@ -676,7 +676,7 @@ export function TenantHealthPage() {
                             {r.tenant.name} — at {r.forecast.peakUtilization}% of {r.tenant.plan}
                           </span>
                           <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("usage-metering")}>
-                            Usage <ArrowRight className="ml-1 h-3 w-3" />
+                            Usage <ArrowRight className="ms-1 h-3 w-3" />
                           </Button>
                         </div>
                         <p className="mt-1 text-[11px] text-muted-foreground">
@@ -696,7 +696,7 @@ export function TenantHealthPage() {
                             className="h-7 text-xs"
                             onClick={() => navigate("tenant-detail", { id: r.tenant.id })}
                           >
-                            Tenant <ArrowRight className="ml-1 h-3 w-3" />
+                            Tenant <ArrowRight className="ms-1 h-3 w-3" />
                           </Button>
                         </div>
                         <p className="mt-1 text-[11px] text-muted-foreground">
@@ -743,7 +743,7 @@ export function TenantHealthPage() {
               </Button>
             ))}
             <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => navigate("tenants")}>
-              All tenants view <ArrowRight className="ml-1 h-3.5 w-3.5" />
+              All tenants view <ArrowRight className="ms-1 h-3.5 w-3.5" />
             </Button>
           </div>
 
@@ -754,7 +754,7 @@ export function TenantHealthPage() {
                 <div className="flex items-center gap-2">
                   <Package className="h-4 w-4 text-primary" />
                   <p className="text-sm font-medium">Module adoption</p>
-                  <Badge variant="secondary" className="ml-auto">{adoption.length} modules</Badge>
+                  <Badge variant="secondary" className="ms-auto">{adoption.length} modules</Badge>
                 </div>
                 {adoption.length === 0 ? (
                   <EmptyState title="No module data" description="No tenants have enabled modules yet." icon={Inbox} />
@@ -813,7 +813,7 @@ export function TenantHealthPage() {
                   </div>
                 </div>
                 <Button size="sm" variant="outline" className="w-full" onClick={() => navigate("cross-tenant-queues")}>
-                  Open cross-tenant queues <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  Open cross-tenant queues <ArrowRight className="ms-1 h-3.5 w-3.5" />
                 </Button>
               </CardContent>
             </Card>

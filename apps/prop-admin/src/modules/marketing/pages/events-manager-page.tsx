@@ -74,7 +74,7 @@ export function EventsManagerPage() {
   return (
     <Page>
       <PageHeader title="Events Manager" description="Map conversion events to GA4, Meta CAPI and TikTok Events API with delivery monitoring." icon={Activity}
-        actions={<Button size="sm" onClick={()=>setTestOpen(true)}><Zap className="mr-1 h-4 w-4" />Test console</Button>} />
+        actions={<Button size="sm" onClick={()=>setTestOpen(true)}><Zap className="me-1 h-4 w-4" />Test console</Button>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-3">
           <MetricCard label="Events defined" value={String(rows.length)} />
@@ -92,8 +92,8 @@ export function EventsManagerPage() {
             <div><Label className="text-xs">Event</Label><Select value={testEvent} onValueChange={setTestEvent}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent>{rows.map(r=><SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>)}</SelectContent></Select></div>
             <div><Label className="text-xs">Destination</Label><Select value={testDest} onValueChange={v=>setTestDest(v as Dest)}><SelectTrigger className="mt-1"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="ga4">GA4</SelectItem><SelectItem value="meta_capi">Meta CAPI</SelectItem><SelectItem value="tiktok">TikTok Events API</SelectItem></SelectContent></Select></div>
             <Card><CardContent className="p-2"><p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">Sample payload</p><pre className="overflow-auto text-[10px]">{JSON.stringify({event_name:rows.find(r=>r.id===testEvent)?.name,event_time:Math.floor(Date.now()/1000),action_source:"website",user_data:{external_id:"hash:…"},custom_data:{currency:"USD",value:299}},null,2)}</pre></CardContent></Card>
-            <Button className="w-full" onClick={runTest} disabled={sending}><Send className="mr-1 h-4 w-4" />{sending?"Sending…":"Send test event"}</Button>
-            {testResult&&<div className={`rounded-lg border p-3 text-sm ${testResult.ok?"border-emerald-400/50":"border-destructive/50"}`}>{testResult.ok?<CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-600" />:<XCircle className="mr-1 inline h-4 w-4 text-destructive" />}{testResult.msg}<span className="ml-2 text-xs text-muted-foreground">{testResult.ms}ms</span></div>}
+            <Button className="w-full" onClick={runTest} disabled={sending}><Send className="me-1 h-4 w-4" />{sending?"Sending…":"Send test event"}</Button>
+            {testResult&&<div className={`rounded-lg border p-3 text-sm ${testResult.ok?"border-emerald-400/50":"border-destructive/50"}`}>{testResult.ok?<CheckCircle2 className="me-1 inline h-4 w-4 text-emerald-600" />:<XCircle className="me-1 inline h-4 w-4 text-destructive" />}{testResult.msg}<span className="ms-2 text-xs text-muted-foreground">{testResult.ms}ms</span></div>}
           </div>
         </SheetContent>
       </Sheet>

@@ -293,7 +293,7 @@ export function RiskLabelVsPayoutsPage() {
         icon={Tags}
         actions={
           <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -315,16 +315,16 @@ export function RiskLabelVsPayoutsPage() {
         {/* Search */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full md:w-72">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={resolveTermsInString("Search by account id, trader, or login…", tenant)}
-              className="pl-8"
+              className="ps-8"
               aria-label="Search accounts"
             />
           </div>
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ms-auto text-xs text-muted-foreground">
             {filteredGroups.reduce((s, g) => s + g.accounts.length, 0)} of {totalAccounts} accounts across {filteredGroups.length} labels
           </span>
         </div>
@@ -336,11 +336,11 @@ export function RiskLabelVsPayoutsPage() {
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <TableHead className="h-9 px-3 text-xs uppercase tracking-wide" style={{ width: "40px" }} />
                 <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Label</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Accounts</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Revenue</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Total Payouts</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Profit Margin</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Payout Ratio</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Accounts</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Revenue</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Total Payouts</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Profit Margin</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Payout Ratio</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -427,16 +427,16 @@ function GroupRow({
             <span className="text-xs text-muted-foreground">{group.description}</span>
           </div>
         </TableCell>
-        <TableCell className="px-3 py-2.5 text-right tabular-nums">
+        <TableCell className="px-3 py-2.5 text-end tabular-nums">
           {formatCompact(group.accounts.length)}
         </TableCell>
-        <TableCell className="px-3 py-2.5 text-right tabular-nums">
+        <TableCell className="px-3 py-2.5 text-end tabular-nums">
           {formatCurrency(group.revenue, currency)}
         </TableCell>
-        <TableCell className="px-3 py-2.5 text-right tabular-nums">
+        <TableCell className="px-3 py-2.5 text-end tabular-nums">
           {formatCurrency(group.totalPayouts, currency)}
         </TableCell>
-        <TableCell className="px-3 py-2.5 text-right tabular-nums">
+        <TableCell className="px-3 py-2.5 text-end tabular-nums">
           <Badge
             variant="outline"
             className={cn(
@@ -450,7 +450,7 @@ function GroupRow({
             {group.profitMargin}%
           </Badge>
         </TableCell>
-        <TableCell className="px-3 py-2.5 text-right tabular-nums">
+        <TableCell className="px-3 py-2.5 text-end tabular-nums">
           {group.payoutRatio}%
         </TableCell>
       </TableRow>
@@ -467,8 +467,8 @@ function GroupRow({
                       <TableHead className="h-8 px-3 text-[10px] uppercase tracking-wide">Login</TableHead>
                       <TableHead className="h-8 px-3 text-[10px] uppercase tracking-wide">Trader Email</TableHead>
                       <TableHead className="h-8 px-3 text-[10px] uppercase tracking-wide">Phase</TableHead>
-                      <TableHead className="h-8 px-3 text-right text-[10px] uppercase tracking-wide">Balance</TableHead>
-                      <TableHead className="h-8 px-3 text-right text-[10px] uppercase tracking-wide">Payouts</TableHead>
+                      <TableHead className="h-8 px-3 text-end text-[10px] uppercase tracking-wide">Balance</TableHead>
+                      <TableHead className="h-8 px-3 text-end text-[10px] uppercase tracking-wide">Payouts</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -483,10 +483,10 @@ function GroupRow({
                         <TableCell className="px-3 py-2 text-xs">
                           <Badge variant="outline" className="text-[10px]">{a.phase}</Badge>
                         </TableCell>
-                        <TableCell className="px-3 py-2 text-right text-xs tabular-nums">
+                        <TableCell className="px-3 py-2 text-end text-xs tabular-nums">
                           {formatCurrency(a.balance, a.currency || currency)}
                         </TableCell>
-                        <TableCell className="px-3 py-2 text-right text-xs tabular-nums">
+                        <TableCell className="px-3 py-2 text-end text-xs tabular-nums">
                           {formatCurrency(accountPayouts.get(a.id) ?? 0, currency)}
                         </TableCell>
                       </TableRow>

@@ -156,7 +156,7 @@ export function ChannelProvidersPage() {
             className="h-7 px-2 text-[10px]"
             onClick={() => runTest(p)}
           >
-            <RefreshCw className="mr-1 h-3 w-3" />
+            <RefreshCw className="me-1 h-3 w-3" />
             Test
           </Button>
           <Button
@@ -223,7 +223,7 @@ export function ChannelProvidersPage() {
         icon={Server}
         actions={
           <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" />
+            <Plus className="me-1 h-4 w-4" />
             Connect provider
           </Button>
         }
@@ -345,7 +345,7 @@ export function ChannelProvidersPage() {
                   </p>
                 </div>
                 <Button className="w-full" variant="outline" onClick={() => runTest(drawer)}>
-                  <ShieldCheck className="mr-1 h-4 w-4" />
+                  <ShieldCheck className="me-1 h-4 w-4" />
                   Run health check
                 </Button>
               </div>

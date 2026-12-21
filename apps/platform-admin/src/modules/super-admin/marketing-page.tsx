@@ -376,7 +376,7 @@ function BarRow({ label, icon: Icon, value, max, suffix }: { label: string; icon
       <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
         <div className="h-full rounded-full bg-primary/80" style={{ width: `${pct}%` }} />
       </div>
-      <span className="w-24 shrink-0 text-right text-xs font-medium tabular-nums">
+      <span className="w-24 shrink-0 text-end text-xs font-medium tabular-nums">
         {value.toLocaleString()}
         {suffix ? <span className="text-muted-foreground">{suffix}</span> : null}
       </span>
@@ -496,7 +496,7 @@ function AdjustQuotaDialog({
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button onClick={submit}>
-            <ShieldCheck className="mr-1 h-4 w-4" /> Submit for approval
+            <ShieldCheck className="me-1 h-4 w-4" /> Submit for approval
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -535,7 +535,7 @@ function SuspendDialog({
                 blocked at the next campaign attempt. Transactional mail (payouts, security, receipts)
                 stays lawful and continues to deliver via the M2.4 policy engine.
               </p>
-              <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
+              <ul className="list-disc space-y-1 ps-5 text-muted-foreground">
                 <li>{tenant.sendsUsed.toLocaleString()} sends in the last 30 days stop at the next batch.</li>
                 <li>{tenant.campaigns.filter((c) => c.volume > 0).length} scheduled marketing campaigns are blocked with a suspension reason.</li>
                 <li>Reversible — resume from this drawer at any time.</li>
@@ -561,7 +561,7 @@ function SuspendDialog({
         <AlertDialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button variant="destructive" disabled={!ok} onClick={onConfirm}>
-            <Ban className="mr-1 h-4 w-4" /> Suspend marketing sends
+            <Ban className="me-1 h-4 w-4" /> Suspend marketing sends
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -848,10 +848,10 @@ export function MarketingPage() {
                 });
               }}
             >
-              <Download className="mr-1 h-4 w-4" /> Export usage CSV
+              <Download className="me-1 h-4 w-4" /> Export usage CSV
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPolicyOpen(true)}>
-              <Settings2 className="mr-1 h-4 w-4" /> Quota policy
+              <Settings2 className="me-1 h-4 w-4" /> Quota policy
             </Button>
           </>
         }
@@ -902,7 +902,7 @@ export function MarketingPage() {
                     </SelectContent>
                   </Select>
                   <Button size="sm" variant="outline" className="h-8 text-xs" onClick={refreshUsage} disabled={refreshing}>
-                    <RefreshCw className={cn("mr-1 h-3.5 w-3.5", refreshing && "animate-spin")} /> Refresh stale rows
+                    <RefreshCw className={cn("me-1 h-3.5 w-3.5", refreshing && "animate-spin")} /> Refresh stale rows
                   </Button>
                 </div>
               </div>
@@ -965,7 +965,7 @@ export function MarketingPage() {
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           {d ? (
             <>
-              <SheetHeader className="p-0 pr-8">
+              <SheetHeader className="p-0 pe-8">
                 <SheetTitle className="flex items-center gap-2">
                   {d.name}
                   <Badge variant="secondary" className="text-[10px]">{d.plan}</Badge>
@@ -1085,15 +1085,15 @@ export function MarketingPage() {
                 {/* Actions */}
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => setQuotaTarget(d)}>
-                    <SlidersHorizontal className="mr-1 h-4 w-4" /> Adjust quota
+                    <SlidersHorizontal className="me-1 h-4 w-4" /> Adjust quota
                   </Button>
                   {d.suspended ? (
                     <Button size="sm" variant="outline" onClick={() => resumeSends(d)}>
-                      <Sparkles className="mr-1 h-4 w-4" /> Resume marketing sends
+                      <Sparkles className="me-1 h-4 w-4" /> Resume marketing sends
                     </Button>
                   ) : (
                     <Button size="sm" variant="destructive" onClick={() => setSuspendTarget(d)}>
-                      <Ban className="mr-1 h-4 w-4" /> Temporarily suspend marketing sends
+                      <Ban className="me-1 h-4 w-4" /> Temporarily suspend marketing sends
                     </Button>
                   )}
                 </div>

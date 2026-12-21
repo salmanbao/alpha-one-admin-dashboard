@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -44,7 +44,7 @@ const INITIAL_FACTORS: ScoringFactor[] = [
     desc: "Rapid evaluation clearance showing disciplined scalping",
     cat: "profile",
     badgeLabel: "Profile",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     currentWeight: 30,
     newWeight: 30,
   },
@@ -54,7 +54,7 @@ const INITIAL_FACTORS: ScoringFactor[] = [
     desc: "High institutional capital allocation request",
     cat: "value",
     badgeLabel: "Value",
-    badgeClass: "bg-primary-container/40 text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-container/40 text-primary-foreground-fixed-variant",
     currentWeight: 20,
     newWeight: 20,
   },
@@ -64,7 +64,7 @@ const INITIAL_FACTORS: ScoringFactor[] = [
     desc: "SumSub automated verification cleared without manual review",
     cat: "profile",
     badgeLabel: "Profile",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed-variant",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed-variant",
     currentWeight: 15,
     newWeight: 15,
   },
@@ -104,7 +104,7 @@ const INITIAL_FACTORS: ScoringFactor[] = [
     desc: "Drawdown violation or daily max loss hit in past 90 days",
     cat: "profile",
     badgeLabel: "Penalty",
-    badgeClass: "bg-error-container text-on-error-container",
+    badgeClass: "bg-error-container text-destructive-foreground-container",
     currentWeight: -25,
     newWeight: -25,
     isPenalty: true,
@@ -115,7 +115,7 @@ const INITIAL_FACTORS: ScoringFactor[] = [
     desc: "Stale contact with zero platform logins or terminal activity",
     cat: "engagement",
     badgeLabel: "Decay",
-    badgeClass: "bg-surface-container-high text-tsc",
+    badgeClass: "bg-surface-container-high text-muted-foreground",
     currentWeight: -15,
     newWeight: -15,
     isDecay: true,
@@ -293,8 +293,8 @@ export function CrmLeadScoringStitchPage() {
       badgeLabel: customDirection === "deduct" ? "Penalty" : "Custom",
       badgeClass:
         customDirection === "deduct"
-          ? "bg-error-container text-on-error-container"
-          : "bg-primary-fixed text-on-primary-fixed-variant",
+          ? "bg-error-container text-destructive-foreground-container"
+          : "bg-primary-fixed text-primary-foreground-fixed-variant",
       currentWeight: 0,
       newWeight: signed,
       isPenalty: customDirection === "deduct",
@@ -329,32 +329,32 @@ export function CrmLeadScoringStitchPage() {
               <button
                 type="button"
                 onClick={() => navigate("overview")}
-                className="text-tsc uppercase tracking-widest font-semibold hover:text-on-surface"
+                className="text-muted-foreground uppercase tracking-widest font-semibold hover:text-on-surface"
               >
                 Operations &amp; Traders
               </button>
-              <span className="text-outline-variant font-mono">/</span>
+              <span className="text-muted-foreground/60 font-mono">/</span>
               <button
                 type="button"
                 onClick={() => navigate("crm")}
-                className="text-tsc uppercase tracking-widest font-semibold hover:text-on-surface"
+                className="text-muted-foreground uppercase tracking-widest font-semibold hover:text-on-surface"
               >
                 CRM
               </button>
-              <span className="text-outline-variant font-mono">/</span>
+              <span className="text-muted-foreground/60 font-mono">/</span>
               <span className="text-primary font-bold uppercase tracking-widest">Lead Scoring</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-highest/70 text-on-surface text-[11px] font-label">
                 <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
                 <span className="font-bold tracking-tight">SCORING ENGINE:</span>
-                <span className="text-tsc font-medium">Deterministic Model v2.4 (Active)</span>
+                <span className="text-muted-foreground font-medium">Deterministic Model v2.4 (Active)</span>
               </div>
-              <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container text-tsc text-[11px] font-mono">
-                <MsIcon name="sync" className="text-[14px] text-primary" />
+              <div className="hidden lg:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container text-muted-foreground text-[11px] font-mono">
+                <PortalIcon name="sync" className="text-[14px] text-primary" />
                 <span>ClickHouse Sync · 12ms · SEC 17a-4 Compliant</span>
               </div>
-              <div className="text-[11px] text-tsc font-label">
+              <div className="text-[11px] text-muted-foreground font-label">
                 Recalculated: <span className="font-semibold text-on-surface">{recalculatedLabel}</span> (by Marcus Vance)
               </div>
             </div>
@@ -366,7 +366,7 @@ export function CrmLeadScoringStitchPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shadow-sm flex-shrink-0">
-                  <MsIcon name="military_tech" className="text-[28px]" fill />
+                  <PortalIcon name="military_tech" className="text-[28px]" fill />
                 </div>
                 <div className="flex flex-col">
                   <div className="flex items-center gap-3 flex-wrap">
@@ -380,7 +380,7 @@ export function CrmLeadScoringStitchPage() {
                       CFG-PROP-2025
                     </span>
                   </div>
-                  <p className="text-sm text-tsc font-body mt-1 max-w-2xl leading-relaxed">
+                  <p className="text-sm text-muted-foreground font-body mt-1 max-w-2xl leading-relaxed">
                     Tune deterministic lead-scoring factors, adjust qualification thresholds, and simulate score recalculations against live prop trader profiles in real-time.
                   </p>
                 </div>
@@ -392,16 +392,16 @@ export function CrmLeadScoringStitchPage() {
                   type="button"
                   onClick={handleResetDefaults}
                 >
-                  <MsIcon name="restart_alt" className="text-[16px]" />
+                  <PortalIcon name="restart_alt" className="text-[16px]" />
                   <span>Reset to Defaults</span>
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary/90 transition-all text-xs font-label font-bold flex items-center gap-2.5 shadow-md hover:shadow-lg"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-all text-xs font-label font-bold flex items-center gap-2.5 shadow-md hover:shadow-lg"
                   id="save-weights-btn"
                   type="button"
                   onClick={() => setSo1(true)}
                 >
-                  <MsIcon name="check_circle" className="text-[16px]" />
+                  <PortalIcon name="check_circle" className="text-[16px]" />
                   <span>Save Weights</span>
                   <span className="px-1.5 py-0.5 rounded bg-on-primary/20 text-[10px] font-mono uppercase tracking-wider font-semibold">
                     crm.update
@@ -413,20 +413,20 @@ export function CrmLeadScoringStitchPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
               <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-label font-semibold text-tsc uppercase tracking-wider">Average Lead Score</span>
-                  <MsIcon name="analytics" className="text-primary text-[20px]" />
+                  <span className="text-xs font-label font-semibold text-muted-foreground uppercase tracking-wider">Average Lead Score</span>
+                  <PortalIcon name="analytics" className="text-primary text-[20px]" />
                 </div>
                 <div className="my-3 flex items-baseline gap-3">
                   <span className="text-3xl font-headline font-bold text-on-surface" id="kpi-avg-score">
                     {avgLeadScore}
                   </span>
-                  <span className="text-xs font-mono font-semibold text-tsc">/ 100</span>
-                  <span className="inline-flex items-center text-xs font-semibold text-primary font-mono ml-auto">
-                    <MsIcon name="trending_up" className="text-[14px]" />
+                  <span className="text-xs font-mono font-semibold text-muted-foreground">/ 100</span>
+                  <span className="inline-flex items-center text-xs font-semibold text-primary font-mono ms-auto">
+                    <PortalIcon name="trending_up" className="text-[14px]" />
                     +4.2 MoM
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-tsc">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>Across 1,428 active contacts</span>
                   <svg className="w-16 h-4 text-primary" fill="none" viewBox="0 0 64 16">
                     <path d="M0 12 L12 10 L24 13 L36 7 L48 9 L64 3" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}></path>
@@ -436,22 +436,22 @@ export function CrmLeadScoringStitchPage() {
 
               <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-label font-semibold text-tsc uppercase tracking-wider">
+                  <span className="text-xs font-label font-semibold text-muted-foreground uppercase tracking-wider">
                     Hot Contacts (≥{hotThreshold})
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-label font-bold uppercase tracking-wider bg-tertiary-fixed text-on-tertiary-container flex items-center gap-1">
-                    <MsIcon name="local_fire_department" className="text-[12px]" fill />
+                    <PortalIcon name="local_fire_department" className="text-[12px]" fill />
                     High Priority
                   </span>
                 </div>
                 <div className="my-3 flex items-baseline gap-2">
                   <span className="text-3xl font-headline font-bold text-on-surface">{hotPoolCount}</span>
-                  <span className="text-xs text-tsc font-mono">traders</span>
-                  <span className="text-xs font-semibold text-tertiary ml-auto font-mono">
+                  <span className="text-xs text-muted-foreground font-mono">traders</span>
+                  <span className="text-xs font-semibold text-tertiary ms-auto font-mono">
                     {((hotPoolCount / 1428) * 100).toFixed(1)}% of pool
                   </span>
                 </div>
-                <div className="text-[11px] text-tsc flex items-center gap-1">
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
                   <span>Auto-routed to {hotRouteTarget.split(" (")[0]}</span>
                 </div>
@@ -459,7 +459,7 @@ export function CrmLeadScoringStitchPage() {
 
               <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-label font-semibold text-tsc uppercase tracking-wider">
+                  <span className="text-xs font-label font-semibold text-muted-foreground uppercase tracking-wider">
                     Warm Contacts ({warmThreshold}–{Math.max(warmThreshold, hotThreshold - 1)})
                   </span>
                   <span className="px-2 py-0.5 rounded-full text-[10px] font-label font-bold uppercase tracking-wider bg-secondary-fixed text-on-secondary-fixed-variant">
@@ -468,12 +468,12 @@ export function CrmLeadScoringStitchPage() {
                 </div>
                 <div className="my-3 flex items-baseline gap-2">
                   <span className="text-3xl font-headline font-bold text-on-surface">{warmPoolCount}</span>
-                  <span className="text-xs text-tsc font-mono">traders</span>
-                  <span className="text-xs font-semibold text-tsc ml-auto font-mono">
+                  <span className="text-xs text-muted-foreground font-mono">traders</span>
+                  <span className="text-xs font-semibold text-muted-foreground ms-auto font-mono">
                     {((warmPoolCount / 1428) * 100).toFixed(1)}% of pool
                   </span>
                 </div>
-                <div className="text-[11px] text-tsc flex items-center gap-1">
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary-container"></span>
                   <span>Educational drip sequence active</span>
                 </div>
@@ -481,21 +481,21 @@ export function CrmLeadScoringStitchPage() {
 
               <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-label font-semibold text-tsc uppercase tracking-wider">
+                  <span className="text-xs font-label font-semibold text-muted-foreground uppercase tracking-wider">
                     Cold Contacts (&lt;{warmThreshold})
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-label font-bold uppercase tracking-wider bg-surface-container-high text-tsc">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-label font-bold uppercase tracking-wider bg-surface-container-high text-muted-foreground">
                     Review
                   </span>
                 </div>
                 <div className="my-3 flex items-baseline gap-2">
                   <span className="text-3xl font-headline font-bold text-on-surface">{coldPoolCount}</span>
-                  <span className="text-xs text-tsc font-mono">traders</span>
-                  <span className="text-xs font-semibold text-tsc ml-auto font-mono">
+                  <span className="text-xs text-muted-foreground font-mono">traders</span>
+                  <span className="text-xs font-semibold text-muted-foreground ms-auto font-mono">
                     {((coldPoolCount / 1428) * 100).toFixed(1)}% of pool
                   </span>
                 </div>
-                <div className="text-[11px] text-tsc flex items-center gap-1">
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-surface-dim"></span>
                   <span>Action: {coldAction}</span>
                 </div>
@@ -506,30 +506,30 @@ export function CrmLeadScoringStitchPage() {
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
                   <h2 className="text-base font-headline font-bold text-on-surface">Score Distribution (1,428 CRM Contacts)</h2>
-                  <p className="text-xs text-tsc font-body mt-0.5">
+                  <p className="text-xs text-muted-foreground font-body mt-0.5">
                     Normalized distribution across 5 evaluation cohorts with desk conversion benchmarks
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-[11px] font-label">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-surface-container-highest"></span>
-                    <span className="text-tsc">Cold (&lt;30)</span>
+                    <span className="text-muted-foreground">Cold (&lt;30)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-primary-fixed"></span>
-                    <span className="text-tsc">Minimal (30–49)</span>
+                    <span className="text-muted-foreground">Minimal (30–49)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-tertiary-fixed-dim"></span>
-                    <span className="text-tsc">Moderate (50–69)</span>
+                    <span className="text-muted-foreground">Moderate (50–69)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-primary-container"></span>
-                    <span className="text-tsc">High (70–84)</span>
+                    <span className="text-muted-foreground">High (70–84)</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-sm bg-primary"></span>
-                    <span className="text-tsc font-bold">Elite (85–100)</span>
+                    <span className="text-muted-foreground font-bold">Elite (85–100)</span>
                   </div>
                 </div>
               </div>
@@ -545,21 +545,21 @@ export function CrmLeadScoringStitchPage() {
                   <div key={b.range} className="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between gap-3">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-mono font-bold text-on-surface-variant">{b.range}</span>
-                      <span className="text-[10px] font-mono text-tsc">{b.pct}</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{b.pct}</span>
                     </div>
                     <div className="h-24 w-full bg-surface-container rounded-lg relative flex items-end p-1">
                       <div className={`w-full ${b.barCls} rounded transition-all duration-300`} style={{ height: b.barH }}></div>
                     </div>
                     <div className="flex flex-col text-[11px]">
                       <span className="font-semibold text-on-surface">{b.cnt}</span>
-                      <span className={b.bold ? "text-primary font-bold text-[10px]" : "text-tsc text-[10px]"}>{b.conv}</span>
+                      <span className={b.bold ? "text-primary font-bold text-[10px]" : "text-muted-foreground text-[10px]"}>{b.conv}</span>
                     </div>
                   </div>
                 ))}
               </div>
 
               <div className="p-3.5 rounded-xl bg-secondary-fixed/50 flex items-start gap-3 text-xs text-on-secondary-container">
-                <MsIcon name="tips_and_updates" className="text-[18px] text-tertiary flex-shrink-0 mt-0.5" />
+                <PortalIcon name="tips_and_updates" className="text-[18px] text-tertiary flex-shrink-0 mt-0.5" />
                 <span className="font-body leading-relaxed">
                   <strong className="font-bold">Prop Desk Insight:</strong> Increasing{" "}
                   <span className="font-mono font-semibold">&quot;Passed Phase 1 &amp; 2 in &lt;14 Days&quot;</span> factor weight by +5 pts shifts 48 institutional scalpers into the Hot cohort with a 64%+ fund clearance probability over a 30-day window.
@@ -573,13 +573,13 @@ export function CrmLeadScoringStitchPage() {
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between">
                       <h2 className="text-lg font-headline font-bold text-on-surface">Scoring Weights</h2>
-                      <span className="text-xs font-mono text-tsc">
+                      <span className="text-xs font-mono text-muted-foreground">
                         {modifiedFactors.length > 0
                           ? `${modifiedFactors.length} Staged Adjustment${modifiedFactors.length === 1 ? "" : "s"}`
                           : "v2.4 Active Factor Set"}
                       </span>
                     </div>
-                    <p className="text-xs text-tsc font-body leading-relaxed">
+                    <p className="text-xs text-muted-foreground font-body leading-relaxed">
                       Adjust deterministic weights assigned to trading achievements, platform telemetry, attribution paths, and KYC verification milestones. Negative values penalize drawdown breaches.
                     </p>
                   </div>
@@ -600,7 +600,7 @@ export function CrmLeadScoringStitchPage() {
                         onClick={() => setActiveCat(btn.id)}
                         className={`filter-btn px-3 py-1.5 rounded-lg transition-all ${
                           activeCat === btn.id
-                            ? "bg-primary text-on-primary font-bold"
+                            ? "bg-primary text-primary-foreground font-bold"
                             : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high"
                         }`}
                       >
@@ -610,13 +610,13 @@ export function CrmLeadScoringStitchPage() {
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs font-body">
+                    <table className="w-full text-start text-xs font-body">
                       <thead>
-                        <tr className="bg-surface-container-low text-tsc font-label uppercase tracking-wider text-[11px]">
-                          <th className="py-3 px-4 rounded-l-lg font-bold">Scoring Factor</th>
+                        <tr className="bg-surface-container-low text-muted-foreground font-label uppercase tracking-wider text-[11px]">
+                          <th className="py-3 px-4 rounded-s-lg font-bold">Scoring Factor</th>
                           <th className="py-3 px-3 font-bold">Category</th>
                           <th className="py-3 px-3 text-center font-bold">Current</th>
-                          <th className="py-3 px-4 rounded-r-lg text-right font-bold">New Weight</th>
+                          <th className="py-3 px-4 rounded-e-lg text-end font-bold">New Weight</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-transparent" id="weights-table-body">
@@ -638,7 +638,7 @@ export function CrmLeadScoringStitchPage() {
                                         f.isPenalty ? "text-error" : "text-on-surface"
                                       }`}
                                     >
-                                      {f.isPenalty && <MsIcon name="gavel" className="text-[15px]" />}
+                                      {f.isPenalty && <PortalIcon name="gavel" className="text-[15px]" />}
                                       {f.name}
                                     </span>
                                     {edited && (
@@ -647,7 +647,7 @@ export function CrmLeadScoringStitchPage() {
                                       </span>
                                     )}
                                   </div>
-                                  <span className="text-[11px] text-tsc">{f.desc}</span>
+                                  <span className="text-[11px] text-muted-foreground">{f.desc}</span>
                                 </div>
                               </td>
                               <td className="py-3.5 px-3">
@@ -661,7 +661,7 @@ export function CrmLeadScoringStitchPage() {
                                 <span
                                   className={`inline-block px-2 py-0.5 rounded font-mono font-bold text-xs ${
                                     f.isPenalty
-                                      ? "bg-error-container text-on-error-container"
+                                      ? "bg-error-container text-destructive-foreground-container"
                                       : f.currentWeight < 0
                                       ? "bg-surface-container text-error"
                                       : "bg-surface-container text-on-surface"
@@ -670,7 +670,7 @@ export function CrmLeadScoringStitchPage() {
                                   {f.currentWeight > 0 ? `+${f.currentWeight}` : f.currentWeight}
                                 </span>
                               </td>
-                              <td className="py-3.5 px-4 text-right">
+                              <td className="py-3.5 px-4 text-end">
                                 <div
                                   className={`inline-flex items-center gap-1 rounded-lg p-1 ${
                                     edited ? "bg-surface-container ring-1 ring-tertiary" : "bg-surface-container-low"
@@ -708,19 +708,19 @@ export function CrmLeadScoringStitchPage() {
                     </table>
                   </div>
 
-                  <div className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-tsc font-label">
+                  <div className="pt-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-muted-foreground font-label">
                     <span className="flex items-center gap-2">
                       <span>
                         {factors.length} active scoring factors ({factors.filter((f) => f.newWeight >= 0).length} additive ·{" "}
                         {factors.filter((f) => f.newWeight < 0).length} deductive)
                       </span>
                       <button
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-on-primary text-[11px] font-bold shadow-sm hover:opacity-95 transition-all"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold shadow-sm hover:opacity-95 transition-all"
                         id="add-custom-factor-btn"
                         type="button"
                         onClick={() => setSo2(true)}
                       >
-                        <MsIcon name="add" className="text-[14px]" /> Add Custom Factor
+                        <PortalIcon name="add" className="text-[14px]" /> Add Custom Factor
                       </button>
                     </span>
                     <span className="font-mono">Max theoretical score: 100 · Min theoretical score: 0</span>
@@ -734,7 +734,7 @@ export function CrmLeadScoringStitchPage() {
                     <h2 className="text-base font-headline font-bold text-on-surface">
                       Qualification Thresholds &amp; Automation
                     </h2>
-                    <p className="text-xs text-tsc font-body mt-0.5 leading-relaxed">
+                    <p className="text-xs text-muted-foreground font-body mt-0.5 leading-relaxed">
                       Configure score cutoffs for automated desk routing, assignment triggers, and lifecycle tagging.
                     </p>
                   </div>
@@ -752,9 +752,9 @@ export function CrmLeadScoringStitchPage() {
                           className="w-full h-10 px-3 font-mono text-sm rounded-xl bg-surface-container-low text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm"
                           type="number"
                         />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-tsc">pts</span>
+                        <span className="absolute end-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground">pts</span>
                       </div>
-                      <p className="text-[11px] text-tsc font-body mt-1">
+                      <p className="text-[11px] text-muted-foreground font-body mt-1">
                         Contacts at or above {hotThreshold} are tagged HOT and routed immediately to senior trading reps.
                       </p>
                     </div>
@@ -771,9 +771,9 @@ export function CrmLeadScoringStitchPage() {
                           className="w-full h-10 px-3 font-mono text-sm rounded-xl bg-surface-container-low text-on-surface focus:outline-none focus:bg-surface-container-lowest focus:shadow-sm"
                           type="number"
                         />
-                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-tsc">pts</span>
+                        <span className="absolute end-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground">pts</span>
                       </div>
-                      <p className="text-[11px] text-tsc font-body mt-1">
+                      <p className="text-[11px] text-muted-foreground font-body mt-1">
                         Contacts between {warmThreshold} and {Math.max(warmThreshold, hotThreshold - 1)} remain in standard automated nurturing sequences.
                       </p>
                     </div>
@@ -785,14 +785,14 @@ export function CrmLeadScoringStitchPage() {
                         <select
                           value={hotRouteTarget}
                           onChange={(e) => setHotRouteTarget(e.target.value)}
-                          className="w-full h-10 pl-3 pr-8 text-xs font-body rounded-xl bg-surface-container-low text-on-surface focus:outline-none appearance-none cursor-pointer"
+                          className="w-full h-10 ps-3 pe-8 text-xs font-body rounded-xl bg-surface-container-low text-on-surface focus:outline-none appearance-none cursor-pointer"
                         >
                           <option>Senior Desk Reps (David Kim, Marcus Vance)</option>
                           <option>Round-Robin All Desk Reps</option>
                           <option>Institutional Capital Team</option>
                           <option>Executive Priority Queue</option>
                         </select>
-                        <MsIcon name="expand_more" className="absolute right-3 top-1/2 -translate-y-1/2 text-[18px] text-tsc pointer-events-none" />
+                        <PortalIcon name="expand_more" className="absolute end-3 top-1/2 -translate-y-1/2 text-[18px] text-muted-foreground pointer-events-none" />
                       </div>
                     </div>
                     <div>
@@ -803,17 +803,17 @@ export function CrmLeadScoringStitchPage() {
                         <select
                           value={coldAction}
                           onChange={(e) => setColdAction(e.target.value)}
-                          className="w-full h-10 pl-3 pr-8 text-xs font-body rounded-xl bg-surface-container-low text-on-surface focus:outline-none appearance-none cursor-pointer"
+                          className="w-full h-10 ps-3 pe-8 text-xs font-body rounded-xl bg-surface-container-low text-on-surface focus:outline-none appearance-none cursor-pointer"
                         >
                           <option>Watchlist / Stale Inactive</option>
                           <option>Archived Ledger</option>
                           <option>Re-engagement Drip</option>
                         </select>
-                        <MsIcon name="expand_more" className="absolute right-3 top-1/2 -translate-y-1/2 text-[18px] text-tsc pointer-events-none" />
+                        <PortalIcon name="expand_more" className="absolute end-3 top-1/2 -translate-y-1/2 text-[18px] text-muted-foreground pointer-events-none" />
                       </div>
                     </div>
                   </div>
-                  <div className="p-3 rounded-xl bg-surface-container-low flex items-center gap-2.5 text-[11px] text-tsc font-label">
+                  <div className="p-3 rounded-xl bg-surface-container-low flex items-center gap-2.5 text-[11px] text-muted-foreground font-label">
                     <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
                     <span>Automation runs continuously via ClickHouse pipeline triggers every 60s.</span>
                   </div>
@@ -827,14 +827,14 @@ export function CrmLeadScoringStitchPage() {
                         Interactive Preview
                       </span>
                     </div>
-                    <p className="text-xs text-tsc font-body mt-0.5">
+                    <p className="text-xs text-muted-foreground font-body mt-0.5">
                       Select an active CRM contact to preview how weight adjustments alter their live desk scoring.
                     </p>
                   </div>
 
                   <div className="p-3 rounded-xl bg-surface-container-low flex items-center justify-between gap-2">
                     <div className="flex items-center gap-3 min-w-0 flex-1">
-                      <div className="w-9 h-9 rounded-full bg-primary-container text-on-primary-container font-headline font-bold text-xs flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-full bg-primary-container text-primary-foreground-container font-headline font-bold text-xs flex items-center justify-center shrink-0">
                         {activeContact.initials}
                       </div>
                       <div className="flex flex-col min-w-0 flex-1">
@@ -849,23 +849,23 @@ export function CrmLeadScoringStitchPage() {
                             </option>
                           ))}
                         </select>
-                        <span className="text-[10px] font-mono text-tsc truncate">{activeContact.subtitle}</span>
+                        <span className="text-[10px] font-mono text-muted-foreground truncate">{activeContact.subtitle}</span>
                       </div>
                     </div>
-                    <MsIcon name="unfold_more" className="text-[20px] text-tsc pointer-events-none shrink-0" />
+                    <PortalIcon name="unfold_more" className="text-[20px] text-muted-foreground pointer-events-none shrink-0" />
                   </div>
 
                   <div className="p-5 rounded-xl bg-surface-container-low flex flex-col items-center justify-center text-center gap-3 relative overflow-hidden">
                     <div className="flex flex-col items-center">
-                      <span className="text-[11px] font-label uppercase tracking-widest text-tsc font-bold">Simulated Score</span>
+                      <span className="text-[11px] font-label uppercase tracking-widest text-muted-foreground font-bold">Simulated Score</span>
                       <div className="flex items-baseline gap-2 my-1">
                         <span className="text-5xl font-headline font-bold text-primary" id="sim-score">
                           {newSimScore}
                         </span>
-                        <span className="text-base font-mono text-tsc font-semibold">/ 100</span>
+                        <span className="text-base font-mono text-muted-foreground font-semibold">/ 100</span>
                       </div>
                       <div className="flex items-center gap-1.5 text-xs font-mono font-bold text-tertiary">
-                        <MsIcon name={simDelta >= 0 ? "arrow_upward" : "arrow_downward"} className="text-[14px]" />
+                        <PortalIcon name={simDelta >= 0 ? "arrow_upward" : "arrow_downward"} className="text-[14px]" />
                         <span>
                           {simDelta >= 0 ? `+${simDelta}` : simDelta} pts shift (Previously {baseSimScore})
                         </span>
@@ -875,18 +875,18 @@ export function CrmLeadScoringStitchPage() {
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-label font-bold uppercase tracking-wider flex items-center gap-1 ${
                           simTier === "HOT"
-                            ? "bg-primary text-on-primary"
+                            ? "bg-primary text-primary-foreground"
                             : simTier === "WARM"
                             ? "bg-secondary-fixed text-on-secondary-fixed"
-                            : "bg-surface-container-high text-tsc"
+                            : "bg-surface-container-high text-muted-foreground"
                         }`}
                       >
-                        <MsIcon name="local_fire_department" className="text-[14px]" fill />
+                        <PortalIcon name="local_fire_department" className="text-[14px]" fill />
                         {simTier} / {simTier === "HOT" ? "HIGH PROPENSITY" : simTier === "WARM" ? "NURTURE POOL" : "WATCHLIST"}
                       </span>
                     </div>
-                    <div className="w-full mt-2 pt-3 border-t-0 bg-surface-container-lowest/80 p-3 rounded-lg text-left">
-                      <span className="text-[10px] font-label uppercase tracking-wider text-tsc font-bold block mb-1">
+                    <div className="w-full mt-2 pt-3 border-t-0 bg-surface-container-lowest/80 p-3 rounded-lg text-start">
+                      <span className="text-[10px] font-label uppercase tracking-wider text-muted-foreground font-bold block mb-1">
                         Target Desk Action
                       </span>
                       <p className="text-xs font-semibold text-on-surface">{activeContact.targetAction}</p>
@@ -894,7 +894,7 @@ export function CrmLeadScoringStitchPage() {
                   </div>
 
                   <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-label uppercase tracking-wider text-tsc font-bold">
+                    <span className="text-[11px] font-label uppercase tracking-wider text-muted-foreground font-bold">
                       Matched Attributes for {activeContact.name}
                     </span>
                     <div className="space-y-1.5 text-xs font-body">
@@ -910,7 +910,7 @@ export function CrmLeadScoringStitchPage() {
                               }`}
                             >
                               <span className="flex items-center gap-2 text-on-surface font-medium">
-                                <MsIcon
+                                <PortalIcon
                                   name={edited ? "published_with_changes" : f.newWeight < 0 ? "gavel" : "check_circle"}
                                   className={`text-[16px] ${
                                     f.newWeight < 0 ? "text-error" : edited ? "text-tertiary" : "text-primary"
@@ -930,24 +930,24 @@ export function CrmLeadScoringStitchPage() {
                         })}
                       <div className="flex items-center justify-between p-2 rounded-lg bg-surface-container-low">
                         <span className="flex items-center gap-2 text-on-surface">
-                          <MsIcon name="check_circle" className="text-primary text-[16px]" />
+                          <PortalIcon name="check_circle" className="text-primary text-[16px]" />
                           {activeContact.extraLabel}
                         </span>
                         <span className="font-mono font-bold text-primary">+{activeContact.extraPts} pts</span>
                       </div>
                     </div>
                   </div>
-                  <div className="text-[11px] text-tsc font-label italic">
+                  <div className="text-[11px] text-muted-foreground font-label italic">
                     * Simulation recalculates purely on client runtime and does not commit modifications to production until &quot;Save Weights&quot; is executed.
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="p-6 rounded-xl bg-surface-container-low shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-body text-tsc">
-              <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+            <div className="p-6 rounded-xl bg-surface-container-low shadow-sm flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-body text-muted-foreground">
+              <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-start">
                 <div className="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-on-surface flex-shrink-0">
-                  <MsIcon name="verified" className="text-[18px]" />
+                  <PortalIcon name="verified" className="text-[18px]" />
                 </div>
                 <div>
                   <span className="font-bold text-on-surface block">Immutable Model Audit Trail &amp; SEC 17a-4 Enforced</span>
@@ -957,8 +957,8 @@ export function CrmLeadScoringStitchPage() {
                 </div>
               </div>
               <div className="flex items-center gap-4 flex-shrink-0">
-                <div className="flex flex-col text-right">
-                  <span className="text-[10px] font-label uppercase tracking-widest text-tsc">Active Model Digest</span>
+                <div className="flex flex-col text-end">
+                  <span className="text-[10px] font-label uppercase tracking-widest text-muted-foreground">Active Model Digest</span>
                   <span className="text-[11px] font-mono text-on-surface font-semibold">SHA-256: 0x4a7c88...91e2b4</span>
                 </div>
                 <div className="px-2.5 py-1 rounded bg-surface-container-highest font-mono text-[10px] text-primary font-bold">
@@ -979,10 +979,10 @@ export function CrmLeadScoringStitchPage() {
             className="w-full max-w-2xl bg-surface-container-lowest rounded-xl shadow-2xl p-7 my-8 relative overflow-hidden text-on-surface animate-in fade-in zoom-in-95 duration-200"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-primary via-primary-container to-tertiary"></div>
+            <div className="absolute top-0 start-0 end-0 h-1 bg-gradient-to-r from-primary via-primary-container to-tertiary"></div>
             <div className="flex items-start gap-4 mb-6">
               <div className="w-12 h-12 rounded-xl bg-primary-fixed/40 flex-shrink-0 flex items-center justify-center text-primary shadow-sm">
-                <MsIcon name="published_with_changes" className="text-2xl" fill />
+                <PortalIcon name="published_with_changes" className="text-2xl" fill />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
@@ -1003,11 +1003,11 @@ export function CrmLeadScoringStitchPage() {
             <div className="rounded-xl bg-surface-container p-5 mb-5 space-y-4">
               <div>
                 <div className="flex items-center gap-2 text-xs font-label font-bold uppercase tracking-wider text-on-surface-variant mb-2">
-                  <MsIcon name="tune" className="text-base text-primary" />
+                  <PortalIcon name="tune" className="text-base text-primary" />
                   Staged Factor Adjustments ({modifiedFactors.length})
                 </div>
                 {modifiedFactors.length === 0 ? (
-                  <div className="p-3 rounded-lg bg-surface-container-low text-xs text-tsc">
+                  <div className="p-3 rounded-lg bg-surface-container-low text-xs text-muted-foreground">
                     No unapplied weight deltas staged — triggering full baseline verification pass across 1,428 contacts.
                   </div>
                 ) : (
@@ -1021,11 +1021,11 @@ export function CrmLeadScoringStitchPage() {
                         >
                           <span className="text-sm font-bold text-on-surface">{mf.name}</span>
                           <div className="flex items-center gap-2 font-mono text-xs">
-                            <span className="px-2 py-0.5 rounded bg-surface-container-high text-tsc line-through">
+                            <span className="px-2 py-0.5 rounded bg-surface-container-high text-muted-foreground line-through">
                               {mf.currentWeight > 0 ? `+${mf.currentWeight}` : mf.currentWeight} pts
                             </span>
-                            <MsIcon name="arrow_forward" className="text-xs text-primary" />
-                            <span className="px-2 py-0.5 rounded bg-primary-fixed/50 font-bold text-on-primary-fixed-variant">
+                            <PortalIcon name="arrow_forward" className="text-xs text-primary" />
+                            <span className="px-2 py-0.5 rounded bg-primary-fixed/50 font-bold text-primary-foreground-fixed-variant">
                               {mf.newWeight > 0 ? `+${mf.newWeight}` : mf.newWeight} pts ({diff >= 0 ? `+${diff}` : diff} pts net)
                             </span>
                           </div>
@@ -1038,12 +1038,12 @@ export function CrmLeadScoringStitchPage() {
 
               <div>
                 <div className="flex items-center gap-2 text-xs font-label font-bold uppercase tracking-wider text-on-surface-variant mb-2">
-                  <MsIcon name="analytics" className="text-base text-tertiary" />
+                  <PortalIcon name="analytics" className="text-base text-tertiary" />
                   Recomputed Cohort Shift Projection
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-body">
                   <div className="p-3 rounded-lg bg-surface-container-low flex items-start gap-2.5">
-                    <MsIcon name="upgrade" className="text-primary text-lg mt-0.5" />
+                    <PortalIcon name="upgrade" className="text-primary text-lg mt-0.5" />
                     <div>
                       <span className="font-bold text-on-surface block text-sm">
                         {netShift >= 0 ? `+${Math.max(4, netShift * 7)}` : `${netShift * 5}`} Contacts Shifted
@@ -1054,7 +1054,7 @@ export function CrmLeadScoringStitchPage() {
                     </div>
                   </div>
                   <div className="p-3 rounded-lg bg-surface-container-low flex items-start gap-2.5">
-                    <MsIcon name="verified" className="text-primary text-lg mt-0.5" />
+                    <PortalIcon name="verified" className="text-primary text-lg mt-0.5" />
                     <div>
                       <span className="font-bold text-on-surface block text-sm">0 Compliance Violations</span>
                       <span className="text-on-surface-variant">All threshold boundaries verified against deterministic guardrails.</span>
@@ -1065,11 +1065,11 @@ export function CrmLeadScoringStitchPage() {
 
               <div>
                 <div className="flex items-center gap-2 text-xs font-label font-bold uppercase tracking-wider text-on-surface-variant mb-2">
-                  <MsIcon name="share" className="text-base text-primary" />
+                  <PortalIcon name="share" className="text-base text-primary" />
                   Desk Routing &amp; Webhook Impact
                 </div>
                 <div className="p-3 rounded-lg bg-primary/10 flex items-start gap-3">
-                  <div className="w-7 h-7 rounded-full bg-primary flex-shrink-0 flex items-center justify-center text-on-primary text-xs font-bold">
+                  <div className="w-7 h-7 rounded-full bg-primary flex-shrink-0 flex items-center justify-center text-primary-foreground text-xs font-bold">
                     {Math.max(4, Math.abs(netShift * 7))}
                   </div>
                   <div className="text-xs font-body text-on-surface leading-relaxed">
@@ -1094,8 +1094,8 @@ export function CrmLeadScoringStitchPage() {
             </label>
 
             <div className="p-3.5 rounded-lg bg-secondary-fixed/50 flex items-center gap-3 mb-6">
-              <MsIcon name="lock" className="text-tsc text-lg flex-shrink-0" />
-              <p className="text-xs font-body text-tsc leading-snug">
+              <PortalIcon name="lock" className="text-muted-foreground text-lg flex-shrink-0" />
+              <p className="text-xs font-body text-muted-foreground leading-snug">
                 <strong>Action cannot be undone in-flight.</strong> A baseline model snapshot (
                 <code className="font-mono text-[11px] font-bold">#CFG-PROP-2025-V2.3</code>) will be preserved in Institutional Model Audit Log.
               </p>
@@ -1112,11 +1112,11 @@ export function CrmLeadScoringStitchPage() {
               </button>
               <button
                 type="button"
-                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-primary hover:bg-[#3d6749] text-on-primary text-sm font-label font-bold shadow-sm flex items-center justify-center gap-2 transition-all"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-primary hover:bg-[#3d6749] text-primary-foreground text-sm font-label font-bold shadow-sm flex items-center justify-center gap-2 transition-all"
                 id="confirm-recalc-btn"
                 onClick={handleConfirmRecalculate}
               >
-                <MsIcon name="bolt" className="text-lg" />
+                <PortalIcon name="bolt" className="text-lg" />
                 <span>Authorize &amp; Deploy Recalculation (1,428 Contacts)</span>
               </button>
             </div>
@@ -1139,33 +1139,33 @@ export function CrmLeadScoringStitchPage() {
           }}
         >
           <aside
-            className="relative w-full max-w-lg bg-surface-container-lowest shadow-2xl h-full flex flex-col border-l border-outline-variant/60"
+            className="relative w-full max-w-lg bg-surface-container-lowest shadow-2xl h-full flex flex-col border-s border-border/60"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-surface-container-low px-6 py-5 border-b border-outline-variant/40 flex items-start justify-between">
+            <div className="bg-surface-container-low px-6 py-5 border-b border-border/40 flex items-start justify-between">
               <div className="flex items-start gap-3">
                 <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                  <MsIcon name="tune" className="text-[22px]" />
+                  <PortalIcon name="tune" className="text-[22px]" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold uppercase tracking-widest text-tsc">Config Engine · New Deterministic Factor</div>
+                  <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Config Engine · New Deterministic Factor</div>
                   <h3 className="font-headline text-lg font-bold text-on-surface tracking-tight">Add Custom Scoring Factor</h3>
-                  <div className="text-[11px] font-mono text-tsc">Recalculation snapshot · CDC replicated</div>
+                  <div className="text-[11px] font-mono text-muted-foreground">Recalculation snapshot · CDC replicated</div>
                 </div>
               </div>
               <button
-                className="w-9 h-9 rounded-lg bg-surface-container hover:bg-surface-container-high text-tsc flex items-center justify-center transition-colors shrink-0"
+                className="w-9 h-9 rounded-lg bg-surface-container hover:bg-surface-container-high text-muted-foreground flex items-center justify-center transition-colors shrink-0"
                 type="button"
                 onClick={() => setSo2(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
             <div className="p-6 overflow-y-auto space-y-5 flex-1">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Factor Name</label>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Factor Name</label>
                   <input
                     value={customName}
                     onChange={(e) => setCustomName(e.target.value)}
@@ -1174,15 +1174,15 @@ export function CrmLeadScoringStitchPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Direction</label>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Direction</label>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => setCustomDirection("add")}
                       className={`px-3 py-2 rounded-lg text-xs font-bold ${
                         customDirection === "add"
-                          ? "bg-primary text-on-primary"
-                          : "bg-surface-container text-tsc font-semibold hover:bg-surface-container-high"
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-surface-container text-muted-foreground font-semibold hover:bg-surface-container-high"
                       }`}
                     >
                       Additive (+)
@@ -1192,8 +1192,8 @@ export function CrmLeadScoringStitchPage() {
                       onClick={() => setCustomDirection("deduct")}
                       className={`px-3 py-2 rounded-lg text-xs font-bold ${
                         customDirection === "deduct"
-                          ? "bg-error text-on-error"
-                          : "bg-surface-container text-tsc font-semibold hover:bg-surface-container-high"
+                          ? "bg-error text-destructive-foreground"
+                          : "bg-surface-container text-muted-foreground font-semibold hover:bg-surface-container-high"
                       }`}
                     >
                       Deductive (−)
@@ -1204,7 +1204,7 @@ export function CrmLeadScoringStitchPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Weight (max 25 pts)</label>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Weight (max 25 pts)</label>
                   <div className="relative">
                     <input
                       type="number"
@@ -1212,13 +1212,13 @@ export function CrmLeadScoringStitchPage() {
                       max={25}
                       value={customWeight}
                       onChange={(e) => setCustomWeight(e.target.value)}
-                      className="w-full bg-surface-container rounded-xl px-3 py-2.5 pr-8 text-xs font-mono text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full bg-surface-container rounded-xl px-3 py-2.5 pe-8 text-xs font-mono text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-tsc">pts</span>
+                    <span className="absolute end-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground">pts</span>
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Applies To</label>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Applies To</label>
                   <select
                     value={customAppliesTo}
                     onChange={(e) => setCustomAppliesTo(e.target.value)}
@@ -1232,7 +1232,7 @@ export function CrmLeadScoringStitchPage() {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Signal Expression</label>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Signal Expression</label>
                 <textarea
                   value={customExpression}
                   onChange={(e) => setCustomExpression(e.target.value)}
@@ -1240,22 +1240,22 @@ export function CrmLeadScoringStitchPage() {
                   rows={3}
                   placeholder="score += weight * clamp(events.streak_days / 30, 0, 1) IF events.last_breach > now()-90d"
                 />
-                <p className="text-[10px] text-tsc">
+                <p className="text-[10px] text-muted-foreground">
                   Validated against the deterministic factor sandbox before the next recalculation cycle.
                 </p>
               </div>
 
               <div className="p-3 rounded-xl bg-primary/10 flex items-start gap-2.5">
-                <MsIcon name="history" className="text-[16px] text-primary shrink-0 mt-0.5" />
+                <PortalIcon name="history" className="text-[16px] text-primary shrink-0 mt-0.5" />
                 <p className="text-[11px] text-on-surface-variant leading-relaxed">
                   Saving queues a full score recalculation for 3,142 live CRM contacts and writes an immutable audit snapshot.
                 </p>
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t border-outline-variant/40 flex items-center justify-between gap-3">
+            <div className="px-6 py-4 border-t border-border/40 flex items-center justify-between gap-3">
               <button
-                className="px-4 py-2 rounded-xl bg-surface-container text-tsc text-xs font-semibold hover:bg-surface-container-high transition-colors"
+                className="px-4 py-2 rounded-xl bg-surface-container text-muted-foreground text-xs font-semibold hover:bg-surface-container-high transition-colors"
                 type="button"
                 onClick={() => setSo2(false)}
               >
@@ -1270,7 +1270,7 @@ export function CrmLeadScoringStitchPage() {
                   Save Draft
                 </button>
                 <button
-                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-sm hover:opacity-95 transition-all"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm hover:opacity-95 transition-all"
                   type="button"
                   onClick={() => handleCreateCustomFactor(true)}
                 >

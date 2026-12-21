@@ -28,7 +28,7 @@ export function CampaignApprovalsPage() {
   const [delegate,setDelegate]=useState("");
   function sla(s?:string){ if(!s)return "—"; const d=Date.now()-new Date(s).getTime(); return d>0?`overdue by ${Math.round(d/3600000)}h`:`due in ${Math.round(-d/3600000)}h`; }
   const cols: Column<ApprovalItem>[] = [
-    {key:"name",header:"Campaign",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>setDetail(r)}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.audience} · {r.channel}</span></button>},
+    {key:"name",header:"Campaign",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>setDetail(r)}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.audience} · {r.channel}</span></button>},
     {key:"spend",header:"Est. spend",numeric:true,cell:r=><span className="tabular-nums">${r.spendEst.toLocaleString()}</span>},
     {key:"req",header:"Requested",cell:r=><span className="text-xs">{r.requestedBy} · {relativeTime(r.requestedAt)}</span>},
     {key:"assignee",header:"Assignee/SLA",cell:r=><span className="text-xs">{r.assignee||"Unassigned"}<span className="block text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="h-2.5 w-2.5"/>{sla(r.slaDue)}</span></span>},

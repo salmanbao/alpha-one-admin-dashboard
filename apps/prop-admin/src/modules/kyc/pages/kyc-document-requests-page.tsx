@@ -135,7 +135,7 @@ export function KycDocumentRequestsPage() {
   return (
     <Page>
       <PageHeader title="Document Requests" description="Request additional verification documents from traders." icon={FileText}
-        actions={<Button size="sm" onClick={() => setShowForm(!showForm)}><Plus className="mr-1 h-4 w-4" /> Request document</Button>} />
+        actions={<Button size="sm" onClick={() => setShowForm(!showForm)}><Plus className="me-1 h-4 w-4" /> Request document</Button>} />
       <PageContent>
         {showForm && (
           <div className="mb-4 rounded-lg border bg-muted/20 p-3">

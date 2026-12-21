@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -480,11 +480,11 @@ export function KycReviewerTrailStitchPage() {
             <button type="button" onClick={() => navigate("overview")} className="hover:text-primary transition-colors cursor-pointer uppercase">
               Operations
             </button>
-            <span className="text-outline-variant font-normal">/</span>
+            <span className="text-muted-foreground/60 font-normal">/</span>
             <button type="button" onClick={() => navigate("kyc")} className="hover:text-primary transition-colors cursor-pointer uppercase">
               Compliance &amp; KYC
             </button>
-            <span className="text-outline-variant font-normal">/</span>
+            <span className="text-muted-foreground/60 font-normal">/</span>
             <span className="text-primary font-bold">Reviewer Audit Trail</span>
           </div>
           <div className="flex items-center gap-3 font-mono text-[11px] text-on-surface-variant">
@@ -492,13 +492,13 @@ export function KycReviewerTrailStitchPage() {
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
               <span className="font-bold tracking-tight">ADJUDICATION ENGINE: Active Auditing</span>
             </span>
-            <span className="hidden md:inline text-outline-variant">·</span>
+            <span className="hidden md:inline text-muted-foreground/60">·</span>
             <span className="hidden md:inline">Reviewer Bias &amp; Throughput v2.4</span>
-            <span className="hidden lg:inline text-outline-variant">·</span>
+            <span className="hidden lg:inline text-muted-foreground/60">·</span>
             <span className="hidden lg:inline text-outline">
               WORM Ledger: <span className="text-on-surface font-semibold">0x7e2b...4419</span>
             </span>
-            <span className="hidden xl:inline text-outline-variant">·</span>
+            <span className="hidden xl:inline text-muted-foreground/60">·</span>
             <span className="hidden xl:inline text-primary font-semibold">Node: LND-PROD-01 (14ms)</span>
           </div>
         </section>
@@ -507,12 +507,12 @@ export function KycReviewerTrailStitchPage() {
           <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-2xl bg-secondary-container flex items-center justify-center text-primary shadow-sm flex-shrink-0">
-                <MsIcon name="history_toggle_off" className="text-[30px]" fill />
+                <PortalIcon name="history_toggle_off" className="text-[30px]" fill />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-3">
                   <h1 className="font-headline text-3xl font-bold text-on-surface tracking-tight">Reviewer Audit Trail</h1>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-bold tracking-wide font-label uppercase">
+                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-bold tracking-wide font-label uppercase">
                     SEC 17a-4 / FINMA
                   </span>
                 </div>
@@ -529,15 +529,15 @@ export function KycReviewerTrailStitchPage() {
                 type="button"
                 onClick={() => setSo0(true)}
               >
-                <MsIcon name="verified" className="text-[18px]" />
+                <PortalIcon name="verified" className="text-[18px]" />
                 <span>Cryptographic Proofs</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary hover:opacity-90 text-xs font-bold transition-all shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-xs font-bold transition-all shadow-sm"
                 type="button"
                 onClick={handleExportAuditCsv}
               >
-                <MsIcon name="download" className="text-[18px]" />
+                <PortalIcon name="download" className="text-[18px]" />
                 <span>Export Audit Log (CSV)</span>
               </button>
             </div>
@@ -548,7 +548,7 @@ export function KycReviewerTrailStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-label uppercase font-bold text-outline tracking-wider">Reviewers Active</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="badge" className="text-[18px]" />
+                  <PortalIcon name="badge" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
@@ -568,7 +568,7 @@ export function KycReviewerTrailStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-label uppercase font-bold text-outline tracking-wider">Reviews Completed Today</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="fact_check" className="text-[18px]" />
+                  <PortalIcon name="fact_check" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
@@ -576,7 +576,7 @@ export function KycReviewerTrailStitchPage() {
                 <p className="mt-1 text-xs text-on-surface-variant font-body">+18% vs 7d running avg (120/day)</p>
               </div>
               <div className="mt-4 pt-3 flex items-center gap-1.5 text-[11px] text-primary font-semibold">
-                <MsIcon name="trending_up" className="text-[15px]" />
+                <PortalIcon name="trending_up" className="text-[15px]" />
                 <span>Backlog down 24% over 48 hours</span>
               </div>
             </div>
@@ -584,13 +584,13 @@ export function KycReviewerTrailStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-label uppercase font-bold text-outline tracking-wider">Avg Time / Review</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="timer" className="text-[18px]" />
+                  <PortalIcon name="timer" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
                 <div className="font-headline text-3xl font-bold text-on-surface tracking-tight">4m 12s</div>
-                <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-bold">
-                  <MsIcon name="check_circle" className="text-[13px]" />
+                <div className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-bold">
+                  <PortalIcon name="check_circle" className="text-[13px]" />
                   <span>-38s vs SLA target (5m 00s)</span>
                 </div>
               </div>
@@ -603,7 +603,7 @@ export function KycReviewerTrailStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-label uppercase font-bold text-outline tracking-wider">Approval Rate (Consensus)</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
-                  <MsIcon name="pie_chart" className="text-[18px]" />
+                  <PortalIcon name="pie_chart" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
@@ -632,7 +632,7 @@ export function KycReviewerTrailStitchPage() {
                         if (e.target.value !== "all") setSelectedOfficerId(e.target.value);
                         setPage(1);
                       }}
-                      className="w-full pl-3 pr-8 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-semibold appearance-none focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                      className="w-full ps-3 pe-8 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-semibold appearance-none focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                     >
                       <option value="all">All Reviewers (6 Monitored)</option>
                       {officers.map((o) => (
@@ -641,7 +641,7 @@ export function KycReviewerTrailStitchPage() {
                         </option>
                       ))}
                     </select>
-                    <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
+                    <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -655,7 +655,7 @@ export function KycReviewerTrailStitchPage() {
                         setDispositionFilter(e.target.value);
                         setPage(1);
                       }}
-                      className="w-full pl-3 pr-8 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-semibold appearance-none focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                      className="w-full ps-3 pe-8 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-semibold appearance-none focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                     >
                       <option value="all">All Decisions (Approved, Rejected, Escalated)</option>
                       <option value="approved">Approved Only (Tier 1 &amp; 2)</option>
@@ -663,7 +663,7 @@ export function KycReviewerTrailStitchPage() {
                       <option value="info">Information Requested</option>
                       <option value="escalated">Escalated to MLRO / Legal</option>
                     </select>
-                    <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
+                    <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -677,9 +677,9 @@ export function KycReviewerTrailStitchPage() {
                       setWindowIdx(next);
                       setFeedWindow(next === 0 ? "30d" : next === 1 ? "7d" : "today");
                     }}
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-semibold text-left relative cursor-pointer hover:bg-surface-container-high"
+                    className="w-full ps-9 pe-3 py-2 rounded-xl bg-surface-container text-xs text-on-surface font-semibold text-start relative cursor-pointer hover:bg-surface-container-high"
                   >
-                    <MsIcon name="calendar_today" className="absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[16px]" />
+                    <PortalIcon name="calendar_today" className="absolute start-3 top-1/2 -translate-y-1/2 text-outline text-[16px]" />
                     <span>{WINDOWS[windowIdx]}</span>
                   </button>
                 </div>
@@ -700,7 +700,7 @@ export function KycReviewerTrailStitchPage() {
                   Reset Filters
                 </button>
                 <button
-                  className="px-5 py-2 rounded-xl bg-primary text-on-primary hover:opacity-90 text-xs font-bold transition-all shadow-sm"
+                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-xs font-bold transition-all shadow-sm"
                   type="button"
                   onClick={() =>
                     toast({
@@ -737,18 +737,18 @@ export function KycReviewerTrailStitchPage() {
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="w-full text-start text-xs border-collapse">
                 <thead>
                   <tr className="bg-surface-container text-outline font-label text-[10px] font-bold uppercase tracking-wider">
                     <th className="py-3 px-6">Reviewer &amp; Accreditation</th>
-                    <th className="py-3 px-4 text-right">Reviews (30d)</th>
+                    <th className="py-3 px-4 text-end">Reviews (30d)</th>
                     <th className="py-3 px-4 text-center">Avg Time</th>
                     <th className="py-3 px-4">Approval Rate</th>
                     <th className="py-3 px-4">Rejection Rate</th>
                     <th className="py-3 px-4 text-center">Escalations</th>
                     <th className="py-3 px-4">Last Active</th>
                     <th className="py-3 px-4">Statistical Bias</th>
-                    <th className="py-3 px-6 text-right">Action</th>
+                    <th className="py-3 px-6 text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container">
@@ -767,7 +767,7 @@ export function KycReviewerTrailStitchPage() {
                             <div
                               className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs flex-shrink-0 ${
                                 isSelected
-                                  ? "bg-primary text-on-primary shadow-sm"
+                                  ? "bg-primary text-primary-foreground shadow-sm"
                                   : "bg-surface-container-highest text-on-surface"
                               }`}
                             >
@@ -780,7 +780,7 @@ export function KycReviewerTrailStitchPage() {
                                   <span className="w-2 h-2 rounded-full bg-primary" title="Currently Selected"></span>
                                 )}
                                 {officer.qaStatus === "Flagged" && (
-                                  <span className="px-1.5 py-0.5 rounded bg-error-container text-on-error-container text-[10px] font-bold">
+                                  <span className="px-1.5 py-0.5 rounded bg-error-container text-destructive-foreground-container text-[10px] font-bold">
                                     Flagged
                                   </span>
                                 )}
@@ -791,7 +791,7 @@ export function KycReviewerTrailStitchPage() {
                             </div>
                           </div>
                         </td>
-                        <td className="py-3.5 px-4 text-right font-mono font-bold text-on-surface">{officer.reviews30d}</td>
+                        <td className="py-3.5 px-4 text-end font-mono font-bold text-on-surface">{officer.reviews30d}</td>
                         <td className="py-3.5 px-4 text-center font-mono text-primary font-semibold">{officer.avgTime}</td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2">
@@ -821,10 +821,10 @@ export function KycReviewerTrailStitchPage() {
                           <span
                             className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                               officer.biasTone === "primary"
-                                ? "bg-primary-fixed text-on-primary-fixed-variant"
+                                ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                                 : officer.biasTone === "tertiary"
                                   ? "bg-tertiary-fixed text-on-tertiary-fixed-variant"
-                                  : "bg-error-container text-on-error-container"
+                                  : "bg-error-container text-destructive-foreground-container"
                             }`}
                           >
                             <span
@@ -839,11 +839,11 @@ export function KycReviewerTrailStitchPage() {
                             {officer.biasLabel}
                           </span>
                         </td>
-                        <td className="py-3.5 px-6 text-right">
+                        <td className="py-3.5 px-6 text-end">
                           <button
                             className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                               isSelected
-                                ? "bg-primary text-on-primary shadow-sm"
+                                ? "bg-primary text-primary-foreground shadow-sm"
                                 : "bg-surface-container text-on-surface hover:bg-surface-container-high"
                             }`}
                             type="button"
@@ -866,7 +866,7 @@ export function KycReviewerTrailStitchPage() {
           <section className="rounded-2xl bg-surface-container-low shadow-sm p-6 sm:p-8 space-y-6">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-surface-container">
               <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-on-primary font-bold shadow-sm">
+                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-primary-foreground font-bold shadow-sm">
                   {activeFeedOfficer.initials}
                 </div>
                 <div>
@@ -947,13 +947,13 @@ export function KycReviewerTrailStitchPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs font-bold text-on-surface">{ev.timeUtc}</span>
                         <span className="text-xs text-outline font-label">{ev.ageLabel}</span>
-                        <span className="text-outline-variant font-bold">·</span>
+                        <span className="text-muted-foreground/60 font-bold">·</span>
                         <span className="font-headline font-bold text-on-surface text-sm">{ev.traderName}</span>
                         <span className="text-xs text-outline font-mono">{ev.accountCode}</span>
                       </div>
                       <div className="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-on-surface-variant">
                         <span className="flex items-center gap-1 text-outline">
-                          <MsIcon name="badge" className="text-[15px]" />
+                          <PortalIcon name="badge" className="text-[15px]" />
                           Document: {ev.document}
                         </span>
                         <span>·</span>
@@ -982,11 +982,11 @@ export function KycReviewerTrailStitchPage() {
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-bold font-label ${
                         ev.dispositionKey === "approved"
-                          ? "bg-primary-fixed text-on-primary-fixed-variant"
+                          ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                           : ev.dispositionKey === "escalated"
                             ? "bg-tertiary-fixed text-on-tertiary-fixed-variant"
                             : ev.dispositionKey === "rejected"
-                              ? "bg-error-container text-on-error-container"
+                              ? "bg-error-container text-destructive-foreground-container"
                               : "bg-secondary-container text-on-secondary-container"
                       }`}
                     >
@@ -998,7 +998,7 @@ export function KycReviewerTrailStitchPage() {
                       type="button"
                       onClick={() => openInspector(ev.officerId, ev.id)}
                     >
-                      <MsIcon name="chevron_right" className="text-[16px]" />
+                      <PortalIcon name="chevron_right" className="text-[16px]" />
                     </button>
                   </div>
                 </div>
@@ -1007,7 +1007,7 @@ export function KycReviewerTrailStitchPage() {
 
             <div className="pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-outline border-t border-surface-container">
               <div className="flex items-center gap-2">
-                <MsIcon name="lock" className="text-[16px] text-primary" />
+                <PortalIcon name="lock" className="text-[16px] text-primary" />
                 <span>
                   Showing {pagedFeed.length} of {filteredFeed.length} recorded decisions · Cryptographically stamped into WORM storage
                 </span>
@@ -1040,7 +1040,7 @@ export function KycReviewerTrailStitchPage() {
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-primary-fixed text-primary flex items-center justify-center">
-                  <MsIcon name="security" className="text-[20px]" />
+                  <PortalIcon name="security" className="text-[20px]" />
                 </div>
                 <h4 className="font-headline font-bold text-sm text-on-surface">
                   Regulatory Compliance &amp; Non-Repudiation Guarantee
@@ -1073,7 +1073,7 @@ export function KycReviewerTrailStitchPage() {
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-secondary-container flex items-center justify-center text-primary shrink-0 shadow-sm">
-                  <MsIcon name="key_vertical" className="text-[26px]" />
+                  <PortalIcon name="key_vertical" className="text-[26px]" />
                 </div>
                 <div>
                   <h2 className="text-xl sm:text-2xl font-headline font-bold text-on-surface tracking-tight leading-snug">
@@ -1091,7 +1091,7 @@ export function KycReviewerTrailStitchPage() {
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-xl" />
+                <PortalIcon name="close" className="text-xl" />
               </button>
             </div>
 
@@ -1185,8 +1185,8 @@ export function KycReviewerTrailStitchPage() {
                     }`}
                   >
                     <div className="flex items-start justify-between w-full">
-                      <MsIcon name={fmt.id === "pdf_sig" ? "verified_user" : "terminal"} className="text-lg text-primary" />
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary text-on-primary uppercase">
+                      <PortalIcon name={fmt.id === "pdf_sig" ? "verified_user" : "terminal"} className="text-lg text-primary" />
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary text-primary-foreground uppercase">
                         {fmt.badge}
                       </span>
                     </div>
@@ -1207,11 +1207,11 @@ export function KycReviewerTrailStitchPage() {
                   Cancel &amp; Return
                 </button>
                 <button
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary text-on-primary hover:bg-[#3d6749] text-sm font-semibold shadow-sm flex items-center justify-center gap-2.5 transition-all"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-[#3d6749] text-sm font-semibold shadow-sm flex items-center justify-center gap-2.5 transition-all"
                   type="button"
                   onClick={handleGenerateProofPackage}
                 >
-                  <MsIcon name="lock" className="text-[19px]" />
+                  <PortalIcon name="lock" className="text-[19px]" />
                   <span>Generate &amp; Download Certified Package</span>
                 </button>
               </div>
@@ -1224,7 +1224,7 @@ export function KycReviewerTrailStitchPage() {
         <>
           <div className="fixed inset-0 bg-inverse-surface/40 backdrop-blur-[2px] z-40" onClick={() => setSo1(false)}></div>
           <aside
-            className="fixed top-0 right-0 h-full w-full max-w-2xl bg-surface-container-lowest shadow-2xl z-50 flex flex-col justify-between overflow-hidden"
+            className="fixed top-0 end-0 h-full w-full max-w-2xl bg-surface-container-lowest shadow-2xl z-50 flex flex-col justify-between overflow-hidden"
             id="inspector-drawer"
           >
             <div className="p-6 bg-surface-container-low shrink-0">
@@ -1250,16 +1250,16 @@ export function KycReviewerTrailStitchPage() {
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 mt-1 bg-surface-container-low">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-xs font-mono text-on-surface font-semibold">
-                    <MsIcon name="security" className="text-primary text-[15px]" fill />
+                    <PortalIcon name="security" className="text-primary text-[15px]" fill />
                     FIDO2 YubiKey 5C: Verified
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-primary-fixed text-on-primary-fixed font-label text-[11px] font-bold">
+                  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-primary-fixed text-primary-foreground-fixed font-label text-[11px] font-bold">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                     Active Duty
                   </span>
@@ -1269,7 +1269,7 @@ export function KycReviewerTrailStitchPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all"
                   onClick={handleExportDossier}
                 >
-                  <MsIcon name="download" className="text-[16px] text-primary" />
+                  <PortalIcon name="download" className="text-[16px] text-primary" />
                   Export Dossier (.json)
                 </button>
               </div>
@@ -1381,7 +1381,7 @@ export function KycReviewerTrailStitchPage() {
                 className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-surface-container hover:bg-error-container/40 text-error font-label text-xs font-bold transition-all flex items-center justify-center gap-1.5"
                 onClick={() => handleOfficerQaDecision("Flagged", "Flagged officer for re-adjudication")}
               >
-                <MsIcon name="warning" className="text-[16px]" />
+                <PortalIcon name="warning" className="text-[16px]" />
                 Flag for Re-adjudication
               </button>
               <div className="w-full sm:w-auto flex items-center gap-2">
@@ -1394,10 +1394,10 @@ export function KycReviewerTrailStitchPage() {
                 </button>
                 <button
                   type="button"
-                  className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-primary hover:opacity-90 text-on-primary font-label text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5"
+                  className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl bg-primary hover:opacity-90 text-primary-foreground font-label text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1.5"
                   onClick={() => handleOfficerQaDecision("Approved", "Approved officer audit period")}
                 >
-                  <MsIcon name="task_alt" className="text-[16px]" />
+                  <PortalIcon name="task_alt" className="text-[16px]" />
                   Approve Officer Audit Period
                 </button>
               </div>

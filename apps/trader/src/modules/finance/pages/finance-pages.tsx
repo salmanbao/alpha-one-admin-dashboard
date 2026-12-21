@@ -307,7 +307,7 @@ function CertificateShareVerifyDialog({
               size="sm"
               onClick={() => copyText("Verification URL", verificationUrl)}
             >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              <Copy className="me-1.5 h-3.5 w-3.5" />
               Copy Link
             </Button>
           </div>
@@ -317,13 +317,13 @@ function CertificateShareVerifyDialog({
           <span className="text-xs text-muted-foreground">Social Share:</span>
           <Button type="button" variant="outline" size="sm" className="h-7 text-xs" asChild>
             <a href={xShareUrl} target="_blank" rel="noreferrer">
-              <ExternalLink className="mr-1 h-3 w-3" />
+              <ExternalLink className="me-1 h-3 w-3" />
               Share on X
             </a>
           </Button>
           <Button type="button" variant="outline" size="sm" className="h-7 text-xs" asChild>
             <a href={linkedInUrl} target="_blank" rel="noreferrer">
-              <ExternalLink className="mr-1 h-3 w-3" />
+              <ExternalLink className="me-1 h-3 w-3" />
               Share on LinkedIn
             </a>
           </Button>
@@ -455,12 +455,12 @@ export function CertificatesPage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button variant="outline" size="sm" onClick={() => window.print()}>
-                <Printer className="mr-1.5 h-3.5 w-3.5" />
+                <Printer className="me-1.5 h-3.5 w-3.5" />
                 Print / Save PDF
               </Button>
               <Button variant="outline" size="sm" asChild>
                 <Link href={`/trader-record/${encodeURIComponent(traderSlug)}`}>
-                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                  <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                   Public Track Record
                 </Link>
               </Button>
@@ -535,7 +535,7 @@ export function CertificatesPage() {
             </div>
             {categoryFilter !== "all" ? (
               <Button variant="outline" size="sm" onClick={() => setCategoryFilter("all")}>
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Show All Certificates
               </Button>
             ) : null}
@@ -572,7 +572,7 @@ export function CertificatesPage() {
                       />
                       {revoked ? (
                         <Badge variant="destructive" className="text-[10px] uppercase">
-                          <Ban className="mr-1 h-3 w-3" />
+                          <Ban className="me-1 h-3 w-3" />
                           Revoked
                         </Badge>
                       ) : null}
@@ -606,7 +606,7 @@ export function CertificatesPage() {
                       toast({ title: `Downloaded ${c.refCode}.svg` });
                     }}
                   >
-                    <Download className="mr-1.5 h-3.5 w-3.5" />
+                    <Download className="me-1.5 h-3.5 w-3.5" />
                     SVG
                   </Button>
                   <Button
@@ -623,7 +623,7 @@ export function CertificatesPage() {
                       )
                     }
                   >
-                    <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+                    <ImageIcon className="me-1.5 h-3.5 w-3.5" />
                     PNG
                   </Button>
                   <Button
@@ -633,10 +633,10 @@ export function CertificatesPage() {
                     disabled={revoked}
                     onClick={() => setShareDoc(c)}
                   >
-                    <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                    <Share2 className="me-1.5 h-3.5 w-3.5" />
                     Share &amp; Verify
                   </Button>
-                  <Button variant="default" size="sm" className="ml-auto" asChild>
+                  <Button variant="default" size="sm" className="ms-auto" asChild>
                     <Link href={`/document-viewer?id=${c.id}`}>Inspect</Link>
                   </Button>
                 </CardContent>
@@ -835,11 +835,11 @@ export function AccountStatementPage() {
           actions={
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => window.print()}>
-                <Printer className="mr-1.5 h-4 w-4" />
+                <Printer className="me-1.5 h-4 w-4" />
                 Print Statement
               </Button>
               <Button size="sm" onClick={downloadCsv}>
-                <Download className="mr-1.5 h-4 w-4" />
+                <Download className="me-1.5 h-4 w-4" />
                 Download Full CSV
               </Button>
             </div>
@@ -904,7 +904,7 @@ export function AccountStatementPage() {
                 {selectedAccount.leverage}
               </CardDescription>
             </div>
-            <div className="text-left font-mono text-[11px] text-muted-foreground sm:text-right">
+            <div className="text-start font-mono text-[11px] text-muted-foreground sm:text-end">
               <div>Holder: {store.profile.fullName} ({store.profile.traderId})</div>
               <div>
                 Period: {periodFilter} · Currency: USD · Generated {now.toISOString().slice(0, 16).replace("T", " ")} UTC
@@ -1031,12 +1031,12 @@ export function AccountStatementPage() {
               ))}
             </div>
             <div className="relative w-full sm:w-52">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search ticket or symbol..."
-                className="h-9 pl-8 text-xs"
+                className="h-9 ps-8 text-xs"
               />
             </div>
           </div>
@@ -1063,7 +1063,7 @@ export function AccountStatementPage() {
                   setQuery("");
                 }}
               >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Reset Filters
               </Button>
             </div>
@@ -1073,7 +1073,7 @@ export function AccountStatementPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                      <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="ps-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Ticket &amp; Date
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
@@ -1088,10 +1088,10 @@ export function AccountStatementPage() {
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                         R-Mult
                       </TableHead>
-                      <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Net P&amp;L
                       </TableHead>
-                      <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground print:hidden">
+                      <TableHead className="pe-6 text-end text-[11px] font-semibold tracking-tight text-muted-foreground print:hidden">
                         Detail
                       </TableHead>
                     </TableRow>
@@ -1104,7 +1104,7 @@ export function AccountStatementPage() {
                       );
                       return (
                         <TableRow key={t.id} className="transition-colors hover:bg-muted/35">
-                          <TableCell className="py-3.5 pl-6 align-middle">
+                          <TableCell className="py-3.5 ps-6 align-middle">
                             <div className="font-mono text-xs font-semibold text-foreground">
                               {t.id}
                             </div>
@@ -1153,7 +1153,7 @@ export function AccountStatementPage() {
                               "—"
                             )}
                           </TableCell>
-                          <TableCell className="py-3.5 text-right align-middle">
+                          <TableCell className="py-3.5 text-end align-middle">
                             <div className="flex items-center justify-end gap-2.5">
                               <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-muted sm:block print:hidden">
                                 <div
@@ -1176,11 +1176,11 @@ export function AccountStatementPage() {
                               </span>
                             </div>
                           </TableCell>
-                          <TableCell className="py-3.5 pr-6 text-right align-middle print:hidden">
+                          <TableCell className="py-3.5 pe-6 text-end align-middle print:hidden">
                             <Button variant="ghost" size="sm" asChild>
                               <Link href={`/trade-detail?id=${t.id}`} className="whitespace-nowrap">
                                 Inspect
-                                <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                                <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                               </Link>
                             </Button>
                           </TableCell>
@@ -1358,7 +1358,7 @@ export function DocumentsPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleExportYearEndBundle}>
-              <FileArchive className="mr-1.5 h-4 w-4" />
+              <FileArchive className="me-1.5 h-4 w-4" />
               Export Year-End Tax &amp; Accounting Bundle
             </Button>
             <Button variant="outline" size="sm" asChild>
@@ -1402,12 +1402,12 @@ export function DocumentsPage() {
               </SelectContent>
             </Select>
             <div className="relative w-full sm:w-56">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search document or ref..."
-                className="h-9 pl-8 text-xs"
+                className="h-9 ps-8 text-xs"
               />
             </div>
           </div>
@@ -1430,7 +1430,7 @@ export function DocumentsPage() {
                   setQuery("");
                 }}
               >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Reset Filters
               </Button>
             </div>
@@ -1445,7 +1445,7 @@ export function DocumentsPage() {
                       <TableHead>Account</TableHead>
                       <TableHead>Reference</TableHead>
                       <TableHead>Issued</TableHead>
-                      <TableHead className="text-right">Actions</TableHead>
+                      <TableHead className="text-end">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1492,7 +1492,7 @@ export function DocumentsPage() {
                           </TableCell>
                           <TableCell className="font-mono text-xs">{d.refCode}</TableCell>
                           <TableCell className="font-mono text-xs">{d.issuedAt}</TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <div className="inline-flex items-center gap-1">
                               <Button
                                 type="button"
@@ -1625,7 +1625,7 @@ export function DocumentViewerPage() {
                         toast({ title: `Downloaded ${doc.refCode}.svg` });
                       }}
                     >
-                      <Download className="mr-1.5 h-3.5 w-3.5" />
+                      <Download className="me-1.5 h-3.5 w-3.5" />
                       Download SVG
                     </Button>
                     <Button
@@ -1640,22 +1640,22 @@ export function DocumentViewerPage() {
                         )
                       }
                     >
-                      <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+                      <ImageIcon className="me-1.5 h-3.5 w-3.5" />
                       Download PNG
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setShareOpen(true)}>
-                      <Share2 className="mr-1.5 h-3.5 w-3.5" />
+                      <Share2 className="me-1.5 h-3.5 w-3.5" />
                       Share &amp; Verify
                     </Button>
                   </>
                 ) : (
                   <Button variant="outline" size="sm" onClick={() => copyRef(doc.refCode)}>
-                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    <Copy className="me-1.5 h-3.5 w-3.5" />
                     Copy Ref
                   </Button>
                 )}
                 <Button size="sm" onClick={() => window.print()}>
-                  <Printer className="mr-1.5 h-3.5 w-3.5" />
+                  <Printer className="me-1.5 h-3.5 w-3.5" />
                   Print / Save PDF
                 </Button>
               </div>
@@ -1775,7 +1775,7 @@ export function DocumentViewerPage() {
                     </div>
                     {isSigned ? (
                       <Badge className="bg-emerald-600 text-white">
-                        <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                        <CheckCircle2 className="me-1 h-3.5 w-3.5" />
                         Counter-Signed
                       </Badge>
                     ) : null}
@@ -1806,7 +1806,7 @@ export function DocumentViewerPage() {
                           });
                         }}
                       >
-                        <PenLine className="mr-1.5 h-3.5 w-3.5" />
+                        <PenLine className="me-1.5 h-3.5 w-3.5" />
                         Sign Agreement
                       </Button>
                     </div>
@@ -1838,7 +1838,7 @@ export function DocumentViewerPage() {
                 <Button variant="outline" size="sm" className="print:hidden" asChild>
                   <Link href="/account-statement">
                     Open Full Interactive MT5 Account Statement
-                    <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                    <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
                   </Link>
                 </Button>
               </div>
@@ -1869,7 +1869,7 @@ export function DocumentViewerPage() {
                 <Button size="sm" className="print:hidden" asChild>
                   <Link href={`/tax-statement-detail?id=${doc.id}`}>
                     Open Full 1099-NEC Annual Tax Statement
-                    <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                    <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
                   </Link>
                 </Button>
               </div>
@@ -1883,7 +1883,7 @@ export function DocumentViewerPage() {
                 <Button size="sm" variant="outline" className="print:hidden" asChild>
                   <Link href={`/invoice-detail?order=${encodeURIComponent(doc.refCode)}`}>
                     Open Full Commercial VAT Invoice
-                    <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                    <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
                   </Link>
                 </Button>
               </div>
@@ -2045,7 +2045,7 @@ export function TaxDocumentsPage() {
               </SelectContent>
             </Select>
             <Button size="sm" variant="outline" onClick={handleExportAnnualTaxCsv}>
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Export {taxYear} CSV
             </Button>
             <Button size="sm" asChild>
@@ -2103,7 +2103,7 @@ export function TaxDocumentsPage() {
                 className="h-7 text-xs"
                 onClick={handleDownloadSignedForm}
               >
-                <Download className="mr-1 h-3 w-3" />
+                <Download className="me-1 h-3 w-3" />
                 Download Signed Form
               </Button>
             ) : null}
@@ -2220,7 +2220,7 @@ export function TaxDocumentsPage() {
                 By e-signing, you certify under penalties of perjury that the residency, classification, and TIN details above are true, correct, and complete.
               </p>
               <Button type="submit" size="sm" className="shrink-0">
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                 E-Sign {formType}
               </Button>
             </div>
@@ -2327,16 +2327,16 @@ export function TaxStatementDetailPage() {
                 </SelectContent>
               </Select>
               <Button variant="outline" size="sm" onClick={handleExportCsv}>
-                <Download className="mr-1.5 h-4 w-4" />
+                <Download className="me-1.5 h-4 w-4" />
                 Export CSV
               </Button>
               <Button size="sm" onClick={() => window.print()}>
-                <Printer className="mr-1.5 h-4 w-4" />
+                <Printer className="me-1.5 h-4 w-4" />
                 Print / Save PDF
               </Button>
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/tax-documents">
-                  <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                  <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
                   Tax Center
                 </Link>
               </Button>
@@ -2431,8 +2431,8 @@ export function TaxStatementDetailPage() {
                       <TableHead className="text-xs">Settled Date</TableHead>
                       <TableHead className="text-xs">Account</TableHead>
                       <TableHead className="text-xs">Rail &amp; Ref</TableHead>
-                      <TableHead className="text-right text-xs">Gross Profit</TableHead>
-                      <TableHead className="text-right text-xs">Net Disbursed</TableHead>
+                      <TableHead className="text-end text-xs">Gross Profit</TableHead>
+                      <TableHead className="text-end text-xs">Net Disbursed</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
@@ -2446,10 +2446,10 @@ export function TaxStatementDetailPage() {
                         <TableCell className="text-muted-foreground">
                           {p.methodLabel} · <span className="font-mono">{p.txHashOrRef}</span>
                         </TableCell>
-                        <TableCell className="text-right font-mono tabular-nums">
+                        <TableCell className="text-end font-mono tabular-nums">
                           {formatUsd(p.grossProfitUsd)}
                         </TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <TableCell className="text-end font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {formatUsd(p.netPayoutUsd)}
                         </TableCell>
                       </TableRow>
@@ -2478,7 +2478,7 @@ export function TaxStatementDetailPage() {
                       <TableHead className="text-xs">Date</TableHead>
                       <TableHead className="text-xs">Program Description</TableHead>
                       <TableHead className="text-xs">Payment Rail</TableHead>
-                      <TableHead className="text-right text-xs">Fee Paid (USD)</TableHead>
+                      <TableHead className="text-end text-xs">Fee Paid (USD)</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
@@ -2490,14 +2490,14 @@ export function TaxStatementDetailPage() {
                         <TableCell className="text-muted-foreground">
                           {p.paymentMethodLabel}
                         </TableCell>
-                        <TableCell className="text-right font-mono font-semibold tabular-nums">
+                        <TableCell className="text-end font-mono font-semibold tabular-nums">
                           {formatUsd(p.amountPaidUsd)}
                         </TableCell>
                       </TableRow>
                     ))}
                     <TableRow className="bg-muted/25 font-semibold">
                       <TableCell colSpan={4}>Total Deductible Evaluation &amp; Reset Fees</TableCell>
-                      <TableCell className="text-right font-mono tabular-nums">
+                      <TableCell className="text-end font-mono tabular-nums">
                         {formatUsd(totalDeductibleFeesUsd)}
                       </TableCell>
                     </TableRow>
@@ -2577,12 +2577,12 @@ export function InvoiceDetailPage() {
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild>
                 <Link href="/purchase-history">
-                  <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                  <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
                   Back to Purchase History
                 </Link>
               </Button>
               <Button size="sm" onClick={() => window.print()}>
-                <Printer className="mr-1.5 h-4 w-4" />
+                <Printer className="me-1.5 h-4 w-4" />
                 Print / Save PDF
               </Button>
             </div>
@@ -2608,7 +2608,7 @@ export function InvoiceDetailPage() {
               >
                 {stampText}
               </div>
-              <div className="text-right font-mono text-xs">
+              <div className="text-end font-mono text-xs">
                 <div className="font-semibold text-foreground">INV-{purchase.orderNumber}</div>
                 <div className="text-muted-foreground">Order: {purchase.orderNumber}</div>
                 <div className="text-muted-foreground">
@@ -2685,8 +2685,8 @@ export function InvoiceDetailPage() {
                 <TableRow className="bg-muted/35">
                   <TableHead className="text-xs">Description</TableHead>
                   <TableHead className="text-xs">Refund Status</TableHead>
-                  <TableHead className="text-right text-xs">Qty</TableHead>
-                  <TableHead className="text-right text-xs">Amount (USD)</TableHead>
+                  <TableHead className="text-end text-xs">Qty</TableHead>
+                  <TableHead className="text-end text-xs">Amount (USD)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="text-xs">
@@ -2711,8 +2711,8 @@ export function InvoiceDetailPage() {
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-right font-mono">1</TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
+                  <TableCell className="text-end font-mono">1</TableCell>
+                  <TableCell className="text-end font-mono tabular-nums">
                     ${subtotalBeforeDiscountUsd.toFixed(2)}
                   </TableCell>
                 </TableRow>
@@ -2723,7 +2723,7 @@ export function InvoiceDetailPage() {
                       Promotional Discount Applied ({purchase.discountCode} · {inferredDiscountPct}%
                       OFF)
                     </TableCell>
-                    <TableCell className="text-right font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    <TableCell className="text-end font-mono text-emerald-700 dark:text-emerald-400 tabular-nums">
                       -${discountAmountUsd.toFixed(2)}
                     </TableCell>
                   </TableRow>
@@ -2733,14 +2733,14 @@ export function InvoiceDetailPage() {
                   <TableCell colSpan={3} className="text-muted-foreground">
                     VAT / Sales Tax (0.00% — Zero-Rated / Reverse Charge Cross-Border Digital Services)
                   </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">$0.00</TableCell>
+                  <TableCell className="text-end font-mono tabular-nums">$0.00</TableCell>
                 </TableRow>
 
                 <TableRow className="bg-muted/25 font-semibold">
                   <TableCell colSpan={3} className="text-sm">
                     Total {purchase.status === "refunded" ? "Refunded" : "Paid"} (USD)
                   </TableCell>
-                  <TableCell className="text-right font-mono text-base font-bold tabular-nums">
+                  <TableCell className="text-end font-mono text-base font-bold tabular-nums">
                     ${purchase.amountPaidUsd.toFixed(2)}
                   </TableCell>
                 </TableRow>

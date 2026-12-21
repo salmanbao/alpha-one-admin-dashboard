@@ -658,8 +658,8 @@ function PrimaryProviderCard({
 }) {
   return (
     <div className="relative overflow-hidden rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 to-background p-4 dark:border-emerald-900 dark:from-emerald-950/30">
-      <span className="absolute inset-y-0 left-0 w-1 bg-emerald-500" />
-      <div className="flex flex-col gap-4 pl-2 md:flex-row md:items-start md:justify-between">
+      <span className="absolute inset-y-0 start-0 w-1 bg-emerald-500" />
+      <div className="flex flex-col gap-4 ps-2 md:flex-row md:items-start md:justify-between">
         <div className="flex items-start gap-3">
           <ProviderLogo id={provider.id} name={provider.name} size="lg" />
           <div className="min-w-0">
@@ -674,7 +674,7 @@ function PrimaryProviderCard({
                 variant="outline"
                 className="border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
               >
-                <Crown className="mr-1 h-3 w-3" />
+                <Crown className="me-1 h-3 w-3" />
                 Primary
               </Badge>
             </div>
@@ -702,15 +702,15 @@ function PrimaryProviderCard({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={onEdit}>
-            <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+            <Edit3 className="me-1.5 h-3.5 w-3.5" />
             Edit
           </Button>
           <Button size="sm" variant="outline" onClick={onTest}>
-            <TestTube className="mr-1.5 h-3.5 w-3.5" />
+            <TestTube className="me-1.5 h-3.5 w-3.5" />
             Test Connection
           </Button>
           <Button size="sm" variant="ghost" onClick={onDeactivate}>
-            <Power className="mr-1.5 h-3.5 w-3.5" />
+            <Power className="me-1.5 h-3.5 w-3.5" />
             Deactivate
           </Button>
         </div>
@@ -768,7 +768,7 @@ function RowActions({
   return (
     <div className="flex items-center gap-1">
       <Button size="sm" variant="outline" onClick={onEdit}>
-        <Edit3 className="mr-1 h-3 w-3" />
+        <Edit3 className="me-1 h-3 w-3" />
         Edit
       </Button>
       <Button size="sm" variant="ghost" onClick={onTest}>
@@ -778,9 +778,9 @@ function RowActions({
       {provider.isPrimary ? (
         <Badge
           variant="outline"
-          className="ml-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+          className="ms-1 border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
         >
-          <Crown className="mr-1 h-3 w-3" />
+          <Crown className="me-1 h-3 w-3" />
           Primary
         </Badge>
       ) : (
@@ -795,7 +795,7 @@ function RowActions({
               : "Set as primary provider"
           }
         >
-          <Crown className="mr-1 h-3 w-3" />
+          <Crown className="me-1 h-3 w-3" />
           Set Primary
         </Button>
       )}
@@ -819,7 +819,7 @@ function AddProviderCard({ onBrowse }: { onBrowse: () => void }) {
         control when it goes live.
       </p>
       <Button size="sm" className="mt-3" onClick={onBrowse}>
-        <Plus className="mr-1.5 h-3.5 w-3.5" />
+        <Plus className="me-1.5 h-3.5 w-3.5" />
         Browse providers
       </Button>
     </div>
@@ -852,14 +852,14 @@ function FallbackOrderSection({
         <Collapsible open={helpOpen} onOpenChange={setHelpOpen}>
           <CollapsibleTrigger asChild>
             <Button size="sm" variant="ghost">
-              <HelpCircle className="mr-1 h-3.5 w-3.5" />
+              <HelpCircle className="me-1 h-3.5 w-3.5" />
               How it works
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-2">
             <div className="rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-300">
               <p className="font-medium">Cascade contract</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              <ul className="mt-1 list-disc space-y-0.5 ps-4">
                 <li>Each submission tries the Primary first.</li>
                 <li>
                   On error / timeout / 5xx, the next enabled provider in
@@ -1089,7 +1089,7 @@ function EditProviderSheet({
         className="w-full sm:max-w-[560px] overflow-y-auto"
       >
         <SheetHeader>
-          <div className="flex items-start justify-between gap-3 pr-6">
+          <div className="flex items-start justify-between gap-3 pe-6">
             <div className="flex items-center gap-3">
               <ProviderLogo id={provider.id} name={provider.name} size="md" />
               <div className="min-w-0">
@@ -1189,7 +1189,7 @@ function EditProviderSheet({
                   toast({ title: "Signing secret generated", description: "Click Save changes to persist the new secret." });
                 }}
               >
-                <RotateCcw className="mr-1 h-3 w-3" />
+                <RotateCcw className="me-1 h-3 w-3" />
                 Rotate
               </Button>
             </div>
@@ -1228,7 +1228,7 @@ function EditProviderSheet({
                 Verify inbound <code className="font-mono">applicantReviewed</code> signature
               </span>
               <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={handleRunWebhookTest}>
-                <Send className="mr-1 h-3 w-3" />
+                <Send className="me-1 h-3 w-3" />
                 Test applicantReviewed
               </Button>
             </div>
@@ -1340,18 +1340,18 @@ function EditProviderSheet({
         <SheetFooter className="flex-col gap-2 sm:flex-col sm:gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Button onClick={handleSave} className="flex-1">
-              <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+              <Edit3 className="me-1.5 h-3.5 w-3.5" />
               Save changes
             </Button>
             <Button variant="outline" onClick={handleTest}>
-              <TestTube className="mr-1.5 h-3.5 w-3.5" />
+              <TestTube className="me-1.5 h-3.5 w-3.5" />
               Test Connection
             </Button>
           </div>
           <AlertDialog open={deactivateOpen} onOpenChange={setDeactivateOpen}>
             <AlertDialogTrigger asChild>
               <Button variant="ghost" className="w-full text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/30">
-                <Power className="mr-1.5 h-3.5 w-3.5" />
+                <Power className="me-1.5 h-3.5 w-3.5" />
                 Deactivate provider
               </Button>
             </AlertDialogTrigger>
@@ -1948,7 +1948,7 @@ export function KycProvidersPage() {
           onActivatePrimary={() => handleActivatePrimary(row)}
         />
       ),
-      className: "text-right",
+      className: "text-end",
     },
   ];
 
@@ -2017,7 +2017,7 @@ export function KycProvidersPage() {
         term={`Across all ${term("account")} KYC submissions · ${providers.length} providers configured`}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport}>
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            <RefreshCw className="me-1.5 h-3.5 w-3.5" />
             Export CSV
           </Button>
         }
@@ -2079,11 +2079,11 @@ export function KycProvidersPage() {
           toolbar={
             <>
               <Button size="sm" variant="outline" onClick={handleExport}>
-                <RefreshCw className="mr-1 h-3 w-3" />
+                <RefreshCw className="me-1 h-3 w-3" />
                 Export
               </Button>
               <Button size="sm" onClick={() => setMarketplaceOpen(true)}>
-                <Plus className="mr-1 h-3 w-3" />
+                <Plus className="me-1 h-3 w-3" />
                 Add provider
               </Button>
             </>
@@ -2151,7 +2151,7 @@ export function KycProvidersPage() {
               className="h-8 text-xs"
             />
             <Button size="sm" className="h-8" onClick={addCountryRoutingRule}>
-              <Plus className="mr-1 h-3.5 w-3.5" />
+              <Plus className="me-1 h-3.5 w-3.5" />
               Add Rule
             </Button>
           </div>

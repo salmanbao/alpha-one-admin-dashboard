@@ -294,7 +294,7 @@ function SectionCard({
       onOpenChange={setOpen}
       className="rounded-lg border bg-card"
     >
-      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 p-4 text-left hover:bg-muted/30">
+      <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 p-4 text-start hover:bg-muted/30">
         <div className="flex items-center gap-2">
           <Icon className="h-4 w-4 text-muted-foreground" />
           <div>
@@ -411,7 +411,7 @@ export function AccountConfigurationPage() {
     return (
       <Page>
         <Button variant="ghost" size="sm" onClick={() => navigate("trading-accounts")} className="w-fit">
-          <ArrowLeft className="mr-1 h-4 w-4" /> Back
+          <ArrowLeft className="me-1 h-4 w-4" /> Back
         </Button>
         <p className="text-muted-foreground">Account not found.</p>
       </Page>
@@ -563,7 +563,7 @@ export function AccountConfigurationPage() {
         // (the parent view). Previously mislabeled and went to trader-detail.
         onClick={() => navigate("account-workspace", { id: account.id })}
       >
-        <ArrowLeft className="mr-1 h-4 w-4" /> Back to Account
+        <ArrowLeft className="me-1 h-4 w-4" /> Back to Account
       </Button>
 
       <PageHeader
@@ -926,7 +926,7 @@ export function AccountConfigurationPage() {
                 />
                 {draftReady.drawdownLocked ? (
                   <Badge variant="outline" className="text-[10px] border-rose-500/40 text-rose-700 dark:text-rose-400">
-                    <Lock className="mr-1 h-3 w-3" /> Locked
+                    <Lock className="me-1 h-3 w-3" /> Locked
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-700 dark:text-emerald-400">
@@ -1072,7 +1072,7 @@ export function AccountConfigurationPage() {
                 />
                 {draftReady.copyTradingDetected ? (
                   <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="mr-1 h-3 w-3" /> Flagged
+                    <AlertTriangle className="me-1 h-3 w-3" /> Flagged
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-[10px]">Not flagged</Badge>

@@ -110,7 +110,7 @@ export function GlobalMarketCalendarPage() {
         icon={CalendarClock}
         actions={
           <Button size="sm" onClick={() => setEventDialogOpen(true)}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
+            <Plus className="me-1.5 h-3.5 w-3.5" />
             Publish Schedule Event
           </Button>
         }
@@ -163,7 +163,7 @@ export function GlobalMarketCalendarPage() {
                   <TableHead>Status</TableHead>
                   <TableHead>Operational Reason</TableHead>
                   <TableHead>Updated By</TableHead>
-                  <TableHead className="text-right">Emergency Control</TableHead>
+                  <TableHead className="text-end">Emergency Control</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -180,7 +180,7 @@ export function GlobalMarketCalendarPage() {
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{halt.reason}</TableCell>
                     <TableCell className="text-xs">{halt.updatedBy}</TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button
                         size="sm"
                         variant={halt.halted ? "outline" : "destructive"}
@@ -200,7 +200,7 @@ export function GlobalMarketCalendarPage() {
                           });
                         }}
                       >
-                        <ShieldOff className="mr-1.5 h-3.5 w-3.5" />
+                        <ShieldOff className="me-1.5 h-3.5 w-3.5" />
                         {halt.halted ? "Resume Trading" : "Halt Symbol"}
                       </Button>
                     </TableCell>
@@ -227,7 +227,7 @@ export function GlobalMarketCalendarPage() {
                   <TableHead>UTC Window</TableHead>
                   <TableHead>Affected Symbols</TableHead>
                   <TableHead>Broadcast Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-end">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -254,7 +254,7 @@ export function GlobalMarketCalendarPage() {
                         {ev.broadcasted ? "Synced Fleet-Wide" : "Draft / Pending"}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button
                         size="sm"
                         variant={ev.broadcasted ? "outline" : "default"}
@@ -266,7 +266,7 @@ export function GlobalMarketCalendarPage() {
                           });
                         }}
                       >
-                        <Radio className="mr-1.5 h-3.5 w-3.5" />
+                        <Radio className="me-1.5 h-3.5 w-3.5" />
                         {ev.broadcasted ? "Re-Broadcast" : "Broadcast Now"}
                       </Button>
                     </TableCell>

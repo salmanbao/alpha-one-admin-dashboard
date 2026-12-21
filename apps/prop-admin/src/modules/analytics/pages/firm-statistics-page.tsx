@@ -320,7 +320,7 @@ export function FirmStatisticsPage() {
               ))}
             </div>
             <Button size="sm" variant="outline" onClick={exportCsv}>
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
           </div>
         }

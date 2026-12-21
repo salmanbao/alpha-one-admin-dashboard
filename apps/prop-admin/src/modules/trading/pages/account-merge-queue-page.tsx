@@ -180,7 +180,7 @@ export function AccountMergeQueuePage() {
                       )}
                     </div>
                     {!validation.eligible ? (
-                      <ul className="mt-1.5 list-disc pl-5 text-[11px]">
+                      <ul className="mt-1.5 list-disc ps-5 text-[11px]">
                         {validation.reasons.map((r) => (
                           <li key={r}>{r}</li>
                         ))}

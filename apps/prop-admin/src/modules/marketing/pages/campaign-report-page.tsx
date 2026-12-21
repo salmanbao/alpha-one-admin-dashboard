@@ -213,8 +213,8 @@ export function CampaignReportPage() {
                 ))}
               </SelectContent>
             </Select>
-            <Button size="sm" variant="outline" onClick={exportCsv}><Download className="mr-1 h-4 w-4" />CSV</Button>
-            <Button size="sm" variant="outline" onClick={exportPdf}><Printer className="mr-1 h-4 w-4" />PDF</Button>
+            <Button size="sm" variant="outline" onClick={exportCsv}><Download className="me-1 h-4 w-4" />CSV</Button>
+            <Button size="sm" variant="outline" onClick={exportPdf}><Printer className="me-1 h-4 w-4" />PDF</Button>
           </div>
         }
       />
@@ -238,7 +238,7 @@ export function CampaignReportPage() {
                       <span className="font-medium">{f.label}</span>
                       <span className="tabular-nums">
                         {f.value.toLocaleString()}
-                        <span className="ml-2 text-muted-foreground">{f.ofDeliveredPct}%</span>
+                        <span className="ms-2 text-muted-foreground">{f.ofDeliveredPct}%</span>
                       </span>
                     </div>
                     <div className="mt-1 h-6 w-full overflow-hidden rounded bg-muted">
@@ -327,7 +327,7 @@ export function CampaignReportPage() {
                   <button
                     key={f.id}
                     type="button"
-                    className="flex w-full items-center gap-2 rounded border px-2 py-1.5 text-left hover:bg-muted/50"
+                    className="flex w-full items-center gap-2 rounded border px-2 py-1.5 text-start hover:bg-muted/50"
                     onClick={() => setChecks((k) => ({ ...k, [f.id]: !k[f.id] }))}
                   >
                     {checks[f.id] ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Circle className="h-4 w-4 text-muted-foreground" />}

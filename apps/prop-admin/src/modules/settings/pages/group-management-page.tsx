@@ -351,7 +351,7 @@ export function GroupManagementPage() {
         icon={UsersRound}
         actions={
           <Button size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" /> Add Group
+            <Plus className="me-1 h-4 w-4" /> Add Group
           </Button>
         }
       />
@@ -369,7 +369,7 @@ export function GroupManagementPage() {
             <div className="mb-3 flex items-center justify-between gap-2">
               <p className="text-sm font-medium">
                 Groups{" "}
-                <span className="ml-1 text-xs text-muted-foreground">
+                <span className="ms-1 text-xs text-muted-foreground">
                   ({filteredGroups.length})
                 </span>
               </p>
@@ -388,12 +388,12 @@ export function GroupManagementPage() {
               </div>
             </div>
             <div className="relative mb-3 w-full">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search groups…"
-                className="h-8 pl-8 text-xs"
+                className="h-8 ps-8 text-xs"
                 aria-label="Search groups"
               />
             </div>
@@ -441,7 +441,7 @@ export function GroupManagementPage() {
                             style={{ background: g.color }}
                           />
                           <span className="font-medium text-foreground">{g.name}</span>
-                          <Badge variant="secondary" className="ml-auto h-5 px-1.5 text-[10px]">
+                          <Badge variant="secondary" className="ms-auto h-5 px-1.5 text-[10px]">
                             {g.memberIds.length} members
                           </Badge>
                         </div>
@@ -482,7 +482,7 @@ export function GroupManagementPage() {
                         <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Email</TableHead>
                         <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Type</TableHead>
                         <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Status</TableHead>
-                        <TableHead className="h-9 px-3 text-xs uppercase tracking-wide text-right">Action</TableHead>
+                        <TableHead className="h-9 px-3 text-xs uppercase tracking-wide text-end">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -522,7 +522,7 @@ export function GroupManagementPage() {
                                 {m.status}
                               </StatusBadge>
                             </TableCell>
-                            <TableCell className="px-3 py-2.5 text-right">
+                            <TableCell className="px-3 py-2.5 text-end">
                               <Button
                                 size="sm"
                                 variant="ghost"
@@ -541,10 +541,10 @@ export function GroupManagementPage() {
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   <Button size="sm" variant="outline" onClick={handleExportMembers}>
-                    <Download className="mr-1 h-3.5 w-3.5" /> Export Members
+                    <Download className="me-1 h-3.5 w-3.5" /> Export Members
                   </Button>
                   <Button size="sm" onClick={openAddMember}>
-                    <Plus className="mr-1 h-3.5 w-3.5" /> Add Member
+                    <Plus className="me-1 h-3.5 w-3.5" /> Add Member
                   </Button>
                 </div>
               </div>
@@ -623,15 +623,15 @@ export function GroupManagementPage() {
             </DialogHeader>
             <div className="space-y-3">
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={memberSearch}
                   onChange={(e) => setMemberSearch(e.target.value)}
                   placeholder="Search directory by name or email…"
-                  className="h-8 pl-8 text-xs"
+                  className="h-8 ps-8 text-xs"
                 />
               </div>
-              <div className="max-h-64 space-y-1.5 overflow-y-auto pr-1">
+              <div className="max-h-64 space-y-1.5 overflow-y-auto pe-1">
                 {availableCandidates.length === 0 ? (
                   <p className="py-6 text-center text-xs text-muted-foreground">No additional matching users available.</p>
                 ) : (
@@ -698,7 +698,7 @@ export function GroupManagementPage() {
             </div>
             <DialogFooter className="flex-wrap gap-2 sm:justify-between">
               <Button size="sm" variant="outline" onClick={handleBulkExport}>
-                <Download className="mr-1 h-3.5 w-3.5" /> Export Selected CSV
+                <Download className="me-1 h-3.5 w-3.5" /> Export Selected CSV
               </Button>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setBulkOpen(false)}>Cancel</Button>

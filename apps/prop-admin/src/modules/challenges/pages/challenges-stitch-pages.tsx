@@ -86,13 +86,13 @@ function formatChallengeStatus(status: string): string {
   return status.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function MsIconSafe({ name = "more_vert" }: { name?: string }) {
+function PortalIconSafe({ name = "more_vert" }: { name?: string }) {
   return <span aria-hidden className="ms-icon text-[18px] leading-none">{name}</span>;
 }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-semibold text-ink">{label}</Label>
+      <Label className="text-xs font-semibold text-foreground">{label}</Label>
       {children}
     </div>
   );
@@ -113,7 +113,7 @@ function chTone(s: Challenge["status"]): "positive" | "negative" | "warning" | "
   }
 }
 function Select_({ children, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp" {...props}>{children}</select>;
+  return <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary" {...props}>{children}</select>;
 }
 
 function RowMenu({ items }: { items: { label: string; icon: string; action: () => void; danger?: boolean }[] }) {
@@ -126,12 +126,12 @@ function RowMenu({ items }: { items: { label: string; icon: string; action: () =
   }, []);
   return (
     <div ref={ref} className="relative" onClick={(e) => e.stopPropagation()}>
-      <button type="button" aria-label="Row actions" onClick={() => setOpen((o) => !o)} className="rounded-lg p-1.5 text-ink-variant transition-colors hover:bg-sfc hover:text-ink"><MsIconSafe /></button>
+      <button type="button" aria-label="Row actions" onClick={() => setOpen((o) => !o)} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"><PortalIconSafe /></button>
       {open ? (
-        <div className="absolute right-0 top-9 z-40 w-52 overflow-hidden rounded-xl bg-sfc-lowest py-1 shadow-xl ring-1 ring-sfc-high">
+        <div className="absolute end-0 top-9 z-40 w-52 overflow-hidden rounded-xl bg-card py-1 shadow-xl ring-1 ring-border">
           {items.map((it) => (
-            <button key={it.label} type="button" onClick={() => { setOpen(false); it.action(); }} className={cn("flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-sfc", it.danger ? "text-terr" : "text-ink-variant hover:text-ink")}>
-              <MsIconSafe name={it.icon} />{it.label}
+            <button key={it.label} type="button" onClick={() => { setOpen(false); it.action(); }} className={cn("flex w-full items-center gap-2.5 px-3 py-2 text-start text-xs font-medium transition-colors hover:bg-muted/60", it.danger ? "text-destructive" : "text-muted-foreground hover:text-foreground")}>
+              <PortalIconSafe name={it.icon} />{it.label}
             </button>
           ))}
         </div>
@@ -260,8 +260,8 @@ export function ChallengesOverviewStitchPage() {
         <StitchKpi label="Avg Progress" value={`${Math.round(challenges.reduce((s, c) => s + c.progressPct, 0) / Math.max(1, challenges.length))}%`} icon="speed" hint="Across active challenges" />
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-3 shadow-sm" role="group" aria-label="Challenge programs and operations">
-        <span className="mr-1 text-xs font-semibold text-tsc">Programs &amp; Policy:</span>
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/40 p-3 shadow-sm" role="group" aria-label="Challenge programs and operations">
+        <span className="me-1 text-xs font-semibold text-muted-foreground">Programs &amp; Policy:</span>
         <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="trending_up" onClick={() => navigate("scaling-plan")}>Scaling Plan</StitchButton>
         <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="percent" onClick={() => navigate("profit-split-tiers")}>Profit-Split Tiers</StitchButton>
         <StitchButton variant="surface" className="h-7 px-2.5 text-xs whitespace-nowrap" icon="policy" onClick={() => navigate("challenge-commercial-policy")}>Commercial Policy</StitchButton>
@@ -278,7 +278,7 @@ export function ChallengesOverviewStitchPage() {
       </div>
 
       <StitchCard className="p-0">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sfc-high/60 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-4 py-3">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter challenges by status">
             {([
               { id: "all", label: `All (${challenges.length})` },
@@ -304,7 +304,7 @@ export function ChallengesOverviewStitchPage() {
               aria-label="Search challenges"
               className="h-8 w-56 text-xs"
             />
-            <span className="text-[11px] font-medium text-ink-variant tabular-nums">
+            <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
               {visibleChallenges.length} shown
             </span>
           </div>
@@ -314,11 +314,11 @@ export function ChallengesOverviewStitchPage() {
           onRowClick={(c) => openPanel("challenge-edit", { id: c.id })}
           rows={visibleChallenges}
           columns={[
-            { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
+            { header: "Trader", cell: (c) => <span className="font-semibold text-foreground">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },
-            { header: "Phase", cell: (c) => <span className="text-xs font-medium text-ink-variant">{formatChallengePhase(c.phase)}</span> },
-            { header: "Progress", cell: (c) => <div className="flex items-center gap-2"><StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} className="w-20" /><span className="text-[11px] font-semibold text-ink tabular-nums">{c.progressPct}%</span></div> },
-            { header: "Days Left", cell: (c) => <span className={cn("tabular-nums", c.daysLeft <= 3 && "font-bold text-terr")}>{c.daysLeft}d</span>, numeric: true },
+            { header: "Phase", cell: (c) => <span className="text-xs font-medium text-muted-foreground">{formatChallengePhase(c.phase)}</span> },
+            { header: "Progress", cell: (c) => <div className="flex items-center gap-2"><StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} className="w-20" /><span className="text-[11px] font-semibold text-foreground tabular-nums">{c.progressPct}%</span></div> },
+            { header: "Days Left", cell: (c) => <span className={cn("tabular-nums", c.daysLeft <= 3 && "font-bold text-destructive")}>{c.daysLeft}d</span>, numeric: true },
             { header: "Status", cell: (c) => <StitchStateBadge state={formatChallengeStatus(c.status)} tone={chTone(c.status)} meaning={`Challenge is ${formatChallengeStatus(c.status)}`} /> },
             {
               header: "",
@@ -372,7 +372,7 @@ export function ChallengesOverviewStitchPage() {
         </>}
       >
         <div className="space-y-3">
-          <p className="text-sm leading-relaxed text-ink-variant">
+          <p className="text-sm leading-relaxed text-muted-foreground">
             The challenge ends immediately as failed. Open positions are closed and the trader is notified. This cannot be undone.
           </p>
           <Field label="Reason (required)">
@@ -394,7 +394,7 @@ export function ChallengesOverviewStitchPage() {
               placeholder="6-digit authenticator code"
               aria-label="6-digit authenticator code"
             />
-            <p className="text-[11px] text-ink-variant">Re-verification expires 5 minutes after sign-in. Enter your 6-digit authenticator code to confirm.</p>
+            <p className="text-[11px] text-muted-foreground">Re-verification expires 5 minutes after sign-in. Enter your 6-digit authenticator code to confirm.</p>
           </Field>
           {failError ? (
             <p role="alert" className="rounded-lg bg-error-container px-3 py-2 text-xs font-semibold text-error">{failError}</p>
@@ -414,7 +414,7 @@ export function ChallengesOverviewStitchPage() {
           <Field label="Amount"><Input className="stitch-input" type="number" value={payoutAmount} onChange={(e) => setPayoutAmount(e.target.value)} /></Field>
           <Field label="Method">
             <select
-              className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp"
+              className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary"
               value={payoutMethod}
               onChange={(e) => setPayoutMethod(e.target.value)}
             >
@@ -472,25 +472,25 @@ export function ActiveChallengesStitchPage() {
             <StitchCard key={c.id} interactive onClick={() => openPanel("challenge-edit", { id: c.id })}>
               <div className="flex items-start justify-between gap-2 pb-3">
                 <div className="min-w-0">
-                  <p className="truncate font-serif text-sm font-bold text-ink">{c.traderName}</p>
-                  <p className="truncate text-[11px] text-ink-variant">{c.name} · {formatChallengePhase(c.phase)}</p>
+                  <p className="truncate font-serif text-sm font-bold text-foreground">{c.traderName}</p>
+                  <p className="truncate text-[11px] text-muted-foreground">{c.name} · {formatChallengePhase(c.phase)}</p>
                 </div>
                 <span
                   className={cn(
                     "shrink-0 whitespace-nowrap text-xs font-semibold tabular-nums",
-                    c.daysLeft <= 3 ? "text-error" : "text-ink-variant",
+                    c.daysLeft <= 3 ? "text-error" : "text-muted-foreground",
                   )}
                 >
                   {c.daysLeft}d left
                 </span>
               </div>
               <StitchProgress value={c.progressPct} tone={c.progressPct >= 70 ? "positive" : "warning"} />
-              <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-ink-variant">
+              <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                 <span className="tabular-nums">{money(c.currentProfit)} of {money(c.profitTarget)}</span>
                 {canUpdate || noteCount > 0 ? (
                   <button
                     type="button"
-                    className="whitespace-nowrap font-semibold text-tp hover:underline"
+                    className="whitespace-nowrap font-semibold text-primary hover:underline"
                     onClick={(e) => { e.stopPropagation(); setNoteTarget(c); }}
                   >
                     {noteCount > 0 ? `Notes (${noteCount})` : "+ Note"}
@@ -536,12 +536,12 @@ export function ActiveChallengesStitchPage() {
       >
         <div className="space-y-3">
           {noteTarget?.operatorNotes?.length ? (
-            <div className="space-y-1.5 rounded-lg bg-sfc-low p-2.5 text-xs">
-              <p className="text-[11px] font-semibold text-ink-variant">Recorded notes</p>
+            <div className="space-y-1.5 rounded-lg bg-muted/40 p-2.5 text-xs">
+              <p className="text-[11px] font-semibold text-muted-foreground">Recorded notes</p>
               {noteTarget.operatorNotes.map((n) => (
-                <div key={n.id} className="rounded bg-sfc-lowest px-2.5 py-1.5 shadow-sm">
-                  <p className="text-ink">{n.body}</p>
-                  <p className="mt-0.5 text-[10px] text-ink-variant tabular-nums">{n.pinned ? "Pinned · " : ""}{new Date(n.createdAt).toLocaleString("en-US")}</p>
+                <div key={n.id} className="rounded bg-card px-2.5 py-1.5 shadow-sm">
+                  <p className="text-foreground">{n.body}</p>
+                  <p className="mt-0.5 text-[10px] text-muted-foreground tabular-nums">{n.pinned ? "Pinned · " : ""}{new Date(n.createdAt).toLocaleString("en-US")}</p>
                 </div>
               ))}
             </div>
@@ -549,7 +549,7 @@ export function ActiveChallengesStitchPage() {
           {canUpdate ? (
             <>
               <Field label="Note"><Textarea className="stitch-input min-h-24" value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder="Add operational note for risk & support…" /></Field>
-              <div className="mt-2"><label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Pin to top<Switch checked={notePinned} onCheckedChange={setNotePinned} /></label></div>
+              <div className="mt-2"><label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Pin to top<Switch checked={notePinned} onCheckedChange={setNotePinned} /></label></div>
             </>
           ) : null}
         </div>
@@ -656,17 +656,17 @@ export function PassedChallengesStitchPage() {
           onRowClick={(c) => openPanel("challenge-edit", { id: c.id })}
           rows={passed}
           columns={[
-            { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
+            { header: "Trader", cell: (c) => <span className="font-semibold text-foreground">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },
             { header: "Account Size", cell: (c) => <span className="tabular-nums">{money(c.accountSize)}</span>, numeric: true },
-            { header: "Profit", cell: (c) => <span className="text-tp tabular-nums">{money(c.currentProfit)}</span>, numeric: true },
+            { header: "Profit", cell: (c) => <span className="text-primary tabular-nums">{money(c.currentProfit)}</span>, numeric: true },
             { header: "Status", cell: (c) => <StitchStateBadge state={isFunded(c) ? "funded" : c.status} tone="positive" /> },
             {
               header: "",
               cell: (c) => (
                 <div className="flex items-center justify-end gap-1.5">
                   {isFunded(c) ? (
-                    <span className="whitespace-nowrap text-xs font-medium text-ink-variant">Funded</span>
+                    <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">Funded</span>
                   ) : canUpdate ? (
                     <StitchButton
                       variant="primary"
@@ -676,16 +676,16 @@ export function PassedChallengesStitchPage() {
                       Mark as Funded
                     </StitchButton>
                   ) : (
-                    <span className="whitespace-nowrap text-xs text-ink-variant">Awaiting funding</span>
+                    <span className="whitespace-nowrap text-xs text-muted-foreground">Awaiting funding</span>
                   )}
                   <button
                     type="button"
                     aria-label={`Open ${c.name} in a new tab`}
                     title="Open in new tab"
-                    className="rounded-lg p-1.5 text-ink-variant transition-colors hover:bg-sfc hover:text-ink"
+                    className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                     onClick={(e) => { e.stopPropagation(); openViewInNewTab("challenge-edit", { id: c.id }); }}
                   >
-                    <MsIconSafe name="open_in_new" />
+                    <PortalIconSafe name="open_in_new" />
                   </button>
                 </div>
               ),
@@ -771,9 +771,9 @@ export function FailedChallengesStitchPage() {
           onRowClick={(c) => openPanel("challenge-edit", { id: c.id })}
           rows={failed}
           columns={[
-            { header: "Trader", cell: (c) => <span className="font-semibold text-ink">{c.traderName}</span> },
+            { header: "Trader", cell: (c) => <span className="font-semibold text-foreground">{c.traderName}</span> },
             { header: "Challenge", cell: (c) => c.name },
-            { header: "Phase", cell: (c) => <span className="text-xs font-medium text-ink-variant">{formatChallengePhase(c.phase)}</span> },
+            { header: "Phase", cell: (c) => <span className="text-xs font-medium text-muted-foreground">{formatChallengePhase(c.phase)}</span> },
             { header: "Progress", cell: (c) => <span className="tabular-nums">{c.progressPct}%</span>, numeric: true },
             { header: "Status", cell: (c) => <StitchStateBadge state="Failed" tone="negative" meaning="Challenge breached a rule" /> },
             {
@@ -794,10 +794,10 @@ export function FailedChallengesStitchPage() {
                     type="button"
                     aria-label={`Open ${c.name} in a new tab`}
                     title="Open in new tab"
-                    className="rounded-lg p-1.5 text-ink-variant transition-colors hover:bg-sfc hover:text-ink"
+                    className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
                     onClick={(e) => { e.stopPropagation(); openViewInNewTab("challenge-edit", { id: c.id }); }}
                   >
-                    <MsIconSafe name="open_in_new" />
+                    <PortalIconSafe name="open_in_new" />
                   </button>
                 </div>
               ),
@@ -1073,20 +1073,20 @@ export function ChallengeWizardStitchPage() {
         actions={<StitchButton variant="ghost" icon="visibility" onClick={() => setPreviewOpen(true)}>Trader Preview</StitchButton>}
       />
 
-      <div className="flex items-center gap-2 overflow-x-auto rounded-xl bg-sfc-low p-4 shadow-sm" role="list" aria-label="Wizard steps">
+      <div className="flex items-center gap-2 overflow-x-auto rounded-xl bg-muted/40 p-4 shadow-sm" role="list" aria-label="Wizard steps">
         {STEPS.map((s, i) => (
           <React.Fragment key={s}>
             <button
               type="button"
               onClick={() => setStep(i)}
-              className="flex shrink-0 items-center gap-2 text-left"
+              className="flex shrink-0 items-center gap-2 text-start"
               role="listitem"
               aria-current={i === step ? "step" : undefined}
             >
-              <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold", i < step ? "bg-tp text-on-primary" : i === step ? "border-2 border-tp bg-sfc-lowest text-tp" : "bg-sfc text-ink-muted")} aria-hidden="true">{i < step ? <MsIconSafe name="check" /> : i + 1}</span>
-              <span className={cn("hidden text-xs font-semibold sm:block", i === step ? "text-ink" : "text-ink-variant")}>{s}</span>
+              <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold", i < step ? "bg-primary text-primary-foreground" : i === step ? "border-2 border-primary bg-card text-primary" : "bg-muted/60 text-muted-foreground")} aria-hidden="true">{i < step ? <PortalIconSafe name="check" /> : i + 1}</span>
+              <span className={cn("hidden text-xs font-semibold sm:block", i === step ? "text-foreground" : "text-muted-foreground")}>{s}</span>
             </button>
-            {i < STEPS.length - 1 ? <div className={cn("h-0.5 min-w-4 flex-1", i < step ? "bg-tp" : "bg-sfc-high")} aria-hidden="true" /> : null}
+            {i < STEPS.length - 1 ? <div className={cn("h-0.5 min-w-4 flex-1", i < step ? "bg-primary" : "bg-muted")} aria-hidden="true" /> : null}
           </React.Fragment>
         ))}
       </div>
@@ -1110,7 +1110,7 @@ export function ChallengeWizardStitchPage() {
             setStep((s) => Math.max(0, s - 1));
           }
         }}
-        className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-tp"
+        className="rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
       <StitchCard className="min-h-72 p-6">
         {step === 0 ? (
@@ -1165,7 +1165,7 @@ export function ChallengeWizardStitchPage() {
           <div className="space-y-4">
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <p className="text-xs font-semibold text-ink">Account sizes &amp; pricing</p>
+                <p className="text-xs font-semibold text-foreground">Account sizes &amp; pricing</p>
                 <StitchButton
                   variant="surface"
                   icon="add"
@@ -1176,7 +1176,7 @@ export function ChallengeWizardStitchPage() {
               </div>
               <div className="space-y-2">
                 {sizes.map((row) => (
-                  <div key={row.id} className="flex flex-wrap items-end gap-2 rounded-lg bg-sfc-low p-3">
+                  <div key={row.id} className="flex flex-wrap items-end gap-2 rounded-lg bg-muted/40 p-3">
                     <Field label="Size (USD)"><Input className="stitch-input" type="number" value={row.size} onChange={(e) => updateRow(sizes, row.id, { size: Number(e.target.value) }, setSizes)} /></Field>
                     <Field label="Price (USD)"><Input className="stitch-input" type="number" value={row.price} onChange={(e) => updateRow(sizes, row.id, { price: Number(e.target.value) }, setSizes)} /></Field>
                     <Field label="Profit split %"><Input className="stitch-input" type="number" value={row.split} onChange={(e) => updateRow(sizes, row.id, { split: Number(e.target.value) }, setSizes)} /></Field>
@@ -1185,9 +1185,9 @@ export function ChallengeWizardStitchPage() {
                       aria-label="Remove size"
                       disabled={sizes.length === 1}
                       onClick={() => setSizes((prev) => prev.filter((x) => x.id !== row.id))}
-                      className="mb-1.5 rounded-lg p-2 text-ink-muted transition-colors hover:bg-terr-container hover:text-terr disabled:cursor-not-allowed disabled:opacity-40"
+                      className="mb-1.5 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <MsIconSafe name="delete" />
+                      <PortalIconSafe name="delete" />
                     </button>
                   </div>
                 ))}
@@ -1223,7 +1223,7 @@ export function ChallengeWizardStitchPage() {
         {step === 2 ? (
           <div className="space-y-5">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-semibold text-ink">Evaluation Phases (Phase 1 → Phase 2)</p>
+              <p className="text-xs font-semibold text-foreground">Evaluation Phases (Phase 1 → Phase 2)</p>
               <StitchButton
                 variant="surface"
                 icon="add"
@@ -1234,17 +1234,17 @@ export function ChallengeWizardStitchPage() {
             </div>
             <div className="space-y-3">
               {phases.map((p) => (
-                <div key={p.id} className="rounded-xl border border-outline-variant/60 bg-sfc-low p-3">
+                <div key={p.id} className="rounded-xl border border-border/60 bg-muted/40 p-3">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-bold text-ink">{p.label}</span>
+                    <span className="text-xs font-bold text-foreground">{p.label}</span>
                     <button
                       type="button"
                       aria-label={`Remove ${p.label}`}
                       disabled={phases.length === 1}
                       onClick={() => setPhases((prev) => prev.filter((x) => x.id !== p.id))}
-                      className="rounded-lg p-1.5 text-ink-muted transition-colors hover:bg-terr-container hover:text-terr disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      <MsIconSafe name="delete" />
+                      <PortalIconSafe name="delete" />
                     </button>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1252,7 +1252,7 @@ export function ChallengeWizardStitchPage() {
                     <Field label="Max Daily Loss %"><Input className="stitch-input" type="number" value={p.daily} onChange={(e) => updateRow(phases, p.id, { daily: Number(e.target.value) }, setPhases)} /></Field>
                     <Field label="Max Overall Loss %"><Input className="stitch-input" type="number" value={p.overall} onChange={(e) => updateRow(phases, p.id, { overall: Number(e.target.value) }, setPhases)} /></Field>
                     <Field label="Min Trading Days"><Input className="stitch-input" type="number" value={p.minDays} onChange={(e) => updateRow(phases, p.id, { minDays: Number(e.target.value) }, setPhases)} /></Field>
-                    <label className="flex items-center justify-between self-end rounded-lg bg-sfc px-3 py-2.5 text-xs font-medium text-ink">
+                    <label className="flex items-center justify-between self-end rounded-lg bg-muted/60 px-3 py-2.5 text-xs font-medium text-foreground">
                       Time limited
                       <Switch checked={p.timeLimited} onCheckedChange={(v) => updateRow(phases, p.id, { timeLimited: v === true }, setPhases)} />
                     </label>
@@ -1311,19 +1311,19 @@ export function ChallengeWizardStitchPage() {
                 <option value="intraday_trailing">Intraday Equity Trailing</option>
               </Select_>
             </Field>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               Allow weekend holding
               <Switch checked={allowWeekendHolding} onCheckedChange={(v) => setAllowWeekendHolding(v === true)} />
             </label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               Allow news trading
               <Switch checked={allowNewsTrading} onCheckedChange={(v) => setAllowNewsTrading(v === true)} />
             </label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               Allow EA / copy trading
               <Switch checked={allowEaCopy} onCheckedChange={(v) => setAllowEaCopy(v === true)} />
             </label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               Consistency rule
               <Switch checked={consistencyRule} onCheckedChange={(v) => setConsistencyRule(v === true)} />
             </label>
@@ -1332,11 +1332,11 @@ export function ChallengeWizardStitchPage() {
 
         {step === 4 ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               Enable scaling plan
               <Switch checked={scalingEnabled} onCheckedChange={(v) => setScalingEnabled(v === true)} />
             </label>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               Increase split on scale
               <Switch checked={increaseSplitOnScale} onCheckedChange={(v) => setIncreaseSplitOnScale(v === true)} />
             </label>
@@ -1372,9 +1372,9 @@ export function ChallengeWizardStitchPage() {
                 onChange={(e) => setMaxProfitSplitPct(Number(e.target.value) || 90)}
               />
             </Field>
-            <div className="rounded-xl border-l-4 border-tp bg-tp-fixed/40 p-4 sm:col-span-2">
-              <p className="text-xs font-bold text-tp-fixed-variant">How scaling works</p>
-              <p className="mt-1 text-xs text-ink-variant">
+            <div className="rounded-xl border-s-4 border-primary bg-primary/40 p-4 sm:col-span-2">
+              <p className="text-xs font-bold text-primary">How scaling works</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 {scalingEnabled
                   ? `After ${triggerPayouts} qualifying payouts the funded account scales +${scalePctPerStep}% up to ${formatCurrencyValue(maxScaleAmount, "USD")}${increaseSplitOnScale ? `, with the profit split stepping toward ${maxProfitSplitPct}%` : ""}.`
                   : "Scaling plan is disabled for this challenge template."}
@@ -1386,7 +1386,7 @@ export function ChallengeWizardStitchPage() {
         {step === 5 ? (
           <div className="space-y-4">
             <div className="mb-2 flex items-center justify-between">
-              <p className="text-xs font-semibold text-ink">Add-ons</p>
+              <p className="text-xs font-semibold text-foreground">Add-ons</p>
               <StitchButton
                 variant="surface"
                 icon="add"
@@ -1397,16 +1397,16 @@ export function ChallengeWizardStitchPage() {
             </div>
             <div className="space-y-2">
               {addOns.map((row) => (
-                <div key={row.id} className="flex items-end gap-2 rounded-lg bg-sfc-low p-3">
+                <div key={row.id} className="flex items-end gap-2 rounded-lg bg-muted/40 p-3">
                   <Field label="Name"><Input className="stitch-input" value={row.name} onChange={(e) => updateRow(addOns, row.id, { name: e.target.value }, setAddOns)} /></Field>
                   <Field label="Price (USD)"><Input className="stitch-input w-32" type="number" value={row.price} onChange={(e) => updateRow(addOns, row.id, { price: Number(e.target.value) }, setAddOns)} /></Field>
                   <button
                     type="button"
                     aria-label="Remove add-on"
                     onClick={() => setAddOns((prev) => prev.filter((x) => x.id !== row.id))}
-                    className="mb-1.5 rounded-lg p-2 text-ink-muted transition-colors hover:bg-terr-container hover:text-terr"
+                    className="mb-1.5 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-destructive/15 hover:text-destructive"
                   >
-                    <MsIconSafe name="delete" />
+                    <PortalIconSafe name="delete" />
                   </button>
                 </div>
               ))}
@@ -1426,9 +1426,9 @@ export function ChallengeWizardStitchPage() {
               <StitchDetailRow label="Scaling Plan" value={scalingEnabled ? `+${scalePctPerStep}% every ${triggerPayouts} payouts up to ${formatCurrencyValue(maxScaleAmount, "USD")} (max ${maxProfitSplitPct}% split)` : "Disabled"} />
               <StitchDetailRow label="Add-ons" value={addOns.length ? `${addOns.length} (${addOns.map((a) => `${a.name} $${a.price}`).join(", ")})` : "None"} />
             </div>
-            <div className="rounded-xl border-l-4 border-tp bg-tp-fixed/40 p-4">
-              <p className="text-xs font-bold text-tp-fixed-variant">Ready to publish</p>
-              <p className="mt-1 text-xs text-ink-variant">
+            <div className="rounded-xl border-s-4 border-primary bg-primary/40 p-4">
+              <p className="text-xs font-bold text-primary">Ready to publish</p>
+              <p className="mt-1 text-xs text-muted-foreground">
                 Publishing persists this challenge template to the demo catalog and records an audit event.
               </p>
             </div>
@@ -1438,14 +1438,14 @@ export function ChallengeWizardStitchPage() {
       </div>
 
       {stepValidationError ? (
-        <p role="alert" className="rounded-xl border border-terr/30 bg-terr-container/30 px-4 py-2 text-xs font-semibold text-terr">
+        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/30 px-4 py-2 text-xs font-semibold text-destructive">
           {stepValidationError}
         </p>
       ) : null}
 
-      <div className="flex items-center justify-between rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
+      <div className="flex items-center justify-between rounded-xl bg-muted/40 px-4 py-3 shadow-sm">
         <StitchButton variant="ghost" icon="arrow_back" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</StitchButton>
-        <span className="text-xs font-semibold text-ink-variant">Step {step + 1} of {STEPS.length}</span>
+        <span className="text-xs font-semibold text-muted-foreground">Step {step + 1} of {STEPS.length}</span>
         {step < STEPS.length - 1 ? <StitchButton variant="primary" disabled={Boolean(stepValidationError)} onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}>Next</StitchButton>
           : <StitchButton variant="primary" icon="publish" disabled={Boolean(stepValidationError)} onClick={handlePublish}>Publish Template</StitchButton>}
       </div>
@@ -1456,12 +1456,12 @@ export function ChallengeWizardStitchPage() {
         title="Trader preview" description="Live preview of what traders see in the challenge catalog"
         footer={<StitchButton variant="primary" onClick={() => setPreviewOpen(false)}>Close</StitchButton>}
       >
-        <div className="rounded-xl bg-sfc-low p-5">
+        <div className="rounded-xl bg-muted/40 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-serif text-lg font-bold text-ink">{challengeName}</p>
+            <p className="font-serif text-lg font-bold text-foreground">{challengeName}</p>
             <StitchPill tone="info">{challengeType} · {drawdownModel.replace("_", " ")}</StitchPill>
           </div>
-          <p className="mt-1 text-xs text-ink-variant">{description}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <StitchDetailRow label="Phase 1 Target" value={`${primaryPhase.target}%`} />
             <StitchDetailRow label="Daily Loss" value={`${primaryPhase.daily}%`} />
@@ -1530,7 +1530,7 @@ export function ChallengeTypesStitchPage() {
           onRowClick={(t) => openPanel("challenge-edit", { id: t.name })}
           rows={types}
           columns={[
-            { header: "Name", cell: (t) => <span className="font-semibold text-ink">{t.name}</span> },
+            { header: "Name", cell: (t) => <span className="font-semibold text-foreground">{t.name}</span> },
             { header: "Phases", cell: (t) => t.phases, numeric: true },
             { header: "Account Sizes", cell: (t) => t.sizes },
             { header: "Trader Split", cell: (t) => t.split },
@@ -1606,16 +1606,16 @@ export function ChallengeTypesStitchPage() {
           const t = types.find((x) => x.name === unpublishTarget);
           if (!t) return null;
           return (
-            <div className="rounded-xl bg-sfc-low p-3">
-              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-variant">
+            <div className="rounded-xl bg-muted/40 p-3">
+              <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                 Blast radius
               </p>
-              <ul className="space-y-1 text-xs text-ink">
+              <ul className="space-y-1 text-xs text-foreground">
                 <li>• <strong>{t.sold30d}</strong> purchases in the last 30 days lose the ability to buy new seats</li>
                 <li>• <strong>{t.activeEvals.toLocaleString()}</strong> active evaluations keep running — no access is revoked</li>
                 <li>• Marketplace listing is removed immediately; re-publish restores it</li>
               </ul>
-              <p className="mt-2 text-[11px] text-ink-variant">
+              <p className="mt-2 text-[11px] text-muted-foreground">
                 Prefer to stop sales without touching the listing? Use <strong>Disable</strong> instead —
                 it blocks new purchases while keeping the page visible.
               </p>
@@ -1676,12 +1676,12 @@ function RuleSimulatorSheet({
   // Pass-rate guidance bands — industry heuristics (8–18% realistic target band)
   const verdict =
     result.passRatePct < 5
-      ? { label: "Very hard", tone: "text-terr", note: "Under 5% pass — most buyers never reach payout and won't retry." }
+      ? { label: "Very hard", tone: "text-destructive", note: "Under 5% pass — most buyers never reach payout and won't retry." }
       : result.passRatePct <= 18
-        ? { label: "Healthy Band (8–18%)", tone: "text-tp", note: "Balanced prop-firm funnel — fee intake covers funded payouts & acquisition drag." }
+        ? { label: "Healthy Band (8–18%)", tone: "text-primary", note: "Balanced prop-firm funnel — fee intake covers funded payouts & acquisition drag." }
         : result.passRatePct < 25
-          ? { label: "Lenient", tone: "text-tt", note: "18–25% pass — monitor payout liability closely; consider tightening drawdown." }
-          : { label: "Too easy", tone: "text-terr", note: "Above 25% pass — risk screening is too loose; unit margin degrades." };
+          ? { label: "Lenient", tone: "text-amber-600", note: "18–25% pass — monitor payout liability closely; consider tightening drawdown." }
+          : { label: "Too easy", tone: "text-destructive", note: "Above 25% pass — risk screening is too loose; unit margin degrades." };
 
   // Realistic Unit Economics & Break-Even Calculator (normalized per 100 attempts)
   const grossFeePer100 = 100 * Math.max(0, entryFeeUsd);
@@ -1747,47 +1747,47 @@ function RuleSimulatorSheet({
 
         {/* Pass/fail headline + verdict */}
         <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-sfc p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">Pass rate</p>
-            <p className="mt-1 font-serif text-2xl font-bold text-ink">{result.passRatePct}%</p>
+          <div className="rounded-xl bg-muted/60 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pass rate</p>
+            <p className="mt-1 font-serif text-2xl font-bold text-foreground">{result.passRatePct}%</p>
             <div className="mt-2"><StitchProgress value={result.passRatePct} tone={result.passRatePct >= 5 && result.passRatePct < 12 ? "positive" : "warning"} /></div>
             <p className={cn("mt-1.5 text-[11px] font-bold", verdict.tone)}>{verdict.label}</p>
-            <p className="mt-0.5 text-[10px] leading-snug text-ink-variant">{verdict.note}</p>
+            <p className="mt-0.5 text-[10px] leading-snug text-muted-foreground">{verdict.note}</p>
           </div>
-          <div className="rounded-xl bg-sfc p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">Failure reasons</p>
+          <div className="rounded-xl bg-muted/60 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Failure reasons</p>
             <div className="mt-2 space-y-1.5">
               {([
-                ["Daily DD breach", result.failures.dailyDrawdown, "bg-terr"],
-                ["Max DD breach", result.failures.maxDrawdown, "bg-tt"],
-                ["Time expired", result.failures.timeLimit, "bg-ink-muted"],
+                ["Daily DD breach", result.failures.dailyDrawdown, "bg-destructive"],
+                ["Max DD breach", result.failures.maxDrawdown, "bg-amber-600"],
+                ["Time expired", result.failures.timeLimit, "bg-muted-foreground"],
               ] as const).map(([label, count, bar]) => (
                 <div key={label}>
-                  <div className="flex justify-between text-[10px] text-ink-variant">
+                  <div className="flex justify-between text-[10px] text-muted-foreground">
                     <span>{label}</span>
                     <span className="tabular-nums">{count} ({Math.round((count / failTotal) * 100)}%)</span>
                   </div>
-                  <div className="h-1.5 overflow-hidden rounded-full bg-sfc-high">
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                     <div className={cn("h-full rounded-full", bar)} style={{ width: `${(count / failTotal) * 100}%` }} />
                   </div>
                 </div>
               ))}
             </div>
           </div>
-          <div className="rounded-xl bg-sfc p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">Pacing</p>
+          <div className="rounded-xl bg-muted/60 p-3">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Pacing</p>
             <dl className="mt-2 space-y-1.5 text-[11px]">
-              <div className="flex justify-between"><dt className="text-ink-variant">Median days to pass</dt><dd className="font-bold tabular-nums text-ink">{result.medianDaysToPass || "—"}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-variant">Time limit</dt><dd className="font-bold tabular-nums text-ink">{timeLimit}d</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-variant">Median final equity</dt><dd className={cn("font-bold tabular-nums", result.medianFinalEquityPct >= 0 ? "text-tp" : "text-terr")}>{result.medianFinalEquityPct >= 0 ? "+" : ""}{result.medianFinalEquityPct}%</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-variant">Passed / failed</dt><dd className="font-bold tabular-nums text-ink">{result.passed} / {result.failed}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Median days to pass</dt><dd className="font-bold tabular-nums text-foreground">{result.medianDaysToPass || "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Time limit</dt><dd className="font-bold tabular-nums text-foreground">{timeLimit}d</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Median final equity</dt><dd className={cn("font-bold tabular-nums", result.medianFinalEquityPct >= 0 ? "text-primary" : "text-destructive")}>{result.medianFinalEquityPct >= 0 ? "+" : ""}{result.medianFinalEquityPct}%</dd></div>
+              <div className="flex justify-between"><dt className="text-muted-foreground">Passed / failed</dt><dd className="font-bold tabular-nums text-foreground">{result.passed} / {result.failed}</dd></div>
             </dl>
           </div>
         </div>
 
         {/* Quick Scenario Presets */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">Presets:</span>
+          <span className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Presets:</span>
           {scenarios.map((sc) => (
             <StitchButton
               key={sc.name}
@@ -1806,13 +1806,13 @@ function RuleSimulatorSheet({
         </div>
 
         {/* Unit Economics & Break-Even Calculator (per 100 attempts) */}
-        <div className="rounded-xl border border-outline-variant/60 bg-sfc p-3.5 space-y-3">
+        <div className="rounded-xl border border-border/60 bg-muted/60 p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
                 Unit Economics &amp; Break-Even Calculator (per 100 attempts)
               </p>
-              <p className="text-[11px] text-ink-variant">
+              <p className="text-[11px] text-muted-foreground">
                 Models realistic fee intake minus affiliate &amp; PSP drag vs expected funded payout liability.
               </p>
             </div>
@@ -1838,21 +1838,21 @@ function RuleSimulatorSheet({
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-xs">
-            <div className="rounded-lg bg-sfc-low p-2.5">
-              <p className="text-[10px] text-ink-variant">Gross Fee Intake / 100</p>
-              <p className="mt-0.5 font-mono font-bold text-ink">{money(grossFeePer100)}</p>
+            <div className="rounded-lg bg-muted/40 p-2.5">
+              <p className="text-[10px] text-muted-foreground">Gross Fee Intake / 100</p>
+              <p className="mt-0.5 font-mono font-bold text-foreground">{money(grossFeePer100)}</p>
             </div>
-            <div className="rounded-lg bg-sfc-low p-2.5">
-              <p className="text-[10px] text-ink-variant">Affil + PSP Drag / 100</p>
-              <p className="mt-0.5 font-mono font-bold text-tt">-{money(acquisitionDragPer100)}</p>
+            <div className="rounded-lg bg-muted/40 p-2.5">
+              <p className="text-[10px] text-muted-foreground">Affil + PSP Drag / 100</p>
+              <p className="mt-0.5 font-mono font-bold text-amber-600">-{money(acquisitionDragPer100)}</p>
             </div>
-            <div className="rounded-lg bg-sfc-low p-2.5">
-              <p className="text-[10px] text-ink-variant">Est. Payout Cost / 100</p>
-              <p className="mt-0.5 font-mono font-bold text-terr">-{money(expectedFundedPayoutCostPer100)}</p>
+            <div className="rounded-lg bg-muted/40 p-2.5">
+              <p className="text-[10px] text-muted-foreground">Est. Payout Cost / 100</p>
+              <p className="mt-0.5 font-mono font-bold text-destructive">-{money(expectedFundedPayoutCostPer100)}</p>
             </div>
-            <div className="rounded-lg bg-sfc-low p-2.5">
-              <p className="text-[10px] text-ink-variant">Net Margin / 100</p>
-              <p className={cn("mt-0.5 font-mono font-bold", netMarginPer100 >= 0 ? "text-tp" : "text-terr")}>
+            <div className="rounded-lg bg-muted/40 p-2.5">
+              <p className="text-[10px] text-muted-foreground">Net Margin / 100</p>
+              <p className={cn("mt-0.5 font-mono font-bold", netMarginPer100 >= 0 ? "text-primary" : "text-destructive")}>
                 {netMarginPer100 >= 0 ? "+" : ""}{money(netMarginPer100)}
               </p>
             </div>
@@ -1860,27 +1860,27 @@ function RuleSimulatorSheet({
         </div>
 
         {/* Profit distribution histogram */}
-        <div className="rounded-xl bg-sfc p-3">
+        <div className="rounded-xl bg-muted/60 p-3">
           <div className="flex items-baseline justify-between">
-            <p className="text-[10px] font-bold uppercase tracking-wide text-ink-variant">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
               Final-equity distribution (% of account size)
             </p>
-            <p className="text-[10px] text-ink-variant">{result.cohortSize} simulated traders</p>
+            <p className="text-[10px] text-muted-foreground">{result.cohortSize} simulated traders</p>
           </div>
           <div className="mt-3 flex h-28 items-end gap-1" role="img"
             aria-label={`Histogram of final equity: ${result.distribution.map((b) => `${b.from} to ${b.to} percent: ${b.count}`).join("; ")}`}>
             {result.distribution.map((b) => (
               <div key={b.from} className="flex flex-1 flex-col items-center gap-1">
-                <span className="text-[9px] tabular-nums text-ink-variant">{b.count || ""}</span>
+                <span className="text-[9px] tabular-nums text-muted-foreground">{b.count || ""}</span>
                 <div
-                  className={cn("w-full rounded-t", b.to <= 0 ? "bg-terr/70" : b.from < result.distribution[3]?.to ? "bg-tt/70" : "bg-tp/70")}
+                  className={cn("w-full rounded-t", b.to <= 0 ? "bg-destructive/70" : b.from < result.distribution[3]?.to ? "bg-amber-600/70" : "bg-primary/70")}
                   style={{ height: `${Math.max(2, (b.count / maxBucket) * 96)}px` }}
                 />
-                <span className="text-[8px] tabular-nums text-ink-variant">{b.from}</span>
+                <span className="text-[8px] tabular-nums text-muted-foreground">{b.from}</span>
               </div>
             ))}
           </div>
-          <p className="mt-2 text-[10px] leading-snug text-ink-variant">
+          <p className="mt-2 text-[10px] leading-snug text-muted-foreground">
             Red buckets end at or below breakeven (losses), amber is the shallow-profit band, green
             reaches toward the {profitTarget}% target and beyond. A healthy cohort shows a dense
             left tail (most attempts fail) and a thin right tail of passers.
@@ -2024,7 +2024,7 @@ export function PhaseManagementStitchPage() {
           onRowClick={() => navigate("phase-detail")}
           rows={PHASES}
           columns={[
-            { header: "Phase", cell: (p) => <span className="font-semibold text-ink">{p.name}</span> },
+            { header: "Phase", cell: (p) => <span className="font-semibold text-foreground">{p.name}</span> },
             { header: "Profit Target", cell: (p) => p.target },
             { header: "Daily DD", cell: (p) => p.daily },
             { header: "Max DD", cell: (p) => p.max },
@@ -2033,7 +2033,7 @@ export function PhaseManagementStitchPage() {
               header: "",
               cell: (p) => (
                 <div onClick={(e) => e.stopPropagation()}>
-                  <StitchButton variant="ghost" className="h-7 px-2 text-terr" onClick={() => setDeleteOpen(true)}>Delete</StitchButton>
+                  <StitchButton variant="ghost" className="h-7 px-2 text-destructive" onClick={() => setDeleteOpen(true)}>Delete</StitchButton>
                 </div>
               ),
             },
@@ -2103,7 +2103,7 @@ export function ChallengeEditStitchPage() {
             <Field label="Daily Drawdown %"><Input className="stitch-input" type="number" defaultValue={5} /></Field>
             <Field label="Max Drawdown %"><Input className="stitch-input" type="number" defaultValue={10} /></Field>
           </div>
-          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-ink-variant"><StitchInfoHint text="Changing risk rules on a published type only affects new purchases." />Rule changes never apply retroactively to running challenges.</p>
+          <p className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground"><StitchInfoHint text="Changing risk rules on a published type only affects new purchases." />Rule changes never apply retroactively to running challenges.</p>
         </StitchCard>
       </div>
 
@@ -2127,9 +2127,9 @@ export function ChallengeEditStitchPage() {
             { v: "v-7", at: "May 20 14:40", by: "Aiden Lloyd", diff: "Daily DD: 6% → 5%" },
             { v: "v-6", at: "May 12 11:02", by: "Sarah Chen", diff: "Min Days: 4 → 5" },
           ].map((h) => (
-            <div key={h.v} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs">
-              <span className="flex items-center gap-2"><StitchPill tone="muted">{h.v}</StitchPill><span className="font-medium text-ink">{h.by}</span></span>
-              <span className="flex items-center gap-3"><span className="font-mono text-[10px] text-ink-variant">{h.diff}</span><span className="text-ink-variant">{h.at}</span></span>
+            <div key={h.v} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs">
+              <span className="flex items-center gap-2"><StitchPill tone="muted">{h.v}</StitchPill><span className="font-medium text-foreground">{h.by}</span></span>
+              <span className="flex items-center gap-3"><span className="font-mono text-[10px] text-muted-foreground">{h.diff}</span><span className="text-muted-foreground">{h.at}</span></span>
             </div>
           ))}
         </div>
@@ -2169,8 +2169,8 @@ export function PhaseDetailStitchPage() {
         <StitchCardHeader icon="link" title="Platform Bindings" description="Server groups this phase provisions onto" />
         <div className="space-y-2">
           {[["Terra-LD4-01", "MT4 · London", "connected"], ["DX-Cloud-EU", "DXTrade · Frankfurt", "degraded"]].map(([n, r, s]) => (
-            <div key={n} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5">
-              <span className="flex items-center gap-2.5 text-xs"><span className="font-mono font-bold text-ink">{n}</span><span className="text-ink-variant">{r}</span></span>
+            <div key={n} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
+              <span className="flex items-center gap-2.5 text-xs"><span className="font-mono font-bold text-foreground">{n}</span><span className="text-muted-foreground">{r}</span></span>
               <StitchStateBadge state={s} tone={s === "connected" ? "positive" : "warning"} />
             </div>
           ))}
@@ -2193,9 +2193,9 @@ export function PhaseDetailStitchPage() {
       >
         <StitchTimeline
           items={[
-            { dotClass: "bg-tp", title: "Terra-LD4-01 reachable", time: "6ms" },
-            { dotClass: "bg-tp", title: "MT4 manager API auth OK", time: "18ms" },
-            { dotClass: "bg-tt", title: "DX-Cloud-EU latency elevated", time: "87ms", body: "Above the 50ms target — degradation flag set." },
+            { dotClass: "bg-primary", title: "Terra-LD4-01 reachable", time: "6ms" },
+            { dotClass: "bg-primary", title: "MT4 manager API auth OK", time: "18ms" },
+            { dotClass: "bg-amber-600", title: "DX-Cloud-EU latency elevated", time: "87ms", body: "Above the 50ms target — degradation flag set." },
           ]}
         />
       </StitchSheet>
@@ -2225,8 +2225,8 @@ export function ChallengeMarketplacePreviewStitchPage() {
         <StitchCard className="p-6 lg:col-span-3">
           <div className="flex items-start justify-between">
             <div>
-              <p className="font-serif text-2xl font-bold text-ink">2-Phase Standard</p>
-              <p className="mt-1 text-xs text-ink-variant">The industry-standard two-step evaluation with the firm's best payout split.</p>
+              <p className="font-serif text-2xl font-bold text-foreground">2-Phase Standard</p>
+              <p className="mt-1 text-xs text-muted-foreground">The industry-standard two-step evaluation with the firm's best payout split.</p>
             </div>
             <StitchPill tone="positive" icon="star">Most Popular</StitchPill>
           </div>
@@ -2237,40 +2237,40 @@ export function ChallengeMarketplacePreviewStitchPage() {
             <StitchDetailRow label="Min Days" value="5" />
           </div>
           <div className="mt-4">
-            <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-tsc">What's included</p>
+            <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">What's included</p>
             <div className="grid gap-1.5 sm:grid-cols-2">
               {["Two-phase evaluation", "80% profit split", "Weekly payouts", "1:100 leverage", "News trading allowed", "Weekend holding"].map((f) => (
-                <span key={f} className="flex items-center gap-2 text-xs text-ink"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-tp text-[9px] text-on-primary">✓</span>{f}</span>
+                <span key={f} className="flex items-center gap-2 text-xs text-foreground"><span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] text-primary-foreground">✓</span>{f}</span>
               ))}
             </div>
           </div>
-          <label className="mt-4 flex cursor-pointer items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink" onClick={() => setFaqOpen(!faqOpen)}>
+          <label className="mt-4 flex cursor-pointer items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground" onClick={() => setFaqOpen(!faqOpen)}>
             Expanded FAQ (tier switch state)
             <Switch checked={faqOpen} onCheckedChange={setFaqOpen} />
           </label>
           {faqOpen ? (
             <div className="mt-2 space-y-2">
               {["What happens after I pass both phases?", "Can I merge accounts?", "How fast are payouts processed?"].map((q) => (
-                <div key={q} className="rounded-lg bg-sfc-low px-3 py-2.5 text-xs"><p className="font-semibold text-ink">{q}</p><p className="mt-0.5 text-ink-variant">Funded traders receive credentials within 24 hours and can request payouts weekly.</p></div>
+                <div key={q} className="rounded-lg bg-muted/40 px-3 py-2.5 text-xs"><p className="font-semibold text-foreground">{q}</p><p className="mt-0.5 text-muted-foreground">Funded traders receive credentials within 24 hours and can request payouts weekly.</p></div>
               ))}
             </div>
           ) : null}
         </StitchCard>
 
         <StitchCard className="p-6 lg:col-span-2">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-tsc">Account size</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Account size</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {(Object.keys(tiers) as (keyof typeof tiers)[]).map((t) => (
-              <button key={t} type="button" onClick={() => setTier(t)} className={cn("rounded-xl px-3 py-3 text-center text-xs font-bold transition-all", tier === t ? "bg-tp text-on-primary shadow-sm" : "bg-sfc-low text-ink hover:bg-sfc-high")}>
+              <button key={t} type="button" onClick={() => setTier(t)} className={cn("rounded-xl px-3 py-3 text-center text-xs font-bold transition-all", tier === t ? "bg-primary text-primary-foreground shadow-sm" : "bg-muted/40 text-foreground hover:bg-muted")}>
                 ${t.toUpperCase()}
               </button>
             ))}
           </div>
-          <div className="mt-5 border-t border-sfc-high pt-4">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-tsc">Price</p>
-            <p className="mt-1 font-serif text-4xl font-bold text-ink">${tiers[tier]}</p>
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Price</p>
+            <p className="mt-1 font-serif text-4xl font-bold text-foreground">${tiers[tier]}</p>
             <StitchButton variant="primary" className="mt-4 w-full justify-center" icon="shopping_cart" onClick={() => setCheckoutOpen(true)}>Start Challenge</StitchButton>
-            <p className="mt-2 text-center text-[10px] text-ink-variant">Buyers check out through the configured PSPs.</p>
+            <p className="mt-2 text-center text-[10px] text-muted-foreground">Buyers check out through the configured PSPs.</p>
           </div>
         </StitchCard>
       </div>
@@ -2339,7 +2339,7 @@ export function ChallengeComparisonStitchPage() {
           keyOf={(r) => r.m}
           rows={rows}
           columns={[
-            { header: "Metric", cell: (r) => <span className="font-bold text-ink">{r.m}</span> },
+            { header: "Metric", cell: (r) => <span className="font-bold text-foreground">{r.m}</span> },
             { header: "2-Phase Standard", cell: (r) => r.a },
             { header: "1-Phase Turbo", cell: (r) => r.b },
             { header: "Instant Funded", cell: (r) => r.c },
@@ -2354,7 +2354,7 @@ export function ChallengeComparisonStitchPage() {
       >
         <div className="space-y-2">
           {["2-Phase Standard", "1-Phase Turbo", "Instant Funded"].map((t, i) => (
-            <label key={t} className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink"><Checkbox defaultChecked className="border-ink-variant/40" />{t}</label>
+            <label key={t} className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground"><Checkbox defaultChecked className="border-border/40" />{t}</label>
           ))}
         </div>
       </StitchSheet>
@@ -2408,7 +2408,7 @@ export function ChallengeAnalyticsStitchPage() {
                   { l: "Funded", v: 26, pct: 4.1 },
                 ].map((s) => (
                   <div key={s.l}>
-                    <div className="mb-1 flex justify-between text-xs"><span className="font-medium text-ink">{s.l}</span><span className="font-mono text-ink-variant">{s.v}</span></div>
+                    <div className="mb-1 flex justify-between text-xs"><span className="font-medium text-foreground">{s.l}</span><span className="font-mono text-muted-foreground">{s.v}</span></div>
                     <StitchProgress value={s.pct} tone={s.pct > 50 ? "info" : s.pct > 8 ? "warning" : "positive"} />
                   </div>
                 ))}
@@ -2423,7 +2423,7 @@ export function ChallengeAnalyticsStitchPage() {
                   { l: "Instant Funded", v: 21.8 },
                 ].map((s) => (
                   <div key={s.l}>
-                    <div className="mb-1 flex justify-between text-xs"><span className="font-medium text-ink">{s.l}</span><span className="font-mono font-bold text-tp">{s.v}%</span></div>
+                    <div className="mb-1 flex justify-between text-xs"><span className="font-medium text-foreground">{s.l}</span><span className="font-mono font-bold text-primary">{s.v}%</span></div>
                     <StitchProgress value={s.v * 4} tone="positive" />
                   </div>
                 ))}
@@ -2471,9 +2471,9 @@ export function PhaseMigrationToolStitchPage() {
           <Field label="Cohort Filter"><Select_><option>All active traders (1,240)</option><option>Only traders above 50% progress (318)</option></Select_></Field>
           <Field label="Notify traders"><Select_><option>Yes — email + portal</option><option>No</option></Select_></Field>
         </div>
-        <div className="mt-4 rounded-xl bg-tp-fixed/40 p-4">
-          <p className="text-xs font-bold text-tp-fixed-variant">Impact preview</p>
-          <p className="mt-1 text-xs text-ink-variant">1,240 accounts will switch objective sets. Drawdown baselines are recalculated on next daily reset. Estimated duration: 6 minutes.</p>
+        <div className="mt-4 rounded-xl bg-primary/40 p-4">
+          <p className="text-xs font-bold text-primary">Impact preview</p>
+          <p className="mt-1 text-xs text-muted-foreground">1,240 accounts will switch objective sets. Drawdown baselines are recalculated on next daily reset. Estimated duration: 6 minutes.</p>
         </div>
         <div className="mt-3"><StitchButton variant="primary" icon="rocket_launch" onClick={() => setExecuteOpen(true)}>Execute Migration</StitchButton></div>
       </StitchCard>
@@ -2533,8 +2533,8 @@ export function BulkPhaseEditorStitchPage() {
         <StitchCardHeader icon="checklist" title="1 · Select challenge types" />
         <div className="grid gap-2 sm:grid-cols-3">
           {["2-Phase Standard", "1-Phase Turbo", "Instant Funded"].map((t) => (
-            <label key={t} className={cn("flex items-center gap-2.5 rounded-xl px-3 py-3 text-xs font-semibold", selectedTypes.has(t) ? "bg-tp-fixed/50 text-tp-fixed-variant ring-1 ring-tp" : "bg-sfc-low text-ink")}>
-              <Checkbox checked={selectedTypes.has(t)} onCheckedChange={() => setSelectedTypes((p) => { const n = new Set(p); if (n.has(t)) n.delete(t); else n.add(t); return n; })} className="border-ink-variant/40" />
+            <label key={t} className={cn("flex items-center gap-2.5 rounded-xl px-3 py-3 text-xs font-semibold", selectedTypes.has(t) ? "bg-primary/50 text-primary ring-1 ring-primary" : "bg-muted/40 text-foreground")}>
+              <Checkbox checked={selectedTypes.has(t)} onCheckedChange={() => setSelectedTypes((p) => { const n = new Set(p); if (n.has(t)) n.delete(t); else n.add(t); return n; })} className="border-border/40" />
               {t}
             </label>
           ))}
@@ -2548,8 +2548,8 @@ export function BulkPhaseEditorStitchPage() {
           <Field label="New Value"><Input className="stitch-input" value={target} onChange={(e) => setTarget(e.target.value)} /></Field>
         </div>
         <div className="mt-4 rounded-xl bg-tt-fixed/40 p-4">
-          <p className="text-xs font-bold text-tt-fixed-variant">Live preview</p>
-          <p className="mt-1 text-xs text-ink-variant">Daily Drawdown will change to <strong className="text-ink">{target}</strong> for {selectedTypes.size} challenge type(s), affecting all future purchases.</p>
+          <p className="text-xs font-bold text-amber-700">Live preview</p>
+          <p className="mt-1 text-xs text-muted-foreground">Daily Drawdown will change to <strong className="text-foreground">{target}</strong> for {selectedTypes.size} challenge type(s), affecting all future purchases.</p>
         </div>
         <div className="mt-3"><StitchButton variant="primary" icon="apply" onClick={() => setApplyOpen(true)}>Apply Change</StitchButton></div>
       </StitchCard>
@@ -2576,7 +2576,7 @@ export function BulkPhaseEditorStitchPage() {
           columns={[
             { header: "Edit", cell: (r) => <StitchMonoChip>{r.id}</StitchMonoChip> },
             { header: "Field", cell: (r) => r.field },
-            { header: "From → To", cell: (r) => <span className="font-mono text-[10px]">{r.from} → <strong className="text-tp">{r.to}</strong></span> },
+            { header: "From → To", cell: (r) => <span className="font-mono text-[10px]">{r.from} → <strong className="text-primary">{r.to}</strong></span> },
             { header: "Types", cell: (r) => r.types, numeric: true },
             { header: "By", cell: (r) => r.by },
             { header: "When", cell: (r) => r.at },

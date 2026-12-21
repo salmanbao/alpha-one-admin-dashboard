@@ -12,7 +12,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -240,20 +240,20 @@ export function DeviceDetailStitchPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-container-low px-5 py-3 rounded-xl shadow-sm">
           <div className="flex items-center gap-2.5 text-xs text-on-surface-variant font-medium min-w-0">
             <button className="inline-flex items-center gap-1.5 text-primary hover:text-on-surface transition-colors font-semibold" type="button" onClick={() => navigate("device-activities")}>
-<MsIcon name="arrow_back" className="text-[17px]" />
+<PortalIcon name="arrow_back" className="text-[17px]" />
               <span>Device Activities</span>
             </button>
-            <span className="text-outline-variant font-light">/</span>
-            <span className="text-tsc">Audit Trail</span>
-            <span className="text-outline-variant font-light">/</span>
+            <span className="text-muted-foreground/60 font-light">/</span>
+            <span className="text-muted-foreground">Audit Trail</span>
+            <span className="text-muted-foreground/60 font-light">/</span>
             <span className="font-mono text-on-surface font-semibold truncate max-w-[200px] sm:max-w-xs">fp_94a7c88b432e021fa09cd3491bc01ae4</span>
           </div>
           <div className="flex items-center gap-3 text-[11px] shrink-0">
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-on-surface">
-<MsIcon name="verified" className="text-[15px] text-primary" />
+<PortalIcon name="verified" className="text-[15px] text-primary" />
               <span className="font-semibold">FIPS 140-3 Hardware Attested</span>
             </div>
-            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-mono font-medium">
+            <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed font-mono font-medium">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
@@ -264,21 +264,21 @@ export function DeviceDetailStitchPage() {
         </div>
         <div className="bg-surface-container-low p-6 rounded-xl shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="w-14 h-14 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-sm"><MsIcon name="fingerprint" className="text-[32px]" /></div>
+            <div className="w-14 h-14 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 shadow-sm"><PortalIcon name="fingerprint" className="text-[32px]" /></div>
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="font-headline font-semibold text-xl text-on-surface tracking-tight">Institutional Terminal Signature</h1>
                 <div className="flex items-center gap-1.5 bg-surface-container-highest px-2.5 py-1 rounded-lg">
                   <span className="font-mono text-xs text-on-surface font-semibold selection:bg-primary-fixed">fp_94a7c88b432e021fa09cd3491bc01ae4</span>
-                  <button className="text-tsc hover:text-on-surface p-0.5 rounded transition-colors" id="copy-btn" title="Copy Fingerprint Hash" type="button" onClick={handleCopyHash}><MsIcon name={copiedHash ? "check" : "content_copy"} className="text-[15px]" /></button>
+                  <button className="text-muted-foreground hover:text-on-surface p-0.5 rounded transition-colors" id="copy-btn" title="Copy Fingerprint Hash" type="button" onClick={handleCopyHash}><PortalIcon name={copiedHash ? "check" : "content_copy"} className="text-[15px]" /></button>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="px-2.5 py-1 rounded-md bg-secondary-fixed text-on-secondary-fixed font-mono text-[11px] font-semibold tracking-wide">WEB_SOCKET_FINGERPRINT_V4</span>
                 <span className="px-2.5 py-1 rounded-md bg-primary/10 text-primary font-bold text-[11px] tracking-wider uppercase">DESKTOP WORKSTATION</span>
                 <span className="px-2.5 py-1 rounded-md bg-surface-container text-on-surface-variant font-medium">macOS Sequoia 15.3 (Apple Silicon M3 Max)</span>
-                <span className={`px-2.5 py-1 rounded-md font-bold tracking-tight inline-flex items-center gap-1 ${deviceStatus === "blocked" ? "bg-error-container text-on-error-container" : "bg-primary-fixed text-on-primary-fixed"}`}>
-<MsIcon name="shield" className="text-[14px]" />
+                <span className={`px-2.5 py-1 rounded-md font-bold tracking-tight inline-flex items-center gap-1 ${deviceStatus === "blocked" ? "bg-error-container text-destructive-foreground-container" : "bg-primary-fixed text-primary-foreground-fixed"}`}>
+<PortalIcon name="shield" className="text-[14px]" />
                   {deviceStatus === "blocked" ? "STATUS: QUARANTINED / BLOCKED" : deviceStatus === "trusted" ? "REPUTATION: 99/100 (TRUSTED HARDWARE)" : "REPUTATION: 94/100 (LOW RISK)"}
                 </span>
               </div>
@@ -286,19 +286,19 @@ export function DeviceDetailStitchPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start xl:self-center">
             <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors shadow-sm" type="button" onClick={handleExportCsv}>
-<MsIcon name="download" className="text-[17px]" />
+<PortalIcon name="download" className="text-[17px]" />
               <span>Export CSV</span>
             </button>
             <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors shadow-sm" type="button" onClick={() => setSo1(true)}>
-<MsIcon name="power_settings_new" className="text-[17px]" />
+<PortalIcon name="power_settings_new" className="text-[17px]" />
               <span>Force Logout All</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-95 transition-opacity shadow-sm" type="button" onClick={handleMarkTrusted}>
-<MsIcon name="verified_user" className="text-[17px]" />
+            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-95 transition-opacity shadow-sm" type="button" onClick={handleMarkTrusted}>
+<PortalIcon name="verified_user" className="text-[17px]" />
               <span>{deviceStatus === "trusted" ? "Trusted Device" : "Mark as Trusted"}</span>
             </button>
-            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-error-container text-on-error-container text-xs font-bold hover:bg-error hover:text-on-error transition-colors shadow-sm" type="button" onClick={() => setSo0(true)}>
-<MsIcon name="block" className="text-[17px]" />
+            <button className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-error-container text-destructive-foreground-container text-xs font-bold hover:bg-error hover:text-destructive-foreground transition-colors shadow-sm" type="button" onClick={() => setSo0(true)}>
+<PortalIcon name="block" className="text-[17px]" />
               <span>{deviceStatus === "blocked" ? "Device Blocked" : "Block Device"}</span>
             </button>
           </div>
@@ -306,60 +306,60 @@ export function DeviceDetailStitchPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Total Logins</span>
-<MsIcon name="key" className="text-[20px] text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Logins</span>
+<PortalIcon name="key" className="text-[20px] text-primary" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline font-bold text-3xl text-on-surface">48</span>
-                <span className="text-xs font-semibold text-tsc">Authentications</span>
+                <span className="text-xs font-semibold text-muted-foreground">Authentications</span>
               </div>
               <p className="text-[12px] text-primary font-medium mt-1 flex items-center gap-1">
-<MsIcon name="trending_up" className="text-[14px]" />
+<PortalIcon name="trending_up" className="text-[14px]" />
                 +6 this week · 0 failed handshakes
               </p>
             </div>
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">First Seen</span>
-<MsIcon name="cloud_upload" className="text-[20px] text-tertiary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">First Seen</span>
+<PortalIcon name="cloud_upload" className="text-[20px] text-tertiary" />
             </div>
             <div>
               <div className="font-headline font-bold text-xl text-on-surface">Oct 14, 2024</div>
               <div className="text-xs font-mono text-on-surface-variant mt-0.5">11:20:04 UTC</div>
-              <p className="text-[12px] text-tsc mt-1 flex items-center gap-1">
-<MsIcon name="hub" className="text-[14px] text-tertiary" />
+              <p className="text-[12px] text-muted-foreground mt-1 flex items-center gap-1">
+<PortalIcon name="hub" className="text-[14px] text-tertiary" />
                 Frankfurt Edge Gateway 02
               </p>
             </div>
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Last Active</span>
-<MsIcon name="sensors" className="text-[20px] text-primary" />
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Last Active</span>
+<PortalIcon name="sensors" className="text-[20px] text-primary" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline font-bold text-xl text-on-surface">14 mins ago</span>
-                <span className="text-[11px] px-1.5 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-bold">ONLINE</span>
+                <span className="text-[11px] px-1.5 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed font-bold">ONLINE</span>
               </div>
-              <div className="text-xs text-tsc mt-0.5">Today, May 18, 2025 · 14:14 UTC</div>
+              <div className="text-xs text-muted-foreground mt-0.5">Today, May 18, 2025 · 14:14 UTC</div>
               <p className="text-[12px] text-on-surface-variant mt-1 flex items-center gap-1">
-<MsIcon name="token" className="text-[14px] text-primary" />
+<PortalIcon name="token" className="text-[14px] text-primary" />
                 Active Session Auth Token Valid
               </p>
             </div>
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Linked Operators</span>
-<MsIcon name="badge" className="text-[20px] text-tsc" />
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Linked Operators</span>
+<PortalIcon name="badge" className="text-[20px] text-muted-foreground" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline font-bold text-3xl text-on-surface">2</span>
-                <span className="text-xs font-semibold text-tsc">Unique Desks</span>
+                <span className="text-xs font-semibold text-muted-foreground">Unique Desks</span>
               </div>
               <p className="text-[12px] text-on-surface-variant mt-1 font-medium truncate">                Elena Althaus, Marcus Vance</p>
             </div>
@@ -370,12 +370,12 @@ export function DeviceDetailStitchPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-surface-container">
               <div>
                 <h2 className="font-headline font-bold text-lg text-on-surface">Login &amp; Session History</h2>
-                <p className="text-xs text-tsc">Chronological event trail recorded via secure immutable hardware pipeline</p>
+                <p className="text-xs text-muted-foreground">Chronological event trail recorded via secure immutable hardware pipeline</p>
               </div>
               <div className="flex items-center gap-2">
                 <div className="relative">
-<MsIcon name="filter_list" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-tsc text-[16px]" />
-<input className="pl-8 pr-3 py-1.5 text-xs bg-surface-container rounded-lg text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary w-36 sm:w-44" placeholder="Filter audit trail..." type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
+<PortalIcon name="filter_list" className="absolute start-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-[16px]" />
+<input className="ps-8 pe-3 py-1.5 text-xs bg-surface-container rounded-lg text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary w-36 sm:w-44" placeholder="Filter audit trail..." type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                 </div>
                 <select className="text-xs bg-surface-container text-on-surface px-2.5 py-1.5 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary" value={eventFilter} onChange={(e) => setEventFilter(e.target.value)}>
                   <option>All Events (48)</option>
@@ -385,22 +385,22 @@ export function DeviceDetailStitchPage() {
                 </select>
               </div>
             </div>
-            <div className="relative pl-6 space-y-6 before:content-[''] before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container-highest">
+            <div className="relative ps-6 space-y-6 before:content-[''] before:absolute before:start-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-surface-container-highest">
               {visibleSessions.map((sess) => (
                 <div key={sess.id} className="relative group">
-                  <div className={`absolute -left-[27px] top-1.5 w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${sess.tone === "primary" ? "bg-primary-fixed border-primary" : sess.tone === "tertiary" ? "bg-tertiary-fixed border-tertiary" : "bg-surface-container-high border-tsc"}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${sess.tone === "primary" ? "bg-primary" : sess.tone === "tertiary" ? "bg-tertiary" : "bg-tsc"}`}></span>
+                  <div className={`absolute -start-[27px] top-1.5 w-3.5 h-3.5 rounded-full border-2 flex items-center justify-center ${sess.tone === "primary" ? "bg-primary-fixed border-primary" : sess.tone === "tertiary" ? "bg-tertiary-fixed border-tertiary" : "bg-surface-container-high border-muted-foreground"}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${sess.tone === "primary" ? "bg-primary" : sess.tone === "tertiary" ? "bg-tertiary" : "bg-muted-foreground"}`}></span>
                   </div>
                   <div className="bg-surface-container p-4 rounded-xl shadow-xs space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${sess.active && sess.tone === "primary" ? "bg-primary text-on-primary" : sess.tone === "tertiary" ? "bg-tertiary-fixed text-on-tertiary-fixed" : "bg-surface-container-high text-tsc"}`}>{sess.badge}</span>
-                        <span className="text-xs font-mono font-semibold text-tsc">{sess.timestamp}</span>
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold tracking-wider uppercase ${sess.active && sess.tone === "primary" ? "bg-primary text-primary-foreground" : sess.tone === "tertiary" ? "bg-tertiary-fixed text-on-tertiary-fixed" : "bg-surface-container-high text-muted-foreground"}`}>{sess.badge}</span>
+                        <span className="text-xs font-mono font-semibold text-muted-foreground">{sess.timestamp}</span>
                       </div>
                       {sess.active ? (
-                        <button className="text-[11px] font-bold text-error bg-error-container px-2.5 py-1 rounded-md hover:bg-error hover:text-on-error transition-colors" type="button" onClick={() => handleTerminateSession(sess.id)}>Terminate Session</button>
+                        <button className="text-[11px] font-bold text-error bg-error-container px-2.5 py-1 rounded-md hover:bg-error hover:text-destructive-foreground transition-colors" type="button" onClick={() => handleTerminateSession(sess.id)}>Terminate Session</button>
                       ) : (
-                        <span className="text-[11px] font-mono text-tsc">{sess.geo}</span>
+                        <span className="text-[11px] font-mono text-muted-foreground">{sess.geo}</span>
                       )}
                     </div>
                     <div>
@@ -409,18 +409,18 @@ export function DeviceDetailStitchPage() {
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
                       <div className="flex items-center gap-1.5">
-<MsIcon name="person" className="text-[16px] text-tsc" />
-                        <span className="text-tsc">Trader:</span>
+<PortalIcon name="person" className="text-[16px] text-muted-foreground" />
+                        <span className="text-muted-foreground">Trader:</span>
                         <span className="font-semibold text-on-surface">{sess.trader}</span>
                       </div>
                       <div className="flex items-center gap-1.5">
-<MsIcon name="router" className="text-[16px] text-tsc" />
-                        <span className="text-tsc">IP:</span>
+<PortalIcon name="router" className="text-[16px] text-muted-foreground" />
+                        <span className="text-muted-foreground">IP:</span>
                         <span className="font-mono font-semibold text-on-surface">{sess.ip}</span>
                       </div>
                       <div className="flex items-center gap-1.5 sm:col-span-2">
-<MsIcon name="tag" className="text-[16px] text-tsc" />
-                        <span className="text-tsc">Session ID:</span>
+<PortalIcon name="tag" className="text-[16px] text-muted-foreground" />
+                        <span className="text-muted-foreground">Session ID:</span>
                         <span className="font-mono text-primary font-bold">{sess.id}</span>
                       </div>
                     </div>
@@ -428,13 +428,13 @@ export function DeviceDetailStitchPage() {
                 </div>
               ))}
               {visibleSessions.length === 0 && (
-                <div className="p-4 rounded-xl bg-surface-container text-xs text-tsc">No sessions matched the current filter criteria.</div>
+                <div className="p-4 rounded-xl bg-surface-container text-xs text-muted-foreground">No sessions matched the current filter criteria.</div>
               )}
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-surface-container text-xs">
-              <span className="text-tsc">Showing {visibleSessions.length} of 48 total audited device sessions</span>
+              <span className="text-muted-foreground">Showing {visibleSessions.length} of 48 total audited device sessions</span>
               <button className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container text-on-surface font-semibold hover:bg-surface-container-high transition-colors" type="button" onClick={() => setShowMore((prev) => !prev)}>
-<MsIcon name="expand_more" className="text-[16px]" />
+<PortalIcon name="expand_more" className="text-[16px]" />
                 <span>{showMore ? "Collapse Earlier Sessions" : "Load Earlier Sessions (Next 25)"}</span>
               </button>
             </div>
@@ -446,48 +446,48 @@ export function DeviceDetailStitchPage() {
                   <span className="text-xl">🇩🇪</span>
                   <div>
                     <h3 className="font-headline font-bold text-sm text-on-surface">Frankfurt am Main, Germany</h3>
-                    <p className="text-[11px] font-mono text-tsc">50.1109° N, 8.6821° E · Hessen</p>
+                    <p className="text-[11px] font-mono text-muted-foreground">50.1109° N, 8.6821° E · Hessen</p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold">±15m Radar</span>
+                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[11px] font-bold">±15m Radar</span>
               </div>
               <div className="w-full h-44 rounded-xl relative overflow-hidden bg-cover bg-center shadow-inner" data-location="Frankfurt Financial District, Germany" style={{ backgroundImage: 'url(\'https://lh3.googleusercontent.com/aida-public/AB6AXuAXIOP-RfFSXXzOzCJauGJv1oJEWa9J_DEolUX8nHzcS1DNrf47yY0INlqVdHqzWayaiDgD24zdgJ1rrDvnCwqTdJKuaobQrMO-Js5oJGvl7NHVYyRQiIuhV6OhrDRBgoobxWTxKqjeQiJKldwz9brf31DIIVU12fQWLhyrs1-a2U7eSCz2HqYeONzcS3CFBqeFFIwkTtj8Ya1UXaWQi_ZlPxXPG4XGOLl7c3_ml60tq0z1UZemQh0E\')' }}>
                 <div className="absolute inset-0 bg-gradient-to-t from-inverse-surface/80 via-transparent to-transparent flex flex-col justify-end p-3">
                   <div className="flex items-center justify-between text-inverse-on-surface text-xs">
                     <div className="flex items-center gap-1.5">
-<MsIcon name="location_on" className="text-primary-container text-[18px]" />
+<PortalIcon name="location_on" className="text-primary-container text-[18px]" />
                       <span className="font-semibold">Mainzer Landstraße 180 (Financial Core)</span>
                     </div>
                     <span className="text-[10px] font-mono opacity-80">Equinix FR2 Direct</span>
                   </div>
                 </div>
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
+                <div className="absolute top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center">
                   <div className="w-12 h-12 rounded-full bg-primary/20 animate-ping absolute"></div>
                   <div className="w-6 h-6 rounded-full bg-primary/40 flex items-center justify-center shadow-lg">                    <div className="w-2.5 h-2.5 rounded-full bg-primary"></div></div>
                 </div>
               </div>
               <div className="bg-surface-container rounded-xl p-3.5 space-y-2 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-tsc">Egress IP Address:</span>
+                  <span className="text-muted-foreground">Egress IP Address:</span>
                   <span className="font-mono font-bold text-on-surface">84.115.19.42</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-tsc">Reverse DNS:</span>
+                  <span className="text-muted-foreground">Reverse DNS:</span>
                   <span className="font-mono text-on-surface truncate max-w-[200px]" title="p5473132a.dip0.t-ipconnect.de">p5473132a.dip0.t-ipconnect.de</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-tsc">Connection Route:</span>
+                  <span className="text-muted-foreground">Connection Route:</span>
                   <span className="font-semibold text-on-surface">Corporate Dedicated 10G Fiber</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-tsc">Proxy / VPN Risk:</span>
+                  <span className="text-muted-foreground">Proxy / VPN Risk:</span>
                   <span className="text-primary font-bold flex items-center gap-1">
-<MsIcon name="check_circle" className="text-[14px]" />
+<PortalIcon name="check_circle" className="text-[14px]" />
                     CLEAN — 0% Score
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-tsc">TOR Exit Node:</span>
+                  <span className="text-muted-foreground">TOR Exit Node:</span>
                   <span className="font-semibold text-primary">NEGATIVE</span>
                 </div>
               </div>
@@ -495,51 +495,51 @@ export function DeviceDetailStitchPage() {
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-headline font-bold text-sm text-on-surface">Forensic Fingerprint Matrix</h3>
-                <span className="text-[11px] font-mono text-tsc">Entropy: 99.82%</span>
+                <span className="text-[11px] font-mono text-muted-foreground">Entropy: 99.82%</span>
               </div>
               <div className="divide-y divide-surface-container text-xs">
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Browser &amp; Engine</span>
-                  <span className="font-semibold text-on-surface text-right">Safari 18.2 (WebKit 620.1.16)</span>
+                  <span className="text-muted-foreground">Browser &amp; Engine</span>
+                  <span className="font-semibold text-on-surface text-end">Safari 18.2 (WebKit 620.1.16)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">OS &amp; Kernel</span>
-                  <span className="font-mono text-on-surface text-right">macOS Sequoia 15.3 (Darwin 24.3.0)</span>
+                  <span className="text-muted-foreground">OS &amp; Kernel</span>
+                  <span className="font-mono text-on-surface text-end">macOS Sequoia 15.3 (Darwin 24.3.0)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Hardware Concurrency</span>
+                  <span className="text-muted-foreground">Hardware Concurrency</span>
                   <span className="font-semibold text-on-surface">16 Cores (Apple M3 Max)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Memory / RAM Estimate</span>
+                  <span className="text-muted-foreground">Memory / RAM Estimate</span>
                   <span className="font-semibold text-on-surface">64 GB High-Bandwidth Unified</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Display Spec</span>
-                  <span className="font-mono text-on-surface text-right">3456 × 2234 @ 2x (Liquid Retina XDR)</span>
+                  <span className="text-muted-foreground">Display Spec</span>
+                  <span className="font-mono text-on-surface text-end">3456 × 2234 @ 2x (Liquid Retina XDR)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Color Depth / Gamut</span>
+                  <span className="text-muted-foreground">Color Depth / Gamut</span>
                   <span className="font-semibold text-on-surface">30-bit (Display P3, 120Hz ProMotion)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Timezone Offset</span>
+                  <span className="text-muted-foreground">Timezone Offset</span>
                   <span className="font-mono text-on-surface">Europe/Berlin (UTC+02:00 CEST)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">System Locales</span>
+                  <span className="text-muted-foreground">System Locales</span>
                   <span className="font-mono text-on-surface">de-DE, en-US, en-GB</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Canvas &amp; Audio Hash</span>
+                  <span className="text-muted-foreground">Canvas &amp; Audio Hash</span>
                   <span className="font-mono text-primary font-bold">0x7a88...c491 (Locked 48/48)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">WebGL Renderer</span>
-                  <span className="font-semibold text-on-surface text-right">Apple M3 Max GPU (Metal 3.1)</span>
+                  <span className="text-muted-foreground">WebGL Renderer</span>
+                  <span className="font-semibold text-on-surface text-end">Apple M3 Max GPU (Metal 3.1)</span>
                 </div>
                 <div className="py-2 flex items-center justify-between">
-                  <span className="text-tsc">Touch / Pointer</span>
+                  <span className="text-muted-foreground">Touch / Pointer</span>
                   <span className="font-semibold text-on-surface">Touch: False · Pointer: Fine</span>
                 </div>
               </div>
@@ -548,9 +548,9 @@ export function DeviceDetailStitchPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-headline font-bold text-sm text-on-surface">Linked Traders &amp; Operators</h3>
-                  <p className="text-[11px] text-tsc">Personnel authenticated on this hardware node</p>
+                  <p className="text-[11px] text-muted-foreground">Personnel authenticated on this hardware node</p>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-surface-container text-tsc text-xs font-bold">2 Accounts</span>
+                <span className="px-2 py-0.5 rounded bg-surface-container text-muted-foreground text-xs font-bold">2 Accounts</span>
               </div>
               <div className="space-y-2.5">
                 <div className="p-3 rounded-lg bg-surface-container flex items-center justify-between gap-3">
@@ -559,13 +559,13 @@ export function DeviceDetailStitchPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-bold text-on-surface truncate">Elena Althaus</span>
-                        <span className="px-1.5 py-0.2 rounded bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">Primary</span>
+                        <span className="px-1.5 py-0.2 rounded bg-primary-fixed text-primary-foreground-fixed text-[10px] font-bold">Primary</span>
                       </div>
-                      <div className="text-[11px] text-tsc truncate">Senior Scalper L4 / Risk Desk Manager</div>
-                      <div className="text-[10px] font-mono text-tsc mt-0.5">46 Logins · Last: 14 mins ago</div>
+                      <div className="text-[11px] text-muted-foreground truncate">Senior Scalper L4 / Risk Desk Manager</div>
+                      <div className="text-[10px] font-mono text-muted-foreground mt-0.5">46 Logins · Last: 14 mins ago</div>
                     </div>
                   </div>
-                  <button className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors shrink-0" title="View Trader Profile" type="button" onClick={() => navigate("trader-detail")}><MsIcon name="arrow_outward" className="text-[15px]" /></button>
+                  <button className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-primary-foreground text-on-surface flex items-center justify-center transition-colors shrink-0" title="View Trader Profile" type="button" onClick={() => navigate("trader-detail")}><PortalIcon name="arrow_outward" className="text-[15px]" /></button>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container flex items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
@@ -575,15 +575,15 @@ export function DeviceDetailStitchPage() {
                         <span className="text-xs font-bold text-on-surface truncate">Marcus Vance</span>
                         <span className="px-1.5 py-0.2 rounded bg-tertiary-fixed text-on-tertiary-fixed text-[10px] font-bold">Exec Ops</span>
                       </div>
-                      <div className="text-[11px] text-tsc truncate">Chief Risk Officer (CRO) · Level 4 Ops</div>
-                      <div className="text-[10px] font-mono text-tsc mt-0.5">2 Logins · Last: Yesterday</div>
+                      <div className="text-[11px] text-muted-foreground truncate">Chief Risk Officer (CRO) · Level 4 Ops</div>
+                      <div className="text-[10px] font-mono text-muted-foreground mt-0.5">2 Logins · Last: Yesterday</div>
                     </div>
                   </div>
-                  <button className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface flex items-center justify-center transition-colors shrink-0" title="View Trader Profile" type="button" onClick={() => navigate("trader-detail")}><MsIcon name="arrow_outward" className="text-[15px]" /></button>
+                  <button className="w-7 h-7 rounded-lg bg-surface-container-high hover:bg-primary hover:text-primary-foreground text-on-surface flex items-center justify-center transition-colors shrink-0" title="View Trader Profile" type="button" onClick={() => navigate("trader-detail")}><PortalIcon name="arrow_outward" className="text-[15px]" /></button>
                 </div>
               </div>
-              <div className="p-2.5 rounded-lg bg-surface-container-high/60 flex items-start gap-2 text-[11px] text-tsc">
-<MsIcon name="info" className="text-primary text-[15px] shrink-0 mt-0.5" />
+              <div className="p-2.5 rounded-lg bg-surface-container-high/60 flex items-start gap-2 text-[11px] text-muted-foreground">
+<PortalIcon name="info" className="text-primary text-[15px] shrink-0 mt-0.5" />
                 <span>Multi-tenant linkage verified: Desk manager inspecting trading sub-account parameters within physical office boundary.</span>
               </div>
             </div>
@@ -597,7 +597,7 @@ export function DeviceDetailStitchPage() {
             <div className="h-1.5 w-full bg-error"></div>
             <div className="p-7 space-y-5">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-error-container text-error flex items-center justify-center shrink-0 shadow-sm"><MsIcon name="shield_lock" className="text-[26px]" fill /></div>
+                <div className="w-12 h-12 rounded-2xl bg-error-container text-error flex items-center justify-center shrink-0 shadow-sm"><PortalIcon name="shield_lock" className="text-[26px]" fill /></div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-error/10 text-error">                      {"                 SECURITY ISOLATION VECTOR // LEVEL-5 KILLSWITCH               "}</span></div>
                   <h2 className="text-xl font-headline font-bold text-on-surface leading-snug">                    Permanently Block &amp; Quarantine Device Fingerprint?</h2>
@@ -609,7 +609,7 @@ export function DeviceDetailStitchPage() {
                 </div>
               </div>
               <div className="bg-surface-container-low rounded-xl p-4 text-xs space-y-3 shadow-inner">
-                <div className="flex items-center justify-between text-[11px] font-bold tracking-wider uppercase text-tsc pb-1">
+                <div className="flex items-center justify-between text-[11px] font-bold tracking-wider uppercase text-muted-foreground pb-1">
                   <span>Enforcement Protocol Envelope</span>
                   <span className="text-error font-mono flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
@@ -618,29 +618,29 @@ export function DeviceDetailStitchPage() {
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 text-xs">
                   <div className="flex items-start gap-2.5">
-<MsIcon name="fingerprint" className="text-tsc text-[16px] shrink-0 mt-0.5" />
+<PortalIcon name="fingerprint" className="text-muted-foreground text-[16px] shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold text-on-surface">Hardware Fingerprint Hash: </span>
                       <span className="font-mono text-[11px] text-on-surface-variant">fp_94a7c88b432e021fa09cd3491bc01ae4</span>
-                      <span className="text-[11px] text-tsc"> (Canvas, Audio, WebGL &amp; FIDO2 token bound)</span>
+                      <span className="text-[11px] text-muted-foreground"> (Canvas, Audio, WebGL &amp; FIDO2 token bound)</span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2.5">
-<MsIcon name="router" className="text-tsc text-[16px] shrink-0 mt-0.5" />
+<PortalIcon name="router" className="text-muted-foreground text-[16px] shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold text-on-surface">Network Egress Gateway: </span>
                       <span className="text-on-surface-variant">Edge drop applied at LD4, NY4, and TY3 cloud border firewalls (IP <span className="font-mono text-on-surface font-medium">84.115.19.42</span> flagged for 72h probation)</span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2.5">
-<MsIcon name="manage_accounts" className="text-tsc text-[16px] shrink-0 mt-0.5" />
+<PortalIcon name="manage_accounts" className="text-muted-foreground text-[16px] shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold text-on-surface">Account Impact: </span>
                       <span className="text-on-surface-variant">Linked accounts for Elena Althaus will require biometric re-enrollment and physical hardware security token re-attestation before logging in from any new device.</span>
                     </div>
                   </div>
                   <div className="flex items-start gap-2.5">
-<MsIcon name="policy" className="text-tsc text-[16px] shrink-0 mt-0.5" />
+<PortalIcon name="policy" className="text-muted-foreground text-[16px] shrink-0 mt-0.5" />
                     <div>
                       <span className="font-semibold text-on-surface">Reversibility: </span>
                       <span className="text-on-surface-variant">Quarantine can only be unblocked with dual-custody approval from the Chief Compliance Officer and Chief Risk Officer.</span>
@@ -661,7 +661,7 @@ export function DeviceDetailStitchPage() {
                       <option>FIDO2 Cryptographic Token Mismatch or Duplicate AAGUID</option>
                       <option>Court Order / Regulatory Freeze Mandate (FINRA / BaFin)</option>
                     </select>
-<MsIcon name="unfold_more" className="absolute right-3 top-2.5 text-tsc pointer-events-none text-[18px]" />
+<PortalIcon name="unfold_more" className="absolute end-3 top-2.5 text-muted-foreground pointer-events-none text-[18px]" />
                   </div>
                 </div>
                 <div className="space-y-1">
@@ -682,17 +682,17 @@ export function DeviceDetailStitchPage() {
                   <span className="text-xs text-on-surface group-hover:text-on-surface-variant leading-tight">                    Generate FINRA Rule 4511 / SEC 17a-4 forensic incident snapshot and anchor to CloudHSM</span>
                 </label>
               </div>
-              <div className="px-3.5 py-2.5 rounded-xl bg-surface-container-highest/60 flex items-center justify-between text-[11px] text-tsc">
+              <div className="px-3.5 py-2.5 rounded-xl bg-surface-container-highest/60 flex items-center justify-between text-[11px] text-muted-foreground">
                 <div className="flex items-center gap-1.5 truncate">
-<MsIcon name="verified_user" className="text-[15px] text-primary" />
+<PortalIcon name="verified_user" className="text-[15px] text-primary" />
                   <span className="truncate">Authorized by: <strong className="text-on-surface">Marcus Vance</strong> (CRO / Level 4 Ops)</span>
                 </div>
                 <div className="font-mono text-[10px] shrink-0 text-on-surface-variant">#BLK-DEV-8820 • SEC WORM</div>
               </div>
               <div className="flex items-center justify-end gap-3 pt-2">
                 <button className="px-4 py-2.5 rounded-xl text-xs font-bold text-on-surface hover:bg-surface-container-high transition-colors" type="button" onClick={() => setSo0(false)}>                  Cancel</button>
-                <button className="px-5 py-2.5 rounded-xl font-semibold text-xs text-on-error bg-error hover:opacity-95 shadow-md flex items-center gap-2 transition-all active:scale-[0.98]" type="button" onClick={handleBlockDevice}>
-<MsIcon name="block" className="text-[18px]" />
+                <button className="px-5 py-2.5 rounded-xl font-semibold text-xs text-destructive-foreground bg-error hover:opacity-95 shadow-md flex items-center gap-2 transition-all active:scale-[0.98]" type="button" onClick={handleBlockDevice}>
+<PortalIcon name="block" className="text-[18px]" />
                   <span>Block &amp; Quarantine Device</span>
                 </button>
               </div>
@@ -707,15 +707,15 @@ export function DeviceDetailStitchPage() {
           <div className="w-full max-w-[540px] bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden flex flex-col transform transition-all duration-200 animate-in fade-in zoom-in-95">
             <div className="p-6 pb-4 space-y-4">
               <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-error-container text-on-error-container text-[11px] font-bold tracking-wider uppercase">
-<MsIcon name="warning" className="text-[14px]" />
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold tracking-wider uppercase">
+<PortalIcon name="warning" className="text-[14px]" />
                   <span>{"OPERATIONAL TERMINATION // LEVEL 4 PRIVILEGE"}</span>
                 </div>
-                <button aria-label="Close dialog" className="w-8 h-8 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors" id="closeModalBtn" type="button" onClick={() => setSo1(false)}><MsIcon name="close" className="text-[18px]" /></button>
+                <button aria-label="Close dialog" className="w-8 h-8 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center text-on-surface-variant transition-colors" id="closeModalBtn" type="button" onClick={() => setSo1(false)}><PortalIcon name="close" className="text-[18px]" /></button>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-error-container text-error flex items-center justify-center shrink-0 mt-0.5"><MsIcon name="power_settings_new" className="text-[24px]" /></div>
+                  <div className="w-10 h-10 rounded-xl bg-error-container text-error flex items-center justify-center shrink-0 mt-0.5"><PortalIcon name="power_settings_new" className="text-[24px]" /></div>
                   <div>
                     <h2 className="font-headline text-xl font-bold text-on-surface leading-tight">                      Force Logout All Active Sessions on this Device?</h2>
                     <p className="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
@@ -729,7 +729,7 @@ export function DeviceDetailStitchPage() {
             </div>
             <div className="px-6 py-2">
               <div className="bg-surface-container-low rounded-xl p-4 space-y-3">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-tsc flex items-center justify-between">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                   <span>Sessions Slated For Revocation</span>
                   <span className="font-mono text-[10px] text-tertiary">NODE: redis-fra-cluster-02</span>
                 </div>
@@ -738,25 +738,25 @@ export function DeviceDetailStitchPage() {
                     <div className="font-bold text-on-surface flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                       <span>Elena Althaus</span>
-                      <span className="text-[11px] font-normal text-tsc">(Senior Scalper L4)</span>
+                      <span className="text-[11px] font-normal text-muted-foreground">(Senior Scalper L4)</span>
                     </div>
-                    <div className="text-[11px] text-tsc font-mono">                      IP: 84.115.19.42 (Frankfurt am Main) · sess_01JWM48AK927QW</div>
+                    <div className="text-[11px] text-muted-foreground font-mono">                      IP: 84.115.19.42 (Frankfurt am Main) · sess_01JWM48AK927QW</div>
                   </div>
-                  <span className="text-[11px] font-semibold text-tsc whitespace-nowrap">Started 14m ago</span>
+                  <span className="text-[11px] font-semibold text-muted-foreground whitespace-nowrap">Started 14m ago</span>
                 </div>
                 <div className="flex items-start justify-between text-xs py-1">
                   <div className="space-y-0.5">
                     <div className="font-bold text-on-surface flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
                       <span>Marcus Vance</span>
-                      <span className="text-[11px] font-normal text-tsc">(CRO / Level 4 Ops)</span>
+                      <span className="text-[11px] font-normal text-muted-foreground">(CRO / Level 4 Ops)</span>
                     </div>
-                    <div className="text-[11px] text-tsc">                      Dual-Signoff Bridge · Active Background Auth Token</div>
+                    <div className="text-[11px] text-muted-foreground">                      Dual-Signoff Bridge · Active Background Auth Token</div>
                   </div>
                   <span className="text-[11px] font-semibold text-tertiary bg-tertiary-fixed px-1.5 py-0.5 rounded text-[10px]">ELEVATED</span>
                 </div>
                 <div className="pt-2 text-[11px] text-on-surface-variant flex items-start gap-2 bg-surface-container p-2.5 rounded-lg">
-<MsIcon name="error_outline" className="text-[16px] text-error shrink-0 mt-0.5" />
+<PortalIcon name="error_outline" className="text-[16px] text-error shrink-0 mt-0.5" />
                   <p className="leading-relaxed">
 
 <strong className="text-on-surface">Execution Note:</strong> Any unhedged scalping order submissions in progress will be immediately rejected with <code className="font-mono text-error font-bold">FIX tag 35=3 (Reject)</code>. Open positions remain governed by account-level contingent stop-losses.
@@ -769,9 +769,9 @@ export function DeviceDetailStitchPage() {
               <div className="space-y-1.5">
                 <label className="block text-xs font-bold text-on-surface flex items-center justify-between" htmlFor="auditReason">
                   <span>Audit Reason / Incident Ticket <span className="text-error">*</span></span>
-                  <span className="text-[10px] font-normal text-tsc">Required for SEC/FINRA log</span>
+                  <span className="text-[10px] font-normal text-muted-foreground">Required for SEC/FINRA log</span>
                 </label>
-                <textarea className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary transition-all resize-none" id="auditReason" placeholder="e.g. Suspected unauthorized physical workstation access during trading session..." required rows={2} value={auditReason} onChange={(e) => setAuditReason(e.target.value)}></textarea>
+                <textarea className="w-full px-3 py-2 text-xs rounded-xl bg-surface-container-low text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary transition-all resize-none" id="auditReason" placeholder="e.g. Suspected unauthorized physical workstation access during trading session..." required rows={2} value={auditReason} onChange={(e) => setAuditReason(e.target.value)}></textarea>
               </div>
               <div className="space-y-2.5">
                 <label className="flex items-start gap-2.5 cursor-pointer group">
@@ -795,13 +795,13 @@ export function DeviceDetailStitchPage() {
             <div className="p-6 pt-3 bg-surface-container-low space-y-3">
               <div className="flex items-center justify-end gap-3">
                 <button className="px-4 py-2.5 rounded-xl bg-surface-container-lowest text-on-surface font-semibold text-xs hover:bg-surface-container shadow-sm transition-all" id="cancelBtn" type="button" onClick={() => setSo1(false)}>                  Cancel &amp; Keep Sessions</button>
-                <button className="px-5 py-2.5 rounded-xl bg-error hover:opacity-95 text-on-error font-bold text-xs shadow-md flex items-center gap-2 transition-all" id="submitLogoutBtn" type="button" onClick={handleForceLogoutAll}>
-<MsIcon name="gavel" className="text-[17px]" />
+                <button className="px-5 py-2.5 rounded-xl bg-error hover:opacity-95 text-destructive-foreground font-bold text-xs shadow-md flex items-center gap-2 transition-all" id="submitLogoutBtn" type="button" onClick={handleForceLogoutAll}>
+<PortalIcon name="gavel" className="text-[17px]" />
                   <span>Force Terminate All Sessions</span>
                 </button>
               </div>
-              <div className="pt-2 text-center text-[10px] text-tsc font-mono tracking-tight flex items-center justify-center gap-1.5">
-<MsIcon name="verified" className="text-[13px] text-primary" />
+              <div className="pt-2 text-center text-[10px] text-muted-foreground font-mono tracking-tight flex items-center justify-center gap-1.5">
+<PortalIcon name="verified" className="text-[13px] text-primary" />
                 <span>Authorized Operator: Marcus Vance (CRO / L4) • Ref #TERM-DEV-94a7 • AWS CloudHSM Stamped</span>
               </div>
             </div>

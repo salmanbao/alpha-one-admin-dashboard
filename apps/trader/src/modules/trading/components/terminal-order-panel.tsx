@@ -286,7 +286,7 @@ export function TerminalOrderPanel({
               </button>
 
               {/* Center Spread Badge */}
-              <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-card px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-foreground shadow-xs tabular-nums">
+              <div className="pointer-events-none absolute start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-border bg-card px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-foreground shadow-xs tabular-nums">
                 {quote.spreadPips}p
               </div>
             </div>
@@ -441,7 +441,7 @@ export function TerminalOrderPanel({
                 ) : (
                   <div className="flex items-center gap-1.5">
                     <div className="relative flex-1">
-                      <span className="pointer-events-none absolute left-2 top-1.5 font-mono text-xs text-muted-foreground">
+                      <span className="pointer-events-none absolute start-2 top-1.5 font-mono text-xs text-muted-foreground">
                         $
                       </span>
                       <Input
@@ -454,7 +454,7 @@ export function TerminalOrderPanel({
                           setRiskDollarInput(e.target.value);
                           onApplyDollarRisk(Number(e.target.value));
                         }}
-                        className="h-7 pl-5 font-mono text-xs"
+                        className="h-7 ps-5 font-mono text-xs"
                       />
                     </div>
                     <Button

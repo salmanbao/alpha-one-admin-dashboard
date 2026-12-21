@@ -253,13 +253,13 @@ export function FundedAgreementPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/trading-credentials">
-                <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                <KeyRound className="me-1.5 h-3.5 w-3.5" />
                 Platform Credentials
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/documents">
-                <FileText className="mr-1.5 h-3.5 w-3.5" />
+                <FileText className="me-1.5 h-3.5 w-3.5" />
                 Document Vault
               </Link>
             </Button>
@@ -376,12 +376,12 @@ export function FundedAgreementPage() {
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Button onClick={handleDownloadReceipt} variant="outline" size="sm">
-                <Download className="mr-1.5 h-3.5 w-3.5" />
+                <Download className="me-1.5 h-3.5 w-3.5" />
                 Download Signed Audit Receipt
               </Button>
               <Button asChild size="sm">
                 <Link href="/trading-credentials">
-                  <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                  <KeyRound className="me-1.5 h-3.5 w-3.5" />
                   View Unlocked Funded Credentials
                 </Link>
               </Button>

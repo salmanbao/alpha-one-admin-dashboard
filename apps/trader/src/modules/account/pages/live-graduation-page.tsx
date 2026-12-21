@@ -208,7 +208,7 @@ export function LiveGraduationPage() {
               </p>
             </div>
           </div>
-          <div className="shrink-0 text-left sm:text-right">
+          <div className="shrink-0 text-start sm:text-end">
             <div className="text-[11px] text-muted-foreground">Live LP Sub-Account</div>
             <div className="font-mono text-sm font-bold text-foreground">
               {myGrad.liveSubAccountLogin}
@@ -288,7 +288,7 @@ export function LiveGraduationPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Rule Dimension</th>
@@ -394,7 +394,7 @@ export function LiveGraduationPage() {
                 </p>
                 <Button size="sm" className="w-full" asChild>
                   <Link href="/web-terminal">
-                    Launch Institutional Terminal <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    Launch Institutional Terminal <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                   </Link>
                 </Button>
               </div>

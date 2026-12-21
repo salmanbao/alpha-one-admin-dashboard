@@ -38,7 +38,7 @@ function UnsubscribeInner() {
         </CardHeader>
         <CardContent className="space-y-3">
           <Button className="w-full" onClick={handleConfirmUnsubscribe}>
-            <MailX className="mr-1.5 h-4 w-4" />
+            <MailX className="me-1.5 h-4 w-4" />
             Unsubscribe from Marketing Emails
           </Button>
           <Button variant="outline" className="w-full" asChild>

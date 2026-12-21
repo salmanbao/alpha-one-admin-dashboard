@@ -12,7 +12,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
 
@@ -190,9 +190,9 @@ export function CheckoutRefundDisputeStitchPage() {
         <div className="bg-surface-container-high px-8 py-2.5 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-center gap-3">
             <span className="font-bold tracking-wider uppercase text-outline text-[10px]">Checkout &amp; Revenue</span>
-            <span className="text-outline-variant font-light">/</span>
+            <span className="text-muted-foreground/60 font-light">/</span>
             <span className="font-bold tracking-wider uppercase text-primary text-[10px]">Refunds &amp; Disputes</span>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px] font-medium ml-2">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant text-[10px] font-medium ms-2">
               <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
               WORM: #RF-9402 · SEC 17a-4 / SOC 2
             </span>
@@ -202,16 +202,16 @@ export function CheckoutRefundDisputeStitchPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
               <span>Dispute Window: <strong className="text-on-surface">Active</strong></span>
             </div>
-            <span className="text-outline-variant">·</span>
+            <span className="text-muted-foreground/60">·</span>
             <div>Auto-Reconciliation: <strong className="text-primary font-bold">ON</strong></div>
-            <span className="text-outline-variant">·</span>
+            <span className="text-muted-foreground/60">·</span>
             <span className="text-outline font-mono text-[10px]">VCR / MasterCom Engine v4.1</span>
           </div>
         </div>
         <div className="p-8 space-y-8 max-w-[1720px] mx-auto w-full">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center text-primary shadow-sm flex-shrink-0"><MsIcon name="settings_backup_restore" className="text-[30px]" /></div>
+              <div className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center text-primary shadow-sm flex-shrink-0"><PortalIcon name="settings_backup_restore" className="text-[30px]" /></div>
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="font-headline text-2xl lg:text-3xl font-bold text-on-surface tracking-tight">Refunds &amp; Disputes</h1>
@@ -222,11 +222,11 @@ export function CheckoutRefundDisputeStitchPage() {
             </div>
             <div className="flex items-center gap-3">
               <button className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-all shadow-sm" onClick={() => setEvidenceLibraryOpen(true)} type="button">
-<MsIcon name="folder_zip" className="text-[18px] text-tertiary" />
+<PortalIcon name="folder_zip" className="text-[18px] text-tertiary" />
                 <span>Evidence Library</span>
               </button>
-              <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-surface-tint text-on-primary text-xs font-bold transition-all shadow-[0_4px_16px_rgba(74,124,89,0.25)]" onClick={() => setNewRefundOpen(true)} type="button">
-<MsIcon name="add_circle" className="text-[18px]" />
+              <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-surface-tint text-primary-foreground text-xs font-bold transition-all shadow-[0_4px_16px_rgba(74,124,89,0.25)]" onClick={() => setNewRefundOpen(true)} type="button">
+<PortalIcon name="add_circle" className="text-[18px]" />
                 <span>New Refund Order</span>
               </button>
             </div>
@@ -253,13 +253,13 @@ export function CheckoutRefundDisputeStitchPage() {
               </div>
               <div className="mt-4 pt-3 border-t border-surface-container flex items-center justify-between text-[11px] text-outline">
                 <span>Stripe (8) · Adyen (4) · BitPay (2)</span>
-<MsIcon name="arrow_forward" className="text-[16px] text-primary" />
+<PortalIcon name="arrow_forward" className="text-[16px] text-primary" />
               </div>
             </div>
             <div className="bg-surface-container-low rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Open Disputes</span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[10px] font-bold">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[10px] font-bold">
                   <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
                   Urgent Action
                 </span>
@@ -276,7 +276,7 @@ export function CheckoutRefundDisputeStitchPage() {
               </div>
               <div className="mt-4 pt-3 border-t border-surface-container flex items-center justify-between text-[11px] text-outline">
                 <span>Earliest cutoff: <strong className="text-on-surface">May 21 (72h)</strong></span>
-<MsIcon name="warning" className="text-[16px] text-error" />
+<PortalIcon name="warning" className="text-[16px] text-error" />
               </div>
             </div>
             <div className="bg-surface-container-low rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
@@ -303,8 +303,8 @@ export function CheckoutRefundDisputeStitchPage() {
             <div className="bg-surface-container-low rounded-2xl p-5 shadow-sm relative overflow-hidden flex flex-col justify-between">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Dispute Win Rate</span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-bold">
-<MsIcon name="trending_up" className="text-[12px]" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-bold">
+<PortalIcon name="trending_up" className="text-[12px]" />
                   +6.2% vs 30d
                 </span>
               </div>
@@ -320,15 +320,15 @@ export function CheckoutRefundDisputeStitchPage() {
               </div>
               <div className="mt-4 pt-3 border-t border-surface-container flex items-center justify-between text-[11px] text-outline">
                 <span>Automated Pack Win Rate: 91.2%</span>
-<MsIcon name="verified" className="text-[16px] text-primary" />
+<PortalIcon name="verified" className="text-[16px] text-primary" />
               </div>
             </div>
           </div>
           <div className="bg-surface-container-low rounded-2xl p-4 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
             <div className="flex-1 relative">
-<MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[20px] text-outline" />
-<input className="w-full pl-11 pr-14 py-2.5 bg-surface-container rounded-xl text-xs text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium" placeholder="Search reference (rf_*), trader name, email, card last-4, ARN, or dispute ID..." type="text" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }} />
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-surface-container-high rounded text-[10px] font-mono text-outline font-bold">                ⌘K</div>
+<PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[20px] text-outline" />
+<input className="w-full ps-11 pe-14 py-2.5 bg-surface-container rounded-xl text-xs text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium" placeholder="Search reference (rf_*), trader name, email, card last-4, ARN, or dispute ID..." type="text" value={searchQuery} onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }} />
+              <div className="absolute end-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 bg-surface-container-high rounded text-[10px] font-mono text-outline font-bold">                ⌘K</div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select className="bg-surface-container hover:bg-surface-container-high text-on-surface px-3 py-2 rounded-xl text-xs font-semibold focus:outline-none cursor-pointer" value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>
@@ -356,7 +356,7 @@ export function CheckoutRefundDisputeStitchPage() {
                 <option>Current Fiscal Quarter</option>
                 <option>Custom Window...</option>
               </select>
-              <button className="p-2 text-outline hover:text-on-surface hover:bg-surface-container rounded-xl transition-colors" title="Reset Filters" onClick={() => { setSearchQuery(""); setTypeFilter("Type: All (Refund & Dispute)"); setStatusFilter("Status: All Statuses (7)"); setGatewayFilter("PSP Rail: All Gateways"); setPeriodFilter("Period: Last 30 Days"); setPage(1); toast({ title: "Filters reset", description: "Showing all refunds and disputes from the last 30 days." }); }} type="button"><MsIcon name="restart_alt" className="text-[18px]" /></button>
+              <button className="p-2 text-outline hover:text-on-surface hover:bg-surface-container rounded-xl transition-colors" title="Reset Filters" onClick={() => { setSearchQuery(""); setTypeFilter("Type: All (Refund & Dispute)"); setStatusFilter("Status: All Statuses (7)"); setGatewayFilter("PSP Rail: All Gateways"); setPeriodFilter("Period: Last 30 Days"); setPage(1); toast({ title: "Filters reset", description: "Showing all refunds and disputes from the last 30 days." }); }} type="button"><PortalIcon name="restart_alt" className="text-[18px]" /></button>
             </div>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -377,11 +377,11 @@ export function CheckoutRefundDisputeStitchPage() {
                     { key: "reason", header: "Reason", value: (c) => c.reason },
                     { key: "gateway", header: "PSP Gateway", value: (c) => c.gateway },
                     { key: "status", header: "Status", value: (c) => c.status },
-                  ], "refund-dispute-cases.csv")} type="button"><MsIcon name="file_download" className="text-[16px]" /></button>
+                  ], "refund-dispute-cases.csv")} type="button"><PortalIcon name="file_download" className="text-[16px]" /></button>
                 </div>
               </div>
               <div className="overflow-x-auto -mx-6">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="bg-surface-container-low text-outline uppercase tracking-wider text-[10px] font-bold border-b border-surface-container">
                       <th className="py-3 px-6">Reference / Time</th>
@@ -391,7 +391,7 @@ export function CheckoutRefundDisputeStitchPage() {
                       <th className="py-3 px-4">Reason Category</th>
                       <th className="py-3 px-3">PSP Gateway</th>
                       <th className="py-3 px-3">Status</th>
-                      <th className="py-3 px-6 text-right">Actions</th>
+                      <th className="py-3 px-6 text-end">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container/60">
@@ -411,7 +411,7 @@ export function CheckoutRefundDisputeStitchPage() {
                             <div className="text-[10px] text-outline mt-0.5">{c.kind === "Dispute" ? "Card Scheme" : "Settlement Rail"}</div>
                           </td>
                           <td className="py-3.5 px-3">
-                            <span className={`inline-flex px-2 py-0.5 rounded-md font-bold text-[10px] uppercase ${c.kind === "Dispute" ? "bg-error-container text-on-error-container" : c.kind === "Refund" ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-highest text-on-surface"}`}>
+                            <span className={`inline-flex px-2 py-0.5 rounded-md font-bold text-[10px] uppercase ${c.kind === "Dispute" ? "bg-error-container text-destructive-foreground-container" : c.kind === "Refund" ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container-highest text-on-surface"}`}>
                               {c.kind}
                             </span>
                           </td>
@@ -435,8 +435,8 @@ export function CheckoutRefundDisputeStitchPage() {
                               {c.status}
                             </span>
                           </td>
-                          <td className="py-3.5 px-6 text-right space-x-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                            <button className="px-2.5 py-1 rounded-lg bg-primary text-on-primary text-[11px] font-bold shadow-sm hover:bg-surface-tint" onClick={() => caseAction(c.ref, `${c.kind} dossier opened`)} type="button">
+                          <td className="py-3.5 px-6 text-end space-x-1 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <button className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold shadow-sm hover:bg-surface-tint" onClick={() => caseAction(c.ref, `${c.kind} dossier opened`)} type="button">
                               Open
                             </button>
                             <button className="px-2.5 py-1 rounded-lg bg-surface-container text-on-surface text-[11px] font-bold hover:bg-surface-container-high" onClick={() => { setSelectedCaseRef(c.ref); setPanelOpen(true); setPanelTab("evidence"); toast({ title: "Evidence Locker", description: `${c.ref} — ${dossierFiles.length} sealed evidence files listed.` }); }} type="button">
@@ -453,23 +453,23 @@ export function CheckoutRefundDisputeStitchPage() {
                 <div>Page {safePage} of {totalPages} · Showing {pagedCases.length} of {filteredCases.length} filtered cases</div>
                 <div className="flex items-center gap-2">
                   <button className="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-semibold disabled:opacity-40" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} type="button">Previous</button>
-                  <button className="px-3 py-1.5 rounded-lg bg-primary text-on-primary font-bold" onClick={() => setPage(1)} type="button">{safePage}</button>
+                  <button className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground font-bold" onClick={() => setPage(1)} type="button">{safePage}</button>
                   <button className="px-3 py-1.5 rounded-lg bg-surface-container text-on-surface font-semibold disabled:opacity-40" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} type="button">Next</button>
                 </div>
               </div>
             </div>
             {panelOpen ? (
-            <div className="lg:col-span-5 xl:col-span-4 bg-surface-container-lowest rounded-2xl shadow-md p-6 space-y-6 relative border border-outline-variant/30">
+            <div className="lg:col-span-5 xl:col-span-4 bg-surface-container-lowest rounded-2xl shadow-md p-6 space-y-6 relative border border-border/30">
               <div className="flex items-start justify-between pb-4 border-b border-surface-container">
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
-                    <span className="px-2 py-0.5 rounded bg-error-container text-on-error-container text-[11px] font-mono font-bold tracking-wider">                      {activeCase.kind.toUpperCase()} #{activeCase.ref}</span>
+                    <span className="px-2 py-0.5 rounded bg-error-container text-destructive-foreground-container text-[11px] font-mono font-bold tracking-wider">                      {activeCase.kind.toUpperCase()} #{activeCase.ref}</span>
                     <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold">                      {activeCase.status.toUpperCase()}</span>
                   </div>
                   <h3 className="font-headline font-bold text-lg text-on-surface">{activeCase.trader}</h3>
                   <p className="text-xs text-outline font-medium">{activeCase.email} · {activeCase.gateway}</p>
                 </div>
-                <button className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors" title="Close Panel" onClick={() => { setPanelOpen(false); toast({ title: "Panel closed", description: "Reopen it with the Show Panel button." }); }} type="button"><MsIcon name="close" className="text-[18px]" /></button>
+                <button className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors" title="Close Panel" onClick={() => { setPanelOpen(false); toast({ title: "Panel closed", description: "Reopen it with the Show Panel button." }); }} type="button"><PortalIcon name="close" className="text-[18px]" /></button>
               </div>
               <div className="grid grid-cols-2 gap-3 bg-surface-container-low p-3.5 rounded-xl text-xs">
                 <div>
@@ -484,7 +484,7 @@ export function CheckoutRefundDisputeStitchPage() {
                 </div>
                 <div className="col-span-2 pt-2 border-t border-surface-container flex items-center justify-between text-[11px]">
                   <div className="flex items-center gap-1.5">
-<MsIcon name="account_balance" className="text-[15px] text-primary" />
+<PortalIcon name="account_balance" className="text-[15px] text-primary" />
                     <span className="text-on-surface-variant font-mono">Stripe Direct (ch_3N82b82098)</span>
                   </div>
                   <span className="font-mono text-outline text-[10px]">ARN: 7452891024</span>
@@ -498,24 +498,24 @@ export function CheckoutRefundDisputeStitchPage() {
                 </div>
                 {panelTab === "timeline" ? (
                 <div className="mt-4 space-y-4">
-                  <div className="relative pl-6 space-y-4 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container">
+                  <div className="relative ps-6 space-y-4 before:content-[''] before:absolute before:start-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container">
                     <div className="relative group">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center text-white ring-4 ring-surface-container-lowest"><MsIcon name="check" className="text-[10px]" /></div>
+                      <div className="absolute -start-6 top-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center text-white ring-4 ring-surface-container-lowest"><PortalIcon name="check" className="text-[10px]" /></div>
                       <div className="text-xs font-bold text-on-surface">Payment Captured &amp; Account Provisioned</div>
                       <div className="text-[11px] text-on-surface-variant mt-0.5">                        14:42:10 UTC · IP: 185.190.22.8 (Frankfurt, DE) · MT5 Login: #882049 assigned instantly.</div>
                     </div>
                     <div className="relative group">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed ring-4 ring-surface-container-lowest"><MsIcon name="candlestick_chart" className="text-[10px]" /></div>
+                      <div className="absolute -start-6 top-0.5 w-4 h-4 rounded-full bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed ring-4 ring-surface-container-lowest"><PortalIcon name="candlestick_chart" className="text-[10px]" /></div>
                       <div className="text-xs font-bold text-on-surface">Active Trading Session Executed</div>
                       <div className="text-[11px] text-on-surface-variant mt-0.5">                        16:15:02 UTC · Trader entered 14 manual EURUSD positions. Server session duration: 2h 18m.</div>
                     </div>
                     <div className="relative group">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-error flex items-center justify-center text-white ring-4 ring-surface-container-lowest animate-pulse"><MsIcon name="gavel" className="text-[10px]" /></div>
+                      <div className="absolute -start-6 top-0.5 w-4 h-4 rounded-full bg-error flex items-center justify-center text-white ring-4 ring-surface-container-lowest animate-pulse"><PortalIcon name="gavel" className="text-[10px]" /></div>
                       <div className="text-xs font-bold text-error">Bank Dispute Received via Visa VCR</div>
                       <div className="text-[11px] text-on-surface-variant mt-0.5">                        18:22:45 UTC · Reason Code 10.4: "Fraud - Card Absent Environment". Issuing Bank: Deutsche Bank AG.</div>
                     </div>
                     <div className="relative group">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-tertiary flex items-center justify-center text-white ring-4 ring-surface-container-lowest"><MsIcon name="auto_fix_high" className="text-[10px]" /></div>
+                      <div className="absolute -start-6 top-0.5 w-4 h-4 rounded-full bg-tertiary flex items-center justify-center text-white ring-4 ring-surface-container-lowest"><PortalIcon name="auto_fix_high" className="text-[10px]" /></div>
                       <div className="text-xs font-bold text-on-surface">Automated Evidence Pack Synthesized</div>
                       <div className="text-[11px] text-on-surface-variant mt-0.5">                        18:25:00 UTC · WORM Merkle record sealed. Match score: 98.4% (KYC identity + trade server IP).</div>
                     </div>
@@ -526,13 +526,13 @@ export function CheckoutRefundDisputeStitchPage() {
                   {dossierFiles.map((f) => (
                     <div key={f.name} className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-xs">
                       <div className="flex items-center gap-2.5 truncate">
-                        <MsIcon name={f.icon} className="text-primary text-[18px]" />
+                        <PortalIcon name={f.icon} className="text-primary text-[18px]" />
                         <div className="truncate">
                           <div className="font-bold text-on-surface truncate">{f.name}</div>
                           <div className="text-[10px] text-outline font-mono">{f.meta}</div>
                         </div>
                       </div>
-                      <button className="text-outline hover:text-on-surface" title={`Preview ${f.name}`} aria-label={`Preview ${f.name}`} onClick={() => setPreviewArtifact(f)} type="button"><MsIcon name="visibility" className="text-[16px]" /></button>
+                      <button className="text-outline hover:text-on-surface" title={`Preview ${f.name}`} aria-label={`Preview ${f.name}`} onClick={() => setPreviewArtifact(f)} type="button"><PortalIcon name="visibility" className="text-[16px]" /></button>
                     </div>
                   ))}
                 </div>
@@ -564,14 +564,14 @@ export function CheckoutRefundDisputeStitchPage() {
                   {dossierFiles.map((f) => (
                     <div key={f.name} className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors text-xs">
                       <div className="flex items-center gap-2.5 truncate">
-                        <MsIcon name={f.icon} className="text-primary text-[18px]" />
+                        <PortalIcon name={f.icon} className="text-primary text-[18px]" />
                         <div className="truncate">
                           <div className="font-bold text-on-surface truncate">{f.name}</div>
                           <div className="text-[10px] text-outline font-mono">{f.meta}</div>
                         </div>
                       </div>
                       <button type="button" className="text-outline hover:text-on-surface" title={`Preview ${f.name}`} aria-label={`Preview ${f.name}`} onClick={() => setPreviewArtifact(f)}>
-                        <MsIcon name="visibility" className="text-[16px]" />
+                        <PortalIcon name="visibility" className="text-[16px]" />
                       </button>
                     </div>
                   ))}
@@ -580,11 +580,11 @@ export function CheckoutRefundDisputeStitchPage() {
               <div className="pt-4 border-t border-surface-container space-y-2">
                 <div className="grid grid-cols-2 gap-2">
                   <button className="w-full py-2.5 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-all flex items-center justify-center gap-1.5" onClick={() => setUploadEvidenceOpen(true)} type="button">
-<MsIcon name="upload_file" className="text-[16px]" />
+<PortalIcon name="upload_file" className="text-[16px]" />
                     <span>Upload Evidence</span>
                   </button>
-                  <button className="w-full py-2.5 px-3 rounded-xl bg-primary hover:bg-surface-tint text-on-primary text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5" onClick={() => caseAction("rf_894102", "Dispute contested")} type="button">
-<MsIcon name="shield" className="text-[16px]" />
+                  <button className="w-full py-2.5 px-3 rounded-xl bg-primary hover:bg-surface-tint text-primary-foreground text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5" onClick={() => caseAction("rf_894102", "Dispute contested")} type="button">
+<PortalIcon name="shield" className="text-[16px]" />
                     <span>Contest Dispute</span>
                   </button>
                 </div>
@@ -595,14 +595,14 @@ export function CheckoutRefundDisputeStitchPage() {
               </div>
             </div>
             ) : (
-            <div className="lg:col-span-5 xl:col-span-4 bg-surface-container-lowest rounded-2xl shadow-md p-6 flex flex-col items-center justify-center gap-3 text-center border border-outline-variant/30">
-              <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-outline"><MsIcon name="dock_to_right" className="text-[24px]" /></div>
+            <div className="lg:col-span-5 xl:col-span-4 bg-surface-container-lowest rounded-2xl shadow-md p-6 flex flex-col items-center justify-center gap-3 text-center border border-border/30">
+              <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-outline"><PortalIcon name="dock_to_right" className="text-[24px]" /></div>
               <div>
                 <div className="font-bold text-on-surface text-sm">Dispute detail panel closed</div>
                 <p className="text-xs text-on-surface-variant mt-1 max-w-xs leading-relaxed">Timeline, evidence locker and trader messages are hidden. Reopen it to keep working the case.</p>
               </div>
-              <button className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-sm hover:bg-surface-tint transition-all" onClick={() => setPanelOpen(true)} type="button">
-<MsIcon name="open_in_full" className="text-[16px]" />
+              <button className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm hover:bg-surface-tint transition-all" onClick={() => setPanelOpen(true)} type="button">
+<PortalIcon name="open_in_full" className="text-[16px]" />
                 Show Panel
               </button>
             </div>
@@ -610,7 +610,7 @@ export function CheckoutRefundDisputeStitchPage() {
           </div>
           <div className="bg-surface-container-low rounded-2xl p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-on-surface-variant">
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary flex-shrink-0"><MsIcon name="assured_workload" className="text-[22px]" /></div>
+              <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary flex-shrink-0"><PortalIcon name="assured_workload" className="text-[22px]" /></div>
               <div>
                 <div className="font-bold text-on-surface text-xs uppercase tracking-wider mb-1">                  Institutional Audit &amp; Compliance Shield</div>
                 <p className="text-xs leading-relaxed max-w-4xl text-outline">                  Dispute submissions, customer refund trails, and cryptographic evidence packs comply with SEC Rule 17a-4, Visa Claims Resolution (VCR), and Mastercard MasterCom operational standards. All evidence artifacts are HSM hardware-signed and anchored into WORM-compliant storage partition #RF-9402.</p>
@@ -634,10 +634,10 @@ export function CheckoutRefundDisputeStitchPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-2 mb-2.5">
-                    <span className="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[10px] font-extrabold uppercase tracking-wider">                      Financial Settlement</span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[10px] font-extrabold uppercase tracking-wider">                      Financial Settlement</span>
                     <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-bold uppercase tracking-wider">                      Card Scheme Resolution</span>
                     <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container text-outline text-[10px] font-semibold tracking-wide">
-<MsIcon name="verified" className="text-[12px] text-primary" />
+<PortalIcon name="verified" className="text-[12px] text-primary" />
                       Audit Sealed
                     </span>
                   </div>
@@ -648,19 +648,19 @@ export function CheckoutRefundDisputeStitchPage() {
                     and authorize immediate settlement debit to acquiring bank.
                   </p>
                 </div>
-                <button className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-outline hover:text-on-surface transition-colors focus:outline-none" type="button" onClick={() => setSo0(false)}><MsIcon name="close" className="text-[18px]" /></button>
+                <button className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-outline hover:text-on-surface transition-colors focus:outline-none" type="button" onClick={() => setSo0(false)}><PortalIcon name="close" className="text-[18px]" /></button>
               </div>
             </div>
             <div className="px-7 py-3 space-y-4 max-h-[768px] overflow-y-auto">
               <div className="bg-surface-container-low rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between pb-2 border-b border-outline-variant/30">
+                <div className="flex items-center justify-between pb-2 border-b border-border/30">
                   <div className="flex items-center gap-2">
-<MsIcon name="shield_person" className="text-primary text-[18px]" />
+<PortalIcon name="shield_person" className="text-primary text-[18px]" />
                     <span className="text-xs font-bold text-on-surface">Case Reference: <span className="font-mono text-primary font-bold">rf_894102</span></span>
                     <span className="px-2 py-0.5 rounded bg-surface-container-high text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">Dispute Type: Chargeback</span>
                   </div>
                   <div className="flex items-center gap-1.5 px-2 py-0.5 rounded bg-error/10 text-error text-[10px] font-bold">
-<MsIcon name="alarm" className="text-[13px]" />
+<PortalIcon name="alarm" className="text-[13px]" />
                     <span>72h until default concession</span>
                   </div>
                 </div>
@@ -691,21 +691,21 @@ export function CheckoutRefundDisputeStitchPage() {
                 </div>
               </div>
               <div className="bg-error-container/40 rounded-xl p-4 space-y-2.5">
-                <div className="flex items-center gap-2 text-on-error-container">
-<MsIcon name="warning" className="text-[18px] text-error" />
+                <div className="flex items-center gap-2 text-destructive-foreground-container">
+<PortalIcon name="warning" className="text-[18px] text-error" />
                   <span className="text-xs font-bold uppercase tracking-wider">Immediate Financial &amp; Operational Impact:</span>
                 </div>
-                <div className="space-y-2 text-[11px] text-on-surface leading-relaxed pl-6 list-none">
+                <div className="space-y-2 text-[11px] text-on-surface leading-relaxed ps-6 list-none">
                   <div className="relative">
-                    <span className="absolute -left-5 top-0 font-bold text-error">1.</span>
+                    <span className="absolute -start-5 top-0 font-bold text-error">1.</span>
                     <p><span className="font-bold text-on-surface">Ledger Impact:</span> $540.00 purchase amount + $15.00 chargeback fee will be permanently forfeited and debited against the Stripe operating reserve.</p>
                   </div>
                   <div className="relative">
-                    <span className="absolute -left-5 top-0 font-bold text-error">2.</span>
+                    <span className="absolute -start-5 top-0 font-bold text-error">2.</span>
                     <p><span className="font-bold text-on-surface">Trader Account:</span> Elena Althaus (MT5 Login #882049) will be placed in <span className="font-semibold text-error bg-error-container px-1 py-0.5 rounded">Suspended / Payment Dispute</span> quarantine status.</p>
                   </div>
                   <div className="relative">
-                    <span className="absolute -left-5 top-0 font-bold text-error">3.</span>
+                    <span className="absolute -start-5 top-0 font-bold text-error">3.</span>
                     <p><span className="font-bold text-on-surface">Cryptographic Stamp:</span> A WORM concession certificate will be signed by the hardware security module and transmitted to Visa claims resolution.</p>
                   </div>
                 </div>
@@ -756,13 +756,13 @@ export function CheckoutRefundDisputeStitchPage() {
             </div>
             <div className="px-7 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 mt-1">
               <div className="flex items-center gap-2 text-[11px] text-outline">
-<MsIcon name="verified_user" className="text-[15px] text-primary" />
+<PortalIcon name="verified_user" className="text-[15px] text-primary" />
                 <span className="font-mono">Marcus Vance (CRO / Ops Principal) • Session #LD4-DIS-894102</span>
               </div>
               <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                 <button className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" type="button" onClick={() => setSo0(false)}>                  Cancel &amp; Continue Defense</button>
-                <button className="px-5 py-2.5 rounded-xl text-xs font-semibold text-on-error bg-error hover:bg-[#a62b29] shadow-sm flex items-center gap-2 transition-all" id="submitConcessionBtn" type="button" onClick={() => { setSo0(false); toast({ title: "Chargeback accepted", description: "rf_894102 conceded ($555.00 USD debit) — WORM concession certificate signed and sent to Visa claims resolution.", variant: "destructive" }); }}>
-<MsIcon name="check_circle" className="text-[16px]" />
+                <button className="px-5 py-2.5 rounded-xl text-xs font-semibold text-destructive-foreground bg-error hover:bg-[#a62b29] shadow-sm flex items-center gap-2 transition-all" id="submitConcessionBtn" type="button" onClick={() => { setSo0(false); toast({ title: "Chargeback accepted", description: "rf_894102 conceded ($555.00 USD debit) — WORM concession certificate signed and sent to Visa claims resolution.", variant: "destructive" }); }}>
+<PortalIcon name="check_circle" className="text-[16px]" />
                   <span>Confirm &amp; Accept Chargeback ($555.00 USD)</span>
                 </button>
               </div>
@@ -779,13 +779,13 @@ export function CheckoutRefundDisputeStitchPage() {
               <div className="px-7 pt-6 pb-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0"><MsIcon name="receipt_long" className="text-[22px]" /></div>
+                    <div className="w-11 h-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0"><PortalIcon name="receipt_long" className="text-[22px]" /></div>
                     <div>
                       <div className="font-label text-[10px] tracking-widest font-extrabold uppercase text-primary">Refund Instruction</div>
                       <h2 className="font-headline text-xl font-bold text-on-surface leading-snug" id="newRefundTitle">New Refund Order</h2>
                     </div>
                   </div>
-                  <button className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors" title="Close" onClick={() => setNewRefundOpen(false)} type="button"><MsIcon name="close" className="text-[18px]" /></button>
+                  <button className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors" title="Close" onClick={() => setNewRefundOpen(false)} type="button"><PortalIcon name="close" className="text-[18px]" /></button>
                 </div>
                 <p className="text-xs text-on-surface-variant mt-2 leading-relaxed">
                   Raise a refund against a settled checkout order. Funds return to the original card or crypto rail within 1–5 business days after approval.
@@ -793,21 +793,21 @@ export function CheckoutRefundDisputeStitchPage() {
                 <div className="mt-4 space-y-3">
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-on-surface uppercase tracking-wider block" htmlFor="refundOrderRef">Order Reference</label>
-                    <input id="refundOrderRef" value={newOrderRef} onChange={(e) => setNewOrderRef(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 font-mono text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                    <input id="refundOrderRef" value={newOrderRef} onChange={(e) => setNewOrderRef(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 font-mono text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40" />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-on-surface uppercase tracking-wider block" htmlFor="refundTraderEmail">Trader Email</label>
-                      <input id="refundTraderEmail" type="email" value={newTraderEmail} onChange={(e) => setNewTraderEmail(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                      <input id="refundTraderEmail" type="email" value={newTraderEmail} onChange={(e) => setNewTraderEmail(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40" />
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-bold text-on-surface uppercase tracking-wider block" htmlFor="refundAmount">Amount (USD)</label>
-                      <input id="refundAmount" value={newRefundAmount} onChange={(e) => setNewRefundAmount(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 font-mono text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                      <input id="refundAmount" value={newRefundAmount} onChange={(e) => setNewRefundAmount(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 font-mono text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40" />
                     </div>
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-on-surface uppercase tracking-wider block" htmlFor="refundReason">Refund Reason</label>
-                    <select id="refundReason" value={newRefundReason} onChange={(e) => setNewRefundReason(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40">
+                    <select id="refundReason" value={newRefundReason} onChange={(e) => setNewRefundReason(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40">
                       <option>Dissatisfied with Terms</option>
                       <option>Duplicate Order on Reset</option>
                       <option>Retrial Insurance Add-on</option>
@@ -817,15 +817,15 @@ export function CheckoutRefundDisputeStitchPage() {
                   </div>
                   <div className="space-y-1.5">
                     <label className="text-xs font-bold text-on-surface uppercase tracking-wider block" htmlFor="refundNote">Internal Note</label>
-                    <textarea id="refundNote" rows={3} placeholder="Optional context for the audit trail…" className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
+                    <textarea id="refundNote" rows={3} placeholder="Optional context for the audit trail…" className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"></textarea>
                   </div>
                 </div>
               </div>
               <div className="px-7 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3">
-                <span className="flex items-center gap-1.5 text-[11px] text-outline"><MsIcon name="verified_user" className="text-[15px] text-primary" />Logged to the immutable refund audit log</span>
+                <span className="flex items-center gap-1.5 text-[11px] text-outline"><PortalIcon name="verified_user" className="text-[15px] text-primary" />Logged to the immutable refund audit log</span>
                 <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
                   <button className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors" onClick={() => setNewRefundOpen(false)} type="button">Cancel</button>
-                  <button className="px-5 py-2.5 rounded-xl bg-primary text-xs font-bold text-on-primary hover:bg-surface-tint shadow-sm transition-all flex items-center gap-2" onClick={() => {
+                  <button className="px-5 py-2.5 rounded-xl bg-primary text-xs font-bold text-primary-foreground hover:bg-surface-tint shadow-sm transition-all flex items-center gap-2" onClick={() => {
                     const newRef = `rf_${Math.floor(894200 + Math.random() * 700)}`;
                     const amt = `$${Number(newRefundAmount || 0).toFixed(2)} USD`;
                     setCases((prev) => [{ ref: newRef, kind: "Refund", trader: newTraderEmail.split("@")[0] || "Trader", email: newTraderEmail, amount: amt, reason: newRefundReason, gateway: "Stripe Direct", status: "Processing" }, ...prev]);
@@ -833,7 +833,7 @@ export function CheckoutRefundDisputeStitchPage() {
                     setNewRefundOpen(false);
                     toast({ title: "Refund order created", description: `${newRef} (${newOrderRef}) — ${amt} queued for approval.` });
                   }} type="button">
-                    <MsIcon name="add_circle" className="text-[16px]" />
+                    <PortalIcon name="add_circle" className="text-[16px]" />
                     <span>Create Refund Order</span>
                   </button>
                 </div>
@@ -851,7 +851,7 @@ export function CheckoutRefundDisputeStitchPage() {
                 <h2 className="font-headline text-lg font-bold text-on-surface">WORM Evidence Library (#RF-9402)</h2>
                 <p className="text-xs text-outline">Cryptographically sealed dispute artifacts available for card-network representment.</p>
               </div>
-              <button type="button" onClick={() => setEvidenceLibraryOpen(false)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><MsIcon name="close" className="text-[18px]" /></button>
+              <button type="button" onClick={() => setEvidenceLibraryOpen(false)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><PortalIcon name="close" className="text-[18px]" /></button>
             </div>
             <div className="p-6 space-y-4 max-h-[65vh] overflow-y-auto">
               <input
@@ -859,7 +859,7 @@ export function CheckoutRefundDisputeStitchPage() {
                 value={libraryQuery}
                 onChange={(e) => setLibraryQuery(e.target.value)}
                 placeholder="Search sealed artifacts by filename, category, or SHA-256…"
-                className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
               />
               <div className="space-y-2">
                 {dossierFiles
@@ -893,7 +893,7 @@ export function CheckoutRefundDisputeStitchPage() {
               <span className="text-[11px] text-outline font-mono">{dossierFiles.length} sealed artifacts in active partition</span>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setEvidenceLibraryOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:bg-surface-container">Close</button>
-                <button type="button" onClick={() => downloadEvidencePack(dossierFiles, "worm-rf-9402")} className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold">Download Manifest</button>
+                <button type="button" onClick={() => downloadEvidencePack(dossierFiles, "worm-rf-9402")} className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold">Download Manifest</button>
               </div>
             </div>
           </div>
@@ -908,7 +908,7 @@ export function CheckoutRefundDisputeStitchPage() {
                 <h2 className="font-headline text-base font-bold text-on-surface truncate">{previewArtifact.name}</h2>
                 <p className="text-xs text-outline">{previewArtifact.category} · HSM Signed &amp; WORM Sealed</p>
               </div>
-              <button type="button" onClick={() => setPreviewArtifact(null)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><MsIcon name="close" className="text-[18px]" /></button>
+              <button type="button" onClick={() => setPreviewArtifact(null)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><PortalIcon name="close" className="text-[18px]" /></button>
             </div>
             <div className="p-6 space-y-3 text-xs">
               <div className="rounded-xl bg-surface-container-low p-3 space-y-1.5">
@@ -916,14 +916,14 @@ export function CheckoutRefundDisputeStitchPage() {
                 <div className="flex justify-between"><span className="text-outline">Sealed Timestamp</span><span className="font-mono text-on-surface">{previewArtifact.sealedAt}</span></div>
                 <div className="flex justify-between"><span className="text-outline">WORM Partition</span><span className="font-mono text-on-surface">#RF-9402 (SEC 17a-4)</span></div>
               </div>
-              <div className="rounded-xl border border-outline-variant/40 bg-surface-container p-3 font-mono text-[11px] break-all">
+              <div className="rounded-xl border border-border/40 bg-surface-container p-3 font-mono text-[11px] break-all">
                 <span className="block text-[10px] uppercase text-outline mb-1">SHA-256 Digest</span>
                 {previewArtifact.sha256}
               </div>
             </div>
             <div className="px-6 py-4 bg-surface-container-low flex justify-end gap-2">
               <button type="button" onClick={() => setPreviewArtifact(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:bg-surface-container">Close</button>
-              <button type="button" onClick={() => downloadEvidencePack([previewArtifact], previewArtifact.name.replace(/\.[^.]+$/, ""))} className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold">Download Proof</button>
+              <button type="button" onClick={() => downloadEvidencePack([previewArtifact], previewArtifact.name.replace(/\.[^.]+$/, ""))} className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold">Download Proof</button>
             </div>
           </div>
         </div>
@@ -937,7 +937,7 @@ export function CheckoutRefundDisputeStitchPage() {
                 <h2 className="font-headline text-base font-bold text-on-surface">Upload &amp; Seal Evidence</h2>
                 <p className="text-xs text-outline">Attach a new artifact to case #rf_894102 (WORM #RF-9402).</p>
               </div>
-              <button type="button" onClick={() => setUploadEvidenceOpen(false)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><MsIcon name="close" className="text-[18px]" /></button>
+              <button type="button" onClick={() => setUploadEvidenceOpen(false)} className="p-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface"><PortalIcon name="close" className="text-[18px]" /></button>
             </div>
             <div className="p-6 space-y-3 text-xs">
               <div className="space-y-1">
@@ -947,7 +947,7 @@ export function CheckoutRefundDisputeStitchPage() {
                   value={uploadFileName}
                   onChange={(e) => setUploadFileName(e.target.value)}
                   placeholder="e.g. Visa_3DS_Auth_Receipt.pdf"
-                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-on-surface"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 text-on-surface"
                 />
               </div>
               <div className="space-y-1">
@@ -956,7 +956,7 @@ export function CheckoutRefundDisputeStitchPage() {
                   id="evidenceCategory"
                   value={uploadCategory}
                   onChange={(e) => setUploadCategory(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-on-surface"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 text-on-surface"
                 >
                   <option>KYC &amp; E-Signature</option>
                   <option>Device &amp; Geo Telemetry</option>
@@ -973,13 +973,13 @@ export function CheckoutRefundDisputeStitchPage() {
                   value={uploadNote}
                   onChange={(e) => setUploadNote(e.target.value)}
                   placeholder="Summary for card-network analyst…"
-                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline-variant/40 text-on-surface resize-none"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-container border border-border/40 text-on-surface resize-none"
                 />
               </div>
             </div>
             <div className="px-6 py-4 bg-surface-container-low flex justify-end gap-2">
               <button type="button" onClick={() => setUploadEvidenceOpen(false)} className="px-4 py-2 rounded-xl text-xs font-bold text-on-surface-variant hover:bg-surface-container">Cancel</button>
-              <button type="button" disabled={!uploadFileName.trim()} onClick={handleSealUpload} className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold disabled:opacity-40">Seal into Locker</button>
+              <button type="button" disabled={!uploadFileName.trim()} onClick={handleSealUpload} className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40">Seal into Locker</button>
             </div>
           </div>
         </div>

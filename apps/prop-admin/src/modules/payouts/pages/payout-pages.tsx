@@ -430,7 +430,7 @@ function PayoutsTable({
                         });
                       }}
                     >
-                      <UserCheck className="mr-1 h-3.5 w-3.5" />
+                      <UserCheck className="me-1 h-3.5 w-3.5" />
                       Sign Stage-2 Approval
                     </Button>
                   ) : requiresFourEyes ? (
@@ -458,7 +458,7 @@ function PayoutsTable({
                         });
                       }}
                     >
-                      <ShieldCheck className="mr-1 h-3.5 w-3.5" />
+                      <ShieldCheck className="me-1 h-3.5 w-3.5" />
                       Stage 1 Approve (4-Eyes)
                     </Button>
                   ) : (
@@ -651,7 +651,7 @@ export function PayoutsOverviewPage() {
             type="button"
             onClick={() => setStatusFilter((cur) => (cur === "pending" ? "all" : "pending"))}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === "pending" && "ring-2 ring-amber-500/40",
             )}
           >
@@ -661,7 +661,7 @@ export function PayoutsOverviewPage() {
             type="button"
             onClick={() => setStatusFilter((cur) => (cur === "paid" ? "all" : "paid"))}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === "paid" && "ring-2 ring-emerald-500/40",
             )}
           >
@@ -670,7 +670,7 @@ export function PayoutsOverviewPage() {
           <button
             type="button"
             onClick={() => setStatusFilter("all")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard label={`Total ${term("payout")}`} value={formatCurrency(totalPaid, currency)} icon={Banknote} tone="positive" />
           </button>
@@ -686,7 +686,7 @@ export function PayoutsOverviewPage() {
 
         {!trader && (canApprovePayouts || canReadPayouts) ? (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2.5">
-            <span className="mr-1 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+            <span className="me-1 text-xs font-semibold text-muted-foreground whitespace-nowrap">
               {canApprovePayouts ? "Disbursement & controls:" : "Payout visibility:"}
             </span>
             {canApprovePayouts ? (
@@ -927,7 +927,7 @@ function PayoutSlaPanel({ tid, pending }: { tid: string; pending: Payout[] }) {
               <button
                 type="button"
                 onClick={() => openPanel("payout-detail", { id: p.reference })}
-                className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
+                className="flex w-full flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1 text-start text-xs text-rose-600 transition-colors hover:bg-rose-500/10 dark:text-rose-400"
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <AlertTriangle className="h-3 w-3 shrink-0" />
@@ -1212,7 +1212,7 @@ export function PendingPayoutsPage() {
         actions={
           openFraudFlags > 0 ? (
             <Button size="sm" variant="outline" onClick={() => navigate("payout-fraud-queue")}>
-              <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+              <AlertTriangle className="me-1 h-3.5 w-3.5" />
               Fraud queue ({openFraudFlags})
             </Button>
           ) : (
@@ -1362,7 +1362,7 @@ export function PendingPayoutsPage() {
                       <p className="font-medium truncate">{r.traderName}</p>
                       <p className="text-xs text-muted-foreground">{r.reference} · {formatCurrency(r.amount, "USD")}</p>
                     </div>
-                    <div className="text-right shrink-0">
+                    <div className="text-end shrink-0">
                       <p className={`text-xs font-bold ${r.pass ? "text-emerald-600" : "text-rose-600"}`}>
                         {r.pass ? "PASS" : "SKIP"}
                       </p>
@@ -1611,7 +1611,7 @@ export function PendingPayoutsPage() {
                                 });
                               }}
                             >
-                              <UserCheck className="mr-1 h-3.5 w-3.5" />
+                              <UserCheck className="me-1 h-3.5 w-3.5" />
                               Sign Stage-2 Approval
                             </Button>
                           ) : (
@@ -1635,7 +1635,7 @@ export function PendingPayoutsPage() {
                                 });
                               }}
                             >
-                              <ShieldCheck className="mr-1 h-3.5 w-3.5" />
+                              <ShieldCheck className="me-1 h-3.5 w-3.5" />
                               Stage 1 Approve (4-Eyes)
                             </Button>
                           )}
@@ -1783,14 +1783,14 @@ export function PendingPayoutsPage() {
 
                   <div className="rounded-md border overflow-hidden">
                     <table className="w-full text-xs">
-                      <thead className="bg-muted/50 text-left text-[11px] text-muted-foreground">
+                      <thead className="bg-muted/50 text-start text-[11px] text-muted-foreground">
                         <tr>
                           <th className="px-3 py-2">Ticket</th>
                           <th className="px-3 py-2">Symbol</th>
                           <th className="px-3 py-2">Side / Lots</th>
                           <th className="px-3 py-2">Hold</th>
-                          <th className="px-3 py-2 text-right">Net P&amp;L</th>
-                          <th className="px-3 py-2 text-right">Risk Check</th>
+                          <th className="px-3 py-2 text-end">Net P&amp;L</th>
+                          <th className="px-3 py-2 text-end">Risk Check</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y">
@@ -1800,10 +1800,10 @@ export function PendingPayoutsPage() {
                             <td className="px-3 py-2 font-medium">{tr.symbol}</td>
                             <td className="px-3 py-2 font-mono">{tr.side} {tr.lots.toFixed(1)}</td>
                             <td className="px-3 py-2 text-muted-foreground">{tr.duration}</td>
-                            <td className={`px-3 py-2 text-right font-mono font-medium ${tr.pnl >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                            <td className={`px-3 py-2 text-end font-mono font-medium ${tr.pnl >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                               {tr.pnl >= 0 ? "+" : ""}{formatCurrency(tr.pnl, tradeReviewPayout.currency)}
                             </td>
-                            <td className="px-3 py-2 text-right">
+                            <td className="px-3 py-2 text-end">
                               <span
                                 className={
                                   tr.flag === "Clean"

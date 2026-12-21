@@ -81,7 +81,7 @@ export function AccountingInvoiceDetailPage() {
               billing year or have been voided.
             </p>
             <Button size="sm" variant="outline" onClick={close}>
-              <ArrowRight className="mr-1 h-4 w-4 rotate-180" /> Back to Invoices
+              <ArrowRight className="me-1 h-4 w-4 rotate-180" /> Back to Invoices
             </Button>
           </div>
         </PageContent>
@@ -232,10 +232,10 @@ export function AccountingInvoiceDetailPage() {
             <div className="rounded-lg border">
               <div className="grid grid-cols-[1fr_60px_90px_80px_90px] gap-2 border-b bg-muted/40 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                 <span>Description</span>
-                <span className="text-right">Qty</span>
-                <span className="text-right">Unit</span>
-                <span className="text-right">Tax</span>
-                <span className="text-right">Total</span>
+                <span className="text-end">Qty</span>
+                <span className="text-end">Unit</span>
+                <span className="text-end">Tax</span>
+                <span className="text-end">Total</span>
               </div>
               {invoice.lineItems.map((li, idx) => {
                 const lineTotal = li.qty * li.unit + li.tax;
@@ -245,17 +245,17 @@ export function AccountingInvoiceDetailPage() {
                     className="grid grid-cols-[1fr_60px_90px_80px_90px] gap-2 px-3 py-2 text-sm tabular-nums"
                   >
                     <span className="truncate text-foreground">{li.desc}</span>
-                    <span className="text-right">{li.qty}</span>
-                    <span className="text-right text-muted-foreground">{formatCurrency(li.unit, currency)}</span>
-                    <span className="text-right text-muted-foreground">{formatCurrency(li.tax, currency)}</span>
-                    <span className="text-right font-medium">{formatCurrency(lineTotal, currency)}</span>
+                    <span className="text-end">{li.qty}</span>
+                    <span className="text-end text-muted-foreground">{formatCurrency(li.unit, currency)}</span>
+                    <span className="text-end text-muted-foreground">{formatCurrency(li.tax, currency)}</span>
+                    <span className="text-end font-medium">{formatCurrency(lineTotal, currency)}</span>
                   </div>
                 );
               })}
             </div>
 
             {/* Totals */}
-            <div className="ml-auto w-full max-w-xs space-y-1.5 text-sm">
+            <div className="ms-auto w-full max-w-xs space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Subtotal</span>
                 <span className="tabular-nums">{formatCurrency(invoice.amount, currency)}</span>
@@ -282,11 +282,11 @@ export function AccountingInvoiceDetailPage() {
             {/* Footer actions — §22 contextual actions where the decision happens */}
             <div className="flex flex-row flex-wrap gap-2 border-t pt-4 print:hidden">
               <Button size="sm" variant="outline" onClick={() => handlePrintPdf(invoice)}>
-                <Printer className="mr-1 h-4 w-4" /> Print / PDF
+                <Printer className="me-1 h-4 w-4" /> Print / PDF
               </Button>
               {(invoice.status === "draft" || invoice.status === "sent") && (
                 <Button size="sm" variant="outline" onClick={() => handleSend(invoice)}>
-                  <Send className="mr-1 h-4 w-4" /> Send Email
+                  <Send className="me-1 h-4 w-4" /> Send Email
                 </Button>
               )}
               {invoice.status !== "paid" && invoice.status !== "cancelled" && (
@@ -296,17 +296,17 @@ export function AccountingInvoiceDetailPage() {
                   className="text-emerald-600"
                   onClick={() => handleMarkPaid(invoice)}
                 >
-                  <CheckCircle2 className="mr-1 h-4 w-4" /> Mark Paid
+                  <CheckCircle2 className="me-1 h-4 w-4" /> Mark Paid
                 </Button>
               )}
               {invoice.status !== "cancelled" && invoice.status !== "paid" && (
                 <Button
                   size="sm"
                   variant="outline"
-                  className="ml-auto text-rose-600"
+                  className="ms-auto text-rose-600"
                   onClick={() => setCancelTarget(invoice)}
                 >
-                  <XCircle className="mr-1 h-4 w-4" /> Cancel Invoice
+                  <XCircle className="me-1 h-4 w-4" /> Cancel Invoice
                 </Button>
               )}
             </div>

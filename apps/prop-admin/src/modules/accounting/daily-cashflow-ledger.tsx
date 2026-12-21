@@ -515,18 +515,18 @@ export function DailyCashflowLedgerPanel({
 
       {/* Daily accounting breakdown table with expandable drill-down */}
       <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-start text-xs">
           <thead className="bg-muted/50 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-3 py-2.5">Date</th>
-              <th className="px-3 py-2.5 text-right">Sales</th>
-              <th className="px-3 py-2.5 text-right">Refunds/CB</th>
-              <th className="px-3 py-2.5 text-right">Payouts</th>
-              <th className="px-3 py-2.5 text-right">Affiliate</th>
-              <th className="px-3 py-2.5 text-right">PSP Fees &amp; Res.</th>
-              <th className="px-3 py-2.5 text-right">A-Book LP PnL</th>
-              <th className="px-3 py-2.5 text-right">Net Cash Flow</th>
-              <th className="px-3 py-2.5 text-right">Cumulative</th>
+              <th className="px-3 py-2.5 text-end">Sales</th>
+              <th className="px-3 py-2.5 text-end">Refunds/CB</th>
+              <th className="px-3 py-2.5 text-end">Payouts</th>
+              <th className="px-3 py-2.5 text-end">Affiliate</th>
+              <th className="px-3 py-2.5 text-end">PSP Fees &amp; Res.</th>
+              <th className="px-3 py-2.5 text-end">A-Book LP PnL</th>
+              <th className="px-3 py-2.5 text-end">Net Cash Flow</th>
+              <th className="px-3 py-2.5 text-end">Cumulative</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -554,28 +554,28 @@ export function DailyCashflowLedgerPanel({
                           )}
                           {r.date}
                         </span>
-                        <Badge variant="outline" className="ml-2 text-[9px] font-normal">
+                        <Badge variant="outline" className="ms-2 text-[9px] font-normal">
                           {r.orderCount} txns
                         </Badge>
                         {r.liveTxnCount + r.livePayoutCount > 0 ? (
-                          <Badge variant="secondary" className="ml-1 text-[9px]">
+                          <Badge variant="secondary" className="ms-1 text-[9px]">
                             +{r.liveTxnCount + r.livePayoutCount} live
                           </Badge>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                      <td className="px-3 py-2.5 text-end font-mono font-semibold text-emerald-600 dark:text-emerald-400">
                         +{formatCurrency(r.challengeSales, currency)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-rose-600 dark:text-rose-400">
+                      <td className="px-3 py-2.5 text-end font-mono text-rose-600 dark:text-rose-400">
                         -{formatCurrency(r.refundsChargebacks, currency)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-rose-600 dark:text-rose-400">
+                      <td className="px-3 py-2.5 text-end font-mono text-rose-600 dark:text-rose-400">
                         -{formatCurrency(r.approvedPayouts, currency)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-amber-600 dark:text-amber-400">
+                      <td className="px-3 py-2.5 text-end font-mono text-amber-600 dark:text-amber-400">
                         -{formatCurrency(r.affiliateCommissions, currency)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono text-amber-700 dark:text-amber-400">
+                      <td className="px-3 py-2.5 text-end font-mono text-amber-700 dark:text-amber-400">
                         -{formatCurrency(r.pspFeesAndReserve, currency)}
                       </td>
                       <td
@@ -598,7 +598,7 @@ export function DailyCashflowLedgerPanel({
                         {r.netCashFlow >= 0 ? "+" : ""}
                         {formatCurrency(r.netCashFlow, currency)}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-semibold text-foreground">
+                      <td className="px-3 py-2.5 text-end font-mono font-semibold text-foreground">
                         {formatCurrency(r.cumulativeNetCashFlow, currency)}
                       </td>
                     </tr>
@@ -639,30 +639,30 @@ export function DailyCashflowLedgerPanel({
             <tfoot className="border-t-2 bg-muted/40 font-mono text-xs font-bold">
               <tr>
                 <td className="px-3 py-2.5 font-sans text-foreground">{rangeDays}-Day Total</td>
-                <td className="px-3 py-2.5 text-right text-emerald-600">
+                <td className="px-3 py-2.5 text-end text-emerald-600">
                   +{formatCurrency(totals.sales, currency)}
                 </td>
-                <td className="px-3 py-2.5 text-right text-rose-600">
+                <td className="px-3 py-2.5 text-end text-rose-600">
                   -{formatCurrency(totals.refunds, currency)}
                 </td>
-                <td className="px-3 py-2.5 text-right text-rose-600">
+                <td className="px-3 py-2.5 text-end text-rose-600">
                   -{formatCurrency(totals.payouts, currency)}
                 </td>
-                <td className="px-3 py-2.5 text-right text-amber-600">
+                <td className="px-3 py-2.5 text-end text-amber-600">
                   -{formatCurrency(totals.commissions, currency)}
                 </td>
-                <td className="px-3 py-2.5 text-right text-amber-700">
+                <td className="px-3 py-2.5 text-end text-amber-700">
                   -{formatCurrency(totals.pspFees, currency)}
                 </td>
-                <td className={`px-3 py-2.5 text-right ${totals.lpHedge >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                <td className={`px-3 py-2.5 text-end ${totals.lpHedge >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                   {totals.lpHedge >= 0 ? "+" : ""}
                   {formatCurrency(totals.lpHedge, currency)}
                 </td>
-                <td className="px-3 py-2.5 text-right text-foreground">
+                <td className="px-3 py-2.5 text-end text-foreground">
                   {totals.net >= 0 ? "+" : ""}
                   {formatCurrency(totals.net, currency)}
                 </td>
-                <td className="px-3 py-2.5 text-right text-foreground">
+                <td className="px-3 py-2.5 text-end text-foreground">
                   {formatCurrency(totals.net, currency)}
                 </td>
               </tr>

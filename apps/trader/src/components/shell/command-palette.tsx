@@ -143,7 +143,7 @@ export function TraderCommandPalette({
                   selectItem(results[clampedIndex]);
                 }
               }}
-              className="pr-8"
+              className="pe-8"
             />
             {query.length > 0 ? (
               <button
@@ -153,13 +153,13 @@ export function TraderCommandPalette({
                   setQuery("");
                   setSelectedIndex(0);
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             ) : null}
           </div>
-          <div className="max-h-72 space-y-1 overflow-y-auto pr-1" role="listbox" aria-label="Search results">
+          <div className="max-h-72 space-y-1 overflow-y-auto pe-1" role="listbox" aria-label="Search results">
             {results.length === 0 ? (
               <p className="py-6 text-center text-xs text-muted-foreground">
                 No matching pages, accounts, or symbols.
@@ -174,7 +174,7 @@ export function TraderCommandPalette({
                   onMouseEnter={() => setSelectedIndex(idx)}
                   onClick={() => selectItem(item)}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-xs transition",
+                    "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start text-xs transition",
                     idx === clampedIndex
                       ? "border-border bg-muted/80"
                       : "border-transparent hover:border-border hover:bg-muted/60",

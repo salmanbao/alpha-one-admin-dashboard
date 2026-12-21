@@ -107,7 +107,7 @@ export function ResetPasswordPage() {
                 />
               </div>
               <Button type="submit" className="w-full">
-                <Lock className="mr-1.5 h-4 w-4" />
+                <Lock className="me-1.5 h-4 w-4" />
                 Update Password
               </Button>
               <div className="text-center text-xs text-muted-foreground">

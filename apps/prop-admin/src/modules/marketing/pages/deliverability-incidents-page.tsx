@@ -17,7 +17,7 @@ export function DeliverabilityIncidentsPage(){
   const [,tick]=useState(0); const rows=listIncidents(); const [detail,setDetail]=useState<DeliveryIncident|null>(null);
   const openCount=rows.filter(r=>r.status!=="resolved").length;
   const cols: Column<DeliveryIncident>[]=[
-    {key:"type",header:"Incident",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>setDetail(r)}>{r.type.replace(/_/g," ")}<span className="block text-[10px] text-muted-foreground">{r.source} · {r.affected.join(", ")}</span></button>},
+    {key:"type",header:"Incident",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>setDetail(r)}>{r.type.replace(/_/g," ")}<span className="block text-[10px] text-muted-foreground">{r.source} · {r.affected.join(", ")}</span></button>},
     {key:"sev",header:"Severity",cell:r=><StatusBadge tone={r.severity==="critical"?"danger":r.severity==="high"?"warning":"info"}>{r.severity}</StatusBadge>},
     {key:"st",header:"Status",cell:r=><StatusBadge tone={r.status==="resolved"?"success":r.status==="mitigating"?"warning":"danger"}>{r.status}</StatusBadge>},
     {key:"at",header:"Detected",cell:r=><span className="text-xs">{new Date(r.detectedAt).toLocaleString()}</span>},
@@ -34,7 +34,7 @@ export function DeliverabilityIncidentsPage(){
         {detail&&<div className="mt-3 space-y-3 text-xs"><Card><CardContent className="p-2"><p className="font-semibold">Affected</p><p>{detail.affected.join(", ")}</p></CardContent></Card>
           <Card><CardContent className="p-2"><p className="font-semibold mb-1">Timeline (detection → platform → tenant)</p>{detail.timeline.map((t,i)=><div key={i}>{new Date(t.at).toLocaleString()} — {t.event}</div>)}</CardContent></Card>
           <Card><CardContent className="p-2"><p className="font-semibold mb-1">Playbook (one-click, audited)</p><div className="flex flex-wrap gap-2">{detail.playbook.map(a=><Button key={a} size="sm" variant="outline" className="h-7 text-xs" disabled={detail.status==="resolved"} onClick={()=>{applyPlaybook(detail.id,a); recordAudit({action:"incident.playbook",entity:"incident",entityId:detail.id,summary:`Playbook: ${a} (${detail.id}) — pauses affected campaigns via composer schedule API (dummy)`,module:"marketing"}); toast({title:"Action applied",description:a}); tick(n=>n+1); setDetail({...detail,status:"mitigating"});}}>{a}</Button>)}</div></CardContent></Card>
-          {detail.status!=="resolved"&&<Button className="w-full" onClick={()=>{resolveIncident(detail.id); recordAudit({action:"incident.resolve",entity:"incident",entityId:detail.id,summary:`Tenant confirmed resolution for ${detail.id} (fed back to N14)`,module:"marketing"}); toast({title:"Resolved",description:"Resolution confirmation fed back to platform console (N14)."}); setDetail(null); tick(n=>n+1);}}><CheckCircle className="mr-1 h-4 w-4"/>Confirm resolution (→ N14)</Button>}
+          {detail.status!=="resolved"&&<Button className="w-full" onClick={()=>{resolveIncident(detail.id); recordAudit({action:"incident.resolve",entity:"incident",entityId:detail.id,summary:`Tenant confirmed resolution for ${detail.id} (fed back to N14)`,module:"marketing"}); toast({title:"Resolved",description:"Resolution confirmation fed back to platform console (N14)."}); setDetail(null); tick(n=>n+1);}}><CheckCircle className="me-1 h-4 w-4"/>Confirm resolution (→ N14)</Button>}
         </div>}
       </SheetContent></Sheet>
     </Page>

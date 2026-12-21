@@ -240,7 +240,7 @@ export function SignupPage() {
                   />
                 </div>
                 <Button type="button" size="sm" onClick={handleVerifyOtp}>
-                  <MailCheck className="mr-1.5 h-3.5 w-3.5" />
+                  <MailCheck className="me-1.5 h-3.5 w-3.5" />
                   Verify
                 </Button>
               </div>

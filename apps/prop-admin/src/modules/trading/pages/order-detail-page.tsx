@@ -453,7 +453,7 @@ export function OrderDetailPage() {
           <div className="space-y-1.5">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">
               Order{" "}
-              <span className="ml-1 font-mono text-base text-muted-foreground">
+              <span className="ms-1 font-mono text-base text-muted-foreground">
                 {working.id}
               </span>
             </h1>
@@ -596,7 +596,7 @@ export function OrderDetailPage() {
               <span className="inline-flex items-center gap-2">
                 <CreditCard className="h-3.5 w-3.5 text-muted-foreground" />
                 Accounts
-                <Badge variant="secondary" className="ml-1 text-[9px]">
+                <Badge variant="secondary" className="ms-1 text-[9px]">
                   {working.accounts.length}
                 </Badge>
               </span>
@@ -618,7 +618,7 @@ export function OrderDetailPage() {
               <span className="inline-flex items-center gap-2">
                 <Repeat className="h-3.5 w-3.5 text-muted-foreground" />
                 Subscription
-                <Badge variant="secondary" className="ml-1 text-[9px]">
+                <Badge variant="secondary" className="ms-1 text-[9px]">
                   {working.subscriptions.length}
                 </Badge>
               </span>

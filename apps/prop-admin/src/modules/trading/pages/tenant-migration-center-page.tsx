@@ -1120,11 +1120,11 @@ export function TenantMigrationCenterPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("data-jobs")}>
-              <Layers className="mr-1.5 h-4 w-4" /> Data Jobs Queue
+              <Layers className="me-1.5 h-4 w-4" /> Data Jobs Queue
             </Button>
             {projects.length > 0 && (
               <Button size="sm" onClick={() => setCreateOpen((open) => !open)}>
-                <UserRoundPlus className="mr-1.5 h-4 w-4" /> New migration
+                <UserRoundPlus className="me-1.5 h-4 w-4" /> New migration
               </Button>
             )}
           </div>
@@ -1454,7 +1454,7 @@ export function TenantMigrationCenterPage() {
                             )
                           }
                         >
-                          Continue to source ingress <ArrowRight className="ml-2 h-4 w-4" />
+                          Continue to source ingress <ArrowRight className="ms-2 h-4 w-4" />
                         </Button>
                       </div>
                     </CardContent>
@@ -1488,7 +1488,7 @@ export function TenantMigrationCenterPage() {
                               variant={ingressTab === t.id ? "default" : "outline"}
                               onClick={() => setIngressTab(t.id)}
                             >
-                              <Icon className="mr-1.5 h-3.5 w-3.5" /> {t.label}
+                              <Icon className="me-1.5 h-3.5 w-3.5" /> {t.label}
                             </Button>
                           );
                         })}
@@ -1513,10 +1513,10 @@ export function TenantMigrationCenterPage() {
                           </label>
                           <div className="flex flex-wrap gap-2">
                             <Button variant="outline" size="sm" onClick={exportCsvTemplate}>
-                              <ArrowDownToLine className="mr-1.5 h-3.5 w-3.5" /> 28-Field CSV Template
+                              <ArrowDownToLine className="me-1.5 h-3.5 w-3.5" /> 28-Field CSV Template
                             </Button>
                             <Button variant="outline" size="sm" onClick={() => void exportXlsxTemplate()}>
-                              <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" /> 28-Field XLSX Template
+                              <FileSpreadsheet className="me-1.5 h-3.5 w-3.5" /> 28-Field XLSX Template
                             </Button>
                             <Button
                               variant="outline"
@@ -1577,10 +1577,10 @@ export function TenantMigrationCenterPage() {
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
                             <Button size="sm" variant="outline" onClick={handleTestBrokerConnection}>
-                              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Test Read-Only Connection
+                              <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Test Read-Only Connection
                             </Button>
                             <Button size="sm" onClick={handlePullFromBroker}>
-                              <Database className="mr-1.5 h-3.5 w-3.5" /> Pull Live Accounts into 28-Field Pipeline
+                              <Database className="me-1.5 h-3.5 w-3.5" /> Pull Live Accounts into 28-Field Pipeline
                             </Button>
                             {brokerTested && (
                               <Badge variant="secondary" className="text-[11px] text-emerald-700">
@@ -1649,7 +1649,7 @@ export function TenantMigrationCenterPage() {
                             </div>
                           </div>
                           <Button size="sm" onClick={handlePullSftpDrop}>
-                            <CloudDownload className="mr-1.5 h-3.5 w-3.5" /> Ingest Latest Drop File Now
+                            <CloudDownload className="me-1.5 h-3.5 w-3.5" /> Ingest Latest Drop File Now
                           </Button>
                         </div>
                       )}
@@ -1674,13 +1674,13 @@ export function TenantMigrationCenterPage() {
 
                       <div className="flex justify-between">
                         <Button variant="ghost" onClick={() => updateProject({ step: 0 })}>
-                          <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                          <ArrowLeft className="me-2 h-4 w-4" /> Back
                         </Button>
                         <Button
                           disabled={!project.sourceRows.length}
                           onClick={() => updateProject({ step: 2 })}
                         >
-                          Map 28 fields <ArrowRight className="ml-2 h-4 w-4" />
+                          Map 28 fields <ArrowRight className="ms-2 h-4 w-4" />
                         </Button>
                       </div>
                     </CardContent>
@@ -1727,7 +1727,7 @@ export function TenantMigrationCenterPage() {
                             disabled={!newPresetName.trim()}
                             onClick={handleSaveCurrentPreset}
                           >
-                            <BookmarkPlus className="mr-1.5 h-3.5 w-3.5" /> Save Preset
+                            <BookmarkPlus className="me-1.5 h-3.5 w-3.5" /> Save Preset
                           </Button>
                         </div>
                       </div>
@@ -1766,7 +1766,7 @@ export function TenantMigrationCenterPage() {
                               <div key={meta.field} className="space-y-1">
                                 <Label htmlFor={`map-${meta.field}`} className="text-xs">
                                   {meta.label}
-                                  {meta.required && <span className="ml-1 text-destructive">*</span>}
+                                  {meta.required && <span className="ms-1 text-destructive">*</span>}
                                 </Label>
                                 <select
                                   id={`map-${meta.field}`}
@@ -1801,7 +1801,7 @@ export function TenantMigrationCenterPage() {
                       )}
                       <div className="flex justify-between">
                         <Button variant="ghost" onClick={() => updateProject({ step: 1 })}>
-                          <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                          <ArrowLeft className="me-2 h-4 w-4" /> Back
                         </Button>
                         <Button
                           disabled={!canMap}
@@ -1820,7 +1820,7 @@ export function TenantMigrationCenterPage() {
                             );
                           }}
                         >
-                          Validate &amp; preview diffs <ArrowRight className="ml-2 h-4 w-4" />
+                          Validate &amp; preview diffs <ArrowRight className="ms-2 h-4 w-4" />
                         </Button>
                       </div>
                     </CardContent>
@@ -1907,7 +1907,7 @@ export function TenantMigrationCenterPage() {
                                 className="h-7 text-xs"
                                 onClick={exportErrorReportCsv}
                               >
-                                <ArrowDownToLine className="mr-1 h-3.5 w-3.5" /> Download Error Report CSV (_error_reason)
+                                <ArrowDownToLine className="me-1 h-3.5 w-3.5" /> Download Error Report CSV (_error_reason)
                               </Button>
                             )}
                           </div>
@@ -1915,7 +1915,7 @@ export function TenantMigrationCenterPage() {
                       )}
 
                       <div className="overflow-x-auto rounded-lg border">
-                        <table className="w-full min-w-[820px] text-left text-sm">
+                        <table className="w-full min-w-[820px] text-start text-sm">
                           <thead className="bg-muted/50 text-xs text-muted-foreground">
                             <tr>
                               <th className="p-3">Row</th>
@@ -2021,7 +2021,7 @@ export function TenantMigrationCenterPage() {
                       )}
                       <div className="flex justify-between">
                         <Button variant="ghost" onClick={() => updateProject({ step: 2 })}>
-                          <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                          <ArrowLeft className="me-2 h-4 w-4" /> Back
                         </Button>
                         <Button
                           disabled={!canValidate}
@@ -2033,7 +2033,7 @@ export function TenantMigrationCenterPage() {
                             )
                           }
                         >
-                          Continue to dry run <ArrowRight className="ml-2 h-4 w-4" />
+                          Continue to dry run <ArrowRight className="ms-2 h-4 w-4" />
                         </Button>
                       </div>
                     </CardContent>
@@ -2077,7 +2077,7 @@ export function TenantMigrationCenterPage() {
                       )}
                       <div className="flex flex-wrap justify-between gap-2">
                         <Button variant="ghost" onClick={() => updateProject({ step: 3 })}>
-                          <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                          <ArrowLeft className="me-2 h-4 w-4" /> Back
                         </Button>
                         <div className="flex flex-wrap gap-2">
                           <Button
@@ -2085,12 +2085,12 @@ export function TenantMigrationCenterPage() {
                             disabled={!canValidate}
                             onClick={startDryRun}
                           >
-                            <ClipboardCheck className="mr-2 h-4 w-4" />{" "}
+                            <ClipboardCheck className="me-2 h-4 w-4" />{" "}
                             {project.dryRun ? "Re-run dry run" : "Run dry run"}
                           </Button>
                           {project.dryRun && (
                             <Button onClick={() => updateProject({ step: 5 })}>
-                              Continue to cutover <ArrowRight className="ml-2 h-4 w-4" />
+                              Continue to cutover <ArrowRight className="ms-2 h-4 w-4" />
                             </Button>
                           )}
                         </div>
@@ -2134,7 +2134,7 @@ export function TenantMigrationCenterPage() {
                             {project.status === "running" ? (
                               <>
                                 <Button onClick={() => void processBatch()}>
-                                  <Play className="mr-2 h-4 w-4" /> Process next batch
+                                  <Play className="me-2 h-4 w-4" /> Process next batch
                                 </Button>
                                 <Button
                                   variant="outline"
@@ -2235,16 +2235,16 @@ export function TenantMigrationCenterPage() {
                               Dispatch pending invites ({throttleRate}/min)
                             </Button>
                             <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
-                              <ArrowDownToLine className="mr-2 h-4 w-4" /> Export invite links CSV
+                              <ArrowDownToLine className="me-2 h-4 w-4" /> Export invite links CSV
                             </Button>
                             {!profiles.some((p) => p.inviteStatus === "claimed") && (
                               <Button variant="destructive" onClick={() => setRollbackOpen(true)}>
-                                <RotateCcw className="mr-2 h-4 w-4" /> Roll back (30-day snapshot)
+                                <RotateCcw className="me-2 h-4 w-4" /> Roll back (30-day snapshot)
                               </Button>
                             )}
                           </div>
                           <div className="overflow-x-auto rounded-lg border">
-                            <table className="w-full min-w-[620px] text-left text-sm">
+                            <table className="w-full min-w-[620px] text-start text-sm">
                               <thead className="bg-muted/50 text-xs text-muted-foreground">
                                 <tr>
                                   <th className="p-3">Trader</th>
@@ -2274,7 +2274,7 @@ export function TenantMigrationCenterPage() {
                                           disabled={!profile.inviteToken}
                                           onClick={() => void copyInvite(profile.email, profile.inviteToken)}
                                         >
-                                          <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy invite
+                                          <Copy className="me-1.5 h-3.5 w-3.5" /> Copy invite
                                         </Button>
                                       ) : (
                                         <span className="text-xs text-muted-foreground">Claimed</span>
@@ -2322,7 +2322,7 @@ export function TenantMigrationCenterPage() {
                           </div>
                           <div className="flex flex-wrap justify-between gap-2">
                             <Button variant="ghost" onClick={() => updateProject({ step: 4 })}>
-                              <ArrowLeft className="mr-2 h-4 w-4" /> Back to dry run
+                              <ArrowLeft className="me-2 h-4 w-4" /> Back to dry run
                             </Button>
                             <div className="flex flex-wrap gap-2">
                               <Button
@@ -2330,13 +2330,13 @@ export function TenantMigrationCenterPage() {
                                 disabled={!project.dryRun || !cutoverAcks.freeze || !cutoverAcks.credentials || !cutoverAcks.livePositions}
                                 onClick={() => void enqueueAsyncWorkerJob()}
                               >
-                                <Layers className="mr-2 h-4 w-4" /> Queue in Async Worker
+                                <Layers className="me-2 h-4 w-4" /> Queue in Async Worker
                               </Button>
                               <Button
                                 disabled={!project.dryRun || !cutoverAcks.freeze || !cutoverAcks.credentials || !cutoverAcks.livePositions}
                                 onClick={startCutover}
                               >
-                                Begin interactive cutover <ArrowRight className="ml-2 h-4 w-4" />
+                                Begin interactive cutover <ArrowRight className="ms-2 h-4 w-4" />
                               </Button>
                             </div>
                           </div>
@@ -2345,7 +2345,7 @@ export function TenantMigrationCenterPage() {
                       {project.status === "completed" && (
                         <div className="flex justify-end">
                           <Button onClick={() => updateProject({ step: 6 })}>
-                            Review reconciliation <ArrowRight className="ml-2 h-4 w-4" />
+                            Review reconciliation <ArrowRight className="ms-2 h-4 w-4" />
                           </Button>
                         </div>
                       )}
@@ -2448,13 +2448,13 @@ export function TenantMigrationCenterPage() {
                                   });
                                 }}
                               >
-                                <ArrowDownToLine className="mr-2 h-4 w-4" /> Export reconciliation CSV
+                                <ArrowDownToLine className="me-2 h-4 w-4" /> Export reconciliation CSV
                               </Button>
                               <Button variant="outline" onClick={exportErrorReportCsv}>
-                                <ArrowDownToLine className="mr-2 h-4 w-4" /> Export error report CSV
+                                <ArrowDownToLine className="me-2 h-4 w-4" /> Export error report CSV
                               </Button>
                               <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
-                                <ArrowDownToLine className="mr-2 h-4 w-4" /> Export invite links
+                                <ArrowDownToLine className="me-2 h-4 w-4" /> Export invite links
                               </Button>
                             </div>
                             <Button
@@ -2472,7 +2472,7 @@ export function TenantMigrationCenterPage() {
                               {project.audit.some((e) => e.action === "Reconciliation reviewed")
                                 ? "Reconciliation signed off"
                                 : "Sign off reconciliation"}
-                              <CheckCircle2 className="ml-2 h-4 w-4" />
+                              <CheckCircle2 className="ms-2 h-4 w-4" />
                             </Button>
                           </div>
                         </>

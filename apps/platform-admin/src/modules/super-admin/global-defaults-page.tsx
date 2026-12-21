@@ -236,20 +236,20 @@ export function GlobalDefaultsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => navigate("challenge-programs")}>
-              <Target className="mr-1 h-4 w-4" /> Challenge Programs
+              <Target className="me-1 h-4 w-4" /> Challenge Programs
             </Button>
             {differsFromFactory && !dirty ? (
               <Button variant="outline" size="sm" onClick={handleFactoryReset}>
-                <RotateCcw className="mr-1 h-4 w-4" /> Factory defaults
+                <RotateCcw className="me-1 h-4 w-4" /> Factory defaults
               </Button>
             ) : null}
             {dirty ? (
               <Button variant="outline" size="sm" onClick={handleReset}>
-                <RotateCcw className="mr-1 h-4 w-4" /> Discard changes
+                <RotateCcw className="me-1 h-4 w-4" /> Discard changes
               </Button>
             ) : null}
             <Button size="sm" onClick={handleSave} disabled={!dirty}>
-              <Save className="mr-1 h-4 w-4" /> Save defaults
+              <Save className="me-1 h-4 w-4" /> Save defaults
               {dirty ? ` (${changedCount})` : ""}
             </Button>
           </div>
@@ -284,12 +284,12 @@ export function GlobalDefaultsPage() {
             ))}
           </div>
           <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search settings…"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
             />
           </div>
         </div>

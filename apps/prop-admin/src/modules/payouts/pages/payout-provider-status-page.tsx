@@ -333,13 +333,13 @@ export function PayoutProviderStatusPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr className="border-y bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="px-4 py-2.5">Trader &amp; Payout Ref</th>
                     <th className="px-4 py-2.5">Amount</th>
                     <th className="px-4 py-2.5">Active Rail</th>
                     <th className="px-4 py-2.5">Onboarding Stage</th>
                     <th className="px-4 py-2.5">Last Webhook / Note</th>
-                    <th className="px-4 py-2.5 text-right">Operator Actions</th>
+                    <th className="px-4 py-2.5 text-end">Operator Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -374,7 +374,7 @@ export function PayoutProviderStatusPage() {
                       <td className="px-4 py-2.5 max-w-[260px] text-[11px] text-muted-foreground">
                         {inv.lastActionNote}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-2.5 text-end">
                         <div className="inline-flex flex-wrap justify-end gap-1.5">
                           {inv.stage === "awaiting_rise_invite" && (
                             <>

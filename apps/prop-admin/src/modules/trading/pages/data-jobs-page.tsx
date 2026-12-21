@@ -181,13 +181,13 @@ export function DataJobsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("tenant-migration-center")}>
-              <Upload className="mr-1.5 h-4 w-4" /> New Import Batch
+              <Upload className="me-1.5 h-4 w-4" /> New Import Batch
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("scheduled-exports")}>
-              <Clock className="mr-1.5 h-4 w-4" /> Scheduled Cohort Syncs
+              <Clock className="me-1.5 h-4 w-4" /> Scheduled Cohort Syncs
             </Button>
             <Button size="sm" onClick={() => navigate("trading-traders")}>
-              <Download className="mr-1.5 h-4 w-4" /> Open Export Builder
+              <Download className="me-1.5 h-4 w-4" /> Open Export Builder
             </Button>
           </div>
         }
@@ -277,21 +277,21 @@ export function DataJobsPage() {
                         {(job.status === "queued" || job.status === "processing") && (
                           <>
                             <Button size="sm" onClick={() => handleAdvanceJob(job)}>
-                              <Play className="mr-1.5 h-3.5 w-3.5" /> Process Chunk
+                              <Play className="me-1.5 h-3.5 w-3.5" /> Process Chunk
                             </Button>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => updateDataJob(job.id, (c) => ({ ...c, status: "paused" }))}
                             >
-                              <Pause className="mr-1.5 h-3.5 w-3.5" /> Pause
+                              <Pause className="me-1.5 h-3.5 w-3.5" /> Pause
                             </Button>
                             <Button
                               size="sm"
                               variant="ghost"
                               onClick={() => updateDataJob(job.id, (c) => ({ ...c, status: "cancelled" }))}
                             >
-                              <XCircle className="mr-1.5 h-3.5 w-3.5" /> Cancel
+                              <XCircle className="me-1.5 h-3.5 w-3.5" /> Cancel
                             </Button>
                           </>
                         )}
@@ -300,7 +300,7 @@ export function DataJobsPage() {
                             size="sm"
                             onClick={() => updateDataJob(job.id, (c) => ({ ...c, status: "processing" }))}
                           >
-                            <Play className="mr-1.5 h-3.5 w-3.5" /> Resume
+                            <Play className="me-1.5 h-3.5 w-3.5" /> Resume
                           </Button>
                         )}
                         {(job.status === "failed" || job.status === "cancelled") && (
@@ -315,7 +315,7 @@ export function DataJobsPage() {
                               }))
                             }
                           >
-                            <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Retry
+                            <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Retry
                           </Button>
                         )}
                         {(job.status === "ready" || job.status === "completed") && (
@@ -332,11 +332,11 @@ export function DataJobsPage() {
                                   });
                                 }}
                               >
-                                <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Refresh Signed Link
+                                <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Refresh Signed Link
                               </Button>
                             ) : (
                               <Button size="sm" onClick={() => handleDownloadJob(job)}>
-                                <Download className="mr-1.5 h-3.5 w-3.5" /> Signed Download ({minsLeft > 60 ? "Active" : `${minsLeft}m left`})
+                                <Download className="me-1.5 h-3.5 w-3.5" /> Signed Download ({minsLeft > 60 ? "Active" : `${minsLeft}m left`})
                               </Button>
                             )}
                           </>
@@ -347,7 +347,7 @@ export function DataJobsPage() {
                             variant="destructive"
                             onClick={() => handleRollbackImport(job)}
                           >
-                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Rollback Snapshot
+                            <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Rollback Snapshot
                           </Button>
                         )}
                       </div>

@@ -232,7 +232,7 @@ export function EmergencyControlsPage() {
             >
               Approval Center
               {pendingCount > 0 ? ` (${pendingCount})` : ""}
-              <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
             </Button>
           </Fragment>
         }
@@ -355,7 +355,7 @@ export function EmergencyControlsPage() {
                         className="h-7 text-xs"
                         onClick={() => navigate("approval-center")}
                       >
-                        Open Approval Center <ArrowRight className="ml-1 h-3 w-3" />
+                        Open Approval Center <ArrowRight className="ms-1 h-3 w-3" />
                       </Button>
                     </div>
                   )}
@@ -426,7 +426,7 @@ export function EmergencyControlsPage() {
               className="text-xs"
               onClick={() => navigate("platform-audit")}
             >
-              Full audit log <ArrowRight className="ml-1 h-3.5 w-3.5" />
+              Full audit log <ArrowRight className="ms-1 h-3.5 w-3.5" />
             </Button>
           </CardHeader>
           <CardContent>

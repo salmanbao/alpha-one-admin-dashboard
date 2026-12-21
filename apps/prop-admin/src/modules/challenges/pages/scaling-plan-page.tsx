@@ -416,7 +416,7 @@ export function ScalingPlanPage() {
             className="h-7 px-2 text-xs"
             onClick={() => openEditMilestone(m)}
           >
-            <Pencil className="mr-1 h-3 w-3" /> Edit
+            <Pencil className="me-1 h-3 w-3" /> Edit
           </Button>
           <Button
             size="sm"
@@ -493,7 +493,7 @@ export function ScalingPlanPage() {
         icon={TrendingUp}
         actions={
           <Button size="sm" onClick={openNewMilestone}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" /> New Milestone
+            <Plus className="me-1.5 h-3.5 w-3.5" /> New Milestone
           </Button>
         }
       />
@@ -604,7 +604,7 @@ export function ScalingPlanPage() {
                         }
                         onClick={() => handleQueueDecision(c, "approved")}
                       >
-                        <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                        <CheckCircle2 className="me-1 h-3.5 w-3.5" />
                         Approve ({formatCurrency(c.proposedSize, currency)} · {c.proposedSplit}%)
                       </Button>
                       <Button
@@ -629,7 +629,7 @@ export function ScalingPlanPage() {
                           setReasonModal({ candidate: c, decision: "declined" });
                         }}
                       >
-                        <XCircle className="mr-1 h-3.5 w-3.5" /> Decline
+                        <XCircle className="me-1 h-3.5 w-3.5" /> Decline
                       </Button>
                     </div>
                   </div>

@@ -404,23 +404,23 @@ export function CertificatesIssuedPage() {
               size="sm"
               onClick={() => navigate("certificate-management")}
             >
-              <ArrowLeft className="mr-1.5 h-4 w-4" />
+              <ArrowLeft className="me-1.5 h-4 w-4" />
               Hub
             </Button>
             <Button variant="outline" size="sm" onClick={() => setVerifyOpen(true)}>
-              <ShieldCheck className="mr-1.5 h-4 w-4" />
+              <ShieldCheck className="me-1.5 h-4 w-4" />
               Verify Code
             </Button>
             <Button variant="outline" size="sm" onClick={handleExportCsv}>
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Export CSV
             </Button>
             <Button variant="outline" size="sm" onClick={() => setBulkIssueOpen(true)}>
-              <Award className="mr-1.5 h-4 w-4" />
+              <Award className="me-1.5 h-4 w-4" />
               Bulk Issue Cohort
             </Button>
             <Button size="sm" onClick={() => setIssueOpen(true)}>
-              <Award className="mr-1.5 h-4 w-4" />
+              <Award className="me-1.5 h-4 w-4" />
               Issue Certificate
             </Button>
           </div>
@@ -455,12 +455,12 @@ export function CertificatesIssuedPage() {
         {/* Filter bar */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[220px] max-w-sm">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search code, trader, email, account..."
-              className="pl-8 h-9"
+              className="ps-8 h-9"
             />
           </div>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
@@ -500,7 +500,7 @@ export function CertificatesIssuedPage() {
                 Clear
               </Button>
               <Button size="sm" variant="destructive" className="h-7 text-xs" onClick={() => setBulkRevokeOpen(true)}>
-                <XCircle className="mr-1 h-3.5 w-3.5" /> Bulk Revoke ({selectedIds.length})
+                <XCircle className="me-1 h-3.5 w-3.5" /> Bulk Revoke ({selectedIds.length})
               </Button>
             </div>
           </div>
@@ -510,7 +510,7 @@ export function CertificatesIssuedPage() {
         <div className="overflow-x-auto rounded-lg border border-border bg-card">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+              <tr className="border-b border-border bg-muted/40 text-start text-xs text-muted-foreground">
                 <th className="w-10 px-3 py-3">
                   <Checkbox
                     checked={filtered.length > 0 && selectedIds.length === filtered.length}
@@ -525,7 +525,7 @@ export function CertificatesIssuedPage() {
                 <th className="px-4 py-3 font-medium">Credential &amp; Metric</th>
                 <th className="px-4 py-3 font-medium">Issued</th>
                 <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium text-right">Actions</th>
+                <th className="px-4 py-3 font-medium text-end">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -593,7 +593,7 @@ export function CertificatesIssuedPage() {
                         </p>
                       ) : null}
                     </td>
-                    <td className="px-4 py-3 align-top text-right">
+                    <td className="px-4 py-3 align-top text-end">
                       <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"
@@ -889,7 +889,7 @@ export function CertificatesIssuedPage() {
                   size="sm"
                   onClick={() => copyCryptographicHash(previewCert)}
                 >
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  <Copy className="me-1.5 h-3.5 w-3.5" />
                   Copy Hash
                 </Button>
                 <Button
@@ -908,7 +908,7 @@ export function CertificatesIssuedPage() {
                     });
                   }}
                 >
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  <Copy className="me-1.5 h-3.5 w-3.5" />
                   Copy Verify URL
                 </Button>
                 <Button
@@ -951,7 +951,7 @@ export function CertificatesIssuedPage() {
                 className="font-mono"
               />
               <Button type="submit" size="sm" className="shrink-0">
-                <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                <ShieldCheck className="me-1.5 h-3.5 w-3.5" />
                 Verify Lookup
               </Button>
             </form>
@@ -994,7 +994,7 @@ export function CertificatesIssuedPage() {
                       className="h-6 px-2 text-[11px]"
                       onClick={() => copyCryptographicHash(verifyResult.certificate!)}
                     >
-                      <Copy className="mr-1 h-3 w-3" />
+                      <Copy className="me-1 h-3 w-3" />
                       Copy Hash
                     </Button>
                   </div>
@@ -1088,7 +1088,7 @@ export function CertificatesIssuedPage() {
               Cancel
             </Button>
             <Button onClick={handleBulkIssueCohort}>
-              <Award className="mr-1.5 h-4 w-4" /> Mint Cohort Batch
+              <Award className="me-1.5 h-4 w-4" /> Mint Cohort Batch
             </Button>
           </DialogFooter>
         </DialogContent>

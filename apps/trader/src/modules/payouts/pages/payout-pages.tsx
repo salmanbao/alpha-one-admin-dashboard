@@ -291,7 +291,7 @@ export function PayoutEligibilityPage() {
             </Button>
           ) : (
             <Button disabled title="Complete all required eligibility gates below to request a payout">
-              <Lock className="mr-1.5 h-3.5 w-3.5" />
+              <Lock className="me-1.5 h-3.5 w-3.5" />
               Proceed to Request Payout
             </Button>
           )
@@ -697,7 +697,7 @@ export function PayoutRequestPage() {
             <Button size="sm" variant="outline" asChild>
               <Link href={`/payout-detail?id=${submittedPayout.id}`}>
                 Open Settlement Statement
-                <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
               </Link>
             </Button>
           </CardHeader>
@@ -1032,7 +1032,7 @@ export function PayoutRequestPage() {
                 ) : null}
 
                 <Button type="submit" disabled={isBlocked}>
-                  <KeyRound className="mr-1.5 h-4 w-4" />
+                  <KeyRound className="me-1.5 h-4 w-4" />
                   Authorize &amp; Submit Payout ({formatUsd(netDisbursedUsd)})
                 </Button>
               </CardContent>
@@ -1165,7 +1165,7 @@ export function PayoutRequestPage() {
                 Cancel
               </Button>
               <Button type="submit" disabled={otpCode.trim().length !== 6}>
-                <ShieldCheck className="mr-1.5 h-4 w-4" />
+                <ShieldCheck className="me-1.5 h-4 w-4" />
                 Verify &amp; Release Payout
               </Button>
             </DialogFooter>
@@ -1286,7 +1286,7 @@ export function PayoutHistoryPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleExportCsv}>
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Export CSV
             </Button>
             <Button asChild size="sm">
@@ -1358,12 +1358,12 @@ export function PayoutHistoryPage() {
               ))}
             </div>
             <div className="relative w-full sm:w-52">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search ID, method, or reference..."
-                className="h-9 pl-8 text-xs"
+                className="h-9 ps-8 text-xs"
               />
             </div>
           </div>
@@ -1388,7 +1388,7 @@ export function PayoutHistoryPage() {
                   setQuery("");
                 }}
               >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Reset Filters
               </Button>
             </div>
@@ -1398,7 +1398,7 @@ export function PayoutHistoryPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                      <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="ps-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Payout Ref
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
@@ -1416,7 +1416,7 @@ export function PayoutHistoryPage() {
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Live Status Tracker
                       </TableHead>
-                      <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="pe-6 text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Actions
                       </TableHead>
                     </TableRow>
@@ -1434,7 +1434,7 @@ export function PayoutHistoryPage() {
                         p.methodLabel.toLowerCase().includes("bitcoin");
                       return (
                         <TableRow key={p.id} className="transition-colors hover:bg-muted/35">
-                          <TableCell className="py-3.5 pl-6 align-middle">
+                          <TableCell className="py-3.5 ps-6 align-middle">
                             <div className="font-mono text-xs font-semibold text-foreground">
                               {p.id}
                             </div>
@@ -1490,7 +1490,7 @@ export function PayoutHistoryPage() {
                           <TableCell className="py-3.5 align-middle">
                             <PayoutStatusTracker payout={p} compact />
                           </TableCell>
-                          <TableCell className="py-3.5 pr-6 text-right align-middle">
+                          <TableCell className="py-3.5 pe-6 text-end align-middle">
                             <div className="inline-flex items-center gap-1">
                               {p.status === "paid" ? (
                                 <Button variant="ghost" size="sm" asChild>
@@ -1498,7 +1498,7 @@ export function PayoutHistoryPage() {
                                     href={findPayoutCertificateHref(p.id, p.accountId)}
                                     className="whitespace-nowrap text-xs"
                                   >
-                                    <Award className="mr-1 h-3.5 w-3.5 text-primary" />
+                                    <Award className="me-1 h-3.5 w-3.5 text-primary" />
                                     Certificate
                                   </Link>
                                 </Button>
@@ -1509,7 +1509,7 @@ export function PayoutHistoryPage() {
                                   className="whitespace-nowrap"
                                 >
                                   Inspect
-                                  <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                                  <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                                 </Link>
                               </Button>
                             </div>
@@ -1534,7 +1534,7 @@ export function PayoutHistoryPage() {
                           {p.requestedAt.slice(0, 10)} · {p.accountId}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-end">
                         <div
                           className={`font-mono text-sm font-semibold tabular-nums ${
                             p.status === "rejected"
@@ -1558,7 +1558,7 @@ export function PayoutHistoryPage() {
                       {p.status === "paid" ? (
                         <Button variant="ghost" size="sm" className="h-7 text-xs" asChild>
                           <Link href={findPayoutCertificateHref(p.id, p.accountId)}>
-                            <Award className="mr-1 h-3 w-3 text-primary" />
+                            <Award className="me-1 h-3 w-3 text-primary" />
                             Certificate
                           </Link>
                         </Button>
@@ -1566,7 +1566,7 @@ export function PayoutHistoryPage() {
                       <Button variant="outline" size="sm" className="h-7 text-xs" asChild>
                         <Link href={`/payout-detail?id=${p.id}`}>
                           Statement
-                          <ArrowUpRight className="ml-1 h-3 w-3" />
+                          <ArrowUpRight className="ms-1 h-3 w-3" />
                         </Link>
                       </Button>
                     </div>
@@ -1647,13 +1647,13 @@ export function PayoutDetailPage() {
                   <Link
                     href={matchedCert ? `/document-viewer?id=${matchedCert.id}` : "/certificates"}
                   >
-                    <Award className="mr-1.5 h-4 w-4 text-primary" />
+                    <Award className="me-1.5 h-4 w-4 text-primary" />
                     Payout Certificate
                   </Link>
                 </Button>
               ) : null}
               <Button variant="outline" size="sm" onClick={() => window.print()}>
-                <Printer className="mr-1.5 h-4 w-4" />
+                <Printer className="me-1.5 h-4 w-4" />
                 Print / Save PDF
               </Button>
               <Button size="sm" variant="ghost" asChild>
@@ -1770,7 +1770,7 @@ export function PayoutDetailPage() {
               </div>
               <Button variant="destructive" size="sm" className="shrink-0 print:hidden" asChild>
                 <Link href="/support">
-                  <MessageSquareWarning className="mr-1.5 h-3.5 w-3.5" />
+                  <MessageSquareWarning className="me-1.5 h-3.5 w-3.5" />
                   Dispute Decision
                 </Link>
               </Button>
@@ -1784,7 +1784,7 @@ export function PayoutDetailPage() {
                 <TableRow className="bg-muted/35">
                   <TableHead className="text-xs">Settlement Line Item</TableHead>
                   <TableHead className="text-xs">Calculation Basis</TableHead>
-                  <TableHead className="text-right text-xs">Amount (USD)</TableHead>
+                  <TableHead className="text-end text-xs">Amount (USD)</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="text-xs">
@@ -1793,7 +1793,7 @@ export function PayoutDetailPage() {
                   <TableCell className="text-muted-foreground">
                     Account {payout.accountId} flat balance deduction
                   </TableCell>
-                  <TableCell className="text-right font-mono tabular-nums">
+                  <TableCell className="text-end font-mono tabular-nums">
                     {formatUsd(payout.grossProfitUsd)}
                   </TableCell>
                 </TableRow>
@@ -1804,7 +1804,7 @@ export function PayoutDetailPage() {
                   <TableCell className="text-muted-foreground">
                     Proprietary capital allocation split
                   </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground tabular-nums">
+                  <TableCell className="text-end font-mono text-muted-foreground tabular-nums">
                     -{formatUsd(firmShareUsd)}
                   </TableCell>
                 </TableRow>
@@ -1815,7 +1815,7 @@ export function PayoutDetailPage() {
                   <TableCell className="text-muted-foreground">
                     Independent contractor performance reward
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold tabular-nums">
+                  <TableCell className="text-end font-mono font-semibold tabular-nums">
                     {formatUsd(traderSplitUsd)}
                   </TableCell>
                 </TableRow>
@@ -1827,7 +1827,7 @@ export function PayoutDetailPage() {
                     <TableCell className="text-muted-foreground">
                       100% refundable base evaluation fee credit
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    <TableCell className="text-end font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                       +{formatUsd(feeRefundUsd)}
                     </TableCell>
                   </TableRow>
@@ -1836,7 +1836,7 @@ export function PayoutDetailPage() {
                   <TableRow>
                     <TableCell className="font-medium">Wire / Rail Processing Fee</TableCell>
                     <TableCell className="text-muted-foreground">{payout.methodLabel}</TableCell>
-                    <TableCell className="text-right font-mono text-muted-foreground tabular-nums">
+                    <TableCell className="text-end font-mono text-muted-foreground tabular-nums">
                       -{formatUsd(processingFeeUsd)}
                     </TableCell>
                   </TableRow>
@@ -1847,7 +1847,7 @@ export function PayoutDetailPage() {
                     <TableCell className="text-muted-foreground">
                       Remains live as drawdown cushion
                     </TableCell>
-                    <TableCell className="text-right font-mono text-muted-foreground tabular-nums">
+                    <TableCell className="text-end font-mono text-muted-foreground tabular-nums">
                       {formatUsd(payout.safetyBufferKeptUsd)}
                     </TableCell>
                   </TableRow>
@@ -1857,7 +1857,7 @@ export function PayoutDetailPage() {
                   <TableCell className="text-xs text-muted-foreground">
                     Via {payout.methodLabel}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-base font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  <TableCell className="text-end font-mono text-base font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {formatUsd(payout.netPayoutUsd)}
                   </TableCell>
                 </TableRow>
@@ -2249,7 +2249,7 @@ export function WithdrawalMethodsPage() {
           </div>
           <Button variant="outline" size="sm" asChild>
             <Link href="/crypto-wallets">
-              Manage Crypto Wallets <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+              Manage Crypto Wallets <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
             </Link>
           </Button>
         </CardContent>
@@ -2459,7 +2459,7 @@ export function WithdrawalMethodsPage() {
               ) : null}
 
               <Button type="submit" className="w-full">
-                <Plus className="mr-1.5 h-4 w-4" />
+                <Plus className="me-1.5 h-4 w-4" />
                 Verify with 2FA &amp; Save
               </Button>
             </form>
@@ -2515,7 +2515,7 @@ export function WithdrawalMethodsPage() {
                 variant={pendingAction?.kind === "remove" ? "destructive" : "default"}
                 disabled={twoFaOtp.trim().length !== 6}
               >
-                <ShieldCheck className="mr-1.5 h-4 w-4" />
+                <ShieldCheck className="me-1.5 h-4 w-4" />
                 {pendingAction?.kind === "remove" ? "Confirm Removal" : "Whitelist Destination"}
               </Button>
             </DialogFooter>

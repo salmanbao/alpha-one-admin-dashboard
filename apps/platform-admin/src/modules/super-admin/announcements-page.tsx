@@ -82,7 +82,7 @@ export function AnnouncementsPage() {
         title="Announcements"
         description="Platform-wide or tenant-specific communication. Lifecycle: Draft → Scheduled → Visible → Expired."
         icon={Bell}
-        actions={<Button size="sm" onClick={() => setShowForm(!showForm)}><Plus className="mr-1 h-4 w-4" /> Create</Button>}
+        actions={<Button size="sm" onClick={() => setShowForm(!showForm)}><Plus className="me-1 h-4 w-4" /> Create</Button>}
       />
       <PageContent>
         <PageAsyncBoundary

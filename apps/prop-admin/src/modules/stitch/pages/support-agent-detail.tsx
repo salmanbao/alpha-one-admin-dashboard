@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/audit";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -606,22 +606,22 @@ export function SupportAgentDetailStitchPage() {
               Telemetry Active
             </span>
             <span>Active Shift ({SHIFT_PRESETS[shiftIndex]})</span>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <span className="font-mono text-[11px] text-on-surface">LDN-DESK-04</span>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <span className="flex items-center gap-1 text-primary font-medium">
-              <MsIcon name="swap_calls" className="text-[14px]" />
+              <PortalIcon name="swap_calls" className="text-[14px]" />
               FIX Engine: &lt;1ms
             </span>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <span className="flex items-center gap-1 text-on-surface-variant">
-              <MsIcon name="verified_user" className="text-[14px] text-tertiary" />
+              <PortalIcon name="verified_user" className="text-[14px] text-tertiary" />
               YubiKey Verified
             </span>
           </div>
           <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1 text-[11px] text-tsc font-mono">
-              <MsIcon name="lock_clock" className="text-[14px]" />
+            <div className="flex items-center gap-1 text-[11px] text-muted-foreground font-mono">
+              <PortalIcon name="lock_clock" className="text-[14px]" />
               <span>AUDIT: WORM-ENCRYPTED</span>
             </div>
             <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-on-surface-variant bg-surface px-2 py-0.5 rounded-md">
@@ -632,7 +632,7 @@ export function SupportAgentDetailStitchPage() {
 
         <div className="p-6 md:p-8 space-y-6 max-w-[1600px] mx-auto w-full">
           <div className="space-y-4">
-            <nav className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-tsc">
+            <nav className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
               <button
                 className="hover:text-primary transition-colors uppercase cursor-pointer"
                 type="button"
@@ -666,7 +666,7 @@ export function SupportAgentDetailStitchPage() {
                   <div className="w-16 h-16 rounded-2xl bg-surface-container flex items-center justify-center text-primary font-headline text-2xl font-bold">
                     MV
                   </div>
-                  <span className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span>
+                  <span className="absolute -bottom-1 -end-1 w-4 h-4 rounded-full bg-primary ring-2 ring-surface-container-lowest"></span>
                 </div>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-3">
@@ -677,7 +677,7 @@ export function SupportAgentDetailStitchPage() {
                       <span className="w-2 h-2 rounded-full bg-primary"></span>
                       On Target (SLA 98.8%)
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-md bg-surface-container text-xs font-mono font-medium text-tsc">
+                    <span className="px-2.5 py-0.5 rounded-md bg-surface-container text-xs font-mono font-medium text-muted-foreground">
                       ID #OP-7822
                     </span>
                   </div>
@@ -695,7 +695,7 @@ export function SupportAgentDetailStitchPage() {
                   type="button"
                   onClick={() => setSo0(true)}
                 >
-                  <MsIcon name="person_add" className="text-[16px]" />
+                  <PortalIcon name="person_add" className="text-[16px]" />
                   Assign Tickets
                 </button>
                 <button
@@ -703,7 +703,7 @@ export function SupportAgentDetailStitchPage() {
                   type="button"
                   onClick={() => setSo1(true)}
                 >
-                  <MsIcon name="move_up" className="text-[16px]" />
+                  <PortalIcon name="move_up" className="text-[16px]" />
                   Reassign All
                 </button>
                 <button
@@ -711,7 +711,7 @@ export function SupportAgentDetailStitchPage() {
                   type="button"
                   onClick={() => setProfileOpen(true)}
                 >
-                  <MsIcon name="badge" className="text-[16px]" />
+                  <PortalIcon name="badge" className="text-[16px]" />
                   View Profile
                 </button>
               </div>
@@ -721,16 +721,16 @@ export function SupportAgentDetailStitchPage() {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider font-semibold text-tsc">Open Tickets</span>
+                <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Open Tickets</span>
                 <span className="p-1.5 rounded-lg bg-surface-container text-primary">
-                  <MsIcon name="inbox" className="text-[18px]" />
+                  <PortalIcon name="inbox" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-3">
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-headline font-bold text-on-surface">{assignedTickets.length}</span>
                   <span className="text-xs font-bold text-primary flex items-center">
-                    <MsIcon name="arrow_downward" className="text-[14px]" />
+                    <PortalIcon name="arrow_downward" className="text-[14px]" />
                     -3 vs yday
                   </span>
                 </div>
@@ -742,9 +742,9 @@ export function SupportAgentDetailStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider font-semibold text-tsc">Avg 1st Response</span>
+                <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Avg 1st Response</span>
                 <span className="p-1.5 rounded-lg bg-surface-container text-primary">
-                  <MsIcon name="timer" className="text-[18px]" />
+                  <PortalIcon name="timer" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-3">
@@ -758,9 +758,9 @@ export function SupportAgentDetailStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider font-semibold text-tsc">Avg Resolution</span>
+                <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">Avg Resolution</span>
                 <span className="p-1.5 rounded-lg bg-surface-container text-tertiary">
-                  <MsIcon name="task_alt" className="text-[18px]" />
+                  <PortalIcon name="task_alt" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-3">
@@ -774,9 +774,9 @@ export function SupportAgentDetailStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider font-semibold text-tsc">SLA Compliance</span>
+                <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">SLA Compliance</span>
                 <span className="p-1.5 rounded-lg bg-surface-container text-primary">
-                  <MsIcon name="verified" className="text-[18px]" />
+                  <PortalIcon name="verified" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-3">
@@ -790,15 +790,15 @@ export function SupportAgentDetailStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between col-span-2 md:col-span-1">
               <div className="flex items-center justify-between">
-                <span className="text-xs uppercase tracking-wider font-semibold text-tsc">CSAT Score</span>
+                <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">CSAT Score</span>
                 <span className="p-1.5 rounded-lg bg-surface-container text-tertiary">
-                  <MsIcon name="star" className="text-[18px]" />
+                  <PortalIcon name="star" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-3">
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl font-headline font-bold text-on-surface">
-                    4.92<span className="text-lg font-normal text-tsc">/5.0</span>
+                    4.92<span className="text-lg font-normal text-muted-foreground">/5.0</span>
                   </span>
                 </div>
                 <p className="text-[11px] text-on-surface-variant mt-1 font-medium">98.5% positive · 48 reviews (30d)</p>
@@ -815,14 +815,14 @@ export function SupportAgentDetailStitchPage() {
                       className={`px-4 py-2.5 rounded-t-xl text-xs transition-all flex items-center gap-2 ${
                         activeTab === "assigned"
                           ? "font-bold bg-surface-container-lowest text-primary shadow-sm"
-                          : "font-semibold text-tsc hover:text-on-surface"
+                          : "font-semibold text-muted-foreground hover:text-on-surface"
                       }`}
                       id="tab-btn-assigned"
                       type="button"
                       onClick={() => setActiveTab("assigned")}
                     >
                       <span>Assigned Tickets</span>
-                      <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary text-[10px]">
+                      <span className="px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px]">
                         {assignedTickets.length}
                       </span>
                     </button>
@@ -830,31 +830,31 @@ export function SupportAgentDetailStitchPage() {
                       className={`px-4 py-2.5 rounded-t-xl text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === "activity"
                           ? "font-bold bg-surface-container-lowest text-primary shadow-sm"
-                          : "font-semibold text-tsc hover:text-on-surface"
+                          : "font-semibold text-muted-foreground hover:text-on-surface"
                       }`}
                       id="tab-btn-activity"
                       type="button"
                       onClick={() => setActiveTab("activity")}
                     >
-                      <MsIcon name="timeline" className="text-[15px]" />
+                      <PortalIcon name="timeline" className="text-[15px]" />
                       Recent Timeline ({timeline.length})
                     </button>
                     <button
                       className={`px-4 py-2.5 rounded-t-xl text-xs transition-all flex items-center gap-1.5 ${
                         activeTab === "feedback"
                           ? "font-bold bg-surface-container-lowest text-primary shadow-sm"
-                          : "font-semibold text-tsc hover:text-on-surface"
+                          : "font-semibold text-muted-foreground hover:text-on-surface"
                       }`}
                       id="tab-btn-feedback"
                       type="button"
                       onClick={() => setActiveTab("feedback")}
                     >
-                      <MsIcon name="reviews" className="text-[15px]" />
+                      <PortalIcon name="reviews" className="text-[15px]" />
                       CSAT Feedback (48)
                     </button>
                   </div>
                   <div className="flex items-center gap-2 pb-2">
-                    <span className="text-[11px] text-tsc font-mono flex items-center gap-1">
+                    <span className="text-[11px] text-muted-foreground font-mono flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-primary"></span>
                       Live Blotter Sync
                     </span>
@@ -865,7 +865,7 @@ export function SupportAgentDetailStitchPage() {
                   <div className="p-6 space-y-4" id="tab-content-assigned">
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-surface-container-low p-2.5 rounded-xl">
                       <div className="flex items-center gap-2 w-full sm:w-80 px-3 py-1.5 rounded-lg bg-surface-container-lowest text-xs text-on-surface">
-                        <MsIcon name="search" className="text-[16px] text-tsc" />
+                        <PortalIcon name="search" className="text-[16px] text-muted-foreground" />
                         <input
                           className="w-full bg-transparent border-0 outline-none text-xs placeholder:text-outline font-body"
                           placeholder="Filter tickets by ID, trader, or asset..."
@@ -875,7 +875,7 @@ export function SupportAgentDetailStitchPage() {
                         />
                       </div>
                       <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
-                        <div className="flex items-center gap-1 bg-surface-container-lowest p-1 rounded-lg text-xs font-medium text-tsc">
+                        <div className="flex items-center gap-1 bg-surface-container-lowest p-1 rounded-lg text-xs font-medium text-muted-foreground">
                           {(
                             [
                               { key: "all", label: `All (${assignedTickets.length})` },
@@ -888,7 +888,7 @@ export function SupportAgentDetailStitchPage() {
                               key={pill.key}
                               className={`px-2.5 py-1 rounded-md text-[11px] transition-colors ${
                                 priorityFilter === pill.key
-                                  ? "bg-primary text-on-primary font-bold"
+                                  ? "bg-primary text-primary-foreground font-bold"
                                   : "hover:bg-surface-container"
                               }`}
                               type="button"
@@ -902,21 +902,21 @@ export function SupportAgentDetailStitchPage() {
                     </div>
 
                     <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                      <table className="w-full text-start text-xs">
                         <thead>
-                          <tr className="text-[11px] uppercase font-bold text-tsc tracking-wider bg-surface-container-low/70">
-                            <th className="py-3 px-4 rounded-l-xl">Ticket ID &amp; Subject</th>
+                          <tr className="text-[11px] uppercase font-bold text-muted-foreground tracking-wider bg-surface-container-low/70">
+                            <th className="py-3 px-4 rounded-s-xl">Ticket ID &amp; Subject</th>
                             <th className="py-3 px-3">Priority</th>
                             <th className="py-3 px-3">Category</th>
                             <th className="py-3 px-3">SLA Due</th>
                             <th className="py-3 px-3">Opened</th>
-                            <th className="py-3 px-4 text-right rounded-r-xl">Action</th>
+                            <th className="py-3 px-4 text-end rounded-e-xl">Action</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y-0 space-y-2">
                           {filteredAssignedTickets.length === 0 ? (
                             <tr>
-                              <td className="py-10 px-4 text-center text-tsc" colSpan={6}>
+                              <td className="py-10 px-4 text-center text-muted-foreground" colSpan={6}>
                                 {assignedTickets.length === 0
                                   ? "All tickets have been reassigned or resolved."
                                   : "No assigned tickets match your current filter."}
@@ -932,7 +932,7 @@ export function SupportAgentDetailStitchPage() {
                                     </span>
                                     <div className="space-y-0.5">
                                       <p className="font-semibold text-on-surface line-clamp-1">{t.subject}</p>
-                                      <span className="text-[11px] text-tsc">{t.meta}</span>
+                                      <span className="text-[11px] text-muted-foreground">{t.meta}</span>
                                     </div>
                                   </div>
                                 </td>
@@ -954,7 +954,7 @@ export function SupportAgentDetailStitchPage() {
                                     </span>
                                   )}
                                   {t.priority === "P4" && (
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-tsc font-bold text-[11px]">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-muted-foreground font-bold text-[11px]">
                                       {t.priorityLabel}
                                     </span>
                                   )}
@@ -970,17 +970,17 @@ export function SupportAgentDetailStitchPage() {
                                       t.priority === "P1" ? "font-semibold text-tertiary" : "text-on-surface-variant"
                                     }`}
                                   >
-                                    {t.priority === "P1" && <MsIcon name="alarm" className="text-[14px]" />}
+                                    {t.priority === "P1" && <PortalIcon name="alarm" className="text-[14px]" />}
                                     {t.slaDue}
                                   </span>
                                 </td>
-                                <td className="py-3 px-3 text-tsc whitespace-nowrap">{t.opened}</td>
-                                <td className="py-3 px-4 text-right whitespace-nowrap">
+                                <td className="py-3 px-3 text-muted-foreground whitespace-nowrap">{t.opened}</td>
+                                <td className="py-3 px-4 text-end whitespace-nowrap">
                                   <button
                                     className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition-colors ${
                                       t.priority === "P1"
-                                        ? "bg-primary hover:bg-primary/90 text-on-primary"
-                                        : "bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface"
+                                        ? "bg-primary hover:bg-primary/90 text-primary-foreground"
+                                        : "bg-surface-container-high hover:bg-primary hover:text-primary-foreground text-on-surface"
                                     }`}
                                     type="button"
                                     onClick={() => {
@@ -1004,7 +1004,7 @@ export function SupportAgentDetailStitchPage() {
                       </table>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 text-xs text-tsc">
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 text-xs text-muted-foreground">
                       <span className="font-medium">
                         Showing{" "}
                         <strong className="text-on-surface">
@@ -1031,7 +1031,7 @@ export function SupportAgentDetailStitchPage() {
 
                 {activeTab === "activity" && (
                   <div className="p-6 space-y-6" id="tab-content-activity">
-                    <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container-highest">
+                    <div className="relative ps-6 space-y-6 before:absolute before:start-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container-highest">
                       {timeline.map((item) => (
                         <div key={item.id} className="relative group">
                           <span
@@ -1040,13 +1040,13 @@ export function SupportAgentDetailStitchPage() {
                                 ? "bg-primary"
                                 : item.tone === "tertiary"
                                   ? "bg-tertiary"
-                                  : "bg-tsc"
+                                  : "bg-muted-foreground"
                             }`}
                           ></span>
                           <div className="bg-surface-container-low p-4 rounded-xl space-y-1">
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-bold text-on-surface">{item.title}</span>
-                              <span className="text-[11px] font-mono text-tsc">{item.time}</span>
+                              <span className="text-[11px] font-mono text-muted-foreground">{item.time}</span>
                             </div>
                             <p className="text-xs text-on-surface-variant">{item.description}</p>
                             {item.badge && (
@@ -1072,12 +1072,12 @@ export function SupportAgentDetailStitchPage() {
                             </div>
                             <div>
                               <p className="text-xs font-bold text-on-surface">Elena Althaus</p>
-                              <p className="text-[10px] text-tsc">Phase 2 Funded Account ($200k)</p>
+                              <p className="text-[10px] text-muted-foreground">Phase 2 Funded Account ($200k)</p>
                             </div>
                           </div>
                           <div className="flex text-tertiary text-xs">
                             {[1, 2, 3, 4, 5].map((i) => (
-                              <MsIcon key={i} name="star" className="text-[16px]" fill />
+                              <PortalIcon key={i} name="star" className="text-[16px]" fill />
                             ))}
                           </div>
                         </div>
@@ -1086,7 +1086,7 @@ export function SupportAgentDetailStitchPage() {
                           evidence. No other prop firm provides this level of institutional transparency. Outstanding
                           work.&rdquo;
                         </p>
-                        <div className="text-[10px] font-mono text-tsc flex items-center justify-between pt-1">
+                        <div className="text-[10px] font-mono text-muted-foreground flex items-center justify-between pt-1">
                           <span>Ticket #TCK-9214 · Trading &amp; Rules</span>
                           <span>Yesterday, 15:20 UTC</span>
                         </div>
@@ -1094,17 +1094,17 @@ export function SupportAgentDetailStitchPage() {
                       <div className="p-4 rounded-xl bg-surface-container-low space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center font-bold text-xs text-on-primary-fixed-variant">
+                            <div className="w-8 h-8 rounded-full bg-primary-fixed flex items-center justify-center font-bold text-xs text-primary-foreground-fixed-variant">
                               LC
                             </div>
                             <div>
                               <p className="text-xs font-bold text-on-surface">Liam Chen</p>
-                              <p className="text-[10px] text-tsc">Funded Scaling Tier 3</p>
+                              <p className="text-[10px] text-muted-foreground">Funded Scaling Tier 3</p>
                             </div>
                           </div>
                           <div className="flex text-tertiary text-xs">
                             {[1, 2, 3, 4, 5].map((i) => (
-                              <MsIcon key={i} name="star" className="text-[16px]" fill />
+                              <PortalIcon key={i} name="star" className="text-[16px]" fill />
                             ))}
                           </div>
                         </div>
@@ -1112,7 +1112,7 @@ export function SupportAgentDetailStitchPage() {
                           &ldquo;The fastest crypto withdrawal validation I&apos;ve experienced in prop trading. Very
                           reassuring to have a certified MLRO verify large payouts directly.&rdquo;
                         </p>
-                        <div className="text-[10px] font-mono text-tsc flex items-center justify-between pt-1">
+                        <div className="text-[10px] font-mono text-muted-foreground flex items-center justify-between pt-1">
                           <span>Ticket #TCK-9150 · Payouts &amp; Crypto</span>
                           <span>2 days ago</span>
                         </div>
@@ -1128,7 +1128,7 @@ export function SupportAgentDetailStitchPage() {
                     <h3 className="font-headline font-bold text-on-surface text-base">
                       Intraday Resolution Velocity (Today&apos;s Shift)
                     </h3>
-                    <p className="text-xs text-tsc">
+                    <p className="text-xs text-muted-foreground">
                       Ticket closures &amp; first-response latency distribution across {SHIFT_PRESETS[shiftIndex]}
                     </p>
                   </div>
@@ -1161,7 +1161,7 @@ export function SupportAgentDetailStitchPage() {
                     <circle cx={360} cy={15} fill="#4a7c59" r={4.5} stroke="#faf6f0" strokeWidth={2.5}></circle>
                     <circle cx={430} cy={35} fill="#faf6f0" r={4.5} stroke="currentColor" strokeWidth={2.5}></circle>
                   </svg>
-                  <div className="flex justify-between text-[11px] font-mono text-tsc pt-1 px-1">
+                  <div className="flex justify-between text-[11px] font-mono text-muted-foreground pt-1 px-1">
                     <span>07:00 (Shift Open)</span>
                     <span>09:00</span>
                     <span>11:00 (LDN Peak)</span>
@@ -1177,14 +1177,14 @@ export function SupportAgentDetailStitchPage() {
               <div className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-headline font-bold text-on-surface text-base">Workload Heatmap</h3>
-                  <span className="text-[11px] font-semibold text-tsc">Last 14 Days</span>
+                  <span className="text-[11px] font-semibold text-muted-foreground">Last 14 Days</span>
                 </div>
                 <p className="text-xs text-on-surface-variant leading-relaxed">
                   Distribution across 8-hour shift blocks. Peak resolution density centers around the London / NY
                   overlap.
                 </p>
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-14 gap-1 text-[9px] font-mono text-tsc text-center">
+                  <div className="grid grid-cols-14 gap-1 text-[9px] font-mono text-muted-foreground text-center">
                     {Array.from({ length: 14 }, (_, i) => (
                       <span key={i} className={i === 13 ? "font-bold text-primary" : ""}>
                         {i + 1}
@@ -1268,7 +1268,7 @@ export function SupportAgentDetailStitchPage() {
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-tsc pt-1">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1">
                   <span>0 tickets / hr</span>
                   <div className="flex items-center gap-1">
                     <span className="w-3 h-3 rounded bg-surface-container"></span>
@@ -1284,7 +1284,7 @@ export function SupportAgentDetailStitchPage() {
               <div className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-headline font-bold text-on-surface text-base">Workload by Category</h3>
-                  <span className="text-xs font-semibold text-tsc">30-Day Distribution</span>
+                  <span className="text-xs font-semibold text-muted-foreground">30-Day Distribution</span>
                 </div>
                 <div className="space-y-3.5 pt-1">
                   {[
@@ -1296,7 +1296,7 @@ export function SupportAgentDetailStitchPage() {
                     <div key={cat.name} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-on-surface">{cat.name}</span>
-                        <span className="font-mono text-tsc font-bold">{cat.tck}</span>
+                        <span className="font-mono text-muted-foreground font-bold">{cat.tck}</span>
                       </div>
                       <div className="w-full bg-surface-container rounded-full h-2 overflow-hidden">
                         <div className={`${cat.color} h-full rounded-full`} style={{ width: cat.pct }}></div>
@@ -1310,17 +1310,17 @@ export function SupportAgentDetailStitchPage() {
                 <h3 className="font-headline font-bold text-on-surface text-base">Quick Desk Actions</h3>
                 <div className="space-y-2 pt-1">
                   <button
-                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-left transition-colors group"
+                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-start transition-colors group"
                     type="button"
                     onClick={() => setNoteComposerOpen((v) => !v)}
                   >
                     <span className="flex items-center gap-2.5 text-xs font-semibold text-on-surface">
-                      <MsIcon name="edit_note" className="text-[18px] text-primary" />
+                      <PortalIcon name="edit_note" className="text-[18px] text-primary" />
                       Log Manual Escalation Note
                     </span>
-                    <MsIcon
+                    <PortalIcon
                       name="arrow_forward"
-                      className="text-[16px] text-tsc group-hover:translate-x-0.5 transition-transform"
+                      className="text-[16px] text-muted-foreground group-hover:translate-x-0.5 transition-transform"
                     />
                   </button>
                   {noteComposerOpen && (
@@ -1334,14 +1334,14 @@ export function SupportAgentDetailStitchPage() {
                       />
                       <div className="flex justify-end gap-2">
                         <button
-                          className="px-2.5 py-1 rounded-lg bg-surface-container-high text-xs font-semibold text-tsc"
+                          className="px-2.5 py-1 rounded-lg bg-surface-container-high text-xs font-semibold text-muted-foreground"
                           type="button"
                           onClick={() => setNoteComposerOpen(false)}
                         >
                           Cancel
                         </button>
                         <button
-                          className="px-3 py-1 rounded-lg bg-primary text-on-primary text-xs font-bold"
+                          className="px-3 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-bold"
                           type="button"
                           onClick={handleLogEscalationNote}
                         >
@@ -1352,47 +1352,47 @@ export function SupportAgentDetailStitchPage() {
                   )}
 
                   <button
-                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-left transition-colors group"
+                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-start transition-colors group"
                     type="button"
                     onClick={handleRerouteHighPriority}
                   >
                     <span className="flex items-center gap-2.5 text-xs font-semibold text-on-surface">
-                      <MsIcon name="bolt" className="text-[18px] text-tertiary" />
+                      <PortalIcon name="bolt" className="text-[18px] text-tertiary" />
                       Re-route High Priority to Tier-2 Standby
                     </span>
-                    <MsIcon
+                    <PortalIcon
                       name="arrow_forward"
-                      className="text-[16px] text-tsc group-hover:translate-x-0.5 transition-transform"
+                      className="text-[16px] text-muted-foreground group-hover:translate-x-0.5 transition-transform"
                     />
                   </button>
 
                   <button
-                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-left transition-colors group"
+                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-start transition-colors group"
                     type="button"
                     onClick={handleExportShiftReport}
                   >
                     <span className="flex items-center gap-2.5 text-xs font-semibold text-on-surface">
-                      <MsIcon name="picture_as_pdf" className="text-[18px] text-on-surface-variant" />
+                      <PortalIcon name="picture_as_pdf" className="text-[18px] text-on-surface-variant" />
                       Export Agent Shift Performance Report
                     </span>
-                    <MsIcon
+                    <PortalIcon
                       name="arrow_forward"
-                      className="text-[16px] text-tsc group-hover:translate-x-0.5 transition-transform"
+                      className="text-[16px] text-muted-foreground group-hover:translate-x-0.5 transition-transform"
                     />
                   </button>
 
                   <button
-                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-left transition-colors group"
+                    className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-container-low hover:bg-surface-container text-start transition-colors group"
                     type="button"
                     onClick={handleCycleShift}
                   >
                     <span className="flex items-center gap-2.5 text-xs font-semibold text-on-surface">
-                      <MsIcon name="schedule" className="text-[18px] text-primary" />
+                      <PortalIcon name="schedule" className="text-[18px] text-primary" />
                       Adjust Shift ({SHIFT_PRESETS[shiftIndex].split(" (")[0]})
                     </span>
-                    <MsIcon
+                    <PortalIcon
                       name="arrow_forward"
-                      className="text-[16px] text-tsc group-hover:translate-x-0.5 transition-transform"
+                      className="text-[16px] text-muted-foreground group-hover:translate-x-0.5 transition-transform"
                     />
                   </button>
                 </div>
@@ -1401,34 +1401,34 @@ export function SupportAgentDetailStitchPage() {
               <div className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <h3 className="font-headline font-bold text-on-surface text-base">Compliance Credentials</h3>
-                  <MsIcon name="verified_user" className="text-[18px] text-primary" />
+                  <PortalIcon name="verified_user" className="text-[18px] text-primary" />
                 </div>
                 <div className="space-y-2.5">
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-container-low">
                     <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <MsIcon name="gavel" className="text-[18px]" />
+                      <PortalIcon name="gavel" className="text-[18px]" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-on-surface">FINRA Series 24</p>
-                      <p className="text-[11px] text-tsc">General Securities Principal</p>
+                      <p className="text-[11px] text-muted-foreground">General Securities Principal</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-container-low">
                     <div className="w-8 h-8 rounded-lg bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0">
-                      <MsIcon name="policy" className="text-[18px]" />
+                      <PortalIcon name="policy" className="text-[18px]" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-on-surface">CAMS Certified</p>
-                      <p className="text-[11px] text-tsc">Anti-Money Laundering Specialist</p>
+                      <p className="text-[11px] text-muted-foreground">Anti-Money Laundering Specialist</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-container-low">
                     <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <MsIcon name="verified" className="text-[18px]" />
+                      <PortalIcon name="verified" className="text-[18px]" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-on-surface">MiFID II Level 3</p>
-                      <p className="text-[11px] text-tsc">Delegated Reporting Officer</p>
+                      <p className="text-[11px] text-muted-foreground">Delegated Reporting Officer</p>
                     </div>
                   </div>
                 </div>
@@ -1439,16 +1439,16 @@ export function SupportAgentDetailStitchPage() {
           <div className="w-full bg-surface-container-low rounded-2xl p-5 text-xs text-on-surface-variant flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
             <div className="space-y-1">
               <p className="font-semibold text-on-surface flex items-center gap-1.5">
-                <MsIcon name="shield" className="text-[16px] text-primary" />
+                <PortalIcon name="shield" className="text-[16px] text-primary" />
                 SEC Rule 17a-4 &amp; MiFID II Compliant Operator Audit Log
               </p>
-              <p className="text-[11px] text-tsc font-mono">
+              <p className="text-[11px] text-muted-foreground font-mono">
                 Marcus Vance session ID: LND-SES-8841209 · Cryptographic Hash: 0x9f18b488a03f419c · Storage: Immutable
                 WORM Vault Active
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs">
-              <span className="px-3 py-1 rounded-full bg-surface-container font-mono text-[11px] text-tsc">
+              <span className="px-3 py-1 rounded-full bg-surface-container font-mono text-[11px] text-muted-foreground">
                 Node: LDN-04-WORM-VAULT
               </span>
               <button
@@ -1474,37 +1474,37 @@ export function SupportAgentDetailStitchPage() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-primary text-on-primary flex items-center justify-center font-headline font-bold">
+                <div className="w-11 h-11 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-headline font-bold">
                   MV
                 </div>
                 <div>
                   <h3 className="font-headline font-bold text-base text-on-surface">Marcus Vance (#OP-7822)</h3>
-                  <p className="text-xs text-tsc">Lead MLRO &amp; Operations Principal</p>
+                  <p className="text-xs text-muted-foreground">Lead MLRO &amp; Operations Principal</p>
                 </div>
               </div>
               <button
-                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc"
+                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground"
                 type="button"
                 onClick={() => setProfileOpen(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="bg-surface-container-low p-4 rounded-xl text-xs space-y-2">
               <div className="flex justify-between">
-                <span className="text-tsc">Desk Terminal:</span>
+                <span className="text-muted-foreground">Desk Terminal:</span>
                 <span className="font-mono font-semibold text-on-surface">LDN-DESK-04 (YubiKey 5C NFC)</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Current Shift:</span>
+                <span className="text-muted-foreground">Current Shift:</span>
                 <span className="font-semibold text-on-surface">{SHIFT_PRESETS[shiftIndex]}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Licenses:</span>
+                <span className="text-muted-foreground">Licenses:</span>
                 <span className="font-semibold text-primary">FINRA Series 24 · CAMS · MiFID L3</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Escalation Authority:</span>
+                <span className="text-muted-foreground">Escalation Authority:</span>
                 <span className="font-semibold text-on-surface">Up to $50,000 Equity Credit</span>
               </div>
             </div>
@@ -1517,7 +1517,7 @@ export function SupportAgentDetailStitchPage() {
                 Close
               </button>
               <button
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
                 type="button"
                 onClick={() => {
                   setProfileOpen(false);
@@ -1535,32 +1535,32 @@ export function SupportAgentDetailStitchPage() {
         <>
           <div className="fixed inset-0 bg-black/45 backdrop-blur-xs z-40" onClick={() => setSo0(false)}></div>
           <aside
-            className="fixed top-0 right-0 h-full w-full max-w-[640px] bg-surface z-50 flex flex-col shadow-2xl rounded-l-2xl overflow-hidden"
+            className="fixed top-0 end-0 h-full w-full max-w-[640px] bg-surface z-50 flex flex-col shadow-2xl rounded-s-2xl overflow-hidden"
             id="ticket-slideover"
           >
             <div className="px-6 pt-5 pb-4 bg-surface-container-low flex flex-col gap-3 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-mono font-bold tracking-wider uppercase bg-secondary-container text-on-secondary-container">
-                    <MsIcon name="move_to_inbox" className="text-[13px] text-primary" />
+                    <PortalIcon name="move_to_inbox" className="text-[13px] text-primary" />
                     {"Dispatch & Workload Allocation // Queue Ingress"}
                   </span>
                 </div>
                 <button
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-tsc hover:text-on-surface hover:bg-surface-container-high transition-colors"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-on-surface hover:bg-surface-container-high transition-colors"
                   title="Close Sheet"
                   type="button"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <MsIcon name="assignment_add" className="text-primary text-[22px]" />
+                  <PortalIcon name="assignment_add" className="text-primary text-[22px]" />
                   <h2 className="font-headline text-xl font-bold text-on-surface">Assign Tickets to Marcus Vance</h2>
                 </div>
-                <p className="text-xs text-tsc mt-1 leading-relaxed">
+                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                   Select unassigned queue tickets or transfer tickets from secondary triage pools to Marcus Vance (
                   <span className="font-mono font-semibold text-on-surface-variant">#OP-7822</span>).
                 </p>
@@ -1573,9 +1573,9 @@ export function SupportAgentDetailStitchPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-on-surface">Marcus Vance</span>
-                      <span className="text-[11px] text-tsc font-medium">(Lead MLRO &amp; Ops Principal)</span>
+                      <span className="text-[11px] text-muted-foreground font-medium">(Lead MLRO &amp; Ops Principal)</span>
                     </div>
-                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-tsc font-medium">
+                    <div className="flex items-center gap-2 mt-0.5 text-[11px] text-muted-foreground font-medium">
                       <span className="text-on-surface font-semibold">{assignedTickets.length} Open Tickets</span>
                       <span>•</span>
                       <span className="text-primary font-semibold">
@@ -1587,7 +1587,7 @@ export function SupportAgentDetailStitchPage() {
                   </div>
                 </div>
                 <div className="text-[11px] text-tertiary font-semibold flex items-center gap-1.5 self-end sm:self-center bg-tertiary-fixed/40 px-2 py-1 rounded-md shrink-0">
-                  <MsIcon name="info" className="text-[14px]" />
+                  <PortalIcon name="info" className="text-[14px]" />
                   Max Desk Load: 15
                 </div>
               </div>
@@ -1596,9 +1596,9 @@ export function SupportAgentDetailStitchPage() {
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
               <div className="space-y-3">
                 <div className="relative">
-                  <MsIcon name="search" className="absolute left-3 top-2.5 text-outline text-[18px]" />
+                  <PortalIcon name="search" className="absolute start-3 top-2.5 text-outline text-[18px]" />
                   <input
-                    className="w-full bg-surface-container-low pl-9 pr-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-outline outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary transition-all font-body"
+                    className="w-full bg-surface-container-low ps-9 pe-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-outline outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary transition-all font-body"
                     placeholder="Search unassigned queue by ID, trader, issue..."
                     type="text"
                     value={assignSearch}
@@ -1628,7 +1628,7 @@ export function SupportAgentDetailStitchPage() {
                         key={chip.key}
                         className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors ${
                           assignPriorityFilter === chip.key
-                            ? "bg-primary text-on-primary shadow-sm font-bold"
+                            ? "bg-primary text-primary-foreground shadow-sm font-bold"
                             : "bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant"
                         }`}
                         type="button"
@@ -1646,9 +1646,9 @@ export function SupportAgentDetailStitchPage() {
                     >
                       Select All ({filteredUnassignedQueue.length})
                     </button>
-                    <span className="text-outline-variant">•</span>
+                    <span className="text-muted-foreground/60">•</span>
                     <button
-                      className="text-tsc hover:underline text-[11px]"
+                      className="text-muted-foreground hover:underline text-[11px]"
                       type="button"
                       onClick={() => setSelectedAssignIds([])}
                     >
@@ -1658,10 +1658,10 @@ export function SupportAgentDetailStitchPage() {
                 </div>
                 <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-surface-container-low text-xs font-medium text-on-surface-variant">
                   <span className="flex items-center gap-1.5 text-primary font-bold">
-                    <MsIcon name="check_circle" className="text-[16px]" />
+                    <PortalIcon name="check_circle" className="text-[16px]" />
                     {selectedAssignIds.length} Tickets Selected
                   </span>
-                  <span className="text-[11px] font-mono text-tsc">
+                  <span className="text-[11px] font-mono text-muted-foreground">
                     New Load: {assignedTickets.length + selectedAssignIds.length} / 15
                   </span>
                 </div>
@@ -1669,7 +1669,7 @@ export function SupportAgentDetailStitchPage() {
 
               <div className="space-y-3">
                 {filteredUnassignedQueue.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-tsc bg-surface-container-low rounded-xl">
+                  <div className="p-6 text-center text-xs text-muted-foreground bg-surface-container-low rounded-xl">
                     No matching unassigned tickets remaining.
                   </div>
                 ) : (
@@ -1698,7 +1698,7 @@ export function SupportAgentDetailStitchPage() {
                               <span
                                 className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider shrink-0 ${
                                   u.priority === "P1"
-                                    ? "bg-error-container text-on-error-container"
+                                    ? "bg-error-container text-destructive-foreground-container"
                                     : u.priority === "P2"
                                       ? "bg-tertiary-container text-on-tertiary-container"
                                       : "bg-secondary-container text-on-secondary-container"
@@ -1707,13 +1707,13 @@ export function SupportAgentDetailStitchPage() {
                                 {u.priorityLabel}
                               </span>
                             </div>
-                            <div className="text-[11px] text-tsc truncate">
+                            <div className="text-[11px] text-muted-foreground truncate">
                               Trader: <span className="font-semibold text-on-surface">{u.trader}</span> ({u.account})
                             </div>
-                            <div className="flex items-center justify-between text-[11px] pt-1 border-t border-surface-container text-tsc">
+                            <div className="flex items-center justify-between text-[11px] pt-1 border-t border-surface-container text-muted-foreground">
                               <div className="flex items-center gap-3">
                                 <span className="flex items-center gap-1 text-error font-medium">
-                                  <MsIcon name="alarm" className="text-[13px]" />
+                                  <PortalIcon name="alarm" className="text-[13px]" />
                                   SLA Due: {u.slaDue}
                                 </span>
                                 <span>Wait Time: {u.waitTime}</span>
@@ -1731,8 +1731,8 @@ export function SupportAgentDetailStitchPage() {
               </div>
 
               <div className="p-5 rounded-xl bg-surface-container-low space-y-4">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                  <MsIcon name="tune" className="text-[16px] text-primary" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <PortalIcon name="tune" className="text-[16px] text-primary" />
                   Dispatch Parameters &amp; Directives
                 </h3>
                 <div className="space-y-1.5">
@@ -1748,9 +1748,9 @@ export function SupportAgentDetailStitchPage() {
                       <option>Liam Gallagher (Execution Specialist) — 45% Capacity</option>
                       <option>Sophia Chen (Compliance Associate) — 30% Capacity</option>
                     </select>
-                    <MsIcon
+                    <PortalIcon
                       name="expand_more"
-                      className="absolute right-3 top-2.5 text-tsc pointer-events-none text-[18px]"
+                      className="absolute end-3 top-2.5 text-muted-foreground pointer-events-none text-[18px]"
                     />
                   </div>
                 </div>
@@ -1767,7 +1767,7 @@ export function SupportAgentDetailStitchPage() {
                       <label
                         key={opt.val}
                         className={`flex items-center justify-center gap-1.5 p-2 rounded-xl text-xs font-semibold bg-surface-container-lowest cursor-pointer ${
-                          priorityOverride === opt.val ? "border-2 border-primary text-primary" : "text-tsc"
+                          priorityOverride === opt.val ? "border-2 border-primary text-primary" : "text-muted-foreground"
                         }`}
                       >
                         <input
@@ -1800,7 +1800,7 @@ export function SupportAgentDetailStitchPage() {
                 <div className="pt-2 flex items-center justify-between">
                   <div className="space-y-0.5">
                     <span className="text-xs font-semibold text-on-surface block">Dispatch Notification</span>
-                    <span className="text-[11px] text-tsc block">
+                    <span className="text-[11px] text-muted-foreground block">
                       Send immediate Telegram &amp; Slack desktop chime to operator
                     </span>
                   </div>
@@ -1811,7 +1811,7 @@ export function SupportAgentDetailStitchPage() {
                       type="checkbox"
                       onChange={(e) => setDispatchNotify(e.target.checked)}
                     />
-                    <div className="w-9 h-5 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface-container-lowest after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-primary after:border-surface-container-highest after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                    <div className="w-9 h-5 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-surface-container-lowest after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-on-primary after:border-surface-container-highest after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                   </label>
                 </div>
               </div>
@@ -1819,21 +1819,21 @@ export function SupportAgentDetailStitchPage() {
 
             <div className="px-6 py-4 bg-surface-container-low flex items-center justify-between gap-4 shrink-0 shadow-[0_-4px_16px_rgba(0,0,0,0.03)]">
               <button
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container-high transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container-high transition-colors"
                 type="button"
                 onClick={() => setSo0(false)}
               >
                 Cancel
               </button>
               <div className="flex items-center gap-3">
-                <span className="hidden sm:inline-block text-[11px] text-tsc font-mono">
+                <span className="hidden sm:inline-block text-[11px] text-muted-foreground font-mono">
                   Capacity after assign:{" "}
                   <span className="font-bold text-on-surface">
                     {assignedTickets.length + selectedAssignIds.length}/15
                   </span>
                 </span>
                 <button
-                  className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-on-primary text-xs font-semibold rounded-xl shadow-sm flex items-center gap-2 transition-all"
+                  className="px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold rounded-xl shadow-sm flex items-center gap-2 transition-all"
                   type="button"
                   onClick={handleConfirmAssign}
                 >
@@ -1841,7 +1841,7 @@ export function SupportAgentDetailStitchPage() {
                     Assign {selectedAssignIds.length} Ticket{selectedAssignIds.length === 1 ? "" : "s"} to{" "}
                     {assignTargetAgent.split(" (")[0]}
                   </span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1868,19 +1868,19 @@ export function SupportAgentDetailStitchPage() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center flex-shrink-0 shadow-sm">
-                    <MsIcon name="swap_horiz" className="text-[26px]" />
+                    <PortalIcon name="swap_horiz" className="text-[26px]" />
                   </div>
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-200/80 text-amber-900">
                         Desk Handover
                       </span>
-                      <span className="text-[11px] font-mono text-tsc">AUDIT-TFR-2026</span>
+                      <span className="text-[11px] font-mono text-muted-foreground">AUDIT-TFR-2026</span>
                     </div>
                     <h2 className="font-headline font-bold text-xl text-on-surface leading-snug" id="modal-title">
                       Reassign All Tickets Assigned to Marcus Vance?
                     </h2>
-                    <p className="text-xs text-tsc leading-relaxed" id="modal-desc">
+                    <p className="text-xs text-muted-foreground leading-relaxed" id="modal-desc">
                       Warning: This action will immediately transfer ownership of all{" "}
                       <strong className="text-on-surface font-bold">
                         {assignedTickets.length} active in-flight tickets
@@ -1892,17 +1892,17 @@ export function SupportAgentDetailStitchPage() {
                 </div>
                 <button
                   aria-label="Dismiss alert dialog"
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-tsc hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors flex-shrink-0"
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
 
               <div className="bg-amber-50/80 rounded-xl p-4 space-y-3 shadow-sm">
                 <div className="flex items-center gap-2 text-amber-900">
-                  <MsIcon name="warning" className="text-[18px]" />
+                  <PortalIcon name="warning" className="text-[18px]" />
                   <span className="text-xs font-bold uppercase tracking-wide">
                     {assignedTickets.length} Active Tickets Requiring Immediate Reallocation
                   </span>
@@ -1926,7 +1926,7 @@ export function SupportAgentDetailStitchPage() {
                         {p2Count} High (P2)
                       </span>
                     </div>
-                    <p className="text-[10px] text-tsc mt-1 leading-tight">Avg response ~1h 14m</p>
+                    <p className="text-[10px] text-muted-foreground mt-1 leading-tight">Avg response ~1h 14m</p>
                   </div>
                   <div className="p-2.5 rounded-lg bg-surface-container-lowest/90 flex flex-col justify-between">
                     <div className="flex items-center gap-1.5">
@@ -1935,7 +1935,7 @@ export function SupportAgentDetailStitchPage() {
                         {assignedTickets.length - p1Count - p2Count} Standard
                       </span>
                     </div>
-                    <p className="text-[10px] text-tsc mt-1 leading-tight">P3 &amp; P4 General queues</p>
+                    <p className="text-[10px] text-muted-foreground mt-1 leading-tight">P3 &amp; P4 General queues</p>
                   </div>
                 </div>
               </div>
@@ -1946,11 +1946,11 @@ export function SupportAgentDetailStitchPage() {
                     Select Target Agent or Operational Desk
                     <span className="text-error">*</span>
                   </label>
-                  <span className="text-[11px] text-tsc">Active floor: 14 operators online</span>
+                  <span className="text-[11px] text-muted-foreground">Active floor: 14 operators online</span>
                 </div>
                 <div className="relative">
                   <select
-                    className="w-full appearance-none bg-surface-container-lowest rounded-xl py-2.5 pl-3.5 pr-10 text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm transition-all cursor-pointer"
+                    className="w-full appearance-none bg-surface-container-lowest rounded-xl py-2.5 ps-3.5 pe-10 text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm transition-all cursor-pointer"
                     id="assignee-select"
                     value={reassignTarget}
                     onChange={(e) => setReassignTarget(e.target.value)}
@@ -1969,8 +1969,8 @@ export function SupportAgentDetailStitchPage() {
                       Distribute Evenly Across Active Shift Agents (Round-Robin)
                     </option>
                   </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-3 text-tsc">
-                    <MsIcon name="expand_more" className="text-[20px]" />
+                  <div className="pointer-events-none absolute inset-y-0 end-0 flex items-center px-3 text-muted-foreground">
+                    <PortalIcon name="expand_more" className="text-[20px]" />
                   </div>
                 </div>
               </div>
@@ -1981,7 +1981,7 @@ export function SupportAgentDetailStitchPage() {
                     Reassignment Reason &amp; Operational Justification
                     <span className="text-error">*</span>
                   </label>
-                  <span className="text-[10px] uppercase font-bold text-tsc tracking-wider">Required for Audit Trail</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Required for Audit Trail</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   {[
@@ -1995,7 +1995,7 @@ export function SupportAgentDetailStitchPage() {
                       className={`flex items-center gap-2 p-2 rounded-xl cursor-pointer transition-colors ${
                         handoffReason === reason
                           ? "bg-surface-container-high font-semibold text-on-surface"
-                          : "bg-surface-container-lowest text-tsc hover:bg-surface-container-high"
+                          : "bg-surface-container-lowest text-muted-foreground hover:bg-surface-container-high"
                       }`}
                     >
                       <input
@@ -2020,11 +2020,11 @@ export function SupportAgentDetailStitchPage() {
                     onChange={(e) => setHandoffNotes(e.target.value)}
                   />
                   <div className="flex items-center justify-between mt-1 px-1">
-                    <span className="text-[10px] text-tsc flex items-center gap-1 font-mono">
-                      <MsIcon name="schedule" className="text-[12px]" />
+                    <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-mono">
+                      <PortalIcon name="schedule" className="text-[12px]" />
                       Signed timestamp: 13:58:12 UTC
                     </span>
-                    <span className="text-[11px] font-mono text-tsc" id="char-counter">
+                    <span className="text-[11px] font-mono text-muted-foreground" id="char-counter">
                       {handoffNotes.length} / 500 chars
                     </span>
                   </div>
@@ -2061,7 +2061,7 @@ export function SupportAgentDetailStitchPage() {
                 onClick={handleConfirmReassignAll}
               >
                 <span>Confirm &amp; Reassign All {assignedTickets.length} Tickets</span>
-                <MsIcon name="arrow_forward" className="text-[16px]" />
+                <PortalIcon name="arrow_forward" className="text-[16px]" />
               </button>
             </div>
           </div>

@@ -219,7 +219,7 @@ const FLOW_LABEL: Record<OnboardingFlow, string> = {
 };
 
 const Th = ({ children }: { children: string }) => (
-  <th className="px-4 py-2 text-left text-xs font-medium text-muted-foreground">{children}</th>
+  <th className="px-4 py-2 text-start text-xs font-medium text-muted-foreground">{children}</th>
 );
 
 function TtvStat({ label, value, sub }: { label: string; value: string; sub: string }) {

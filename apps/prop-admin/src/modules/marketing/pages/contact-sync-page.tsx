@@ -51,7 +51,7 @@ export function ContactSyncPage() {
   function openMapping(d: SyncDestination) { setMappingDest(d); setMappingRows(JSON.parse(JSON.stringify(listSyncMappings(d.id)))); }
 
   const destCols: Column<SyncDestination>[] = [
-    { key: "name", header: "Destination", sortValue: (d) => d.name, cell: (d) => <span className="text-sm font-medium">{d.name}<span className="ml-1.5 text-[10px] uppercase text-muted-foreground">{d.kind}</span></span> },
+    { key: "name", header: "Destination", sortValue: (d) => d.name, cell: (d) => <span className="text-sm font-medium">{d.name}<span className="ms-1.5 text-[10px] uppercase text-muted-foreground">{d.kind}</span></span> },
     { key: "dir", header: "Direction", cell: (d) => <Badge variant="outline" className="text-[10px] capitalize">{d.direction}</Badge> },
     { key: "last", header: "Last sync", sortValue: (d) => d.lastSync, cell: (d) => <span className="text-xs" title={d.error}>{relativeTime(d.lastSync)}</span> },
     { key: "synced", header: "Synced / Failed", numeric: true, sortValue: (d) => d.synced, cell: (d) => <span className="text-xs tabular-nums">{d.synced.toLocaleString()} / <span className={d.failed > 0 ? "text-destructive" : ""}>{d.failed}</span></span> },
@@ -59,9 +59,9 @@ export function ContactSyncPage() {
     { key: "status", header: "Status", cell: (d) => <div className="space-y-1"><StatusBadge tone={SYNC_TONE[d.status]}>{d.status}</StatusBadge>{d.status === "syncing" && <Progress value={d.progress ?? 10} className="h-1 w-20" />}{d.error && <p className="max-w-[200px] truncate text-[10px] text-destructive" title={d.error}>{d.error}</p>}</div> },
     { key: "actions", header: "", cell: (d) => (
       <div className="flex justify-end gap-1">
-        <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" disabled={d.status === "syncing"} onClick={() => { startSync(d.id); toast({ title: "Sync started", description: d.name }); refresh(); }}><RefreshCw className="mr-1 h-3 w-3" />Sync</Button>
-        <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => openMapping(d)}><Settings2 className="mr-1 h-3 w-3" />Map</Button>
-        <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => { toggleDestinationPause(d.id); toast({ title: d.status === "paused" ? "Sync resumed" : "Sync paused", description: d.name }); refresh(); }}>{d.status === "paused" ? <><Play className="mr-1 h-3 w-3" />Resume</> : <><Pause className="mr-1 h-3 w-3" />Pause</>}</Button>
+        <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" disabled={d.status === "syncing"} onClick={() => { startSync(d.id); toast({ title: "Sync started", description: d.name }); refresh(); }}><RefreshCw className="me-1 h-3 w-3" />Sync</Button>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => openMapping(d)}><Settings2 className="me-1 h-3 w-3" />Map</Button>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => { toggleDestinationPause(d.id); toast({ title: d.status === "paused" ? "Sync resumed" : "Sync paused", description: d.name }); refresh(); }}>{d.status === "paused" ? <><Play className="me-1 h-3 w-3" />Resume</> : <><Pause className="me-1 h-3 w-3" />Pause</>}</Button>
       </div>
     )},
   ];
@@ -83,7 +83,7 @@ export function ContactSyncPage() {
   return (
     <Page>
       <PageHeader title="Contact Sync" description="Keep ESPs and the CRM aligned with your segment definitions." icon={ArrowLeftRight}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => navigate("marketing-templates")}>Mapping templates</Button><Button size="sm" onClick={() => { dests.forEach((d) => startSync(d.id)); toast({ title: "Syncing all destinations", description: `${dests.length} destinations started.` }); refresh(); }}><RefreshCw className="mr-1 h-4 w-4" />Sync all now</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => navigate("marketing-templates")}>Mapping templates</Button><Button size="sm" onClick={() => { dests.forEach((d) => startSync(d.id)); toast({ title: "Syncing all destinations", description: `${dests.length} destinations started.` }); refresh(); }}><RefreshCw className="me-1 h-4 w-4" />Sync all now</Button></div>} />
       <PageContent>
         {dests.length === 0 ? (
           <EmptyState title="No destinations connected" description="Connect an ESP or CRM to start syncing contacts." icon={Database}
@@ -94,8 +94,8 @@ export function ContactSyncPage() {
 
         <div className="rounded-lg border">
           <div className="flex items-center justify-between border-b px-3 py-2">
-            <p className="text-sm font-semibold">Error queue <Badge variant="secondary" className="ml-1 text-[10px]">{errors.length}</Badge></p>
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => exportToCsv(errors, [{ key: "id", header: "ID", value: (e) => e.id }, { key: "contact", header: "Contact", value: (e) => e.contact }, { key: "dest", header: "Destination", value: (e) => e.destinationId }, { key: "reason", header: "Reason", value: (e) => e.reason }, { key: "attempts", header: "Attempts", value: (e) => e.attempts }], "contact-sync-errors.csv")}><Download className="mr-1 h-3 w-3" />Download errors CSV</Button>
+            <p className="text-sm font-semibold">Error queue <Badge variant="secondary" className="ms-1 text-[10px]">{errors.length}</Badge></p>
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => exportToCsv(errors, [{ key: "id", header: "ID", value: (e) => e.id }, { key: "contact", header: "Contact", value: (e) => e.contact }, { key: "dest", header: "Destination", value: (e) => e.destinationId }, { key: "reason", header: "Reason", value: (e) => e.reason }, { key: "attempts", header: "Attempts", value: (e) => e.attempts }], "contact-sync-errors.csv")}><Download className="me-1 h-3 w-3" />Download errors CSV</Button>
           </div>
           <div className="p-2">
             {errors.length === 0 ? <p className="py-4 text-center text-xs text-muted-foreground">No sync errors.</p> :

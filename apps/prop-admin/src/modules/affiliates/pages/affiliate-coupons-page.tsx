@@ -829,7 +829,7 @@ export function AffiliateCouponsPage() {
             onClick={() => openPanel("affiliate-coupon-detail", { id: c.id })}
             aria-label={`Edit coupon ${c.code}`}
           >
-            <Pencil className="mr-1 h-3 w-3" /> Edit
+            <Pencil className="me-1 h-3 w-3" /> Edit
           </Button>
           {c.status === "active" && (
             <Button
@@ -839,7 +839,7 @@ export function AffiliateCouponsPage() {
               onClick={() => setDisableTarget(c)}
               aria-label={`Disable coupon ${c.code}`}
             >
-              <Ban className="mr-1 h-3 w-3" /> Disable
+              <Ban className="me-1 h-3 w-3" /> Disable
             </Button>
           )}
           {c.status === "disabled" && (
@@ -850,7 +850,7 @@ export function AffiliateCouponsPage() {
               onClick={() => handleSetCouponActive(c, true)}
               aria-label={`Re-enable coupon ${c.code}`}
             >
-              <RotateCcw className="mr-1 h-3 w-3" /> Re-enable
+              <RotateCcw className="me-1 h-3 w-3" /> Re-enable
             </Button>
           )}
           <Button
@@ -955,13 +955,13 @@ export function AffiliateCouponsPage() {
         actions={
           <>
             <Button size="sm" variant="outline" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
             <Button
               size="sm"
               onClick={() => setCreating(true)}
             >
-              <Plus className="mr-1 h-4 w-4" /> Create Coupon
+              <Plus className="me-1 h-4 w-4" /> Create Coupon
             </Button>
           </>
         }
@@ -1280,7 +1280,7 @@ function CouponSheet({
                 onClick={handleGenerate}
                 aria-label="Generate random coupon code"
               >
-                <RefreshCw className="mr-1 h-3.5 w-3.5" /> Generate
+                <RefreshCw className="me-1 h-3.5 w-3.5" /> Generate
               </Button>
             </div>
           </div>
@@ -1425,7 +1425,7 @@ function CouponSheet({
           {/* Redemption Abuse Guards */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
-              <div className="flex flex-col pr-2">
+              <div className="flex flex-col pe-2">
                 <span className="text-xs font-medium">Per-Trader 1× Cap</span>
                 <span className="text-[11px] text-muted-foreground">
                   Limit each KYC trader to one use
@@ -1438,7 +1438,7 @@ function CouponSheet({
               />
             </div>
             <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
-              <div className="flex flex-col pr-2">
+              <div className="flex flex-col pe-2">
                 <span className="text-xs font-medium">First-Order Only</span>
                 <span className="text-[11px] text-muted-foreground">
                   New challenge buyers only
@@ -1488,12 +1488,12 @@ function CouponSheet({
 
         <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
           <Button size="sm" onClick={handleSave}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Create
+            <Plus className="me-1 h-3.5 w-3.5" /> Create
           </Button>
           <Button size="sm" variant="outline" onClick={handleDuplicate}>
-            <Files className="mr-1 h-3.5 w-3.5" /> Duplicate
+            <Files className="me-1 h-3.5 w-3.5" /> Duplicate
           </Button>
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={onClose}>
+          <Button size="sm" variant="ghost" className="ms-auto" onClick={onClose}>
             Cancel
           </Button>
         </SheetFooter>

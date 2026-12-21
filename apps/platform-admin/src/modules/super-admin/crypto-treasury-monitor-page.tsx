@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowRightLeft, Coins, ShieldCheck, Vault } from "lucide-react";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { BarSeries } from "@/components/platform/charts";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,41 @@ export function CryptoTreasuryMonitorPage() {
           />
         </div>
 
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Hot Payout Liquidity by Chain Rail</CardTitle>
+              <CardDescription>Instant settlement depth across active MPC payout vaults</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={vaults.map((v) => ({ rail: `${v.asset}-${v.chain}`, hotUsd: v.hotBalanceUsd }))}
+                xKey="rail"
+                yKey="hotUsd"
+                color="#16a34a"
+                height={200}
+                formatValue={(v) => `$${Math.round(v / 1000)}k`}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Queued Payout Pressure by Rail</CardTitle>
+              <CardDescription>Pending trader withdrawals awaiting KYT &amp; MPC sign-off</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={vaults.map((v) => ({ rail: `${v.asset}-${v.chain}`, queuedUsd: v.pendingPayoutsUsd }))}
+                xKey="rail"
+                yKey="queuedUsd"
+                color="#d97706"
+                height={200}
+                formatValue={(v) => `$${Math.round(v / 1000)}k`}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
         <Card>
           <CardHeader>
             <CardTitle className="text-base">MPC Vault Inventory by Chain & Stablecoin</CardTitle>
@@ -152,11 +188,11 @@ export function CryptoTreasuryMonitorPage() {
                 <TableRow>
                   <TableHead>Vault & Custody Provider</TableHead>
                   <TableHead>Rail</TableHead>
-                  <TableHead className="text-right">Hot Balance</TableHead>
-                  <TableHead className="text-right">Cold Reserve</TableHead>
-                  <TableHead className="text-right">Queued Payouts</TableHead>
+                  <TableHead className="text-end">Hot Balance</TableHead>
+                  <TableHead className="text-end">Cold Reserve</TableHead>
+                  <TableHead className="text-end">Queued Payouts</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-end">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -169,13 +205,13 @@ export function CryptoTreasuryMonitorPage() {
                     <TableCell className="font-mono text-xs">
                       {v.asset} · {v.chain}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {formatCurrency(v.hotBalanceUsd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {formatCurrency(v.coldReserveUsd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {formatCurrency(v.pendingPayoutsUsd)}
                     </TableCell>
                     <TableCell>
@@ -183,7 +219,7 @@ export function CryptoTreasuryMonitorPage() {
                         {v.status === "balanced" ? "balanced" : "low hot balance"}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button size="sm" variant="outline" onClick={() => sweepToHot(v.id)}>
                         Sweep +$150k to Hot
                       </Button>

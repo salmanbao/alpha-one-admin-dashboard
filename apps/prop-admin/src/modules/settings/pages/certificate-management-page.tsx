@@ -173,7 +173,7 @@ export function CertificateManagementPage() {
               size="sm"
               onClick={() => navigate("certificates-issued")}
             >
-              <ScrollText className="mr-1.5 h-4 w-4" />
+              <ScrollText className="me-1.5 h-4 w-4" />
               Issued Registry ({state.issued.length})
             </Button>
             <Button
@@ -181,14 +181,14 @@ export function CertificateManagementPage() {
               size="sm"
               onClick={() => navigate("certificate-font-upload")}
             >
-              <Type className="mr-1.5 h-4 w-4" />
+              <Type className="me-1.5 h-4 w-4" />
               Fonts
             </Button>
             <Button
               size="sm"
               onClick={() => navigate("certificate-template-designer?mode=new")}
             >
-              <Plus className="mr-1.5 h-4 w-4" />
+              <Plus className="me-1.5 h-4 w-4" />
               New Template
             </Button>
           </div>
@@ -202,7 +202,7 @@ export function CertificateManagementPage() {
             <p className="text-xs text-muted-foreground">Active Templates</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {metrics.activeTemplates}
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+              <span className="ms-1.5 text-xs font-normal text-muted-foreground">
                 / {state.templates.length} total
               </span>
             </p>
@@ -257,7 +257,7 @@ export function CertificateManagementPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedId(tpl.id)}
-                          className="text-left flex-1 min-w-0"
+                          className="text-start flex-1 min-w-0"
                         >
                           <p className="text-sm font-semibold truncate">{tpl.name}</p>
                           <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
@@ -347,7 +347,7 @@ export function CertificateManagementPage() {
                           )
                         }
                       >
-                        <Paintbrush className="mr-1.5 h-3.5 w-3.5" />
+                        <Paintbrush className="me-1.5 h-3.5 w-3.5" />
                         Open Visual Designer
                       </Button>
                     </div>
@@ -430,7 +430,7 @@ export function CertificateManagementPage() {
                   });
                 }}
               >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                <RefreshCw className="me-1.5 h-3.5 w-3.5" />
                 Refresh Sync
               </Button>
             </div>
@@ -474,7 +474,7 @@ export function CertificateManagementPage() {
                           }
                         }}
                       >
-                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        <Download className="me-1.5 h-3.5 w-3.5" />
                         {alreadyAdopted ? "Adopt Copy" : "Adopt Template"}
                       </Button>
                     </div>
@@ -498,7 +498,7 @@ export function CertificateManagementPage() {
                 mint, revoke, reissue, verify, or export CSVs.
               </p>
               <Button size="sm" onClick={() => navigate("certificates-issued")}>
-                <FileCheck2 className="mr-1.5 h-4 w-4" />
+                <FileCheck2 className="me-1.5 h-4 w-4" />
                 Open Full Issued Registry
               </Button>
             </div>
@@ -506,13 +506,13 @@ export function CertificateManagementPage() {
             <div className="overflow-x-auto rounded-lg border border-border bg-card">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                  <tr className="border-b border-border bg-muted/40 text-start text-xs text-muted-foreground">
                     <th className="px-4 py-3 font-medium">Verification Code</th>
                     <th className="px-4 py-3 font-medium">Trader</th>
                     <th className="px-4 py-3 font-medium">Credential &amp; Metric</th>
                     <th className="px-4 py-3 font-medium">Issued</th>
                     <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium text-right">Inspect</th>
+                    <th className="px-4 py-3 font-medium text-end">Inspect</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -545,14 +545,14 @@ export function CertificateManagementPage() {
                           {cert.status.toUpperCase()}
                         </StatusBadge>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <Button
                           variant="ghost"
                           size="sm"
                           className="h-7 px-2 text-xs"
                           onClick={() => navigate(`certificate-detail?id=${cert.id}`)}
                         >
-                          <ExternalLink className="mr-1 h-3.5 w-3.5" />
+                          <ExternalLink className="me-1 h-3.5 w-3.5" />
                           Details
                         </Button>
                       </td>
@@ -570,7 +570,7 @@ export function CertificateManagementPage() {
                 Active fonts appear automatically inside the Visual Template Designer font selector.
               </p>
               <Button size="sm" onClick={() => navigate("certificate-font-upload")}>
-                <Type className="mr-1.5 h-4 w-4" />
+                <Type className="me-1.5 h-4 w-4" />
                 Manage &amp; Upload Fonts
               </Button>
             </div>

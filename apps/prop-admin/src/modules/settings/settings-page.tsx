@@ -223,7 +223,7 @@ export function SettingsPage() {
               setCategoryFilter("all");
               setQuery("");
             }}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard
               label="Settings Sections"
@@ -241,7 +241,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => openQuickEdit("modules")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard
               label="Active Modules"
@@ -254,7 +254,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => openQuickEdit("general")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard
               label="Firm Status"
@@ -385,12 +385,12 @@ export function SettingsPage() {
             ))}
           </div>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search settings sections…"
-              className="h-8 pl-9 text-xs"
+              className="h-8 ps-9 text-xs"
               aria-label="Search settings sections"
             />
           </div>
@@ -432,7 +432,7 @@ export function SettingsPage() {
                               ? openQuickEdit(card.id)
                               : navigate(card.viewId)
                           }
-                          className="group flex h-full flex-col gap-2 rounded-lg border bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-accent/40"
+                          className="group flex h-full flex-col gap-2 rounded-lg border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-accent/40"
                           aria-label={`Open ${card.title}`}
                         >
                           <div className="flex items-start justify-between">
@@ -516,7 +516,7 @@ function GeneralTab() {
           </div>
         </div>
         <div className="flex gap-2">
-          <Button size="sm" onClick={save}><Check className="mr-1 h-4 w-4" /> Save changes</Button>
+          <Button size="sm" onClick={save}><Check className="me-1 h-4 w-4" /> Save changes</Button>
           <Button
             size="sm"
             variant="outline"
@@ -526,7 +526,7 @@ function GeneralTab() {
             }}
             className="gap-1.5"
           >
-            <Archive className="mr-1 h-4 w-4" /> Export all data (ZIP)
+            <Archive className="me-1 h-4 w-4" /> Export all data (ZIP)
           </Button>
         </div>
         <Separator />
@@ -654,7 +654,7 @@ function TradingServersTab() {
         <div className="overflow-x-auto rounded-md border">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-left text-xs text-muted-foreground">
+              <tr className="border-b text-start text-xs text-muted-foreground">
                 <th className="px-3 py-2 font-medium">Server</th>
                 <th className="px-3 py-2 font-medium">Host</th>
                 <th className="px-3 py-2 font-medium">Platform</th>
@@ -662,7 +662,7 @@ function TradingServersTab() {
                 <th className="px-3 py-2 font-medium">Latency</th>
                 <th className="px-3 py-2 font-medium">Accounts</th>
                 <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 font-medium text-right">Actions</th>
+                <th className="px-3 py-2 font-medium text-end">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -677,9 +677,9 @@ function TradingServersTab() {
                   <td className="px-3 py-2">
                     <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${statusBadge(srv.status)}`}>{srv.status}</span>
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-end">
                     <Button size="sm" variant="outline" disabled={testing === srv.id} onClick={() => testConnection(srv)}>
-                      <RefreshCw className={`mr-1 h-3 w-3 ${testing === srv.id ? "animate-spin" : ""}`} />
+                      <RefreshCw className={`me-1 h-3 w-3 ${testing === srv.id ? "animate-spin" : ""}`} />
                       {testing === srv.id ? "Testing…" : "Test connection"}
                     </Button>
                   </td>
@@ -711,7 +711,7 @@ function TradingServersTab() {
             <Input id="srv-region" placeholder="eu-west-2 · London" value={region} onChange={(e) => setRegion(e.target.value)} />
           </div>
         </div>
-        <Button size="sm" onClick={addServer}><Check className="mr-1 h-4 w-4" /> Add trading server</Button>
+        <Button size="sm" onClick={addServer}><Check className="me-1 h-4 w-4" /> Add trading server</Button>
       </CardContent>
     </Card>
   );
@@ -834,7 +834,7 @@ function BrandingTab() {
                 className="h-6 px-2 text-xs text-muted-foreground"
                 onClick={() => setBranding((prev) => ({ ...prev, logoUrl: undefined }))}
               >
-                <X className="mr-1 h-3 w-3" />
+                <X className="me-1 h-3 w-3" />
                 Remove logo
               </Button>
             ) : null}
@@ -884,7 +884,7 @@ function BrandingTab() {
             </div>
             <Button
               size="sm"
-              className="ml-auto text-white"
+              className="ms-auto text-white"
               style={{ background: branding.primaryColor }}
               onClick={() =>
                 toast({
@@ -897,7 +897,7 @@ function BrandingTab() {
             </Button>
           </div>
         </div>
-        <Button size="sm" onClick={save}><Check className="mr-1 h-4 w-4" /> Apply branding</Button>
+        <Button size="sm" onClick={save}><Check className="me-1 h-4 w-4" /> Apply branding</Button>
       </CardContent>
     </Card>
   );
@@ -933,7 +933,7 @@ function TerminologyTab() {
             </div>
           ))}
         </div>
-        <Button size="sm" onClick={save}><Check className="mr-1 h-4 w-4" /> Save terminology</Button>
+        <Button size="sm" onClick={save}><Check className="me-1 h-4 w-4" /> Save terminology</Button>
       </CardContent>
     </Card>
   );

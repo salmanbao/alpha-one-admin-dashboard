@@ -111,7 +111,7 @@ export function FleetVampReservesPage() {
         icon={Vault}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="mr-1.5 h-3.5 w-3.5" />
+            <Download className="me-1.5 h-3.5 w-3.5" />
             Export VAMP CSV
           </Button>
         }
@@ -160,12 +160,12 @@ export function FleetVampReservesPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Tenant & Processor</TableHead>
-                  <TableHead className="text-right">30d Card Tx / Vol</TableHead>
-                  <TableHead className="text-right">Disputes / TC40</TableHead>
-                  <TableHead className="text-right">VAMP Combined</TableHead>
-                  <TableHead className="text-right">Rolling Reserve (90d)</TableHead>
+                  <TableHead className="text-end">30d Card Tx / Vol</TableHead>
+                  <TableHead className="text-end">Disputes / TC40</TableHead>
+                  <TableHead className="text-end">VAMP Combined</TableHead>
+                  <TableHead className="text-end">Rolling Reserve (90d)</TableHead>
                   <TableHead>Card Checkout</TableHead>
-                  <TableHead className="text-right">Controls</TableHead>
+                  <TableHead className="text-end">Controls</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -175,14 +175,14 @@ export function FleetVampReservesPage() {
                       <div className="font-medium">{rec.tenantName}</div>
                       <div className="text-xs text-muted-foreground">MID: {rec.processor}</div>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
                       <div>{rec.cardTxCount30d.toLocaleString()} tx</div>
                       <div className="text-muted-foreground">{formatCurrency(rec.monthlyCardVolumeUsd)}</div>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
                       {rec.disputeCount30d} CB / {rec.tc40FraudAlerts30d} TC40
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <StatusBadge
                         tone={
                           health.status === "vamp_breach"
@@ -195,7 +195,7 @@ export function FleetVampReservesPage() {
                         {health.vampCombinedRatioPct.toFixed(2)}%
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
                       <div className="font-semibold">{formatCurrency(rec.reserveHeldUsd)}</div>
                       <div className="text-muted-foreground">
                         {rec.reserveRatePct}% held · Rec: {health.recommendedReservePct}%
@@ -206,7 +206,7 @@ export function FleetVampReservesPage() {
                         {rec.cardCheckoutThrottled ? "Throttled (Crypto/Wire)" : "Card Rails Open"}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="flex justify-end gap-1.5">
                         <Button
                           size="sm"
@@ -230,7 +230,7 @@ export function FleetVampReservesPage() {
                             });
                           }}
                         >
-                          <Lock className="mr-1 h-3 w-3" />
+                          <Lock className="me-1 h-3 w-3" />
                           {rec.cardCheckoutThrottled ? "Unthrottle" : "Throttle"}
                         </Button>
                       </div>

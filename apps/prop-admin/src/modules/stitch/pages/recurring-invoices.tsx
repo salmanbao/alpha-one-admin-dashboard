@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -225,7 +225,7 @@ const INITIAL_SCHEDULES: RecurringSchedule[] = [
     subtitle: "SMTP Dispatch Failure",
     traderName: "Marcus Vance (Apex Capital)",
     initials: "MV",
-    avatarBg: "bg-error text-on-error",
+    avatarBg: "bg-error text-destructive-foreground",
     email: "marcus@apexcapitalmedia.com",
     traderId: "#TR-44012",
     mt5Account: "MT5-440120",
@@ -268,7 +268,7 @@ const INITIAL_SCHEDULES: RecurringSchedule[] = [
     subtitle: "High-Frequency Tick Data Feed",
     traderName: "Sophia Sterling",
     initials: "SS",
-    avatarBg: "bg-primary-fixed text-on-primary-fixed-variant",
+    avatarBg: "bg-primary-fixed text-primary-foreground-fixed-variant",
     email: "sterling@northbridge-cap.co.uk",
     traderId: "#TR-91820",
     mt5Account: "MT5-918204",
@@ -430,7 +430,7 @@ const INITIAL_LOGS: GenerationLogEntry[] = [
     invoiceNo: "INV-2025-0840",
     traderName: "Marcus Vance (Apex)",
     traderInitials: "MV",
-    traderBg: "bg-error text-on-error",
+    traderBg: "bg-error text-destructive-foreground",
     amount: 4500,
     dispatchStatus: "Dispatch Timeout",
     settlementStatus: "Pending Send",
@@ -984,15 +984,15 @@ export function RecurringInvoicesStitchPage() {
       <div className="flex flex-col w-full space-y-8">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-col gap-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-tsc">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground">
               <span>FINANCIAL LEDGER</span>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span>BILLING &amp; INVOICING</span>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span className="text-primary font-bold">RECURRING INVOICES</span>
             </div>
             <h1 className="font-headline text-3xl font-semibold text-on-surface tracking-tight">Recurring Invoices</h1>
-            <p className="text-sm text-tsc font-normal">
+            <p className="text-sm text-muted-foreground font-normal">
               Schedule recurring billing cycles, automated invoice dispatches, and auto-settlement rules across institutional prop desks.
             </p>
           </div>
@@ -1003,8 +1003,8 @@ export function RecurringInvoicesStitchPage() {
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
               </span>
               <span className="font-mono text-[11px] font-semibold text-primary">CRON: ACTIVE (UTC)</span>
-              <span className="text-outline-variant">•</span>
-              <span className="text-[11px] text-tsc">DISPATCH NOMINAL</span>
+              <span className="text-muted-foreground/60">•</span>
+              <span className="text-[11px] text-muted-foreground">DISPATCH NOMINAL</span>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -1017,12 +1017,12 @@ export function RecurringInvoicesStitchPage() {
                 <span className="text-tertiary">⚡</span>
               </button>
               <button
-                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-semibold text-xs tracking-wide transition-all shadow-md flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container font-semibold text-xs tracking-wide transition-all shadow-md flex items-center gap-2"
                 id="btn-new-schedule"
                 type="button"
                 onClick={openCreateDrawer}
               >
-                <MsIcon name="calendar_add_on" className="text-[18px]" />
+                <PortalIcon name="calendar_add_on" className="text-[18px]" />
                 <span>+ New Schedule</span>
               </button>
             </div>
@@ -1032,9 +1032,9 @@ export function RecurringInvoicesStitchPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between transition-transform hover:-translate-y-0.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Active Schedules</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Schedules</span>
               <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="event_repeat" className="text-[18px]" />
+                <PortalIcon name="event_repeat" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
@@ -1042,7 +1042,7 @@ export function RecurringInvoicesStitchPage() {
                 <span className="font-headline text-2xl font-bold text-on-surface">{activeCount}</span>
                 <span className="text-xs font-semibold text-primary">Schedules</span>
               </div>
-              <p className="text-xs text-tsc mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 {freqCounts.Weekly} Weekly · {freqCounts.Monthly} Monthly · {freqCounts.Quarterly} Qtr
               </p>
             </div>
@@ -1050,30 +1050,30 @@ export function RecurringInvoicesStitchPage() {
 
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between transition-transform hover:-translate-y-0.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Paused / Idle</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Paused / Idle</span>
               <span className="w-8 h-8 rounded-lg bg-secondary-fixed flex items-center justify-center text-on-secondary-fixed-variant">
-                <MsIcon name="pause_circle" className="text-[18px]" />
+                <PortalIcon name="pause_circle" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-on-surface">{pausedCount}</span>
-                <span className="text-xs font-semibold text-tsc">Hold</span>
+                <span className="text-xs font-semibold text-muted-foreground">Hold</span>
               </div>
-              <p className="text-xs text-tsc mt-1">Awaiting renewal or manual pause</p>
+              <p className="text-xs text-muted-foreground mt-1">Awaiting renewal or manual pause</p>
             </div>
           </div>
 
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between transition-transform hover:-translate-y-0.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Next Scheduled Run</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Next Scheduled Run</span>
               <span className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
-                <MsIcon name="schedule" className="text-[18px]" />
+                <PortalIcon name="schedule" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
               <span className="font-headline text-lg font-bold text-on-surface leading-tight block">May 19, 00:00 UTC</span>
-              <p className="text-xs text-tsc mt-1 truncate" title="Elena Althaus (Apex Pro Funding) — $1,250.00">
+              <p className="text-xs text-muted-foreground mt-1 truncate" title="Elena Althaus (Apex Pro Funding) — $1,250.00">
                 Elena Althaus — $1,250.00
               </p>
             </div>
@@ -1081,9 +1081,9 @@ export function RecurringInvoicesStitchPage() {
 
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between transition-transform hover:-translate-y-0.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">MTD Generated</span>
-              <span className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant">
-                <MsIcon name="receipt_long" className="text-[18px]" />
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">MTD Generated</span>
+              <span className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant">
+                <PortalIcon name="receipt_long" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
@@ -1091,10 +1091,10 @@ export function RecurringInvoicesStitchPage() {
                 <span className="font-headline text-2xl font-bold text-on-surface">
                   ${(totalMtdAmount / 1000).toFixed(1)}k
                 </span>
-                <span className="text-[11px] font-semibold text-tsc">/ {181 + logs.length} Inv</span>
+                <span className="text-[11px] font-semibold text-muted-foreground">/ {181 + logs.length} Inv</span>
               </div>
               <p className="text-xs text-primary font-medium mt-1 flex items-center gap-1">
-                <MsIcon name="verified" className="text-[14px]" />
+                <PortalIcon name="verified" className="text-[14px]" />
                 100% Reconciled to GL
               </p>
             </div>
@@ -1102,19 +1102,19 @@ export function RecurringInvoicesStitchPage() {
 
           <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm flex flex-col justify-between transition-transform hover:-translate-y-0.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Exceptions (7d)</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Exceptions (7d)</span>
               <span className="w-8 h-8 rounded-lg bg-error-container flex items-center justify-center text-error">
-                <MsIcon name="error" className="text-[18px]" />
+                <PortalIcon name="error" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-error">{exceptions.length}</span>
-                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-error-container text-on-error-container">
+                <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-error-container text-destructive-foreground-container">
                   {exceptions.length > 0 ? "Critical" : "Clear"}
                 </span>
               </div>
-              <p className="text-xs text-tsc mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 {exceptions.length > 0 ? `${exceptions.length} active alert(s)` : "All relays healthy"}
               </p>
             </div>
@@ -1125,14 +1125,14 @@ export function RecurringInvoicesStitchPage() {
           <div className="rounded-xl bg-error-container/40 p-5 shadow-sm">
             <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-3">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-error text-on-error flex items-center justify-center shrink-0">
-                  <MsIcon name="warning" className="text-[22px]" />
+                <div className="w-10 h-10 rounded-xl bg-error text-destructive-foreground flex items-center justify-center shrink-0">
+                  <PortalIcon name="warning" className="text-[22px]" />
                 </div>
                 <div>
                   <h2 className="font-headline text-base font-bold text-on-surface">
                     {exceptions.length} Automated Invoicing Run{exceptions.length > 1 ? "s" : ""} Encountered Errors
                   </h2>
-                  <p className="text-xs text-tsc">
+                  <p className="text-xs text-muted-foreground">
                     Immediate manual intervention or retry required to prevent automated ledger breach.
                   </p>
                 </div>
@@ -1154,10 +1154,10 @@ export function RecurringInvoicesStitchPage() {
                     <div className="flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-on-surface">{exc.title}</span>
-                        <span className="text-xs text-tsc">· {exc.counterparty}</span>
+                        <span className="text-xs text-muted-foreground">· {exc.counterparty}</span>
                       </div>
                       <div className="flex items-center gap-2 text-[11px] text-error font-medium mt-0.5">
-                        <MsIcon name={exc.icon} className="text-[14px]" />
+                        <PortalIcon name={exc.icon} className="text-[14px]" />
                         <span>{exc.errorText}</span>
                       </div>
                     </div>
@@ -1176,11 +1176,11 @@ export function RecurringInvoicesStitchPage() {
                           Inspect Log
                         </button>
                         <button
-                          className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container text-xs font-semibold transition-colors flex items-center gap-1"
+                          className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container text-xs font-semibold transition-colors flex items-center gap-1"
                           type="button"
                           onClick={() => handleResolveException(exc, "retry")}
                         >
-                          <MsIcon name="refresh" className="text-[14px]" />
+                          <PortalIcon name="refresh" className="text-[14px]" />
                           <span>Retry Send</span>
                         </button>
                       </>
@@ -1198,7 +1198,7 @@ export function RecurringInvoicesStitchPage() {
                           type="button"
                           onClick={() => handleResolveException(exc, "notify")}
                         >
-                          <MsIcon name="mail" className="text-[14px]" />
+                          <PortalIcon name="mail" className="text-[14px]" />
                           <span>Notify Trader</span>
                         </button>
                       </>
@@ -1213,9 +1213,9 @@ export function RecurringInvoicesStitchPage() {
         <div className="bg-surface-container-lowest rounded-xl p-4 shadow-sm space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="relative flex-1 max-w-md">
-              <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-tsc text-[18px]" />
+              <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px]" />
               <input
-                className="w-full bg-surface-container-low pl-9 pr-4 py-2.5 rounded-xl text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-xs"
+                className="w-full bg-surface-container-low ps-9 pe-4 py-2.5 rounded-xl text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-xs"
                 id="schedule-search"
                 placeholder="Search schedule, trader, company, or reference..."
                 type="text"
@@ -1226,7 +1226,7 @@ export function RecurringInvoicesStitchPage() {
                 }}
               />
             </div>
-            <div className="flex items-center gap-3 text-xs text-tsc">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span className="font-medium">
                 Showing <strong className="text-on-surface font-bold">{filteredSchedules.length}</strong> of{" "}
                 {schedules.length} recurring billing profiles
@@ -1252,19 +1252,19 @@ export function RecurringInvoicesStitchPage() {
                   toast({ title: "Schedules exported", description: `Exported ${filteredSchedules.length} recurring billing profiles.` });
                 }}
               >
-                <MsIcon name="download" className="text-[18px]" />
+                <PortalIcon name="download" className="text-[18px]" />
               </button>
               <button
                 className={`p-2 rounded-lg transition-colors ${
                   compactDensity
-                    ? "bg-primary text-on-primary"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-surface-container-low hover:bg-surface-container text-on-surface-variant"
                 }`}
                 title="Toggle Column Density"
                 type="button"
                 onClick={() => setCompactDensity((v) => !v)}
               >
-                <MsIcon name="view_column" className="text-[18px]" />
+                <PortalIcon name="view_column" className="text-[18px]" />
               </button>
             </div>
           </div>
@@ -1280,7 +1280,7 @@ export function RecurringInvoicesStitchPage() {
                     type="button"
                     className={`px-3 py-1.5 rounded-xl text-xs transition-colors ${
                       active
-                        ? "font-semibold bg-primary text-on-primary shadow-xs"
+                        ? "font-semibold bg-primary text-primary-foreground shadow-xs"
                         : "font-medium bg-surface-container hover:bg-surface-container-high text-on-surface-variant"
                     }`}
                     onClick={() => {
@@ -1294,7 +1294,7 @@ export function RecurringInvoicesStitchPage() {
               })}
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-1.5 rounded-xl text-xs text-tsc font-medium">
+              <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-1.5 rounded-xl text-xs text-muted-foreground font-medium">
                 <span>Status:</span>
                 <select
                   className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
@@ -1310,7 +1310,7 @@ export function RecurringInvoicesStitchPage() {
                   <option value="Failed">Failed / Exception</option>
                 </select>
               </div>
-              <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-1.5 rounded-xl text-xs text-tsc font-medium">
+              <div className="flex items-center gap-1.5 bg-surface-container-low px-3 py-1.5 rounded-xl text-xs text-muted-foreground font-medium">
                 <span>Sort:</span>
                 <select
                   className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
@@ -1330,23 +1330,23 @@ export function RecurringInvoicesStitchPage() {
         <div className="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
           <div className="px-6 py-4 flex items-center justify-between bg-surface-container-low/40">
             <div className="flex items-center gap-2">
-              <MsIcon name="calendar_view_week" className="text-primary text-[20px]" />
+              <PortalIcon name="calendar_view_week" className="text-primary text-[20px]" />
               <h3 className="font-headline text-base font-semibold text-on-surface">Active Recurring Schedules</h3>
             </div>
-            <div className="flex items-center gap-2 text-xs text-tsc">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className="w-2 h-2 rounded-full bg-primary"></span>
               Auto-Sync Enabled (NY4 Match)
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-start border-collapse">
               <thead>
-                <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-tsc">
+                <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3 px-5">Schedule &amp; Plan</th>
                   <th className="py-3 px-5">Trader / Counterparty</th>
                   <th className="py-3 px-4">Cadence</th>
                   <th className="py-3 px-4">Next Issue Date</th>
-                  <th className="py-3 px-4 text-right">Invoice Amount</th>
+                  <th className="py-3 px-4 text-end">Invoice Amount</th>
                   <th className="py-3 px-4">Automations</th>
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Last Run</th>
@@ -1356,7 +1356,7 @@ export function RecurringInvoicesStitchPage() {
               <tbody className="text-xs divide-y divide-surface-container-low font-normal text-on-surface">
                 {pagedSchedules.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="py-10 text-center text-tsc">
+                    <td colSpan={9} className="py-10 text-center text-muted-foreground">
                       No recurring schedules match your active search or filters.
                     </td>
                   </tr>
@@ -1378,14 +1378,14 @@ export function RecurringInvoicesStitchPage() {
                             <button
                               type="button"
                               className={`font-mono text-[11px] font-semibold text-left hover:underline ${
-                                isFailed ? "text-error" : isPaused ? "text-tsc" : "text-primary"
+                                isFailed ? "text-error" : isPaused ? "text-muted-foreground" : "text-primary"
                               }`}
                               onClick={() => setInspectScheduleId(sched.id)}
                             >
                               {sched.id}
                             </button>
                             <span className="font-semibold text-on-surface text-sm mt-0.5">{sched.title}</span>
-                            <span className={`text-[11px] ${isFailed ? "text-error font-medium" : "text-tsc"}`}>
+                            <span className={`text-[11px] ${isFailed ? "text-error font-medium" : "text-muted-foreground"}`}>
                               {sched.subtitle}
                             </span>
                           </div>
@@ -1399,34 +1399,34 @@ export function RecurringInvoicesStitchPage() {
                             </div>
                             <div className="flex flex-col min-w-0">
                               <span className="font-semibold text-on-surface truncate">{sched.traderName}</span>
-                              <span className="text-[11px] text-tsc truncate">{sched.email}</span>
+                              <span className="text-[11px] text-muted-foreground truncate">{sched.email}</span>
                             </div>
                           </div>
                         </td>
                         <td className={`${cellPad} px-4 whitespace-nowrap`}>
-                          <span className="px-2.5 py-1 rounded-full bg-surface-container text-[11px] font-semibold text-tsc">
+                          <span className="px-2.5 py-1 rounded-full bg-surface-container text-[11px] font-semibold text-muted-foreground">
                             {sched.cadenceLabel}
                           </span>
                         </td>
                         <td className={`${cellPad} px-4 whitespace-nowrap`}>
                           <div className="flex flex-col">
-                            <span className={`font-medium ${isFailed ? "text-error" : isPaused ? "text-tsc" : "text-on-surface"}`}>
+                            <span className={`font-medium ${isFailed ? "text-error" : isPaused ? "text-muted-foreground" : "text-on-surface"}`}>
                               {sched.nextIssueDate}
                             </span>
                             <span
                               className={`text-[10px] ${
-                                isFailed ? "text-error font-bold" : sched.status === "Active" ? "text-primary font-bold" : "text-tsc"
+                                isFailed ? "text-error font-bold" : sched.status === "Active" ? "text-primary font-bold" : "text-muted-foreground"
                               }`}
                             >
                               {sched.nextRunRelative}
                             </span>
                           </div>
                         </td>
-                        <td className={`${cellPad} px-4 text-right whitespace-nowrap`}>
+                        <td className={`${cellPad} px-4 text-end whitespace-nowrap`}>
                           <span className="font-headline font-bold text-sm text-on-surface">
                             ${sched.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                           </span>
-                          <span className="text-[10px] text-tsc block">{sched.currency}</span>
+                          <span className="text-[10px] text-muted-foreground block">{sched.currency}</span>
                         </td>
                         <td className={`${cellPad} px-4 whitespace-nowrap`}>
                           <div className="flex flex-col gap-1">
@@ -1436,17 +1436,17 @@ export function RecurringInvoicesStitchPage() {
                                   ? "text-error bg-error-container"
                                   : sched.autoDispatch
                                   ? "text-primary bg-primary-fixed/50"
-                                  : "text-tsc bg-surface-container"
+                                  : "text-muted-foreground bg-surface-container"
                               }`}
                             >
-                              <MsIcon
+                              <PortalIcon
                                 name={isFailed ? "error" : sched.autoDispatch ? "send" : "pause"}
                                 className="text-[12px]"
                               />
                               {isFailed ? "Dispatch Stalled" : sched.autoDispatch ? "Auto-Dispatched" : "Draft Only"}
                             </span>
-                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-tsc bg-surface-container px-2 py-0.5 rounded-full w-fit">
-                              <MsIcon
+                            <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground bg-surface-container px-2 py-0.5 rounded-full w-fit">
+                              <PortalIcon
                                 name={sched.autoDebit ? "credit_card" : "account_balance"}
                                 className="text-[12px]"
                               />
@@ -1456,19 +1456,19 @@ export function RecurringInvoicesStitchPage() {
                         </td>
                         <td className={`${cellPad} px-4 whitespace-nowrap`}>
                           {sched.status === "Active" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-semibold">
                               <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                               Active
                             </span>
                           )}
                           {sched.status === "Paused" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-semibold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-tsc"></span>
+                              <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground"></span>
                               Paused
                             </span>
                           )}
                           {sched.status === "Failed" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-on-error-container text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-semibold">
                               <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
                               Failed
                             </span>
@@ -1477,10 +1477,10 @@ export function RecurringInvoicesStitchPage() {
                         <td className={`${cellPad} px-4 whitespace-nowrap`}>
                           <div
                             className={`flex items-center gap-1 text-xs font-medium ${
-                              isFailed ? "text-error font-semibold" : sched.lastRunOk ? "text-primary" : "text-tsc"
+                              isFailed ? "text-error font-semibold" : sched.lastRunOk ? "text-primary" : "text-muted-foreground"
                             }`}
                           >
-                            <MsIcon
+                            <PortalIcon
                               name={isFailed ? "cancel" : isPaused ? "history" : "check_circle"}
                               className="text-[14px]"
                             />
@@ -1501,15 +1501,15 @@ export function RecurringInvoicesStitchPage() {
                               type="button"
                               onClick={() => executeSingleSchedule(sched)}
                             >
-                              <MsIcon name={isFailed ? "replay" : "bolt"} className="text-[18px]" />
+                              <PortalIcon name={isFailed ? "replay" : "bolt"} className="text-[18px]" />
                             </button>
                             <button
-                              className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-on-surface transition-colors"
+                              className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-on-surface transition-colors"
                               title="Edit Schedule"
                               type="button"
                               onClick={() => openEditDrawer(sched)}
                             >
-                              <MsIcon name="edit" className="text-[18px]" />
+                              <PortalIcon name="edit" className="text-[18px]" />
                             </button>
                             <button
                               type="button"
@@ -1524,12 +1524,12 @@ export function RecurringInvoicesStitchPage() {
                               <span className="bg-white rounded-full h-3 w-3 shadow-xs transition-all"></span>
                             </button>
                             <button
-                              className="p-1.5 rounded-lg hover:bg-surface-container text-tsc transition-colors"
+                              className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground transition-colors"
                               title="Inspect Schedule"
                               type="button"
                               onClick={() => setInspectScheduleId(sched.id)}
                             >
-                              <MsIcon name="more_vert" className="text-[18px]" />
+                              <PortalIcon name="more_vert" className="text-[18px]" />
                             </button>
                           </div>
                         </td>
@@ -1541,7 +1541,7 @@ export function RecurringInvoicesStitchPage() {
             </table>
           </div>
 
-          <div className="px-6 py-3.5 bg-surface-container-low/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-tsc">
+          <div className="px-6 py-3.5 bg-surface-container-low/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
             <div>
               <span>
                 Showing{" "}
@@ -1568,7 +1568,7 @@ export function RecurringInvoicesStitchPage() {
                     type="button"
                     className={`w-7 h-7 rounded-lg transition-colors ${
                       pageNum === safePage
-                        ? "bg-primary text-on-primary font-bold"
+                        ? "bg-primary text-primary-foreground font-bold"
                         : "bg-surface-container text-on-surface hover:bg-surface-container-high"
                     }`}
                     onClick={() => setCurrentPage(pageNum)}
@@ -1593,12 +1593,12 @@ export function RecurringInvoicesStitchPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2">
-                <MsIcon name="history_edu" className="text-primary text-[20px]" />
+                <PortalIcon name="history_edu" className="text-primary text-[20px]" />
                 <h3 className="font-headline text-lg font-semibold text-on-surface">
                   Recent Generation Log (Automated Cadence Execution)
                 </h3>
               </div>
-              <p className="text-xs text-tsc mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Historical audit record of invoices materialized and dispatched via active recurring cron jobs.
               </p>
             </div>
@@ -1609,19 +1609,19 @@ export function RecurringInvoicesStitchPage() {
                 onClick={() => setShowAllLogs((v) => !v)}
               >
                 <span>{showAllLogs ? "Show Latest 3" : `View Full Generation Blotter (${logs.length})`}</span>
-                <MsIcon name="arrow_forward" className="text-[16px]" />
+                <PortalIcon name="arrow_forward" className="text-[16px]" />
               </button>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full text-start border-collapse text-xs">
               <thead>
-                <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-tsc">
+                <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3 px-4">Generated Timestamp (UTC)</th>
                   <th className="py-3 px-4">Originating Schedule</th>
                   <th className="py-3 px-4">Invoice #</th>
                   <th className="py-3 px-4">Trader / Account</th>
-                  <th className="py-3 px-4 text-right">Billed Amount</th>
+                  <th className="py-3 px-4 text-end">Billed Amount</th>
                   <th className="py-3 px-4">Dispatch Status</th>
                   <th className="py-3 px-4">Settlement Status</th>
                   <th className="py-3 px-4 text-center">Actions</th>
@@ -1630,10 +1630,10 @@ export function RecurringInvoicesStitchPage() {
               <tbody className="divide-y divide-surface-container-low text-on-surface">
                 {displayedLogs.map((entry) => (
                   <tr key={entry.id} className="hover:bg-surface-container-low/40 transition-colors">
-                    <td className="py-3.5 px-4 font-mono text-[11px] text-tsc">{entry.timestamp}</td>
+                    <td className="py-3.5 px-4 font-mono text-[11px] text-muted-foreground">{entry.timestamp}</td>
                     <td className="py-3.5 px-4">
                       <span className="font-medium text-on-surface">{entry.scheduleId}</span>
-                      <span className="text-[11px] text-tsc block">{entry.scheduleLabel}</span>
+                      <span className="text-[11px] text-muted-foreground block">{entry.scheduleLabel}</span>
                     </td>
                     <td className={`py-3.5 px-4 font-mono font-semibold ${entry.failed ? "text-error" : "text-primary"}`}>
                       <button
@@ -1654,7 +1654,7 @@ export function RecurringInvoicesStitchPage() {
                         <span className="font-medium">{entry.traderName}</span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 text-right font-headline font-bold text-on-surface">
+                    <td className="py-3.5 px-4 text-end font-headline font-bold text-on-surface">
                       ${entry.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })} USD
                     </td>
                     <td className="py-3.5 px-4">
@@ -1663,7 +1663,7 @@ export function RecurringInvoicesStitchPage() {
                           entry.failed ? "text-error" : "text-primary"
                         }`}
                       >
-                        <MsIcon name={entry.failed ? "error" : "mark_email_read"} className="text-[14px]" />
+                        <PortalIcon name={entry.failed ? "error" : "mark_email_read"} className="text-[14px]" />
                         {entry.dispatchStatus}
                       </span>
                     </td>
@@ -1671,9 +1671,9 @@ export function RecurringInvoicesStitchPage() {
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                           entry.failed
-                            ? "bg-error-container text-on-error-container"
+                            ? "bg-error-container text-destructive-foreground-container"
                             : entry.settlementStatus.includes("Auto-Paid")
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : "bg-secondary-container text-on-secondary-container"
                         }`}
                       >
@@ -1688,9 +1688,9 @@ export function RecurringInvoicesStitchPage() {
                           onClick={() => setInspectScheduleId(entry.scheduleId)}
                         >
                           <span>View</span>
-                          <MsIcon name="open_in_new" className="text-[12px]" />
+                          <PortalIcon name="open_in_new" className="text-[12px]" />
                         </button>
-                        <span className="text-outline-variant">•</span>
+                        <span className="text-muted-foreground/60">•</span>
                         {entry.failed ? (
                           <button
                             className="text-error hover:underline font-semibold flex items-center gap-0.5"
@@ -1698,16 +1698,16 @@ export function RecurringInvoicesStitchPage() {
                             onClick={() => handleRetryLogEntry(entry)}
                           >
                             <span>Retry</span>
-                            <MsIcon name="refresh" className="text-[12px]" />
+                            <PortalIcon name="refresh" className="text-[12px]" />
                           </button>
                         ) : (
                           <button
-                            className="text-tsc hover:text-on-surface font-semibold flex items-center gap-0.5"
+                            className="text-muted-foreground hover:text-on-surface font-semibold flex items-center gap-0.5"
                             type="button"
                             onClick={() => handleDownloadInvoicePdf(entry.invoiceNo, entry.traderName, entry.amount)}
                           >
                             <span>PDF</span>
-                            <MsIcon name="download" className="text-[12px]" />
+                            <PortalIcon name="download" className="text-[12px]" />
                           </button>
                         )}
                       </div>
@@ -1719,34 +1719,34 @@ export function RecurringInvoicesStitchPage() {
           </div>
         </div>
 
-        <div className="rounded-xl bg-surface-container p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-tsc">
+        <div className="rounded-xl bg-surface-container p-4 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-surface-container-highest flex items-center justify-center text-on-surface shrink-0">
-              <MsIcon name="verified_user" className="text-[18px]" />
+              <PortalIcon name="verified_user" className="text-[18px]" />
             </div>
             <div className="flex flex-col">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-on-surface">SEC Rule 17a-4 &amp; FINRA Rule 4511 Attestation</span>
                 <span className="text-[10px] px-1.5 py-0.2 rounded bg-primary/10 text-primary font-bold">IMMUTABLE WORM</span>
               </div>
-              <p className="text-[11px] text-tsc">
+              <p className="text-[11px] text-muted-foreground">
                 All recurrent invoicing dispatches are cryptographically hashed and indexed to the distributed custody vault.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-4 text-[11px] font-mono">
             <div className="flex items-center gap-1">
-              <span className="text-tsc">Merkle Hash:</span>
+              <span className="text-muted-foreground">Merkle Hash:</span>
               <span className="text-on-surface font-semibold bg-surface-container-low px-2 py-0.5 rounded">
                 0x8a92f4c019d...e8812
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-tsc">Ingest:</span>
+              <span className="text-muted-foreground">Ingest:</span>
               <span className="text-primary font-bold">0.42ms</span>
             </div>
             <div className="flex items-center gap-1">
-              <span className="text-tsc">Node:</span>
+              <span className="text-muted-foreground">Node:</span>
               <span className="text-on-surface font-semibold">LDN-01A (Primary)</span>
             </div>
           </div>
@@ -1761,7 +1761,7 @@ export function RecurringInvoicesStitchPage() {
             onClick={() => setEditorOpen(false)}
           ></div>
           <aside
-            className="fixed top-0 right-0 z-50 h-screen w-full max-w-[680px] bg-surface-bright shadow-2xl flex flex-col justify-between overflow-hidden transform translate-x-0 transition-transform duration-300 ease-out"
+            className="fixed top-0 end-0 z-50 h-screen w-full max-w-[680px] bg-surface-bright shadow-2xl flex flex-col justify-between overflow-hidden transform translate-x-0 transition-transform duration-300 ease-out"
             id="recurringSheet"
             style={{ boxShadow: "-12px 0 36px rgba(46, 50, 48, 0.16)" }}
           >
@@ -1775,18 +1775,18 @@ export function RecurringInvoicesStitchPage() {
                   Billing Cadence Engine // SEC Rule 17a-4 Audit Compliant
                 </div>
                 <button
-                  className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-highest text-tsc hover:text-on-surface flex items-center justify-center transition-colors"
+                  className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-highest text-muted-foreground hover:text-on-surface flex items-center justify-center transition-colors"
                   id="closeSheetBtn"
                   type="button"
                   onClick={() => setEditorOpen(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
                 {editingScheduleId ? `Edit Schedule (${editingScheduleId})` : "Configure Recurring Billing Schedule"}
               </h2>
-              <p className="text-xs text-tsc mt-1 max-w-lg leading-relaxed">
+              <p className="text-xs text-muted-foreground mt-1 max-w-lg leading-relaxed">
                 Set automated generation frequency, billing rules, line-item templates, and auto-collection rails.
               </p>
             </div>
@@ -1794,7 +1794,7 @@ export function RecurringInvoicesStitchPage() {
             <div className="flex-1 overflow-y-auto px-8 py-6 space-y-7 bg-surface-bright">
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Billing Cadence Frequency</label>
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Billing Cadence Frequency</label>
                   <span className="text-[11px] font-mono text-primary font-semibold">Deterministic Execution</span>
                 </div>
                 <div className="grid grid-cols-5 gap-2 p-1.5 rounded-xl bg-surface-container text-xs font-semibold text-center">
@@ -1807,7 +1807,7 @@ export function RecurringInvoicesStitchPage() {
                         className={`py-2 rounded-lg transition-all flex items-center justify-center gap-1 ${
                           selected
                             ? "bg-surface-bright text-primary font-bold shadow-sm"
-                            : "text-tsc hover:text-on-surface"
+                            : "text-muted-foreground hover:text-on-surface"
                         }`}
                         onClick={() => setFormFrequency(freq)}
                       >
@@ -1819,7 +1819,7 @@ export function RecurringInvoicesStitchPage() {
                 </div>
                 <div className="p-4 rounded-xl bg-surface-container-low grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <span className="block text-[10px] font-bold uppercase tracking-wide text-tsc mb-1">Execution Day</span>
+                    <span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1">Execution Day</span>
                     <select
                       className="w-full p-2 rounded-lg bg-surface-bright font-medium text-on-surface focus:outline-none"
                       value={formExecDay}
@@ -1833,7 +1833,7 @@ export function RecurringInvoicesStitchPage() {
                     </select>
                   </div>
                   <div>
-                    <span className="block text-[10px] font-bold uppercase tracking-wide text-tsc mb-1">Short Month Fallback</span>
+                    <span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1">Short Month Fallback</span>
                     <select
                       className="w-full p-2 rounded-lg bg-surface-bright font-medium text-on-surface focus:outline-none"
                       value={formFallback}
@@ -1845,7 +1845,7 @@ export function RecurringInvoicesStitchPage() {
                     </select>
                   </div>
                   <div>
-                    <span className="block text-[10px] font-bold uppercase tracking-wide text-tsc mb-1">Timezone Anchor</span>
+                    <span className="block text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1">Timezone Anchor</span>
                     <div className="p-2 rounded-lg bg-surface-bright font-mono text-[11px] text-on-surface truncate">
                       UTC (London/NY Synced)
                     </div>
@@ -1854,7 +1854,7 @@ export function RecurringInvoicesStitchPage() {
               </section>
 
               <section className="space-y-4">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Counterparty &amp; Schedule Metadata</label>
+                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Counterparty &amp; Schedule Metadata</label>
                 <div className="space-y-3">
                   <div>
                     <span className="block text-xs font-semibold text-on-surface mb-1">Schedule Descriptor Name</span>
@@ -1926,7 +1926,7 @@ export function RecurringInvoicesStitchPage() {
 
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     Line Items &amp; Fee Structure Template
                   </label>
                   <button
@@ -1934,7 +1934,7 @@ export function RecurringInvoicesStitchPage() {
                     type="button"
                     onClick={handleAddLineItem}
                   >
-                    <MsIcon name="add" className="text-[15px]" />
+                    <PortalIcon name="add" className="text-[15px]" />
                     Add Line Item
                   </button>
                 </div>
@@ -1954,7 +1954,7 @@ export function RecurringInvoicesStitchPage() {
                             )
                           }
                         />
-                        <div className="text-[11px] font-mono text-tsc">{item.glCode}</div>
+                        <div className="text-[11px] font-mono text-muted-foreground">{item.glCode}</div>
                       </div>
                       <div className="flex items-center gap-2 text-xs font-mono shrink-0">
                         <input
@@ -1970,11 +1970,11 @@ export function RecurringInvoicesStitchPage() {
                             )
                           }
                         />
-                        <span className="text-tsc">@</span>
+                        <span className="text-muted-foreground">@</span>
                         <input
                           type="number"
                           min={0}
-                          className="w-24 px-2 py-1 rounded bg-surface-bright text-on-surface text-right"
+                          className="w-24 px-2 py-1 rounded bg-surface-bright text-on-surface text-end"
                           value={item.unitPrice}
                           onChange={(e) =>
                             setFormLineItems((prev) =>
@@ -1984,16 +1984,16 @@ export function RecurringInvoicesStitchPage() {
                             )
                           }
                         />
-                        <span className="font-bold text-on-surface text-sm w-20 text-right">
+                        <span className="font-bold text-on-surface text-sm w-20 text-end">
                           ${(item.qty * item.unitPrice).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </span>
                         <button
-                          className="text-tsc hover:text-error transition-colors p-1"
+                          className="text-muted-foreground hover:text-error transition-colors p-1"
                           title="Remove Line Item"
                           type="button"
                           onClick={() => handleRemoveLineItem(item.id)}
                         >
-                          <MsIcon name="delete" className="text-[16px]" />
+                          <PortalIcon name="delete" className="text-[16px]" />
                         </button>
                       </div>
                     </div>
@@ -2001,18 +2001,18 @@ export function RecurringInvoicesStitchPage() {
                 </div>
                 <div className="p-4 rounded-xl bg-surface-container flex items-center justify-between text-xs">
                   <div className="flex items-center gap-6">
-                    <span className="text-tsc">
+                    <span className="text-muted-foreground">
                       Subtotal:{" "}
                       <strong className="text-on-surface font-mono">
                         ${formSubtotal.toLocaleString("en-US", { minimumFractionDigits: 2 })} {formCurrency}
                       </strong>
                     </span>
-                    <span className="text-tsc">
+                    <span className="text-muted-foreground">
                       Tax Exempt: <strong className="text-on-surface font-mono">$0.00</strong>
                     </span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-[11px] uppercase tracking-wider text-tsc mr-2">Total Due Per Cycle</span>
+                  <div className="text-end">
+                    <span className="text-[11px] uppercase tracking-wider text-muted-foreground me-2">Total Due Per Cycle</span>
                     <span className="font-headline text-lg font-bold text-primary font-mono">
                       ${formSubtotal.toLocaleString("en-US", { minimumFractionDigits: 2 })} {formCurrency}
                     </span>
@@ -2021,14 +2021,14 @@ export function RecurringInvoicesStitchPage() {
               </section>
 
               <section className="space-y-3">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Automated Dispatch &amp; Collection Rails
                 </label>
                 <div className="space-y-2.5">
                   <div className="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="text-xs font-bold text-on-surface">Auto-Dispatch Invoice on Materialization</div>
-                      <div className="text-[11px] text-tsc">
+                      <div className="text-[11px] text-muted-foreground">
                         Dispatches tamper-evident cryptographic PDF to {formEmail} upon generation.
                       </div>
                     </div>
@@ -2048,7 +2048,7 @@ export function RecurringInvoicesStitchPage() {
                   <div className="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="text-xs font-bold text-on-surface">Auto-Debit via Tokenized Payment Rail</div>
-                      <div className="text-[11px] text-tsc">
+                      <div className="text-[11px] text-muted-foreground">
                         Linked Card ending in <span className="font-mono font-semibold text-on-surface">•••• 4091</span> / Stripe PSP Token{" "}
                         <span className="font-mono text-primary font-semibold">#TKN-8831</span>.
                       </div>
@@ -2069,7 +2069,7 @@ export function RecurringInvoicesStitchPage() {
                   <div className="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                     <div className="space-y-0.5">
                       <div className="text-xs font-bold text-on-surface">Auto-Mark as Reconciled on PSP Webhook Confirmation</div>
-                      <div className="text-[11px] text-tsc">
+                      <div className="text-[11px] text-muted-foreground">
                         Posts automated balancing double-entry to General Ledger{" "}
                         <span className="font-mono font-semibold">GL #1100</span> / Accounts Receivable{" "}
                         <span className="font-mono font-semibold">AR #1200</span>.
@@ -2091,7 +2091,7 @@ export function RecurringInvoicesStitchPage() {
                   <div className="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                     <div>
                       <div className="text-xs font-bold text-on-surface">Grace Period Before Escalation</div>
-                      <div className="text-[11px] text-tsc">
+                      <div className="text-[11px] text-muted-foreground">
                         Duration before trading desk halts margin privilege upon settlement default.
                       </div>
                     </div>
@@ -2111,7 +2111,7 @@ export function RecurringInvoicesStitchPage() {
               </section>
 
               <div className="p-3.5 rounded-xl bg-secondary-container/40 flex items-start gap-3">
-                <MsIcon name="verified_user" className="text-[18px] text-tertiary shrink-0 mt-0.5" />
+                <PortalIcon name="verified_user" className="text-[18px] text-tertiary shrink-0 mt-0.5" />
                 <div className="text-xs text-on-secondary-container leading-relaxed">
                   <strong className="font-semibold">Rule 17a-4 Attestation:</strong> Modifying this cadence updates the automated billing daemon and logs an immutable Merkle hash tree timestamp to the institutional prop desk compliance register.
                 </div>
@@ -2120,7 +2120,7 @@ export function RecurringInvoicesStitchPage() {
 
             <div className="px-8 py-4 bg-surface-container-low shrink-0 flex items-center justify-between shadow-lg">
               <button
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors"
                 id="cancelBtn"
                 type="button"
                 onClick={() => setEditorOpen(false)}
@@ -2136,13 +2136,13 @@ export function RecurringInvoicesStitchPage() {
                   Save as Inactive Draft
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-on-primary hover:opacity-95 shadow-sm transition-all flex items-center gap-2"
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:opacity-95 shadow-sm transition-all flex items-center gap-2"
                   id="saveBtn"
                   type="button"
                   onClick={() => handleSaveSchedule("Active")}
                 >
                   <span>Save &amp; Activate Schedule</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -2157,7 +2157,7 @@ export function RecurringInvoicesStitchPage() {
             onClick={() => setInspectScheduleId(null)}
           ></div>
           <aside
-            className="fixed top-0 right-0 h-full w-[700px] max-w-full bg-[#faf8f5] z-50 shadow-2xl flex flex-col justify-between overflow-hidden"
+            className="fixed top-0 end-0 h-full w-[700px] max-w-full bg-[#faf8f5] z-50 shadow-2xl flex flex-col justify-between overflow-hidden"
             style={{ boxShadow: "-12px 0 40px -4px rgba(46, 50, 48, 0.16)" }}
           >
             <div className="px-7 pt-6 pb-5 bg-surface-container-low/90 backdrop-blur shrink-0 flex flex-col gap-3 shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
@@ -2177,7 +2177,7 @@ export function RecurringInvoicesStitchPage() {
                   type="button"
                   onClick={() => setInspectScheduleId(null)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="flex items-start justify-between gap-4">
@@ -2188,26 +2188,26 @@ export function RecurringInvoicesStitchPage() {
                     </h2>
                   </div>
                   <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-xs font-semibold">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-xs font-semibold">
                       <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                       {inspectedSchedule.status} Cadence
                     </span>
-                    <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-surface-container-highest text-tsc font-semibold">
+                    <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-surface-container-highest text-muted-foreground font-semibold">
                       {inspectedSchedule.id}
                     </span>
-                    <span className="text-[11px] text-tsc flex items-center gap-1">
-                      <MsIcon name="lock" className="text-[14px] text-tertiary" />
+                    <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                      <PortalIcon name="lock" className="text-[14px] text-tertiary" />
                       WORM Compliant Vault
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 pt-1 shrink-0">
                   <button
-                    className="h-8 px-3 rounded-lg bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
+                    className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/90 flex items-center gap-1.5 shadow-sm transition-transform active:scale-95"
                     type="button"
                     onClick={() => executeSingleSchedule(inspectedSchedule)}
                   >
-                    <MsIcon name="bolt" className="text-[15px]" />
+                    <PortalIcon name="bolt" className="text-[15px]" />
                     <span>Run Now</span>
                   </button>
                   <button
@@ -2215,16 +2215,16 @@ export function RecurringInvoicesStitchPage() {
                     type="button"
                     onClick={() => handleToggleScheduleStatus(inspectedSchedule)}
                   >
-                    <MsIcon name={inspectedSchedule.status === "Paused" ? "play_arrow" : "pause"} className="text-[15px]" />
+                    <PortalIcon name={inspectedSchedule.status === "Paused" ? "play_arrow" : "pause"} className="text-[15px]" />
                     <span>{inspectedSchedule.status === "Paused" ? "Resume" : "Pause"}</span>
                   </button>
                   <button
-                    className="h-8 px-2.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-tsc text-xs font-semibold flex items-center transition-colors"
+                    className="h-8 px-2.5 rounded-lg bg-surface-container hover:bg-surface-container-highest text-muted-foreground text-xs font-semibold flex items-center transition-colors"
                     title="Edit Schedule"
                     type="button"
                     onClick={() => openEditDrawer(inspectedSchedule)}
                   >
-                    <MsIcon name="edit" className="text-[16px]" />
+                    <PortalIcon name="edit" className="text-[16px]" />
                   </button>
                 </div>
               </div>
@@ -2233,33 +2233,33 @@ export function RecurringInvoicesStitchPage() {
             <div className="flex-1 overflow-y-auto px-7 py-5 space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-surface-container-low p-4 rounded-xl shadow-[0_1px_4px_rgba(0,0,0,0.03)]">
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Execution Cadence</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Execution Cadence</span>
                   <span className="text-sm font-bold text-on-surface">{inspectedSchedule.cadenceLabel}</span>
                   <span className="text-[10px] text-primary font-medium">{inspectedSchedule.nextIssueDate}</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Cycle Amount</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Cycle Amount</span>
                   <span className="text-sm font-bold text-on-surface font-headline">
                     ${inspectedSchedule.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                   </span>
-                  <span className="text-[10px] text-tsc">Fixed tier fee</span>
+                  <span className="text-[10px] text-muted-foreground">Fixed tier fee</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Lifetime Invoiced</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Lifetime Invoiced</span>
                   <span className="text-sm font-bold text-on-surface font-headline">
                     ${inspectedSchedule.lifetimeInvoiced.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                   </span>
-                  <span className="text-[10px] text-tsc">{inspectedSchedule.cyclesExecuted} cycles executed</span>
+                  <span className="text-[10px] text-muted-foreground">{inspectedSchedule.cyclesExecuted} cycles executed</span>
                 </div>
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Success Health</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Success Health</span>
                   <div className="flex items-center gap-1.5">
                     <span className="text-sm font-bold text-primary font-mono">
                       {inspectedSchedule.status === "Failed" ? "92%" : "100%"}
                     </span>
-                    <MsIcon name="verified" className="text-primary text-[14px]" />
+                    <PortalIcon name="verified" className="text-primary text-[14px]" />
                   </div>
-                  <span className="text-[10px] text-tsc">
+                  <span className="text-[10px] text-muted-foreground">
                     {inspectedSchedule.status === "Failed" ? "1 active relay exception" : "0 disputes · 0 failed"}
                   </span>
                 </div>
@@ -2267,10 +2267,10 @@ export function RecurringInvoicesStitchPage() {
 
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-widest text-tsc font-label">
+                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground font-label">
                     Counterparty &amp; Settlement Target
                   </span>
-                  <span className="text-[11px] font-mono text-tsc">KYC: L3 VERIFIED</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">KYC: L3 VERIFIED</span>
                 </div>
                 <div className="bg-surface-container-low rounded-xl p-4.5 flex flex-col gap-4 shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
                   <div className="flex items-center justify-between">
@@ -2281,35 +2281,35 @@ export function RecurringInvoicesStitchPage() {
                       <div className="flex flex-col">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-on-surface font-headline">{inspectedSchedule.traderName}</span>
-                          <span className="text-[11px] px-1.5 py-0.2 rounded bg-surface-container font-medium text-tsc">
+                          <span className="text-[11px] px-1.5 py-0.2 rounded bg-surface-container font-medium text-muted-foreground">
                             Trader ID: {inspectedSchedule.traderId}
                           </span>
                           <span className="text-xs">{inspectedSchedule.countryFlag}</span>
                         </div>
-                        <div className="flex items-center gap-2 text-xs text-tsc mt-0.5">
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
                           <span>{inspectedSchedule.email}</span>
                           <span>•</span>
                           <span className="text-primary font-medium">{inspectedSchedule.subtitle}</span>
                         </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <span className="text-[10px] uppercase font-semibold text-tsc tracking-wider block">Prop Account</span>
+                    <div className="text-end">
+                      <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-wider block">Prop Account</span>
                       <span className="font-mono text-xs font-bold text-on-surface">{inspectedSchedule.mt5Account}</span>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3 pt-3 bg-surface-container/60 p-3 rounded-lg">
                     <div className="flex items-start gap-2.5">
-                      <MsIcon name="credit_card" className="text-[18px] text-primary mt-0.5" />
+                      <PortalIcon name="credit_card" className="text-[18px] text-primary mt-0.5" />
                       <div className="flex flex-col">
-                        <span className="text-[10px] uppercase font-bold text-tsc tracking-wider">Settlement Rail</span>
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Settlement Rail</span>
                         <span className="text-xs font-semibold text-on-surface mt-0.5">{inspectedSchedule.paymentRail}</span>
                       </div>
                     </div>
                     <div className="flex items-start gap-2.5">
-                      <MsIcon name="account_tree" className="text-[18px] text-tertiary mt-0.5" />
+                      <PortalIcon name="account_tree" className="text-[18px] text-tertiary mt-0.5" />
                       <div className="flex flex-col">
-                        <span className="text-[10px] uppercase font-bold text-tsc tracking-wider">GL Ingress Destination</span>
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">GL Ingress Destination</span>
                         <span className="text-xs font-mono font-semibold text-on-surface mt-0.5">
                           {inspectedSchedule.glDestination}
                         </span>
@@ -2320,14 +2320,14 @@ export function RecurringInvoicesStitchPage() {
               </div>
 
               <div className="flex flex-col gap-3">
-                <span className="text-xs font-bold uppercase tracking-widest text-tsc font-label">
+                <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground font-label">
                   Billing Blueprint Breakdown
                 </span>
                 <div className="bg-surface-container rounded-lg p-3 space-y-2">
                   {inspectedSchedule.lineItems.map((item) => (
                     <div key={item.id} className="flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container-highest text-tsc">
+                        <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-surface-container-highest text-muted-foreground">
                           QTY {item.qty}
                         </span>
                         <span className="font-medium text-on-surface">{item.description}</span>
@@ -2338,7 +2338,7 @@ export function RecurringInvoicesStitchPage() {
                     </div>
                   ))}
                   <div className="pt-2 flex items-center justify-between text-xs font-bold bg-surface-container-high/60 -mx-3 -mb-3 px-3 py-2 rounded-b-lg">
-                    <span className="text-tsc uppercase tracking-wider text-[10px]">Net Recurring Charge</span>
+                    <span className="text-muted-foreground uppercase tracking-wider text-[10px]">Net Recurring Charge</span>
                     <span className="font-mono text-sm text-primary font-headline">
                       ${inspectedSchedule.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}{" "}
                       {inspectedSchedule.currency}
@@ -2350,24 +2350,24 @@ export function RecurringInvoicesStitchPage() {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold uppercase tracking-widest text-tsc font-label">
+                    <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground font-label">
                       Execution History Ledger
                     </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-highest text-tsc font-mono">
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-container-highest text-muted-foreground font-mono">
                       Recent Cycles
                     </span>
                   </div>
-                  <span className="text-[11px] text-tsc font-mono">Real-time Block Proof</span>
+                  <span className="text-[11px] text-muted-foreground font-mono">Real-time Block Proof</span>
                 </div>
                 <div className="bg-surface-container-low rounded-xl overflow-hidden shadow-[0_1px_4px_rgba(0,0,0,0.02)]">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-container text-tsc text-[10px] font-bold uppercase tracking-wider">
+                  <table className="w-full text-start text-xs">
+                    <thead className="bg-surface-container text-muted-foreground text-[10px] font-bold uppercase tracking-wider">
                       <tr>
-                        <th className="py-2.5 pl-4 pr-2">Execution Date</th>
+                        <th className="py-2.5 ps-4 pe-2">Execution Date</th>
                         <th className="py-2.5 px-2">Invoice #</th>
                         <th className="py-2.5 px-2">Amount</th>
                         <th className="py-2.5 px-2">Dispatch</th>
-                        <th className="py-2.5 pr-4 pl-2 text-right">Receipt</th>
+                        <th className="py-2.5 pe-4 ps-2 text-end">Receipt</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y-0 text-on-surface text-[11px]">
@@ -2375,7 +2375,7 @@ export function RecurringInvoicesStitchPage() {
                         const invNo = `INV-2025-0${720 - idx * 130}`;
                         return (
                           <tr key={invNo} className="hover:bg-surface-container/50 transition-colors">
-                            <td className="py-3 pl-4 pr-2 font-medium">{dt}</td>
+                            <td className="py-3 ps-4 pe-2 font-medium">{dt}</td>
                             <td className="py-3 px-2 font-mono font-semibold text-primary">{invNo}</td>
                             <td className="py-3 px-2 font-mono font-bold">
                               ${inspectedSchedule.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
@@ -2386,9 +2386,9 @@ export function RecurringInvoicesStitchPage() {
                                 Delivered
                               </span>
                             </td>
-                            <td className="py-3 pr-4 pl-2 text-right whitespace-nowrap">
+                            <td className="py-3 pe-4 ps-2 text-end whitespace-nowrap">
                               <button
-                                className="p-1 rounded hover:bg-surface-container text-tsc hover:text-on-surface"
+                                className="p-1 rounded hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                                 title="Preview Receipt"
                                 type="button"
                                 onClick={() =>
@@ -2398,17 +2398,17 @@ export function RecurringInvoicesStitchPage() {
                                   })
                                 }
                               >
-                                <MsIcon name="open_in_new" className="text-[15px]" />
+                                <PortalIcon name="open_in_new" className="text-[15px]" />
                               </button>
                               <button
-                                className="p-1 rounded hover:bg-surface-container text-tsc hover:text-on-surface"
+                                className="p-1 rounded hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                                 title="Download Receipt"
                                 type="button"
                                 onClick={() =>
                                   handleDownloadInvoicePdf(invNo, inspectedSchedule.traderName, inspectedSchedule.amount)
                                 }
                               >
-                                <MsIcon name="download" className="text-[15px]" />
+                                <PortalIcon name="download" className="text-[15px]" />
                               </button>
                             </td>
                           </tr>
@@ -2421,9 +2421,9 @@ export function RecurringInvoicesStitchPage() {
             </div>
 
             <div className="p-6 bg-surface-container-low shrink-0 flex flex-col gap-3 shadow-[0_-2px_12px_rgba(0,0,0,0.03)]">
-              <div className="flex items-center justify-between text-[11px] px-3.5 py-2 rounded-lg bg-surface-container font-mono text-tsc">
+              <div className="flex items-center justify-between text-[11px] px-3.5 py-2 rounded-lg bg-surface-container font-mono text-muted-foreground">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="shield_lock" className="text-primary text-[15px]" />
+                  <PortalIcon name="shield_lock" className="text-primary text-[15px]" />
                   <span>MERKLE: 0x7c4e28a9b1...f08812</span>
                 </div>
                 <span className="text-[10px] font-semibold tracking-wider text-on-surface-variant">SIGNED BY HSM-LDN-01</span>
@@ -2434,7 +2434,7 @@ export function RecurringInvoicesStitchPage() {
                   type="button"
                   onClick={() => handleDeleteSchedule(inspectedSchedule)}
                 >
-                  <MsIcon name="delete" className="text-[16px]" />
+                  <PortalIcon name="delete" className="text-[16px]" />
                   <span>Delete Schedule</span>
                 </button>
                 <div className="flex items-center gap-2.5">
@@ -2458,11 +2458,11 @@ export function RecurringInvoicesStitchPage() {
                       toast({ title: "Audit certificate downloaded", description: `${inspectedSchedule.id} SEC Rule 17a-4 certificate exported.` });
                     }}
                   >
-                    <MsIcon name="verified_user" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="verified_user" className="text-[16px] text-tertiary" />
                     <span>Audit Certificate (PDF)</span>
                   </button>
                   <button
-                    className="h-10 px-6 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-xs font-bold shadow-md shadow-primary/20 flex items-center gap-2 transition-transform active:scale-95"
+                    className="h-10 px-6 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 flex items-center gap-2 transition-transform active:scale-95"
                     type="button"
                     onClick={() => setInspectScheduleId(null)}
                   >

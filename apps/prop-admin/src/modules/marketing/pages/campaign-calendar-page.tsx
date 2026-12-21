@@ -228,7 +228,7 @@ export function CampaignCalendarPage() {
               </button>
             </div>
             <Button size="sm" onClick={() => navigate("campaign-new")}>
-              <Plus className="mr-1 h-4 w-4" /> New Campaign
+              <Plus className="me-1 h-4 w-4" /> New Campaign
             </Button>
           </div>
         }
@@ -307,7 +307,7 @@ export function CampaignCalendarPage() {
 
           {!trayOpen && (
             <Button variant="ghost" size="sm" className="justify-start text-xs" onClick={() => setTrayOpen(true)}>
-              <ChevronRight className="mr-1 h-3 w-3" /> Show drafts tray
+              <ChevronRight className="me-1 h-3 w-3" /> Show drafts tray
             </Button>
           )}
 
@@ -325,7 +325,7 @@ export function CampaignCalendarPage() {
             {/* DOW header */}
             <div className={`grid ${view === "month" ? "grid-cols-7" : "grid-cols-7"}`}>
               {DOW.map((d) => (
-                <div key={d} className="border-b border-r px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground last:border-r-0">
+                <div key={d} className="border-b border-e px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground last:border-e-0">
                   {d}
                 </div>
               ))}
@@ -400,7 +400,7 @@ export function CampaignCalendarPage() {
                           className={`truncate rounded border px-1 py-0.5 text-[9px] leading-tight ${CHANNEL_ACCENT[c.channel]}`}
                           title={`${c.name} — ${c.segmentName}`}
                         >
-                          <span className={`mr-1 inline-block h-1.5 w-1.5 rounded-full ${STATUS_DOT[c.status]}`} />
+                          <span className={`me-1 inline-block h-1.5 w-1.5 rounded-full ${STATUS_DOT[c.status]}`} />
                           {c.name}
                         </div>
                       ))}
@@ -428,7 +428,7 @@ export function CampaignCalendarPage() {
 
         {/* Side peek panel */}
         {peek && (
-          <Card className="border-l-4 border-l-primary">
+          <Card className="border-s-4 border-s-primary">
             <CardContent className="p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -447,7 +447,7 @@ export function CampaignCalendarPage() {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <Button size="sm" variant="outline" onClick={() => navigate("campaign-new", { campaign: peek.id })}>
-                    <Pencil className="mr-1 h-3 w-3" /> Edit
+                    <Pencil className="me-1 h-3 w-3" /> Edit
                   </Button>
                   {peek.status === "scheduled" ? (
                     <Button
@@ -459,7 +459,7 @@ export function CampaignCalendarPage() {
                         setPeek({ ...peek, status: "paused" });
                       }}
                     >
-                      <Pause className="mr-1 h-3 w-3" /> Pause
+                      <Pause className="me-1 h-3 w-3" /> Pause
                     </Button>
                   ) : peek.status === "paused" ? (
                     <Button
@@ -471,7 +471,7 @@ export function CampaignCalendarPage() {
                         setPeek({ ...peek, status: "scheduled" });
                       }}
                     >
-                      <Play className="mr-1 h-3 w-3" /> Resume
+                      <Play className="me-1 h-3 w-3" /> Resume
                     </Button>
                   ) : null}
                   <Button size="sm" variant="ghost" onClick={() => setPeek(null)}>

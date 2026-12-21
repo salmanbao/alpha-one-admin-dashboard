@@ -336,7 +336,7 @@ export function OnboardingWizard() {
                       type="button"
                       onClick={() => toggleModule(m.manifest.id)}
                       className={cn(
-                        "flex items-start gap-2.5 rounded-lg border p-3 text-left transition-all hover:shadow-sm",
+                        "flex items-start gap-2.5 rounded-lg border p-3 text-start transition-all hover:shadow-sm",
                         enabled ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "border-border hover:border-primary/40"
                       )}
                     >
@@ -396,7 +396,7 @@ export function OnboardingWizard() {
                     <p className="text-sm font-semibold" style={{ color: state.primaryColor }}>{tenant.branding.name}</p>
                     <p className="text-xs text-muted-foreground">{tenant.branding.tagline}</p>
                   </div>
-                  <Button size="sm" className="ml-auto whitespace-nowrap text-white" style={{ background: state.primaryColor }}>Brand button</Button>
+                  <Button size="sm" className="ms-auto whitespace-nowrap text-white" style={{ background: state.primaryColor }}>Brand button</Button>
                 </div>
               </div>
             </div>

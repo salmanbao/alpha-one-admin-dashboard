@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -329,13 +329,13 @@ export function AuditSiemStitchPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
               SEC 17A-4 &amp; FINRA 4511 ENFORCED
             </span>
-            <span className="text-outline-variant font-light">|</span>
+            <span className="text-muted-foreground/60 font-light">|</span>
             <span className="text-on-surface-variant font-medium">Real-Time Event Sink Bus</span>
-            <span className="text-outline-variant font-light">·</span>
+            <span className="text-muted-foreground/60 font-light">·</span>
             <span className="text-on-surface-variant font-mono text-[11px]">mTLS 1.3 Strict</span>
-            <span className="text-outline-variant font-light">·</span>
+            <span className="text-muted-foreground/60 font-light">·</span>
             <span className="text-on-surface-variant font-mono text-[11px]">PTP IEEE 1588v2 Clock (±24ns)</span>
-            <span className="text-outline-variant font-light">·</span>
+            <span className="text-muted-foreground/60 font-light">·</span>
             <span className="text-tertiary font-mono text-[11px]">Root: 0x9f2a4b88</span>
           </div>
           <div className="flex items-center gap-4 text-[11px] font-mono">
@@ -343,11 +343,11 @@ export function AuditSiemStitchPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-primary" />
               p95: <span className="font-bold text-on-surface">4.8ms</span>
             </span>
-            <span className="text-outline-variant">|</span>
+            <span className="text-muted-foreground/60">|</span>
             <span className="text-on-surface-variant flex items-center gap-1">
               Ingest: <span className="font-bold text-on-surface">18.4k evt/s</span>
             </span>
-            <span className="text-outline-variant">|</span>
+            <span className="text-muted-foreground/60">|</span>
             <span className="px-2 py-0.5 rounded bg-surface-container-highest text-primary font-semibold tracking-tight">
               Dual-Zone Failover Ready
             </span>
@@ -358,14 +358,14 @@ export function AuditSiemStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-2">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-xl bg-surface-container-high flex items-center justify-center text-primary shadow-sm shrink-0">
-                <MsIcon name="hub" className="text-[32px]" />
+                <PortalIcon name="hub" className="text-[32px]" />
               </div>
               <div className="space-y-1 max-w-2xl">
                 <div className="flex items-center gap-3">
                   <h1 className="font-headline font-bold text-2xl text-on-surface tracking-tight">
                     SIEM &amp; External Sinks
                   </h1>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-extrabold uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-extrabold uppercase tracking-wider">
                     Real-Time Export Bus v4.2
                   </span>
                 </div>
@@ -381,17 +381,17 @@ export function AuditSiemStitchPage() {
                 onClick={handleSimulateIngestionPing}
                 className="px-4 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-sm font-semibold flex items-center gap-2 transition-all shadow-sm"
               >
-                <MsIcon name="bolt" className="text-[18px] text-tertiary" />
+                <PortalIcon name="bolt" className="text-[18px] text-tertiary" />
                 <span>Simulate Ingestion Ping</span>
               </button>
               <button
                 type="button"
                 onClick={() => openSinkDrawer(null)}
-                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-sm font-bold flex items-center gap-2 transition-all shadow-sm"
+                className="px-5 py-2.5 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-sm font-bold flex items-center gap-2 transition-all shadow-sm"
               >
-                <MsIcon name="add_circle" className="text-[18px]" />
+                <PortalIcon name="add_circle" className="text-[18px]" />
                 <span>Add Sink</span>
-                <span className="ml-1 px-1.5 py-0.5 rounded bg-on-primary/20 text-[10px] font-mono uppercase tracking-wider">
+                <span className="ms-1 px-1.5 py-0.5 rounded bg-on-primary/20 text-[10px] font-mono uppercase tracking-wider">
                   P-GUARD
                 </span>
               </button>
@@ -400,9 +400,9 @@ export function AuditSiemStitchPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-              <div className="flex items-center justify-between text-tsc">
+              <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-bold uppercase tracking-wider">Active Sinks</span>
-                <MsIcon name="cloud_done" className="text-[20px] text-primary" />
+                <PortalIcon name="cloud_done" className="text-[20px] text-primary" />
               </div>
               <div className="my-3">
                 <div className="flex items-baseline gap-2">
@@ -413,15 +413,15 @@ export function AuditSiemStitchPage() {
                 </p>
               </div>
               <div className="flex items-center gap-1.5 text-xs text-primary font-semibold">
-                <MsIcon name="verified" className="text-sm" />
+                <PortalIcon name="verified" className="text-sm" />
                 <span>Cluster Quorum Optimal</span>
               </div>
             </div>
 
             <div className="p-5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-              <div className="flex items-center justify-between text-tsc">
+              <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-bold uppercase tracking-wider">Events Streamed (24h)</span>
-                <MsIcon name="query_stats" className="text-[20px] text-primary" />
+                <PortalIcon name="query_stats" className="text-[20px] text-primary" />
               </div>
               <div className="my-3">
                 <div className="flex items-baseline gap-2">
@@ -432,15 +432,15 @@ export function AuditSiemStitchPage() {
                 <p className="text-xs text-on-surface-variant mt-1">+14.2% vs yesterday · 100% Signed</p>
               </div>
               <div className="flex items-center gap-1.5 text-xs text-primary font-semibold">
-                <MsIcon name="trending_up" className="text-sm" />
+                <PortalIcon name="trending_up" className="text-sm" />
                 <span>Merkle Root Anchored</span>
               </div>
             </div>
 
             <div className="p-5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-              <div className="flex items-center justify-between text-tsc">
+              <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-bold uppercase tracking-wider">Failed Deliveries</span>
-                <MsIcon name="notification_important" className="text-[20px] text-tertiary" />
+                <PortalIcon name="notification_important" className="text-[20px] text-tertiary" />
               </div>
               <div className="my-3">
                 <div className="flex items-baseline gap-2">
@@ -452,15 +452,15 @@ export function AuditSiemStitchPage() {
                 </p>
               </div>
               <div className="flex items-center gap-1.5 text-xs text-tertiary font-semibold">
-                <MsIcon name="replay" className="text-sm" />
+                <PortalIcon name="replay" className="text-sm" />
                 <span>Automated Exp. Backoff Active</span>
               </div>
             </div>
 
             <div className="p-5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-              <div className="flex items-center justify-between text-tsc">
+              <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-xs font-bold uppercase tracking-wider">Avg Delivery Latency</span>
-                <MsIcon name="speed" className="text-[20px] text-primary" />
+                <PortalIcon name="speed" className="text-[20px] text-primary" />
               </div>
               <div className="my-3">
                 <div className="flex items-baseline gap-2">
@@ -469,7 +469,7 @@ export function AuditSiemStitchPage() {
                 <p className="text-xs text-on-surface-variant mt-1">p95 &lt; 28ms · Direct Equinix Fiber</p>
               </div>
               <div className="flex items-center gap-1.5 text-xs text-primary font-semibold">
-                <MsIcon name="bolt" className="text-sm" />
+                <PortalIcon name="bolt" className="text-sm" />
                 <span>FastPath Parquet Pipeline</span>
               </div>
             </div>
@@ -479,14 +479,14 @@ export function AuditSiemStitchPage() {
             <div className="flex flex-col md:flex-row items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
                 <div className="relative flex-1 sm:w-64">
-                  <MsIcon name="search" className="absolute left-3 top-2.5 text-on-surface-variant text-[18px]" />
+                  <PortalIcon name="search" className="absolute start-3 top-2.5 text-on-surface-variant text-[18px]" />
                   <input
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
                       setPage(1);
                     }}
-                    className="w-full bg-surface-container-lowest text-on-surface text-xs rounded-lg pl-9 pr-3 py-2 outline-none focus:ring-1 focus:ring-primary shadow-inner"
+                    className="w-full bg-surface-container-lowest text-on-surface text-xs rounded-lg ps-9 pe-3 py-2 outline-none focus:ring-1 focus:ring-primary shadow-inner"
                     placeholder="Filter sinks by name, endpoint, ID..."
                     type="text"
                   />
@@ -499,7 +499,7 @@ export function AuditSiemStitchPage() {
                       setPage(1);
                     }}
                     aria-label="Filter by sink protocol"
-                    className="bg-surface-container-lowest text-on-surface text-xs rounded-lg px-3 py-2 outline-none appearance-none pr-8 cursor-pointer focus:ring-1 focus:ring-primary shadow-inner font-medium"
+                    className="bg-surface-container-lowest text-on-surface text-xs rounded-lg px-3 py-2 outline-none appearance-none pe-8 cursor-pointer focus:ring-1 focus:ring-primary shadow-inner font-medium"
                   >
                     <option value="ALL">All Sink Protocols</option>
                     <option value="Splunk HEC">Splunk HEC</option>
@@ -509,9 +509,9 @@ export function AuditSiemStitchPage() {
                     <option value="AWS S3 Bucket">AWS S3 WORM</option>
                     <option value="Secure HTTP Webhook">Secure Webhook</option>
                   </select>
-                  <MsIcon
+                  <PortalIcon
                     name="expand_more"
-                    className="absolute right-2 top-2.5 text-on-surface-variant text-sm pointer-events-none"
+                    className="absolute end-2 top-2.5 text-on-surface-variant text-sm pointer-events-none"
                   />
                 </div>
                 <div className="relative">
@@ -522,16 +522,16 @@ export function AuditSiemStitchPage() {
                       setPage(1);
                     }}
                     aria-label="Filter by sink status"
-                    className="bg-surface-container-lowest text-on-surface text-xs rounded-lg px-3 py-2 outline-none appearance-none pr-8 cursor-pointer focus:ring-1 focus:ring-primary shadow-inner font-medium"
+                    className="bg-surface-container-lowest text-on-surface text-xs rounded-lg px-3 py-2 outline-none appearance-none pe-8 cursor-pointer focus:ring-1 focus:ring-primary shadow-inner font-medium"
                   >
                     <option value="ALL">All Statuses</option>
                     <option value="Active">Active</option>
                     <option value="Paused">Paused</option>
                     <option value="Degraded">Degraded / Retrying</option>
                   </select>
-                  <MsIcon
+                  <PortalIcon
                     name="expand_more"
-                    className="absolute right-2 top-2.5 text-on-surface-variant text-sm pointer-events-none"
+                    className="absolute end-2 top-2.5 text-on-surface-variant text-sm pointer-events-none"
                   />
                 </div>
                 <button
@@ -544,11 +544,11 @@ export function AuditSiemStitchPage() {
                   }}
                   className="text-xs text-on-surface-variant hover:text-on-surface flex items-center gap-1 font-semibold px-2 py-1.5 transition-colors"
                 >
-                  <MsIcon name="restart_alt" className="text-[16px]" />
+                  <PortalIcon name="restart_alt" className="text-[16px]" />
                   Reset
                 </button>
               </div>
-              <div className="text-xs font-semibold text-tsc self-end md:self-center">
+              <div className="text-xs font-semibold text-muted-foreground self-end md:self-center">
                 <span className="text-on-surface">Showing {filteredSinks.length}</span> of {sinks.length} Configured Sinks
               </div>
             </div>
@@ -557,7 +557,7 @@ export function AuditSiemStitchPage() {
           <div className="rounded-xl bg-surface-container-lowest shadow-sm overflow-hidden">
             <div className="px-6 py-4 bg-surface-container-low flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <MsIcon name="dns" className="text-primary text-[20px]" />
+                <PortalIcon name="dns" className="text-primary text-[20px]" />
                 <h2 className="font-headline font-bold text-base text-on-surface">
                   Configured Streaming Sinks ({sinks.length} Records)
                 </h2>
@@ -575,7 +575,7 @@ export function AuditSiemStitchPage() {
                   title="Refresh Sink State"
                   aria-label="Refresh Sink State"
                 >
-                  <MsIcon name="refresh" className="text-[18px]" />
+                  <PortalIcon name="refresh" className="text-[18px]" />
                 </button>
                 <button
                   type="button"
@@ -599,30 +599,30 @@ export function AuditSiemStitchPage() {
                   title="Export Manifest"
                   aria-label="Export Sink Manifest"
                 >
-                  <MsIcon name="download" className="text-[18px]" />
+                  <PortalIcon name="download" className="text-[18px]" />
                 </button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-start border-collapse">
                 <thead>
-                  <tr className="bg-surface-container text-tsc text-[11px] uppercase tracking-wider font-bold">
+                  <tr className="bg-surface-container text-muted-foreground text-[11px] uppercase tracking-wider font-bold">
                     <th className="py-3 px-6">Sink Name &amp; ID</th>
                     <th className="py-3 px-4">Protocol</th>
                     <th className="py-3 px-4">Ingest Endpoint</th>
                     <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Events 24h</th>
-                    <th className="py-3 px-4 text-right">Latency</th>
+                    <th className="py-3 px-4 text-end">Events 24h</th>
+                    <th className="py-3 px-4 text-end">Latency</th>
                     <th className="py-3 px-4">Format</th>
                     <th className="py-3 px-4">Last Event</th>
-                    <th className="py-3 px-6 text-right">Actions</th>
+                    <th className="py-3 px-6 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-xs divide-y divide-surface-container-high/40">
                   {pagedSinks.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-10 text-center text-tsc">
+                      <td colSpan={9} className="py-10 text-center text-muted-foreground">
                         No streaming sinks match your current filters.
                       </td>
                     </tr>
@@ -639,7 +639,7 @@ export function AuditSiemStitchPage() {
                         </td>
                         <td className="py-4 px-4">
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-container text-on-surface text-[11px] font-semibold">
-                            <MsIcon name={sink.protocolIcon} className={`text-[14px] ${sink.protocolIconClass}`} />
+                            <PortalIcon name={sink.protocolIcon} className={`text-[14px] ${sink.protocolIconClass}`} />
                             {sink.protocolLabel}
                           </span>
                         </td>
@@ -651,10 +651,10 @@ export function AuditSiemStitchPage() {
                               toast({ title: "Endpoint Copied", description: sink.endpoint });
                             }}
                             title="Copy ingest endpoint"
-                            className="flex items-center gap-1.5 group cursor-pointer text-left"
+                            className="flex items-center gap-1.5 group cursor-pointer text-start"
                           >
                             <span className="truncate max-w-[220px]">{sink.endpoint}</span>
-                            <MsIcon
+                            <PortalIcon
                               name="content_copy"
                               className="text-[14px] opacity-0 group-hover:opacity-100 transition-opacity text-primary"
                             />
@@ -662,7 +662,7 @@ export function AuditSiemStitchPage() {
                         </td>
                         <td className="py-4 px-4">
                           {sink.status === "Active" ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed/80 text-on-primary-fixed-variant font-bold text-[11px]">
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed/80 text-primary-foreground-fixed-variant font-bold text-[11px]">
                               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                               Active
                             </span>
@@ -672,16 +672,16 @@ export function AuditSiemStitchPage() {
                               Degraded (Retry 3/5)
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-highest text-tsc font-bold text-[11px]">
-                              <MsIcon name="pause" className="text-[13px]" />
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-highest text-muted-foreground font-bold text-[11px]">
+                              <PortalIcon name="pause" className="text-[13px]" />
                               Paused
                             </span>
                           )}
                         </td>
-                        <td className="py-4 px-4 text-right font-mono font-medium text-on-surface">
+                        <td className="py-4 px-4 text-end font-mono font-medium text-on-surface">
                           {sink.status === "Paused" ? "0 (Paused)" : sink.events24h.toLocaleString()}
                         </td>
-                        <td className="py-4 px-4 text-right font-mono font-semibold text-primary">
+                        <td className="py-4 px-4 text-end font-mono font-semibold text-primary">
                           {sink.latencyMs !== null ? `${sink.latencyMs.toFixed(1)} ms` : "—"}
                         </td>
                         <td className="py-4 px-4">
@@ -690,7 +690,7 @@ export function AuditSiemStitchPage() {
                           </span>
                         </td>
                         <td className="py-4 px-4 text-on-surface-variant whitespace-nowrap">{sink.lastEvent}</td>
-                        <td className="py-4 px-6 text-right">
+                        <td className="py-4 px-6 text-end">
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
@@ -725,7 +725,7 @@ export function AuditSiemStitchPage() {
                               title="Edit Sink"
                               aria-label={`Edit ${sink.name}`}
                             >
-                              <MsIcon name="edit" className="text-[18px]" />
+                              <PortalIcon name="edit" className="text-[18px]" />
                             </button>
                             <button
                               type="button"
@@ -752,7 +752,7 @@ export function AuditSiemStitchPage() {
                               title={sink.status === "Active" ? "Pause Stream" : "Resume Stream"}
                               aria-label={`${sink.status === "Active" ? "Pause" : "Resume"} ${sink.name}`}
                             >
-                              <MsIcon
+                              <PortalIcon
                                 name={sink.status === "Active" ? "pause_circle" : "play_circle"}
                                 className="text-[18px]"
                               />
@@ -767,7 +767,7 @@ export function AuditSiemStitchPage() {
                               title="Delete Sink"
                               aria-label={`Delete ${sink.name}`}
                             >
-                              <MsIcon name="delete" className="text-[18px]" />
+                              <PortalIcon name="delete" className="text-[18px]" />
                             </button>
                           </div>
                         </td>
@@ -803,7 +803,7 @@ export function AuditSiemStitchPage() {
                     onClick={() => setPage(pNum)}
                     className={`w-8 h-8 rounded-lg font-bold transition-colors ${
                       pNum === safePage
-                        ? "bg-primary text-on-primary"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-surface-container hover:bg-surface-container-high text-on-surface"
                     }`}
                   >
@@ -879,7 +879,7 @@ export function AuditSiemStitchPage() {
                         Peak: 94.2k evt/h (14:00)
                       </text>
                     </svg>
-                    <div className="flex justify-between items-center text-[10px] font-mono text-tsc pt-2">
+                    <div className="flex justify-between items-center text-[10px] font-mono text-muted-foreground pt-2">
                       <span>00:00 UTC</span>
                       <span>04:00 (Asia Open)</span>
                       <span>08:00 (London Open)</span>
@@ -891,16 +891,16 @@ export function AuditSiemStitchPage() {
                 </div>
                 <div className="flex items-center justify-between text-xs text-on-surface-variant px-1">
                   <span className="flex items-center gap-1.5 font-medium">
-                    <MsIcon name="data_thresholding" className="text-[16px] text-primary" />
+                    <PortalIcon name="data_thresholding" className="text-[16px] text-primary" />
                     Backpressure Threshold: Nominal (&lt; 400 events queued)
                   </span>
-                  <span className="font-mono text-[11px] text-tsc">Sampling: 1s bucket aggregations</span>
+                  <span className="font-mono text-[11px] text-muted-foreground">Sampling: 1s bucket aggregations</span>
                 </div>
               </div>
 
               <div className="lg:col-span-4 space-y-4">
                 <div className="p-4 rounded-xl bg-surface-container-low space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                     <span>Sink Delivery Reliability</span>
                     <span className="text-primary font-mono text-[11px]">24h SLO</span>
                   </div>
@@ -924,7 +924,7 @@ export function AuditSiemStitchPage() {
                 </div>
 
                 <div className="p-4 rounded-xl bg-surface-container-low space-y-2.5">
-                  <div className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center justify-between">
+                  <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                     <span>Engine Bus Memory</span>
                     <span className="inline-flex items-center gap-1 text-[11px] text-primary font-bold">
                       <span className="w-1.5 h-1.5 rounded-full bg-primary" />
@@ -952,7 +952,7 @@ export function AuditSiemStitchPage() {
 
           <div className="p-5 rounded-xl bg-surface-container-low flex flex-col md:flex-row items-start gap-4 shadow-sm text-xs leading-relaxed">
             <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0">
-              <MsIcon name="verified_user" className="text-[24px]" />
+              <PortalIcon name="verified_user" className="text-[24px]" />
             </div>
             <div className="space-y-1">
               <div className="font-bold text-on-surface flex flex-wrap items-center gap-2">
@@ -976,14 +976,14 @@ export function AuditSiemStitchPage() {
           <aside
             aria-modal="true"
             role="dialog"
-            className="fixed inset-y-0 right-0 z-50 w-full max-w-lg bg-surface-container-lowest shadow-2xl flex flex-col justify-between"
+            className="fixed inset-y-0 end-0 z-50 w-full max-w-lg bg-surface-container-lowest shadow-2xl flex flex-col justify-between"
           >
             <div className="p-6 bg-surface-container-low flex items-start justify-between">
               <div>
                 <h2 className="font-headline font-bold text-lg text-on-surface">
                   {editingSinkId ? `Edit Streaming Sink (${editingSinkId})` : "Connect External SIEM Sink"}
                 </h2>
-                <p className="text-xs text-tsc mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Configure mTLS destination endpoint, serialization format, and stream domain filters.
                 </p>
               </div>
@@ -991,9 +991,9 @@ export function AuditSiemStitchPage() {
                 type="button"
                 onClick={() => setSinkDrawerOpen(false)}
                 aria-label="Close sink drawer"
-                className="p-1.5 rounded-lg text-tsc hover:text-on-surface"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
@@ -1062,14 +1062,14 @@ export function AuditSiemStitchPage() {
               <button
                 type="button"
                 onClick={() => setSinkDrawerOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSaveSink}
-                className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-sm"
+                className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm"
               >
                 {editingSinkId ? "Save Changes" : "Connect Sink"}
               </button>
@@ -1086,20 +1086,20 @@ export function AuditSiemStitchPage() {
             className="relative w-full max-w-[540px] bg-surface-container-lowest text-on-surface rounded-2xl shadow-2xl p-6 md:p-8 space-y-5 my-8"
           >
             <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-error-container text-on-error-container shrink-0 flex items-center justify-center">
-                <MsIcon name="warning" className="text-[28px]" />
+              <div className="w-12 h-12 rounded-xl bg-error-container text-destructive-foreground-container shrink-0 flex items-center justify-center">
+                <PortalIcon name="warning" className="text-[28px]" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap mb-1">
-                  <span className="px-2 py-0.5 rounded-md bg-error-container text-on-error-container font-label text-[10px] font-bold tracking-wider uppercase">
+                  <span className="px-2 py-0.5 rounded-md bg-error-container text-destructive-foreground-container font-label text-[10px] font-bold tracking-wider uppercase">
                     DESTRUCTIVE DECOMMISSION
                   </span>
-                  <span className="text-[11px] font-label font-medium text-tsc">SEC 17a-4 / FINRA 4511</span>
+                  <span className="text-[11px] font-label font-medium text-muted-foreground">SEC 17a-4 / FINRA 4511</span>
                 </div>
                 <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
                   Delete Streaming Sink?
                 </h2>
-                <p className="text-xs font-body text-tsc mt-1 leading-relaxed">
+                <p className="text-xs font-body text-muted-foreground mt-1 leading-relaxed">
                   Permanently unbind and dismantle external real-time log ingestion pipeline.
                 </p>
               </div>
@@ -1107,18 +1107,18 @@ export function AuditSiemStitchPage() {
                 type="button"
                 onClick={() => setDeleteTarget(null)}
                 aria-label="Close delete sink dialog"
-                className="text-tsc hover:text-on-surface rounded-lg p-1 transition-colors"
+                className="text-muted-foreground hover:text-on-surface rounded-lg p-1 transition-colors"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
             <div className="rounded-xl bg-error-container/40 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-on-error-container">
-                <MsIcon name="verified_user" className="text-[18px]" />
+              <div className="flex items-center gap-2 text-destructive-foreground-container">
+                <PortalIcon name="verified_user" className="text-[18px]" />
                 <span className="font-label text-xs font-bold uppercase tracking-wider">Critical Compliance Notice</span>
               </div>
-              <p className="font-body text-xs text-on-error-container leading-relaxed">
+              <p className="font-body text-xs text-destructive-foreground-container leading-relaxed">
                 Removing this external sink will immediately terminate the real-time event stream to{" "}
                 <strong>{deleteTarget.name}</strong>. Historical logs stored prior to deletion remain locked in the local
                 immutable WORM cold archive.
@@ -1128,21 +1128,21 @@ export function AuditSiemStitchPage() {
             <div className="rounded-xl bg-surface-container-low p-4 text-xs space-y-3">
               <div className="flex items-center justify-between pb-2 border-b border-surface-container-high">
                 <div>
-                  <div className="text-[10px] font-label font-bold text-tsc uppercase tracking-wider">
+                  <div className="text-[10px] font-label font-bold text-muted-foreground uppercase tracking-wider">
                     Sink Identifier
                   </div>
                   <div className="font-semibold text-on-surface text-xs mt-0.5 flex items-center gap-2">
                     <span>{deleteTarget.id}</span>
-                    <span className="text-tsc font-normal">— {deleteTarget.name}</span>
+                    <span className="text-muted-foreground font-normal">— {deleteTarget.name}</span>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed font-label text-[10px] font-bold">
                   {deleteTarget.status}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
-                  <div className="text-[10px] font-label font-bold text-tsc uppercase tracking-wider">
+                  <div className="text-[10px] font-label font-bold text-muted-foreground uppercase tracking-wider">
                     Protocol &amp; Format
                   </div>
                   <div className="text-on-surface font-medium mt-0.5">
@@ -1150,14 +1150,14 @@ export function AuditSiemStitchPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-label font-bold text-tsc uppercase tracking-wider">
+                  <div className="text-[10px] font-label font-bold text-muted-foreground uppercase tracking-wider">
                     Bound Security Domains
                   </div>
                   <div className="text-on-surface font-medium mt-0.5">{deleteTarget.domains}</div>
                 </div>
               </div>
               <div className="pt-1">
-                <div className="text-[10px] font-label font-bold text-tsc uppercase tracking-wider">
+                <div className="text-[10px] font-label font-bold text-muted-foreground uppercase tracking-wider">
                   Ingest Endpoint
                 </div>
                 <div className="text-on-surface font-mono text-[11px] mt-0.5 truncate bg-surface-container px-2 py-1 rounded">
@@ -1172,12 +1172,12 @@ export function AuditSiemStitchPage() {
                   <label className="font-label text-xs font-bold text-on-surface">
                     Mandatory Decommission Justification Reason <span className="text-error">*</span>
                   </label>
-                  <span className="text-[10px] font-label text-tsc">Logged to Audit Vault</span>
+                  <span className="text-[10px] font-label text-muted-foreground">Logged to Audit Vault</span>
                 </div>
                 <textarea
                   value={justificationReason}
                   onChange={(e) => setJustificationReason(e.target.value)}
-                  className="w-full text-xs font-body rounded-xl p-3 bg-surface-container-low text-on-surface placeholder:text-tsc/70 focus:outline-none focus:ring-2 focus:ring-primary shadow-inner resize-none"
+                  className="w-full text-xs font-body rounded-xl p-3 bg-surface-container-low text-on-surface placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary shadow-inner resize-none"
                   required
                   rows={3}
                 />
@@ -1204,9 +1204,9 @@ export function AuditSiemStitchPage() {
                 </button>
                 <button
                   type="submit"
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error hover:opacity-90 text-on-error font-label text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error hover:opacity-90 text-destructive-foreground font-label text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-2"
                 >
-                  <MsIcon name="delete_forever" className="text-[17px]" />
+                  <PortalIcon name="delete_forever" className="text-[17px]" />
                   <span>Confirm &amp; Delete Sink</span>
                 </button>
               </div>

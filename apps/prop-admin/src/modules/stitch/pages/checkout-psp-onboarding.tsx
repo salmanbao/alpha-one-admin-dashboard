@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -322,7 +322,7 @@ export function CheckoutPspOnboardingStitchPage() {
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
               <span className="font-mono text-[11px] text-on-surface tracking-tight">GUIDED ONBOARDING ENGINE · WORM: #PSP-ONBOARD-9410 · TLS 1.3 SECURE ENCLAVE</span>
             </div>
-            <div className="flex items-center gap-2 pl-4 border-l border-outline-variant/50">
+            <div className="flex items-center gap-2 ps-4 border-s border-border/50">
               <span className="text-[11px] text-outline">Cluster LD4:</span>
               <span className="text-[11px] font-bold text-primary">Optimal (1.2ms)</span>
             </div>
@@ -331,7 +331,7 @@ export function CheckoutPspOnboardingStitchPage() {
         <div className="p-8 max-w-7xl mx-auto w-full space-y-8">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0 shadow-sm"><MsIcon name="cable" className="text-2xl" /></div>
+              <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center flex-shrink-0 shadow-sm"><PortalIcon name="cable" className="text-2xl" /></div>
               <div>
                 <div className="flex items-center gap-3">
                   <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight">PSP Onboarding Wizard</h1>
@@ -339,7 +339,7 @@ export function CheckoutPspOnboardingStitchPage() {
                     {sandboxMode ? "Sandbox Node" : "Production Node"}
                   </span>
                 </div>
-                <p className="text-sm text-tsc mt-1 font-body">Step-by-step guided provisioning wizard to connect, authenticate, assign payment methods, and deploy acquiring gateways to tenant checkout.</p>
+                <p className="text-sm text-muted-foreground mt-1 font-body">Step-by-step guided provisioning wizard to connect, authenticate, assign payment methods, and deploy acquiring gateways to tenant checkout.</p>
               </div>
             </div>
             <div className="flex items-center gap-3 self-end md:self-auto">
@@ -348,7 +348,7 @@ export function CheckoutPspOnboardingStitchPage() {
                 onClick={() => navigate("checkout")}
                 className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                <MsIcon name="arrow_back" className="text-base" />
+                <PortalIcon name="arrow_back" className="text-base" />
                 Cancel
               </button>
               <button
@@ -356,7 +356,7 @@ export function CheckoutPspOnboardingStitchPage() {
                 onClick={handleSaveDraft}
                 className="px-4 py-2 rounded-xl bg-secondary-container hover:bg-secondary-fixed text-on-secondary-container text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                <MsIcon name="save" className="text-base" />
+                <PortalIcon name="save" className="text-base" />
                 Save Draft &amp; Exit
               </button>
             </div>
@@ -387,17 +387,17 @@ export function CheckoutPspOnboardingStitchPage() {
                   >
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs ${
-                        isCurrent || isCompleted ? "bg-primary text-on-primary shadow-sm" : "bg-surface-container-highest text-tsc"
+                        isCurrent || isCompleted ? "bg-primary text-primary-foreground shadow-sm" : "bg-surface-container-highest text-muted-foreground"
                       }`}
                     >
-                      {isCompleted ? <MsIcon name="check" className="text-sm" /> : s.num}
+                      {isCompleted ? <PortalIcon name="check" className="text-sm" /> : s.num}
                     </div>
                     <div>
                       <span className={`text-[10px] font-bold uppercase tracking-wider block ${isCurrent ? "text-primary" : "text-outline"}`}>
                         Step {s.num}{isCurrent ? " · Current" : ""}
                       </span>
                       <span className="text-xs font-bold text-on-surface">{s.label}</span>
-                      <span className={`block text-[11px] ${isCompleted ? "text-primary font-medium" : "text-tsc"}`}>{s.sub}</span>
+                      <span className={`block text-[11px] ${isCompleted ? "text-primary font-medium" : "text-muted-foreground"}`}>{s.sub}</span>
                     </div>
                   </button>
                 );
@@ -414,26 +414,26 @@ export function CheckoutPspOnboardingStitchPage() {
                 <span className="text-xs text-on-surface font-semibold">
                   Selected Template: <span className="font-bold">{selectedConnector.name}</span> ({selectedConnector.subtitle})
                 </span>
-                <span className="text-[11px] text-tsc block">{selectedConnector.treasury}</span>
+                <span className="text-[11px] text-muted-foreground block">{selectedConnector.treasury}</span>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setTemplatePickerOpen((v) => !v)}
-              className="text-xs font-bold text-primary hover:text-on-primary-fixed-variant transition-colors flex items-center gap-1 cursor-pointer"
+              className="text-xs font-bold text-primary hover:text-primary-foreground-fixed-variant transition-colors flex items-center gap-1 cursor-pointer"
             >
               {templatePickerOpen ? "Close Picker" : "Change Template"}
-              <MsIcon name="swap_horiz" className="text-sm" />
+              <PortalIcon name="swap_horiz" className="text-sm" />
             </button>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-7 space-y-6">
               <div className="bg-surface-container-low rounded-xl p-6 shadow-sm space-y-6">
-                <div className="flex items-center justify-between pb-3 border-b border-outline-variant/30">
+                <div className="flex items-center justify-between pb-3 border-b border-border/30">
                   <div>
                     <h2 className="font-headline font-semibold text-lg text-on-surface">Gateway Credentials &amp; Cryptographic Keys</h2>
-                    <p className="text-xs text-tsc mt-0.5">Secrets are anchored into AWS CloudHSM via envelope encryption.</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Secrets are anchored into AWS CloudHSM via envelope encryption.</p>
                   </div>
                   <span className="px-2.5 py-1 rounded-md bg-primary/10 text-primary font-mono text-[10px] uppercase font-bold tracking-wider">Enclave Safe</span>
                 </div>
@@ -459,14 +459,14 @@ export function CheckoutPspOnboardingStitchPage() {
                         <option>Payment Intents API with 3D Secure v2.2 Mandate</option>
                         <option>Card Present Terminal Mode (Alpha Physical)</option>
                       </select>
-                      <MsIcon name="expand_more" className="absolute right-3 top-2.5 text-outline pointer-events-none text-base" />
+                      <PortalIcon name="expand_more" className="absolute end-3 top-2.5 text-outline pointer-events-none text-base" />
                     </div>
                   </div>
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="text-xs font-bold uppercase tracking-wider text-outline">Publishable Client Key</label>
                       <span className="text-[11px] text-primary flex items-center gap-1 font-medium">
-                        <MsIcon name="verified" className="text-[13px]" />
+                        <PortalIcon name="verified" className="text-[13px]" />
                         {pubKey.trim().length > 8 ? "Valid Format" : "Requires Key"}
                       </span>
                     </div>
@@ -483,7 +483,7 @@ export function CheckoutPspOnboardingStitchPage() {
                         className="p-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer"
                         title="Copy Key"
                       >
-                        <MsIcon name="content_copy" className="text-base" />
+                        <PortalIcon name="content_copy" className="text-base" />
                       </button>
                     </div>
                   </div>
@@ -496,7 +496,7 @@ export function CheckoutPspOnboardingStitchPage() {
                       <div className="relative w-full">
                         <input
                           ref={secretInputRef}
-                          className="w-full bg-surface-container-lowest rounded-xl pl-4 pr-10 py-2.5 text-xs text-on-surface font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
+                          className="w-full bg-surface-container-lowest rounded-xl ps-4 pe-10 py-2.5 text-xs text-on-surface font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
                           id="secret-key-input"
                           type={showSecret ? "text" : "password"}
                           value={secretKey}
@@ -506,12 +506,12 @@ export function CheckoutPspOnboardingStitchPage() {
                           }}
                         />
                         <button
-                          className="absolute right-3 top-2.5 text-outline hover:text-on-surface cursor-pointer"
+                          className="absolute end-3 top-2.5 text-outline hover:text-on-surface cursor-pointer"
                           type="button"
                           onClick={() => setShowSecret((prev) => !prev)}
                           title={showSecret ? "Hide Secret" : "Reveal Secret"}
                         >
-                          <MsIcon name={showSecret ? "visibility_off" : "visibility"} className="text-base" />
+                          <PortalIcon name={showSecret ? "visibility_off" : "visibility"} className="text-base" />
                         </button>
                       </div>
                       <button
@@ -520,7 +520,7 @@ export function CheckoutPspOnboardingStitchPage() {
                         className="p-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer"
                         title="Copy Key"
                       >
-                        <MsIcon name="content_copy" className="text-base" />
+                        <PortalIcon name="content_copy" className="text-base" />
                       </button>
                     </div>
                   </div>
@@ -539,14 +539,14 @@ export function CheckoutPspOnboardingStitchPage() {
                         className="p-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer"
                         title="Copy Secret"
                       >
-                        <MsIcon name="content_copy" className="text-base" />
+                        <PortalIcon name="content_copy" className="text-base" />
                       </button>
                     </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-outline mb-1.5">TerraDesk Inbound Ingestion Endpoint</label>
                     <div className="flex items-center gap-2">
-                      <div className="w-full bg-surface-container rounded-xl px-4 py-2.5 text-xs font-mono text-tsc select-all truncate">
+                      <div className="w-full bg-surface-container rounded-xl px-4 py-2.5 text-xs font-mono text-muted-foreground select-all truncate">
                         {webhookEndpoint}
                       </div>
                       <button
@@ -555,7 +555,7 @@ export function CheckoutPspOnboardingStitchPage() {
                         className="p-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-outline hover:text-on-surface transition-colors cursor-pointer"
                         title="Copy Webhook Endpoint"
                       >
-                        <MsIcon name="copy_all" className="text-base" />
+                        <PortalIcon name="copy_all" className="text-base" />
                       </button>
                     </div>
                     <span className="text-[11px] text-outline mt-1 block">Paste this URL into your {selectedConnector.name} Dashboard under Developers &gt; Webhooks.</span>
@@ -573,7 +573,7 @@ export function CheckoutPspOnboardingStitchPage() {
                           checked={sandboxMode}
                           onChange={(e) => setSandboxMode(e.target.checked)}
                         />
-                        <div className="w-9 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                        <div className="w-9 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                       </label>
                     </div>
                     <div className="bg-surface-container-lowest p-3.5 rounded-xl flex items-center justify-between">
@@ -588,7 +588,7 @@ export function CheckoutPspOnboardingStitchPage() {
                           checked={zeroAuthPing}
                           onChange={(e) => setZeroAuthPing(e.target.checked)}
                         />
-                        <div className="w-9 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                        <div className="w-9 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                       </label>
                     </div>
                   </div>
@@ -604,7 +604,7 @@ export function CheckoutPspOnboardingStitchPage() {
                             aria-label={`Remove ${code}`}
                             className="text-outline hover:text-error transition-colors cursor-pointer"
                           >
-                            <MsIcon name="close" className="text-[12px]" />
+                            <PortalIcon name="close" className="text-[12px]" />
                           </button>
                         </span>
                       ))}
@@ -617,9 +617,9 @@ export function CheckoutPspOnboardingStitchPage() {
                             onChange={(e) => setNewCurrency(e.target.value)}
                             placeholder="JPY"
                             autoFocus
-                            className="w-16 px-2 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-mono uppercase text-on-surface focus:outline-none"
+                            className="w-16 px-2 py-1 rounded-lg bg-surface-container-lowest border border-border text-xs font-mono uppercase text-on-surface focus:outline-none"
                           />
-                          <button type="submit" className="px-2 py-1 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer">
+                          <button type="submit" className="px-2 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-bold cursor-pointer">
                             Add
                           </button>
                         </form>
@@ -629,7 +629,7 @@ export function CheckoutPspOnboardingStitchPage() {
                           onClick={() => setAddingCurrency(true)}
                           className="px-2.5 py-1 rounded-lg bg-surface-container text-outline hover:text-on-surface hover:bg-surface-variant text-xs flex items-center gap-1 font-medium transition-colors cursor-pointer"
                         >
-                          <MsIcon name="add" className="text-sm" />
+                          <PortalIcon name="add" className="text-sm" />
                           Add Currency
                         </button>
                       )}
@@ -641,7 +641,7 @@ export function CheckoutPspOnboardingStitchPage() {
               <div className="bg-surface-container-low rounded-xl p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="apps" className="text-tsc text-base" />
+                    <PortalIcon name="apps" className="text-muted-foreground text-base" />
                     <span className="font-headline text-xs font-bold text-on-surface">Available PSP Connectors in Cluster 04</span>
                   </div>
                   <span className="text-[11px] text-primary font-semibold">6 Ready</span>
@@ -663,7 +663,7 @@ export function CheckoutPspOnboardingStitchPage() {
                         <div className="flex items-center gap-2">
                           <span
                             className={`w-6 h-6 rounded-md flex items-center justify-center font-bold text-[10px] ${
-                              isSelected ? "bg-primary text-on-primary" : "bg-surface-container-highest text-on-surface"
+                              isSelected ? "bg-primary text-primary-foreground" : "bg-surface-container-highest text-on-surface"
                             }`}
                           >
                             {connector.badge}
@@ -690,26 +690,26 @@ export function CheckoutPspOnboardingStitchPage() {
 
             <div className="lg:col-span-5 space-y-6">
               <div className="bg-surface-container-low rounded-xl p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-outline-variant/30">
+                <div className="flex items-center justify-between pb-3 border-b border-border/30">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-outline block">Step 3 Preview</span>
                     <h3 className="font-headline font-semibold text-base text-on-surface">Assigned Payment Methods</h3>
                   </div>
-                  <span className="px-2 py-0.5 rounded-md bg-primary-fixed text-on-primary-fixed text-xs font-bold">
+                  <span className="px-2 py-0.5 rounded-md bg-primary-fixed text-primary-foreground-fixed text-xs font-bold">
                     {methods.filter((m) => m.enabled).length} of {methods.length} Active
                   </span>
                 </div>
-                <p className="text-xs text-tsc">Click any payment rail below to enable or place on standby for this {selectedConnector.name} gateway partition.</p>
+                <p className="text-xs text-muted-foreground">Click any payment rail below to enable or place on standby for this {selectedConnector.name} gateway partition.</p>
                 <div className="space-y-2">
                   {methods.map((method) => (
                     <button
                       key={method.id}
                       type="button"
                       onClick={() => toggleMethod(method.id)}
-                      className="w-full flex items-center justify-between p-2.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container transition-colors cursor-pointer text-left"
+                      className="w-full flex items-center justify-between p-2.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container transition-colors cursor-pointer text-start"
                     >
                       <div className="flex items-center gap-2.5">
-                        <MsIcon name={method.icon} className={`${method.enabled ? "text-primary" : "text-tsc"} text-base`} />
+                        <PortalIcon name={method.icon} className={`${method.enabled ? "text-primary" : "text-muted-foreground"} text-base`} />
                         <span className="text-xs font-semibold text-on-surface">{method.label}</span>
                       </div>
                       <span className={`text-[11px] font-mono ${method.enabled ? "text-primary font-semibold" : "text-outline"}`}>
@@ -719,13 +719,13 @@ export function CheckoutPspOnboardingStitchPage() {
                   ))}
                 </div>
                 <div className="bg-surface-container p-3 rounded-xl flex items-center justify-between text-xs">
-                  <span className="text-tsc font-medium">Tenant Dynamic Fee Surcharge:</span>
+                  <span className="text-muted-foreground font-medium">Tenant Dynamic Fee Surcharge:</span>
                   <span className="font-bold text-on-surface">0.00% (Absorbed)</span>
                 </div>
               </div>
 
               <div className="bg-surface-container-low rounded-xl p-6 shadow-sm space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-outline-variant/30">
+                <div className="flex items-center justify-between pb-3 border-b border-border/30">
                   <div>
                     <span className="text-[10px] font-bold uppercase tracking-wider text-outline block">Step 4 Preview</span>
                     <h3 className="font-headline font-semibold text-base text-on-surface">Pre-Flight Diagnostics</h3>
@@ -735,14 +735,14 @@ export function CheckoutPspOnboardingStitchPage() {
                 <ul className="space-y-3">
                   <li className="flex items-start justify-between text-xs">
                     <div className="flex items-center gap-2">
-                      <MsIcon name="check_circle" className="text-primary text-base" />
+                      <PortalIcon name="check_circle" className="text-primary text-base" />
                       <span className="text-on-surface font-medium">Cryptographic Key Syntax</span>
                     </div>
                     <span className="text-[11px] font-mono text-primary font-semibold">Valid HMAC-SHA256</span>
                   </li>
                   <li className="flex items-start justify-between text-xs">
                     <div className="flex items-center gap-2">
-                      <MsIcon name={pingStatus === "failed" ? "error" : "check_circle"} className={`${pingStatus === "failed" ? "text-error" : "text-primary"} text-base`} />
+                      <PortalIcon name={pingStatus === "failed" ? "error" : "check_circle"} className={`${pingStatus === "failed" ? "text-error" : "text-primary"} text-base`} />
                       <span className="text-on-surface font-medium">Webhook Endpoint Handshake</span>
                     </div>
                     <span className={`text-[11px] font-mono font-semibold ${pingStatus === "failed" ? "text-error" : "text-primary"}`}>
@@ -751,14 +751,14 @@ export function CheckoutPspOnboardingStitchPage() {
                   </li>
                   <li className="flex items-start justify-between text-xs">
                     <div className="flex items-center gap-2">
-                      <MsIcon name="check_circle" className="text-primary text-base" />
+                      <PortalIcon name="check_circle" className="text-primary text-base" />
                       <span className="text-on-surface font-medium">Payment Method Assignment</span>
                     </div>
                     <span className="text-[11px] font-mono text-primary font-semibold">{methods.filter((m) => m.enabled).length} Methods Mapped</span>
                   </li>
                   <li className="flex items-start justify-between text-xs">
                     <div className="flex items-center gap-2">
-                      <MsIcon name={pingStatus === "passed" ? "check_circle" : "schedule"} className={`${pingStatus === "passed" ? "text-primary" : "text-tertiary"} text-base`} />
+                      <PortalIcon name={pingStatus === "passed" ? "check_circle" : "schedule"} className={`${pingStatus === "passed" ? "text-primary" : "text-tertiary"} text-base`} />
                       <span className="text-on-surface font-medium">HSM Ledger Anchoring</span>
                     </div>
                     <span className={`text-[11px] font-mono font-semibold ${pingStatus === "passed" ? "text-primary" : "text-tertiary"}`}>
@@ -766,7 +766,7 @@ export function CheckoutPspOnboardingStitchPage() {
                     </span>
                   </li>
                 </ul>
-                <div className="p-3 rounded-xl bg-surface-container text-xs text-tsc leading-relaxed">
+                <div className="p-3 rounded-xl bg-surface-container text-xs text-muted-foreground leading-relaxed">
                   <span className="font-bold text-on-surface">Security Policy:</span> Zero keys are stored in plaintext. Credentials are systematically routed to tenant HSM partitions before gateway deployment.
                 </div>
               </div>
@@ -789,14 +789,14 @@ export function CheckoutPspOnboardingStitchPage() {
             </div>
           </div>
 
-          <div className="sticky bottom-4 z-20 bg-surface/90 backdrop-blur-md rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4 border border-outline-variant/30">
+          <div className="sticky bottom-4 z-20 bg-surface/90 backdrop-blur-md rounded-2xl p-4 shadow-xl flex flex-wrap items-center justify-between gap-4 border border-border/30">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => (step > 1 ? setStep((s) => (s > 1 ? ((s - 1) as 1 | 2 | 3 | 4) : s)) : setTemplatePickerOpen(true))}
                 className="px-5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                <MsIcon name="west" className="text-sm" />
+                <PortalIcon name="west" className="text-sm" />
                 Back to Template
               </button>
               <button
@@ -804,26 +804,26 @@ export function CheckoutPspOnboardingStitchPage() {
                 className="px-5 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
                 onClick={handleTestPing}
               >
-                <MsIcon name="bolt" className="text-sm" />
+                <PortalIcon name="bolt" className="text-sm" />
                 Test Connection &amp; Ping
               </button>
             </div>
             <div className="flex items-center gap-3">
-              <div className="hidden md:flex flex-col text-right mr-2">
+              <div className="hidden md:flex flex-col text-end me-2">
                 <span className="text-[11px] font-bold text-on-surface">{stepMeta[step].title}</span>
                 <span className="text-[10px] text-outline">{stepMeta[step].subtitle}</span>
               </div>
               <button
                 type="button"
                 onClick={handleNextOrActivate}
-                className="px-6 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold shadow-md transition-all flex items-center gap-2 cursor-pointer"
               >
                 <span>{stepMeta[step].nextLabel}</span>
-                <MsIcon name="east" className="text-sm" />
+                <PortalIcon name="east" className="text-sm" />
               </button>
             </div>
           </div>
-          <div className="text-center py-4 border-t border-outline-variant/30">
+          <div className="text-center py-4 border-t border-border/30">
             <p className="text-[11px] text-outline font-mono">
               SEC Rule 17a-4 &amp; PCI-DSS Level 1 Provider Tokenization. All gateway API secrets are encrypted via AWS KMS / CloudHSM envelope encryption. Cluster #04 Alpha Partition.
             </p>
@@ -843,14 +843,14 @@ export function CheckoutPspOnboardingStitchPage() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-headline text-lg font-bold text-on-surface">Select PSP Gateway Template</h2>
-                <p className="text-xs text-tsc">Switch acquiring connector without leaving the wizard</p>
+                <p className="text-xs text-muted-foreground">Switch acquiring connector without leaving the wizard</p>
               </div>
               <button
                 type="button"
                 onClick={() => setTemplatePickerOpen(false)}
-                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-tsc cursor-pointer"
+                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-muted-foreground cursor-pointer"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -862,14 +862,14 @@ export function CheckoutPspOnboardingStitchPage() {
                   className={`p-3.5 rounded-xl text-left border transition-all cursor-pointer ${
                     c.id === selectedConnectorId
                       ? "bg-primary/5 border-primary"
-                      : "bg-surface-container-low border-outline-variant/40 hover:bg-surface-container"
+                      : "bg-surface-container-low border-border/40 hover:bg-surface-container"
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-on-surface">{c.name}</span>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-container-highest text-tsc">{c.status}</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-container-highest text-muted-foreground">{c.status}</span>
                   </div>
-                  <p className="text-[11px] text-tsc mt-1">{c.subtitle}</p>
+                  <p className="text-[11px] text-muted-foreground mt-1">{c.subtitle}</p>
                 </button>
               ))}
             </div>
@@ -879,7 +879,7 @@ export function CheckoutPspOnboardingStitchPage() {
 
       {so0 && (
         <div
-          className="fixed inset-0 top-16 left-0 md:left-72 z-50 flex items-center justify-center p-6 bg-[#1a1c1b]/60 backdrop-blur-sm overflow-y-auto"
+          className="fixed inset-0 top-16 start-0 md:start-72 z-50 flex items-center justify-center p-6 bg-[#1a1c1b]/60 backdrop-blur-sm overflow-y-auto"
           onClick={() => setSo0(false)}
         >
           <div
@@ -900,23 +900,23 @@ export function CheckoutPspOnboardingStitchPage() {
                   </div>
                   <div>
                     <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight">Gateway Authentication &amp; Ping Failed</h2>
-                    <p className="text-xs text-tsc mt-1 font-body leading-relaxed">
+                    <p className="text-xs text-muted-foreground mt-1 font-body leading-relaxed">
                       {instanceName} failed pre-flight handshake at cryptographic key validation and edge webhook response.
                     </p>
                   </div>
                 </div>
                 <button
-                  className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-tsc hover:text-on-surface transition-colors cursor-pointer shrink-0"
+                  className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-muted-foreground hover:text-on-surface transition-colors cursor-pointer shrink-0"
                   type="button"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
             </div>
             <div className="p-7 space-y-6 max-h-[calc(85vh-140px)] overflow-y-auto">
               <div className="p-4 rounded-xl bg-error-container/40 flex items-start gap-3.5">
-                <div className="w-8 h-8 rounded-lg bg-error text-on-error flex items-center justify-center shrink-0 mt-0.5 shadow-sm"><MsIcon name="key_off" className="text-[20px]" /></div>
+                <div className="w-8 h-8 rounded-lg bg-error text-destructive-foreground flex items-center justify-center shrink-0 mt-0.5 shadow-sm"><PortalIcon name="key_off" className="text-[20px]" /></div>
                 <div className="space-y-1">
                   <h3 className="text-xs font-bold font-label uppercase tracking-wide text-error">HTTP 401 Unauthorized: Invalid Secret Key Signature</h3>
                   <p className="text-xs text-on-surface-variant font-body leading-relaxed">
@@ -926,89 +926,89 @@ export function CheckoutPspOnboardingStitchPage() {
               </div>
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-label font-bold uppercase tracking-wider text-tsc">Diagnostic Probe Results (4 of 4 Completed)</span>
-                  <span className="text-[11px] font-mono text-tsc">TLS 1.3 / ECHD-RSA</span>
+                  <span className="text-[11px] font-label font-bold uppercase tracking-wider text-muted-foreground">Diagnostic Probe Results (4 of 4 Completed)</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">TLS 1.3 / ECHD-RSA</span>
                 </div>
                 <div className="bg-surface-container-low rounded-xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-lowest">
                     <div className="flex items-center gap-3">
-                      <div className="w-6 h-6 rounded-full bg-primary-fixed flex items-center justify-center text-primary shrink-0"><MsIcon name="check" className="text-[15px] font-bold" /></div>
+                      <div className="w-6 h-6 rounded-full bg-primary-fixed flex items-center justify-center text-primary shrink-0"><PortalIcon name="check" className="text-[15px] font-bold" /></div>
                       <div>
                         <span className="text-xs font-bold text-on-surface block">DNS &amp; Route Resolution</span>
-                        <span className="text-[11px] text-tsc font-mono">api.stripe.com → 54.187.12.80</span>
+                        <span className="text-[11px] text-muted-foreground font-mono">api.stripe.com → 54.187.12.80</span>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <span className="text-[11px] font-bold text-primary px-2 py-0.5 rounded bg-primary-fixed/60 font-mono">200 OK</span>
-                      <span className="block text-[10px] text-tsc font-mono mt-0.5">1.8ms</span>
+                      <span className="block text-[10px] text-muted-foreground font-mono mt-0.5">1.8ms</span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-lowest">
                     <div className="flex items-center gap-3">
-                      <div className="w-6 h-6 rounded-full bg-primary-fixed flex items-center justify-center text-primary shrink-0"><MsIcon name="check" className="text-[15px] font-bold" /></div>
+                      <div className="w-6 h-6 rounded-full bg-primary-fixed flex items-center justify-center text-primary shrink-0"><PortalIcon name="check" className="text-[15px] font-bold" /></div>
                       <div>
                         <span className="text-xs font-bold text-on-surface block">Publishable Client Key Format</span>
-                        <span className="text-[11px] text-tsc font-mono">{pubKey}</span>
+                        <span className="text-[11px] text-muted-foreground font-mono">{pubKey}</span>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <span className="text-[11px] font-bold text-primary px-2 py-0.5 rounded bg-primary-fixed/60 font-mono">Validated</span>
-                      <span className="block text-[10px] text-tsc font-mono mt-0.5">Static Regex</span>
+                      <span className="block text-[10px] text-muted-foreground font-mono mt-0.5">Static Regex</span>
                     </div>
                   </div>
                   <div className="p-3 rounded-lg bg-error-container/30 space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-6 h-6 rounded-full bg-error text-on-error flex items-center justify-center shrink-0"><MsIcon name="close" className="text-[15px] font-bold" /></div>
+                        <div className="w-6 h-6 rounded-full bg-error text-destructive-foreground flex items-center justify-center shrink-0"><PortalIcon name="close" className="text-[15px] font-bold" /></div>
                         <div>
                           <span className="text-xs font-bold text-on-surface block">Restricted Secret Key Auth (HSM Enclave)</span>
                           <span className="text-[11px] text-error font-mono font-semibold">Authentication Rejection</span>
                         </div>
                       </div>
-                      <div className="text-right">
-                        <span className="text-[11px] font-bold text-on-error bg-error px-2 py-0.5 rounded font-mono">FAILED (HTTP 401)</span>
+                      <div className="text-end">
+                        <span className="text-[11px] font-bold text-destructive-foreground bg-error px-2 py-0.5 rounded font-mono">FAILED (HTTP 401)</span>
                         <span className="block text-[10px] text-error font-mono mt-0.5">38ms</span>
                       </div>
                     </div>
-                    <p className="text-[11px] text-on-surface-variant pl-9 leading-relaxed">HMAC signature verification failed against {selectedConnector.name} API endpoint. Secret may be expired, IP-restricted, or a placeholder value.</p>
+                    <p className="text-[11px] text-on-surface-variant ps-9 leading-relaxed">HMAC signature verification failed against {selectedConnector.name} API endpoint. Secret may be expired, IP-restricted, or a placeholder value.</p>
                   </div>
                   <div className="p-3 rounded-lg bg-secondary-container/50 space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-6 h-6 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0"><MsIcon name="warning" className="text-[15px] font-bold" /></div>
+                        <div className="w-6 h-6 rounded-full bg-tertiary-container text-on-tertiary-container flex items-center justify-center shrink-0"><PortalIcon name="warning" className="text-[15px] font-bold" /></div>
                         <div>
                           <span className="text-xs font-bold text-on-surface block">Webhook Challenge Echo</span>
-                          <span className="text-[11px] text-tsc font-mono">POST /v1/webhooks/ingest</span>
+                          <span className="text-[11px] text-muted-foreground font-mono">POST /v1/webhooks/ingest</span>
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-end">
                         <span className="text-[11px] font-bold text-on-tertiary-container bg-tertiary-container/40 px-2 py-0.5 rounded font-mono">TIMED OUT</span>
-                        <span className="block text-[10px] text-tsc font-mono mt-0.5">5004ms</span>
+                        <span className="block text-[10px] text-muted-foreground font-mono mt-0.5">5004ms</span>
                       </div>
                     </div>
-                    <p className="text-[11px] text-on-surface-variant pl-9 leading-relaxed">Ingress edge did not receive ack within 5000ms. Check TLS cert or firewall rules.</p>
+                    <p className="text-[11px] text-on-surface-variant ps-9 leading-relaxed">Ingress edge did not receive ack within 5000ms. Check TLS cert or firewall rules.</p>
                   </div>
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-surface-container space-y-3">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="build_circle" className="text-tsc text-[18px]" />
+                  <PortalIcon name="build_circle" className="text-muted-foreground text-[18px]" />
                   <span className="text-xs font-bold uppercase tracking-wider text-on-surface font-label">Recommended Remediation Runbook</span>
                 </div>
-                <ul className="text-xs text-on-surface-variant space-y-2.5 font-body leading-relaxed pl-1">
+                <ul className="text-xs text-on-surface-variant space-y-2.5 font-body leading-relaxed ps-1">
                   <li className="flex items-start gap-2.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-tsc mt-1.5 shrink-0"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground mt-1.5 shrink-0"></span>
                     <span>Verify Restricted Secret Key in your {selectedConnector.name} Dashboard under <strong className="text-on-surface font-semibold">Developers &gt; API Keys</strong>.</span>
                   </li>
                   <li className="flex items-start gap-2.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-tsc mt-1.5 shrink-0"></span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground mt-1.5 shrink-0"></span>
                     <span>Whitelist TerraDesk outbound NAT IPs: <code className="px-1 py-0.5 rounded bg-surface-container-highest font-mono text-[11px] text-on-surface font-semibold">194.168.10.42</code> and <code className="px-1 py-0.5 rounded bg-surface-container-highest font-mono text-[11px] text-on-surface font-semibold">194.168.10.43</code>.</span>
                   </li>
                 </ul>
               </div>
               <div className="px-3.5 py-3 rounded-lg bg-surface-container-high/60 flex items-center justify-between text-[11px]">
-                <div className="flex items-center gap-2 text-tsc">
-                  <MsIcon name="verified_user" className="text-[16px] text-tsc" />
+                <div className="flex items-center gap-2 text-muted-foreground">
+                  <PortalIcon name="verified_user" className="text-[16px] text-muted-foreground" />
                   <span>Failed authentication attempts are logged to immutable WORM audit logs.</span>
                 </div>
                 <span className="font-mono text-[10px] font-bold text-on-surface px-2 py-0.5 bg-surface-container-lowest rounded">#INC-PSP-94102-AUTH</span>
@@ -1016,11 +1016,11 @@ export function CheckoutPspOnboardingStitchPage() {
             </div>
             <div className="px-7 py-4 bg-surface-container-low flex items-center justify-between gap-4">
               <button
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-tsc hover:text-on-surface transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors cursor-pointer"
                 type="button"
                 onClick={handleDownloadDebugLogs}
               >
-                <MsIcon name="data_object" className="text-[16px]" />
+                <PortalIcon name="data_object" className="text-[16px]" />
                 <span>View Raw Debug Logs (.json)</span>
               </button>
               <div className="flex items-center gap-3">
@@ -1036,12 +1036,12 @@ export function CheckoutPspOnboardingStitchPage() {
                   Cancel &amp; Return to Step 2
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-error hover:opacity-90 text-on-error text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-error hover:opacity-90 text-destructive-foreground text-xs font-bold transition-all shadow-sm flex items-center gap-2 cursor-pointer"
                   type="button"
                   onClick={handleRetryWithSandboxCredential}
                 >
                   <span>Re-Enter Credentials &amp; Retry Ping</span>
-                  <MsIcon name="refresh" className="text-[15px]" />
+                  <PortalIcon name="refresh" className="text-[15px]" />
                 </button>
               </div>
             </div>

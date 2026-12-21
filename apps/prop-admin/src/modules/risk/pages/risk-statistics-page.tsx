@@ -396,7 +396,7 @@ export function RiskStatisticsPage() {
               variant="outline"
               onClick={exportCsv}
             >
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
           </div>
         }
@@ -594,7 +594,7 @@ export function RiskStatisticsPage() {
                 <p className="font-headline text-sm font-bold tabular-nums">
                   {formatCurrency(stressedRevenue, currency)}
                   {stress > 0 && (
-                    <span className="ml-1 text-rose-600 dark:text-rose-400">
+                    <span className="ms-1 text-rose-600 dark:text-rose-400">
                       ({formatCurrency(stressedRevenue - totalRevenue, currency)})
                     </span>
                   )}
@@ -603,7 +603,7 @@ export function RiskStatisticsPage() {
               <div className="rounded-md bg-muted/40 p-2">
                 <p className="text-muted-foreground">Margin</p>
                 <p className={`font-headline text-sm font-bold tabular-nums ${stressedMargin < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}>
-                  {stressedMargin}%{stress > 0 && <span className="ml-1 text-muted-foreground">vs {overallMargin}%</span>}
+                  {stressedMargin}%{stress > 0 && <span className="ms-1 text-muted-foreground">vs {overallMargin}%</span>}
                 </p>
               </div>
             </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -915,24 +915,24 @@ export function FinancialReportsLibraryStitchPage() {
         onChange={handleImportFile}
       />
       <div className="pt-4 pb-2 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-[11px] font-bold tracking-wider text-tsc uppercase font-mono">
+        <div className="flex items-center gap-2 text-[11px] font-bold tracking-wider text-muted-foreground uppercase font-mono">
           <span>FINANCIAL LEDGER</span>
-          <span className="text-outline-variant">/</span>
+          <span className="text-muted-foreground/60">/</span>
           <span>STATUTORY &amp; REGULATORY REPORTING</span>
-          <span className="text-outline-variant">/</span>
+          <span className="text-muted-foreground/60">/</span>
           <span className="text-primary">FINANCIAL REPORTS LIBRARY</span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide bg-surface-container text-on-surface-variant font-mono">
-            <MsIcon name="verified" className="text-[13px] text-primary" />
+            <PortalIcon name="verified" className="text-[13px] text-primary" />
             US GAAP &amp; IFRS COMPLIANT
           </span>
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide bg-surface-container text-on-surface-variant font-mono">
-            <MsIcon name="history_edu" className="text-[13px] text-tertiary" />
+            <PortalIcon name="history_edu" className="text-[13px] text-tertiary" />
             SEC RULE 17A-4 WORM LEDGER
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide bg-primary-fixed text-on-primary-fixed-variant font-mono">
-            <MsIcon name="gavel" className="text-[13px]" />
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wide bg-primary-fixed text-primary-foreground-fixed-variant font-mono">
+            <PortalIcon name="gavel" className="text-[13px]" />
             AUDIT TRAIL CERTIFIED
           </span>
         </div>
@@ -942,16 +942,16 @@ export function FinancialReportsLibraryStitchPage() {
         <section className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-6 pt-2">
           <div className="flex flex-col gap-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2 mb-1">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight bg-primary-fixed text-on-primary-fixed-variant">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight bg-primary-fixed text-primary-foreground-fixed-variant">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                 SEC Rule 17a-4 Attested
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight bg-surface-container-high text-on-surface-variant">
-                <MsIcon name="balance" className="text-[13px] text-tertiary" />
+                <PortalIcon name="balance" className="text-[13px] text-tertiary" />
                 GAAP ASC 205 / IFRS 1 Ready
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold tracking-tight bg-secondary-container text-on-secondary-container">
-                <MsIcon name="lock_clock" className="text-[13px] text-primary" />
+                <PortalIcon name="lock_clock" className="text-[13px] text-primary" />
                 Audit Immutability: Active
               </span>
             </div>
@@ -969,16 +969,16 @@ export function FinancialReportsLibraryStitchPage() {
               type="button"
               onClick={() => importInputRef.current?.click()}
             >
-              <MsIcon name="cloud_upload" className="text-[18px] text-tsc" />
+              <PortalIcon name="cloud_upload" className="text-[18px] text-muted-foreground" />
               <span>Import</span>
             </button>
             <button
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary font-semibold text-xs tracking-wide transition-all duration-200 shadow-sm hover:bg-[#3d664a] hover:shadow-md active:scale-[0.98]"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs tracking-wide transition-all duration-200 shadow-sm hover:bg-[#3d664a] hover:shadow-md active:scale-[0.98]"
               id="btnNewReport"
               type="button"
               onClick={openWizardForNew}
             >
-              <MsIcon name="add_circle" className="text-[18px]" />
+              <PortalIcon name="add_circle" className="text-[18px]" />
               <span>+ New Report</span>
             </button>
           </div>
@@ -987,9 +987,9 @@ export function FinancialReportsLibraryStitchPage() {
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Standard Reports</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Standard Reports</span>
               <div className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="gavel" className="text-[18px]" />
+                <PortalIcon name="gavel" className="text-[18px]" />
               </div>
             </div>
             <div>
@@ -999,9 +999,9 @@ export function FinancialReportsLibraryStitchPage() {
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Custom Reports</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Custom Reports</span>
               <div className="w-8 h-8 rounded-lg bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed-variant">
-                <MsIcon name="tune" className="text-[18px]" />
+                <PortalIcon name="tune" className="text-[18px]" />
               </div>
             </div>
             <div>
@@ -1011,9 +1011,9 @@ export function FinancialReportsLibraryStitchPage() {
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Scheduled Reports</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Scheduled Reports</span>
               <div className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="event_repeat" className="text-[18px]" />
+                <PortalIcon name="event_repeat" className="text-[18px]" />
               </div>
             </div>
             <div>
@@ -1023,9 +1023,9 @@ export function FinancialReportsLibraryStitchPage() {
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Last Generated</span>
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Generated</span>
               <div className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface-variant">
-                <MsIcon name="history" className="text-[18px]" />
+                <PortalIcon name="history" className="text-[18px]" />
               </div>
             </div>
             <div>
@@ -1046,9 +1046,9 @@ export function FinancialReportsLibraryStitchPage() {
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between transition-transform duration-200 hover:-translate-y-0.5">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold uppercase tracking-wider text-tsc">Pending Queue</span>
-              <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant">
-                <MsIcon name="bolt" className="text-[18px]" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pending Queue</span>
+              <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant">
+                <PortalIcon name="bolt" className="text-[18px]" />
               </div>
             </div>
             <div>
@@ -1063,9 +1063,9 @@ export function FinancialReportsLibraryStitchPage() {
         <section className="p-4 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] mb-8 flex flex-col gap-4">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="relative flex-1 max-w-2xl">
-              <MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-tsc text-[20px]" />
+              <PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground text-[20px]" />
               <input
-                className="w-full pl-11 pr-14 py-2.5 rounded-xl bg-surface-container-low text-on-surface placeholder:text-on-surface-variant/70 text-xs focus:outline-none focus:bg-surface-container transition-all"
+                className="w-full ps-11 pe-14 py-2.5 rounded-xl bg-surface-container-low text-on-surface placeholder:text-on-surface-variant/70 text-xs focus:outline-none focus:bg-surface-container transition-all"
                 id="reportSearch"
                 placeholder="Search reports by name, code, standard, or archetype..."
                 type="text"
@@ -1076,12 +1076,12 @@ export function FinancialReportsLibraryStitchPage() {
                 <button
                   type="button"
                   onClick={() => setSearchQuery("")}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] font-mono text-tsc font-semibold hover:text-on-surface"
+                  className="absolute end-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] font-mono text-muted-foreground font-semibold hover:text-on-surface"
                 >
                   Clear
                 </button>
               ) : (
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] font-mono text-tsc font-semibold">
+                <span className="absolute end-3 top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] font-mono text-muted-foreground font-semibold">
                   ⌘K
                 </span>
               )}
@@ -1089,7 +1089,7 @@ export function FinancialReportsLibraryStitchPage() {
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative">
                 <select
-                  className="appearance-none pl-3 pr-8 py-2 text-xs font-semibold rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus:outline-none"
+                  className="appearance-none ps-3 pe-8 py-2 text-xs font-semibold rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus:outline-none"
                   id="scheduleFilter"
                   value={scheduleFilter}
                   onChange={(e) => setScheduleFilter(e.target.value as "all" | "scheduled" | "ondemand")}
@@ -1098,11 +1098,11 @@ export function FinancialReportsLibraryStitchPage() {
                   <option value="scheduled">Scheduled</option>
                   <option value="ondemand">On-demand</option>
                 </select>
-                <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-tsc text-[16px]" />
+                <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground text-[16px]" />
               </div>
               <div className="relative">
                 <select
-                  className="appearance-none pl-3 pr-8 py-2 text-xs font-semibold rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus:outline-none"
+                  className="appearance-none ps-3 pe-8 py-2 text-xs font-semibold rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus:outline-none"
                   id="formatFilter"
                   value={formatFilter}
                   onChange={(e) => setFormatFilter(e.target.value as "all" | ReportFormat)}
@@ -1112,11 +1112,11 @@ export function FinancialReportsLibraryStitchPage() {
                   <option value="CSV">CSV</option>
                   <option value="XLSX">XLSX</option>
                 </select>
-                <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-tsc text-[16px]" />
+                <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground text-[16px]" />
               </div>
               <div className="relative">
                 <select
-                  className="appearance-none pl-3 pr-8 py-2 text-xs font-semibold rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus:outline-none"
+                  className="appearance-none ps-3 pe-8 py-2 text-xs font-semibold rounded-xl bg-surface-container-low text-on-surface hover:bg-surface-container cursor-pointer transition-colors focus:outline-none"
                   id="sortFilter"
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as "recent" | "name" | "freq")}
@@ -1125,7 +1125,7 @@ export function FinancialReportsLibraryStitchPage() {
                   <option value="name">Sort by: Name (A-Z)</option>
                   <option value="freq">Sort by: Frequency</option>
                 </select>
-                <MsIcon name="sort" className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-tsc text-[16px]" />
+                <PortalIcon name="sort" className="absolute end-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground text-[16px]" />
               </div>
             </div>
           </div>
@@ -1145,7 +1145,7 @@ export function FinancialReportsLibraryStitchPage() {
                   key={pill.id}
                   className={`cat-pill px-3.5 py-1.5 rounded-full font-semibold transition-all whitespace-nowrap ${
                     active
-                      ? "bg-primary text-on-primary shadow-sm"
+                      ? "bg-primary text-primary-foreground shadow-sm"
                       : "bg-surface-container text-on-surface-variant hover:bg-surface-container-high"
                   }`}
                   type="button"
@@ -1161,7 +1161,7 @@ export function FinancialReportsLibraryStitchPage() {
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12" id="reportsGrid">
           {filteredReports.length === 0 ? (
             <div className="col-span-full p-10 rounded-2xl bg-surface-container-lowest text-center space-y-3">
-              <MsIcon name="find_in_page" className="text-[36px] text-tsc" />
+              <PortalIcon name="find_in_page" className="text-[36px] text-muted-foreground" />
               <h3 className="font-headline text-base font-bold text-on-surface">No Financial Reports Match Filters</h3>
               <p className="text-xs text-on-surface-variant">
                 Adjust category, schedule, or format filters or create a new GAAP/IFRS definition.
@@ -1187,13 +1187,13 @@ export function FinancialReportsLibraryStitchPage() {
                   : report.badgeTone === "secondary"
                     ? "bg-secondary-container text-on-secondary-container"
                     : report.badgeTone === "compliance"
-                      ? "bg-primary-fixed text-on-primary-fixed-variant"
+                      ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                       : "bg-surface-container text-on-surface-variant";
               const dotCls =
                 report.badgeTone === "tertiary"
                   ? "bg-tertiary"
                   : report.badgeTone === "secondary"
-                    ? "bg-tsc"
+                    ? "bg-muted-foreground"
                     : "bg-primary";
 
               return (
@@ -1220,9 +1220,9 @@ export function FinancialReportsLibraryStitchPage() {
                     </div>
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="font-mono text-[10px] text-tsc font-semibold">{report.code}</span>
+                        <span className="font-mono text-[10px] text-muted-foreground font-semibold">{report.code}</span>
                         {report.status === "Inactive Draft" && (
-                          <span className="px-2 py-0.5 rounded bg-surface-container text-[10px] font-bold text-tsc">
+                          <span className="px-2 py-0.5 rounded bg-surface-container text-[10px] font-bold text-muted-foreground">
                             Inactive Draft
                           </span>
                         )}
@@ -1236,23 +1236,23 @@ export function FinancialReportsLibraryStitchPage() {
                     </div>
                     <div className="mt-2 space-y-1.5 pt-3 bg-surface-container-low/40 rounded-xl p-3">
                       <div className="flex items-center justify-between text-[11px] gap-2">
-                        <span className="text-tsc flex items-center gap-1.5 shrink-0">
-                          <MsIcon name={report.scheduleMode === "ondemand" ? "touch_app" : "schedule"} className="text-[14px]" />
+                        <span className="text-muted-foreground flex items-center gap-1.5 shrink-0">
+                          <PortalIcon name={report.scheduleMode === "ondemand" ? "touch_app" : "schedule"} className="text-[14px]" />
                           {report.scheduleMode === "ondemand" ? "Schedule Mode" : "Next Run"}
                         </span>
-                        <span className="font-semibold text-on-surface text-right truncate">{report.nextRun}</span>
+                        <span className="font-semibold text-on-surface text-end truncate">{report.nextRun}</span>
                       </div>
                       <div className="flex items-center justify-between text-[11px] gap-2">
-                        <span className="text-tsc flex items-center gap-1.5 shrink-0">
-                          <MsIcon
+                        <span className="text-muted-foreground flex items-center gap-1.5 shrink-0">
+                          <PortalIcon
                             name={report.lastRunStatus === "Success" ? "check_circle" : "pending"}
-                            className={`text-[14px] ${report.lastRunStatus === "Success" ? "text-primary" : "text-tsc"}`}
+                            className={`text-[14px] ${report.lastRunStatus === "Success" ? "text-primary" : "text-muted-foreground"}`}
                           />
                           Last Run
                         </span>
                         <span
                           className={`font-semibold text-right truncate ${
-                            report.lastRunStatus === "Success" ? "text-primary" : "text-tsc"
+                            report.lastRunStatus === "Success" ? "text-primary" : "text-muted-foreground"
                           }`}
                         >
                           {report.lastRun}
@@ -1262,21 +1262,21 @@ export function FinancialReportsLibraryStitchPage() {
                   </div>
                   <div className="mt-6 pt-4 flex items-center justify-between">
                     <button
-                      className="btn-quick-run inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-[#3d664a] transition-colors"
+                      className="btn-quick-run inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-[#3d664a] transition-colors"
                       type="button"
                       onClick={() => handleGenerateReport(report)}
                     >
-                      <MsIcon name="play_arrow" className="text-[15px]" />
+                      <PortalIcon name="play_arrow" className="text-[15px]" />
                       Generate
                     </button>
-                    <div className="flex items-center gap-1 text-tsc">
+                    <div className="flex items-center gap-1 text-muted-foreground">
                       <button
                         className="p-1.5 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors"
                         title="Edit template"
                         type="button"
                         onClick={() => openWizardForEdit(report)}
                       >
-                        <MsIcon name="edit" className="text-[17px]" />
+                        <PortalIcon name="edit" className="text-[17px]" />
                       </button>
                       <button
                         className="p-1.5 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors"
@@ -1284,7 +1284,7 @@ export function FinancialReportsLibraryStitchPage() {
                         type="button"
                         onClick={() => handleDuplicateReport(report)}
                       >
-                        <MsIcon name="content_copy" className="text-[17px]" />
+                        <PortalIcon name="content_copy" className="text-[17px]" />
                       </button>
                       <button
                         className="p-1.5 rounded-lg hover:bg-surface-container hover:text-on-surface transition-colors"
@@ -1292,7 +1292,7 @@ export function FinancialReportsLibraryStitchPage() {
                         type="button"
                         onClick={() => handleShareWithLps(report)}
                       >
-                        <MsIcon name="share" className="text-[17px]" />
+                        <PortalIcon name="share" className="text-[17px]" />
                       </button>
                       <button
                         className="p-1.5 rounded-lg hover:bg-error-container hover:text-error transition-colors"
@@ -1300,7 +1300,7 @@ export function FinancialReportsLibraryStitchPage() {
                         type="button"
                         onClick={() => setDeleteTargetId(report.id)}
                       >
-                        <MsIcon name="delete" className="text-[17px]" />
+                        <PortalIcon name="delete" className="text-[17px]" />
                       </button>
                     </div>
                   </div>
@@ -1343,14 +1343,14 @@ export function FinancialReportsLibraryStitchPage() {
                 toast({ title: "Audit Log Exported", description: `Downloaded ${generations.length} WORM audit rows as CSV.` });
               }}
             >
-              <MsIcon name="download" className="text-[17px] text-tsc" />
+              <PortalIcon name="download" className="text-[17px] text-muted-foreground" />
               <span>Export Audit Log (CSV)</span>
             </button>
           </div>
 
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-left text-xs text-on-surface">
-              <thead className="bg-surface-container-low text-[11px] font-semibold text-tsc uppercase tracking-wider">
+            <table className="w-full text-start text-xs text-on-surface">
+              <thead className="bg-surface-container-low text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                 <tr>
                   <th className="py-3 px-6">Timestamp (UTC)</th>
                   <th className="py-3 px-4">Report Name</th>
@@ -1360,7 +1360,7 @@ export function FinancialReportsLibraryStitchPage() {
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3">Duration</th>
                   <th className="py-3 px-4">Result</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                  <th className="py-3 px-4 text-end">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y-0">
@@ -1371,12 +1371,12 @@ export function FinancialReportsLibraryStitchPage() {
                       idx % 2 === 1 ? "bg-surface-container-low/10" : ""
                     }`}
                   >
-                    <td className="py-3.5 px-6 font-mono text-[11px] text-tsc whitespace-nowrap">{row.timestamp}</td>
+                    <td className="py-3.5 px-6 font-mono text-[11px] text-muted-foreground whitespace-nowrap">{row.timestamp}</td>
                     <td className="py-3.5 px-4 font-semibold text-on-surface whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setSelectedGenerationId(row.id)}
-                        className="hover:text-primary transition-colors text-left"
+                        className="hover:text-primary transition-colors text-start"
                       >
                         {row.reportName}
                       </button>
@@ -1385,7 +1385,7 @@ export function FinancialReportsLibraryStitchPage() {
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                           row.category === "Compliance"
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : row.category === "Management"
                               ? "bg-secondary-container text-on-secondary-container"
                               : "bg-surface-container text-on-surface-variant"
@@ -1403,31 +1403,31 @@ export function FinancialReportsLibraryStitchPage() {
                       <div className="flex items-center gap-2">
                         {row.isCron ? (
                           <div className="w-6 h-6 rounded-full bg-surface-container-high flex items-center justify-center text-[10px] text-on-surface-variant">
-                            <MsIcon name="smart_toy" className="text-[13px]" />
+                            <PortalIcon name="smart_toy" className="text-[13px]" />
                           </div>
                         ) : (
                           <div
                             className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold ${
                               row.generatedInitials === "SL"
                                 ? "bg-tertiary text-on-tertiary"
-                                : "bg-primary text-on-primary"
+                                : "bg-primary text-primary-foreground"
                             }`}
                           >
                             {row.generatedInitials}
                           </div>
                         )}
-                        <span className={`font-medium ${row.isCron ? "text-tsc" : "text-on-surface"}`}>
+                        <span className={`font-medium ${row.isCron ? "text-muted-foreground" : "text-on-surface"}`}>
                           {row.generatedBy}
                         </span>
                       </div>
                     </td>
                     <td className="py-3.5 px-3 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                         {row.status}
                       </span>
                     </td>
-                    <td className="py-3.5 px-3 font-mono text-tsc whitespace-nowrap">{row.duration}</td>
+                    <td className="py-3.5 px-3 font-mono text-muted-foreground whitespace-nowrap">{row.duration}</td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
                       <button
                         type="button"
@@ -1450,7 +1450,7 @@ export function FinancialReportsLibraryStitchPage() {
                         }}
                         className="inline-flex items-center gap-1 text-primary hover:text-[#3d664a] font-semibold transition-colors"
                       >
-                        <MsIcon
+                        <PortalIcon
                           name={
                             row.format === "CSV"
                               ? "table_view"
@@ -1463,14 +1463,14 @@ export function FinancialReportsLibraryStitchPage() {
                         Download {row.format}
                       </button>
                     </td>
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-end whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => setSelectedGenerationId(row.id)}
-                        className="p-1 rounded text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                        className="p-1 rounded text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                         title="Inspect WORM Signature"
                       >
-                        <MsIcon name="more_horiz" className="text-[18px]" />
+                        <PortalIcon name="more_horiz" className="text-[18px]" />
                       </button>
                     </td>
                   </tr>
@@ -1485,9 +1485,9 @@ export function FinancialReportsLibraryStitchPage() {
                 Showing {(clampedAuditPage - 1) * AUDIT_PAGE_SIZE + 1} to{" "}
                 {Math.min(clampedAuditPage * AUDIT_PAGE_SIZE, generations.length)} of {generations.length} generations
               </span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span className="text-primary font-semibold flex items-center gap-1">
-                <MsIcon name="verified" className="text-[14px]" />
+                <PortalIcon name="verified" className="text-[14px]" />
                 Immutable SEC Rule 17a-4 WORM Record
               </span>
             </div>
@@ -1507,7 +1507,7 @@ export function FinancialReportsLibraryStitchPage() {
                   onClick={() => setAuditPage(page)}
                   className={`px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
                     page === clampedAuditPage
-                      ? "bg-primary text-on-primary"
+                      ? "bg-primary text-primary-foreground"
                       : "bg-surface-container hover:bg-surface-container-high text-on-surface"
                   }`}
                 >
@@ -1530,10 +1530,10 @@ export function FinancialReportsLibraryStitchPage() {
           <div className="flex items-center gap-2 text-on-surface">
             <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
             <span className="font-bold tracking-tight text-[11px]">FINANCIAL REPORTING ENGINE VALIDATED</span>
-            <span className="text-outline-variant">·</span>
+            <span className="text-muted-foreground/60">·</span>
             <span className="text-primary font-semibold text-[11px]">ZERO LEDGER VARIANCE</span>
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-[11px] text-tsc">
+          <div className="flex flex-wrap items-center gap-4 text-[11px] text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <span className="text-on-surface-variant font-medium">Merkle Root:</span>
               <code className="px-2 py-0.5 rounded bg-surface-container-highest text-on-surface font-semibold tracking-tighter">
@@ -1573,28 +1573,28 @@ export function FinancialReportsLibraryStitchPage() {
               <button
                 type="button"
                 onClick={() => setSelectedGenerationId(null)}
-                className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-tsc hover:text-on-surface"
+                className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-muted-foreground hover:text-on-surface"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="rounded-xl bg-surface-container-low p-4 space-y-2 text-xs font-mono">
               <div className="flex justify-between">
-                <span className="text-tsc">Timestamp (UTC):</span>
+                <span className="text-muted-foreground">Timestamp (UTC):</span>
                 <span className="text-on-surface font-semibold">{inspectedGeneration.timestamp}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Generated By:</span>
+                <span className="text-muted-foreground">Generated By:</span>
                 <span className="text-on-surface font-semibold">{inspectedGeneration.generatedBy}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Format / Runtime:</span>
+                <span className="text-muted-foreground">Format / Runtime:</span>
                 <span className="text-on-surface font-semibold">
                   {inspectedGeneration.format} · {inspectedGeneration.duration}
                 </span>
               </div>
-              <div className="pt-2 border-t border-outline-variant/20">
-                <div className="text-[10px] text-tsc uppercase mb-1">WORM SHA-256 Merkle Signature</div>
+              <div className="pt-2 border-t border-border/20">
+                <div className="text-[10px] text-muted-foreground uppercase mb-1">WORM SHA-256 Merkle Signature</div>
                 <div className="p-2 rounded bg-surface-container text-[11px] break-all text-primary font-semibold">
                   {inspectedGeneration.merkleHash}
                 </div>
@@ -1613,7 +1613,7 @@ export function FinancialReportsLibraryStitchPage() {
                 }}
                 className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface inline-flex items-center gap-1.5"
               >
-                <MsIcon name="content_copy" className="text-[15px]" />
+                <PortalIcon name="content_copy" className="text-[15px]" />
                 Copy Signature
               </button>
               <button
@@ -1632,9 +1632,9 @@ export function FinancialReportsLibraryStitchPage() {
                   );
                   setSelectedGenerationId(null);
                 }}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold inline-flex items-center gap-1.5"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold inline-flex items-center gap-1.5"
               >
-                <MsIcon name="download" className="text-[15px]" />
+                <PortalIcon name="download" className="text-[15px]" />
                 Download {inspectedGeneration.format}
               </button>
             </div>
@@ -1661,7 +1661,7 @@ export function FinancialReportsLibraryStitchPage() {
             <div className="p-6 sm:p-7 space-y-5">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-xl bg-error-container/80 flex items-center justify-center shrink-0">
-                  <MsIcon name="delete_forever" className="text-error text-2xl font-bold" fill />
+                  <PortalIcon name="delete_forever" className="text-error text-2xl font-bold" fill />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
@@ -1696,7 +1696,7 @@ export function FinancialReportsLibraryStitchPage() {
                       Report Identifier
                     </div>
                     <div className="text-xs font-mono font-bold text-on-surface mt-0.5 flex items-center gap-1.5">
-                      <MsIcon name="fingerprint" className="text-sm text-primary" />
+                      <PortalIcon name="fingerprint" className="text-sm text-primary" />
                       {deleteTarget.code}
                     </div>
                   </div>
@@ -1705,7 +1705,7 @@ export function FinancialReportsLibraryStitchPage() {
                       Active Cadence
                     </div>
                     <div className="text-xs font-mono font-bold text-on-surface mt-0.5 flex items-center gap-1.5">
-                      <MsIcon name="event_repeat" className="text-sm text-tertiary" />
+                      <PortalIcon name="event_repeat" className="text-sm text-tertiary" />
                       {deleteTarget.nextRun}
                     </div>
                   </div>
@@ -1725,7 +1725,7 @@ export function FinancialReportsLibraryStitchPage() {
                         key={rec.id}
                         className="px-2 py-1 rounded-md bg-surface-container text-xs text-on-surface flex items-center gap-1"
                       >
-                        <MsIcon name="person" className="text-xs text-primary" />
+                        <PortalIcon name="person" className="text-xs text-primary" />
                         {rec.name}
                       </span>
                     ))}
@@ -1733,7 +1733,7 @@ export function FinancialReportsLibraryStitchPage() {
                 </div>
                 <div className="flex items-center justify-between pt-2 text-[11px] text-on-surface-variant">
                   <span className="flex items-center gap-1.5 font-medium">
-                    <MsIcon name="history_edu" className="text-sm text-primary" />
+                    <PortalIcon name="history_edu" className="text-sm text-primary" />
                     Historical Runs Logged
                   </span>
                   <span className="font-mono font-bold text-on-surface">
@@ -1743,7 +1743,7 @@ export function FinancialReportsLibraryStitchPage() {
               </div>
               <div className="bg-tertiary-fixed/30 rounded-xl p-3.5 space-y-1.5">
                 <div className="flex items-center gap-2 text-on-tertiary-fixed font-bold text-xs">
-                  <MsIcon name="gavel" className="text-base text-tertiary" />
+                  <PortalIcon name="gavel" className="text-base text-tertiary" />
                   <span>Regulatory Compliance Notice (SEC Rule 17a-4)</span>
                 </div>
                 <p className="text-[11px] text-on-tertiary-container leading-relaxed">
@@ -1794,23 +1794,23 @@ export function FinancialReportsLibraryStitchPage() {
                   Cancel
                 </button>
                 <button
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container text-tsc text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
+                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container text-muted-foreground text-xs font-semibold transition-colors flex items-center justify-center gap-1.5"
                   id="btn-archive"
                   title="Move definition to inactive archive state instead of permanent purge"
                   type="button"
                   onClick={() => handleConfirmDelete("archive")}
                 >
-                  <MsIcon name="archive" className="text-sm" />
+                  <PortalIcon name="archive" className="text-sm" />
                   Archive Instead
                 </button>
               </div>
               <button
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error hover:opacity-90 active:scale-[0.99] text-on-error text-xs font-bold transition-all shadow-[0_4px_14px_rgba(184,50,48,0.35)] flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error hover:opacity-90 active:scale-[0.99] text-destructive-foreground text-xs font-bold transition-all shadow-[0_4px_14px_rgba(184,50,48,0.35)] flex items-center justify-center gap-2"
                 id="btn-delete-report"
                 type="button"
                 onClick={() => handleConfirmDelete("delete")}
               >
-                <MsIcon name="delete" className="text-base" />
+                <PortalIcon name="delete" className="text-base" />
                 <span>Permanently Delete Report ({deleteTarget.code})</span>
               </button>
             </div>
@@ -1821,7 +1821,7 @@ export function FinancialReportsLibraryStitchPage() {
       {wizardOpen && (
         <>
           <div className="fixed inset-0 z-40 bg-[#1a2e22]/35 backdrop-blur-sm" onClick={() => setWizardOpen(false)} />
-          <aside className="fixed top-16 right-0 bottom-0 w-full lg:w-[74vw] max-w-[1400px] bg-surface-container-lowest z-50 shadow-2xl flex flex-col justify-between overflow-hidden">
+          <aside className="fixed top-16 end-0 bottom-0 w-full lg:w-[74vw] max-w-[1400px] bg-surface-container-lowest z-50 shadow-2xl flex flex-col justify-between overflow-hidden">
             <div className="bg-surface-container-low px-8 py-5 flex flex-col gap-4 shadow-sm relative">
               <div className="flex items-start justify-between">
                 <div className="flex flex-col gap-1.5">
@@ -1829,7 +1829,7 @@ export function FinancialReportsLibraryStitchPage() {
                     <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-tertiary bg-tertiary-fixed/60 px-2.5 py-1 rounded-full">
                       FINANCIAL REPORT COMPOSER // GAAP ASC 205 &amp; IFRS COMPLIANT
                     </span>
-                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-mono font-bold">
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-mono font-bold">
                       <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                       SEC RULE 17A-4 VERIFIED
                     </div>
@@ -1847,7 +1847,7 @@ export function FinancialReportsLibraryStitchPage() {
                   type="button"
                   onClick={() => setWizardOpen(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div className="pt-2">
@@ -1878,11 +1878,11 @@ export function FinancialReportsLibraryStitchPage() {
                         <div
                           className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                             isCurrent || isDone
-                              ? "bg-primary text-on-primary"
+                              ? "bg-primary text-primary-foreground"
                               : "bg-surface-container-highest text-on-surface-variant"
                           }`}
                         >
-                          {isDone ? <MsIcon name="check" className="text-[15px]" /> : step.num}
+                          {isDone ? <PortalIcon name="check" className="text-[15px]" /> : step.num}
                         </div>
                         <div className="flex flex-col leading-tight min-w-0">
                           <span
@@ -1929,11 +1929,11 @@ export function FinancialReportsLibraryStitchPage() {
                               arch.span === 2 ? "col-span-2" : ""
                             } ${
                               selected
-                                ? "bg-primary text-on-primary font-semibold shadow-sm"
+                                ? "bg-primary text-primary-foreground font-semibold shadow-sm"
                                 : "bg-surface-container hover:bg-surface-container-high text-on-surface font-medium"
                             }`}
                           >
-                            <MsIcon name={arch.icon} className="text-[16px]" />
+                            <PortalIcon name={arch.icon} className="text-[16px]" />
                             <span>{arch.label}</span>
                           </button>
                         );
@@ -1978,7 +1978,7 @@ export function FinancialReportsLibraryStitchPage() {
                   </div>
                 </section>
 
-                <div className="h-px bg-outline-variant/30 my-2" />
+                <div className="h-px bg-border/30 my-2" />
 
                 <section className={`space-y-4 rounded-xl ${activeStep === 2 ? "ring-1 ring-primary/30 p-3 -m-3" : ""}`}>
                   <div className="flex items-center justify-between pb-1">
@@ -1995,7 +1995,7 @@ export function FinancialReportsLibraryStitchPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
-                        <MsIcon name="calendar_month" className="text-[15px] text-on-surface-variant" />
+                        <PortalIcon name="calendar_month" className="text-[15px] text-on-surface-variant" />
                         Accounting Period
                       </label>
                       <select
@@ -2011,7 +2011,7 @@ export function FinancialReportsLibraryStitchPage() {
                     </div>
                     <div className="space-y-1.5">
                       <label className="text-xs font-semibold text-on-surface flex items-center gap-1.5">
-                        <MsIcon name="corporate_fare" className="text-[15px] text-on-surface-variant" />
+                        <PortalIcon name="corporate_fare" className="text-[15px] text-on-surface-variant" />
                         Legal Entity / Ledger Rollup
                       </label>
                       <div className="relative">
@@ -2025,7 +2025,7 @@ export function FinancialReportsLibraryStitchPage() {
                           <option>TerraDesk UK Institutional Ltd (LD4)</option>
                           <option>TerraDesk APAC Clearing Pte Ltd (SG1)</option>
                         </select>
-                        <MsIcon name="expand_more" className="text-[18px] text-on-surface-variant absolute right-3 top-2.5 pointer-events-none" />
+                        <PortalIcon name="expand_more" className="text-[18px] text-on-surface-variant absolute end-3 top-2.5 pointer-events-none" />
                       </div>
                     </div>
                   </div>
@@ -2048,7 +2048,7 @@ export function FinancialReportsLibraryStitchPage() {
                       </span>
                     </div>
                     {formComparePrior && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-7">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 ps-7">
                         <div className="space-y-1">
                           <span className="text-[11px] text-on-surface-variant font-medium">Comparison Mode</span>
                           <select
@@ -2074,7 +2074,7 @@ export function FinancialReportsLibraryStitchPage() {
                               className="sr-only peer"
                               type="checkbox"
                             />
-                            <div className="w-8 h-4 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-primary after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary" />
+                            <div className="w-8 h-4 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-on-primary after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary" />
                           </div>
                         </label>
                       </div>
@@ -2082,7 +2082,7 @@ export function FinancialReportsLibraryStitchPage() {
                   </div>
                 </section>
 
-                <div className="h-px bg-outline-variant/30 my-2" />
+                <div className="h-px bg-border/30 my-2" />
 
                 <section className={`space-y-4 rounded-xl ${activeStep === 3 ? "ring-1 ring-primary/30 p-3 -m-3" : ""}`}>
                   <div className="flex items-center justify-between pb-1">
@@ -2103,7 +2103,7 @@ export function FinancialReportsLibraryStitchPage() {
                           className="sr-only peer"
                           type="checkbox"
                         />
-                        <div className="w-8 h-4 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-primary after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary" />
+                        <div className="w-8 h-4 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-on-primary after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary" />
                       </div>
                     </label>
                   </div>
@@ -2122,7 +2122,7 @@ export function FinancialReportsLibraryStitchPage() {
                           <option>Weekly Saturday Early Audit (04:00 UTC)</option>
                           <option>Daily EOD Snapshot (21:00 UTC)</option>
                         </select>
-                        <MsIcon name="schedule" className="text-[18px] text-on-surface-variant absolute right-3 top-2.5 pointer-events-none" />
+                        <PortalIcon name="schedule" className="text-[18px] text-on-surface-variant absolute end-3 top-2.5 pointer-events-none" />
                       </div>
                     </div>
                     <div className="space-y-1.5">
@@ -2153,7 +2153,7 @@ export function FinancialReportsLibraryStitchPage() {
                   </div>
                 </section>
 
-                <div className="h-px bg-outline-variant/30 my-2" />
+                <div className="h-px bg-border/30 my-2" />
 
                 <section className={`space-y-4 rounded-xl ${activeStep === 4 ? "ring-1 ring-primary/30 p-3 -m-3" : ""}`}>
                   <div className="flex items-center justify-between pb-1">
@@ -2175,7 +2175,7 @@ export function FinancialReportsLibraryStitchPage() {
                           id="defaultViewToggle"
                           type="checkbox"
                         />
-                        <div className="w-8 h-4 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-on-primary after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary" />
+                        <div className="w-8 h-4 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-on-primary after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-primary" />
                       </div>
                     </label>
                   </div>
@@ -2185,15 +2185,15 @@ export function FinancialReportsLibraryStitchPage() {
                       {formRecipients.map((rec) => (
                         <div
                           key={rec.id}
-                          className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-full bg-surface-container-low shadow-sm"
+                          className="flex items-center gap-2 ps-2 pe-2.5 py-1.5 rounded-full bg-surface-container-low shadow-sm"
                         >
                           <div
                             className={`w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center ${
                               rec.tone === "tertiary"
                                 ? "bg-tertiary text-on-tertiary"
                                 : rec.tone === "tsc"
-                                  ? "bg-tsc text-on-secondary"
-                                  : "bg-primary text-on-primary"
+                                  ? "bg-muted-foreground text-on-secondary"
+                                  : "bg-primary text-primary-foreground"
                             }`}
                           >
                             {rec.initials}
@@ -2208,7 +2208,7 @@ export function FinancialReportsLibraryStitchPage() {
                             onClick={() => setFormRecipients((prev) => prev.filter((item) => item.id !== rec.id))}
                             className="p-0.5 rounded-full text-on-surface-variant hover:text-error"
                           >
-                            <MsIcon name="close" className="text-[14px]" />
+                            <PortalIcon name="close" className="text-[14px]" />
                           </button>
                         </div>
                       ))}
@@ -2217,7 +2217,7 @@ export function FinancialReportsLibraryStitchPage() {
                         type="button"
                         onClick={() => setAddingRecipient((v) => !v)}
                       >
-                        <MsIcon name="person_add" className="text-[15px]" />
+                        <PortalIcon name="person_add" className="text-[15px]" />
                         <span>Add Recipient</span>
                       </button>
                     </div>
@@ -2240,7 +2240,7 @@ export function FinancialReportsLibraryStitchPage() {
                         <button
                           type="button"
                           onClick={handleAddRecipient}
-                          className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                          className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                         >
                           Confirm
                         </button>
@@ -2269,7 +2269,7 @@ export function FinancialReportsLibraryStitchPage() {
                         type="button"
                         onClick={() => setPreviewZoom((z) => Math.min(1.15, Number((z + 0.08).toFixed(2))))}
                       >
-                        <MsIcon name="zoom_in" className="text-[17px]" />
+                        <PortalIcon name="zoom_in" className="text-[17px]" />
                       </button>
                       <button
                         className="p-1 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container"
@@ -2277,7 +2277,7 @@ export function FinancialReportsLibraryStitchPage() {
                         type="button"
                         onClick={() => setPreviewZoom((z) => Math.max(0.84, Number((z - 0.08).toFixed(2))))}
                       >
-                        <MsIcon name="zoom_out" className="text-[17px]" />
+                        <PortalIcon name="zoom_out" className="text-[17px]" />
                       </button>
                       <button
                         className="p-1.5 rounded text-primary hover:bg-primary/10 flex items-center gap-1 text-[11px] font-semibold"
@@ -2288,7 +2288,7 @@ export function FinancialReportsLibraryStitchPage() {
                           toast({ title: "Preview Refreshed", description: `Sub-ledger values re-synced for ${formArchetype}.` });
                         }}
                       >
-                        <MsIcon name="sync" className="text-[16px]" />
+                        <PortalIcon name="sync" className="text-[16px]" />
                         <span>Refresh</span>
                       </button>
                     </div>
@@ -2298,11 +2298,11 @@ export function FinancialReportsLibraryStitchPage() {
                     style={{ transform: `scale(${previewZoom})` }}
                   >
                     <div className="space-y-6 relative z-0">
-                      <div className="flex items-start justify-between pb-4 border-b border-outline-variant/30">
+                      <div className="flex items-start justify-between pb-4 border-b border-border/30">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-on-primary">
-                              <MsIcon name="account_balance" className="text-[14px]" />
+                            <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-primary-foreground">
+                              <PortalIcon name="account_balance" className="text-[14px]" />
                             </div>
                             <span className="font-headline font-bold text-sm tracking-tight text-on-surface">
                               {formEntityRollup.split("(")[0].trim()}
@@ -2313,7 +2313,7 @@ export function FinancialReportsLibraryStitchPage() {
                           </p>
                           <p className="text-[9px] font-mono text-on-surface-variant">{formArchetype}</p>
                         </div>
-                        <div className="text-right space-y-0.5">
+                        <div className="text-end space-y-0.5">
                           <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-tertiary bg-tertiary-fixed/40 px-2 py-0.5 rounded">
                             {formTier}
                           </span>
@@ -2337,34 +2337,34 @@ export function FinancialReportsLibraryStitchPage() {
                           <div className="flex items-center justify-between text-[11px] font-bold text-primary border-b border-primary/20 pb-1">
                             <span className="tracking-wider uppercase">ASSETS (CURRENT &amp; CUSTODY)</span>
                             <div className="flex gap-8">
-                              <span className="w-24 text-right">Current</span>
-                              {formComparePrior && <span className="w-24 text-right text-on-surface-variant">Prior</span>}
+                              <span className="w-24 text-end">Current</span>
+                              {formComparePrior && <span className="w-24 text-end text-on-surface-variant">Prior</span>}
                             </div>
                           </div>
                           <div className="flex items-center justify-between py-0.5 text-on-surface text-[11px]">
                             <span className="font-body text-xs">Cash and Cash Equivalents</span>
                             <div className="flex gap-8 font-mono">
-                              <span className="w-24 text-right font-semibold">$42,918,450.00</span>
+                              <span className="w-24 text-end font-semibold">$42,918,450.00</span>
                               {formComparePrior && (
-                                <span className="w-24 text-right text-on-surface-variant">$38,204,100.00</span>
+                                <span className="w-24 text-end text-on-surface-variant">$38,204,100.00</span>
                               )}
                             </div>
                           </div>
                           <div className="flex items-center justify-between py-0.5 text-on-surface text-[11px]">
                             <span className="font-body text-xs">Prime Clearing Deposits</span>
                             <div className="flex gap-8 font-mono">
-                              <span className="w-24 text-right font-semibold">$68,500,000.00</span>
+                              <span className="w-24 text-end font-semibold">$68,500,000.00</span>
                               {formComparePrior && (
-                                <span className="w-24 text-right text-on-surface-variant">$62,100,000.00</span>
+                                <span className="w-24 text-end text-on-surface-variant">$62,100,000.00</span>
                               )}
                             </div>
                           </div>
-                          <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-outline-variant/50 text-[11px] font-bold text-on-surface">
+                          <div className="flex items-center justify-between pt-1.5 border-t border-dashed border-border/50 text-[11px] font-bold text-on-surface">
                             <span className="font-body uppercase">Total Current Assets</span>
                             <div className="flex gap-8 font-mono text-primary">
-                              <span className="w-24 text-right font-bold">$123,868,650.00</span>
+                              <span className="w-24 text-end font-bold">$123,868,650.00</span>
                               {formComparePrior && (
-                                <span className="w-24 text-right text-on-surface-variant font-medium">$112,194,100.00</span>
+                                <span className="w-24 text-end text-on-surface-variant font-medium">$112,194,100.00</span>
                               )}
                             </div>
                           </div>
@@ -2373,39 +2373,39 @@ export function FinancialReportsLibraryStitchPage() {
                           <div className="flex items-center justify-between text-[11px] font-bold text-primary border-b border-primary/20 pb-1">
                             <span className="tracking-wider uppercase">LIABILITIES &amp; OWNER&apos;S EQUITY</span>
                             <div className="flex gap-8">
-                              <span className="w-24 text-right">Current</span>
-                              {formComparePrior && <span className="w-24 text-right text-on-surface-variant">Prior</span>}
+                              <span className="w-24 text-end">Current</span>
+                              {formComparePrior && <span className="w-24 text-end text-on-surface-variant">Prior</span>}
                             </div>
                           </div>
                           <div className="flex items-center justify-between py-0.5 text-on-surface text-[11px]">
                             <span className="font-body text-xs">Trader Payout Obligations</span>
                             <div className="flex gap-8 font-mono">
-                              <span className="w-24 text-right font-semibold">$24,180,500.00</span>
+                              <span className="w-24 text-end font-semibold">$24,180,500.00</span>
                               {formComparePrior && (
-                                <span className="w-24 text-right text-on-surface-variant">$21,450,000.00</span>
+                                <span className="w-24 text-end text-on-surface-variant">$21,450,000.00</span>
                               )}
                             </div>
                           </div>
                           <div className="flex items-center justify-between pt-2 border-t-2 border-b-2 border-primary/40 text-[11px] font-bold text-on-surface">
                             <span className="font-body uppercase">Total Liabilities &amp; Equity</span>
                             <div className="flex gap-8 font-mono text-primary">
-                              <span className="w-24 text-right font-bold">$123,868,650.00</span>
+                              <span className="w-24 text-end font-bold">$123,868,650.00</span>
                               {formComparePrior && (
-                                <span className="w-24 text-right text-on-surface-variant font-medium">$112,194,100.00</span>
+                                <span className="w-24 text-end text-on-surface-variant font-medium">$112,194,100.00</span>
                               )}
                             </div>
                           </div>
                         </div>
                       </div>
                     </div>
-                    <div className="pt-6 border-t border-outline-variant/30 flex items-center justify-between text-[9px] font-mono text-on-surface-variant mt-4">
+                    <div className="pt-6 border-t border-border/30 flex items-center justify-between text-[9px] font-mono text-on-surface-variant mt-4">
                       <span>TerraDesk Core v4.18 // GAAP Engine</span>
                       <span>Recipients: {formRecipients.length}</span>
                       <span>Page 1 of 3</span>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 p-3 rounded-xl bg-surface-container-low text-xs text-on-surface-variant">
-                    <MsIcon name="info" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="info" className="text-[16px] text-tertiary" />
                     <span>Real-time values computed dynamically using live sub-ledger sync.</span>
                   </div>
                 </div>
@@ -2416,7 +2416,7 @@ export function FinancialReportsLibraryStitchPage() {
               <div className="flex items-center gap-2.5">
                 <span className="w-2 h-2 rounded-full bg-primary animate-ping" />
                 <div className="flex items-center gap-1.5 text-xs text-on-surface font-medium">
-                  <MsIcon name="lock" className="text-[16px] text-primary" />
+                  <PortalIcon name="lock" className="text-[16px] text-primary" />
                   <span>SEC Rule 17a-4 Compliance: Output cryptographically sealed upon generation.</span>
                 </div>
               </div>
@@ -2433,16 +2433,16 @@ export function FinancialReportsLibraryStitchPage() {
                   type="button"
                   onClick={() => handleSaveWizard("draft")}
                 >
-                  <MsIcon name="bookmark_border" className="text-[16px]" />
+                  <PortalIcon name="bookmark_border" className="text-[16px]" />
                   <span>Save as Inactive Draft</span>
                 </button>
                 <button
-                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d694a] text-on-primary font-bold text-xs shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d694a] text-primary-foreground font-bold text-xs shadow-md hover:shadow-lg transition-all duration-200 flex items-center gap-2"
                   type="button"
                   onClick={() => handleSaveWizard("generate")}
                 >
                   <span>Save &amp; Generate Now</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>

@@ -295,7 +295,7 @@ export function AccountPausesPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="text-right text-xs text-muted-foreground">
+                    <div className="text-end text-xs text-muted-foreground">
                       <p>{new Date(record.createdAt).toLocaleTimeString()}</p>
                       {record.decidedAt && (
                         <p>decided {new Date(record.decidedAt).toLocaleDateString()}</p>
@@ -325,7 +325,7 @@ export function AccountPausesPage() {
                         }
                         onClick={() => setDialog({ kind: "approve", record })}
                       >
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
+                        <CheckCircle2 className="me-1 h-3 w-3" />
                         Approve pause
                       </Button>
                       <Button
@@ -333,7 +333,7 @@ export function AccountPausesPage() {
                         variant="destructive"
                         onClick={() => setDialog({ kind: "reject", record })}
                       >
-                        <XCircle className="mr-1 h-3 w-3" />
+                        <XCircle className="me-1 h-3 w-3" />
                         Reject pause
                       </Button>
                     </div>
@@ -346,7 +346,7 @@ export function AccountPausesPage() {
                         variant="outline"
                         onClick={() => handleResumeEarly(record)}
                       >
-                        <PlayCircle className="mr-1 h-3.5 w-3.5 text-emerald-600" />
+                        <PlayCircle className="me-1 h-3.5 w-3.5 text-emerald-600" />
                         Resume Early
                       </Button>
                     </div>

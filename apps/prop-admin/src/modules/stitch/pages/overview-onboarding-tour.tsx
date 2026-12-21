@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
@@ -350,7 +350,7 @@ export function OverviewOnboardingTourStitchPage() {
               >
                 Platform Governance
               </button>
-              <MsIcon name="chevron_right" className="text-[14px]" />
+              <PortalIcon name="chevron_right" className="text-[14px]" />
               <button
                 type="button"
                 onClick={() => navigate("support")}
@@ -358,7 +358,7 @@ export function OverviewOnboardingTourStitchPage() {
               >
                 Support &amp; Helpdesk
               </button>
-              <MsIcon name="chevron_right" className="text-[14px]" />
+              <PortalIcon name="chevron_right" className="text-[14px]" />
               <span className="text-on-surface">Getting Started</span>
             </div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary-container text-on-secondary-container text-xs font-bold tracking-wide self-start sm:self-auto shadow-sm">
@@ -383,11 +383,11 @@ export function OverviewOnboardingTourStitchPage() {
                 type="button"
                 onClick={() => setSo0(true)}
               >
-                <MsIcon name="refresh" className="text-[18px]" />
+                <PortalIcon name="refresh" className="text-[18px]" />
                 <span>Restart Onboarding</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary hover:opacity-95 text-xs font-bold transition-all shadow-md"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-95 text-xs font-bold transition-all shadow-md"
                 id="resume-tour-btn"
                 type="button"
                 onClick={() => openWalkthroughForStep(currentActiveStep)}
@@ -407,7 +407,7 @@ export function OverviewOnboardingTourStitchPage() {
                 <div className="font-headline text-3xl font-bold text-on-surface">
                   {progressPct}%
                 </div>
-                <p className="text-xs text-tsc font-medium">
+                <p className="text-xs text-muted-foreground font-medium">
                   {completedCount} of {steps.length} core modules certified
                 </p>
               </div>
@@ -435,7 +435,7 @@ export function OverviewOnboardingTourStitchPage() {
                     strokeWidth={4}
                   ></circle>
                 </svg>
-                <MsIcon name="verified" className="absolute text-[20px] text-primary" />
+                <PortalIcon name="verified" className="absolute text-[20px] text-primary" />
               </div>
             </div>
 
@@ -452,12 +452,12 @@ export function OverviewOnboardingTourStitchPage() {
                     {completedCount === steps.length ? "Certified" : "On Track"}
                   </span>
                 </div>
-                <p className="text-xs text-tsc font-medium">
+                <p className="text-xs text-muted-foreground font-medium">
                   Est. {Math.max(0, (steps.length - completedCount) * 12)} min remaining
                 </p>
               </div>
               <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0">
-                <MsIcon name="task_alt" className="text-[24px]" />
+                <PortalIcon name="task_alt" className="text-[24px]" />
               </div>
             </div>
 
@@ -467,10 +467,10 @@ export function OverviewOnboardingTourStitchPage() {
                   Cohort Velocity
                 </div>
                 <div className="font-headline text-3xl font-bold text-on-surface">2 Days</div>
-                <p className="text-xs text-tsc font-medium">Started May 16, 2025 · Target: 5 days</p>
+                <p className="text-xs text-muted-foreground font-medium">Started May 16, 2025 · Target: 5 days</p>
               </div>
               <div className="w-12 h-12 rounded-xl bg-tertiary-container/30 flex items-center justify-center text-tertiary shrink-0">
-                <MsIcon name="calendar_today" className="text-[24px]" />
+                <PortalIcon name="calendar_today" className="text-[24px]" />
               </div>
             </div>
           </div>
@@ -491,7 +491,7 @@ export function OverviewOnboardingTourStitchPage() {
                   Foundation to Production Readiness
                 </div>
               </div>
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-primary text-on-primary self-start md:self-auto">
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-primary text-primary-foreground self-start md:self-auto">
                 Phase 1: Foundations ({progressPct}%)
               </span>
             </div>
@@ -507,10 +507,10 @@ export function OverviewOnboardingTourStitchPage() {
                   <div
                     className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 text-xs font-bold shadow-sm ${
                       s.status === "completed"
-                        ? "bg-primary text-on-primary"
+                        ? "bg-primary text-primary-foreground"
                         : s.status === "in_progress"
                           ? "bg-tertiary text-on-tertiary"
-                          : "bg-surface-container-highest text-tsc"
+                          : "bg-surface-container-highest text-muted-foreground"
                     }`}
                   >
                     {s.status === "completed" ? "✓" : s.id}
@@ -518,7 +518,7 @@ export function OverviewOnboardingTourStitchPage() {
                   <div className="flex flex-col">
                     <span
                       className={`text-xs font-bold ${
-                        s.status === "not_started" ? "text-tsc" : "text-on-surface"
+                        s.status === "not_started" ? "text-muted-foreground" : "text-on-surface"
                       }`}
                     >
                       {s.shortLabel}
@@ -529,7 +529,7 @@ export function OverviewOnboardingTourStitchPage() {
                           ? "text-primary"
                           : s.status === "in_progress"
                             ? "text-tertiary font-bold"
-                            : "text-tsc"
+                            : "text-muted-foreground"
                       }`}
                     >
                       {s.status === "completed"
@@ -577,7 +577,7 @@ export function OverviewOnboardingTourStitchPage() {
                               ? "bg-primary/20 text-primary"
                               : isActive
                                 ? "bg-tertiary text-on-tertiary shadow-sm"
-                                : "bg-surface-container-highest text-tsc"
+                                : "bg-surface-container-highest text-muted-foreground"
                           }`}
                         >
                           {isDone ? "✓" : step.id}
@@ -589,7 +589,7 @@ export function OverviewOnboardingTourStitchPage() {
                               ? "bg-primary/10 text-primary"
                               : isActive
                                 ? "bg-tertiary-fixed text-on-tertiary-fixed"
-                                : "bg-surface-container-highest text-tsc"
+                                : "bg-surface-container-highest text-muted-foreground"
                           }`}
                         >
                           {isDone
@@ -601,7 +601,7 @@ export function OverviewOnboardingTourStitchPage() {
                                 : "Not Started"}
                         </span>
                       </div>
-                      <p className="text-xs text-on-surface-variant pl-8 leading-relaxed">
+                      <p className="text-xs text-on-surface-variant ps-8 leading-relaxed">
                         {step.description}
                       </p>
                     </div>
@@ -615,13 +615,13 @@ export function OverviewOnboardingTourStitchPage() {
                         Completed ✓ · Rewatch
                       </button>
                     ) : (
-                      <div className="flex items-center gap-2 sm:self-center shrink-0 pl-8 sm:pl-0">
+                      <div className="flex items-center gap-2 sm:self-center shrink-0 ps-8 sm:ps-0">
                         <button
                           type="button"
                           onClick={() => openWalkthroughForStep(step)}
                           className={`px-4 py-2 rounded-xl text-xs font-bold transition ${
                             isActive
-                              ? "bg-primary text-on-primary hover:opacity-90 shadow-sm"
+                              ? "bg-primary text-primary-foreground hover:opacity-90 shadow-sm"
                               : "bg-surface-container-high hover:bg-surface-container-highest text-on-surface"
                           }`}
                         >
@@ -630,7 +630,7 @@ export function OverviewOnboardingTourStitchPage() {
                         <button
                           type="button"
                           onClick={() => handleSkipStep(step.id)}
-                          className="px-3 py-2 rounded-xl hover:bg-surface-container text-tsc text-xs font-semibold transition"
+                          className="px-3 py-2 rounded-xl hover:bg-surface-container text-muted-foreground text-xs font-semibold transition"
                         >
                           Skip
                         </button>
@@ -648,7 +648,7 @@ export function OverviewOnboardingTourStitchPage() {
                     Recommended Next Step
                   </span>
                   <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                    <MsIcon name="account_balance_wallet" className="text-[20px]" />
+                    <PortalIcon name="account_balance_wallet" className="text-[20px]" />
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -660,24 +660,24 @@ export function OverviewOnboardingTourStitchPage() {
                     <strong className="text-on-surface">$12,450.00 USD</strong>) is waiting in your sandbox queue to practice the dual-custody approval flow.
                   </p>
                 </div>
-                <div className="p-3 rounded-xl bg-surface-container flex items-center justify-between text-[11px] font-semibold text-tsc">
+                <div className="p-3 rounded-xl bg-surface-container flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
                   <div className="flex items-center gap-1.5">
-                    <MsIcon name="schedule" className="text-[16px] text-primary" />
+                    <PortalIcon name="schedule" className="text-[16px] text-primary" />
                     <span>Estimated: 8 mins</span>
                   </div>
                   <span>Module: Payouts &amp; Rails</span>
                 </div>
                 <div className="space-y-2.5 pt-1">
                   <button
-                    className="w-full py-3 px-4 rounded-xl bg-primary text-on-primary hover:opacity-95 font-bold text-xs flex items-center justify-center gap-2 transition shadow-md"
+                    className="w-full py-3 px-4 rounded-xl bg-primary text-primary-foreground hover:opacity-95 font-bold text-xs flex items-center justify-center gap-2 transition shadow-md"
                     type="button"
                     onClick={handlePayoutSimulation}
                   >
                     <span>Launch Payout Approval Simulation</span>
-                    <MsIcon name="arrow_forward" className="text-[16px]" />
+                    <PortalIcon name="arrow_forward" className="text-[16px]" />
                   </button>
                   <button
-                    className="w-full py-2 text-center text-xs font-semibold text-tsc hover:text-on-surface flex items-center justify-center gap-1 transition"
+                    className="w-full py-2 text-center text-xs font-semibold text-muted-foreground hover:text-on-surface flex items-center justify-center gap-1 transition"
                     type="button"
                     onClick={() => {
                       downloadTextBlob(
@@ -691,7 +691,7 @@ export function OverviewOnboardingTourStitchPage() {
                     }}
                   >
                     <span>Read Payout Compliance SOP (.txt)</span>
-                    <MsIcon name="open_in_new" className="text-[14px]" />
+                    <PortalIcon name="open_in_new" className="text-[14px]" />
                   </button>
                 </div>
               </div>
@@ -699,11 +699,11 @@ export function OverviewOnboardingTourStitchPage() {
               <div className="p-6 rounded-2xl bg-surface-container-low shadow-sm space-y-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-surface-container-highest flex items-center justify-center text-primary shrink-0">
-                    <MsIcon name="support_agent" className="text-[20px]" />
+                    <PortalIcon name="support_agent" className="text-[20px]" />
                   </div>
                   <div>
                     <h4 className="text-xs font-bold text-on-surface">Need Live Desk Assistance?</h4>
-                    <p className="text-[11px] text-tsc">Institutional desk is online 24/5</p>
+                    <p className="text-[11px] text-muted-foreground">Institutional desk is online 24/5</p>
                   </div>
                 </div>
                 <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -740,7 +740,7 @@ export function OverviewOnboardingTourStitchPage() {
                 className="text-xs font-bold text-primary hover:underline flex items-center gap-1 self-start sm:self-auto"
               >
                 <span>Browse Knowledge Base</span>
-                <MsIcon name="chevron_right" className="text-[16px]" />
+                <PortalIcon name="chevron_right" className="text-[16px]" />
               </button>
             </div>
 
@@ -753,7 +753,7 @@ export function OverviewOnboardingTourStitchPage() {
                   <button
                     type="button"
                     onClick={() => openWalkthroughVideo(idx)}
-                    className="relative h-44 w-full bg-[#1b201d] overflow-hidden text-left"
+                    className="relative h-44 w-full bg-[#1b201d] overflow-hidden text-start"
                   >
                     <div className="absolute inset-0 bg-gradient-to-br from-[#233227] via-[#1b201d] to-[#151816] p-4 flex flex-col justify-between">
                       <div className="flex items-center justify-between text-[10px] font-mono text-white/70">
@@ -769,10 +769,10 @@ export function OverviewOnboardingTourStitchPage() {
                     </div>
                     <div className="absolute inset-0 bg-inverse-surface/35 flex items-center justify-center">
                       <div className="w-12 h-12 rounded-full bg-surface-container-lowest/90 text-primary flex items-center justify-center shadow-lg group-hover:scale-110 transition">
-                        <MsIcon name="play_arrow" className="text-[24px]" fill />
+                        <PortalIcon name="play_arrow" className="text-[24px]" fill />
                       </div>
                     </div>
-                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-inverse-surface/80 text-inverse-on-surface text-[10px] font-bold">
+                    <span className="absolute bottom-2 end-2 px-2 py-0.5 rounded bg-inverse-surface/80 text-inverse-on-surface text-[10px] font-bold">
                       {vid.durationLabel}
                     </span>
                   </button>
@@ -784,7 +784,7 @@ export function OverviewOnboardingTourStitchPage() {
                       <h3 className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors leading-snug">
                         {vid.title}
                       </h3>
-                      <p className="text-[11px] text-tsc">
+                      <p className="text-[11px] text-muted-foreground">
                         {vid.speaker} · {vid.role}
                       </p>
                     </div>
@@ -794,7 +794,7 @@ export function OverviewOnboardingTourStitchPage() {
                       className="text-xs font-bold text-primary flex items-center gap-1 pt-1 hover:underline self-start"
                     >
                       <span>Watch Walkthrough</span>
-                      <MsIcon name="arrow_forward" className="text-[14px]" />
+                      <PortalIcon name="arrow_forward" className="text-[14px]" />
                     </button>
                   </div>
                 </div>
@@ -802,9 +802,9 @@ export function OverviewOnboardingTourStitchPage() {
             </div>
           </div>
 
-          <div className="pt-4 pb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between text-[11px] text-tsc gap-3">
+          <div className="pt-4 pb-8 flex flex-col sm:flex-row items-start sm:items-center justify-between text-[11px] text-muted-foreground gap-3">
             <div className="flex items-center gap-2">
-              <MsIcon name="verified_user" className="text-[16px] text-primary" />
+              <PortalIcon name="verified_user" className="text-[16px] text-primary" />
               <span>TerraDesk Operator Onboarding v4.2 · Track ID #TRK-OB-94182</span>
             </div>
             <div>SEC 17a-4 / FINRA 4511 Operator Readiness Ledger Verified · Node: LD4-ONBOARD-01</div>
@@ -820,18 +820,18 @@ export function OverviewOnboardingTourStitchPage() {
             if (e.target === e.currentTarget) setSo0(false);
           }}
         >
-          <div className="relative w-full max-w-lg bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_-15px_rgba(46,50,48,0.25)] p-6 sm:p-7 text-left overflow-hidden">
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-error via-tertiary to-error"></div>
+          <div className="relative w-full max-w-lg bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_-15px_rgba(46,50,48,0.25)] p-6 sm:p-7 text-start overflow-hidden">
+            <div className="absolute top-0 start-0 end-0 h-1.5 bg-gradient-to-r from-error via-tertiary to-error"></div>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-full bg-error-container/60 text-error flex items-center justify-center shrink-0 shadow-sm">
-                <MsIcon name="restart_alt" className="text-[26px]" />
+                <PortalIcon name="restart_alt" className="text-[26px]" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-error">
                     Destructive Action
                   </span>
-                  <span className="text-outline-variant text-xs">•</span>
+                  <span className="text-muted-foreground/60 text-xs">•</span>
                   <span className="text-xs text-on-surface-variant font-medium">
                     Checkpoint Rollback
                   </span>
@@ -851,19 +851,19 @@ export function OverviewOnboardingTourStitchPage() {
 
             <div className="bg-surface-container-low rounded-xl p-4 my-5 space-y-3">
               <div className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
-                <MsIcon name="report_problem" className="text-[16px] text-error" />
+                <PortalIcon name="report_problem" className="text-[16px] text-error" />
                 <span>System &amp; Telemetry Impacts</span>
               </div>
               <ul className="space-y-2.5 text-xs text-on-surface leading-relaxed">
                 <li className="flex items-start gap-2.5">
-                  <MsIcon name="remove_circle_outline" className="text-error text-[18px] shrink-0 mt-0.5" />
+                  <PortalIcon name="remove_circle_outline" className="text-error text-[18px] shrink-0 mt-0.5" />
                   <span>
                     Completed checklist steps will be marked as{" "}
                     <span className="text-error font-semibold">Not Started</span>.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
-                  <MsIcon name="cancel" className="text-error text-[18px] shrink-0 mt-0.5" />
+                  <PortalIcon name="cancel" className="text-error text-[18px] shrink-0 mt-0.5" />
                   <span>
                     In-progress payout clearance simulation session{" "}
                     <span className="font-mono text-[11px] bg-surface-container px-1 py-0.5 rounded text-on-surface">
@@ -873,7 +873,7 @@ export function OverviewOnboardingTourStitchPage() {
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5 bg-primary/10 rounded-lg p-2.5 text-on-surface">
-                  <MsIcon name="shield" className="text-primary text-[18px] shrink-0 mt-0.5" />
+                  <PortalIcon name="shield" className="text-primary text-[18px] shrink-0 mt-0.5" />
                   <div>
                     <span className="text-[11px] text-on-surface font-semibold block mb-0.5">
                       Protected Boundaries:
@@ -925,16 +925,16 @@ export function OverviewOnboardingTourStitchPage() {
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[16px]" />
+                <PortalIcon name="close" className="text-[16px]" />
                 <span>Cancel &amp; Keep Progress</span>
               </button>
               <button
                 disabled={!ackChecked}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error text-on-error hover:bg-[#a12b29] disabled:opacity-50 disabled:cursor-not-allowed transition-all text-xs font-semibold shadow-sm flex items-center justify-center gap-2"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error text-destructive-foreground hover:bg-[#a12b29] disabled:opacity-50 disabled:cursor-not-allowed transition-all text-xs font-semibold shadow-sm flex items-center justify-center gap-2"
                 type="button"
                 onClick={handleConfirmReset}
               >
-                <MsIcon name="restart_alt" className="text-[16px]" />
+                <PortalIcon name="restart_alt" className="text-[16px]" />
                 <span>Restart Onboarding &amp; Clear Progress</span>
               </button>
             </div>
@@ -944,7 +944,7 @@ export function OverviewOnboardingTourStitchPage() {
 
       {so1 && (
         <div
-          className="fixed inset-0 top-16 left-72 z-50 bg-[#1e2320]/65 backdrop-blur-md flex items-center justify-center p-4 lg:p-8 overflow-y-auto"
+          className="fixed inset-0 top-16 start-72 z-50 bg-[#1e2320]/65 backdrop-blur-md flex items-center justify-center p-4 lg:p-8 overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSo1(false);
           }}
@@ -962,7 +962,7 @@ export function OverviewOnboardingTourStitchPage() {
                   </h2>
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1 text-xs text-on-surface-variant">
                     <div className="flex items-center gap-2">
-                      <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-[11px] text-on-primary font-bold">
+                      <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-[11px] text-primary-foreground font-bold">
                         {activeVideo.initials}
                       </div>
                       <span className="font-semibold text-on-surface">{activeVideo.speaker}</span>
@@ -971,11 +971,11 @@ export function OverviewOnboardingTourStitchPage() {
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <MsIcon name="schedule" className="text-[16px] text-primary" />
+                      <PortalIcon name="schedule" className="text-[16px] text-primary" />
                       <span className="font-medium">{activeVideo.durationLabel} Duration</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <MsIcon name="bar_chart" className="text-[16px] text-tertiary" />
+                      <PortalIcon name="bar_chart" className="text-[16px] text-tertiary" />
                       <span className="font-medium">{activeVideo.level}</span>
                     </div>
                   </div>
@@ -985,7 +985,7 @@ export function OverviewOnboardingTourStitchPage() {
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
             </div>
@@ -993,7 +993,7 @@ export function OverviewOnboardingTourStitchPage() {
             <div className="p-8 pt-2 space-y-6 overflow-y-auto max-h-[calc(85vh-14rem)]">
               <div className="relative w-full aspect-video rounded-xl bg-[#1b201d] overflow-hidden shadow-inner select-none">
                 <div className="absolute inset-0 bg-gradient-to-br from-[#1f2c23] via-[#171c19] to-[#111412]" />
-                <div className="absolute top-6 left-6 max-w-sm p-4 rounded-xl bg-surface-container-lowest/90 backdrop-blur-md shadow-lg space-y-2 pointer-events-none">
+                <div className="absolute top-6 start-6 max-w-sm p-4 rounded-xl bg-surface-container-lowest/90 backdrop-blur-md shadow-lg space-y-2 pointer-events-none">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
                       Live Buffer Stream
@@ -1013,7 +1013,7 @@ export function OverviewOnboardingTourStitchPage() {
                 </div>
 
                 {captionsOn && (
-                  <div className="absolute bottom-16 left-1/2 -translate-x-1/2 max-w-xl px-4 py-2 rounded-lg bg-black/75 text-white text-xs text-center backdrop-blur-sm">
+                  <div className="absolute bottom-16 start-1/2 -translate-x-1/2 max-w-xl px-4 py-2 rounded-lg bg-black/75 text-white text-xs text-center backdrop-blur-sm">
                     {playing
                       ? "CC: Rule engine enforces millisecond high-water mark trailing lock on equity surges."
                       : "CC: Playback paused — step-by-step risk verification ready."}
@@ -1037,23 +1037,23 @@ export function OverviewOnboardingTourStitchPage() {
                         type="button"
                         onClick={() => setPlaying((p) => !p)}
                       >
-                        <MsIcon name={playing ? "pause" : "play_arrow"} className="text-[20px]" fill />
+                        <PortalIcon name={playing ? "pause" : "play_arrow"} className="text-[20px]" fill />
                       </button>
                       <button
                         className="text-white/80 hover:text-white transition-colors"
                         type="button"
                         onClick={() => seekBy(-10)}
                       >
-                        <MsIcon name="replay_10" className="text-[18px]" />
+                        <PortalIcon name="replay_10" className="text-[18px]" />
                       </button>
                       <button
                         className="text-white/80 hover:text-white transition-colors"
                         type="button"
                         onClick={() => seekBy(10)}
                       >
-                        <MsIcon name="forward_10" className="text-[18px]" />
+                        <PortalIcon name="forward_10" className="text-[18px]" />
                       </button>
-                      <div className="flex items-center gap-2 text-white/90 font-mono text-[11px] ml-1">
+                      <div className="flex items-center gap-2 text-white/90 font-mono text-[11px] ms-1">
                         <span className="text-primary-fixed-dim font-bold">
                           {formatSeconds(currentSec)}
                         </span>
@@ -1065,7 +1065,7 @@ export function OverviewOnboardingTourStitchPage() {
                         type="button"
                         onClick={() => setMuted((m) => !m)}
                       >
-                        <MsIcon
+                        <PortalIcon
                           name={muted ? "volume_off" : "volume_up"}
                           className="text-[18px]"
                         />
@@ -1089,7 +1089,7 @@ export function OverviewOnboardingTourStitchPage() {
                         type="button"
                         onClick={() => setCaptionsOn((c) => !c)}
                       >
-                        <MsIcon name="closed_caption" className="text-[18px]" />
+                        <PortalIcon name="closed_caption" className="text-[18px]" />
                       </button>
                     </div>
                   </div>
@@ -1115,14 +1115,14 @@ export function OverviewOnboardingTourStitchPage() {
                         onClick={() => setCurrentSec(cp.timeSec)}
                         className={`text-left p-2.5 rounded-xl transition-all flex flex-col justify-between h-20 ${
                           isCurrent
-                            ? "bg-primary text-on-primary shadow-sm"
+                            ? "bg-primary text-primary-foreground shadow-sm"
                             : "bg-surface-container hover:bg-surface-container-high"
                         }`}
                       >
                         <div className="flex items-center justify-between w-full">
                           <span
                             className={`font-mono text-[10px] font-bold ${
-                              isCurrent ? "text-on-primary-container" : "text-on-surface-variant"
+                              isCurrent ? "text-primary-foreground-container" : "text-on-surface-variant"
                             }`}
                           >
                             {cp.timeLabel}
@@ -1133,7 +1133,7 @@ export function OverviewOnboardingTourStitchPage() {
                         </div>
                         <span
                           className={`text-xs font-semibold line-clamp-2 leading-snug ${
-                            isCurrent ? "text-on-primary font-bold" : "text-on-surface"
+                            isCurrent ? "text-primary-foreground font-bold" : "text-on-surface"
                           }`}
                         >
                           {cp.title}
@@ -1155,7 +1155,7 @@ export function OverviewOnboardingTourStitchPage() {
                     type="button"
                     onClick={() => setModalTab("transcript")}
                   >
-                    <MsIcon name="notes" className="text-[16px] text-primary" />
+                    <PortalIcon name="notes" className="text-[16px] text-primary" />
                     Transcript &amp; Notes
                   </button>
                   <button
@@ -1167,7 +1167,7 @@ export function OverviewOnboardingTourStitchPage() {
                     type="button"
                     onClick={() => setModalTab("resources")}
                   >
-                    <MsIcon name="folder_open" className="text-[16px]" />
+                    <PortalIcon name="folder_open" className="text-[16px]" />
                     Related Resources &amp; SOPs (3)
                   </button>
                 </div>
@@ -1175,22 +1175,22 @@ export function OverviewOnboardingTourStitchPage() {
                 {modalTab === "transcript" ? (
                   <div className="p-5 rounded-xl bg-surface-container-low space-y-4">
                     <div className="relative flex items-center">
-                      <MsIcon name="search" className="absolute left-3 text-on-surface-variant text-[16px]" />
+                      <PortalIcon name="search" className="absolute start-3 text-on-surface-variant text-[16px]" />
                       <input
-                        className="w-full bg-surface-container-lowest pl-9 pr-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                        className="w-full bg-surface-container-lowest ps-9 pe-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                         placeholder="Search transcript terms (e.g., 'slippage', 'hard breach', 'liquidation')..."
                         type="text"
                         value={transcriptQuery}
                         onChange={(e) => setTranscriptQuery(e.target.value)}
                       />
                     </div>
-                    <div className="space-y-3 font-body text-xs text-on-surface leading-relaxed max-h-48 overflow-y-auto pr-2">
+                    <div className="space-y-3 font-body text-xs text-on-surface leading-relaxed max-h-48 overflow-y-auto pe-2">
                       {filteredTranscript.map((line) => (
                         <button
                           key={line.timeLabel}
                           type="button"
                           onClick={() => setCurrentSec(line.timeSec)}
-                          className="w-full text-left p-3 rounded-lg bg-surface-container-lowest hover:bg-surface-container-highest/60 transition-colors flex gap-3"
+                          className="w-full text-start p-3 rounded-lg bg-surface-container-lowest hover:bg-surface-container-highest/60 transition-colors flex gap-3"
                         >
                           <span className="font-mono text-[11px] font-bold text-primary shrink-0">
                             {line.timeLabel}
@@ -1216,11 +1216,11 @@ export function OverviewOnboardingTourStitchPage() {
                           );
                           toast({ title: "Downloaded challenge_rules_v4.2.json" });
                         }}
-                        className="p-3.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container-highest transition-colors flex items-center justify-between text-left group"
+                        className="p-3.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container-highest transition-colors flex items-center justify-between text-start group"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-lg bg-tertiary-fixed flex items-center justify-center text-on-tertiary-container">
-                            <MsIcon name="data_object" className="text-[18px]" />
+                            <PortalIcon name="data_object" className="text-[18px]" />
                           </div>
                           <div>
                             <h4 className="text-xs font-bold text-on-surface group-hover:text-primary">
@@ -1231,7 +1231,7 @@ export function OverviewOnboardingTourStitchPage() {
                             </span>
                           </div>
                         </div>
-                        <MsIcon name="download" className="text-[18px] text-on-surface-variant group-hover:text-primary" />
+                        <PortalIcon name="download" className="text-[18px] text-on-surface-variant group-hover:text-primary" />
                       </button>
 
                       <button
@@ -1243,11 +1243,11 @@ export function OverviewOnboardingTourStitchPage() {
                           );
                           toast({ title: "Downloaded sop_audit_safeguards.txt" });
                         }}
-                        className="p-3.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container-highest transition-colors flex items-center justify-between text-left group"
+                        className="p-3.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container-highest transition-colors flex items-center justify-between text-start group"
                       >
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant">
-                            <MsIcon name="description" className="text-[18px]" />
+                          <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant">
+                            <PortalIcon name="description" className="text-[18px]" />
                           </div>
                           <div>
                             <h4 className="text-xs font-bold text-on-surface group-hover:text-primary">
@@ -1258,7 +1258,7 @@ export function OverviewOnboardingTourStitchPage() {
                             </span>
                           </div>
                         </div>
-                        <MsIcon name="download" className="text-[18px] text-on-surface-variant group-hover:text-primary" />
+                        <PortalIcon name="download" className="text-[18px] text-on-surface-variant group-hover:text-primary" />
                       </button>
 
                       <button
@@ -1270,11 +1270,11 @@ export function OverviewOnboardingTourStitchPage() {
                           );
                           toast({ title: "Downloaded terradesk-verify-hwm.sh" });
                         }}
-                        className="p-3.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container-highest transition-colors flex items-center justify-between text-left group"
+                        className="p-3.5 rounded-xl bg-surface-container-lowest hover:bg-surface-container-highest transition-colors flex items-center justify-between text-start group"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-lg bg-secondary-container flex items-center justify-center text-on-secondary-container">
-                            <MsIcon name="terminal" className="text-[18px]" />
+                            <PortalIcon name="terminal" className="text-[18px]" />
                           </div>
                           <div>
                             <h4 className="text-xs font-bold text-on-surface group-hover:text-primary">
@@ -1285,7 +1285,7 @@ export function OverviewOnboardingTourStitchPage() {
                             </span>
                           </div>
                         </div>
-                        <MsIcon name="download" className="text-[18px] text-on-surface-variant group-hover:text-primary" />
+                        <PortalIcon name="download" className="text-[18px] text-on-surface-variant group-hover:text-primary" />
                       </button>
                     </div>
                   </div>
@@ -1296,7 +1296,7 @@ export function OverviewOnboardingTourStitchPage() {
             <div className="px-8 py-5 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3 w-full sm:w-auto">
                 <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                  <MsIcon name="check_circle" className="text-[16px]" />
+                  <PortalIcon name="check_circle" className="text-[16px]" />
                 </div>
                 <div>
                   <div className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant">
@@ -1319,11 +1319,11 @@ export function OverviewOnboardingTourStitchPage() {
                     toast({ title: "Transcript downloaded" });
                   }}
                 >
-                  <MsIcon name="download" className="text-[16px]" />
+                  <PortalIcon name="download" className="text-[16px]" />
                   Download Transcript (.txt)
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-bold transition-all shadow-md flex items-center gap-2 active:scale-95"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-primary-foreground text-xs font-bold transition-all shadow-md flex items-center gap-2 active:scale-95"
                   type="button"
                   onClick={() => {
                     handleCompleteStep(activeStepId);
@@ -1331,7 +1331,7 @@ export function OverviewOnboardingTourStitchPage() {
                   }}
                 >
                   <span>Mark Step Complete &amp; Advance</span>
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                 </button>
               </div>
             </div>

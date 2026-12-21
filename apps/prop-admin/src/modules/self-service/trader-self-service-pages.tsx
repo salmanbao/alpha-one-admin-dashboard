@@ -321,16 +321,16 @@ export function TraderHubPage() {
               </div>
               <div className="grid grid-cols-2 gap-2 pt-2">
                 <Button size="sm" variant="outline" onClick={() => navigate("trader-risk-calculator")}>
-                  <Calculator className="mr-1.5 h-3.5 w-3.5" /> Position Calc
+                  <Calculator className="me-1.5 h-3.5 w-3.5" /> Position Calc
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => navigate("trader-journal")}>
-                  <BookOpen className="mr-1.5 h-3.5 w-3.5" /> Journal
+                  <BookOpen className="me-1.5 h-3.5 w-3.5" /> Journal
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => navigate("payout-eligibility")}>
-                  <Wallet className="mr-1.5 h-3.5 w-3.5" /> Payouts
+                  <Wallet className="me-1.5 h-3.5 w-3.5" /> Payouts
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => navigate("challenge-marketplace")}>
-                  <ShoppingBag className="mr-1.5 h-3.5 w-3.5" /> Buy Challenge
+                  <ShoppingBag className="me-1.5 h-3.5 w-3.5" /> Buy Challenge
                 </Button>
               </div>
             </CardContent>
@@ -550,7 +550,7 @@ export function TraderJournalPage() {
                 />
               </div>
               <Button className="w-full" onClick={addEntry}>
-                <Plus className="mr-1.5 h-4 w-4" /> Save Journal Entry
+                <Plus className="me-1.5 h-4 w-4" /> Save Journal Entry
               </Button>
             </CardContent>
           </Card>
@@ -892,7 +892,7 @@ export function TraderEconomicCalendarPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">{evt.propFirmRuleNote}</p>
                 </div>
-                <div className="text-right text-xs">
+                <div className="text-end text-xs">
                   <p className="font-medium">{evt.timeLabel}</p>
                   <p className="text-muted-foreground">Forecast {evt.forecast} · Prev {evt.previous}</p>
                 </div>
@@ -981,7 +981,7 @@ export function TraderCertificatesPage() {
         icon={Award}
         actions={
           <Button size="sm" variant="outline" onClick={downloadCsvStatement}>
-            <Download className="mr-1.5 h-4 w-4" /> Export CSV Statement
+            <Download className="me-1.5 h-4 w-4" /> Export CSV Statement
           </Button>
         }
       />
@@ -1005,7 +1005,7 @@ export function TraderCertificatesPage() {
                   <p className="text-xs text-muted-foreground">Issued {cert.issuedAt}</p>
                 </div>
                 <Button size="sm" className="w-full" variant="outline" onClick={() => downloadCertificate(cert)}>
-                  <Download className="mr-1.5 h-3.5 w-3.5" /> Download Certificate
+                  <Download className="me-1.5 h-3.5 w-3.5" /> Download Certificate
                 </Button>
               </CardContent>
             </Card>

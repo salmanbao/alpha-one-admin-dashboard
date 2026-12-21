@@ -183,13 +183,13 @@ export function PlatformStaffPage() {
         actions={
           <>
             <Button size="sm" variant="outline" onClick={() => navigate("platform-roles")}>
-              <Shield className="mr-1.5 h-3.5 w-3.5" /> Platform Roles
+              <Shield className="me-1.5 h-3.5 w-3.5" /> Platform Roles
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("operator-directory")}>
               Directory
             </Button>
             <Button size="sm" onClick={openInvite}>
-              <Plus className="mr-1 h-4 w-4" /> Invite Staff
+              <Plus className="me-1 h-4 w-4" /> Invite Staff
             </Button>
           </>
         }
@@ -239,12 +239,12 @@ export function PlatformStaffPage() {
         {/* Search + filters */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by name, email, or role…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 pl-9 text-sm"
+              className="h-9 ps-9 text-sm"
             />
           </div>
           <Select value={roleFilter} onValueChange={setRoleFilter}>
@@ -273,7 +273,7 @@ export function PlatformStaffPage() {
               <SelectItem value="offboarded">Offboarded</SelectItem>
             </SelectContent>
           </Select>
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+          <span className="ms-auto text-xs text-muted-foreground tabular-nums">
             Showing {filtered.length} of {staff.length}
           </span>
         </div>
@@ -308,14 +308,14 @@ export function PlatformStaffPage() {
               <table className="w-full min-w-[760px]">
                 <thead>
                   <tr className="border-b bg-muted/40">
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Operator</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Role</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Level</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Firm Scope</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Permissions</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Last Active</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground">Actions</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Operator</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Role</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Level</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Firm Scope</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Permissions</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Last Active</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-end text-xs font-medium text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -357,7 +357,7 @@ export function PlatformStaffPage() {
                           {s.status}
                         </StatusBadge>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
@@ -498,7 +498,7 @@ export function PlatformStaffPage() {
                 setInviteOpen(false);
               }}
             >
-              <Mail className="mr-1 h-4 w-4" /> Continue to 2FA
+              <Mail className="me-1 h-4 w-4" /> Continue to 2FA
             </Button>
           </DialogFooter>
         </DialogContent>

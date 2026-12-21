@@ -295,7 +295,7 @@ export function MarketingAuditLogPage() {
       key: "actor",
       header: "Actor",
       cell: (r) => (
-        <button type="button" className="flex items-center gap-1 text-left font-medium text-primary hover:underline" onClick={() => setActorDetail(r.actor)}>
+        <button type="button" className="flex items-center gap-1 text-start font-medium text-primary hover:underline" onClick={() => setActorDetail(r.actor)}>
           <UserRound className="h-3 w-3" />
           {r.actor}
         </button>
@@ -315,7 +315,7 @@ export function MarketingAuditLogPage() {
       cell: (r) =>
         r.contentBefore && r.contentAfter ? (
           <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setDiffRow(r)}>
-            <FileDiff className="mr-1 h-3 w-3" />
+            <FileDiff className="me-1 h-3 w-3" />
             Diff
           </Button>
         ) : null,
@@ -330,7 +330,7 @@ export function MarketingAuditLogPage() {
         title="Marketing Audit Log"
         description="Marketing-scoped decisions: approvals, template/subject edits (with diff), cap overrides, credential rotations, consent overrides."
         icon={ScrollText}
-        actions={<Button size="sm" variant="outline" onClick={exportCsv}><Download className="mr-1 h-4 w-4" />Export CSV</Button>}
+        actions={<Button size="sm" variant="outline" onClick={exportCsv}><Download className="me-1 h-4 w-4" />Export CSV</Button>}
       />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -436,7 +436,7 @@ export function MarketingAuditLogPage() {
                             : ""
                       }
                     >
-                      <td className="w-6 select-none border-r px-1 text-center text-muted-foreground">{l.kind === "added" ? "+" : l.kind === "removed" ? "−" : " "}</td>
+                      <td className="w-6 select-none border-e px-1 text-center text-muted-foreground">{l.kind === "added" ? "+" : l.kind === "removed" ? "−" : " "}</td>
                       <td className="px-2">{l.text || " "}</td>
                     </tr>
                   ))}

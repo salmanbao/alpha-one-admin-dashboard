@@ -475,10 +475,10 @@ function ListDetailSheet({
               <div key={v.version} className="flex items-start justify-between gap-2 border-b pb-1.5">
                 <div>
                   <span className="font-mono font-medium">{v.version}</span>
-                  {i === 0 && <Badge className="ml-1.5 text-[9px]">current</Badge>}
+                  {i === 0 && <Badge className="ms-1.5 text-[9px]">current</Badge>}
                   <p className="text-muted-foreground">{v.diff}</p>
                 </div>
-                <div className="text-right text-[10px] text-muted-foreground">
+                <div className="text-end text-[10px] text-muted-foreground">
                   <div>{new Date(v.at).toLocaleDateString()}</div>
                   <div>{v.matches} matches in list</div>
                 </div>
@@ -495,15 +495,15 @@ function ListDetailSheet({
             {source.jobs.map((j, i) => (
               <div key={i} className="flex flex-wrap items-center justify-between gap-2 border-b pb-1.5">
                 <div>
-                  <Badge variant={j.trigger === "threshold-change" ? "destructive" : "outline"} className="mr-1 text-[9px]">{j.trigger}</Badge>
+                  <Badge variant={j.trigger === "threshold-change" ? "destructive" : "outline"} className="me-1 text-[9px]">{j.trigger}</Badge>
                   <span className="font-mono">{j.listVersion}</span>
-                  <span className="ml-1 text-muted-foreground">· {j.casesScanned} case(s) scanned</span>
+                  <span className="ms-1 text-muted-foreground">· {j.casesScanned} case(s) scanned</span>
                 </div>
                 <div className="text-[10px] text-muted-foreground">
                   <span className="font-mono">
                     matches {j.matchesBefore} <ArrowRight className="inline h-3 w-3" /> {j.matchesAfter}
                   </span>
-                  <span className="ml-2">{new Date(j.at).toLocaleString()} · {j.by}</span>
+                  <span className="ms-2">{new Date(j.at).toLocaleString()} · {j.by}</span>
                 </div>
               </div>
             ))}

@@ -205,7 +205,7 @@ export function SensitiveActionDialog({
                 {/* Tenant context chip (audit fix #12) — brand color +
                     name so the destructive target is unambiguous. */}
                 {actionTenant && (
-                  <span className="inline-flex w-fit items-center gap-2 rounded-full border bg-muted/40 py-0.5 pl-1 pr-3 text-xs font-medium">
+                  <span className="inline-flex w-fit items-center gap-2 rounded-full border bg-muted/40 py-0.5 ps-1 pe-3 text-xs font-medium">
                     <span
                       className="flex h-5 w-5 items-center justify-center rounded-full text-[9px] font-bold text-white"
                       style={{ backgroundColor: actionTenant.branding.primaryColor }}
@@ -307,7 +307,7 @@ export function SensitiveActionDialog({
                   disabled={!reviewOk}
                   onClick={() => setStep("otp")}
                 >
-                  Continue to 2FA <ArrowRight className="ml-1 h-4 w-4" />
+                  Continue to 2FA <ArrowRight className="ms-1 h-4 w-4" />
                 </Button>
               </DialogFooter>
             </>

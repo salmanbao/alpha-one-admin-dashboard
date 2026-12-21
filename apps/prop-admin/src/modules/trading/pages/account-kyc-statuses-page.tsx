@@ -141,7 +141,7 @@ export function AccountKycStatusesPage() {
     return (
       <Page>
         <Button variant="ghost" size="sm" onClick={() => navigate("trading-accounts")} className="w-fit">
-          <ArrowLeft className="mr-1 h-4 w-4" /> Back
+          <ArrowLeft className="me-1 h-4 w-4" /> Back
         </Button>
         <p className="text-muted-foreground">Account not found.</p>
       </Page>
@@ -300,7 +300,7 @@ export function AccountKycStatusesPage() {
         className="w-fit"
         onClick={() => navigate("account-workspace", { id: account.id })}
       >
-        <ArrowLeft className="mr-1 h-4 w-4" /> Back to Account
+        <ArrowLeft className="me-1 h-4 w-4" /> Back to Account
       </Button>
 
       <PageHeader

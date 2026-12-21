@@ -402,7 +402,7 @@ export function NotificationCenterPage() {
 
         {/* Role-aware filter tabs */}
         <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-muted/20 p-2">
-          <Filter className="ml-1 mr-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <Filter className="ms-1 me-1 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           {filterTabs.map((tab) => {
             const tabCount =
               tab.id === "unread"
@@ -507,7 +507,7 @@ export function NotificationCenterPage() {
                         }
                       }}
                       className={cn(
-                        "flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40",
+                        "flex w-full items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/40",
                         !item.read && "bg-primary/5",
                         isSelected && "bg-primary/10 ring-1 ring-inset ring-primary/20",
                       )}

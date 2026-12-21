@@ -108,14 +108,14 @@ export function CommercialFulfillmentPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Order &amp; Trader</th>
                     <th className="px-4 py-2.5">Fulfillment Item</th>
-                    <th className="px-4 py-2.5 text-right">Paid</th>
+                    <th className="px-4 py-2.5 text-end">Paid</th>
                     <th className="px-4 py-2.5">Bridge Sync State</th>
-                    <th className="px-4 py-2.5 text-right">Action</th>
+                    <th className="px-4 py-2.5 text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -137,7 +137,7 @@ export function CommercialFulfillmentPage() {
                           </div>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                      <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                         {formatCurrency(order.amountPaidUsd, tenant.currency)}
                       </td>
                       <td className="px-4 py-3">
@@ -154,7 +154,7 @@ export function CommercialFulfillmentPage() {
                           {order.bridgeStatus.replace(/_/g, " ")}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         {order.bridgeStatus !== "synced" ? (
                           <Button
                             size="sm"

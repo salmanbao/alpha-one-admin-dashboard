@@ -389,7 +389,7 @@ export function PlatformCertificatesPage() {
                 setActiveTab("verify");
               }}
             >
-              <ShieldCheck className="mr-1.5 h-4 w-4" />
+              <ShieldCheck className="me-1.5 h-4 w-4" />
               Verify Code
             </Button>
             <Button
@@ -399,7 +399,7 @@ export function PlatformCertificatesPage() {
                 setTemplateDialogOpen(true);
               }}
             >
-              <Plus className="mr-1.5 h-4 w-4" />
+              <Plus className="me-1.5 h-4 w-4" />
               New Global Template
             </Button>
           </div>
@@ -413,7 +413,7 @@ export function PlatformCertificatesPage() {
             <p className="text-xs text-muted-foreground">Published Global Templates</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums">
               {kpis.published}
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+              <span className="ms-1.5 text-xs font-normal text-muted-foreground">
                 / {state.templates.length} total
               </span>
             </p>
@@ -468,7 +468,7 @@ export function PlatformCertificatesPage() {
                         <button
                           type="button"
                           onClick={() => setSelectedTemplateId(tpl.id)}
-                          className="text-left flex-1 min-w-0"
+                          className="text-start flex-1 min-w-0"
                         >
                           <p className="text-sm font-semibold truncate">{tpl.name}</p>
                           <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">
@@ -582,7 +582,7 @@ export function PlatformCertificatesPage() {
                             setTemplateDialogOpen(true);
                           }}
                         >
-                          <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                          <Pencil className="me-1.5 h-3.5 w-3.5" />
                           Edit
                         </Button>
                       </div>
@@ -617,12 +617,12 @@ export function PlatformCertificatesPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
                 <div className="relative flex-1 min-w-[220px] max-w-sm">
-                  <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search code, trader, email, account..."
-                    className="pl-8 h-9"
+                    className="ps-8 h-9"
                   />
                 </div>
                 <Select value={tenantFilter} onValueChange={setTenantFilter}>
@@ -666,11 +666,11 @@ export function PlatformCertificatesPage() {
 
               <div className="flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={handleExportCsv}>
-                  <Download className="mr-1.5 h-4 w-4" />
+                  <Download className="me-1.5 h-4 w-4" />
                   Export CSV
                 </Button>
                 <Button size="sm" onClick={() => setIssueOpen(true)}>
-                  <Award className="mr-1.5 h-4 w-4" />
+                  <Award className="me-1.5 h-4 w-4" />
                   Issue Certificate
                 </Button>
               </div>
@@ -679,14 +679,14 @@ export function PlatformCertificatesPage() {
             <div className="overflow-x-auto rounded-lg border border-border bg-card">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border bg-muted/40 text-left text-xs text-muted-foreground">
+                  <tr className="border-b border-border bg-muted/40 text-start text-xs text-muted-foreground">
                     <th className="px-4 py-3 font-medium">Code / Seal</th>
                     <th className="px-4 py-3 font-medium">Prop Firm</th>
                     <th className="px-4 py-3 font-medium">Trader</th>
                     <th className="px-4 py-3 font-medium">Credential &amp; Metric</th>
                     <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium text-right">Scans</th>
-                    <th className="px-4 py-3 font-medium text-right">Actions</th>
+                    <th className="px-4 py-3 font-medium text-end">Scans</th>
+                    <th className="px-4 py-3 font-medium text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -737,10 +737,10 @@ export function PlatformCertificatesPage() {
                             </p>
                           ) : null}
                         </td>
-                        <td className="px-4 py-3 align-top text-right tabular-nums text-xs">
+                        <td className="px-4 py-3 align-top text-end tabular-nums text-xs">
                           {row.verificationCount}
                         </td>
-                        <td className="px-4 py-3 align-top text-right">
+                        <td className="px-4 py-3 align-top text-end">
                           <div className="flex items-center justify-end gap-1">
                             <Button
                               variant="ghost"
@@ -1027,26 +1027,26 @@ export function PlatformCertificatesPage() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
                       <thead>
-                        <tr className="border-b border-border text-left text-muted-foreground">
+                        <tr className="border-b border-border text-start text-muted-foreground">
                           <th className="py-2 font-medium">Prop Firm</th>
-                          <th className="py-2 font-medium text-right">Issued</th>
-                          <th className="py-2 font-medium text-right">Active</th>
-                          <th className="py-2 font-medium text-right">Revoked</th>
-                          <th className="py-2 font-medium text-right">QR Scans</th>
+                          <th className="py-2 font-medium text-end">Issued</th>
+                          <th className="py-2 font-medium text-end">Active</th>
+                          <th className="py-2 font-medium text-end">Revoked</th>
+                          <th className="py-2 font-medium text-end">QR Scans</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
                         {tenantSummary.map((row) => (
                           <tr key={row.tenantId}>
                             <td className="py-2.5 font-medium">{row.tenantName}</td>
-                            <td className="py-2.5 text-right tabular-nums">{row.totalIssued}</td>
-                            <td className="py-2.5 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
+                            <td className="py-2.5 text-end tabular-nums">{row.totalIssued}</td>
+                            <td className="py-2.5 text-end tabular-nums text-emerald-700 dark:text-emerald-400">
                               {row.activeCount}
                             </td>
-                            <td className="py-2.5 text-right tabular-nums text-rose-700 dark:text-rose-400">
+                            <td className="py-2.5 text-end tabular-nums text-rose-700 dark:text-rose-400">
                               {row.revokedCount}
                             </td>
-                            <td className="py-2.5 text-right tabular-nums">{row.verifications}</td>
+                            <td className="py-2.5 text-end tabular-nums">{row.verifications}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1056,7 +1056,7 @@ export function PlatformCertificatesPage() {
 
                 <div className="rounded-lg border border-border bg-card p-5 space-y-3">
                   <h2 className="text-sm font-semibold">Recent Governance Audit Trail</h2>
-                  <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                  <div className="space-y-2.5 max-h-60 overflow-y-auto pe-1">
                     {state.audit.slice(0, 8).map((item) => (
                       <div
                         key={item.id}

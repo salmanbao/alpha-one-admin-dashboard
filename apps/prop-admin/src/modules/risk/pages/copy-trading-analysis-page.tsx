@@ -413,11 +413,11 @@ function AccountPanel({
         <table className="w-full text-xs">
           <thead className="bg-muted/40 text-[10px] uppercase tracking-wide text-muted-foreground">
             <tr>
-              <th className="px-2 py-1.5 text-left">Symbol</th>
-              <th className="px-2 py-1.5 text-left">Direction</th>
-              <th className="px-2 py-1.5 text-left">Open Time</th>
-              <th className="px-2 py-1.5 text-left">Close Time</th>
-              <th className="px-2 py-1.5 text-right">P&L</th>
+              <th className="px-2 py-1.5 text-start">Symbol</th>
+              <th className="px-2 py-1.5 text-start">Direction</th>
+              <th className="px-2 py-1.5 text-start">Open Time</th>
+              <th className="px-2 py-1.5 text-start">Close Time</th>
+              <th className="px-2 py-1.5 text-end">P&L</th>
             </tr>
           </thead>
           <tbody>
@@ -445,7 +445,7 @@ function AccountPanel({
                 </td>
                 <td
                   className={cn(
-                    "px-2 py-1.5 text-right tabular-nums font-medium",
+                    "px-2 py-1.5 text-end tabular-nums font-medium",
                     p.pnl >= 0
                       ? "text-emerald-600 dark:text-emerald-400"
                       : "text-rose-600 dark:text-rose-400",

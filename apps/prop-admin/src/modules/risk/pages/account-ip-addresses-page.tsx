@@ -353,7 +353,7 @@ export function AccountIpAddressesPage() {
         <div className="rounded-lg border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30">
           <CollapsibleTrigger
             type="button"
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs"
+            className="flex w-full items-center gap-2 px-3 py-2 text-start text-xs"
           >
             <Info className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
             <span className="font-medium text-emerald-800 dark:text-emerald-300">
@@ -361,7 +361,7 @@ export function AccountIpAddressesPage() {
             </span>
             <ChevronDown
               className={cn(
-                "ml-auto h-4 w-4 text-emerald-700 transition-transform dark:text-emerald-400",
+                "ms-auto h-4 w-4 text-emerald-700 transition-transform dark:text-emerald-400",
                 guideOpen ? "rotate-180" : "",
               )}
             />
@@ -588,18 +588,18 @@ export function AccountIpAddressesPage() {
           <Filter className="h-3.5 w-3.5" />
           <span>Filters</span>
           {activeFilters > 0 ? (
-            <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+            <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
               {activeFilters}
             </Badge>
           ) : null}
         </div>
         <div className="relative w-full md:w-56">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search account, IP, city, country…"
-            className="h-8 pl-8 text-xs"
+            className="h-8 ps-8 text-xs"
             aria-label="Search IPs"
           />
         </div>
@@ -633,7 +633,7 @@ export function AccountIpAddressesPage() {
             <X className="h-3 w-3" /> Clear
           </Button>
         ) : null}
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ms-auto text-xs text-muted-foreground">
           {filtered.length} of {allRecords.length} IPs
         </span>
       </div>

@@ -100,7 +100,7 @@ export function MarketingPreferencesPage() {
         </span>
         <Button variant="link" size="sm" className="h-auto p-0 text-xs" asChild>
           <Link href="/unsubscribe?token=apex-optout-demo">
-            <Bell className="mr-1 h-3 w-3" />
+            <Bell className="me-1 h-3 w-3" />
             One-Click Unsubscribe
           </Link>
         </Button>

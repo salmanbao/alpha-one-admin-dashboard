@@ -421,7 +421,7 @@ export function SendBillingPage() {
         icon={Receipt}
         actions={
           <Button size="sm" variant="outline" onClick={exportOverage}>
-            <Download className="mr-1 h-4 w-4" />
+            <Download className="me-1 h-4 w-4" />
             Export overage CSV
           </Button>
         }
@@ -497,18 +497,18 @@ export function SendBillingPage() {
                     </div>
                     <table className="w-full">
                       <thead>
-                        <tr className="text-left text-[10px] text-muted-foreground">
+                        <tr className="text-start text-[10px] text-muted-foreground">
                           <th>Channel</th>
-                          <th className="text-right">Included</th>
-                          <th className="text-right">$/1k over</th>
+                          <th className="text-end">Included</th>
+                          <th className="text-end">$/1k over</th>
                         </tr>
                       </thead>
                       <tbody>
                         {CHANNELS.map((ch) => (
                           <tr key={ch} className="border-t">
                             <td>{CHANNEL_LABEL[ch]}</td>
-                            <td className="text-right tabular-nums">{t.included[ch].toLocaleString()}</td>
-                            <td className="text-right tabular-nums">${t.overageRate[ch].toFixed(2)}</td>
+                            <td className="text-end tabular-nums">{t.included[ch].toLocaleString()}</td>
+                            <td className="text-end tabular-nums">${t.overageRate[ch].toFixed(2)}</td>
                           </tr>
                         ))}
                       </tbody>

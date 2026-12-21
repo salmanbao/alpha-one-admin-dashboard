@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -70,7 +70,7 @@ const INITIAL_SNOOZED: SnoozedAlert[] = [
     id: "#EVT-2025-93881-KYC",
     module: "Compliance / KYC",
     severity: "Compliance Flag",
-    accent: "bg-tsc",
+    accent: "bg-muted-foreground",
     icon: "verified_user",
     title: "Sanction PEP List Fuzzy Match: Account #MT5-884102",
     summary: "Sumsub identity ingestion matched level-2 PEP screening payload (89.2% confidence). Snoozed for 1 week pending enhanced due diligence document submission from legal.",
@@ -301,26 +301,26 @@ export function NotificationsArchivedStitchPage() {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 pt-4">
           <div className="flex items-center gap-2 text-xs font-semibold tracking-wide">
             <button type="button" onClick={() => navigate("overview")} className="text-on-surface-variant/70 hover:text-on-surface transition-colors">Platform Governance</button>
-            <MsIcon name="chevron_right" className="text-xs text-outline/60" />
+            <PortalIcon name="chevron_right" className="text-xs text-outline/60" />
             <button type="button" onClick={() => navigate("notifications")} className="text-on-surface-variant/70 hover:text-on-surface transition-colors">Communications &amp; Alerts</button>
-            <MsIcon name="chevron_right" className="text-xs text-outline/60" />
+            <PortalIcon name="chevron_right" className="text-xs text-outline/60" />
             <span className="text-primary font-bold">Archived &amp; Snoozed</span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface-variant shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
-              <span className="text-tsc font-sans font-bold">OPERATOR:</span>
+              <span className="text-muted-foreground font-sans font-bold">OPERATOR:</span>
               <span className="font-semibold text-on-surface">M. Vance (L5)</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface-variant shadow-sm">
-              <MsIcon name="router" className="text-[13px] text-primary" />
-              <span className="text-tsc font-sans font-bold">GATEWAY:</span>
+              <PortalIcon name="router" className="text-[13px] text-primary" />
+              <span className="text-muted-foreground font-sans font-bold">GATEWAY:</span>
               <span className="text-on-surface">LD4-BUS-01</span>
               <span className="text-primary font-bold">(0.8ms)</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-high text-on-secondary-container shadow-sm">
-              <MsIcon name="lock_clock" className="text-[13px] text-tertiary" />
-              <span className="text-tsc font-sans font-bold">RETENTION:</span>
+              <PortalIcon name="lock_clock" className="text-[13px] text-tertiary" />
+              <span className="text-muted-foreground font-sans font-bold">RETENTION:</span>
               <span className="font-bold text-on-surface">30D WORM BUFFER</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary-container text-on-secondary-container font-sans font-bold text-[10px] tracking-wider uppercase shadow-sm">
@@ -333,7 +333,7 @@ export function NotificationsArchivedStitchPage() {
         <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-6 p-6 rounded-2xl bg-surface-container-low shadow-[0_4px_20px_rgba(46,50,48,0.04)]">
           <div className="space-y-2 max-w-3xl">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary shadow-sm"><MsIcon name="snooze" className="text-2xl" /></div>
+              <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary shadow-sm"><PortalIcon name="snooze" className="text-2xl" /></div>
               <div>
                 <div className="flex items-center gap-2.5">
                   <h1 className="text-2xl font-headline font-bold text-on-surface tracking-tight">Archived &amp; Snoozed Notifications</h1>
@@ -354,7 +354,7 @@ export function NotificationsArchivedStitchPage() {
               type="button"
               onClick={() => navigate("notifications")}
             >
-              <MsIcon name="arrow_back" className="text-[16px] text-primary" />
+              <PortalIcon name="arrow_back" className="text-[16px] text-primary" />
               <span>Back to Active Notifications</span>
             </button>
             <button
@@ -362,7 +362,7 @@ export function NotificationsArchivedStitchPage() {
               type="button"
               onClick={handleExportCsv}
             >
-              <MsIcon name="download" className="text-[16px] text-tsc" />
+              <PortalIcon name="download" className="text-[16px] text-muted-foreground" />
               <span>Export CSV Archive</span>
             </button>
             <button
@@ -370,7 +370,7 @@ export function NotificationsArchivedStitchPage() {
               type="button"
               onClick={() => setPolicyOpen(true)}
             >
-              <MsIcon name="tune" className="text-[16px]" />
+              <PortalIcon name="tune" className="text-[16px]" />
               <span>Snooze &amp; Retention Policy</span>
             </button>
           </div>
@@ -379,8 +379,8 @@ export function NotificationsArchivedStitchPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between relative overflow-hidden group">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Active Snoozed</span>
-              <span className="w-7 h-7 rounded-lg bg-tertiary-fixed/40 flex items-center justify-center text-on-tertiary-fixed-variant"><MsIcon name="alarm" className="text-[16px]" /></span>
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Active Snoozed</span>
+              <span className="w-7 h-7 rounded-lg bg-tertiary-fixed/40 flex items-center justify-center text-on-tertiary-fixed-variant"><PortalIcon name="alarm" className="text-[16px]" /></span>
             </div>
             <div className="mt-4 flex items-baseline gap-3">
               <span className="text-3xl font-headline font-bold text-on-surface tabular-nums">{snoozed.length}</span>
@@ -393,8 +393,8 @@ export function NotificationsArchivedStitchPage() {
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between relative overflow-hidden group">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Avg Snooze Remaining</span>
-              <span className="w-7 h-7 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant"><MsIcon name="hourglass_top" className="text-[16px]" /></span>
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Snooze Remaining</span>
+              <span className="w-7 h-7 rounded-lg bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant"><PortalIcon name="hourglass_top" className="text-[16px]" /></span>
             </div>
             <div className="mt-4 flex items-baseline gap-3">
               <span className="text-3xl font-headline font-bold text-on-surface tabular-nums">18h 42m</span>
@@ -404,19 +404,19 @@ export function NotificationsArchivedStitchPage() {
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between relative overflow-hidden group">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Archived (30d)</span>
-              <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-tsc"><MsIcon name="inventory_2" className="text-[16px]" /></span>
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Archived (30d)</span>
+              <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-muted-foreground"><PortalIcon name="inventory_2" className="text-[16px]" /></span>
             </div>
             <div className="mt-4 flex items-baseline gap-3">
               <span className="text-3xl font-headline font-bold text-on-surface tabular-nums">{archived.length + 140}</span>
-              <span className="text-[11px] font-medium text-tsc px-2 py-0.5 rounded-md bg-secondary-container">Tier-2 Warm</span>
+              <span className="text-[11px] font-medium text-muted-foreground px-2 py-0.5 rounded-md bg-secondary-container">Tier-2 Warm</span>
             </div>
             <div className="mt-2 text-xs text-on-surface-variant font-medium">Retained in compliant audit buffer</div>
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between relative overflow-hidden group">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Auto-Purged (30d)</span>
-              <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-tsc"><MsIcon name="delete_sweep" className="text-[16px]" /></span>
+              <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Auto-Purged (30d)</span>
+              <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-muted-foreground"><PortalIcon name="delete_sweep" className="text-[16px]" /></span>
             </div>
             <div className="mt-4 flex items-baseline gap-3">
               <span className="text-3xl font-headline font-bold text-on-surface tabular-nums">38</span>
@@ -438,7 +438,7 @@ export function NotificationsArchivedStitchPage() {
               type="button"
               onClick={() => setActiveTab("snoozed")}
             >
-              <MsIcon name="snooze" className="text-[16px] text-tertiary" />
+              <PortalIcon name="snooze" className="text-[16px] text-tertiary" />
               <span>Snoozed Alerts</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary-fixed text-on-tertiary-fixed">{snoozed.length}</span>
             </button>
@@ -452,7 +452,7 @@ export function NotificationsArchivedStitchPage() {
               type="button"
               onClick={() => setActiveTab("archived")}
             >
-              <MsIcon name="inventory_2" className="text-[16px]" />
+              <PortalIcon name="inventory_2" className="text-[16px]" />
               <span>Archived Notifications</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-high text-on-surface-variant">{archived.length}</span>
             </button>
@@ -462,7 +462,7 @@ export function NotificationsArchivedStitchPage() {
               <span className="w-2 h-2 rounded-full bg-tertiary"></span>
               Next scheduled wake: <strong className="text-on-surface font-mono">15:30 UTC</strong> (45m)
             </span>
-            <span className="text-outline-variant">·</span>
+            <span className="text-muted-foreground/60">·</span>
             <span className="font-mono text-[11px]">Buffer Hash: #6d9f..e41a</span>
           </div>
         </div>
@@ -470,9 +470,9 @@ export function NotificationsArchivedStitchPage() {
         <div className="p-4 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           <div className="flex-1 flex flex-col md:flex-row items-center gap-2.5">
             <div className="relative w-full md:w-96 flex items-center">
-              <MsIcon name="search" className="absolute left-3 text-[18px] text-on-surface-variant" />
+              <PortalIcon name="search" className="absolute start-3 text-[18px] text-on-surface-variant" />
               <input
-                className="w-full bg-surface-container-low pl-9 pr-3 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:bg-surface-container transition-all"
+                className="w-full bg-surface-container-low ps-9 pe-3 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:bg-surface-container transition-all"
                 placeholder="Search snoozed or archived by trader, symbol, alert ID, or note..."
                 type="text"
                 value={search}
@@ -481,7 +481,7 @@ export function NotificationsArchivedStitchPage() {
             </div>
             <div className="relative w-full md:w-auto">
               <select
-                className="w-full appearance-none bg-surface-container-low px-3.5 py-2 pr-8 rounded-xl text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
+                className="w-full appearance-none bg-surface-container-low px-3.5 py-2 pe-8 rounded-xl text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
                 value={moduleFilter}
                 onChange={(e) => setModuleFilter(e.target.value)}
               >
@@ -492,11 +492,11 @@ export function NotificationsArchivedStitchPage() {
                 <option value="Treasury & Ledger">Treasury &amp; Ledger</option>
                 <option value="System & IAM Security">System &amp; IAM Security</option>
               </select>
-              <MsIcon name="arrow_drop_down" className="absolute right-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
+              <PortalIcon name="arrow_drop_down" className="absolute end-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
             </div>
             <div className="relative w-full md:w-auto">
               <select
-                className="w-full appearance-none bg-surface-container-low px-3.5 py-2 pr-8 rounded-xl text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
+                className="w-full appearance-none bg-surface-container-low px-3.5 py-2 pe-8 rounded-xl text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
                 value={severityFilter}
                 onChange={(e) => setSeverityFilter(e.target.value)}
               >
@@ -507,11 +507,11 @@ export function NotificationsArchivedStitchPage() {
                 <option value="Warning Notice">Warning Notice</option>
                 <option value="Informational">Informational</option>
               </select>
-              <MsIcon name="arrow_drop_down" className="absolute right-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
+              <PortalIcon name="arrow_drop_down" className="absolute end-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
             </div>
             <div className="relative w-full md:w-auto">
               <select
-                className="w-full appearance-none bg-surface-container-low px-3.5 py-2 pr-8 rounded-xl text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
+                className="w-full appearance-none bg-surface-container-low px-3.5 py-2 pe-8 rounded-xl text-xs font-semibold text-on-surface focus:outline-none cursor-pointer"
                 value={windowFilter}
                 onChange={(e) => setWindowFilter(e.target.value)}
               >
@@ -519,7 +519,7 @@ export function NotificationsArchivedStitchPage() {
                 <option value="Past 24 Hours">Past 24 Hours</option>
                 <option value="Full 30-Day Retention">Full 30-Day Retention</option>
               </select>
-              <MsIcon name="calendar_month" className="absolute right-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
+              <PortalIcon name="calendar_month" className="absolute end-2.5 top-2.5 text-[16px] text-on-surface-variant pointer-events-none" />
             </div>
           </div>
           <div className="flex items-center justify-between lg:justify-end gap-3 shrink-0 pt-2 lg:pt-0">
@@ -531,7 +531,7 @@ export function NotificationsArchivedStitchPage() {
               {activeTab} items
             </span>
             <button
-              className="text-xs font-bold text-tsc hover:text-on-surface hover:underline px-2 py-1"
+              className="text-xs font-bold text-muted-foreground hover:text-on-surface hover:underline px-2 py-1"
               type="button"
               onClick={() => {
                 setSearch("");
@@ -549,15 +549,15 @@ export function NotificationsArchivedStitchPage() {
           <div className="xl:col-span-8 space-y-4">
             {activeTab === "snoozed" && (
               <>
-                <div className="flex items-center justify-between px-2 text-xs font-semibold text-tsc">
+                <div className="flex items-center justify-between px-2 text-xs font-semibold text-muted-foreground">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="schedule" className="text-[16px] text-primary" />
+                    <PortalIcon name="schedule" className="text-[16px] text-primary" />
                     <span>DORMANT EVENT QUEUE (WAKE SCHEDULER ACTIVE)</span>
                   </div>
                   <span className="text-[11px] text-on-surface-variant">Showing active items ranked by wake proximity</span>
                 </div>
                 {filteredSnoozed.length === 0 ? (
-                  <div className="p-8 rounded-2xl bg-surface-container-low text-center text-xs text-tsc">
+                  <div className="p-8 rounded-2xl bg-surface-container-low text-center text-xs text-muted-foreground">
                     No snoozed alerts match the active filter criteria.
                   </div>
                 ) : (
@@ -568,38 +568,38 @@ export function NotificationsArchivedStitchPage() {
                         editingItem?.id === item.id ? "ring-2 ring-primary/40" : ""
                       }`}
                     >
-                      <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${item.accent}`}></div>
+                      <div className={`absolute start-0 top-0 bottom-0 w-1.5 ${item.accent}`}></div>
                       <div className="shrink-0 flex items-start">
                         <div className="w-11 h-11 rounded-xl bg-tertiary-fixed/30 text-on-tertiary-fixed-variant flex items-center justify-center shadow-sm">
-                          <MsIcon name={item.icon} className="text-2xl" />
+                          <PortalIcon name={item.icon} className="text-2xl" />
                         </div>
                       </div>
                       <div className="flex-1 space-y-2.5 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="px-2 py-0.5 rounded-md bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase tracking-wider">{item.module}</span>
-                          <span className="px-2 py-0.5 rounded-md bg-error-container text-on-error-container text-[11px] font-bold uppercase tracking-wider">{item.severity}</span>
-                          <span className="ml-auto font-mono text-[11px] text-on-surface-variant">ID: {item.id}</span>
+                          <span className="px-2 py-0.5 rounded-md bg-error-container text-destructive-foreground-container text-[11px] font-bold uppercase tracking-wider">{item.severity}</span>
+                          <span className="ms-auto font-mono text-[11px] text-on-surface-variant">ID: {item.id}</span>
                         </div>
                         <h2 className="text-base font-headline font-bold text-on-surface tracking-tight group-hover:text-primary transition-colors">{item.title}</h2>
                         <p className="text-xs text-on-surface leading-relaxed bg-surface-container-low/70 p-3 rounded-xl font-normal">{item.summary}</p>
                         <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
                           <div className="flex items-center gap-1 text-on-surface-variant font-medium">
-                            <MsIcon name="history" className="text-[14px]" />
+                            <PortalIcon name="history" className="text-[14px]" />
                             <span>Snoozed: <span className="font-semibold text-on-surface">{item.snoozedAgo}</span></span>
                           </div>
                           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant font-bold text-xs shadow-sm">
-                            <MsIcon name="hourglass_bottom" className="text-[14px]" />
+                            <PortalIcon name="hourglass_bottom" className="text-[14px]" />
                             <span>Resurfaces in: {item.resurfacesIn}</span>
                           </div>
                         </div>
                         <div className="flex items-center justify-between pt-2">
                           <div className="flex items-center gap-2">
                             <button
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container text-primary hover:bg-primary hover:text-on-primary text-xs font-bold transition-all shadow-sm"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container text-primary hover:bg-primary hover:text-primary-foreground text-xs font-bold transition-all shadow-sm"
                               type="button"
                               onClick={() => handleRestoreSnoozed(item)}
                             >
-                              <MsIcon name="check_circle" className="text-[15px]" />
+                              <PortalIcon name="check_circle" className="text-[15px]" />
                               <span>Restore Now</span>
                             </button>
                             <button
@@ -610,7 +610,7 @@ export function NotificationsArchivedStitchPage() {
                                 toast({ title: "Loaded into Snooze Editor", description: `${item.id} selected in right-hand panel.` });
                               }}
                             >
-                              <MsIcon name="edit_calendar" className="text-[15px]" />
+                              <PortalIcon name="edit_calendar" className="text-[15px]" />
                               <span>Edit Snooze</span>
                             </button>
                           </div>
@@ -619,7 +619,7 @@ export function NotificationsArchivedStitchPage() {
                             type="button"
                             onClick={() => handleDeleteSnoozed(item)}
                           >
-                            <MsIcon name="delete_outline" className="text-[15px]" />
+                            <PortalIcon name="delete_outline" className="text-[15px]" />
                             <span>Archive &amp; Remove</span>
                           </button>
                         </div>
@@ -631,27 +631,27 @@ export function NotificationsArchivedStitchPage() {
             )}
 
             <div className={activeTab === "archived" ? "pt-0" : "pt-4"}>
-              <div className="flex items-center gap-2 mb-3 px-1 text-xs font-semibold text-tsc uppercase tracking-wider">
-                <MsIcon name="folder_special" className="text-[16px]" />
+              <div className="flex items-center gap-2 mb-3 px-1 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <PortalIcon name="folder_special" className="text-[16px]" />
                 <span>Archived Repository (Cold WORM Storage)</span>
               </div>
               <div className="space-y-4">
                 {filteredArchived.map((rec) => (
                   <div key={rec.id} className="p-5 rounded-2xl bg-surface-container-low shadow-[0_4px_20px_rgba(46,50,48,0.03)] flex flex-col md:flex-row gap-4 relative overflow-hidden group">
                     <div className="shrink-0 flex items-start">
-                      <div className="w-11 h-11 rounded-xl bg-surface-container-highest text-tsc flex items-center justify-center shadow-sm"><MsIcon name="archive" className="text-2xl" /></div>
+                      <div className="w-11 h-11 rounded-xl bg-surface-container-highest text-muted-foreground flex items-center justify-center shadow-sm"><PortalIcon name="archive" className="text-2xl" /></div>
                     </div>
                     <div className="flex-1 space-y-2 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface-variant text-[11px] font-bold uppercase tracking-wider">{rec.module}</span>
-                        <span className="px-2 py-0.5 rounded-md bg-surface-container text-tsc text-[11px] font-mono font-medium">COLD WORM RETENTION</span>
-                        <span className="ml-auto font-mono text-[11px] text-on-surface-variant">REC: {rec.id}</span>
+                        <span className="px-2 py-0.5 rounded-md bg-surface-container text-muted-foreground text-[11px] font-mono font-medium">COLD WORM RETENTION</span>
+                        <span className="ms-auto font-mono text-[11px] text-on-surface-variant">REC: {rec.id}</span>
                       </div>
                       <h3 className="text-base font-headline font-bold text-on-surface tracking-tight">{rec.title}</h3>
                       <p className="text-xs text-on-surface-variant leading-relaxed font-normal">{rec.summary}</p>
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
                         <span className="text-on-surface-variant font-medium flex items-center gap-1">
-                          <MsIcon name="archive" className="text-[14px]" />
+                          <PortalIcon name="archive" className="text-[14px]" />
                           Archived: <span className="font-semibold text-on-surface">{rec.archivedAt}</span>
                         </span>
                       </div>
@@ -661,11 +661,11 @@ export function NotificationsArchivedStitchPage() {
                           type="button"
                           onClick={() => handleRestoreArchived(rec)}
                         >
-                          <MsIcon name="unarchive" className="text-[15px]" />
+                          <PortalIcon name="unarchive" className="text-[15px]" />
                           <span>Restore to Active</span>
                         </button>
                         <button
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-error-container text-on-error-container hover:bg-error hover:text-on-error text-xs font-semibold transition-colors"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-error-container text-destructive-foreground-container hover:bg-error hover:text-destructive-foreground text-xs font-semibold transition-colors"
                           type="button"
                           onClick={() => {
                             setPurgeTarget(rec);
@@ -673,7 +673,7 @@ export function NotificationsArchivedStitchPage() {
                             setSo0(true);
                           }}
                         >
-                          <MsIcon name="lock_reset" className="text-[15px]" />
+                          <PortalIcon name="lock_reset" className="text-[15px]" />
                           <span>Permanently Purge (WORM)</span>
                         </button>
                       </div>
@@ -688,16 +688,16 @@ export function NotificationsArchivedStitchPage() {
             <div className="p-6 rounded-2xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.06)] space-y-5" id="edit-snooze-sheet">
               <div className="flex items-center justify-between pb-2">
                 <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-lg bg-tertiary-fixed/40 text-on-tertiary-fixed-variant flex items-center justify-center"><MsIcon name="update" className="text-[18px]" /></span>
+                  <span className="w-8 h-8 rounded-lg bg-tertiary-fixed/40 text-on-tertiary-fixed-variant flex items-center justify-center"><PortalIcon name="update" className="text-[18px]" /></span>
                   <div>
                     <h3 className="text-sm font-headline font-bold text-on-surface">Edit Snooze Duration</h3>
                     <p className="text-[11px] font-mono text-on-surface-variant">Event {editingItem?.id}</p>
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-on-error-container">{editingItem?.severity.toUpperCase()}</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-destructive-foreground-container">{editingItem?.severity.toUpperCase()}</span>
               </div>
               <div className="p-3 rounded-xl bg-surface-container-low space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Current Snooze Expiry</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Current Snooze Expiry</span>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-on-surface font-mono">{editingItem?.expiryTime}</span>
                   <span className="text-xs font-bold text-tertiary font-mono">{editingItem?.remaining}</span>
@@ -718,12 +718,12 @@ export function NotificationsArchivedStitchPage() {
                         }}
                         className={`px-3 py-2 rounded-xl text-xs text-left flex items-center justify-between transition-colors ${
                           selected
-                            ? "font-bold bg-primary text-on-primary shadow-sm"
+                            ? "font-bold bg-primary text-primary-foreground shadow-sm"
                             : "font-semibold bg-surface-container text-on-surface hover:bg-surface-container-high"
                         }`}
                       >
                         <span>{opt.label}</span>
-                        <span className={`text-[10px] font-mono ${selected ? "text-on-primary-container" : "text-on-surface-variant"}`}>{opt.tag}</span>
+                        <span className={`text-[10px] font-mono ${selected ? "text-primary-foreground-container" : "text-on-surface-variant"}`}>{opt.tag}</span>
                       </button>
                     );
                   })}
@@ -733,7 +733,7 @@ export function NotificationsArchivedStitchPage() {
                   type="button"
                   onClick={() => setShowCustomPicker((v) => !v)}
                 >
-                  <MsIcon name="edit_calendar" className="text-[15px]" />
+                  <PortalIcon name="edit_calendar" className="text-[15px]" />
                   <span>{showCustomPicker ? "Hide Custom Date Input" : "Select Custom Date & Time..."}</span>
                 </button>
                 {showCustomPicker && (
@@ -760,7 +760,7 @@ export function NotificationsArchivedStitchPage() {
               </div>
               <div className="flex items-center gap-2 pt-2">
                 <button
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-primary text-on-primary font-bold text-xs hover:bg-surface-tint shadow-sm transition-all text-center"
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-bold text-xs hover:bg-surface-tint shadow-sm transition-all text-center"
                   type="button"
                   onClick={handleSaveSchedule}
                 >
@@ -781,27 +781,27 @@ export function NotificationsArchivedStitchPage() {
             </div>
 
             <div className="p-6 rounded-2xl bg-surface-container-low shadow-[0_4px_20px_rgba(46,50,48,0.03)] space-y-4">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-tsc">
-                <MsIcon name="policy" className="text-[16px] text-primary" />
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <PortalIcon name="policy" className="text-[16px] text-primary" />
                 <span>Buffer Rules &amp; Tiering</span>
               </div>
               <div className="space-y-3 text-xs">
                 <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-lowest shadow-sm">
-                  <MsIcon name="timer" className="text-[18px] text-tertiary shrink-0 mt-0.5" />
+                  <PortalIcon name="timer" className="text-[18px] text-tertiary shrink-0 mt-0.5" />
                   <div>
                     <p className="font-bold text-on-surface">Auto-Resurface Logic</p>
                     <p className="text-on-surface-variant mt-0.5">When timer lapses, notification moves to Active queue with priority boost + sound strobe.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-lowest shadow-sm">
-                  <MsIcon name="lock" className="text-[18px] text-primary shrink-0 mt-0.5" />
+                  <PortalIcon name="lock" className="text-[18px] text-primary shrink-0 mt-0.5" />
                   <div>
                     <p className="font-bold text-on-surface">SEC 17a-4 Storage Buffer</p>
                     <p className="text-on-surface-variant mt-0.5">Archived notifications remain immutably preserved in WORM storage for 30 consecutive days.</p>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-lowest shadow-sm">
-                  <MsIcon name="delete_forever" className="text-[18px] text-tsc shrink-0 mt-0.5" />
+                  <PortalIcon name="delete_forever" className="text-[18px] text-muted-foreground shrink-0 mt-0.5" />
                   <div>
                     <p className="font-bold text-on-surface">Cryptographic Purge</p>
                     <p className="text-on-surface-variant mt-0.5">Items exceeding 30 calendar days are shredded nightly at 00:00 UTC with dual witness hash verification.</p>
@@ -818,7 +818,7 @@ export function NotificationsArchivedStitchPage() {
 
         <div className="p-5 rounded-2xl bg-surface-container-low shadow-[0_4px_20px_rgba(46,50,48,0.03)] flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-surface-container-high text-tsc flex items-center justify-center shrink-0"><MsIcon name="verified" className="text-lg" /></div>
+            <div className="w-8 h-8 rounded-lg bg-surface-container-high text-muted-foreground flex items-center justify-center shrink-0"><PortalIcon name="verified" className="text-lg" /></div>
             <div>
               <p className="font-bold text-on-surface">Compliant with SEC Rule 17a-4 &amp; FINRA Rule 4511 (Books &amp; Records)</p>
               <p className="text-[11px] mt-0.5">All snooze modifications and archival state transitions are signed with operator certificate <span className="font-mono text-on-surface">#SHA-256:d82e...77ab</span></p>
@@ -829,7 +829,7 @@ export function NotificationsArchivedStitchPage() {
               <span className="w-2 h-2 rounded-full bg-primary"></span>
               <span>WORM Checksum: <strong className="text-on-surface">VALID</strong></span>
             </div>
-            <span className="text-outline-variant">|</span>
+            <span className="text-muted-foreground/60">|</span>
             <span>Retention Horizon: <strong className="text-on-surface">2025-06-18</strong></span>
           </div>
         </div>
@@ -840,8 +840,8 @@ export function NotificationsArchivedStitchPage() {
           <div className="bg-surface rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-headline font-bold text-lg text-on-surface">Snooze &amp; WORM Retention Policy</h3>
-              <button type="button" onClick={() => setPolicyOpen(false)} className="p-1.5 rounded-lg hover:bg-surface-container text-tsc">
-                <MsIcon name="close" className="text-[18px]" />
+              <button type="button" onClick={() => setPolicyOpen(false)} className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground">
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -851,7 +851,7 @@ export function NotificationsArchivedStitchPage() {
               <button type="button" onClick={() => { setPolicyOpen(false); navigate("audit-retention"); }} className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold text-on-surface hover:bg-surface-container-high">
                 Open Retention Ledger ↗
               </button>
-              <button type="button" onClick={() => setPolicyOpen(false)} className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-on-primary">
+              <button type="button" onClick={() => setPolicyOpen(false)} className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-primary-foreground">
                 Close
               </button>
             </div>
@@ -863,7 +863,7 @@ export function NotificationsArchivedStitchPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-inverse-surface/40 backdrop-blur-sm transition-opacity" id="purge-modal">
           <div className="bg-surface rounded-xl max-w-xl w-full p-6 lg:p-7 shadow-xl space-y-5">
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-error-container text-error flex items-center justify-center shrink-0"><MsIcon name="warning" className="text-2xl" /></div>
+              <div className="w-10 h-10 rounded-xl bg-error-container text-error flex items-center justify-center shrink-0"><PortalIcon name="warning" className="text-2xl" /></div>
               <div className="space-y-1">
                 <h2 className="font-headline text-lg font-bold text-on-surface">Permanently Purge Archived Record?</h2>
                 <p className="text-xs text-on-surface-variant font-mono">Delete Notification AlertDialog for {purgeTarget.id}</p>
@@ -871,10 +871,10 @@ export function NotificationsArchivedStitchPage() {
             </div>
             <div className="p-4 rounded-xl bg-error-container/40 space-y-2">
               <div className="flex items-center gap-2 text-error text-xs font-bold uppercase tracking-wider">
-                <MsIcon name="gavel" className="text-[16px]" />
+                <PortalIcon name="gavel" className="text-[16px]" />
                 <span>Irreversible Action &amp; WORM Enforcement</span>
               </div>
-              <p className="text-xs text-on-error-container leading-relaxed">
+              <p className="text-xs text-destructive-foreground-container leading-relaxed">
                 This will irreversibly purge the notification record and all transient ingress payloads from the Tier-2 warm buffer. The cryptographic root remains permanently registered in SEC Rule 17a-4 WORM audit logs. This action cannot be undone.
               </p>
             </div>
@@ -913,13 +913,13 @@ export function NotificationsArchivedStitchPage() {
             <div className="flex items-center justify-end gap-3 pt-2">
               <button className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors" type="button" onClick={() => setSo0(false)}>Cancel</button>
               <button
-                className="px-4 py-2 rounded-xl bg-error hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-on-error transition-all flex items-center gap-1.5 shadow-sm"
+                className="px-4 py-2 rounded-xl bg-error hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-semibold text-destructive-foreground transition-all flex items-center gap-1.5 shadow-sm"
                 disabled={!purgeAck}
                 id="purge-submit-btn"
                 type="button"
                 onClick={handleConfirmPurge}
               >
-                <MsIcon name="delete_forever" className="text-[16px]" />
+                <PortalIcon name="delete_forever" className="text-[16px]" />
                 <span>Permanently Purge Record</span>
               </button>
             </div>

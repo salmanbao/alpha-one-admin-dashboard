@@ -112,7 +112,7 @@ export function GettingStartedPage() {
         icon={Sparkles}
         actions={
           <Button size="sm" variant="outline" onClick={restart}>
-            <Refresh className="mr-1 h-4 w-4" /> Restart
+            <Refresh className="me-1 h-4 w-4" /> Restart
           </Button>
         }
       />
@@ -168,7 +168,7 @@ export function GettingStartedPage() {
                     key={shortcut.viewId}
                     type="button"
                     onClick={() => navigate(shortcut.viewId)}
-                    className="group flex items-start justify-between gap-3 rounded-lg border border-border/70 bg-card p-3 text-left transition-colors hover:bg-muted/40"
+                    className="group flex items-start justify-between gap-3 rounded-lg border border-border/70 bg-card p-3 text-start transition-colors hover:bg-muted/40"
                   >
                     <div className="space-y-0.5">
                       <p className="text-xs font-semibold text-foreground">{shortcut.label}</p>
@@ -294,14 +294,14 @@ export function GettingStartedPage() {
           {/* Quick actions */}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" onClick={resumeTour}>
-              <Play className="mr-1 h-4 w-4" /> Resume Checklist
+              <Play className="me-1 h-4 w-4" /> Resume Checklist
             </Button>
             <Button size="sm" variant="outline" onClick={restart}>Restart</Button>
             <Button size="sm" variant="outline" onClick={() => navigate("knowledge-base")}>
-              <BookOpen className="mr-1 h-4 w-4" /> Knowledge Base
+              <BookOpen className="me-1 h-4 w-4" /> Knowledge Base
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("super-overview")}>
-              <Shield className="mr-1 h-4 w-4" /> {roleProfile.headline}
+              <Shield className="me-1 h-4 w-4" /> {roleProfile.headline}
             </Button>
           </div>
 
@@ -328,7 +328,7 @@ export function GettingStartedPage() {
                     key={entry.label}
                     type="button"
                     onClick={() => navigate(entry.viewId)}
-                    className="flex items-center justify-between rounded-md border border-border/60 px-3 py-2 text-left text-xs hover:bg-muted/40 transition-colors"
+                    className="flex items-center justify-between rounded-md border border-border/60 px-3 py-2 text-start text-xs hover:bg-muted/40 transition-colors"
                   >
                     <span className="font-medium">{entry.label}</span>
                     <span className="text-muted-foreground">via {entry.via}</span>

@@ -114,7 +114,7 @@ export function FailedPayoutsQueuePage() {
       cell: (p) => (
         <div className="flex justify-end">
           <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => handleRetry(p)}>
-            <RefreshCw className="mr-1 h-3 w-3" />
+            <RefreshCw className="me-1 h-3 w-3" />
             Retry
           </Button>
         </div>
@@ -130,7 +130,7 @@ export function FailedPayoutsQueuePage() {
         icon={AlertTriangle}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="mr-1 h-4 w-4" />
+            <Download className="me-1 h-4 w-4" />
             Export CSV
           </Button>
         }

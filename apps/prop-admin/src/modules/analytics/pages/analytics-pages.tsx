@@ -182,7 +182,7 @@ function ExplainableMetricCard({
           ) : null}
         </div>
         {Icon ? (
-          <div className="ml-2 shrink-0 rounded-md bg-muted/50 p-1.5 transition-colors group-hover:bg-muted">
+          <div className="ms-2 shrink-0 rounded-md bg-muted/50 p-1.5 transition-colors group-hover:bg-muted">
             <Icon className="h-4 w-4 text-muted-foreground" style={{ color: toneColor }} />
           </div>
         ) : null}
@@ -448,7 +448,7 @@ export function AnalyticsOverviewPage() {
               </select>
             </div>
             <Button size="sm" variant="outline" onClick={() => navigate("reports")}>
-              <FileText className="mr-1 h-4 w-4" /> Reports
+              <FileText className="me-1 h-4 w-4" /> Reports
             </Button>
             <PermissionGuard permission="analytics.export">
               <Button size="sm" variant="outline" onClick={() => {
@@ -462,7 +462,7 @@ export function AnalyticsOverviewPage() {
                   `analytics-revenue-${new Date().toISOString().slice(0, 10)}.csv`,
                 );
               }}>
-                <Download className="mr-1 h-4 w-4" /> Export CSV
+                <Download className="me-1 h-4 w-4" /> Export CSV
               </Button>
             </PermissionGuard>
           </div>
@@ -479,7 +479,7 @@ export function AnalyticsOverviewPage() {
             <Badge variant="outline" className="text-[10px]">{tenantCurrency}</Badge>
             <span className="text-muted-foreground">→</span>
             <Badge variant="outline" className="text-[10px]">{displayCurrency}</Badge>
-            <span className="ml-auto font-medium text-foreground">{getRateLabel(tenantCurrency, displayCurrency)}</span>
+            <span className="ms-auto font-medium text-foreground">{getRateLabel(tenantCurrency, displayCurrency)}</span>
             {fxRatesStale() ? (
               <span
                 role="status"
@@ -728,7 +728,7 @@ export function TraderAnalyticsPage() {
             <span className="font-medium text-foreground">{t.name}</span>
             <span className="text-[10px] text-muted-foreground">{t.email}</span>
           </div>
-          <span className="ml-1 text-base" aria-hidden>{countryFlagEmoji(t.country)}</span>
+          <span className="ms-1 text-base" aria-hidden>{countryFlagEmoji(t.country)}</span>
         </div>
       ),
       sortValue: (t) => t.name,
@@ -1798,10 +1798,10 @@ export function AdvancedAnalyticsPage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">Pro BI</Badge>
               <Button size="sm" variant="outline" onClick={() => navigate("reports")}>
-                <FileText className="mr-1 h-4 w-4" /> Reports
+                <FileText className="me-1 h-4 w-4" /> Reports
               </Button>
               <Button size="sm" variant="outline" onClick={handleExportMatrix}>
-                <Download className="mr-1 h-4 w-4" /> Export Matrix CSV
+                <Download className="me-1 h-4 w-4" /> Export Matrix CSV
               </Button>
             </div>
           }
@@ -1868,10 +1868,10 @@ export function AdvancedAnalyticsPage() {
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-xs">
                   <thead className="bg-muted/40">
-                    <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <tr className="text-start text-[10px] uppercase tracking-wide text-muted-foreground">
                       <th className="px-3 py-2">Cohort</th>
                       {PLANS.filter((p) => selectedPlan === "all" || p === selectedPlan).map((p) => (
-                        <th key={p} className="px-3 py-2 text-right">{p}</th>
+                        <th key={p} className="px-3 py-2 text-end">{p}</th>
                       ))}
                     </tr>
                   </thead>
@@ -1889,7 +1889,7 @@ export function AdvancedAnalyticsPage() {
                                   ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
                                   : "bg-rose-500/10 text-rose-700 dark:text-rose-300";
                             return (
-                              <td key={cell.plan} className="px-2 py-2 text-right">
+                              <td key={cell.plan} className="px-2 py-2 text-end">
                                 <div className={`inline-flex flex-col items-end rounded px-2 py-1 ${bgTone}`}>
                                   <span className="font-mono font-semibold tabular-nums">{fmt(cell.ltv)}</span>
                                   <span className="text-[10px] opacity-80">

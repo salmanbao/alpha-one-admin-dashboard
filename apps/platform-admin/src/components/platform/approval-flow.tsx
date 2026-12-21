@@ -211,7 +211,7 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
             </p>
             <div className="flex gap-2">
               <Button size="sm" variant="outline" onClick={reject} disabled={decisionError !== null || !can("platform.approvals.decide", user)}>
-                <XCircle className="mr-1 h-3.5 w-3.5" /> Reject
+                <XCircle className="me-1 h-3.5 w-3.5" /> Reject
               </Button>
               <Button
                 size="sm"
@@ -219,7 +219,7 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
                 disabled={isInitiator || !can("platform.approvals.approve", user)}
                 title={isInitiator ? "Another operator must approve a request you initiated" : undefined}
               >
-                <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Approve
+                <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Approve
               </Button>
             </div>
           </div>

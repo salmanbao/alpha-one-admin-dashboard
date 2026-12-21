@@ -431,16 +431,16 @@ export function ChallengeCommercialPolicyPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setRedeemOpen(true)}>
-              <CheckCircle2 className="mr-1 h-4 w-4" /> Redeem Coupon
+              <CheckCircle2 className="me-1 h-4 w-4" /> Redeem Coupon
             </Button>
             <Button size="sm" variant="outline" onClick={() => setRetryOpen(true)}>
-              <RefreshCw className="mr-1 h-4 w-4" /> Issue Free Retry
+              <RefreshCw className="me-1 h-4 w-4" /> Issue Free Retry
             </Button>
             <Button size="sm" variant="outline" onClick={() => setRefundOpen(true)}>
-              <CreditCard className="mr-1 h-4 w-4" /> Apply Refund
+              <CreditCard className="me-1 h-4 w-4" /> Apply Refund
             </Button>
             <Button size="sm" onClick={() => setCreateCouponOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> Create Coupon
+              <Plus className="me-1 h-4 w-4" /> Create Coupon
             </Button>
           </div>
         }
@@ -461,7 +461,7 @@ export function ChallengeCommercialPolicyPage() {
                 <span className="text-sm font-semibold">Free Retry Policy</span>
                 <div className="flex items-center gap-2">
                   <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={openEditPolicies}>
-                    <Pencil className="mr-1 h-3 w-3" /> Edit Thresholds
+                    <Pencil className="me-1 h-3 w-3" /> Edit Thresholds
                   </Button>
                   <Switch
                     checked={state.freeRetryPolicy.enabled}
@@ -499,7 +499,7 @@ export function ChallengeCommercialPolicyPage() {
                 <span className="text-sm font-semibold">Fee Credit &amp; First-Payout Refund</span>
                 <div className="flex items-center gap-2">
                   <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={openEditPolicies}>
-                    <Pencil className="mr-1 h-3 w-3" /> Edit Thresholds
+                    <Pencil className="me-1 h-3 w-3" /> Edit Thresholds
                   </Button>
                   <Switch
                     checked={state.refundPolicy.enabled}
@@ -541,7 +541,7 @@ export function ChallengeCommercialPolicyPage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Promo Coupons ({state.coupons.length})</h2>
             <Button size="sm" variant="outline" onClick={() => setCreateCouponOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Add Coupon
+              <Plus className="me-1 h-3.5 w-3.5" /> Add Coupon
             </Button>
           </div>
           <DataTable
@@ -568,7 +568,7 @@ export function ChallengeCommercialPolicyPage() {
               </p>
             </div>
             <Button size="sm" onClick={() => setPublishVersionOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Publish New Version
+              <Plus className="me-1 h-3.5 w-3.5" /> Publish New Version
             </Button>
           </div>
 

@@ -458,7 +458,7 @@ export function TokenDetailPage() {
             {working.isActive ? "Active" : "Revoked"}
           </StatusBadge>
           <Button size="sm" variant="outline" onClick={onHistory}>
-            <History className="mr-1 h-3.5 w-3.5" /> History
+            <History className="me-1 h-3.5 w-3.5" /> History
           </Button>
         </div>
       </div>
@@ -535,7 +535,7 @@ export function TokenDetailPage() {
                 variant="outline"
                 className="text-rose-700 hover:bg-rose-50 hover:text-rose-800 dark:text-rose-400 dark:hover:bg-rose-950"
               >
-                <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete Token
+                <Trash2 className="me-1 h-3.5 w-3.5" /> Delete Token
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
@@ -566,16 +566,16 @@ export function TokenDetailPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={onRegenerateKey}>
-              <RefreshCw className="mr-1 h-3.5 w-3.5" /> Regenerate Key
+              <RefreshCw className="me-1 h-3.5 w-3.5" /> Regenerate Key
             </Button>
             <Button size="sm" variant="outline" onClick={onSaveAndAdd}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Save and add another
+              <Plus className="me-1 h-3.5 w-3.5" /> Save and add another
             </Button>
             <Button size="sm" variant="outline" onClick={onSaveAndContinue}>
-              <Save className="mr-1 h-3.5 w-3.5" /> Save and continue editing
+              <Save className="me-1 h-3.5 w-3.5" /> Save and continue editing
             </Button>
             <Button size="sm" onClick={onSave}>
-              <Save className="mr-1 h-3.5 w-3.5" /> Save
+              <Save className="me-1 h-3.5 w-3.5" /> Save
             </Button>
           </div>
         </div>
@@ -706,11 +706,11 @@ function TokenForm({
                 >
                   {showKey ? (
                     <>
-                      <Eye className="mr-1 h-3 w-3" /> Hide
+                      <Eye className="me-1 h-3 w-3" /> Hide
                     </>
                   ) : (
                     <>
-                      <Eye className="mr-1 h-3 w-3" /> Show
+                      <Eye className="me-1 h-3 w-3" /> Show
                     </>
                   )}
                 </Button>

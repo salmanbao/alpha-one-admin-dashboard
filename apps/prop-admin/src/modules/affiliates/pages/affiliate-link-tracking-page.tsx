@@ -933,13 +933,13 @@ export function AffiliateLinkTrackingPage() {
         actions={
           <>
             <Button size="sm" variant="outline" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
             <Button
               size="sm"
               onClick={() => setCreating(true)}
             >
-              <Plus className="mr-1 h-4 w-4" /> Create Link
+              <Plus className="me-1 h-4 w-4" /> Create Link
             </Button>
           </>
         }
@@ -1260,7 +1260,7 @@ function LinkAnalyticsSheet({
                 onClick={() => copyToClipboard(composedUrl, "Link URL")}
                 aria-label="Copy link URL"
               >
-                <Copy className="mr-1 h-3.5 w-3.5" /> Copy
+                <Copy className="me-1 h-3.5 w-3.5" /> Copy
               </Button>
               <a
                 href={composedUrl}
@@ -1424,9 +1424,9 @@ function LinkAnalyticsSheet({
 
         <SheetFooter className="mt-auto flex-row gap-2 border-t pt-4">
           <Button size="sm" onClick={handleSave}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Create Link
+            <Plus className="me-1 h-3.5 w-3.5" /> Create Link
           </Button>
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={onClose}>
+          <Button size="sm" variant="ghost" className="ms-auto" onClick={onClose}>
             Cancel
           </Button>
         </SheetFooter>
@@ -1448,7 +1448,7 @@ export function RecentClicksTable({ rows }: { rows: RecentClick[] }) {
         <span>IP</span>
         <span>Country</span>
         <span>Device</span>
-        <span className="text-right">Converted</span>
+        <span className="text-end">Converted</span>
       </div>
       <div className="max-h-64 overflow-y-auto">
         {data.map((c, i) => (
@@ -1467,7 +1467,7 @@ export function RecentClicksTable({ rows }: { rows: RecentClick[] }) {
             <span className="font-mono text-[11px] text-muted-foreground">{c.ip}</span>
             <Badge variant="outline" className="w-fit text-[10px]">{c.country}</Badge>
             <span className="text-xs">{c.device}</span>
-            <span className="text-right">
+            <span className="text-end">
               {c.converted ? (
                 <Badge className="border-transparent bg-emerald-100 text-emerald-700 text-[10px] dark:bg-emerald-950 dark:text-emerald-400">
                   ✓ Converted

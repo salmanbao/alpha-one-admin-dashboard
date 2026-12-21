@@ -111,7 +111,7 @@ export function ExchangeDataOnboardingPage() {
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/futures-hub">
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Futures Hub
             </Link>
           </Button>

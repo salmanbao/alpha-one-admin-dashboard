@@ -832,7 +832,7 @@ export function DashboardManagerPage() {
                           style={{ background: t.branding.primaryColor }}
                         />
                         <span>{t.name}</span>
-                        <Badge variant="outline" className="ml-1 text-[9px]">
+                        <Badge variant="outline" className="ms-1 text-[9px]">
                           {t.plan}
                         </Badge>
                       </div>
@@ -866,7 +866,7 @@ export function DashboardManagerPage() {
                         <span>{r.name}</span>
                         <Badge
                           variant="outline"
-                          className="ml-1 text-[9px] capitalize"
+                          className="ms-1 text-[9px] capitalize"
                         >
                           {r.application === "prop-admin" ? "Admin" : term("trader")}
                         </Badge>
@@ -898,12 +898,12 @@ export function DashboardManagerPage() {
 
               {/* Search */}
               <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute start-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search widgets…"
-                  className="h-8 pl-7 text-xs"
+                  className="h-8 ps-7 text-xs"
                 />
               </div>
 
@@ -941,7 +941,7 @@ export function DashboardManagerPage() {
 
               {/* Widget list */}
               <ScrollArea className="-mx-1 flex-1 px-1">
-                <div className="space-y-1.5 pr-1">
+                <div className="space-y-1.5 pe-1">
                   {filteredLibrary.length === 0 ? (
                     <div className="flex flex-col items-center justify-center gap-2 py-8 text-center">
                       <PackageOpen className="h-6 w-6 text-muted-foreground/60" />
@@ -989,7 +989,7 @@ export function DashboardManagerPage() {
                             <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-muted-foreground">
                               {w.category}
                             </span>
-                            <span className="ml-auto rounded border border-terra-soft px-1 py-0.5 text-[9px] font-mono text-muted-foreground">
+                            <span className="ms-auto rounded border border-terra-soft px-1 py-0.5 text-[9px] font-mono text-muted-foreground">
                               {w.defaultSize.w}×{w.defaultSize.h}
                             </span>
                           </div>
@@ -1091,7 +1091,7 @@ export function DashboardManagerPage() {
             {isLocked && (
               <Badge
                 variant="outline"
-                className="ml-auto gap-1 border-amber-600/40 bg-amber-500/10 text-amber-700"
+                className="ms-auto gap-1 border-amber-600/40 bg-amber-500/10 text-amber-700"
               >
                 <Lock className="h-3 w-3" /> Locked for tenant
               </Badge>

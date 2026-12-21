@@ -88,10 +88,10 @@ export function ApiAnalyticsPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
             <Button variant="outline" size="sm" onClick={handleRefresh}>
-              <RefreshCw className="mr-1 h-4 w-4" /> Refresh
+              <RefreshCw className="me-1 h-4 w-4" /> Refresh
             </Button>
           </>
         }
@@ -127,13 +127,13 @@ export function ApiAnalyticsPage() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total Calls</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Successful</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Errors</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Error Rate</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">P95</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">P99</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Date</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total Calls</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Successful</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Errors</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Error Rate</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">P95</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">P99</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -169,12 +169,12 @@ export function ApiAnalyticsPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Calls</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Share</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg Latency</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Error Rate</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Calls</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Share</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Avg Latency</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Error Rate</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -215,10 +215,10 @@ export function ApiAnalyticsPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Code</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Error</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Count</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Percentage</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Code</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Error</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Count</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Percentage</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">

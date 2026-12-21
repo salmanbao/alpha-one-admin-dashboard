@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -213,7 +213,7 @@ const INITIAL_BATCHES: IngestionBatch[] = [
     pendingCount: 8,
     discrepancyCount: 2,
     actorInitials: "MV",
-    actorBg: "bg-primary text-on-primary",
+    actorBg: "bg-primary text-primary-foreground",
     actorName: "M. Vance",
     actorTime: "14:18 UTC",
     status: "Completed",
@@ -253,7 +253,7 @@ const INITIAL_BATCHES: IngestionBatch[] = [
     pendingCount: 12,
     discrepancyCount: 1,
     actorInitials: "AL",
-    actorBg: "bg-primary text-on-primary",
+    actorBg: "bg-primary text-primary-foreground",
     actorName: "A. Laurent",
     actorTime: "Apr 02, 09:12",
     status: "Completed",
@@ -273,7 +273,7 @@ const INITIAL_BATCHES: IngestionBatch[] = [
     pendingCount: 14,
     discrepancyCount: 1,
     actorInitials: "MV",
-    actorBg: "bg-primary text-on-primary",
+    actorBg: "bg-primary text-primary-foreground",
     actorName: "M. Vance",
     actorTime: "Running...",
     status: "Processing",
@@ -293,7 +293,7 @@ const INITIAL_BATCHES: IngestionBatch[] = [
     pendingCount: 0,
     discrepancyCount: 0,
     actorInitials: "MV",
-    actorBg: "bg-error text-on-error",
+    actorBg: "bg-error text-destructive-foreground",
     actorName: "M. Vance",
     actorTime: "May 02, 11:20",
     status: "Failed",
@@ -653,7 +653,7 @@ export function BankStatementImportStitchPage() {
         pendingCount: importAutoMl ? 4 : 18,
         discrepancyCount: 1,
         actorInitials: "MV",
-        actorBg: "bg-primary text-on-primary",
+        actorBg: "bg-primary text-primary-foreground",
         actorName: "M. Vance",
         actorTime: "Just now",
         status: "Completed",
@@ -730,7 +730,7 @@ export function BankStatementImportStitchPage() {
       <div className="flex flex-col w-full">
         <div className="flex flex-col gap-3 mb-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <nav className="flex items-center gap-2 text-xs text-tsc font-medium tracking-wide">
+            <nav className="flex items-center gap-2 text-xs text-muted-foreground font-medium tracking-wide">
               <button
                 type="button"
                 onClick={() => navigate("accounting-pl")}
@@ -738,7 +738,7 @@ export function BankStatementImportStitchPage() {
               >
                 FINANCIAL LEDGER
               </button>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <button
                 type="button"
                 onClick={() => navigate("accounting-reconciliation")}
@@ -746,7 +746,7 @@ export function BankStatementImportStitchPage() {
               >
                 ACCOUNTING &amp; RECONCILIATION
               </button>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <span className="text-on-surface font-semibold">BANK STATEMENT IMPORT</span>
             </nav>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -757,11 +757,11 @@ export function BankStatementImportStitchPage() {
                 </span>
                 INGESTION ENGINE v4.8
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-[11px] font-semibold text-tsc font-mono tracking-tight">
-                <MsIcon name="verified_user" className="text-[13px] text-tertiary" />
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-[11px] font-semibold text-muted-foreground font-mono tracking-tight">
+                <PortalIcon name="verified_user" className="text-[13px] text-tertiary" />
                 MT940 / CAMT.053
               </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed/40 text-[11px] font-semibold text-on-primary-fixed-variant">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed/40 text-[11px] font-semibold text-primary-foreground-fixed-variant">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                 JPMC &amp; SVB FEED: ACTIVE
               </span>
@@ -770,7 +770,7 @@ export function BankStatementImportStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5 pt-1">
             <div className="space-y-1.5 max-w-3xl">
               <h1 className="text-3xl font-headline font-bold text-on-surface tracking-tight leading-tight">Bank Statement Import</h1>
-              <p className="text-sm text-tsc leading-relaxed">
+              <p className="text-sm text-muted-foreground leading-relaxed">
                 Upload multi-custody bank statements to auto-match against general ledger entries, verify MT940 / CAMT.053 feeds, and resolve operational variance discrepancies under SEC Rule 17a-4 compliance.
               </p>
             </div>
@@ -780,7 +780,7 @@ export function BankStatementImportStitchPage() {
                 onClick={handleRerunAutoMatches}
                 className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-label text-xs font-semibold shadow-sm transition-all active:scale-95"
               >
-                <MsIcon name="sync" className="text-[16px] text-primary" />
+                <PortalIcon name="sync" className="text-[16px] text-primary" />
                 Re-run Auto-Matches
               </button>
               <button
@@ -788,15 +788,15 @@ export function BankStatementImportStitchPage() {
                 onClick={handleExportAuditLog}
                 className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant font-label text-xs font-semibold shadow-sm transition-all active:scale-95"
               >
-                <MsIcon name="download" className="text-[16px] text-tsc" />
+                <PortalIcon name="download" className="text-[16px] text-muted-foreground" />
                 Export Audit Log
               </button>
               <button
                 type="button"
                 onClick={() => openNewImport()}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-label text-xs font-bold shadow-md transition-all active:scale-95"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container font-label text-xs font-bold shadow-md transition-all active:scale-95"
               >
-                <MsIcon name="add_circle" className="text-[18px]" />
+                <PortalIcon name="add_circle" className="text-[18px]" />
                 + New Import
               </button>
             </div>
@@ -806,70 +806,70 @@ export function BankStatementImportStitchPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           <div className="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Total Imports</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Imports</span>
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-surface-container text-primary font-mono">+12 this mo</span>
             </div>
             <div>
               <div className="text-2xl font-headline font-bold text-on-surface tracking-tight">{totalBatchesCount} Batches</div>
-              <div className="text-[11px] text-tsc mt-1 flex items-center gap-1 font-label">
-                <MsIcon name="view_list" className="text-[13px] text-primary" />
+              <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1 font-label">
+                <PortalIcon name="view_list" className="text-[13px] text-primary" />
                 14,892 statement lines parsed
               </div>
             </div>
-            <div className="absolute -right-3 -bottom-3 w-14 h-14 bg-primary/5 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
+            <div className="absolute -end-3 -bottom-3 w-14 h-14 bg-primary/5 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Auto-Matched</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed/40 text-on-primary-fixed-variant font-mono">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Auto-Matched</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed/40 text-primary-foreground-fixed-variant font-mono">
                 {((totalAutoMatched / 14892) * 100).toFixed(1)}%
               </span>
             </div>
             <div>
               <div className="text-2xl font-headline font-bold text-primary tracking-tight">
-                {totalAutoMatched.toLocaleString("en-US")} <span className="text-xs font-normal text-tsc">/ 14,892</span>
+                {totalAutoMatched.toLocaleString("en-US")} <span className="text-xs font-normal text-muted-foreground">/ 14,892</span>
               </div>
-              <div className="text-[11px] text-tsc mt-1 flex items-center gap-1 font-label">
-                <MsIcon name="auto_awesome" className="text-[13px] text-primary" />
+              <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1 font-label">
+                <PortalIcon name="auto_awesome" className="text-[13px] text-primary" />
                 ML Match Confidence ≥ 90%
               </div>
             </div>
-            <div className="absolute -right-3 -bottom-3 w-14 h-14 bg-primary/10 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
+            <div className="absolute -end-3 -bottom-3 w-14 h-14 bg-primary/10 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Pending Review</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pending Review</span>
               <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-tertiary-fixed text-on-tertiary-fixed font-mono">Sign-off needed</span>
             </div>
             <div>
               <div className="text-2xl font-headline font-bold text-tertiary tracking-tight">{Math.max(0, pendingRemainingCount)} Lines</div>
-              <div className="text-[11px] text-tsc mt-1 flex items-center gap-1 font-label font-mono">
-                <MsIcon name="account_balance_wallet" className="text-[13px] text-tertiary" />
+              <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1 font-label font-mono">
+                <PortalIcon name="account_balance_wallet" className="text-[13px] text-tertiary" />
                 ${pendingVolume.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} queued
               </div>
             </div>
-            <div className="absolute -right-3 -bottom-3 w-14 h-14 bg-tertiary/10 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
+            <div className="absolute -end-3 -bottom-3 w-14 h-14 bg-tertiary/10 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Discrepancies</span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-on-error-container font-mono">{flaggedCount} Flagged</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Discrepancies</span>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-error-container text-destructive-foreground-container font-mono">{flaggedCount} Flagged</span>
             </div>
             <div>
               <div className="text-2xl font-headline font-bold text-error tracking-tight">
                 {varianceNet < 0 ? `-$${Math.abs(varianceNet).toFixed(2)}` : `$${varianceNet.toFixed(2)}`}{" "}
-                <span className="text-xs font-body font-normal text-tsc">variance</span>
+                <span className="text-xs font-body font-normal text-muted-foreground">variance</span>
               </div>
-              <div className="text-[11px] text-tsc mt-1 flex items-center gap-1 font-label">
-                <MsIcon name="troubleshoot" className="text-[13px] text-error" />
+              <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1 font-label">
+                <PortalIcon name="troubleshoot" className="text-[13px] text-error" />
                 FX drift &amp; fee variances
               </div>
             </div>
-            <div className="absolute -right-3 -bottom-3 w-14 h-14 bg-error/10 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
+            <div className="absolute -end-3 -bottom-3 w-14 h-14 bg-error/10 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-all">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc">Last Ingestion</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Last Ingestion</span>
               <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-surface-container-high text-on-surface font-mono">
                 {batches[0]?.actorTime ?? "14:18 UTC"}
               </span>
@@ -878,12 +878,12 @@ export function BankStatementImportStitchPage() {
               <div className="text-xs font-mono font-semibold text-on-surface truncate" title={batches[0]?.filename}>
                 {batches[0]?.filename ?? "JPMC_OPER_20250518_v1.csv"}
               </div>
-              <div className="text-[11px] text-tsc mt-2 flex items-center gap-1.5 font-label">
-                <span className="w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center text-[9px] font-bold">M</span>
+              <div className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1.5 font-label">
+                <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[9px] font-bold">M</span>
                 <span>{batches[0]?.actorName ?? "M. Vance"} (CRO Desk)</span>
               </div>
             </div>
-            <div className="absolute -right-3 -bottom-3 w-14 h-14 bg-primary/5 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
+            <div className="absolute -end-3 -bottom-3 w-14 h-14 bg-primary/5 rounded-full blur-sm group-hover:scale-125 transition-transform pointer-events-none"></div>
           </div>
         </div>
 
@@ -896,7 +896,7 @@ export function BankStatementImportStitchPage() {
                   {activePending.length} rows in active queue
                 </span>
               </div>
-              <p className="text-xs text-tsc leading-normal">
+              <p className="text-xs text-muted-foreground leading-normal">
                 Bank transaction lines where algorithmic match confidence is &lt; 90%, multiple candidate ledger vouchers tied, or execution timestamps span weekend settlement windows.
               </p>
             </div>
@@ -906,55 +906,55 @@ export function BankStatementImportStitchPage() {
                   aria-label="Filter queue by bank account"
                   value={accountFilter}
                   onChange={(e) => setAccountFilter(e.target.value as QueueAccountFilter)}
-                  className="appearance-none bg-surface-container pl-3 pr-8 py-1.5 rounded-lg text-xs font-medium text-on-surface focus:outline-none cursor-pointer"
+                  className="appearance-none bg-surface-container ps-3 pe-8 py-1.5 rounded-lg text-xs font-medium text-on-surface focus:outline-none cursor-pointer"
                 >
                   <option value="all">All Bank Accounts (3)</option>
                   <option value="jpmc_4091">JPMorgan Chase Operating ...4091</option>
                   <option value="svb_9120">Silicon Valley Bank Custody ...9120</option>
                   <option value="barclays_8841">Barclays UK Clearing ...8841</option>
                 </select>
-                <MsIcon name="expand_more" className="absolute right-2 top-1/2 -translate-y-1/2 text-[16px] text-tsc pointer-events-none" />
+                <PortalIcon name="expand_more" className="absolute end-2 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground pointer-events-none" />
               </div>
               <div className="relative">
                 <select
                   aria-label="Filter queue by amount"
                   value={amountFilter}
                   onChange={(e) => setAmountFilter(e.target.value as AmountFilter)}
-                  className="appearance-none bg-surface-container pl-3 pr-8 py-1.5 rounded-lg text-xs font-medium text-on-surface focus:outline-none cursor-pointer"
+                  className="appearance-none bg-surface-container ps-3 pe-8 py-1.5 rounded-lg text-xs font-medium text-on-surface focus:outline-none cursor-pointer"
                 >
                   <option value="all">Amount: Any</option>
                   <option value="gt50k">&gt; $50,000 USD</option>
                   <option value="10k_50k">$10k - $50k USD</option>
                   <option value="lt10k">&lt; $10,000 USD</option>
                 </select>
-                <MsIcon name="expand_more" className="absolute right-2 top-1/2 -translate-y-1/2 text-[16px] text-tsc pointer-events-none" />
+                <PortalIcon name="expand_more" className="absolute end-2 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground pointer-events-none" />
               </div>
               <button
                 type="button"
                 onClick={handleQuickApproveHighConfidence}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold transition-colors"
               >
-                <MsIcon name="done_all" className="text-[15px] text-primary" />
+                <PortalIcon name="done_all" className="text-[15px] text-primary" />
                 Quick Approve Matches (&gt;80%)
               </button>
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
-                <tr className="bg-surface-container-high/60 text-tsc uppercase font-semibold text-[10px] tracking-wider">
+                <tr className="bg-surface-container-high/60 text-muted-foreground uppercase font-semibold text-[10px] tracking-wider">
                   <th className="py-3 px-5">Import Source &amp; Date</th>
                   <th className="py-3 px-5 max-w-xs">Bank Statement Description</th>
-                  <th className="py-3 px-5 text-right font-mono">Statement Amount</th>
+                  <th className="py-3 px-5 text-end font-mono">Statement Amount</th>
                   <th className="py-3 px-5">Suggested Ledger Match</th>
                   <th className="py-3 px-5 text-center">Confidence</th>
-                  <th className="py-3 px-5 text-right">Actions</th>
+                  <th className="py-3 px-5 text-end">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
                 {filteredPending.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-10 px-6 text-center text-xs text-tsc">
+                    <td colSpan={6} className="py-10 px-6 text-center text-xs text-muted-foreground">
                       No pending lines match the selected account or amount filter.{" "}
                       <button
                         type="button"
@@ -962,7 +962,7 @@ export function BankStatementImportStitchPage() {
                           setAccountFilter("all");
                           setAmountFilter("all");
                         }}
-                        className="text-primary font-semibold hover:underline ml-1"
+                        className="text-primary font-semibold hover:underline ms-1"
                       >
                         Reset queue filters
                       </button>
@@ -973,14 +973,14 @@ export function BankStatementImportStitchPage() {
                     <tr key={line.id} className="hover:bg-surface-container-low transition-colors group">
                       <td className="py-3.5 px-5">
                         <div className="font-semibold text-on-surface font-body">{line.date}</div>
-                        <div className="text-[10px] text-tsc flex items-center gap-1 mt-0.5">
+                        <div className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                           <span
                             className={`w-1.5 h-1.5 rounded-full ${
                               line.dotTone === "primary"
                                 ? "bg-primary"
                                 : line.dotTone === "tertiary"
                                   ? "bg-tertiary"
-                                  : "bg-tsc"
+                                  : "bg-muted-foreground"
                             }`}
                           ></span>
                           {line.accountLabel}
@@ -988,14 +988,14 @@ export function BankStatementImportStitchPage() {
                       </td>
                       <td className="py-3.5 px-5">
                         <div className="font-mono text-xs font-semibold text-on-surface tracking-tight">{line.description}</div>
-                        <div className="text-[10px] text-tsc mt-0.5">{line.channelMeta}</div>
+                        <div className="text-[10px] text-muted-foreground mt-0.5">{line.channelMeta}</div>
                       </td>
                       <td
                         className={`py-3.5 px-5 text-right font-mono font-bold text-sm whitespace-nowrap ${
                           line.amountDisplay.startsWith("+") ? "text-primary" : "text-on-surface"
                         }`}
                       >
-                        {line.amountDisplay} <span className="text-[10px] text-tsc font-normal">{line.currency}</span>
+                        {line.amountDisplay} <span className="text-[10px] text-muted-foreground font-normal">{line.currency}</span>
                       </td>
                       <td className="py-3.5 px-5">
                         <div
@@ -1006,12 +1006,12 @@ export function BankStatementImportStitchPage() {
                           <div>
                             <div
                               className={`font-mono text-xs font-semibold ${
-                                line.hasTiebreaker ? "text-tsc" : "text-on-surface"
+                                line.hasTiebreaker ? "text-muted-foreground" : "text-on-surface"
                               }`}
                             >
                               {line.suggestedGlDesc}
                             </div>
-                            <div className="text-[10px] text-tsc">{line.suggestedGlMeta}</div>
+                            <div className="text-[10px] text-muted-foreground">{line.suggestedGlMeta}</div>
                           </div>
                           {line.hasTiebreaker ? (
                             <span className="text-[10px] font-bold text-tertiary uppercase">Conflict</span>
@@ -1024,10 +1024,10 @@ export function BankStatementImportStitchPage() {
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold ${
                             line.confidenceTone === "high"
-                              ? "bg-primary-fixed/40 text-on-primary-fixed-variant"
+                              ? "bg-primary-fixed/40 text-primary-foreground-fixed-variant"
                               : line.confidenceTone === "medium"
                                 ? "bg-tertiary-fixed text-on-tertiary-fixed"
-                                : "bg-error-container text-on-error-container"
+                                : "bg-error-container text-destructive-foreground-container"
                           }`}
                         >
                           <span
@@ -1042,23 +1042,23 @@ export function BankStatementImportStitchPage() {
                           {line.confidenceLabel}
                         </span>
                       </td>
-                      <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-5 text-end whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           <button
                             type="button"
                             onClick={() => openMatchForLine(line)}
-                            className="px-2.5 py-1.5 rounded-lg bg-primary text-on-primary hover:bg-primary-container hover:text-on-primary-container font-semibold text-xs flex items-center gap-1 shadow-sm transition-all"
+                            className="px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary-container hover:text-primary-foreground-container font-semibold text-xs flex items-center gap-1 shadow-sm transition-all"
                           >
                             {line.hasTiebreaker ? "Resolve" : "Match"}
-                            <MsIcon name={line.hasTiebreaker ? "tune" : "arrow_outward"} className="text-[13px]" />
+                            <PortalIcon name={line.hasTiebreaker ? "tune" : "arrow_outward"} className="text-[13px]" />
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeferLine(line)}
-                            className="p-1.5 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface transition-colors"
+                            className="p-1.5 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors"
                             title="Defer Line"
                           >
-                            <MsIcon name="redo" className="text-[16px]" />
+                            <PortalIcon name="redo" className="text-[16px]" />
                           </button>
                           <button
                             type="button"
@@ -1066,7 +1066,7 @@ export function BankStatementImportStitchPage() {
                             className="p-1.5 rounded-lg text-error hover:bg-error-container transition-colors"
                             title="Flag Discrepancy"
                           >
-                            <MsIcon name="flag" className="text-[16px]" />
+                            <PortalIcon name="flag" className="text-[16px]" />
                           </button>
                         </div>
                       </td>
@@ -1076,9 +1076,9 @@ export function BankStatementImportStitchPage() {
               </tbody>
             </table>
           </div>
-          <div className="px-6 py-3 bg-surface-container-low flex flex-wrap items-center justify-between gap-2 text-xs text-tsc font-medium">
+          <div className="px-6 py-3 bg-surface-container-low flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground font-medium">
             <div className="flex items-center gap-2">
-              <MsIcon name="security" className="text-[16px] text-primary" />
+              <PortalIcon name="security" className="text-[16px] text-primary" />
               <span>All reconciliations cryptographically committed to SEC Rule 17a-4 WORM journal.</span>
             </div>
             <div className="flex items-center gap-4">
@@ -1089,7 +1089,7 @@ export function BankStatementImportStitchPage() {
                   className="text-primary hover:underline font-semibold flex items-center gap-1"
                 >
                   {showAllQueue ? "Show top 3 priority rows" : `Show all ${activePending.length} staged rows`}
-                  <MsIcon name={showAllQueue ? "expand_less" : "chevron_right"} className="text-[14px]" />
+                  <PortalIcon name={showAllQueue ? "expand_less" : "chevron_right"} className="text-[14px]" />
                 </button>
               )}
               <button
@@ -1098,7 +1098,7 @@ export function BankStatementImportStitchPage() {
                 className="text-on-surface hover:text-primary hover:underline font-semibold flex items-center gap-1"
               >
                 Open Full Reconciliation Workspace
-                <MsIcon name="arrow_outward" className="text-[14px]" />
+                <PortalIcon name="arrow_outward" className="text-[14px]" />
               </button>
             </div>
           </div>
@@ -1109,11 +1109,11 @@ export function BankStatementImportStitchPage() {
             <div>
               <div className="flex items-center gap-3">
                 <h2 className="text-lg font-headline font-bold text-on-surface">Statement Ingestion Batches</h2>
-                <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-surface-container text-tsc">
+                <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-surface-container text-muted-foreground">
                   Total: {totalBatchesCount} archives
                 </span>
               </div>
-              <p className="text-xs text-tsc mt-1">Multi-format statements processed through the auto-reconciliation normalization queue.</p>
+              <p className="text-xs text-muted-foreground mt-1">Multi-format statements processed through the auto-reconciliation normalization queue.</p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center p-1 rounded-xl bg-surface-container text-xs font-semibold">
@@ -1132,7 +1132,7 @@ export function BankStatementImportStitchPage() {
                     className={`px-3 py-1 rounded-lg transition-colors ${
                       batchStatusFilter === tab.key
                         ? "bg-surface-container-lowest text-on-surface shadow-sm"
-                        : "text-tsc hover:text-on-surface"
+                        : "text-muted-foreground hover:text-on-surface"
                     }`}
                   >
                     {tab.label}
@@ -1140,11 +1140,11 @@ export function BankStatementImportStitchPage() {
                 ))}
               </div>
               <div className="relative">
-                <MsIcon name="search" className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[16px] text-tsc" />
+                <PortalIcon name="search" className="absolute start-2.5 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground" />
                 <input
                   value={batchSearch}
                   onChange={(e) => setBatchSearch(e.target.value)}
-                  className="bg-surface-container pl-8 pr-3 py-1.5 rounded-lg text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-1 focus:ring-primary w-48"
+                  className="bg-surface-container ps-8 pe-3 py-1.5 rounded-lg text-xs text-on-surface placeholder-tsc focus:outline-none focus:ring-1 focus:ring-primary w-48"
                   placeholder="Filter batch or file..."
                   type="text"
                 />
@@ -1152,25 +1152,25 @@ export function BankStatementImportStitchPage() {
             </div>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
-                <tr className="bg-surface-container-high/60 text-tsc uppercase font-semibold text-[10px] tracking-wider">
+                <tr className="bg-surface-container-high/60 text-muted-foreground uppercase font-semibold text-[10px] tracking-wider">
                   <th className="py-3 px-5">Filename &amp; Spec</th>
                   <th className="py-3 px-5">Custodial Account</th>
                   <th className="py-3 px-5">Period</th>
-                  <th className="py-3 px-5 text-right font-mono">Lines</th>
+                  <th className="py-3 px-5 text-end font-mono">Lines</th>
                   <th className="py-3 px-5 min-w-[200px]">Auto-Match Status</th>
                   <th className="py-3 px-5 text-center">Pending</th>
                   <th className="py-3 px-5 text-center">Discrepancy</th>
                   <th className="py-3 px-5">Ingestion Actor</th>
                   <th className="py-3 px-5 text-center">Status</th>
-                  <th className="py-3 px-5 text-right">Actions</th>
+                  <th className="py-3 px-5 text-end">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
                 {filteredBatches.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="py-10 px-6 text-center text-xs text-tsc">
+                    <td colSpan={10} className="py-10 px-6 text-center text-xs text-muted-foreground">
                       No ingestion batches match your filter criteria.
                     </td>
                   </tr>
@@ -1182,7 +1182,7 @@ export function BankStatementImportStitchPage() {
                       <tr key={batch.id} className="hover:bg-surface-container-low transition-colors">
                         <td className="py-3.5 px-5 font-mono text-on-surface">
                           <div className="flex items-center gap-2">
-                            <MsIcon
+                            <PortalIcon
                               name={batch.icon}
                               className={`text-[18px] ${
                                 batch.iconTone === "primary"
@@ -1191,14 +1191,14 @@ export function BankStatementImportStitchPage() {
                                     ? "text-tertiary"
                                     : batch.iconTone === "error"
                                       ? "text-error"
-                                      : "text-tsc"
+                                      : "text-muted-foreground"
                               }`}
                             />
                             <span className="font-bold">{batch.filename}</span>
                           </div>
                           <span
                             className={`text-[10px] font-label pl-6 block ${
-                              batch.status === "Failed" ? "text-error" : "text-tsc"
+                              batch.status === "Failed" ? "text-error" : "text-muted-foreground"
                             }`}
                           >
                             {batch.spec}
@@ -1214,14 +1214,14 @@ export function BankStatementImportStitchPage() {
                                     ? "bg-tertiary"
                                     : batch.accountDot === "error"
                                       ? "bg-error"
-                                      : "bg-tsc"
+                                      : "bg-muted-foreground"
                               }`}
                             ></span>
                             {batch.accountName}
                           </span>
                         </td>
-                        <td className="py-3.5 px-5 text-tsc whitespace-nowrap">{batch.period}</td>
-                        <td className="py-3.5 px-5 text-right font-mono font-bold text-on-surface">
+                        <td className="py-3.5 px-5 text-muted-foreground whitespace-nowrap">{batch.period}</td>
+                        <td className="py-3.5 px-5 text-end font-mono font-bold text-on-surface">
                           {batch.lines !== null ? batch.lines.toLocaleString("en-US") : "--"}
                         </td>
                         <td className="py-3.5 px-5">
@@ -1233,7 +1233,7 @@ export function BankStatementImportStitchPage() {
                                 <span className="text-primary font-bold">
                                   {batch.matchedCount.toLocaleString("en-US")} matched
                                 </span>
-                                <span className="text-tsc">{batch.matchedPct.toFixed(1)}%</span>
+                                <span className="text-muted-foreground">{batch.matchedPct.toFixed(1)}%</span>
                               </div>
                               <div className="w-full h-1.5 bg-surface-container rounded-full overflow-hidden flex">
                                 <div className="bg-primary h-full" style={{ width: `${batch.matchedPct}%` }}></div>
@@ -1247,7 +1247,7 @@ export function BankStatementImportStitchPage() {
                         </td>
                         <td className="py-3.5 px-5 text-center font-mono">
                           {batch.lines === null ? (
-                            <span className="text-tsc">--</span>
+                            <span className="text-muted-foreground">--</span>
                           ) : (
                             <span className="px-2 py-0.5 rounded text-xs font-semibold bg-tertiary-fixed text-on-tertiary-fixed">
                               {batch.pendingCount}
@@ -1256,13 +1256,13 @@ export function BankStatementImportStitchPage() {
                         </td>
                         <td className="py-3.5 px-5 text-center font-mono">
                           {batch.lines === null ? (
-                            <span className="text-tsc">--</span>
+                            <span className="text-muted-foreground">--</span>
                           ) : batch.discrepancyCount > 0 ? (
-                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-error-container text-on-error-container">
+                            <span className="px-2 py-0.5 rounded text-xs font-semibold bg-error-container text-destructive-foreground-container">
                               {batch.discrepancyCount}
                             </span>
                           ) : (
-                            <span className="text-tsc">0</span>
+                            <span className="text-muted-foreground">0</span>
                           )}
                         </td>
                         <td className="py-3.5 px-5 whitespace-nowrap">
@@ -1274,13 +1274,13 @@ export function BankStatementImportStitchPage() {
                             </div>
                             <div className="flex flex-col">
                               <span className="text-xs font-medium text-on-surface">{batch.actorName}</span>
-                              <span className="text-[10px] text-tsc font-mono">{batch.actorTime}</span>
+                              <span className="text-[10px] text-muted-foreground font-mono">{batch.actorTime}</span>
                             </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-5 text-center">
                           {batch.status === "Completed" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-on-primary-fixed">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-primary-foreground-fixed">
                               <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                               Completed
                             </span>
@@ -1292,13 +1292,13 @@ export function BankStatementImportStitchPage() {
                             </span>
                           )}
                           {batch.status === "Failed" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-error-container text-on-error-container">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-error-container text-destructive-foreground-container">
                               <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
                               Failed
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                        <td className="py-3.5 px-5 text-end whitespace-nowrap">
                           {batch.status === "Failed" ? (
                             <div className="inline-flex items-center gap-1 justify-end">
                               <button
@@ -1314,26 +1314,26 @@ export function BankStatementImportStitchPage() {
                               <button
                                 type="button"
                                 onClick={() => setInspectBatch(batch)}
-                                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-on-surface"
+                                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                                 title="View Ingestion Log"
                               >
-                                <MsIcon name="visibility" className="text-[16px]" />
+                                <PortalIcon name="visibility" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRematchBatch(batch)}
-                                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-on-surface"
+                                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                                 title="Re-match Batch"
                               >
-                                <MsIcon name="sync" className="text-[16px]" />
+                                <PortalIcon name="sync" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteBatch(batch)}
-                                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-error"
+                                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-error"
                                 title="Archive Batch"
                               >
-                                <MsIcon name="delete" className="text-[16px]" />
+                                <PortalIcon name="delete" className="text-[16px]" />
                               </button>
                             </div>
                           )}
@@ -1351,14 +1351,14 @@ export function BankStatementImportStitchPage() {
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="csv" className="text-[20px]" />
+                <PortalIcon name="csv" className="text-[20px]" />
               </div>
               <div>
                 <div className="text-xs font-bold text-on-surface uppercase tracking-wide">Delimited Flat Files</div>
-                <div className="text-[10px] text-tsc font-mono">.CSV / .TSV / .TXT</div>
+                <div className="text-[10px] text-muted-foreground font-mono">.CSV / .TSV / .TXT</div>
               </div>
             </div>
-            <p className="text-xs text-tsc leading-relaxed mb-3">
+            <p className="text-xs text-muted-foreground leading-relaxed mb-3">
               Custom delimiter mapping engine with auto-detection for semicolon, comma, and fixed-width bank statements.
             </p>
             <div className="text-[11px] font-semibold text-primary flex items-center gap-1">
@@ -1368,14 +1368,14 @@ export function BankStatementImportStitchPage() {
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
-                <MsIcon name="account_balance" className="text-[20px]" />
+                <PortalIcon name="account_balance" className="text-[20px]" />
               </div>
               <div>
                 <div className="text-xs font-bold text-on-surface uppercase tracking-wide">Direct Open Exchange</div>
-                <div className="text-[10px] text-tsc font-mono">OFX 1.6 - 2.2 / QFX</div>
+                <div className="text-[10px] text-muted-foreground font-mono">OFX 1.6 - 2.2 / QFX</div>
               </div>
             </div>
-            <p className="text-xs text-tsc leading-relaxed mb-3">
+            <p className="text-xs text-muted-foreground leading-relaxed mb-3">
               Standard banking XML payload parser parsing balance tags, FITID hashes, and transaction security tokens.
             </p>
             <div className="text-[11px] font-semibold text-tertiary flex items-center gap-1">
@@ -1384,32 +1384,32 @@ export function BankStatementImportStitchPage() {
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center gap-3 mb-3">
-              <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-tsc">
-                <MsIcon name="history_edu" className="text-[20px]" />
+              <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-muted-foreground">
+                <PortalIcon name="history_edu" className="text-[20px]" />
               </div>
               <div>
                 <div className="text-xs font-bold text-on-surface uppercase tracking-wide">Legacy Quicken Format</div>
-                <div className="text-[10px] text-tsc font-mono">.QIF Interchange</div>
+                <div className="text-[10px] text-muted-foreground font-mono">.QIF Interchange</div>
               </div>
             </div>
-            <p className="text-xs text-tsc leading-relaxed mb-3">
+            <p className="text-xs text-muted-foreground leading-relaxed mb-3">
               Backward-compatible parser for legacy custodial clearing archives and international private wealth bank accounts.
             </p>
-            <div className="text-[11px] font-semibold text-tsc flex items-center gap-1">
+            <div className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
               <span>Header normalization active</span>
             </div>
           </div>
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-center gap-3 mb-3">
               <div className="w-9 h-9 rounded-lg bg-primary-fixed/50 flex items-center justify-center text-primary">
-                <MsIcon name="hub" className="text-[20px]" />
+                <PortalIcon name="hub" className="text-[20px]" />
               </div>
               <div>
                 <div className="text-xs font-bold text-on-surface uppercase tracking-wide">SWIFT / ISO 20022</div>
                 <div className="text-[10px] text-primary font-mono font-semibold">MT940 / CAMT.053 XML</div>
               </div>
             </div>
-            <p className="text-xs text-tsc leading-relaxed mb-3">
+            <p className="text-xs text-muted-foreground leading-relaxed mb-3">
               Sub-millisecond direct feed matching for NY4 institutional liquidity, clearing broker collaterals, and repo deposits.
             </p>
             <div className="text-[11px] font-semibold text-primary flex items-center gap-1">
@@ -1418,16 +1418,16 @@ export function BankStatementImportStitchPage() {
           </div>
         </section>
 
-        <div className="p-4 rounded-xl bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-tsc">
+        <div className="p-4 rounded-xl bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
-            <MsIcon name="verified" className="text-[22px] text-primary" />
+            <PortalIcon name="verified" className="text-[22px] text-primary" />
             <div>
               <span className="font-bold text-on-surface font-headline">WORM Immutable Storage Compliant</span>
-              <span className="mx-2 text-outline-variant">•</span>
+              <span className="mx-2 text-muted-foreground/60">•</span>
               <span>SEC Rule 17a-4 &amp; FINRA 4511 Verified Journal</span>
             </div>
           </div>
-          <div className="font-mono text-[11px] text-tsc flex items-center gap-2 bg-surface-container px-3 py-1 rounded-lg">
+          <div className="font-mono text-[11px] text-muted-foreground flex items-center gap-2 bg-surface-container px-3 py-1 rounded-lg">
             <span>AUDIT HASH:</span>
             <span className="text-primary font-bold">0x7a8e99b4102d8471c32ff881</span>
           </div>
@@ -1437,7 +1437,7 @@ export function BankStatementImportStitchPage() {
       {/* Import / Map Statement Drawer */}
       {showImportDrawer && (
         <div className="fixed inset-0 z-50 bg-inverse-surface/40 backdrop-blur-sm flex items-center justify-end transition-opacity">
-          <div className="w-full max-w-2xl h-full bg-surface-container-lowest shadow-2xl flex flex-col justify-between overflow-hidden border-l border-outline-variant/60 rounded-l-2xl">
+          <div className="w-full max-w-2xl h-full bg-surface-container-lowest shadow-2xl flex flex-col justify-between overflow-hidden border-s border-border/60 rounded-s-2xl">
             <div className="p-6 bg-surface-container-low border-b border-surface-container shrink-0">
               <div className="flex items-center justify-between gap-3 mb-2">
                 <div className="flex items-center gap-2">
@@ -1449,16 +1449,16 @@ export function BankStatementImportStitchPage() {
                 <button
                   type="button"
                   onClick={() => setShowImportDrawer(false)}
-                  className="p-1.5 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface transition-colors"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors"
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="space-y-1">
                 <h3 className="text-xl font-headline font-bold text-on-surface tracking-tight">
                   {retryBatchId ? "Retry & Remap Statement Columns" : "Import Bank Statement"}
                 </h3>
-                <p className="text-xs text-tsc leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Upload bank statements (.csv, .xlsx, .ofx, .qif, .mt940) to parse lines and auto-reconcile against general ledger vouchers.
                 </p>
               </div>
@@ -1466,10 +1466,10 @@ export function BankStatementImportStitchPage() {
                 <button
                   type="button"
                   onClick={() => setImportStep(1)}
-                  className="flex items-center gap-2 text-left"
+                  className="flex items-center gap-2 text-start"
                 >
-                  <div className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center text-[10px] font-bold">
-                    {importStep === 2 ? <MsIcon name="check" className="text-[12px]" /> : "1"}
+                  <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px] font-bold">
+                    {importStep === 2 ? <PortalIcon name="check" className="text-[12px]" /> : "1"}
                   </div>
                   <div className="flex flex-col min-w-0">
                     <span className="text-[11px] font-bold text-on-surface leading-tight truncate">1. Upload Source</span>
@@ -1481,29 +1481,29 @@ export function BankStatementImportStitchPage() {
                 <button
                   type="button"
                   onClick={() => setImportStep(2)}
-                  className="flex items-center gap-2 text-left"
+                  className="flex items-center gap-2 text-start"
                 >
                   <div
                     className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
                       importStep === 2
-                        ? "bg-primary text-on-primary ring-2 ring-primary/30 ring-offset-1"
-                        : "bg-surface-container text-tsc"
+                        ? "bg-primary text-primary-foreground ring-2 ring-primary/30 ring-offset-1"
+                        : "bg-surface-container text-muted-foreground"
                     }`}
                   >
                     2
                   </div>
                   <div className="flex flex-col min-w-0">
-                    <span className={`text-[11px] font-bold leading-tight truncate ${importStep === 2 ? "text-primary" : "text-tsc"}`}>
+                    <span className={`text-[11px] font-bold leading-tight truncate ${importStep === 2 ? "text-primary" : "text-muted-foreground"}`}>
                       2. Map Columns
                     </span>
-                    <span className="text-[9px] text-tsc uppercase">{importStep === 2 ? "In Progress" : "Upcoming"}</span>
+                    <span className="text-[9px] text-muted-foreground uppercase">{importStep === 2 ? "In Progress" : "Upcoming"}</span>
                   </div>
                 </button>
                 <div className="flex items-center gap-2 opacity-70">
-                  <div className="w-5 h-5 rounded-full bg-surface-container text-tsc flex items-center justify-center text-[10px] font-bold">3</div>
+                  <div className="w-5 h-5 rounded-full bg-surface-container text-muted-foreground flex items-center justify-center text-[10px] font-bold">3</div>
                   <div className="flex flex-col min-w-0">
-                    <span className="text-[11px] font-medium text-tsc leading-tight truncate">3. Auto-Match &amp; Seal</span>
-                    <span className="text-[9px] text-tsc">WORM Vault</span>
+                    <span className="text-[11px] font-medium text-muted-foreground leading-tight truncate">3. Auto-Match &amp; Seal</span>
+                    <span className="text-[9px] text-muted-foreground">WORM Vault</span>
                   </div>
                 </div>
               </div>
@@ -1512,23 +1512,23 @@ export function BankStatementImportStitchPage() {
             {importStep === 1 ? (
               <div className="p-6 space-y-6 overflow-y-auto flex-1 bg-surface-bright">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-2">Target Custodial Bank Account</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Target Custodial Bank Account</label>
                   <div className="relative">
                     <select
                       value={importAccount}
                       onChange={(e) => setImportAccount(e.target.value)}
-                      className="w-full bg-surface-container-low pl-3 pr-10 py-2.5 rounded-xl text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm appearance-none"
+                      className="w-full bg-surface-container-low ps-3 pe-10 py-2.5 rounded-xl text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-sm appearance-none"
                     >
                       <option value="jpmc_4091">JPMorgan Chase NY — Operating Desk (...4091) [USD]</option>
                       <option value="svb_9120">Silicon Valley Bank — Institutional Custody (...9120) [USD]</option>
                       <option value="barclays_8841">Barclays Bank PLC — London Forex Clearing (...8841) [EUR/GBP]</option>
                       <option value="bnp_1102">BNP Paribas — European Liquidity Collateral (...1102) [EUR]</option>
                     </select>
-                    <MsIcon name="account_balance" className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc pointer-events-none" />
+                    <PortalIcon name="account_balance" className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
                     Statement File (.CSV, .XLSX, .OFX, .QIF, .MT940)
                   </label>
                   <input
@@ -1551,14 +1551,14 @@ export function BankStatementImportStitchPage() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full border-2 border-dashed border-outline-variant/60 hover:border-primary rounded-xl p-8 bg-surface-container-lowest/50 text-center flex flex-col items-center justify-center cursor-pointer transition-colors group"
+                    className="w-full border-2 border-dashed border-border/60 hover:border-primary rounded-xl p-8 bg-surface-container-lowest/50 text-center flex flex-col items-center justify-center cursor-pointer transition-colors group"
                   >
                     <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                      <MsIcon name="upload_file" className="text-[28px]" />
+                      <PortalIcon name="upload_file" className="text-[28px]" />
                     </div>
                     <p className="text-xs font-bold text-on-surface mb-1">{importFilename}</p>
-                    <p className="text-[11px] text-tsc">Click to select a local bank statement file (SHA-256 verification)</p>
-                    <span className="inline-block mt-3 px-3 py-1 rounded bg-surface-container text-[10px] font-mono font-semibold text-tsc">
+                    <p className="text-[11px] text-muted-foreground">Click to select a local bank statement file (SHA-256 verification)</p>
+                    <span className="inline-block mt-3 px-3 py-1 rounded bg-surface-container text-[10px] font-mono font-semibold text-muted-foreground">
                       Max batch: 50,000 lines (50MB)
                     </span>
                   </button>
@@ -1590,30 +1590,30 @@ export function BankStatementImportStitchPage() {
                     <span className="text-[10px] font-mono text-primary font-bold">NY4 Cal</span>
                   </label>
                   <div className="flex items-center justify-between text-xs">
-                    <span className="flex items-center gap-2 text-tsc font-medium">
+                    <span className="flex items-center gap-2 text-muted-foreground font-medium">
                       <input checked disabled className="rounded text-primary opacity-60" type="checkbox" />
                       Automatic WORM ledger audit lock (Mandatory)
                     </span>
-                    <span className="text-[10px] font-mono text-tsc">Rule 17a-4</span>
+                    <span className="text-[10px] font-mono text-muted-foreground">Rule 17a-4</span>
                   </div>
                 </div>
               </div>
             ) : (
               <div className="p-6 space-y-6 overflow-y-auto flex-1 bg-surface-bright">
-                <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant/60 flex flex-col gap-3">
+                <div className="p-4 rounded-xl bg-surface-container-low border border-border/60 flex flex-col gap-3">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <div className="w-8 h-8 rounded-lg bg-primary-fixed/50 flex items-center justify-center text-primary">
-                        <MsIcon name="description" className="text-[18px]" />
+                        <PortalIcon name="description" className="text-[18px]" />
                       </div>
                       <div>
                         <div className="text-xs font-mono font-bold text-on-surface">{importFilename}</div>
-                        <div className="text-[10px] text-tsc font-label">
+                        <div className="text-[10px] text-muted-foreground font-label">
                           RFC-4180 Standard • <span className="text-primary font-semibold">1,420 rows detected</span>
                         </div>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed/40 text-on-primary-fixed-variant uppercase">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed/40 text-primary-foreground-fixed-variant uppercase">
                       Parsed OK
                     </span>
                   </div>
@@ -1632,13 +1632,13 @@ export function BankStatementImportStitchPage() {
                       { label: "Bank Transaction Reference", req: true, match: "95%", val: colRef, set: setColRef, opts: ["IMAD_FED_REF_NO", "SWIFT_EndToEnd_Id", "Voucher_Id"], rule: "Regex: [A-Z0-9]{12,24}" },
                       { label: "Counterparty / Account Last-4", req: false, match: "92%", val: colAcct, set: setColAcct, opts: ["Originator_Acct", "Beneficiary_Name", "Routing_ABA"], rule: "GL Entity Tagging" },
                     ].map((row) => (
-                      <div key={row.label} className="p-3 rounded-xl bg-surface-container-lowest border border-outline-variant/60 flex flex-col gap-2">
+                      <div key={row.label} className="p-3 rounded-xl bg-surface-container-lowest border border-border/60 flex flex-col gap-2">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold text-on-surface">{row.label}</span>
                             <span
                               className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${
-                                row.req ? "bg-error-container text-on-error-container" : "bg-surface-container text-tsc"
+                                row.req ? "bg-error-container text-destructive-foreground-container" : "bg-surface-container text-muted-foreground"
                               }`}
                             >
                               {row.req ? "Required" : "Optional"}
@@ -1658,9 +1658,9 @@ export function BankStatementImportStitchPage() {
                               </option>
                             ))}
                           </select>
-                          <div className="px-2.5 py-1.5 rounded-lg bg-surface-container text-[11px] font-mono text-tsc flex items-center justify-between">
+                          <div className="px-2.5 py-1.5 rounded-lg bg-surface-container text-[11px] font-mono text-muted-foreground flex items-center justify-between">
                             <span>{row.rule}</span>
-                            <MsIcon name="check_circle" className="text-[13px] text-primary" />
+                            <PortalIcon name="check_circle" className="text-[13px] text-primary" />
                           </div>
                         </div>
                       </div>
@@ -1675,7 +1675,7 @@ export function BankStatementImportStitchPage() {
                 <button
                   type="button"
                   onClick={() => setShowImportDrawer(false)}
-                  className="px-3 py-2 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface transition-colors"
+                  className="px-3 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors"
                 >
                   Cancel
                 </button>
@@ -1685,7 +1685,7 @@ export function BankStatementImportStitchPage() {
                     onClick={() => setImportStep(1)}
                     className="px-3 py-2 rounded-xl text-xs font-semibold text-on-surface-variant hover:bg-surface-container transition-colors flex items-center gap-1"
                   >
-                    <MsIcon name="arrow_back" className="text-[15px]" />
+                    <PortalIcon name="arrow_back" className="text-[15px]" />
                     Back to Upload
                   </button>
                 )}
@@ -1694,19 +1694,19 @@ export function BankStatementImportStitchPage() {
                 <button
                   type="button"
                   onClick={() => setImportStep(2)}
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-label text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container font-label text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
                 >
                   <span>Next: Map Schema Columns</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleCommitImport}
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-label text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container font-label text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
                 >
                   <span>Upload &amp; Begin Reconciliation</span>
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                 </button>
               )}
             </div>
@@ -1720,48 +1720,48 @@ export function BankStatementImportStitchPage() {
           <div className="w-full max-w-2xl bg-surface-bright rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
             <div className="p-6 bg-surface-container-low flex items-center justify-between border-b border-surface-container">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center">
-                  <MsIcon name="link" className="text-[20px]" />
+                <div className="w-9 h-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
+                  <PortalIcon name="link" className="text-[20px]" />
                 </div>
                 <div>
                   <h3 className="text-base font-headline font-bold text-on-surface">Confirm Ledger Reconciliation</h3>
-                  <p className="text-xs text-tsc">Bind unassigned bank line to general ledger journal voucher</p>
+                  <p className="text-xs text-muted-foreground">Bind unassigned bank line to general ledger journal voucher</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setManualMatchLine(null)}
-                className="p-1.5 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface"
+                className="p-1.5 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface"
               >
-                <MsIcon name="close" />
+                <PortalIcon name="close" />
               </button>
             </div>
             <div className="p-6 space-y-6 overflow-y-auto">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Bank Statement Entry</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Bank Statement Entry</span>
                   <div className="text-xs font-mono font-bold text-on-surface break-words">{manualMatchLine.description}</div>
                   <div className="text-sm font-mono font-extrabold text-primary">
                     {manualMatchLine.amountDisplay} {manualMatchLine.currency}
                   </div>
-                  <div className="text-[11px] text-tsc font-mono">{manualMatchLine.date} • {manualMatchLine.accountLabel}</div>
+                  <div className="text-[11px] text-muted-foreground font-mono">{manualMatchLine.date} • {manualMatchLine.accountLabel}</div>
                 </div>
                 <div className="p-4 rounded-xl bg-surface-container space-y-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-primary">Selected GL Ledger Entry</span>
                   <div className="text-xs font-mono font-bold text-on-surface">{manualMatchLine.suggestedGlDesc}</div>
                   <div className="text-sm font-mono font-extrabold text-on-surface">{manualMatchLine.suggestedGlAmount} {manualMatchLine.currency}</div>
-                  <div className="text-[11px] text-tsc font-mono">{manualMatchLine.suggestedGlMeta}</div>
+                  <div className="text-[11px] text-muted-foreground font-mono">{manualMatchLine.suggestedGlMeta}</div>
                 </div>
               </div>
               <div className="p-3 rounded-lg bg-surface-container-high/60 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="balance" className="text-primary text-[18px]" />
+                  <PortalIcon name="balance" className="text-primary text-[18px]" />
                   <span className="font-medium text-on-surface">Reconciliation Variance:</span>
                 </div>
                 <span className="font-mono font-bold text-primary">$0.00 {manualMatchLine.currency} (Exact Net Match)</span>
               </div>
               <div>
-                <label className="block text-xs font-bold text-tsc uppercase mb-1">Reconciliation Notes &amp; Sign-off Memo</label>
+                <label className="block text-xs font-bold text-muted-foreground uppercase mb-1">Reconciliation Notes &amp; Sign-off Memo</label>
                 <textarea
                   value={matchMemo}
                   onChange={(e) => setMatchMemo(e.target.value)}
@@ -1775,14 +1775,14 @@ export function BankStatementImportStitchPage() {
               <button
                 type="button"
                 onClick={() => setManualMatchLine(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmSingleMatch}
-                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-label text-xs font-bold shadow-md transition-all"
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container font-label text-xs font-bold shadow-md transition-all"
               >
                 Confirm Match &amp; Post to GL
               </button>
@@ -1794,7 +1794,7 @@ export function BankStatementImportStitchPage() {
       {/* Multi-Candidate Tiebreaker Drawer */}
       {tiebreakerLine && tiebreakerLine.candidates && (
         <div aria-modal="true" className="fixed inset-0 z-50 flex justify-end bg-inverse-surface/40 backdrop-blur-sm" role="dialog">
-          <div className="w-full max-w-2xl h-full bg-surface-container-lowest border-l border-surface-container-highest shadow-2xl flex flex-col justify-between overflow-hidden rounded-l-2xl">
+          <div className="w-full max-w-2xl h-full bg-surface-container-lowest border-s border-surface-container-highest shadow-2xl flex flex-col justify-between overflow-hidden rounded-s-2xl">
             <div className="p-6 bg-surface-container-low/80 border-b border-surface-container flex flex-col gap-2 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1807,14 +1807,14 @@ export function BankStatementImportStitchPage() {
                   type="button"
                   aria-label="Close modal"
                   onClick={() => setTiebreakerLine(null)}
-                  className="p-1.5 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface transition-colors"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors"
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div>
                 <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight">Manual Match Investigation</h2>
-                <p className="text-xs text-tsc mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Review ambiguous bank statement line against candidate ledger vouchers to break tie and reconcile.
                 </p>
               </div>
@@ -1823,19 +1823,19 @@ export function BankStatementImportStitchPage() {
               <div className="rounded-xl border border-surface-container bg-surface-container-low p-5 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-xs font-bold text-on-surface">{tiebreakerLine.accountLabel} • {tiebreakerLine.id}</span>
-                  <span className="text-[11px] font-mono text-tsc bg-surface-container px-2 py-0.5 rounded">{tiebreakerLine.date}</span>
+                  <span className="text-[11px] font-mono text-muted-foreground bg-surface-container px-2 py-0.5 rounded">{tiebreakerLine.date}</span>
                 </div>
                 <div className="text-xs font-mono font-semibold text-on-surface p-2.5 rounded-lg bg-surface-container-lowest/80 border border-surface-container break-words">
                   {tiebreakerLine.description} // {tiebreakerLine.channelMeta}
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-surface-container/60">
                   <div>
-                    <span className="text-[10px] uppercase font-semibold text-tsc block">Statement Amount</span>
+                    <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Statement Amount</span>
                     <span className="text-lg font-mono font-bold text-primary">
                       {tiebreakerLine.amountDisplay} {tiebreakerLine.currency}
                     </span>
                   </div>
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-error-container text-on-error-container">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-error-container text-destructive-foreground-container">
                     {tiebreakerLine.confidenceLabel}
                   </span>
                 </div>
@@ -1844,7 +1844,7 @@ export function BankStatementImportStitchPage() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-on-surface">Candidate Ledger Transactions Selection</span>
-                  <span className="text-[11px] font-mono text-tsc font-semibold">{tiebreakerLine.candidates.length} Matches Available</span>
+                  <span className="text-[11px] font-mono text-muted-foreground font-semibold">{tiebreakerLine.candidates.length} Matches Available</span>
                 </div>
                 <div className="space-y-3 pt-1">
                   {tiebreakerLine.candidates.map((cand) => {
@@ -1860,7 +1860,7 @@ export function BankStatementImportStitchPage() {
                         className={`w-full text-left rounded-xl p-4 relative cursor-pointer transition-all flex flex-col gap-3 ${
                           selected
                             ? "border-2 border-primary bg-primary/5 shadow-sm"
-                            : "border border-surface-container bg-surface-container-low hover:border-outline-variant"
+                            : "border border-surface-container bg-surface-container-low hover:border-border"
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -1868,34 +1868,34 @@ export function BankStatementImportStitchPage() {
                             <div
                               className={`mt-0.5 w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
                                 selected
-                                  ? "bg-primary text-on-primary shadow-sm"
-                                  : "border-2 border-outline-variant bg-surface-container"
+                                  ? "bg-primary text-primary-foreground shadow-sm"
+                                  : "border-2 border-border bg-surface-container"
                               }`}
                             >
-                              {selected && <MsIcon name="check" className="text-[14px] font-bold" />}
+                              {selected && <PortalIcon name="check" className="text-[14px] font-bold" />}
                             </div>
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-xs font-mono font-bold text-on-surface">{cand.title}</span>
                                 {cand.recommended && (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed">
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed">
                                     Recommended
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[11px] text-tsc font-mono mt-0.5">{cand.glAccount}</div>
+                              <div className="text-[11px] text-muted-foreground font-mono mt-0.5">{cand.glAccount}</div>
                             </div>
                           </div>
-                          <div className="text-right shrink-0">
+                          <div className="text-end shrink-0">
                             <div className="text-xs font-mono font-bold text-on-surface">{cand.amount}</div>
                             <span className="text-[10px] font-mono text-primary font-semibold block">Variance: €0.00</span>
                           </div>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-surface-container text-xs">
-                          <div className="text-tsc">
+                          <div className="text-muted-foreground">
                             {cand.timestamp} <strong className="text-on-surface font-mono">({cand.offset})</strong>
                           </div>
-                          <div className="text-tsc truncate">{cand.trader}</div>
+                          <div className="text-muted-foreground truncate">{cand.trader}</div>
                         </div>
                         <div className="flex items-center justify-between pt-1">
                           <span className={`text-[11px] font-bold ${cand.confidence >= 80 ? "text-primary" : "text-tertiary"}`}>
@@ -1913,7 +1913,7 @@ export function BankStatementImportStitchPage() {
 
               <div className="space-y-3 p-4 rounded-xl bg-surface-container-low border border-surface-container">
                 <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc" htmlFor="audit-justification-note">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="audit-justification-note">
                     Audit Note / Operator Justification <span className="text-error">*</span>
                   </label>
                   <span className="text-[10px] font-mono text-primary font-semibold">SEC 17a-4 Compliant</span>
@@ -1943,7 +1943,7 @@ export function BankStatementImportStitchPage() {
                 <button
                   type="button"
                   onClick={() => setTiebreakerLine(null)}
-                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container hover:text-on-surface transition-colors"
+                  className="px-3.5 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors"
                 >
                   Cancel
                 </button>
@@ -1952,17 +1952,17 @@ export function BankStatementImportStitchPage() {
                   onClick={() => openDiscrepancyModal(tiebreakerLine)}
                   className="text-xs text-error hover:underline font-semibold flex items-center gap-1 transition-colors"
                 >
-                  <MsIcon name="report_problem" className="text-[15px]" />
+                  <PortalIcon name="report_problem" className="text-[15px]" />
                   Flag as Unresolvable Discrepancy
                 </button>
               </div>
               <button
                 type="button"
                 onClick={handleConfirmTiebreaker}
-                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary hover:text-on-primary-container font-label text-xs font-bold shadow-md transition-all active:scale-95 flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground hover:text-primary-foreground-container font-label text-xs font-bold shadow-md transition-all active:scale-95 flex items-center gap-2"
               >
                 <span>Confirm &amp; Reconcile ({selectedCandidateId})</span>
-                <MsIcon name="check" className="text-[16px]" />
+                <PortalIcon name="check" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -1975,32 +1975,32 @@ export function BankStatementImportStitchPage() {
           <div className="w-full max-w-lg bg-surface-bright rounded-2xl shadow-2xl overflow-hidden flex flex-col">
             <div className="p-6 bg-error-container/20 flex items-center justify-between border-b border-surface-container">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-error text-on-error flex items-center justify-center">
-                  <MsIcon name="warning" className="text-[20px]" />
+                <div className="w-9 h-9 rounded-xl bg-error text-destructive-foreground flex items-center justify-center">
+                  <PortalIcon name="warning" className="text-[20px]" />
                 </div>
                 <div>
                   <h3 className="text-base font-headline font-bold text-on-surface">Flag Operational Discrepancy</h3>
-                  <p className="text-xs text-tsc">Route to Risk &amp; Settlement variance queue</p>
+                  <p className="text-xs text-muted-foreground">Route to Risk &amp; Settlement variance queue</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setDiscrepancyLine(null)}
-                className="p-1.5 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface"
+                className="p-1.5 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface"
               >
-                <MsIcon name="close" />
+                <PortalIcon name="close" />
               </button>
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc">Subject Transaction</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Subject Transaction</span>
                 <div className="font-mono text-xs font-bold text-on-surface mt-1">{discrepancyLine.id}</div>
                 <div className="font-mono text-sm font-bold text-error mt-0.5">
                   {discrepancyLine.amountDisplay} {discrepancyLine.currency}
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-bold text-tsc uppercase mb-1">Discrepancy Category</label>
+                <label className="block text-xs font-bold text-muted-foreground uppercase mb-1">Discrepancy Category</label>
                 <select
                   value={discrepancyCategory}
                   onChange={(e) => setDiscrepancyCategory(e.target.value)}
@@ -2014,7 +2014,7 @@ export function BankStatementImportStitchPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-tsc uppercase mb-1">Variance Amount (USD)</label>
+                <label className="block text-xs font-bold text-muted-foreground uppercase mb-1">Variance Amount (USD)</label>
                 <input
                   value={discrepancyVariance}
                   onChange={(e) => setDiscrepancyVariance(e.target.value)}
@@ -2023,7 +2023,7 @@ export function BankStatementImportStitchPage() {
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-tsc uppercase mb-1">Investigation Memo</label>
+                <label className="block text-xs font-bold text-muted-foreground uppercase mb-1">Investigation Memo</label>
                 <textarea
                   value={discrepancyMemo}
                   onChange={(e) => setDiscrepancyMemo(e.target.value)}
@@ -2037,14 +2037,14 @@ export function BankStatementImportStitchPage() {
               <button
                 type="button"
                 onClick={() => setDiscrepancyLine(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleFlagDiscrepancy}
-                className="px-5 py-2.5 rounded-xl bg-error hover:bg-error/90 text-on-error font-label text-xs font-bold shadow-md transition-all"
+                className="px-5 py-2.5 rounded-xl bg-error hover:bg-error/90 text-destructive-foreground font-label text-xs font-bold shadow-md transition-all"
               >
                 Flag to Risk Desk
               </button>
@@ -2060,34 +2060,34 @@ export function BankStatementImportStitchPage() {
             <div className="p-5 bg-surface-container-low border-b border-surface-container flex items-center justify-between">
               <div>
                 <h3 className="text-base font-headline font-bold text-on-surface">Ingestion Batch Log</h3>
-                <p className="text-xs font-mono text-tsc mt-0.5">{inspectBatch.filename}</p>
+                <p className="text-xs font-mono text-muted-foreground mt-0.5">{inspectBatch.filename}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setInspectBatch(null)}
-                className="p-1.5 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface"
+                className="p-1.5 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface"
               >
-                <MsIcon name="close" />
+                <PortalIcon name="close" />
               </button>
             </div>
             <div className="p-6 space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3 bg-surface-container-low p-4 rounded-xl">
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-tsc block">Custodial Account</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Custodial Account</span>
                   <span className="font-semibold text-on-surface">{inspectBatch.accountName}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-tsc block">Statement Window</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Statement Window</span>
                   <span className="font-semibold text-on-surface">{inspectBatch.period}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-tsc block">Auto-Matched Lines</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Auto-Matched Lines</span>
                   <span className="font-mono font-bold text-primary">
                     {inspectBatch.matchedCount} / {inspectBatch.lines ?? 0} ({inspectBatch.matchedPct}%)
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-tsc block">Operator &amp; Timestamp</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Operator &amp; Timestamp</span>
                   <span className="font-mono text-on-surface">{inspectBatch.actorName} • {inspectBatch.actorTime}</span>
                 </div>
               </div>
@@ -2136,7 +2136,7 @@ export function BankStatementImportStitchPage() {
               <button
                 type="button"
                 onClick={() => setInspectBatch(null)}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 Close
               </button>

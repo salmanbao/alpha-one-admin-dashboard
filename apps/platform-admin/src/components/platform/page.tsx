@@ -9,9 +9,24 @@
 
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
+import { PlatformPageSkeleton } from "@/components/platform/page-skeleton";
 
-export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex flex-col gap-4 p-4 md:p-6", className)}>{children}</div>;
+export function Page({
+  children,
+  className,
+  loading,
+  skeletonVariant = "table",
+}: {
+  children: ReactNode;
+  className?: string;
+  loading?: boolean;
+  skeletonVariant?: "overview" | "table" | "cards" | "analytics";
+}) {
+  return (
+    <div className={cn("flex flex-col gap-4 p-4 md:p-6", className)}>
+      {loading ? <PlatformPageSkeleton variant={skeletonVariant} /> : children}
+    </div>
+  );
 }
 
 export function PageHeader({
@@ -20,12 +35,14 @@ export function PageHeader({
   icon: Icon,
   actions,
   term,
+  breadcrumbs,
 }: {
   title: string;
   description?: string;
   icon?: React.ComponentType<{ className?: string }>;
   actions?: ReactNode;
   term?: string;
+  breadcrumbs?: Array<{ label: string; onClick?: () => void }>;
 }) {
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -36,6 +53,26 @@ export function PageHeader({
           </div>
         ) : null}
         <div>
+          {breadcrumbs && breadcrumbs.length > 0 ? (
+            <nav aria-label="Breadcrumb" className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+              {breadcrumbs.map((crumb, idx) => (
+                <span key={`${crumb.label}-${idx}`} className="inline-flex items-center gap-1.5">
+                  {idx > 0 ? <span aria-hidden="true">/</span> : null}
+                  {crumb.onClick ? (
+                    <button
+                      type="button"
+                      onClick={crumb.onClick}
+                      className="transition-colors hover:text-foreground"
+                    >
+                      {crumb.label}
+                    </button>
+                  ) : (
+                    <span className="font-medium text-foreground">{crumb.label}</span>
+                  )}
+                </span>
+              ))}
+            </nav>
+          ) : null}
           <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {title}
           </h1>
@@ -127,7 +164,7 @@ export function MetricCard({
   const deltaClass = delta === undefined ? "" : delta >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400";
   const isInteractive = Boolean(onClick || href);
   const sharedClass = cn(
-    "group flex w-full flex-col justify-between rounded-lg border border-border/80 bg-card p-4 text-left transition-colors",
+    "group flex w-full flex-col justify-between rounded-lg border border-border/80 bg-card p-4 text-start transition-colors",
     isInteractive && "cursor-pointer hover:border-primary/40 hover:bg-muted/30",
     className,
   );

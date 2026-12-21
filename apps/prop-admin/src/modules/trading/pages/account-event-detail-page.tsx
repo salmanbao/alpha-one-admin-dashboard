@@ -79,7 +79,7 @@ export function AccountEventDetailPage() {
           onClick={() => navigate("account-events")}
           className="w-fit"
         >
-          <ArrowLeft className="mr-1 h-4 w-4" /> Back to Events
+          <ArrowLeft className="me-1 h-4 w-4" /> Back to Events
         </Button>
         <p className="text-muted-foreground">Event not found.</p>
       </Page>

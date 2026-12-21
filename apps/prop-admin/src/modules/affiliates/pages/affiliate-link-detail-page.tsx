@@ -132,7 +132,7 @@ export function AffiliateLinkDetailPage() {
               analytics for it are retained for attribution reporting.
             </p>
             <Button size="sm" variant="outline" onClick={close}>
-              <ArrowRight className="mr-1 h-4 w-4 rotate-180" /> Back to Link Tracking
+              <ArrowRight className="me-1 h-4 w-4 rotate-180" /> Back to Link Tracking
             </Button>
           </div>
         </PageContent>
@@ -216,11 +216,11 @@ export function AffiliateLinkDetailPage() {
             <div className="flex items-center gap-1">
               {editing ? (
                 <Button size="sm" variant="ghost" onClick={() => setEditing(false)} aria-label="Cancel editing">
-                  <X className="mr-1 h-3.5 w-3.5" /> Cancel edit
+                  <X className="me-1 h-3.5 w-3.5" /> Cancel edit
                 </Button>
               ) : (
                 <Button size="sm" variant="outline" onClick={() => setEditing(true)} aria-label="Edit this link">
-                  <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                  <Pencil className="me-1 h-3.5 w-3.5" /> Edit
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={close} aria-label="Close detail">
@@ -251,7 +251,7 @@ export function AffiliateLinkDetailPage() {
                 onClick={() => copyToClipboard(link.url, "Link URL")}
                 aria-label="Copy link URL"
               >
-                <Copy className="mr-1 h-3.5 w-3.5" /> Copy
+                <Copy className="me-1 h-3.5 w-3.5" /> Copy
               </Button>
               <a
                 href={link.url}
@@ -341,21 +341,21 @@ export function AffiliateLinkDetailPage() {
               {/* Footer actions — §22 contextual actions where the decision happens */}
               <div className="flex flex-row flex-wrap gap-2 border-t pt-4">
                 <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                  <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                  <Pencil className="me-1 h-3.5 w-3.5" /> Edit
                 </Button>
                 {link.status === "active" && (
                   <Button size="sm" variant="outline" onClick={handleSuspend}>
-                    <Ban className="mr-1 h-3.5 w-3.5" /> Suspend
+                    <Ban className="me-1 h-3.5 w-3.5" /> Suspend
                   </Button>
                 )}
                 <Button
                   size="sm"
                   variant="destructive"
-                  className="ml-auto"
+                  className="ms-auto"
                   onClick={() => setDeleteOpen(true)}
                   aria-label="Delete this link"
                 >
-                  <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
+                  <Trash2 className="me-1 h-3.5 w-3.5" /> Delete
                 </Button>
               </div>
             </div>
@@ -423,9 +423,9 @@ export function AffiliateLinkDetailPage() {
               {/* Edit footer */}
               <div className="flex flex-row flex-wrap gap-2 border-t pt-4">
                 <Button size="sm" onClick={handleSave}>
-                  <Save className="mr-1 h-3.5 w-3.5" /> Save
+                  <Save className="me-1 h-3.5 w-3.5" /> Save
                 </Button>
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setEditing(false)}>
+                <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setEditing(false)}>
                   Cancel
                 </Button>
               </div>

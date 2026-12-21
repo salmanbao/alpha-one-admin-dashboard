@@ -111,7 +111,7 @@ function appealStatusBadge(status: TraderAppealItem["status"]) {
   if (status === "accepted") {
     return (
       <Badge className="bg-emerald-600 text-white">
-        <CheckCircle2 className="mr-1 h-3 w-3" />
+        <CheckCircle2 className="me-1 h-3 w-3" />
         Accepted
       </Badge>
     );
@@ -119,14 +119,14 @@ function appealStatusBadge(status: TraderAppealItem["status"]) {
   if (status === "rejected") {
     return (
       <Badge variant="destructive">
-        <XCircle className="mr-1 h-3 w-3" />
+        <XCircle className="me-1 h-3 w-3" />
         Rejected
       </Badge>
     );
   }
   return (
     <Badge variant="secondary">
-      <Clock className="mr-1 h-3 w-3" />
+      <Clock className="me-1 h-3 w-3" />
       Submitted · Under Review
     </Badge>
   );
@@ -316,7 +316,7 @@ export function OutageClaimPage() {
                 File Outage / Slippage Claim
               </CardTitle>
               <Badge variant="outline" className="text-[11px]">
-                <Clock className="mr-1 h-3 w-3" />
+                <Clock className="me-1 h-3 w-3" />
                 24–48h Risk Desk SLA
               </Badge>
             </div>
@@ -590,7 +590,7 @@ export function OutageClaimPage() {
                   />
                   {evidenceFileName ? (
                     <Badge variant="secondary" className="shrink-0 text-xs">
-                      <Paperclip className="mr-1 h-3 w-3" />
+                      <Paperclip className="me-1 h-3 w-3" />
                       {evidenceFileName}
                     </Badge>
                   ) : null}
@@ -609,7 +609,7 @@ export function OutageClaimPage() {
               </div>
 
               <Button type="submit">
-                <Send className="mr-1.5 h-4 w-4" />
+                <Send className="me-1.5 h-4 w-4" />
                 Submit Outage Claim to Risk Desk
               </Button>
             </form>

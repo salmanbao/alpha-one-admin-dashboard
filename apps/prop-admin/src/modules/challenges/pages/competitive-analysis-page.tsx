@@ -56,7 +56,7 @@ export function CompetitiveAnalysisPage() {
         actions={
           <Button size="sm" onClick={() => navigate("challenge-wizard")}>
             New Challenge
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
           </Button>
         }
       />

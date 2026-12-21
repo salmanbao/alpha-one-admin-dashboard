@@ -116,7 +116,7 @@ export function BrandGovernancePage() {
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" disabled={!dirty} onClick={() => setDraft(clone(saved))}>Reset</Button>
             <Button size="sm" disabled={!canManage || (!dirty && !summary.trim())} title={gate} onClick={save}>
-              <Save className="mr-1 h-4 w-4" />Save &amp; version
+              <Save className="me-1 h-4 w-4" />Save &amp; version
             </Button>
           </div>
         }
@@ -255,7 +255,7 @@ export function BrandGovernancePage() {
                   {drift.map(d => (
                     <div key={d.consumer.id} className="rounded border border-amber-400/60 bg-amber-50 p-2.5 text-xs dark:bg-amber-950/30">
                       <p className="font-medium">{d.consumer.name} <span className="text-muted-foreground">({d.consumer.kind.replace("_", " ")}, v{d.consumer.appliedVersion})</span></p>
-                      <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+                      <ul className="mt-1 list-disc ps-4 text-muted-foreground">
                         {d.reasons.map((r, i) => <li key={i}>{r}</li>)}
                       </ul>
                     </div>

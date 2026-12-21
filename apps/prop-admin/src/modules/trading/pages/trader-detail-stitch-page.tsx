@@ -81,14 +81,14 @@ import { enqueueDataJob } from "@/lib/platform/data-jobs-store";
 import { buildGdprDsarZipBlob } from "@/lib/platform/trader-portability";
 import { cn } from "@/lib/utils";
 
-function MsIconSafe({ name = "more_vert" }: { name?: string }) {
+function PortalIconSafe({ name = "more_vert" }: { name?: string }) {
   return <span aria-hidden className="ms-icon text-[18px] leading-none">{name}</span>;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-semibold text-ink">{label}</Label>
+      <Label className="text-xs font-semibold text-foreground">{label}</Label>
       {children}
     </div>
   );
@@ -222,10 +222,10 @@ export function TraderDetailStitchPage() {
     <div className="flex flex-col gap-6">
       {/* Back link */}
       <button
-        className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-tp transition-colors hover:bg-sfc"
+        className="inline-flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-primary transition-colors hover:bg-muted/60"
         onClick={() => navigate("trading-traders")}
       >
-        <MsIconSafe name="arrow_back" /> Back to {plural(term("trader")).toLowerCase()}
+        <PortalIconSafe name="arrow_back" /> Back to {plural(term("trader")).toLowerCase()}
       </button>
 
       <StitchPageHeader
@@ -315,7 +315,7 @@ export function TraderDetailStitchPage() {
       {/* KPI strip */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StitchKpi label="Equity" value={money(trader.equity, tenantCur)} delta="+4.1%" icon="account_balance" hint="Across all linked accounts" />
-        <StitchKpi label="Total P&L" value={<span className={trader.totalPnl >= 0 ? "text-tp" : "text-terr"}>{money(trader.totalPnl, tenantCur)}</span>} delta={trader.totalPnl >= 0 ? "+6.8%" : "-3%"} icon="trending_up" hint="Lifetime realized + floating" />
+        <StitchKpi label="Total P&L" value={<span className={trader.totalPnl >= 0 ? "text-primary" : "text-destructive"}>{money(trader.totalPnl, tenantCur)}</span>} delta={trader.totalPnl >= 0 ? "+6.8%" : "-3%"} icon="trending_up" hint="Lifetime realized + floating" />
         <StitchKpi label="Win rate" value={`${trader.winRate}%`} delta="+1.2%" icon="percent" hint={`${trader.trades} trades closed`} />
         <StitchKpi label="Trades" value={trader.trades} delta="+12" icon="swap_vert" hint="Last 30 days" />
       </section>
@@ -357,7 +357,7 @@ export function TraderDetailStitchPage() {
       ) : null}
 
       {/* Tab strip */}
-      <div className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-sfc-low p-1 shadow-sm">
+      <div className="no-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-muted/40 p-1 shadow-sm">
         {TABS.map((t) => (
           <button
             key={t}
@@ -365,7 +365,7 @@ export function TraderDetailStitchPage() {
             onClick={() => setTab(t)}
             className={cn(
               "shrink-0 rounded-lg px-4 py-2 text-xs font-semibold transition-colors",
-              tab === t ? "bg-tp text-on-primary shadow-sm" : "text-ink-variant hover:bg-sfc hover:text-ink",
+              tab === t ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
             )}
           >
             {t}
@@ -395,9 +395,9 @@ export function TraderDetailStitchPage() {
               <StitchDetailRow label="KYC" value={kyc ? <StitchPill tone={kyc.status === "approved" ? "positive" : kyc.status === "pending" || kyc.status === "review" ? "warning" : "negative"}>{kyc.status}</StitchPill> : <StitchPill tone="muted">No KYC</StitchPill>} />
               <StitchDetailRow label="Open Breaches" value={openBreaches.length} />
             </div>
-            <div className="mt-4 rounded-xl bg-sfc-low p-3">
+            <div className="mt-4 rounded-xl bg-muted/40 p-3">
               <p className="mb-1 text-xs font-medium text-muted-foreground">Firm context</p>
-              <p className="text-xs tabular-nums text-ink-variant">{tenantData?.name ?? "Firm workspace"} · payout split 80/20 · currency {tenantCur}</p>
+              <p className="text-xs tabular-nums text-muted-foreground">{tenantData?.name ?? "Firm workspace"} · payout split 80/20 · currency {tenantCur}</p>
             </div>
           </StitchCard>
         </div>
@@ -410,7 +410,7 @@ export function TraderDetailStitchPage() {
             onRowClick={(row) => navigate("account-workspace", { id: row.id })}
             rows={accounts}
             columns={[
-              { header: "Login", cell: (a) => <span className="font-mono text-xs font-semibold text-ink">{a.login}</span> },
+              { header: "Login", cell: (a) => <span className="font-mono text-xs font-semibold text-foreground">{a.login}</span> },
               { header: "Platform", cell: (a) => <StitchPill tone="muted">{a.platform}</StitchPill> },
               { header: "Type", cell: (a) => <StitchPill tone="info">{a.type}</StitchPill> },
               { header: "Phase", cell: (a) => <StitchPill tone="muted">{a.phase}</StitchPill> },
@@ -474,13 +474,13 @@ export function TraderDetailStitchPage() {
             keyOf={(o) => o.id}
             rows={buildOrders(tid).filter((o) => o.traderId === trader.id)}
             columns={[
-              { header: "Order", cell: (o) => <span className="font-mono text-xs font-semibold text-ink">{o.id}</span> },
+              { header: "Order", cell: (o) => <span className="font-mono text-xs font-semibold text-foreground">{o.id}</span> },
               { header: "Challenge", cell: (o) => o.challenge },
               { header: "Amount", cell: (o) => money(o.amount, o.currency), numeric: true },
               { header: "Method", cell: (o) => <StitchPill tone="muted">{o.paymentMethod}</StitchPill> },
               { header: "Provider", cell: (o) => o.paymentProvider },
               { header: "Status", cell: (o) => <StitchStateBadge state={o.status} tone={o.status === "paid" ? "positive" : o.status === "failed" ? "negative" : o.status === "refunded" ? "warning" : "info"} /> },
-              { header: "Date", cell: (o) => <span className="text-ink-variant">{new Date(o.createdAt).toLocaleDateString()}</span> },
+              { header: "Date", cell: (o) => <span className="text-muted-foreground">{new Date(o.createdAt).toLocaleDateString()}</span> },
             ]}
             emptyState={<EmptyHint title="No payments yet" body="Challenge purchases made by this trader will appear here." />}
           />
@@ -505,11 +505,11 @@ export function TraderDetailStitchPage() {
             rows={traderPayouts}
             columns={[
               { header: "Reference", cell: (p) => <span className="font-mono text-xs">{p.reference}</span> },
-              { header: "Amount", cell: (p) => <span className="font-semibold text-ink">{money(p.amount, p.currency)}</span>, numeric: true },
+              { header: "Amount", cell: (p) => <span className="font-semibold text-foreground">{money(p.amount, p.currency)}</span>, numeric: true },
               { header: "Split", cell: (p) => `${p.profitSplit}%` },
               { header: "Method", cell: (p) => <StitchPill tone="muted">{p.method}</StitchPill> },
               { header: "Status", cell: (p) => <StitchStateBadge state={effectivePayoutStatus(p)} tone={effectivePayoutStatus(p) === "paid" ? "positive" : effectivePayoutStatus(p) === "rejected" ? "negative" : "warning"} /> },
-              { header: "Requested", cell: (p) => <span className="text-ink-variant">{new Date(p.createdAt).toLocaleDateString()}</span> },
+              { header: "Requested", cell: (p) => <span className="text-muted-foreground">{new Date(p.createdAt).toLocaleDateString()}</span> },
             ]}
             emptyState={<EmptyHint title="No payouts yet" body="Withdrawal requests submitted by this trader will appear here for review." />}
           />
@@ -522,12 +522,12 @@ export function TraderDetailStitchPage() {
             keyOf={(p) => p.id}
             rows={positions}
             columns={[
-              { header: "Symbol", cell: (p) => <span className="font-mono text-xs font-semibold text-ink">{p.symbol}</span> },
-              { header: "Side", cell: (p) => <span className={cn("font-bold", p.side === "buy" ? "text-tp" : "text-terr")}>{p.side === "buy" ? "Buy" : "Sell"}</span> },
+              { header: "Symbol", cell: (p) => <span className="font-mono text-xs font-semibold text-foreground">{p.symbol}</span> },
+              { header: "Side", cell: (p) => <span className={cn("font-bold", p.side === "buy" ? "text-primary" : "text-destructive")}>{p.side === "buy" ? "Buy" : "Sell"}</span> },
               { header: "Volume", cell: (p) => p.volume, numeric: true },
               { header: "Entry", cell: (p) => p.entryPrice, numeric: true },
               { header: "Current", cell: (p) => p.currentPrice, numeric: true },
-              { header: "P&L", cell: (p) => <span className={cn("font-bold", p.pnl >= 0 ? "text-tp" : "text-terr")}>{money(p.pnl, tenantCur)}</span>, numeric: true },
+              { header: "P&L", cell: (p) => <span className={cn("font-bold", p.pnl >= 0 ? "text-primary" : "text-destructive")}>{money(p.pnl, tenantCur)}</span>, numeric: true },
             ]}
             emptyState={<EmptyHint title="No open positions" body="Open trades appear here in real time while they are live." />}
           />
@@ -567,9 +567,9 @@ export function TraderDetailStitchPage() {
               <StitchDetailRow label="Reviewed" value={kyc.reviewedAt ?? "—"} />
             </div>
           ) : (
-            <div className="rounded-xl border border-dashed border-outline-variant p-6 text-center">
-              <p className="text-sm font-semibold text-ink">No KYC record yet</p>
-              <p className="mt-1 text-xs text-ink-variant">When the trader submits identity documents, verification state will appear here.</p>
+            <div className="rounded-xl border border-dashed border-border p-6 text-center">
+              <p className="text-sm font-semibold text-foreground">No KYC record yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">When the trader submits identity documents, verification state will appear here.</p>
               <div className="mt-3"><StitchButton variant="primary" onClick={() => { requestKyc(`kyc-${trader.id}`, trader.name); toast({ title: "KYC request sent to trader (Demo)" }); }}>Request KYC</StitchButton></div>
             </div>
           )}
@@ -606,14 +606,14 @@ export function TraderDetailStitchPage() {
           <StitchCard>
             <StitchCardHeader icon="gpp_maybe" title="Recent Breaches" description={`${openBreaches.length} open · ${breaches.length} total recorded for this trader`} />
             {breaches.length === 0 ? (
-              <p className="rounded-lg bg-sfc-low p-4 text-xs text-ink-variant">No breaches — this trader has stayed within every risk rule.</p>
+              <p className="rounded-lg bg-muted/40 p-4 text-xs text-muted-foreground">No breaches — this trader has stayed within every risk rule.</p>
             ) : (
               <div className="space-y-2">
                 {breaches.slice(0, 6).map((b) => (
-                  <div key={b.id} className="flex items-center justify-between gap-3 rounded-lg bg-sfc-low px-3 py-2.5">
+                  <div key={b.id} className="flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5">
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-bold text-ink">{b.type}</p>
-                      <p className="text-[10px] text-ink-variant">{b.rule} · {b.triggeredAt}</p>
+                      <p className="truncate text-xs font-bold text-foreground">{b.type}</p>
+                      <p className="text-[10px] text-muted-foreground">{b.rule} · {b.triggeredAt}</p>
                     </div>
                     <StitchPill tone={b.severity === "critical" ? "negative" : "warning"}>{b.severity}</StitchPill>
                   </div>
@@ -643,7 +643,7 @@ export function TraderDetailStitchPage() {
           ) : (
             <StitchTimeline
               items={activity.map((e) => ({
-                dotClass: e.eventType === "BREACH_DETECTED" || e.eventType === "KYC_REJECTED" ? "bg-terr" : "bg-tp",
+                dotClass: e.eventType === "BREACH_DETECTED" || e.eventType === "KYC_REJECTED" ? "bg-destructive" : "bg-primary",
                 title: e.eventType.replaceAll("_", " "),
                 time: e.timestamp,
                 body: e.description,
@@ -669,9 +669,9 @@ export function TraderDetailStitchPage() {
                 .slice()
                 .sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0))
                 .map((n) => (
-                  <div key={n.id} className="rounded-lg bg-sfc-low px-3 py-2.5">
+                  <div key={n.id} className="rounded-lg bg-muted/40 px-3 py-2.5">
                     <div className="flex items-start justify-between gap-3">
-                      <p className="text-xs font-medium leading-relaxed text-ink">
+                      <p className="text-xs font-medium leading-relaxed text-foreground">
                         {n.pinned ? <StitchPill tone="info" icon="keep">Pinned</StitchPill> : null} {n.body}
                       </p>
                       <button
@@ -681,12 +681,12 @@ export function TraderDetailStitchPage() {
                           setNotes((prev) => prev.filter((x) => x.id !== n.id));
                           toast({ title: "Note removed" });
                         }}
-                        className="shrink-0 rounded p-1 text-ink-muted transition-colors hover:bg-sfc hover:text-terr"
+                        className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-destructive"
                       >
-                        <MsIconSafe name="delete" />
+                        <PortalIconSafe name="delete" />
                       </button>
                     </div>
-                    <p className="mt-1 text-[10px] text-ink-variant">{n.author} · {n.at}</p>
+                    <p className="mt-1 text-[10px] text-muted-foreground">{n.author} · {n.at}</p>
                   </div>
                 ))}
             </div>
@@ -707,7 +707,7 @@ export function TraderDetailStitchPage() {
           ) : (
             <StitchTimeline
               items={audit.map((a) => ({
-                dotClass: "bg-tp",
+                dotClass: "bg-primary",
                 title: a.action,
                 time: a.timestamp,
                 body: `${a.actor} — ${a.summary}`,
@@ -775,12 +775,12 @@ export function TraderDetailStitchPage() {
         body="The trader will be emailed with re-submission instructions. The rejection is logged."
       >
         <Field label="Rejection Reason">
-          <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp">
+          <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary">
             <option>Document Expired</option><option>Document Unclear</option><option>Identity Mismatch</option><option>Country Not Supported</option><option>Other</option>
           </select>
         </Field>
         <Field label="Notes (required)"><Textarea className="stitch-input" /></Field>
-        <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
           Email trader with re-submission instructions
           <Switch defaultChecked />
         </label>
@@ -802,8 +802,8 @@ export function TraderDetailStitchPage() {
 function EmptyHint({ title, body }: { title: string; body: string }) {
   return (
     <div className="py-10 text-center">
-      <p className="text-sm font-semibold text-ink">{title}</p>
-      <p className="mt-1 text-xs text-ink-variant">{body}</p>
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{body}</p>
     </div>
   );
 }
@@ -832,15 +832,15 @@ function HealthMeter({
           : "positive";
   const textClass =
     resolvedTone === "negative"
-      ? "text-terr"
+      ? "text-destructive"
       : resolvedTone === "warning"
-        ? "text-tt-fixed-variant"
-        : "text-tp";
+        ? "text-amber-700"
+        : "text-primary";
 
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-xs font-bold text-ink">
+        <span className="flex items-center gap-1.5 text-xs font-bold text-foreground">
           {label}
           <StitchInfoHint
             text={
@@ -853,7 +853,7 @@ function HealthMeter({
         <span className={cn("text-xs font-bold tabular-nums", textClass)}>{clamped}%</span>
       </div>
       <StitchProgress value={clamped} tone={resolvedTone} />
-      <p className="mt-1 text-[10px] text-ink-variant">{detail}</p>
+      <p className="mt-1 text-[10px] text-muted-foreground">{detail}</p>
     </div>
   );
 }
@@ -902,11 +902,11 @@ function AddNoteSheet({ open, onOpenChange, targetName, onAdd }: {
         <Field label="Note"><Textarea className="stitch-input min-h-24" value={body} onChange={(e) => setBody(e.target.value)} placeholder="e.g. Called trader about payout verification — docs match." /></Field>
         <Field label="Visibility">
           <div className="flex gap-2">
-            <label className="flex flex-1 items-center gap-2 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink"><Checkbox defaultChecked className="border-ink-variant/40" />Internal Only</label>
-            <label className="flex flex-1 items-center gap-2 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink"><Checkbox className="border-ink-variant/40" />Visible to Trader</label>
+            <label className="flex flex-1 items-center gap-2 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground"><Checkbox defaultChecked className="border-border/40" />Internal Only</label>
+            <label className="flex flex-1 items-center gap-2 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground"><Checkbox className="border-border/40" />Visible to Trader</label>
           </div>
         </Field>
-        <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Pin to top<Switch checked={pinned} onCheckedChange={setPinned} /></label>
+        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Pin to top<Switch checked={pinned} onCheckedChange={setPinned} /></label>
       </div>
     </StitchSheet>
   );
@@ -954,7 +954,7 @@ function PayoutScheduleSheet({ open, onOpenChange, trader }: { open: boolean; on
     >
       <div className="space-y-3">
         <Field label="Frequency">
-          <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp" value={schedule} onChange={(e) => setSchedule(e.target.value)}>
+          <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary" value={schedule} onChange={(e) => setSchedule(e.target.value)}>
             <option>Weekly</option><option>Bi-Weekly</option><option>Monthly</option><option>Quarterly</option>
           </select>
         </Field>
@@ -983,12 +983,12 @@ function ResyncSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
     >
       <div className="space-y-2">
         {steps.map((s, i) => (
-          <div key={s} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs">
-            <span className="flex items-center gap-2 font-medium text-ink">
-              {i < done ? <span className="flex h-4 w-4 items-center justify-center rounded-full bg-tp text-[9px] text-on-primary">✓</span> : <span className="h-4 w-4 rounded-full border-2 border-outline-variant" />}
+          <div key={s} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs">
+            <span className="flex items-center gap-2 font-medium text-foreground">
+              {i < done ? <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] text-primary-foreground">✓</span> : <span className="h-4 w-4 rounded-full border-2 border-border" />}
               {s}
             </span>
-            <span className={cn("text-[10px] font-bold", i < done ? "text-tp" : "text-ink-muted")}>{i < done ? "DONE" : i === done ? "RUNNING…" : "PENDING"}</span>
+            <span className={cn("text-[10px] font-bold", i < done ? "text-primary" : "text-muted-foreground")}>{i < done ? "DONE" : i === done ? "RUNNING…" : "PENDING"}</span>
           </div>
         ))}
       </div>
@@ -1101,17 +1101,17 @@ function ImpersonateSheet({
       }
     >
       <div className="space-y-3">
-        <p className="text-sm leading-relaxed text-ink-variant">
-          You will be signed in as <strong className="text-ink">{trader.name}</strong> for {duration} minutes.
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          You will be signed in as <strong className="text-foreground">{trader.name}</strong> for {duration} minutes.
           Every action is recorded under your admin ID.
         </p>
         {!allowed ? (
-          <p className="rounded-lg bg-terr-container/40 px-3 py-2.5 text-xs font-medium text-terr">
+          <p className="rounded-lg bg-destructive/40 px-3 py-2.5 text-xs font-medium text-destructive">
             Requires the impersonation.start permission (prop-admin).
           </p>
         ) : null}
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-ink">Business reason (required)</span>
+          <span className="mb-1.5 block text-xs font-semibold text-foreground">Business reason (required)</span>
           <Textarea
             value={reason}
             onChange={(e) => setReason(e.target.value)}
@@ -1120,19 +1120,19 @@ function ImpersonateSheet({
           />
         </label>
         <label className="block">
-          <span className="mb-1.5 block text-xs font-semibold text-ink">Session duration</span>
+          <span className="mb-1.5 block text-xs font-semibold text-foreground">Session duration</span>
           <select
             value={duration}
             onChange={(e) => setDuration(Number(e.target.value))}
-            className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none focus:ring-1 focus:ring-tp"
+            className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none focus:ring-1 focus:ring-primary"
           >
             <option value={15}>15 minutes</option>
             <option value={30}>30 minutes</option>
             <option value={60}>60 minutes</option>
           </select>
         </label>
-        <label className="flex items-center gap-2.5 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
-          <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} className="border-ink-variant/40" />
+        <label className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
+          <Checkbox checked={ack} onCheckedChange={(v) => setAck(v === true)} className="border-border/40" />
           I understand audit logging is enabled
         </label>
       </div>

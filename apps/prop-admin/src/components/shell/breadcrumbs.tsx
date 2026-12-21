@@ -201,7 +201,7 @@ export function MobileNav() {
             >
               {tenant.branding.initials}
             </span>
-            <div className="min-w-0 text-left">
+            <div className="min-w-0 text-start">
               <p className="truncate text-sm font-semibold">{tenant.branding.name}</p>
               <p className="truncate text-[11px] font-normal text-muted-foreground">{roleDisplay}</p>
             </div>
@@ -235,7 +235,7 @@ export function MobileNav() {
                         {item.children?.length ?? 0}
                       </span>
                     </p>
-                    <ul className="ml-2 space-y-0.5 border-l pl-2">
+                    <ul className="ms-2 space-y-0.5 border-s ps-2">
                       {item.children?.map((c) => {
                         const isCurrent = router.view === c.href?.split("?")[0];
                         const cBadge = dynBadge(c.href) ?? c.badge;
@@ -252,7 +252,7 @@ export function MobileNav() {
                                 isCurrent ? "bg-muted font-medium text-foreground" : "hover:bg-muted/60",
                               )}
                             >
-                              <span className="flex-1 truncate text-left">
+                              <span className="flex-1 truncate text-start">
                                 {resolveTermsInString(c.label, tenant)}
                               </span>
                               {cBadge ? (
@@ -280,7 +280,7 @@ export function MobileNav() {
                         : "hover:bg-muted/60",
                     )}
                   >
-                    <span className="flex-1 truncate text-left">
+                    <span className="flex-1 truncate text-start">
                       {resolveTermsInString(item.label, tenant)}
                     </span>
                     {dynBadge(item.effectiveHref) ?? item.badge ? (

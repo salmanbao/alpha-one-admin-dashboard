@@ -161,7 +161,7 @@ export function OperatorDirectoryPage() {
       key: "role",
       header: "Role",
       cell: (u) => u.roles.map((r) => (
-        <Badge key={r} variant="outline" className={cn("mr-1 text-[10px] capitalize", roleBadge(r))}>{r}</Badge>
+        <Badge key={r} variant="outline" className={cn("me-1 text-[10px] capitalize", roleBadge(r))}>{r}</Badge>
       )),
       sortValue: (u) => u.roles[0],
     },
@@ -176,11 +176,11 @@ export function OperatorDirectoryPage() {
       header: "MFA",
       cell: (u) =>
         u.mfa === "pending" ? (
-          <StatusBadge tone="warning"><Clock className="mr-1 h-3 w-3" />Pending</StatusBadge>
+          <StatusBadge tone="warning"><Clock className="me-1 h-3 w-3" />Pending</StatusBadge>
         ) : u.mfa === "disabled" ? (
-          <StatusBadge tone="danger"><KeyRound className="mr-1 h-3 w-3" />Disabled</StatusBadge>
+          <StatusBadge tone="danger"><KeyRound className="me-1 h-3 w-3" />Disabled</StatusBadge>
         ) : (
-          <StatusBadge tone="success"><KeyRound className="mr-1 h-3 w-3" />Enabled</StatusBadge>
+          <StatusBadge tone="success"><KeyRound className="me-1 h-3 w-3" />Enabled</StatusBadge>
         ),
       sortValue: (u) => u.mfa ?? "enabled",
     },
@@ -219,7 +219,7 @@ export function OperatorDirectoryPage() {
               title="Edit — name, email, MFA status (2FA + second operator)"
               onClick={() => openEdit(u)}
             >
-              <Pencil className="mr-1 h-3 w-3" /> Edit
+              <Pencil className="me-1 h-3 w-3" /> Edit
             </Button>
             {u.status === "suspended" ? (
               <Button
@@ -265,7 +265,7 @@ export function OperatorDirectoryPage() {
         icon={Users}
         actions={
           <Button size="sm" onClick={() => navigate("platform-staff", { invite: "1" })}>
-            <UserPlus className="mr-1 h-4 w-4" /> Invite operator
+            <UserPlus className="me-1 h-4 w-4" /> Invite operator
           </Button>
         }
       />

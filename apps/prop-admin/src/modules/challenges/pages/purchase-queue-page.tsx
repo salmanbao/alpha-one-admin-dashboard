@@ -144,7 +144,7 @@ export function PurchaseQueuePage() {
         icon={Package}
         actions={
           <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
-            <AlertTriangle className="mr-1.5 h-3.5 w-3.5 text-amber-600" />
+            <AlertTriangle className="me-1.5 h-3.5 w-3.5 text-amber-600" />
             Abandoned Checkouts &amp; Recovery
           </Button>
         }
@@ -206,7 +206,7 @@ export function PurchaseQueuePage() {
                           </p>
                         </div>
                       </div>
-                      <div className="text-right text-xs text-muted-foreground">
+                      <div className="text-end text-xs text-muted-foreground">
                         <p>{new Date(record.createdAt).toLocaleDateString()}</p>
                         <p>{new Date(record.createdAt).toLocaleTimeString()}</p>
                       </div>
@@ -241,7 +241,7 @@ export function PurchaseQueuePage() {
                             setDialog({ kind: "assign", record })
                           }
                         >
-                          <User className="mr-1 h-3 w-3" />
+                          <User className="me-1 h-3 w-3" />
                           Assign product
                         </Button>
                       )}
@@ -253,7 +253,7 @@ export function PurchaseQueuePage() {
                             setDialog({ kind: "refund", record })
                           }
                         >
-                          <CreditCard className="mr-1 h-3 w-3" />
+                          <CreditCard className="me-1 h-3 w-3" />
                           Refund
                         </Button>
                       )}
@@ -264,7 +264,7 @@ export function PurchaseQueuePage() {
                           setDialog({ kind: "contact", record })
                         }
                       >
-                        <MessageSquare className="mr-1 h-3 w-3" />
+                        <MessageSquare className="me-1 h-3 w-3" />
                         Contact trader
                       </Button>
                       {!hasProvisioning && (
@@ -274,7 +274,7 @@ export function PurchaseQueuePage() {
                           onClick={() => handleTriggerProvisioning(record)}
                           disabled={hasRefund}
                         >
-                          <Server className="mr-1 h-3 w-3" />
+                          <Server className="me-1 h-3 w-3" />
                           Trigger provisioning
                         </Button>
                       )}
@@ -283,7 +283,7 @@ export function PurchaseQueuePage() {
                         variant="ghost"
                         onClick={() => navigate("purchase-history")}
                       >
-                        <ArrowRight className="mr-1 h-3 w-3" />
+                        <ArrowRight className="me-1 h-3 w-3" />
                         View history
                       </Button>
                     </div>
@@ -327,7 +327,7 @@ export function PurchaseQueuePage() {
                       name: ct.name,
                     })
                   }
-                  className="flex items-center gap-3 rounded-lg border p-3 text-left transition-colors hover:bg-muted disabled:opacity-50"
+                  className="flex items-center gap-3 rounded-lg border p-3 text-start transition-colors hover:bg-muted disabled:opacity-50"
                 >
                   <div className="rounded-md bg-muted p-1.5">
                     <Package className="h-3.5 w-3.5 text-muted-foreground" />

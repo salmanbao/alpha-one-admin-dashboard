@@ -235,7 +235,7 @@ export function TraderRiskScoringPage() {
           }}
         >
           {s.trader.name}
-          <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">
+          <span className="ms-1.5 text-[11px] font-normal text-muted-foreground">
             {s.trader.country} · {s.trader.challengePhase ?? "—"}
           </span>
         </button>
@@ -344,7 +344,7 @@ export function TraderRiskScoringPage() {
               navigate("trader-detail", { id: s.trader.id });
             }}
           >
-            Investigate <ArrowRight className="ml-1 h-3.5 w-3.5" />
+            Investigate <ArrowRight className="ms-1 h-3.5 w-3.5" />
           </Button>
         </span>
       ),
@@ -409,7 +409,7 @@ export function TraderRiskScoringPage() {
                   onChange={(e) =>
                     setReviewThreshold(Math.max(suspendThreshold + 5, Math.min(95, Number(e.target.value) || 55)))
                   }
-                  className="ml-2 w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ms-2 w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </div>
               <div>
@@ -426,11 +426,11 @@ export function TraderRiskScoringPage() {
                   onChange={(e) =>
                     setSuspendThreshold(Math.max(0, Math.min(reviewThreshold - 5, Number(e.target.value) || 35)))
                   }
-                  className="ml-2 w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  className="ms-2 w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
                 />
               </div>
               <Button size="sm" onClick={saveThresholds} disabled={!canConfigure} title={lockTitle}>
-                {canConfigure ? <Save className="mr-1 h-3.5 w-3.5" /> : <Lock className="mr-1 h-3.5 w-3.5" />}
+                {canConfigure ? <Save className="me-1 h-3.5 w-3.5" /> : <Lock className="me-1 h-3.5 w-3.5" />}
                 Save thresholds
               </Button>
             </div>

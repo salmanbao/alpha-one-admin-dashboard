@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -415,20 +415,20 @@ export function MarketingCampaignDetailStitchPage() {
       <div className="flex flex-col w-full">
         <div className="px-8 pt-6 pb-4 flex flex-wrap items-center justify-between gap-4 bg-surface-container-low/60">
           <div className="flex items-center gap-2 text-xs font-label">
-            <button type="button" onClick={() => navigate("marketing")} className="text-tsc hover:text-on-surface font-medium cursor-pointer">
+            <button type="button" onClick={() => navigate("marketing")} className="text-muted-foreground hover:text-on-surface font-medium cursor-pointer">
               Marketing &amp; Growth
             </button>
-            <span className="text-outline-variant">›</span>
+            <span className="text-muted-foreground/60">›</span>
             <button
               type="button"
               onClick={() => navigate("marketing-campaigns")}
-              className="text-tsc hover:text-on-surface transition-colors font-medium cursor-pointer"
+              className="text-muted-foreground hover:text-on-surface transition-colors font-medium cursor-pointer"
             >
               Campaigns
             </button>
-            <span className="text-outline-variant">›</span>
+            <span className="text-muted-foreground/60">›</span>
             <span className="text-on-surface font-bold tracking-tight">{campaignName}</span>
-            <span className="ml-2 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-surface-container-high text-on-surface-variant">
+            <span className="ms-2 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-surface-container-high text-on-surface-variant">
               #CMP-2025-01
             </span>
           </div>
@@ -438,7 +438,7 @@ export function MarketingCampaignDetailStitchPage() {
               <span>ENGINE SYNC: LIVE (UTC) 12s ago</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant">
-              <MsIcon name="verified" className="text-[13px] text-tertiary" />
+              <PortalIcon name="verified" className="text-[13px] text-tertiary" />
               <span>SEC RULE 17A-4 AUDIT READY</span>
             </div>
           </div>
@@ -448,7 +448,7 @@ export function MarketingCampaignDetailStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shadow-inner">
-                <MsIcon name="campaign" className="text-[32px]" />
+                <PortalIcon name="campaign" className="text-[32px]" />
               </div>
               <div className="flex flex-col gap-1">
                 <div className="flex items-center flex-wrap gap-3">
@@ -459,7 +459,7 @@ export function MarketingCampaignDetailStitchPage() {
                         ? "bg-primary/15 text-primary"
                         : status === "paused"
                           ? "bg-tertiary-fixed text-on-tertiary-fixed"
-                          : "bg-surface-container-high text-tsc"
+                          : "bg-surface-container-high text-muted-foreground"
                     }`}
                   >
                     <span className={`w-2 h-2 rounded-full ${status === "active" ? "bg-primary" : "bg-tertiary"}`}></span>
@@ -469,11 +469,11 @@ export function MarketingCampaignDetailStitchPage() {
                     {channel}
                   </span>
                 </div>
-                <div className="flex items-center gap-3 text-xs text-tsc font-label mt-0.5 flex-wrap">
+                <div className="flex items-center gap-3 text-xs text-muted-foreground font-label mt-0.5 flex-wrap">
                   <span className="font-mono">Deployment: 2025-05-01 00:00 UTC → 2025-05-31 23:59 UTC</span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span>Target Desk: FX / High-Frequency Scalpers</span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span className="text-primary font-semibold">MT5 &amp; DXTrade Ingress</span>
                 </div>
               </div>
@@ -484,7 +484,7 @@ export function MarketingCampaignDetailStitchPage() {
                 type="button"
                 onClick={openEditDrawer}
               >
-                <MsIcon name="edit" className="text-[16px] text-tsc" />
+                <PortalIcon name="edit" className="text-[16px] text-muted-foreground" />
                 <span>Edit Campaign</span>
               </button>
               <button
@@ -492,7 +492,7 @@ export function MarketingCampaignDetailStitchPage() {
                 type="button"
                 onClick={handleTogglePause}
               >
-                <MsIcon name={status === "paused" ? "play_circle" : "pause_circle"} className="text-[16px] text-tertiary" />
+                <PortalIcon name={status === "paused" ? "play_circle" : "pause_circle"} className="text-[16px] text-tertiary" />
                 <span>{status === "paused" ? "Resume" : "Pause"}</span>
               </button>
               <button
@@ -500,15 +500,15 @@ export function MarketingCampaignDetailStitchPage() {
                 type="button"
                 onClick={handleDuplicate}
               >
-                <MsIcon name="content_copy" className="text-[16px] text-tsc" />
+                <PortalIcon name="content_copy" className="text-[16px] text-muted-foreground" />
                 <span>Duplicate</span>
               </button>
               <button
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-label font-bold text-error bg-error-container/40 hover:bg-error-container text-on-error-container rounded-xl shadow-sm transition-all duration-150 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-label font-bold text-error bg-error-container/40 hover:bg-error-container text-destructive-foreground-container rounded-xl shadow-sm transition-all duration-150 cursor-pointer"
                 type="button"
                 onClick={() => setSo0(true)}
               >
-                <MsIcon name="delete" className="text-[16px]" />
+                <PortalIcon name="delete" className="text-[16px]" />
                 <span>Delete</span>
               </button>
             </div>
@@ -529,7 +529,7 @@ export function MarketingCampaignDetailStitchPage() {
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={`px-4 py-2 text-xs font-label font-bold rounded-lg transition-all cursor-pointer ${
-                  activeTab === tab.id ? "bg-primary text-on-primary shadow-sm" : "text-on-surface-variant hover:bg-surface-container-high"
+                  activeTab === tab.id ? "bg-primary text-primary-foreground shadow-sm" : "text-on-surface-variant hover:bg-surface-container-high"
                 }`}
               >
                 {tab.label}
@@ -542,7 +542,7 @@ export function MarketingCampaignDetailStitchPage() {
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Budget</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Budget</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant">72% Cap</span>
               </div>
               <div className="mt-2">
@@ -551,91 +551,91 @@ export function MarketingCampaignDetailStitchPage() {
                   <div className="bg-primary h-full rounded-full" style={{ width: "72.2%" }}></div>
                 </div>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Lifetime allocated</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Lifetime allocated</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Spend (30d)</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Spend (30d)</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">+12.4%</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-on-surface">$42,180.00</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Daily cap: ${dailySpend}</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Daily cap: ${dailySpend}</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Impressions</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Impressions</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">+8.2%</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-on-surface">1,248,500</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">99.1% geo-matched</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">99.1% geo-matched</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Clicks</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Clicks</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">+14.1% MoM</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-on-surface">42,324</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Cost/Click $0.99</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Cost/Click $0.99</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Conversions</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Conversions</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary">24.2% Pass</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-primary">544 Funded</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Phase-1 Scalper Accs</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Phase-1 Scalper Accs</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Gross Revenue</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Gross Revenue</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">+$38.4k surplus</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-on-surface">$184,200.00</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Target: $145,800.00</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Target: $145,800.00</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Net ROI</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Net ROI</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/15 text-primary">High Yield</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-primary">+336.7%</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">3.37x capital return</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">3.37x capital return</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">CPA (Acquisition)</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">CPA (Acquisition)</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono">-$22.46 optimal</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-on-surface">$77.54</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Hard Ceiling: ${targetCpa}</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Hard Ceiling: ${targetCpa}</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Click-Through</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Click-Through</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">+61.4% beat</span>
               </div>
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-on-surface">3.39%</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Sector Mean: 2.10%</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Sector Mean: 2.10%</span>
             </div>
             <div className="bg-surface-container-lowest p-4 rounded-xl shadow-sm flex flex-col justify-between bg-gradient-to-br from-surface-container-lowest to-surface-container-low">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-tsc">Target ROAS</span>
+                <span className="text-[11px] font-label uppercase font-bold tracking-wider text-muted-foreground">Target ROAS</span>
                 <span className="text-[10px] font-label font-bold px-1.5 py-0.5 rounded bg-tertiary-container/30 text-on-tertiary-container">
                   Outstanding
                 </span>
@@ -643,7 +643,7 @@ export function MarketingCampaignDetailStitchPage() {
               <div className="mt-2">
                 <span className="font-headline text-xl font-bold text-tertiary">4.37x</span>
               </div>
-              <span className="text-[11px] text-tsc mt-1 font-mono">Mandate Floor: ≥ {targetRoas}</span>
+              <span className="text-[11px] text-muted-foreground mt-1 font-mono">Mandate Floor: ≥ {targetRoas}</span>
             </div>
           </div>
         </div>
@@ -656,25 +656,25 @@ export function MarketingCampaignDetailStitchPage() {
                   <div>
                     <div className="flex items-center justify-between pb-4 border-b border-surface-container">
                       <div className="flex items-center gap-2.5">
-                        <MsIcon name="tune" className="text-[20px] text-primary" />
+                        <PortalIcon name="tune" className="text-[20px] text-primary" />
                         <h2 className="font-headline text-lg font-bold text-on-surface">Campaign Facts &amp; Specifications</h2>
                       </div>
-                      <span className="text-[11px] font-mono text-tsc">REG-ID: GCP-MKT-8902</span>
+                      <span className="text-[11px] font-mono text-muted-foreground">REG-ID: GCP-MKT-8902</span>
                     </div>
                     <dl className="divide-y divide-surface-container text-xs font-body mt-2">
                       <div className="py-3 grid grid-cols-3 gap-2 items-center">
-                        <dt className="text-tsc font-medium">Campaign Name</dt>
+                        <dt className="text-muted-foreground font-medium">Campaign Name</dt>
                         <dd className="col-span-2 text-on-surface font-semibold">{campaignName}</dd>
                       </div>
                       <div className="py-3 grid grid-cols-3 gap-2 items-center">
-                        <dt className="text-tsc font-medium">Ingress Channel</dt>
+                        <dt className="text-muted-foreground font-medium">Ingress Channel</dt>
                         <dd className="col-span-2 text-on-surface font-semibold flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-primary"></span>
                           {channel}
                         </dd>
                       </div>
                       <div className="py-3 grid grid-cols-3 gap-2 items-center">
-                        <dt className="text-tsc font-medium">Campaign Owner</dt>
+                        <dt className="text-muted-foreground font-medium">Campaign Owner</dt>
                         <dd className="col-span-2 text-on-surface font-semibold flex items-center gap-2">
                           <div className="w-5 h-5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold flex items-center justify-center">
                             MV
@@ -683,7 +683,7 @@ export function MarketingCampaignDetailStitchPage() {
                         </dd>
                       </div>
                       <div className="py-3 grid grid-cols-3 gap-2 items-center">
-                        <dt className="text-tsc font-medium">Lifecycle Status</dt>
+                        <dt className="text-muted-foreground font-medium">Lifecycle Status</dt>
                         <dd className="col-span-2">
                           <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-primary/10 text-primary">
                             {status === "active"
@@ -695,38 +695,38 @@ export function MarketingCampaignDetailStitchPage() {
                         </dd>
                       </div>
                       <div className="py-3 grid grid-cols-3 gap-2 items-center">
-                        <dt className="text-tsc font-medium">Deployment Window</dt>
+                        <dt className="text-muted-foreground font-medium">Deployment Window</dt>
                         <dd className="col-span-2 font-mono text-on-surface">2025-05-01 00:00 UTC → 2025-05-31 23:59 UTC</dd>
                       </div>
                       <div className="py-3 grid grid-cols-3 gap-2 items-center">
-                        <dt className="text-tsc font-medium">Allocation Model</dt>
+                        <dt className="text-muted-foreground font-medium">Allocation Model</dt>
                         <dd className="col-span-2 text-on-surface">
                           Total Lifetime Budget (${lifetimeBudget}) {smoothing ? "with Dynamic Daily Smoothing" : ""}
                         </dd>
                       </div>
                       <div className="py-3 grid grid-cols-3 gap-2 items-start">
-                        <dt className="text-tsc font-medium pt-1">Target Audience</dt>
+                        <dt className="text-muted-foreground font-medium pt-1">Target Audience</dt>
                         <dd className="col-span-2 text-on-surface leading-relaxed">
                           {audienceSeg} in <strong className="font-bold text-on-surface">{geos.join(", ") || "Global"}</strong>.
                         </dd>
                       </div>
                       <div className="py-3 grid grid-cols-3 gap-2 items-center">
-                        <dt className="text-tsc font-medium">Ingress Route</dt>
+                        <dt className="text-muted-foreground font-medium">Ingress Route</dt>
                         <dd className="col-span-2 flex items-center justify-between bg-surface-container-low px-3 py-1.5 rounded-lg font-mono text-[11px] text-primary truncate">
                           <span className="truncate">{`${ingressUrl}?utm_campaign=scalper_surge`}</span>
                           <button
                             onClick={handleCopyIngressUrl}
-                            className="ml-2 text-tsc hover:text-on-surface cursor-pointer shrink-0"
+                            className="ms-2 text-muted-foreground hover:text-on-surface cursor-pointer shrink-0"
                             title="Copy URL"
                             type="button"
                           >
-                            <MsIcon name={copiedUrl ? "check" : "content_copy"} className="text-[14px]" />
+                            <PortalIcon name={copiedUrl ? "check" : "content_copy"} className="text-[14px]" />
                           </button>
                         </dd>
                       </div>
                     </dl>
                   </div>
-                  <div className="pt-4 mt-2 border-t border-surface-container flex items-center justify-between text-[11px] text-tsc font-mono">
+                  <div className="pt-4 mt-2 border-t border-surface-container flex items-center justify-between text-[11px] text-muted-foreground font-mono">
                     <span>Created: 2025-04-28 14:22:01 UTC</span>
                     <span>Sync: 2025-05-18 09:14:32 UTC</span>
                   </div>
@@ -735,12 +735,12 @@ export function MarketingCampaignDetailStitchPage() {
                 <div className="bg-surface-container-lowest p-6 rounded-2xl shadow-sm flex flex-col">
                   <div className="flex items-center justify-between pb-4 border-b border-surface-container mb-4">
                     <div className="flex items-center gap-2.5">
-                      <MsIcon name="history" className="text-[20px] text-tertiary" />
+                      <PortalIcon name="history" className="text-[20px] text-tertiary" />
                       <h2 className="font-headline text-lg font-bold text-on-surface">Activity &amp; Audit Timeline</h2>
                     </div>
-                    <span className="text-[11px] font-label font-bold text-tsc uppercase tracking-wider">{activity.length} Ledger Events</span>
+                    <span className="text-[11px] font-label font-bold text-muted-foreground uppercase tracking-wider">{activity.length} Ledger Events</span>
                   </div>
-                  <div className="relative pl-6 space-y-5 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container">
+                  <div className="relative ps-6 space-y-5 before:absolute before:start-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container">
                     {activity.map((item, idx) => (
                       <div key={`${item.title}-${idx}`} className="relative group">
                         <span
@@ -751,13 +751,13 @@ export function MarketingCampaignDetailStitchPage() {
                         <div className="flex flex-col">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-on-surface">{item.title}</span>
-                            <span className="text-[11px] font-mono text-tsc">{item.time}</span>
+                            <span className="text-[11px] font-mono text-muted-foreground">{item.time}</span>
                           </div>
                           <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant">
                               {item.actor}
                             </span>
-                            <span className="text-xs text-tsc">{item.detail}</span>
+                            <span className="text-xs text-muted-foreground">{item.detail}</span>
                           </div>
                         </div>
                       </div>
@@ -771,10 +771,10 @@ export function MarketingCampaignDetailStitchPage() {
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-surface-container mb-4">
                       <div className="flex items-center gap-2.5">
-                        <MsIcon name="view_quilt" className="text-[20px] text-primary" />
+                        <PortalIcon name="view_quilt" className="text-[20px] text-primary" />
                         <div>
                           <h3 className="font-headline text-base font-bold text-on-surface">Active Creative Asset</h3>
-                          <span className="text-[11px] text-tsc">
+                          <span className="text-[11px] text-muted-foreground">
                             {primaryVar.label} (Receiving {primaryVar.share}% traffic share)
                           </span>
                         </div>
@@ -784,12 +784,12 @@ export function MarketingCampaignDetailStitchPage() {
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-label font-bold text-primary bg-primary/10 hover:bg-primary/20 rounded-lg transition-colors cursor-pointer"
                         type="button"
                       >
-                        <MsIcon name="swap_horiz" className="text-[15px]" />
+                        <PortalIcon name="swap_horiz" className="text-[15px]" />
                         <span>Swap Variant</span>
                       </button>
                     </div>
                     <div className="bg-surface-container-low p-4 rounded-xl space-y-3">
-                      <div className="flex items-center justify-between text-[11px] font-mono text-tsc">
+                      <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground">
                         <span>Google Search Ad Preview</span>
                         <span className="text-primary font-semibold">Ad Strength: Excellent</span>
                       </div>
@@ -798,7 +798,7 @@ export function MarketingCampaignDetailStitchPage() {
                         <span className="text-[11px] text-on-surface-variant block mt-1 leading-relaxed">{primaryVar.body}</span>
                       </div>
                       <div className="pt-2 border-t border-surface-container flex items-center justify-between text-[11px]">
-                        <span className="text-tsc font-mono truncate">terradesk.com/challenges/100k-scalper</span>
+                        <span className="text-muted-foreground font-mono truncate">terradesk.com/challenges/100k-scalper</span>
                         <div className="flex items-center gap-1 text-primary font-bold">
                           <span>ROAS {primaryVar.roas}</span>
                         </div>
@@ -807,7 +807,7 @@ export function MarketingCampaignDetailStitchPage() {
                     <div className="mt-4 pt-3 border-t border-surface-container">
                       <div className="flex items-center justify-between text-xs mb-1.5">
                         <span className="font-semibold text-on-surface">Variant Split Weighting</span>
-                        <span className="font-mono text-tsc">
+                        <span className="font-mono text-muted-foreground">
                           A: {variants[0].share}% / B: {variants[1].share}%
                         </span>
                       </div>
@@ -817,7 +817,7 @@ export function MarketingCampaignDetailStitchPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-tsc">
+                  <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>Visual Assets: 4 Responsive Banners</span>
                     <button
                       type="button"
@@ -833,31 +833,31 @@ export function MarketingCampaignDetailStitchPage() {
                   <div>
                     <div className="flex items-center justify-between pb-3 border-b border-surface-container mb-4">
                       <div className="flex items-center gap-2.5">
-                        <MsIcon name="hub" className="text-[20px] text-tertiary" />
+                        <PortalIcon name="hub" className="text-[20px] text-tertiary" />
                         <div>
                           <h3 className="font-headline text-base font-bold text-on-surface">Attribution &amp; Multi-Touch</h3>
-                          <span className="text-[11px] text-tsc">Markov Multi-Touch v2.4 (Algorithmic Ingress Pacing)</span>
+                          <span className="text-[11px] text-muted-foreground">Markov Multi-Touch v2.4 (Algorithmic Ingress Pacing)</span>
                         </div>
                       </div>
                       <span className="text-[11px] font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">WORM Sealed</span>
                     </div>
                     <div className="space-y-2">
-                      <span className="text-[11px] font-label font-bold uppercase tracking-wider text-tsc">Active Ingress Telemetry (UTM Matrix)</span>
+                      <span className="text-[11px] font-label font-bold uppercase tracking-wider text-muted-foreground">Active Ingress Telemetry (UTM Matrix)</span>
                       <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                         <div className="bg-surface-container-low p-2 rounded-lg flex items-center justify-between">
-                          <span className="text-tsc">utm_source:</span>
+                          <span className="text-muted-foreground">utm_source:</span>
                           <span className="text-on-surface font-semibold">google</span>
                         </div>
                         <div className="bg-surface-container-low p-2 rounded-lg flex items-center justify-between">
-                          <span className="text-tsc">utm_medium:</span>
+                          <span className="text-muted-foreground">utm_medium:</span>
                           <span className="text-on-surface font-semibold">cpc</span>
                         </div>
                         <div className="bg-surface-container-low p-2 rounded-lg flex items-center justify-between">
-                          <span className="text-tsc">utm_campaign:</span>
+                          <span className="text-muted-foreground">utm_campaign:</span>
                           <span className="text-on-surface font-semibold">scalper_surge</span>
                         </div>
                         <div className="bg-surface-container-low p-2 rounded-lg flex items-center justify-between">
-                          <span className="text-tsc">utm_term:</span>
+                          <span className="text-muted-foreground">utm_term:</span>
                           <span className="text-on-surface font-semibold truncate max-w-[120px]">prop+trading</span>
                         </div>
                       </div>
@@ -873,7 +873,7 @@ export function MarketingCampaignDetailStitchPage() {
                       </p>
                     </div>
                   </div>
-                  <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-tsc">
+                  <div className="mt-4 pt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>Attribution Hash: 9f72b..c81e</span>
                     <button
                       type="button"
@@ -894,7 +894,7 @@ export function MarketingCampaignDetailStitchPage() {
                 <div className="flex items-center justify-between mb-6">
                   <div>
                     <h2 className="font-headline text-lg font-bold text-on-surface">Daily Conversion &amp; Pacing Velocity</h2>
-                    <p className="text-xs text-tsc mt-0.5">30-day continuous run tracking vs. daily spend allocation envelope</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">30-day continuous run tracking vs. daily spend allocation envelope</p>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-mono text-primary font-semibold">Target ROAS 4.37x Sustained</span>
@@ -908,7 +908,7 @@ export function MarketingCampaignDetailStitchPage() {
                   </div>
                 </div>
                 <div className="w-full bg-surface-container-low p-4 rounded-xl">
-                  <div className="flex items-center justify-between text-xs font-mono text-tsc mb-3">
+                  <div className="flex items-center justify-between text-xs font-mono text-muted-foreground mb-3">
                     <span>May 01, 2025</span>
                     <span>MID-MONTH SPRINT (MAY 15)</span>
                     <span>May 31, 2025</span>
@@ -945,17 +945,17 @@ export function MarketingCampaignDetailStitchPage() {
                 </div>
                 <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="p-4 rounded-xl bg-surface-container-low">
-                    <span className="text-xs font-semibold text-tsc">Search Impr. Share</span>
+                    <span className="text-xs font-semibold text-muted-foreground">Search Impr. Share</span>
                     <p className="font-headline text-2xl font-bold text-on-surface mt-1">74.2%</p>
                     <span className="text-[11px] text-primary font-mono font-semibold">+4.1% rank gain vs competitors</span>
                   </div>
                   <div className="p-4 rounded-xl bg-surface-container-low">
-                    <span className="text-xs font-semibold text-tsc">PMax Placement Yield</span>
+                    <span className="text-xs font-semibold text-muted-foreground">PMax Placement Yield</span>
                     <p className="font-headline text-2xl font-bold text-on-surface mt-1">91.6%</p>
-                    <span className="text-[11px] text-tsc font-mono">YouTube &amp; Discover networks</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">YouTube &amp; Discover networks</span>
                   </div>
                   <div className="p-4 rounded-xl bg-surface-container-low">
-                    <span className="text-xs font-semibold text-tsc">Funded Evaluation Velocity</span>
+                    <span className="text-xs font-semibold text-muted-foreground">Funded Evaluation Velocity</span>
                     <p className="font-headline text-2xl font-bold text-primary mt-1">17.5 / day</p>
                     <span className="text-[11px] text-tertiary font-mono font-semibold">Exceeding sprint target (+28%)</span>
                   </div>
@@ -970,12 +970,12 @@ export function MarketingCampaignDetailStitchPage() {
                 <div className="flex items-center justify-between mb-6">
                   <div>
                     <h2 className="font-headline text-lg font-bold text-on-surface">Creative Variants &amp; Messaging Matrix</h2>
-                    <p className="text-xs text-tsc mt-0.5">Automated A/B multivariate testing deployed across Tier-1 geo clusters</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Automated A/B multivariate testing deployed across Tier-1 geo clusters</p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setHeadlineModalOpen(true)}
-                    className="px-3.5 py-1.5 text-xs font-label font-bold text-on-primary bg-primary hover:bg-primary/90 rounded-xl transition-all cursor-pointer"
+                    className="px-3.5 py-1.5 text-xs font-label font-bold text-primary-foreground bg-primary hover:bg-primary/90 rounded-xl transition-all cursor-pointer"
                   >
                     + Add New Headline Test
                   </button>
@@ -987,7 +987,7 @@ export function MarketingCampaignDetailStitchPage() {
                         <div className="flex items-center justify-between mb-3">
                           <span
                             className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                              v.isControl ? "bg-primary text-on-primary" : "bg-tertiary-container text-on-tertiary-container"
+                              v.isControl ? "bg-primary text-primary-foreground" : "bg-tertiary-container text-on-tertiary-container"
                             }`}
                           >
                             {v.label} · {v.share}%
@@ -998,8 +998,8 @@ export function MarketingCampaignDetailStitchPage() {
                         <p className="text-xs text-on-surface-variant mt-2 leading-relaxed">{v.body}</p>
                       </div>
                       <div className="mt-4 pt-3 border-t border-surface-container flex items-center justify-between text-xs font-mono">
-                        <span className="text-tsc">CTR: {v.ctr}</span>
-                        <span className={v.isControl ? "text-primary font-bold" : "text-tsc"}>CPA: {v.cpa}</span>
+                        <span className="text-muted-foreground">CTR: {v.ctr}</span>
+                        <span className={v.isControl ? "text-primary font-bold" : "text-muted-foreground"}>CPA: {v.cpa}</span>
                       </div>
                     </div>
                   ))}
@@ -1014,7 +1014,7 @@ export function MarketingCampaignDetailStitchPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h2 className="font-headline text-lg font-bold text-on-surface">Ingress Touchpoint Breakdown</h2>
-                    <p className="text-xs text-tsc mt-0.5">ClickHouse NY4 verified ledger attribution with MT5 conversion timestamp hashes</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">ClickHouse NY4 verified ledger attribution with MT5 conversion timestamp hashes</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -1030,49 +1030,49 @@ export function MarketingCampaignDetailStitchPage() {
                   </div>
                 </div>
                 <div className="overflow-x-auto mt-4">
-                  <table className="w-full text-left text-xs font-body">
+                  <table className="w-full text-start text-xs font-body">
                     <thead>
-                      <tr className="border-b border-surface-container text-tsc font-label uppercase tracking-wider text-[11px]">
+                      <tr className="border-b border-surface-container text-muted-foreground font-label uppercase tracking-wider text-[11px]">
                         <th className="pb-3 font-bold">Keyword / Placement Token</th>
                         <th className="pb-3 font-bold">Impressions</th>
                         <th className="pb-3 font-bold">Clicks</th>
                         <th className="pb-3 font-bold">CTR</th>
                         <th className="pb-3 font-bold">Funded</th>
-                        <th className="pb-3 font-bold text-right">Avg CPA</th>
+                        <th className="pb-3 font-bold text-end">Avg CPA</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-surface-container">
                       <tr>
                         <td className="py-3 font-mono font-semibold text-on-surface">"100k prop firm challenge"</td>
-                        <td className="py-3 font-mono text-tsc">420,120</td>
-                        <td className="py-3 font-mono text-tsc">16,210</td>
+                        <td className="py-3 font-mono text-muted-foreground">420,120</td>
+                        <td className="py-3 font-mono text-muted-foreground">16,210</td>
                         <td className="py-3 font-mono text-on-surface">3.86%</td>
                         <td className="py-3 font-mono font-bold text-primary">228</td>
-                        <td className="py-3 font-mono text-right font-bold text-on-surface">$68.40</td>
+                        <td className="py-3 font-mono text-end font-bold text-on-surface">$68.40</td>
                       </tr>
                       <tr>
                         <td className="py-3 font-mono font-semibold text-on-surface">"crypto scalper evaluation mt5"</td>
-                        <td className="py-3 font-mono text-tsc">312,400</td>
-                        <td className="py-3 font-mono text-tsc">11,402</td>
+                        <td className="py-3 font-mono text-muted-foreground">312,400</td>
+                        <td className="py-3 font-mono text-muted-foreground">11,402</td>
                         <td className="py-3 font-mono text-on-surface">3.65%</td>
                         <td className="py-3 font-mono font-bold text-primary">164</td>
-                        <td className="py-3 font-mono text-right font-bold text-on-surface">$74.20</td>
+                        <td className="py-3 font-mono text-end font-bold text-on-surface">$74.20</td>
                       </tr>
                       <tr>
                         <td className="py-3 font-mono font-semibold text-on-surface">"best zero spread prop challenge"</td>
-                        <td className="py-3 font-mono text-tsc">284,100</td>
-                        <td className="py-3 font-mono text-tsc">8,920</td>
+                        <td className="py-3 font-mono text-muted-foreground">284,100</td>
+                        <td className="py-3 font-mono text-muted-foreground">8,920</td>
                         <td className="py-3 font-mono text-on-surface">3.14%</td>
                         <td className="py-3 font-mono font-bold text-primary">92</td>
-                        <td className="py-3 font-mono text-right font-bold text-on-surface">$88.50</td>
+                        <td className="py-3 font-mono text-end font-bold text-on-surface">$88.50</td>
                       </tr>
                       <tr>
                         <td className="py-3 font-mono font-semibold text-on-surface">PMax / YouTube Trading Desks</td>
-                        <td className="py-3 font-mono text-tsc">231,880</td>
-                        <td className="py-3 font-mono text-tsc">5,792</td>
+                        <td className="py-3 font-mono text-muted-foreground">231,880</td>
+                        <td className="py-3 font-mono text-muted-foreground">5,792</td>
                         <td className="py-3 font-mono text-on-surface">2.50%</td>
                         <td className="py-3 font-mono font-bold text-primary">60</td>
-                        <td className="py-3 font-mono text-right font-bold text-on-surface">$94.10</td>
+                        <td className="py-3 font-mono text-end font-bold text-on-surface">$94.10</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1081,9 +1081,9 @@ export function MarketingCampaignDetailStitchPage() {
             </div>
           )}
 
-          <div className="px-6 py-4 rounded-xl bg-surface-container-high/60 flex items-center justify-between text-xs text-tsc font-label">
+          <div className="px-6 py-4 rounded-xl bg-surface-container-high/60 flex items-center justify-between text-xs text-muted-foreground font-label">
             <div className="flex items-center gap-2">
-              <MsIcon name="policy" className="text-[18px] text-primary" />
+              <PortalIcon name="policy" className="text-[18px] text-primary" />
               <span>
                 Institutional Marketing Blotter: All conversions cross-verified with MT5 &amp; DXTrade ledger sync. Attribution hashes stored in
                 ClickHouse NY4-MKT partition.
@@ -1099,8 +1099,8 @@ export function MarketingCampaignDetailStitchPage() {
           <form onSubmit={handleAddHeadline} className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="font-headline font-bold text-lg text-on-surface">Deploy New Headline Test</h3>
-              <button type="button" onClick={() => setHeadlineModalOpen(false)} className="text-tsc hover:text-on-surface cursor-pointer">
-                <MsIcon name="close" className="text-[18px]" />
+              <button type="button" onClick={() => setHeadlineModalOpen(false)} className="text-muted-foreground hover:text-on-surface cursor-pointer">
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="space-y-3 text-xs">
@@ -1129,11 +1129,11 @@ export function MarketingCampaignDetailStitchPage() {
               <button
                 type="button"
                 onClick={() => setHeadlineModalOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container cursor-pointer"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container cursor-pointer"
               >
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer">
+              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer">
                 Deploy Variant
               </button>
             </div>
@@ -1152,14 +1152,14 @@ export function MarketingCampaignDetailStitchPage() {
           >
             <div className="flex items-start gap-4">
               <div className="flex-shrink-0 w-12 h-12 rounded-xl bg-error-container text-error flex items-center justify-center shadow-sm">
-                <MsIcon name="delete_sweep" className="text-[26px]" />
+                <PortalIcon name="delete_sweep" className="text-[26px]" />
               </div>
               <div className="flex flex-col space-y-1 min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-label font-extrabold uppercase tracking-widest text-error bg-error-container/60 px-2 py-0.5 rounded-full">
                     Destructive Lifecycle Action
                   </span>
-                  <span className="text-[11px] font-mono text-tsc">Rev-Lock #9921</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">Rev-Lock #9921</span>
                 </div>
                 <h2 className="text-xl font-headline font-bold text-on-surface leading-tight" id="dialog-title">
                   Delete Campaign &amp; Disconnect Ingress?
@@ -1172,7 +1172,7 @@ export function MarketingCampaignDetailStitchPage() {
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <p className="text-xs text-on-surface-variant font-body leading-relaxed" id="dialog-desc">
@@ -1181,12 +1181,12 @@ export function MarketingCampaignDetailStitchPage() {
               action will immediately deactivate active Google Ads ad groups and halt real-time traffic routing.
             </p>
             <div className="bg-surface-container-low rounded-xl p-4 text-[12px] space-y-2.5 text-on-surface-variant">
-              <div className="text-[10px] font-label font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5 mb-1">
-                <MsIcon name="crisis_alert" className="text-[14px] text-tertiary" />
+              <div className="text-[10px] font-label font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5 mb-1">
+                <PortalIcon name="crisis_alert" className="text-[14px] text-tertiary" />
                 Ledger &amp; Operational Impact Matrix
               </div>
               <div className="flex items-start gap-2 leading-snug">
-                <span className="text-tsc font-bold">•</span>
+                <span className="text-muted-foreground font-bold">•</span>
                 <span>
                   <strong className="text-on-surface">Active Spend:</strong>{" "}
                   <span className="font-mono font-semibold text-on-surface">$42,180.00</span> spent of ${lifetimeBudget} allocation (Remaining{" "}
@@ -1194,7 +1194,7 @@ export function MarketingCampaignDetailStitchPage() {
                 </span>
               </div>
               <div className="flex items-start gap-2 leading-snug">
-                <span className="text-tsc font-bold">•</span>
+                <span className="text-muted-foreground font-bold">•</span>
                 <span>
                   <strong className="text-on-surface">Attributed Traders:</strong> <strong className="text-on-surface">544 Funded Scalper Accounts</strong>{" "}
                   will remain intact in ClickHouse, while future UTM ingress routes to fallback.
@@ -1219,13 +1219,13 @@ export function MarketingCampaignDetailStitchPage() {
                     type="text"
                   />
                   {deleteCode.trim() === "DELETE-CMP-2025-01" && (
-                    <MsIcon name="verified" className="absolute right-3 top-1/2 -translate-y-1/2 text-primary text-[18px]" />
+                    <PortalIcon name="verified" className="absolute end-3 top-1/2 -translate-y-1/2 text-primary text-[18px]" />
                   )}
                 </div>
               </div>
               <div className="space-y-1.5">
                 <label className="block text-xs font-label font-semibold text-on-surface" htmlFor="deletion-reason">
-                  Reason for Deletion <span className="text-tsc font-normal font-mono text-[11px]">(Required for compliance audit trail)</span>:
+                  Reason for Deletion <span className="text-muted-foreground font-normal font-mono text-[11px]">(Required for compliance audit trail)</span>:
                 </label>
                 <textarea
                   value={deleteReason}
@@ -1237,8 +1237,8 @@ export function MarketingCampaignDetailStitchPage() {
               </div>
             </div>
             <div className="flex items-center justify-between pt-3 gap-3">
-              <div className="flex items-center gap-1.5 text-[11px] text-tsc">
-                <MsIcon name="lock" className="text-[15px] text-tertiary" />
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                <PortalIcon name="lock" className="text-[15px] text-tertiary" />
                 <span className="font-mono">Signer: Vance_M (L3)</span>
               </div>
               <div className="flex items-center gap-3">
@@ -1254,14 +1254,14 @@ export function MarketingCampaignDetailStitchPage() {
                   disabled={deleteCode.trim() !== "DELETE-CMP-2025-01" || !deleteReason.trim()}
                   className={`px-5 py-2.5 rounded-xl text-xs font-label font-bold shadow-sm flex items-center gap-2 transition-all ${
                     deleteCode.trim() === "DELETE-CMP-2025-01" && deleteReason.trim()
-                      ? "bg-error text-on-error hover:opacity-90 cursor-pointer"
-                      : "bg-error/40 text-on-error cursor-not-allowed"
+                      ? "bg-error text-destructive-foreground hover:opacity-90 cursor-pointer"
+                      : "bg-error/40 text-destructive-foreground cursor-not-allowed"
                   }`}
                   id="btn-destructive-delete"
                   type="button"
                   onClick={handleConfirmDelete}
                 >
-                  <MsIcon name="delete_forever" className="text-[18px]" />
+                  <PortalIcon name="delete_forever" className="text-[18px]" />
                   <span>Confirm &amp; Delete Campaign</span>
                 </button>
               </div>
@@ -1273,17 +1273,17 @@ export function MarketingCampaignDetailStitchPage() {
       {so1 && (
         <aside
           aria-label="Edit Campaign Drawer"
-          className="fixed top-16 right-0 bottom-0 w-full sm:w-[680px] lg:w-[730px] bg-background shadow-2xl z-50 flex flex-col border-l border-outline-variant/40 animate-in slide-in-from-right duration-300 ease-out"
+          className="fixed top-16 end-0 bottom-0 w-full sm:w-[680px] lg:w-[730px] bg-background shadow-2xl z-50 flex flex-col border-s border-border/40 animate-in slide-in-from-right duration-300 ease-out"
         >
-          <div className="px-7 py-5 bg-surface-container-lowest/80 backdrop-blur-md flex items-start justify-between border-b border-outline-variant/30 flex-shrink-0">
-            <div className="flex flex-col pr-4">
+          <div className="px-7 py-5 bg-surface-container-lowest/80 backdrop-blur-md flex items-start justify-between border-b border-border/30 flex-shrink-0">
+            <div className="flex flex-col pe-4">
               <div className="flex items-center gap-2 mb-1">
                 <span className="inline-block w-2 h-2 rounded-full bg-primary"></span>
                 <span className="text-[10px] font-label font-bold uppercase tracking-widest text-primary">Campaign Lifecycle &amp; Budget Control</span>
-                <span className="text-[10px] font-mono text-tsc px-2 py-0.5 rounded bg-surface-container">#CMP-2025-01</span>
+                <span className="text-[10px] font-mono text-muted-foreground px-2 py-0.5 rounded bg-surface-container">#CMP-2025-01</span>
               </div>
               <h2 className="text-xl md:text-2xl font-headline font-bold text-on-surface leading-tight">Edit Campaign Configuration</h2>
-              <p className="text-xs text-tsc mt-1 leading-relaxed">
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                 Modify active spend caps, target ingress parameters, and ad-network pacing rules for #CMP-2025-01.
               </p>
             </div>
@@ -1294,23 +1294,23 @@ export function MarketingCampaignDetailStitchPage() {
               type="button"
               onClick={() => (draftDirty ? setSo2(true) : setSo1(false))}
             >
-              <MsIcon name="close" className="text-[18px] text-tsc group-hover:text-on-surface" />
+              <PortalIcon name="close" className="text-[18px] text-muted-foreground group-hover:text-on-surface" />
             </button>
           </div>
           <div className="flex-1 overflow-y-auto px-7 py-6 flex flex-col gap-6" id="drawer-content">
             <section className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col gap-4">
               <div className="flex items-center justify-between pb-3 border-b border-surface-container">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="tune" className="text-primary text-[19px]" />
+                  <PortalIcon name="tune" className="text-primary text-[19px]" />
                   <h3 className="text-sm font-headline font-bold text-on-surface">1. General Specifications</h3>
                 </div>
-                <span className="text-[10px] font-label uppercase font-bold tracking-wider text-tsc">Core Metadata</span>
+                <span className="text-[10px] font-label uppercase font-bold tracking-wider text-muted-foreground">Core Metadata</span>
               </div>
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-label font-bold text-on-surface flex items-center justify-between" htmlFor="camp-name">
                     <span>Campaign Identifier Name</span>
-                    <span className="text-[10px] font-normal text-tsc">Immutable ledger slug: cmp_100k_scalper_srg</span>
+                    <span className="text-[10px] font-normal text-muted-foreground">Immutable ledger slug: cmp_100k_scalper_srg</span>
                   </label>
                   <input
                     className="w-full h-10 px-3.5 text-xs font-body rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all font-medium"
@@ -1330,7 +1330,7 @@ export function MarketingCampaignDetailStitchPage() {
                     </label>
                     <div className="relative">
                       <select
-                        className="w-full h-10 pl-3.5 pr-8 text-xs font-body rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none font-medium cursor-pointer"
+                        className="w-full h-10 ps-3.5 pe-8 text-xs font-body rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none font-medium cursor-pointer"
                         id="ingress-channel"
                         value={draftChannel}
                         onChange={(e) => {
@@ -1343,7 +1343,7 @@ export function MarketingCampaignDetailStitchPage() {
                         <option>TradingView Sponsored Terminal Placement</option>
                         <option>Institutional Discord Direct Syndicate</option>
                       </select>
-                      <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tsc text-[18px] pointer-events-none" />
+                      <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px] pointer-events-none" />
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -1352,7 +1352,7 @@ export function MarketingCampaignDetailStitchPage() {
                     </label>
                     <div className="relative">
                       <select
-                        className="w-full h-10 pl-3.5 pr-8 text-xs font-body rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none font-medium cursor-pointer"
+                        className="w-full h-10 ps-3.5 pe-8 text-xs font-body rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 appearance-none font-medium cursor-pointer"
                         id="campaign-owner"
                         value={draftOwner}
                         onChange={(e) => {
@@ -1364,7 +1364,7 @@ export function MarketingCampaignDetailStitchPage() {
                         <option>Elena Rostova (Head of Growth)</option>
                         <option>Julian Chen (Risk Analytics Lead)</option>
                       </select>
-                      <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tsc text-[18px] pointer-events-none" />
+                      <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px] pointer-events-none" />
                     </div>
                   </div>
                 </div>
@@ -1383,7 +1383,7 @@ export function MarketingCampaignDetailStitchPage() {
                         className={`cursor-pointer flex items-center justify-center gap-2 p-2.5 rounded-xl font-bold text-xs transition-all ${
                           draftStatus === opt.id
                             ? "bg-primary/10 text-primary shadow-sm border border-primary/20"
-                            : "bg-surface-container-low text-tsc hover:text-on-surface"
+                            : "bg-surface-container-low text-muted-foreground hover:text-on-surface"
                         }`}
                       >
                         <input
@@ -1408,7 +1408,7 @@ export function MarketingCampaignDetailStitchPage() {
             <section className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col gap-4">
               <div className="flex items-center justify-between pb-3 border-b border-surface-container">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="account_balance" className="text-primary text-[19px]" />
+                  <PortalIcon name="account_balance" className="text-primary text-[19px]" />
                   <h3 className="text-sm font-headline font-bold text-on-surface">2. Budget &amp; Pacing Controls</h3>
                 </div>
                 <span className="text-[10px] font-label uppercase font-bold tracking-wider text-tertiary">Real-Time Risk Parameters</span>
@@ -1422,9 +1422,9 @@ export function MarketingCampaignDetailStitchPage() {
                     <span className="text-xs font-bold text-primary font-mono">$42,180.00 spent (72.2%)</span>
                   </div>
                   <div className="relative">
-                    <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-tsc text-xs">$</span>
+                    <span className="absolute start-3.5 top-1/2 -translate-y-1/2 font-mono text-muted-foreground text-xs">$</span>
                     <input
-                      className="w-full h-10 pl-8 pr-4 text-xs font-mono font-bold rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+                      className="w-full h-10 ps-8 pe-4 text-xs font-mono font-bold rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
                       id="lifetime-budget"
                       type="text"
                       value={draftBudget}
@@ -1441,9 +1441,9 @@ export function MarketingCampaignDetailStitchPage() {
                       Daily Spend Cap ($ USD)
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-tsc text-xs">$</span>
+                      <span className="absolute start-3.5 top-1/2 -translate-y-1/2 font-mono text-muted-foreground text-xs">$</span>
                       <input
-                        className="w-full h-10 pl-8 pr-4 text-xs font-mono font-bold rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+                        className="w-full h-10 ps-8 pe-4 text-xs font-mono font-bold rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
                         id="daily-spend"
                         type="text"
                         value={draftDaily}
@@ -1468,7 +1468,7 @@ export function MarketingCampaignDetailStitchPage() {
                           id="smoothing-toggle"
                           type="checkbox"
                         />
-                        <div className="w-9 h-5 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                        <div className="w-9 h-5 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                       </label>
                     </div>
                   </div>
@@ -1479,9 +1479,9 @@ export function MarketingCampaignDetailStitchPage() {
                       Target CPA Hard Ceiling
                     </label>
                     <div className="relative">
-                      <span className="absolute left-3.5 top-1/2 -translate-y-1/2 font-mono text-tsc text-xs">$</span>
+                      <span className="absolute start-3.5 top-1/2 -translate-y-1/2 font-mono text-muted-foreground text-xs">$</span>
                       <input
-                        className="w-full h-10 pl-8 pr-4 text-xs font-mono font-bold rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+                        className="w-full h-10 ps-8 pe-4 text-xs font-mono font-bold rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
                         id="target-cpa"
                         type="text"
                         value={draftCpa}
@@ -1514,10 +1514,10 @@ export function MarketingCampaignDetailStitchPage() {
             <section className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col gap-4">
               <div className="flex items-center justify-between pb-3 border-b border-surface-container">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="public" className="text-primary text-[19px]" />
+                  <PortalIcon name="public" className="text-primary text-[19px]" />
                   <h3 className="text-sm font-headline font-bold text-on-surface">3. Targeting &amp; Audience Ingress</h3>
                 </div>
-                <span className="text-[10px] font-label uppercase font-bold tracking-wider text-tsc">Geo &amp; Funnel Routing</span>
+                <span className="text-[10px] font-label uppercase font-bold tracking-wider text-muted-foreground">Geo &amp; Funnel Routing</span>
               </div>
               <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
@@ -1534,7 +1534,7 @@ export function MarketingCampaignDetailStitchPage() {
                             setDraftGeos((prev) => prev.filter((c) => c !== code));
                             setDraftDirty(true);
                           }}
-                          className="text-tsc hover:text-error text-xs cursor-pointer"
+                          className="text-muted-foreground hover:text-error text-xs cursor-pointer"
                           type="button"
                         >
                           ×
@@ -1554,7 +1554,7 @@ export function MarketingCampaignDetailStitchPage() {
                         }
                       }}
                     >
-                      <MsIcon name="add" className="text-[14px]" />
+                      <PortalIcon name="add" className="text-[14px]" />
                       Add Region
                     </button>
                   </div>
@@ -1579,9 +1579,9 @@ export function MarketingCampaignDetailStitchPage() {
                     Ingress Landing Destination URL
                   </label>
                   <div className="relative">
-                    <MsIcon name="link" className="absolute left-3 top-1/2 -translate-y-1/2 text-tsc text-[16px]" />
+                    <PortalIcon name="link" className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[16px]" />
                     <input
-                      className="w-full h-10 pl-9 pr-24 text-xs font-mono rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all font-medium"
+                      className="w-full h-10 ps-9 pe-24 text-xs font-mono rounded-xl bg-surface-container-low border-0 text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all font-medium"
                       id="ingress-url"
                       type="text"
                       value={draftUrl}
@@ -1592,7 +1592,7 @@ export function MarketingCampaignDetailStitchPage() {
                     />
                     <button
                       onClick={() => setSo3(true)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-tsc hover:text-primary text-[11px] font-bold font-label transition-colors shadow-xs cursor-pointer"
+                      className="absolute end-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-muted-foreground hover:text-primary text-[11px] font-bold font-label transition-colors shadow-xs cursor-pointer"
                       type="button"
                     >
                       Test Route
@@ -1605,7 +1605,7 @@ export function MarketingCampaignDetailStitchPage() {
             <section className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col gap-3">
               <div className="flex items-center justify-between pb-3 border-b border-surface-container">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="history_edu" className="text-primary text-[19px]" />
+                  <PortalIcon name="history_edu" className="text-primary text-[19px]" />
                   <h3 className="text-sm font-headline font-bold text-on-surface">4. Audit &amp; Change Governance</h3>
                 </div>
                 <span className="text-[10px] font-label font-bold text-error uppercase tracking-wider">Mandatory Log</span>
@@ -1623,9 +1623,9 @@ export function MarketingCampaignDetailStitchPage() {
                     setDraftDirty(true);
                   }}
                 />
-                <div className="flex items-center justify-between text-[11px] text-tsc mt-1">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-1">
                   <span className="flex items-center gap-1">
-                    <MsIcon name="verified" className="text-[14px] text-primary" />
+                    <PortalIcon name="verified" className="text-[14px] text-primary" />
                     Logged to immutable admin trace #LOG-88914
                   </span>
                   <span>{draftReason.length} / 500 chars</span>
@@ -1633,9 +1633,9 @@ export function MarketingCampaignDetailStitchPage() {
               </div>
             </section>
           </div>
-          <div className="p-5 bg-surface-container-lowest/95 backdrop-blur-md border-t border-outline-variant/30 flex items-center justify-between flex-shrink-0 z-10">
+          <div className="p-5 bg-surface-container-lowest/95 backdrop-blur-md border-t border-border/30 flex items-center justify-between flex-shrink-0 z-10">
             <button
-              className="px-5 py-2.5 rounded-xl text-xs font-label font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer"
+              className="px-5 py-2.5 rounded-xl text-xs font-label font-bold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer"
               id="btn-cancel"
               type="button"
               onClick={() => (draftDirty ? setSo2(true) : setSo1(false))}
@@ -1652,13 +1652,13 @@ export function MarketingCampaignDetailStitchPage() {
                 Save as Draft
               </button>
               <button
-                className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-label font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d6749] text-primary-foreground text-xs font-label font-bold shadow-md hover:shadow-lg transition-all flex items-center gap-2 cursor-pointer"
                 id="btn-save-campaign"
                 type="button"
                 onClick={() => commitDraft()}
               >
                 <span>Save &amp; Update Campaign</span>
-                <MsIcon name="arrow_forward" className="text-[16px]" />
+                <PortalIcon name="arrow_forward" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -1675,14 +1675,14 @@ export function MarketingCampaignDetailStitchPage() {
           <div className="relative w-full max-w-[540px] bg-white rounded-xl border border-stone-200 p-6 shadow-2xl space-y-5">
             <div className="flex items-start gap-3.5">
               <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200/60 flex items-center justify-center text-amber-700 shrink-0">
-                <MsIcon name="warning" className="text-[24px]" />
+                <PortalIcon name="warning" className="text-[24px]" />
               </div>
               <div className="space-y-1">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700 font-mono">
                   UNSAVED CAMPAIGN CONFIGURATION // LEAVE WORKSPACE
                 </div>
                 <h3 className="font-headline text-lg font-bold text-on-surface tracking-tight leading-snug">Discard Unsaved Campaign Changes?</h3>
-                <p className="text-xs text-tsc leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   You have modified parameters for <span className="font-semibold text-on-surface">{draftName}</span> (#CMP-2025-01).
                 </p>
               </div>
@@ -1711,7 +1711,7 @@ export function MarketingCampaignDetailStitchPage() {
                   setSo1(false);
                 }}
               >
-                <MsIcon name="delete_forever" className="text-[15px]" />
+                <PortalIcon name="delete_forever" className="text-[15px]" />
                 <span>Discard Changes</span>
               </button>
             </div>
@@ -1722,31 +1722,31 @@ export function MarketingCampaignDetailStitchPage() {
       {so3 && (
         <div className="fixed inset-0 z-50 flex justify-end">
           <div onClick={() => setSo3(false)} className="fixed inset-0 bg-stone-900/50 backdrop-blur-sm transition-opacity"></div>
-          <aside className="relative w-full max-w-xl bg-surface-container-low shadow-2xl flex flex-col h-full z-10 overflow-hidden font-body border-l border-surface-container-high">
+          <aside className="relative w-full max-w-xl bg-surface-container-low shadow-2xl flex flex-col h-full z-10 overflow-hidden font-body border-s border-surface-container-high">
             <div className="px-6 py-5 bg-surface-container-lowest border-b border-surface-container-high flex items-start justify-between">
               <div className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="science" className="text-primary text-[20px]" />
+                  <PortalIcon name="science" className="text-primary text-[20px]" />
                   <h2 className="font-headline text-lg font-bold text-on-surface tracking-tight">Edge Redirect &amp; Attribution Sandbox</h2>
                 </div>
-                <p className="text-xs text-tsc font-mono leading-normal">CMP-2025-01 · Latency &amp; Ingress Simulation (Fastly + Cloudflare Workers)</p>
+                <p className="text-xs text-muted-foreground font-mono leading-normal">CMP-2025-01 · Latency &amp; Ingress Simulation (Fastly + Cloudflare Workers)</p>
               </div>
               <button
                 type="button"
-                className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
                 onClick={() => setSo3(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               <section className="bg-surface-container-lowest rounded-xl p-4 shadow-sm border border-surface-container-high/60">
                 <div className="flex items-center justify-between pb-3 mb-3 border-b border-surface-container-high">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="tune" className="text-[16px] text-primary" />
+                    <PortalIcon name="tune" className="text-[16px] text-primary" />
                     <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface">1. Simulation Parameters</h3>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-primary-fixed text-on-primary-fixed-variant font-semibold">LIVE EDGE</span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-primary-fixed text-primary-foreground-fixed-variant font-semibold">LIVE EDGE</span>
                 </div>
                 <div className="space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1790,7 +1790,7 @@ export function MarketingCampaignDetailStitchPage() {
               <section className="bg-surface-container-lowest rounded-xl p-4 shadow-sm border border-surface-container-high/60">
                 <div className="flex items-center justify-between pb-3 mb-3 border-b border-surface-container-high">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="route" className="text-[16px] text-primary" />
+                    <PortalIcon name="route" className="text-[16px] text-primary" />
                     <h3 className="text-xs font-bold uppercase tracking-wider text-on-surface">2. Edge Hop Execution Trace</h3>
                   </div>
                   <span className="text-[11px] font-mono text-primary font-bold">Total Latency: {simLatency}</span>
@@ -1815,21 +1815,21 @@ export function MarketingCampaignDetailStitchPage() {
                 <button
                   type="button"
                   onClick={handleRerunSandbox}
-                  className="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface hover:bg-surface-container text-xs font-semibold text-on-surface flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-border bg-surface hover:bg-surface-container text-xs font-semibold text-on-surface flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
                 >
                   <span>Re-run Simulation ⚡</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleCopySandboxReport}
-                  className="px-3.5 py-2 rounded-xl border border-outline-variant bg-surface hover:bg-surface-container text-xs font-medium text-tsc hover:text-on-surface flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-border bg-surface hover:bg-surface-container text-xs font-medium text-muted-foreground hover:text-on-surface flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <span>Copy Diagnostic Report</span>
                 </button>
               </div>
               <button
                 type="button"
-                className="px-5 py-2 rounded-xl bg-primary hover:opacity-95 text-on-primary text-xs font-semibold transition-all shadow-md cursor-pointer"
+                className="px-5 py-2 rounded-xl bg-primary hover:opacity-95 text-primary-foreground text-xs font-semibold transition-all shadow-md cursor-pointer"
                 onClick={() => setSo3(false)}
               >
                 Done &amp; Close

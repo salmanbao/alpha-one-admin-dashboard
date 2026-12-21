@@ -150,7 +150,7 @@ export function PlatformRolesPage() {
               size="sm"
               onClick={() => navigate("create-role", { scope: "platform" })}
             >
-              <Plus className="mr-1.5 h-4 w-4" /> Create Role
+              <Plus className="me-1.5 h-4 w-4" /> Create Role
             </Button>
           </>
         }
@@ -177,12 +177,12 @@ export function PlatformRolesPage() {
                     </Badge>
                   </div>
                   <div className="relative">
-                    <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Search className="pointer-events-none absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
                     <Input
                       value={roleSearch}
                       onChange={(e) => setRoleSearch(e.target.value)}
                       placeholder="Filter roles…"
-                      className="h-8 pl-8 text-xs"
+                      className="h-8 ps-8 text-xs"
                     />
                   </div>
                 </CardHeader>
@@ -197,7 +197,7 @@ export function PlatformRolesPage() {
                           key={r.id}
                           onClick={() => setSelectedRole(r.id)}
                           className={cn(
-                            "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors",
+                            "flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-start transition-colors",
                             isSelected
                               ? "border border-primary/25 bg-primary/10"
                               : "border border-transparent hover:bg-muted/50",
@@ -265,7 +265,7 @@ export function PlatformRolesPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         {previewPersona ? (
                           <Button size="sm" variant="outline" onClick={handlePreviewRole}>
-                            <Eye className="mr-1.5 h-3.5 w-3.5" />
+                            <Eye className="me-1.5 h-3.5 w-3.5" />
                             Preview as {roleProfile?.shortTitle}
                           </Button>
                         ) : null}
@@ -274,7 +274,7 @@ export function PlatformRolesPage() {
                           variant="outline"
                           onClick={() => navigate("manage-permissions", { role: role.id })}
                         >
-                          <Edit2 className="mr-1.5 h-3.5 w-3.5" /> Edit
+                          <Edit2 className="me-1.5 h-3.5 w-3.5" /> Edit
                         </Button>
                         <Button
                           size="sm"
@@ -287,7 +287,7 @@ export function PlatformRolesPage() {
                           }
                           onClick={() => setCloneTarget(role)}
                         >
-                          <Copy className="mr-1.5 h-3.5 w-3.5" /> Duplicate
+                          <Copy className="me-1.5 h-3.5 w-3.5" /> Duplicate
                         </Button>
                       </div>
                     </div>
@@ -298,7 +298,7 @@ export function PlatformRolesPage() {
                       <button
                         type="button"
                         onClick={() => navigate("platform-staff")}
-                        className="group px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                        className="group px-4 py-3 text-start transition-colors hover:bg-muted/40"
                       >
                         <p className="flex items-center justify-between text-xs text-muted-foreground">
                           <span>Assigned Staff</span>
@@ -312,7 +312,7 @@ export function PlatformRolesPage() {
                         <p className="text-xs text-muted-foreground">Granted Permissions</p>
                         <p className="mt-1 text-xl font-semibold tabular-nums text-foreground">
                           {grantedPermissionCount}
-                          <span className="ml-1 text-xs font-normal text-muted-foreground">
+                          <span className="ms-1 text-xs font-normal text-muted-foreground">
                             of {platformPermissions.length}
                           </span>
                         </p>

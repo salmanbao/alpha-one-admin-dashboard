@@ -238,7 +238,7 @@ export function TraderRecordPage({ handle }: { handle: string }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => setVerifyModalOpen(true)}>
-              <QrCode className="mr-1.5 h-3.5 w-3.5" />
+              <QrCode className="me-1.5 h-3.5 w-3.5" />
               SHA-256 Proof
             </Button>
             <Button
@@ -251,13 +251,13 @@ export function TraderRecordPage({ handle }: { handle: string }) {
                 )
               }
             >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              <Copy className="me-1.5 h-3.5 w-3.5" />
               Share Record
             </Button>
             <Button size="sm" asChild>
               <Link href="/dashboard">
                 Trader Portal
-                <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
               </Link>
             </Button>
           </div>
@@ -282,7 +282,7 @@ export function TraderRecordPage({ handle }: { handle: string }) {
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="font-serif text-2xl font-bold">{store.profile.fullName}</h1>
                     <Badge className="bg-emerald-600 text-white">
-                      <ShieldCheck className="mr-1 h-3 w-3" />
+                      <ShieldCheck className="me-1 h-3 w-3" />
                       Verified Funded Trader
                     </Badge>
                   </div>
@@ -294,7 +294,7 @@ export function TraderRecordPage({ handle }: { handle: string }) {
                   ) : null}
                 </div>
               </div>
-              <div className="rounded-xl border border-border bg-background/80 p-3.5 text-right">
+              <div className="rounded-xl border border-border bg-background/80 p-3.5 text-end">
                 <div className="text-[11px] text-muted-foreground">
                   {hideUsdAmounts ? "Verified Cumulative Return" : "Flagship Funded Equity"}
                 </div>
@@ -491,7 +491,7 @@ export function TraderRecordPage({ handle }: { handle: string }) {
                         {p.methodLabel} · Settled {(p.settledAt ?? p.requestedAt).slice(0, 10)}
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <div className="font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                         {hideUsdAmounts ? `${p.traderSharePct}% Split` : formatUsd(p.netPayoutUsd)}
                       </div>
@@ -579,7 +579,7 @@ export function TraderRecordPage({ handle }: { handle: string }) {
               variant="outline"
               onClick={() => copyText(`${embedFormat.toUpperCase()} Embed Snippet`, embedSnippet)}
             >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              <Copy className="me-1.5 h-3.5 w-3.5" />
               Copy {embedFormat.toUpperCase()} Embed Code
             </Button>
           </CardContent>
@@ -600,7 +600,7 @@ export function TraderRecordPage({ handle }: { handle: string }) {
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-2 text-center">
             <VerificationQrMatrix fingerprint={sha256Fingerprint} />
-            <div className="w-full space-y-1.5 rounded-lg border bg-muted/25 p-3 text-left text-xs">
+            <div className="w-full space-y-1.5 rounded-lg border bg-muted/25 p-3 text-start text-xs">
               <div className="text-[11px] text-muted-foreground">SHA-256 Attestation Digest</div>
               <code className="block break-all font-mono text-[11px] text-foreground">
                 {sha256Fingerprint}
@@ -616,7 +616,7 @@ export function TraderRecordPage({ handle }: { handle: string }) {
               size="sm"
               onClick={() => copyText("SHA-256 Digest", sha256Fingerprint)}
             >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              <Copy className="me-1.5 h-3.5 w-3.5" />
               Copy Digest
             </Button>
             <Button size="sm" onClick={() => setVerifyModalOpen(false)}>

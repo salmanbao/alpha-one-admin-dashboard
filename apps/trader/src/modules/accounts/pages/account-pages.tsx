@@ -309,13 +309,13 @@ export function MyAccountsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full sm:w-56">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label="Search accounts"
               placeholder="Search ID, program, login..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8"
+              className="ps-8"
             />
           </div>
 
@@ -368,7 +368,7 @@ export function MyAccountsPage() {
                 setSearchQuery("");
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" />
               Reset Filters
             </Button>
           </CardContent>
@@ -381,10 +381,10 @@ export function MyAccountsPage() {
                 <TableRow>
                   <TableHead>Account</TableHead>
                   <TableHead>Phase / Specs</TableHead>
-                  <TableHead className="text-right">Balance / Equity</TableHead>
-                  <TableHead className="text-right">Target / Withdrawable</TableHead>
+                  <TableHead className="text-end">Balance / Equity</TableHead>
+                  <TableHead className="text-end">Target / Withdrawable</TableHead>
                   <TableHead>Daily / Max Loss</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-end">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -420,14 +420,14 @@ export function MyAccountsPage() {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums">
+                      <TableCell className="text-end font-mono text-xs tabular-nums">
                         <div className="font-semibold text-foreground">{formatUsd(acc.equity)}</div>
                         <div className="text-muted-foreground">
                           Bal {formatUsd(acc.balance)} ({retPct >= 0 ? "+" : ""}
                           {retPct}%)
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono text-xs tabular-nums">
+                      <TableCell className="text-end font-mono text-xs tabular-nums">
                         {acc.phase === "funded" ? (
                           <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                             {formatUsd(withdrawable)}
@@ -454,7 +454,7 @@ export function MyAccountsPage() {
                           <Progress value={dd.maxUsedPct} className="h-1" />
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <div className="flex items-center justify-end gap-1.5">
                           {acc.status === "breached" ? (
                             <>
@@ -618,12 +618,12 @@ export function MyAccountsPage() {
                             size="sm"
                             onClick={() => setResetTargetId(acc.id)}
                           >
-                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                            <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                             Reset Account
                           </Button>
                           <Button variant="outline" size="sm" asChild>
                             <Link href="/account-breach">
-                              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+                              <ShieldAlert className="me-1.5 h-3.5 w-3.5" />
                               Breach Report
                             </Link>
                           </Button>
@@ -645,7 +645,7 @@ export function MyAccountsPage() {
                             size="sm"
                             onClick={() => handleTradeAccount(acc.id)}
                           >
-                            <CandlestickChart className="mr-1.5 h-3.5 w-3.5" />
+                            <CandlestickChart className="me-1.5 h-3.5 w-3.5" />
                             Trade
                           </Button>
                         </>
@@ -654,13 +654,13 @@ export function MyAccountsPage() {
                     <div className="flex gap-1.5">
                       <Button variant="ghost" size="sm" asChild>
                         <Link href={`/trading-credentials?id=${acc.id}`}>
-                          <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+                          <KeyRound className="me-1.5 h-3.5 w-3.5" />
                           Creds
                         </Link>
                       </Button>
                       <Button size="sm" asChild>
                         <Link href={`/account-detail?id=${acc.id}`}>
-                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                          <Eye className="me-1.5 h-3.5 w-3.5" />
                           Inspect
                         </Link>
                       </Button>
@@ -820,7 +820,7 @@ export function AccountDetailPage() {
                   <Link href="/account-breach">Full Incident Report</Link>
                 </Button>
                 <Button size="sm" variant="destructive" onClick={() => setConfirmResetOpen(true)}>
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                   Reset Account
                 </Button>
               </div>
@@ -1154,7 +1154,7 @@ export function AccountDetailPage() {
                       <TableHead>Entry</TableHead>
                       <TableHead>Current</TableHead>
                       <TableHead>SL / TP</TableHead>
-                      <TableHead className="text-right">Unrealized P&amp;L</TableHead>
+                      <TableHead className="text-end">Unrealized P&amp;L</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1200,7 +1200,7 @@ export function AccountDetailPage() {
                       <TableHead>Lots</TableHead>
                       <TableHead>Trigger</TableHead>
                       <TableHead>SL / TP</TableHead>
-                      <TableHead className="text-right">Inspect</TableHead>
+                      <TableHead className="text-end">Inspect</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1214,7 +1214,7 @@ export function AccountDetailPage() {
                         <TableCell className="font-mono text-xs text-muted-foreground">
                           {o.stopLoss} / {o.takeProfit}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <Button variant="ghost" size="sm" asChild>
                             <Link href={`/order-detail?id=${o.id}`}>Inspect</Link>
                           </Button>
@@ -1240,8 +1240,8 @@ export function AccountDetailPage() {
                       <TableHead>Side</TableHead>
                       <TableHead>Setup</TableHead>
                       <TableHead>Closed</TableHead>
-                      <TableHead className="text-right">R</TableHead>
-                      <TableHead className="text-right">Net P&amp;L</TableHead>
+                      <TableHead className="text-end">R</TableHead>
+                      <TableHead className="text-end">Net P&amp;L</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1258,7 +1258,7 @@ export function AccountDetailPage() {
                         <TableCell className="font-mono text-xs text-muted-foreground">
                           {t.closedAt}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs">
+                        <TableCell className="text-end font-mono text-xs">
                           {(t.rMultiple ?? 0) >= 0 ? "+" : ""}
                           {(t.rMultiple ?? 0).toFixed(2)}R
                         </TableCell>
@@ -1299,7 +1299,7 @@ export function AccountDetailPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-3">
-                          <div className="text-right font-mono">
+                          <div className="text-end font-mono">
                             <div className="font-semibold text-emerald-700 dark:text-emerald-400">
                               {formatUsd(p.netPayoutUsd)}
                             </div>
@@ -1692,7 +1692,7 @@ export function ObjectivesPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                <TableHead className="ps-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
                   Objective Gate
                 </TableHead>
                 <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
@@ -1701,7 +1701,7 @@ export function ObjectivesPage() {
                 <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                   Current Standing
                 </TableHead>
-                <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                <TableHead className="pe-6 text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                   Verification
                 </TableHead>
               </TableRow>
@@ -1719,7 +1719,7 @@ export function ObjectivesPage() {
 
                 return (
                   <TableRow key={r.objective} className="transition-colors hover:bg-muted/35">
-                    <TableCell className="pl-6 py-3.5 align-middle">
+                    <TableCell className="ps-6 py-3.5 align-middle">
                       <div className="text-sm font-medium text-foreground">{r.objective}</div>
                       <div className="text-[11px] text-muted-foreground">{r.category}</div>
                     </TableCell>
@@ -1742,7 +1742,7 @@ export function ObjectivesPage() {
                         <span className="text-[11px] text-muted-foreground tabular-nums">{r.note}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="pr-6 py-3.5 text-right align-middle">
+                    <TableCell className="pe-6 py-3.5 text-end align-middle">
                       <span
                         className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
                           r.status === "breached"
@@ -1946,19 +1946,19 @@ export function RulesPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/objectives">
-                <Target className="mr-1.5 h-3.5 w-3.5" />
+                <Target className="me-1.5 h-3.5 w-3.5" />
                 Objectives
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/economic-calendar">
-                <CalendarClock className="mr-1.5 h-3.5 w-3.5" />
+                <CalendarClock className="me-1.5 h-3.5 w-3.5" />
                 News Calendar
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/documents">
-                <FileText className="mr-1.5 h-3.5 w-3.5" />
+                <FileText className="me-1.5 h-3.5 w-3.5" />
                 Agreements
               </Link>
             </Button>
@@ -2063,7 +2063,7 @@ export function RulesPage() {
               <TableBody className="text-xs">
                 <TableRow>
                   <TableCell className="font-medium text-muted-foreground">FX Leverage</TableCell>
-                  <TableCell className="text-right font-mono font-semibold">
+                  <TableCell className="text-end font-mono font-semibold">
                     1:{active.leverage}
                   </TableCell>
                 </TableRow>
@@ -2071,20 +2071,20 @@ export function RulesPage() {
                   <TableCell className="font-medium text-muted-foreground">
                     Metals / Indices / Crypto
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold">
+                  <TableCell className="text-end font-mono font-semibold">
                     1:30 · 1:20 · 1:2
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium text-muted-foreground">Drawdown Model</TableCell>
-                  <TableCell className="text-right font-mono font-semibold">
+                  <TableCell className="text-end font-mono font-semibold">
                     {active.trailingDrawdown ? "Trailing Peak" : "Static Balance"} (
                     {active.maxDailyLossPct}% / {active.maxDrawdownPct}%)
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium text-muted-foreground">Consistency Cap</TableCell>
-                  <TableCell className="text-right font-mono font-semibold">
+                  <TableCell className="text-end font-mono font-semibold">
                     45% Max Best-Day Share
                   </TableCell>
                 </TableRow>
@@ -2092,13 +2092,13 @@ export function RulesPage() {
                   <TableCell className="font-medium text-muted-foreground">
                     Max Firm Allocation
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold">$400,000</TableCell>
+                  <TableCell className="text-end font-mono font-semibold">$400,000</TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium text-muted-foreground">
                     Inactivity Expiry
                   </TableCell>
-                  <TableCell className="text-right font-mono font-semibold">
+                  <TableCell className="text-end font-mono font-semibold">
                     30 Calendar Days
                   </TableCell>
                 </TableRow>
@@ -2190,13 +2190,13 @@ export function RulesPage() {
           )}
         </div>
         <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             aria-label="Search trading rules"
             placeholder="Search rules..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            className="pl-8"
+            className="ps-8"
           />
         </div>
       </div>
@@ -2319,7 +2319,7 @@ export function ScalingTrackerPage() {
             <Button asChild>
               <Link href={`/payout-request?account=${targetAccount.id}`}>
                 Request Payout
-                <ArrowRight className="ml-1.5 h-4 w-4" />
+                <ArrowRight className="ms-1.5 h-4 w-4" />
               </Link>
             </Button>
           </div>
@@ -2492,10 +2492,10 @@ export function ScalingTrackerPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Tier</TableHead>
-                  <TableHead className="text-right">Capital</TableHead>
-                  <TableHead className="text-right">Daily Loss $</TableHead>
-                  <TableHead className="text-right">Max Loss $</TableHead>
-                  <TableHead className="text-right">Split / Cycle</TableHead>
+                  <TableHead className="text-end">Capital</TableHead>
+                  <TableHead className="text-end">Daily Loss $</TableHead>
+                  <TableHead className="text-end">Max Loss $</TableHead>
+                  <TableHead className="text-end">Split / Cycle</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="text-xs font-mono">
@@ -2504,14 +2504,14 @@ export function ScalingTrackerPage() {
                   return (
                     <TableRow key={tier.level}>
                       <TableCell className="font-sans font-semibold">{tier.name}</TableCell>
-                      <TableCell className="text-right">{formatUsd(cap)}</TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">{formatUsd(cap)}</TableCell>
+                      <TableCell className="text-end">
                         {formatUsd((cap * targetAccount.maxDailyLossPct) / 100)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         {formatUsd((cap * targetAccount.maxDrawdownPct) / 100)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         {tier.profitSplitPct}% · {tier.payoutCadenceDays}d
                       </TableCell>
                     </TableRow>
@@ -2591,8 +2591,8 @@ export function ScalingTrackerPage() {
                     <TableHead>Upgrade ID</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Tier</TableHead>
-                    <TableHead className="text-right">Capital Expansion</TableHead>
-                    <TableHead className="text-right">New Split</TableHead>
+                    <TableHead className="text-end">Capital Expansion</TableHead>
+                    <TableHead className="text-end">New Split</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="text-xs">
@@ -2601,10 +2601,10 @@ export function ScalingTrackerPage() {
                       <TableCell className="font-mono">{h.id}</TableCell>
                       <TableCell className="font-mono text-muted-foreground">{h.at}</TableCell>
                       <TableCell className="font-semibold">{h.tierLabel}</TableCell>
-                      <TableCell className="text-right font-mono">
+                      <TableCell className="text-end font-mono">
                         {formatUsd(h.fromUsd)} → {formatUsd(h.toUsd)}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                      <TableCell className="text-end font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                         {h.newSplitPct}%
                       </TableCell>
                     </TableRow>

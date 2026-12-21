@@ -96,14 +96,14 @@ export function InactivitySweeperPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Trader &amp; Account</th>
                     <th className="px-4 py-2.5">Program &amp; Size</th>
-                    <th className="px-4 py-2.5 text-right">Idle Days</th>
+                    <th className="px-4 py-2.5 text-end">Idle Days</th>
                     <th className="px-4 py-2.5">Sweeper Stage</th>
-                    <th className="px-4 py-2.5 text-right">Actions</th>
+                    <th className="px-4 py-2.5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -127,7 +127,7 @@ export function InactivitySweeperPage() {
                             {formatCurrency(item.accountSizeUsd, tenant.currency)}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        <td className="px-4 py-3 text-end font-mono tabular-nums">
                           <div className={evalStage.breachEligible ? "font-bold text-rose-600" : "font-semibold"}>
                             Day {item.daysSinceLastTrade}
                           </div>
@@ -160,7 +160,7 @@ export function InactivitySweeperPage() {
                             <div className="mt-1 text-[10.5px] text-muted-foreground">{item.graceReason}</div>
                           ) : null}
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           {!archived ? (
                             <div className="flex flex-wrap justify-end gap-1.5">
                               <Button

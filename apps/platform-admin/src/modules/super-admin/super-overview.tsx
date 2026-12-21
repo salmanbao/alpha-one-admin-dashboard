@@ -547,7 +547,7 @@ export function SuperAdminOverviewPage() {
                   key={sc.viewId}
                   type="button"
                   onClick={() => navigate(sc.viewId)}
-                  className="group flex flex-col justify-between rounded-lg border border-border/80 bg-card p-4 text-left transition-colors hover:border-primary/40 hover:bg-muted/30"
+                  className="group flex flex-col justify-between rounded-lg border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
@@ -737,7 +737,7 @@ export function SuperAdminOverviewPage() {
                             canReadQueues && navigate("cross-tenant-queues", { queue: q.id })
                           }
                           className={cn(
-                            "rounded-lg border border-border/70 bg-background/60 p-3.5 text-left transition-colors",
+                            "rounded-lg border border-border/70 bg-background/60 p-3.5 text-start transition-colors",
                             canReadQueues
                               ? "hover:border-primary/40 hover:bg-muted/40"
                               : "cursor-default opacity-80",
@@ -1086,7 +1086,7 @@ export function SuperAdminOverviewPage() {
                             >
                               <button
                                 type="button"
-                                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                                className="flex min-w-0 flex-1 items-center gap-3 text-start"
                                 onClick={() => navigate("tenant-detail", { id: t.id })}
                               >
                                 <div
@@ -1154,7 +1154,7 @@ export function SuperAdminOverviewPage() {
                               <span className="font-medium text-foreground">
                                 {mod.moduleName}
                                 {mod.killSwitched ? (
-                                  <span className="ml-1.5 text-rose-700 dark:text-rose-400">
+                                  <span className="ms-1.5 text-rose-700 dark:text-rose-400">
                                     · Halted
                                   </span>
                                 ) : null}

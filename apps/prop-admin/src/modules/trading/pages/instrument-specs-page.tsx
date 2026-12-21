@@ -203,13 +203,13 @@ export function InstrumentSpecsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("bridge-symbol-mapping")}>
-              Bridge Symbol Mapping <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              Bridge Symbol Mapping <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("locate-desk")}>
-              HTB Locate Desk <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+              HTB Locate Desk <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
             </Button>
             <Button size="sm" onClick={handleSyncToBridges}>
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              <RefreshCw className="me-1.5 h-3.5 w-3.5" />
               Sync to Bridge Groups {dirtyIds.length > 0 ? `(${dirtyIds.length} modified)` : ""}
             </Button>
           </div>
@@ -270,7 +270,7 @@ export function InstrumentSpecsPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Symbol Group &amp; Bridge</th>
@@ -423,15 +423,15 @@ export function InstrumentSpecsPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Canonical Symbol &amp; Venue</th>
                     <th className="px-3 py-2.5">Archetype &amp; Margin Model</th>
-                    <th className="px-3 py-2.5 text-right">Tick Size / Value</th>
-                    <th className="px-3 py-2.5 text-right">Multiplier</th>
-                    <th className="px-3 py-2.5 text-right">Req. Margin ({simSize} units)</th>
-                    <th className="px-3 py-2.5 text-right">20-Tick Risk</th>
+                    <th className="px-3 py-2.5 text-end">Tick Size / Value</th>
+                    <th className="px-3 py-2.5 text-end">Multiplier</th>
+                    <th className="px-3 py-2.5 text-end">Req. Margin ({simSize} units)</th>
+                    <th className="px-3 py-2.5 text-end">20-Tick Risk</th>
                     <th className="px-4 py-2.5">Asset Extension</th>
                   </tr>
                 </thead>
@@ -452,16 +452,16 @@ export function InstrumentSpecsPage() {
                           {inst.marginModel} ({calc.effectiveLeverage}x)
                         </div>
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-3 py-2.5 text-end font-mono tabular-nums">
                         {inst.tickSize} / ${inst.tickValueUsd}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-3 py-2.5 text-end font-mono tabular-nums">
                         {inst.contractMultiplier.toLocaleString()} ({calc.sizeUnit})
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono font-semibold tabular-nums">
+                      <td className="px-3 py-2.5 text-end font-mono font-semibold tabular-nums">
                         ${calc.requiredMarginUsd.toLocaleString()}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-600 dark:text-amber-400">
+                      <td className="px-3 py-2.5 text-end font-mono tabular-nums text-amber-600 dark:text-amber-400">
                         ${calc.stopRiskUsd.toLocaleString()}
                       </td>
                       <td className="px-4 py-2.5 text-[10.5px] text-muted-foreground">

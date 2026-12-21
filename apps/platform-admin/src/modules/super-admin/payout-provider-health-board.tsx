@@ -291,7 +291,7 @@ export function PayoutProviderHealthBoard() {
                       navigate("provider-registry");
                     }}
                   >
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                     Open Provider Registry
                   </Button>
                   <Button
@@ -301,7 +301,7 @@ export function PayoutProviderHealthBoard() {
                       navigate("payout-operations");
                     }}
                   >
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                     Open Payout Operations
                   </Button>
                 </div>

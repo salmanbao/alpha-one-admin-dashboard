@@ -293,7 +293,7 @@ export function PartnerPortalPage() {
             </Badge>
             <Button variant="outline" size="sm" asChild>
               <Link href="/referrals">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
                 Back to Trader Portal
               </Link>
             </Button>
@@ -440,7 +440,7 @@ export function PartnerPortalPage() {
                       size="sm"
                       onClick={() => copyText("Partner UTM Link", generatedUtmUrl)}
                     >
-                      <Copy className="mr-1.5 h-3.5 w-3.5" />
+                      <Copy className="me-1.5 h-3.5 w-3.5" />
                       Copy
                     </Button>
                   </div>
@@ -485,7 +485,7 @@ export function PartnerPortalPage() {
                     </div>
                   </div>
                   <Button type="submit" size="sm" className="w-full">
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    <Plus className="me-1.5 h-3.5 w-3.5" />
                     Publish Live Vanity Code
                   </Button>
                 </form>
@@ -494,7 +494,7 @@ export function PartnerPortalPage() {
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Active Partner Coupons ({coupons.length})
                   </div>
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto pe-1">
                     {coupons.map((c) => (
                       <div
                         key={c.code}
@@ -502,7 +502,7 @@ export function PartnerPortalPage() {
                       >
                         <div>
                           <span className="font-mono font-bold text-foreground">{c.code}</span>
-                          <span className="ml-2 text-[11px] text-muted-foreground">
+                          <span className="ms-2 text-[11px] text-muted-foreground">
                             {c.discountPct}% off · {c.redemptions} uses
                           </span>
                         </div>
@@ -563,14 +563,14 @@ export function PartnerPortalPage() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-4 py-2.5">Sub-Partner</th>
                         <th className="px-4 py-2.5">Direct Tier</th>
-                        <th className="px-4 py-2.5 text-right">Referred / Funded</th>
-                        <th className="px-4 py-2.5 text-right">30d Volume</th>
-                        <th className="px-4 py-2.5 text-right">Your Override</th>
+                        <th className="px-4 py-2.5 text-end">Referred / Funded</th>
+                        <th className="px-4 py-2.5 text-end">30d Volume</th>
+                        <th className="px-4 py-2.5 text-end">Your Override</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/70">
@@ -587,16 +587,16 @@ export function PartnerPortalPage() {
                               {sub.tier}
                             </Badge>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <td className="px-4 py-3 text-end font-mono tabular-nums">
                             {sub.referredTraders} /{" "}
                             <span className="text-emerald-600 dark:text-emerald-400">
                               {sub.fundedCount}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <td className="px-4 py-3 text-end font-mono tabular-nums">
                             {formatUsd(sub.monthlyVolumeUsd)}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                          <td className="px-4 py-3 text-end font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                             +{formatUsd(sub.overrideEarnedUsd)} ({sub.overridePct}%)
                           </td>
                         </tr>
@@ -653,7 +653,7 @@ export function PartnerPortalPage() {
                     </Select>
                   </div>
                   <Button type="button" onClick={handleTestFirePostback}>
-                    <Send className="mr-1.5 h-3.5 w-3.5" />
+                    <Send className="me-1.5 h-3.5 w-3.5" />
                     Test Fire Postback
                   </Button>
                 </div>

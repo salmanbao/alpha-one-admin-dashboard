@@ -323,8 +323,8 @@ function ExplainableMetricCard({
   const deltaClass = delta === undefined ? "" : delta >= 0 ? "text-emerald-600" : "text-rose-600";
   return (
     <div className="group relative overflow-hidden rounded-lg border bg-card p-4 transition-shadow hover:shadow-sm">
-      <span className="absolute inset-y-0 left-0 w-1" style={{ background: toneColor }} />
-      <div className="flex items-start justify-between pl-2">
+      <span className="absolute inset-y-0 start-0 w-1" style={{ background: toneColor }} />
+      <div className="flex items-start justify-between ps-2">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1 truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             {help ? <LabelWithHelp help={help}>{label}</LabelWithHelp> : label}
@@ -342,7 +342,7 @@ function ExplainableMetricCard({
           ) : null}
         </div>
         {Icon ? (
-          <div className="ml-2 shrink-0 rounded-md bg-muted/50 p-1.5 transition-colors group-hover:bg-muted">
+          <div className="ms-2 shrink-0 rounded-md bg-muted/50 p-1.5 transition-colors group-hover:bg-muted">
             <Icon className="h-4 w-4 text-muted-foreground" style={{ color: toneColor }} />
           </div>
         ) : null}
@@ -546,7 +546,7 @@ export function AiAnomalyPage() {
         term={`Last 24 hours · ${anomalies24h} detected · ${confirmed} confirmed`}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport}>
-            <Download className="mr-1 h-4 w-4" />
+            <Download className="me-1 h-4 w-4" />
             Export CSV
           </Button>
         }
@@ -771,7 +771,7 @@ export function AiAnomalyPage() {
                           handleConfirmThreat(r);
                         }}
                       >
-                        <ShieldAlert className="mr-1 h-3 w-3" />
+                        <ShieldAlert className="me-1 h-3 w-3" />
                         {isConfirmed ? "Escalated" : "Confirm & Escalate"}
                       </Button>
                       <Button
@@ -784,7 +784,7 @@ export function AiAnomalyPage() {
                           handleHoldPayouts(r);
                         }}
                       >
-                        <Ban className="mr-1 h-3 w-3" />
+                        <Ban className="me-1 h-3 w-3" />
                         {isHeld ? "Payouts Held" : "Hold Payouts"}
                       </Button>
                       <Button
@@ -800,7 +800,7 @@ export function AiAnomalyPage() {
                           }
                         }}
                       >
-                        <Ticket className="mr-1 h-3 w-3" />
+                        <Ticket className="me-1 h-3 w-3" />
                         {ticketId ? `View ${ticketId}` : "Create Ticket"}
                       </Button>
                       <Button
@@ -812,7 +812,7 @@ export function AiAnomalyPage() {
                           navigate("trader-detail", { id: r.traderId });
                         }}
                       >
-                        <Search className="mr-1 h-3 w-3" />
+                        <Search className="me-1 h-3 w-3" />
                         Inspect
                       </Button>
                       <Button
@@ -824,7 +824,7 @@ export function AiAnomalyPage() {
                           handleDismissFalsePositive(r);
                         }}
                       >
-                        <EyeOff className="mr-1 h-3 w-3" />
+                        <EyeOff className="me-1 h-3 w-3" />
                         Dismiss FP
                       </Button>
                     </div>
@@ -861,7 +861,7 @@ export function AiAnomalyPage() {
               {/* Day rows */}
               {heatmap.map((row, d) => (
                 <div key={d} className="grid grid-cols-[44px_repeat(24,1fr)] gap-0.5">
-                  <div className="flex items-center justify-end pr-1 text-[10px] text-muted-foreground">
+                  <div className="flex items-center justify-end pe-1 text-[10px] text-muted-foreground">
                     {DAYS[d]}
                   </div>
                   {row.map((v, h) => (
@@ -938,7 +938,7 @@ export function AiAnomalyPage() {
                       e.stopPropagation();
                       navigate("trader-detail", { id: r.traderId });
                     }}
-                    className="flex flex-col text-left hover:underline"
+                    className="flex flex-col text-start hover:underline"
                   >
                     <span className="font-mono text-xs font-medium text-emerald-700 dark:text-emerald-400">
                       {r.login}
@@ -1041,7 +1041,7 @@ export function AiAnomalyPage() {
               })
             }
           >
-            <Activity className="mr-1 h-4 w-4" />
+            <Activity className="me-1 h-4 w-4" />
             Detector status
           </Button>
         </div>

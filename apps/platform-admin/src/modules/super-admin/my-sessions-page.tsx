@@ -114,7 +114,7 @@ export function MySessionsPage() {
               disabled={otherSessions.length === 0}
               onClick={() => setBulkRevoke(true)}
             >
-              <XCircle className="mr-1 h-3.5 w-3.5" /> Revoke all other
+              <XCircle className="me-1 h-3.5 w-3.5" /> Revoke all other
             </Button>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -154,7 +154,7 @@ export function MySessionsPage() {
             })}
             {sessions.length === 0 ? (
               <p className="py-4 text-center text-sm text-muted-foreground">
-                No other sessions. <CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-600" />
+                No other sessions. <CheckCircle2 className="me-1 inline h-4 w-4 text-emerald-600" />
                 You are signed in only on this device.
               </p>
             ) : null}
@@ -173,14 +173,14 @@ export function MySessionsPage() {
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <KeyRound className="h-3.5 w-3.5" /> Signed in as {user.name} ({user.email}) · 2FA enabled
-          <Lock className="ml-3 h-3.5 w-3.5" /> Last password change 12d ago
+          <Lock className="ms-3 h-3.5 w-3.5" /> Last password change 12d ago
         </div>
         {/* Cross-link (audit finding #4): this page is the operator's own
             devices; tenant-scoped user sessions live on Tenant Sessions. */}
         <button
           type="button"
           onClick={() => navigate("tenant-sessions")}
-          className="flex items-center gap-2 self-start rounded-lg border bg-card p-3 text-left text-xs text-muted-foreground transition-colors hover:bg-muted"
+          className="flex items-center gap-2 self-start rounded-lg border bg-card p-3 text-start text-xs text-muted-foreground transition-colors hover:bg-muted"
         >
           <MonitorSmartphone className="h-4 w-4 shrink-0" />
           <span>

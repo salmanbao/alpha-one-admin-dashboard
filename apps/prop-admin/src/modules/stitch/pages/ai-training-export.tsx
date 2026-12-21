@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -409,14 +409,14 @@ export function AiTrainingExportStitchPage() {
               <button type="button" onClick={() => navigate("overview")} className="hover:text-primary cursor-pointer">
                 Operations
               </button>
-              <MsIcon name="chevron_right" className="text-[14px]" />
+              <PortalIcon name="chevron_right" className="text-[14px]" />
               <button type="button" onClick={() => navigate("ai")} className="hover:text-primary cursor-pointer">
                 AI &amp; Intelligence
               </button>
-              <MsIcon name="chevron_right" className="text-[14px]" />
+              <PortalIcon name="chevron_right" className="text-[14px]" />
               <span className="text-on-surface font-semibold">Training Data Export</span>
             </div>
-            <span className="text-outline-variant font-light">|</span>
+            <span className="text-muted-foreground/60 font-light">|</span>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container text-on-surface text-[11px] font-medium shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
               <span className="font-semibold text-primary uppercase tracking-wider">Export Pipeline: Active</span>
@@ -433,10 +433,10 @@ export function AiTrainingExportStitchPage() {
             onClick={() => setTenantIdx((i) => (i + 1) % TENANTS.length)}
             className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-container-high text-xs font-medium text-on-surface shadow-sm cursor-pointer hover:bg-surface-variant transition-colors"
           >
-            <MsIcon name="domain" className="text-[16px] text-primary" />
+            <PortalIcon name="domain" className="text-[16px] text-primary" />
             <span className="font-semibold">{activeTenant.name}</span>
             <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-container font-mono text-outline">{activeTenant.id}</span>
-            <MsIcon name="expand_more" className="text-[16px] text-outline" />
+            <PortalIcon name="expand_more" className="text-[16px] text-outline" />
           </button>
         </div>
 
@@ -444,7 +444,7 @@ export function AiTrainingExportStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary shadow-sm shrink-0">
-                <MsIcon name="dataset" className="text-[28px]" fill />
+                <PortalIcon name="dataset" className="text-[28px]" fill />
               </div>
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-3">
@@ -453,7 +453,7 @@ export function AiTrainingExportStitchPage() {
                     SEC 17a-4 Compliant
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface-variant text-[11px] font-medium flex items-center gap-1 font-mono">
-                    <MsIcon name="lock" className="text-[13px] text-primary" />
+                    <PortalIcon name="lock" className="text-[13px] text-primary" />
                     WORM Storage Active
                   </span>
                 </div>
@@ -471,16 +471,16 @@ export function AiTrainingExportStitchPage() {
                   setDetailExport(exportsList[0]);
                 }}
               >
-                <MsIcon name="menu_book" className="text-[16px] text-outline" />
+                <PortalIcon name="menu_book" className="text-[16px] text-outline" />
                 <span>Export History Docs ↗</span>
               </button>
               <button
-                className="px-4 py-2.5 rounded-xl bg-primary hover:opacity-95 text-on-primary text-xs font-semibold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-primary hover:opacity-95 text-primary-foreground text-xs font-semibold flex items-center gap-2 shadow-md transition-all active:scale-95 cursor-pointer"
                 id="toggle-drawer-btn"
                 type="button"
                 onClick={() => setBuilderOpen(true)}
               >
-                <MsIcon name="add_circle" className="text-[18px]" />
+                <PortalIcon name="add_circle" className="text-[18px]" />
                 <span>+ New Export</span>
               </button>
             </div>
@@ -491,14 +491,14 @@ export function AiTrainingExportStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Total Exports</span>
                 <div className="w-8 h-8 rounded-xl bg-primary-fixed/60 text-primary flex items-center justify-center">
-                  <MsIcon name="database" className="text-[18px]" />
+                  <PortalIcon name="database" className="text-[18px]" />
                 </div>
               </div>
               <div className="mt-3">
                 <div className="flex items-baseline gap-2">
                   <span className="font-headline font-bold text-3xl text-on-surface tracking-tight">{36 + exportsList.length}</span>
                   <span className="text-xs font-bold text-primary flex items-center">
-                    <MsIcon name="trending_up" className="text-[14px]" />
+                    <PortalIcon name="trending_up" className="text-[14px]" />
                     +8 this quarter
                   </span>
                 </div>
@@ -509,7 +509,7 @@ export function AiTrainingExportStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Total Rows Exported</span>
                 <div className="w-8 h-8 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center">
-                  <MsIcon name="stacks" className="text-[18px]" />
+                  <PortalIcon name="stacks" className="text-[18px]" />
                 </div>
               </div>
               <div className="mt-3">
@@ -526,7 +526,7 @@ export function AiTrainingExportStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Pending / Building</span>
                 <div className="w-8 h-8 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center">
-                  <MsIcon name="progress_activity" className="text-[18px]" />
+                  <PortalIcon name="progress_activity" className="text-[18px]" />
                 </div>
               </div>
               <div className="mt-3">
@@ -544,8 +544,8 @@ export function AiTrainingExportStitchPage() {
             <div className="p-5 rounded-2xl bg-surface-container-low shadow-sm flex flex-col justify-between relative overflow-hidden group hover:bg-surface-container transition-all">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-outline">Last Successful Export</span>
-                <div className="w-8 h-8 rounded-xl bg-primary-fixed text-on-primary-fixed-variant flex items-center justify-center">
-                  <MsIcon name="verified" className="text-[18px]" />
+                <div className="w-8 h-8 rounded-xl bg-primary-fixed text-primary-foreground-fixed-variant flex items-center justify-center">
+                  <PortalIcon name="verified" className="text-[18px]" />
                 </div>
               </div>
               <div className="mt-3">
@@ -633,7 +633,7 @@ export function AiTrainingExportStitchPage() {
                 type="button"
                 onClick={handleResetFilters}
               >
-                <MsIcon name="restart_alt" className="text-[15px]" />
+                <PortalIcon name="restart_alt" className="text-[15px]" />
                 <span>Reset Filters</span>
               </button>
             </div>
@@ -651,9 +651,9 @@ export function AiTrainingExportStitchPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="relative">
-                      <MsIcon name="search" className="absolute left-2.5 top-2 text-[16px] text-outline" />
+                      <PortalIcon name="search" className="absolute start-2.5 top-2 text-[16px] text-outline" />
                       <input
-                        className="pl-8 pr-3 py-1.5 bg-surface text-xs text-on-surface rounded-xl placeholder:text-outline/70 focus:outline-none focus:bg-surface-container transition-all w-48"
+                        className="ps-8 pe-3 py-1.5 bg-surface text-xs text-on-surface rounded-xl placeholder:text-outline/70 focus:outline-none focus:bg-surface-container transition-all w-48"
                         placeholder="Search export ID, hash, user..."
                         type="text"
                         value={search}
@@ -669,22 +669,22 @@ export function AiTrainingExportStitchPage() {
                       title="Export table CSV"
                       className="p-1.5 rounded-xl bg-surface hover:bg-surface-container text-outline text-xs flex items-center justify-center cursor-pointer"
                     >
-                      <MsIcon name="download_for_offline" className="text-[18px]" />
+                      <PortalIcon name="download_for_offline" className="text-[18px]" />
                     </button>
                   </div>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs text-on-surface">
+                  <table className="w-full text-start text-xs text-on-surface">
                     <thead>
                       <tr className="bg-surface-container text-[11px] uppercase font-bold text-outline tracking-wider">
-                        <th className="py-3 px-3.5 rounded-l-xl">Export ID</th>
+                        <th className="py-3 px-3.5 rounded-s-xl">Export ID</th>
                         <th className="py-3 px-3">Source</th>
                         <th className="py-3 px-3">Filters Summary</th>
-                        <th className="py-3 px-3 text-right">Rows</th>
+                        <th className="py-3 px-3 text-end">Rows</th>
                         <th className="py-3 px-3">Format</th>
                         <th className="py-3 px-3">Status</th>
                         <th className="py-3 px-3">Owner</th>
-                        <th className="py-3 px-3.5 rounded-r-xl text-right">Actions</th>
+                        <th className="py-3 px-3.5 rounded-e-xl text-end">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -709,7 +709,7 @@ export function AiTrainingExportStitchPage() {
                             <td className="py-3.5 px-3.5 font-mono font-bold text-on-surface whitespace-nowrap">{item.id}</td>
                             <td className="py-3.5 px-3 whitespace-nowrap">
                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface font-medium text-[11px]">
-                                <MsIcon name={item.sourceIcon} className="text-[13px] text-primary" />
+                                <PortalIcon name={item.sourceIcon} className="text-[13px] text-primary" />
                                 {item.source}
                               </span>
                             </td>
@@ -718,13 +718,13 @@ export function AiTrainingExportStitchPage() {
                                 {item.filtersSummary}
                               </div>
                             </td>
-                            <td className="py-3.5 px-3 text-right font-mono font-semibold">{item.rows.toLocaleString()}</td>
+                            <td className="py-3.5 px-3 text-end font-mono font-semibold">{item.rows.toLocaleString()}</td>
                             <td className="py-3.5 px-3">
-                              <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-[10px] font-bold text-tsc">{item.format}</span>
+                              <span className="px-2 py-0.5 rounded bg-surface-container font-mono text-[10px] font-bold text-muted-foreground">{item.format}</span>
                             </td>
                             <td className="py-3.5 px-3 whitespace-nowrap">
                               {item.status === "Ready" && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-bold">
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-bold">
                                   <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                                   Ready
                                 </span>
@@ -740,8 +740,8 @@ export function AiTrainingExportStitchPage() {
                                 </div>
                               )}
                               {item.status === "Failed" && (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold">
-                                  <MsIcon name="error" className="text-[12px]" />
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold">
+                                  <PortalIcon name="error" className="text-[12px]" />
                                   Failed
                                 </span>
                               )}
@@ -753,23 +753,23 @@ export function AiTrainingExportStitchPage() {
                             </td>
                             <td className="py-3.5 px-3 whitespace-nowrap">
                               <div className="flex items-center gap-2">
-                                <div className="w-5 h-5 rounded-full bg-primary text-on-primary text-[10px] font-bold flex items-center justify-center">
+                                <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold flex items-center justify-center">
                                   {item.ownerInitials}
                                 </div>
                                 <span className="text-[11px] font-medium text-on-surface">{item.owner}</span>
                               </div>
                               <span className="text-[10px] text-outline block font-mono">{item.timing}</span>
                             </td>
-                            <td className="py-3.5 px-3.5 text-right whitespace-nowrap">
+                            <td className="py-3.5 px-3.5 text-end whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1.5">
                                 {item.status === "Ready" && (
                                   <>
                                     <button
                                       type="button"
                                       onClick={() => handleDownloadDataset(item, "archive")}
-                                      className="px-2.5 py-1 rounded-lg bg-primary hover:opacity-95 text-on-primary text-[11px] font-semibold flex items-center gap-1 shadow-sm cursor-pointer"
+                                      className="px-2.5 py-1 rounded-lg bg-primary hover:opacity-95 text-primary-foreground text-[11px] font-semibold flex items-center gap-1 shadow-sm cursor-pointer"
                                     >
-                                      <MsIcon name="download" className="text-[13px]" />
+                                      <PortalIcon name="download" className="text-[13px]" />
                                       <span>Export</span>
                                     </button>
                                     <button
@@ -781,7 +781,7 @@ export function AiTrainingExportStitchPage() {
                                       className="p-1 rounded-lg bg-surface hover:bg-surface-container text-outline cursor-pointer"
                                       title="View Filters & Anonymization Audit"
                                     >
-                                      <MsIcon name="filter_list" className="text-[15px]" />
+                                      <PortalIcon name="filter_list" className="text-[15px]" />
                                     </button>
                                   </>
                                 )}
@@ -789,7 +789,7 @@ export function AiTrainingExportStitchPage() {
                                   <button
                                     type="button"
                                     onClick={() => setCancelTarget(item)}
-                                    className="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-on-error-container text-outline text-[11px] font-semibold transition-colors cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-error-container hover:text-destructive-foreground-container text-outline text-[11px] font-semibold transition-colors cursor-pointer"
                                   >
                                     Cancel
                                   </button>
@@ -800,7 +800,7 @@ export function AiTrainingExportStitchPage() {
                                     onClick={() => handleRetryFailed(item)}
                                     className="px-2.5 py-1 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface-variant text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
                                   >
-                                    <MsIcon name="refresh" className="text-[13px]" />
+                                    <PortalIcon name="refresh" className="text-[13px]" />
                                     <span>Retry</span>
                                   </button>
                                 )}
@@ -836,7 +836,7 @@ export function AiTrainingExportStitchPage() {
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                       className="p-1 rounded-lg bg-surface hover:bg-surface-container text-on-surface disabled:opacity-40 cursor-pointer"
                     >
-                      <MsIcon name="chevron_left" className="text-[16px]" />
+                      <PortalIcon name="chevron_left" className="text-[16px]" />
                     </button>
                     {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                       <button
@@ -844,7 +844,7 @@ export function AiTrainingExportStitchPage() {
                         type="button"
                         onClick={() => setPage(p)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] cursor-pointer ${
-                          p === safePage ? "bg-primary text-on-primary font-bold" : "bg-surface hover:bg-surface-container text-on-surface"
+                          p === safePage ? "bg-primary text-primary-foreground font-bold" : "bg-surface hover:bg-surface-container text-on-surface"
                         }`}
                       >
                         {p}
@@ -856,7 +856,7 @@ export function AiTrainingExportStitchPage() {
                       onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                       className="p-1 rounded-lg bg-surface hover:bg-surface-container text-on-surface disabled:opacity-40 cursor-pointer"
                     >
-                      <MsIcon name="chevron_right" className="text-[16px]" />
+                      <PortalIcon name="chevron_right" className="text-[16px]" />
                     </button>
                   </div>
                 </div>
@@ -865,7 +865,7 @@ export function AiTrainingExportStitchPage() {
               <div className="bg-surface-container-low rounded-2xl p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="pie_chart" className="text-[18px] text-primary" />
+                    <PortalIcon name="pie_chart" className="text-[18px] text-primary" />
                     <h3 className="font-headline font-semibold text-sm text-on-surface">Dataset Composition by Source Pipeline</h3>
                   </div>
                   <span className="text-[11px] font-mono text-outline">SHA-256 Merkle Ledger</span>
@@ -894,7 +894,7 @@ export function AiTrainingExportStitchPage() {
                     </div>
                     <div className="flex items-center justify-between p-2 rounded-xl bg-surface">
                       <div className="flex items-center gap-2">
-                        <span className="w-3 h-3 rounded bg-tsc"></span>
+                        <span className="w-3 h-3 rounded bg-muted-foreground"></span>
                         <span className="font-medium text-on-surface">Predictive Risk &amp; Custom SQL Data</span>
                       </div>
                       <span className="font-mono font-bold text-on-surface">522,000 (15%)</span>
@@ -908,8 +908,8 @@ export function AiTrainingExportStitchPage() {
               <div className="xl:col-span-5 bg-surface-container-low rounded-2xl p-6 shadow-md transition-all" id="export-builder-sheet">
                 <div className="flex items-start justify-between pb-4">
                   <div>
-                    <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-bold uppercase tracking-wider mb-2">
-                      <MsIcon name="bolt" className="text-[13px]" />
+                    <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-bold uppercase tracking-wider mb-2">
+                      <PortalIcon name="bolt" className="text-[13px]" />
                       Interactive Builder
                     </div>
                     <h2 className="font-headline font-bold text-xl text-on-surface">New Training Dataset Export</h2>
@@ -923,7 +923,7 @@ export function AiTrainingExportStitchPage() {
                     type="button"
                     onClick={() => setBuilderOpen(false)}
                   >
-                    <MsIcon name="close" className="text-[18px]" />
+                    <PortalIcon name="close" className="text-[18px]" />
                   </button>
                 </div>
 
@@ -945,7 +945,7 @@ export function AiTrainingExportStitchPage() {
                           <label
                             key={src.name}
                             className={`flex items-center gap-2.5 p-3 rounded-xl cursor-pointer transition-colors ${
-                              active ? "bg-primary text-on-primary shadow-sm" : "bg-surface hover:bg-surface-container"
+                              active ? "bg-primary text-primary-foreground shadow-sm" : "bg-surface hover:bg-surface-container"
                             }`}
                           >
                             <input
@@ -956,8 +956,8 @@ export function AiTrainingExportStitchPage() {
                               type="radio"
                             />
                             <div className="leading-tight">
-                              <div className={`font-semibold text-xs ${active ? "text-on-primary" : "text-on-surface"}`}>{src.name}</div>
-                              <div className={`text-[10px] ${active ? "text-on-primary/80" : "text-outline"}`}>{src.sub}</div>
+                              <div className={`font-semibold text-xs ${active ? "text-primary-foreground" : "text-on-surface"}`}>{src.name}</div>
+                              <div className={`text-[10px] ${active ? "text-primary-foreground/80" : "text-outline"}`}>{src.sub}</div>
                             </div>
                           </label>
                         );
@@ -1006,7 +1006,7 @@ export function AiTrainingExportStitchPage() {
                   <div className="p-3.5 rounded-xl bg-surface space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5">
-                        <MsIcon name="tune" className="text-[15px] text-primary" />
+                        <PortalIcon name="tune" className="text-[15px] text-primary" />
                         3. Curated Parameters
                       </span>
                       <span className="text-[10px] font-mono text-primary font-bold">Domain: Proprietary Trading</span>
@@ -1077,7 +1077,7 @@ export function AiTrainingExportStitchPage() {
 
                   <div className="p-3.5 rounded-xl bg-surface-container space-y-3">
                     <div className="flex items-center gap-1.5">
-                      <MsIcon name="security" className="text-[16px] text-primary" />
+                      <PortalIcon name="security" className="text-[16px] text-primary" />
                       <span className="text-xs font-bold text-on-surface uppercase tracking-wider">5. Compliance &amp; Anonymization</span>
                     </div>
                     <label className="flex items-start justify-between gap-3 cursor-pointer">
@@ -1113,12 +1113,12 @@ export function AiTrainingExportStitchPage() {
 
                 <div className="pt-5 mt-4 flex flex-col gap-2">
                   <button
-                    className="w-full py-3 rounded-xl bg-primary hover:opacity-95 text-on-primary text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                    className="w-full py-3 rounded-xl bg-primary hover:opacity-95 text-primary-foreground text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
                     id="trigger-export-btn"
                     type="button"
                     onClick={handleBuildExport}
                   >
-                    <MsIcon name="rocket_launch" className="text-[18px]" />
+                    <PortalIcon name="rocket_launch" className="text-[18px]" />
                     <span>Build Export (385k rows)</span>
                   </button>
                   <div className="grid grid-cols-2 gap-2">
@@ -1127,7 +1127,7 @@ export function AiTrainingExportStitchPage() {
                       type="button"
                       onClick={handleDryRun}
                     >
-                      <MsIcon name="science" className="text-[15px] text-outline" />
+                      <PortalIcon name="science" className="text-[15px] text-outline" />
                       <span>Dry Run (10 rows)</span>
                     </button>
                     <button
@@ -1146,7 +1146,7 @@ export function AiTrainingExportStitchPage() {
           <div className="p-4 rounded-2xl bg-surface-container-low shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shrink-0">
-                <MsIcon name="policy" className="text-[20px]" />
+                <PortalIcon name="policy" className="text-[20px]" />
               </div>
               <div className="text-xs text-on-surface-variant">
                 <span className="font-bold text-on-surface">SEC Rule 17a-4, FINRA Rule 4511 &amp; SOX 404 Data Provenance:</span> All training exports are hashed using SHA-256 and committed to immutable WORM storage with 7-year audit retention.
@@ -1159,7 +1159,7 @@ export function AiTrainingExportStitchPage() {
               <div className="px-2.5 py-1 rounded-lg bg-surface text-outline">
                 <span>Cluster Node:</span> <span className="font-bold text-primary">LDN-AI-EXPORT-01</span>
               </div>
-              <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-bold text-[10px] tracking-wider uppercase">
+              <span className="px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed-variant font-bold text-[10px] tracking-wider uppercase">
                 Audit Ready
               </span>
             </div>
@@ -1178,10 +1178,10 @@ export function AiTrainingExportStitchPage() {
           >
             <div className="flex items-center justify-between">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#f8e5dc] text-error font-bold text-[11px] tracking-wider uppercase">
-                <MsIcon name="warning" className="text-[15px]" />
+                <PortalIcon name="warning" className="text-[15px]" />
                 <span>Export Governance // Pipeline Interruption</span>
               </div>
-              <span className="text-[11px] font-mono font-semibold text-tsc">FINRA REF #409-SEC</span>
+              <span className="text-[11px] font-mono font-semibold text-muted-foreground">FINRA REF #409-SEC</span>
             </div>
             <div className="flex flex-col gap-1.5">
               <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight leading-snug">
@@ -1201,7 +1201,7 @@ export function AiTrainingExportStitchPage() {
               </div>
             </div>
             <div className="flex flex-col gap-2">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Disposal Protocol</label>
+              <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Disposal Protocol</label>
               <label className="flex items-start gap-3 p-3 rounded-xl bg-surface-container cursor-pointer text-xs">
                 <input
                   checked={disposalStrategy === "prune"}
@@ -1270,7 +1270,7 @@ export function AiTrainingExportStitchPage() {
                 type="button"
                 onClick={handleConfirmAbort}
               >
-                <MsIcon name="stop_circle" className="text-[16px]" />
+                <PortalIcon name="stop_circle" className="text-[16px]" />
                 <span>Confirm &amp; Abort Export Job</span>
               </button>
             </div>
@@ -1290,8 +1290,8 @@ export function AiTrainingExportStitchPage() {
             <div className="relative bg-surface-container-low px-7 pt-6 pb-5 flex-shrink-0">
               <div className="flex items-center justify-between gap-2 mb-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-primary-container/30 text-on-primary-fixed-variant">
-                    <MsIcon name="gavel" className="text-[13px]" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase bg-primary-container/30 text-primary-foreground-fixed-variant">
+                    <PortalIcon name="gavel" className="text-[13px]" />
                     SEC 17a-4 Compliant Dataset
                   </span>
                   <span className="inline-flex items-center px-2 py-1 rounded-md text-[10px] font-mono font-semibold bg-surface-container-high text-on-surface-variant">
@@ -1304,7 +1304,7 @@ export function AiTrainingExportStitchPage() {
                   title="Close sheet"
                   onClick={() => setDetailExport(null)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight leading-snug">
@@ -1319,7 +1319,7 @@ export function AiTrainingExportStitchPage() {
                   onClick={() => handleDownloadDataset(detailExport, "archive")}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-on-surface hover:bg-surface-container-high text-xs font-semibold shadow-sm cursor-pointer"
                 >
-                  <MsIcon name="download" className="text-[15px] text-primary" />
+                  <PortalIcon name="download" className="text-[15px] text-primary" />
                   Download Dataset
                 </button>
                 <button
@@ -1327,7 +1327,7 @@ export function AiTrainingExportStitchPage() {
                   onClick={() => handleDownloadDataset(detailExport, "manifest")}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-on-surface hover:bg-surface-container-high text-xs font-semibold shadow-sm cursor-pointer"
                 >
-                  <MsIcon name="description" className="text-[15px] text-tertiary" />
+                  <PortalIcon name="description" className="text-[15px] text-tertiary" />
                   Export Manifest (.json)
                 </button>
                 <button
@@ -1335,7 +1335,7 @@ export function AiTrainingExportStitchPage() {
                   onClick={() => handleCopyHash(detailExport.sha256)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface text-on-surface hover:bg-surface-container-high text-xs font-mono font-medium shadow-sm cursor-pointer"
                 >
-                  <MsIcon name="content_copy" className="text-[15px] text-tsc" />
+                  <PortalIcon name="content_copy" className="text-[15px] text-muted-foreground" />
                   Copy SHA-256 Hash
                 </button>
               </div>
@@ -1372,7 +1372,7 @@ export function AiTrainingExportStitchPage() {
                       detailTab === tab.id ? "bg-surface text-on-surface shadow-sm" : "text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
-                    <MsIcon name={tab.icon} className="text-[15px] text-primary" />
+                    <PortalIcon name={tab.icon} className="text-[15px] text-primary" />
                     <span>{tab.label}</span>
                   </button>
                 ))}
@@ -1396,7 +1396,7 @@ export function AiTrainingExportStitchPage() {
                     <button
                       type="button"
                       onClick={() => handleCopyHash(detailExport.sha256)}
-                      className="text-primary font-bold ml-2 cursor-pointer"
+                      className="text-primary font-bold ms-2 cursor-pointer"
                     >
                       Copy Hash
                     </button>
@@ -1427,15 +1427,15 @@ export function AiTrainingExportStitchPage() {
                   <h3 className="font-headline font-semibold text-sm text-on-surface font-sans">Dataset Packaging Specification</h3>
                   <div className="p-3 rounded-lg bg-surface space-y-2">
                     <div className="flex justify-between">
-                      <span className="text-tsc">Encoding:</span>
+                      <span className="text-muted-foreground">Encoding:</span>
                       <span>UTF-8 {detailExport.format} (Gzip lvl 9)</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-tsc">Tokenizer:</span>
+                      <span className="text-muted-foreground">Tokenizer:</span>
                       <span>cl100k_base &amp; Llama-3 BPE (128k)</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-tsc">Hierarchy:</span>
+                      <span className="text-muted-foreground">Hierarchy:</span>
                       <span>System / User / Reasoning_Chain / Desk_Action</span>
                     </div>
                   </div>
@@ -1449,7 +1449,7 @@ export function AiTrainingExportStitchPage() {
                     <div className="text-on-surface-variant">SHA-256 Digest:</div>
                     <div className="text-on-surface">{detailExport.sha256}</div>
                     <div className="flex items-center gap-2 text-primary font-bold pt-1">
-                      <MsIcon name="verified" className="text-[16px]" />
+                      <PortalIcon name="verified" className="text-[16px]" />
                       IMMUTABLE HARDWARE LOCK ENGAGED (7 YEARS)
                     </div>
                   </div>
@@ -1481,15 +1481,15 @@ export function AiTrainingExportStitchPage() {
                 onClick={() => setSamplePayloadVisible((v) => !v)}
                 className="px-4 py-2.5 rounded-xl bg-surface hover:bg-surface-container-high text-on-surface text-xs font-semibold shadow-sm flex items-center gap-2 cursor-pointer"
               >
-                <MsIcon name="terminal" className="text-[16px]" />
+                <PortalIcon name="terminal" className="text-[16px]" />
                 {samplePayloadVisible ? "Hide Sample Payload" : "Inspect Sample Payload (JSON)"}
               </button>
               <button
                 type="button"
                 onClick={() => handleDownloadDataset(detailExport, "archive")}
-                className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-md flex items-center gap-2 cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold shadow-md flex items-center gap-2 cursor-pointer"
               >
-                <MsIcon name="download_for_offline" className="text-[18px]" />
+                <PortalIcon name="download_for_offline" className="text-[18px]" />
                 Download Certified Archive
               </button>
             </div>

@@ -268,7 +268,7 @@ export function TransactionsPage() {
                 )
               }
             >
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
           </div>
         }
@@ -425,7 +425,7 @@ export function ReconciliationPage() {
           title={configureTitle}
           onClick={() => openMatchModal([t])}
         >
-          <CheckCircle2 className="mr-1 h-4 w-4" /> Match &amp; Reconcile
+          <CheckCircle2 className="me-1 h-4 w-4" /> Match &amp; Reconcile
         </Button>
       ),
     },
@@ -449,7 +449,7 @@ export function ReconciliationPage() {
                 title={configureTitle}
                 onClick={() => openMatchModal(selectedTargets)}
               >
-                <CheckCircle2 className="mr-1 h-4 w-4" /> Reconcile Selected ({selectedTargets.length})
+                <CheckCircle2 className="me-1 h-4 w-4" /> Reconcile Selected ({selectedTargets.length})
               </Button>
             )}
             <Button size="sm" variant="outline" className="whitespace-nowrap tabular-nums" onClick={() => navigate("reconciled-transactions")}>
@@ -615,7 +615,7 @@ export function ReconciledTransactionsPage() {
               toast({ title: "Reopened", description: `${t.reference} moved back to pending reconciliation.` });
             }}
           >
-            <Undo2 className="mr-1 h-3 w-3" /> Unmatch
+            <Undo2 className="me-1 h-3 w-3" /> Unmatch
           </Button>
         ) : (
           <StatusBadge tone="success">Cleared</StatusBadge>
@@ -651,7 +651,7 @@ export function ReconciledTransactionsPage() {
                 )
               }
             >
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
           </div>
         }

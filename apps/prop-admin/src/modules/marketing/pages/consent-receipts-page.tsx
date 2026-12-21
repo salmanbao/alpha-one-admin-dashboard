@@ -36,7 +36,7 @@ export function ConsentReceiptsPage() {
     {key:"act",header:"Actions",cell:r=><span className="text-[10px] text-muted-foreground">{r.actions.length} step(s)</span>},
     {key:"a",header:"",cell:r=><div className="flex flex-wrap gap-1 justify-end">
       {r.status==="new"&&<Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={()=>{setAct({dsr:r,mode:"verify"});setNote("");}}>Verify ID</Button>}
-      {(r.status==="verifying"||r.status==="in_progress")&&<Button size="sm" className="h-6 text-[10px]" onClick={()=>{setAct({dsr:r,mode:"fulfill"});setNote(r.type==="erasure"?"Erasure executed; certificate issued":"Export package generated and delivered");}}><Check className="h-3 w-3 mr-1"/>Fulfill</Button>}
+      {(r.status==="verifying"||r.status==="in_progress")&&<Button size="sm" className="h-6 text-[10px]" onClick={()=>{setAct({dsr:r,mode:"fulfill"});setNote(r.type==="erasure"?"Erasure executed; certificate issued":"Export package generated and delivered");}}><Check className="h-3 w-3 me-1"/>Fulfill</Button>}
       {r.status!=="done"&&r.status!=="rejected"&&<Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={()=>{setAct({dsr:r,mode:"reject"});setNote("");}}><X className="h-3 w-3"/>Reject</Button>}
     </div>},
   ];

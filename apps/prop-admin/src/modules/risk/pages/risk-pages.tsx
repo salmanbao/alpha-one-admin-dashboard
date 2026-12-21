@@ -634,7 +634,7 @@ function RiskInsightsPanel({
       <div className="mb-3 flex items-center gap-2">
         <Lightbulb className="h-4 w-4 text-primary" />
         <p className="text-sm font-medium">Risk Insights &amp; Recommended Actions</p>
-        <span className="ml-auto font-mono text-xs tabular-nums text-muted-foreground">
+        <span className="ms-auto font-mono text-xs tabular-nums text-muted-foreground">
           {insights.length} recommendation{insights.length === 1 ? "" : "s"}
         </span>
       </div>
@@ -722,7 +722,7 @@ export function BreachesPage() {
             type="button"
             onClick={() => togglePreset("open")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               preset === "open" && "ring-2 ring-amber-500/40",
             )}
           >
@@ -732,7 +732,7 @@ export function BreachesPage() {
             type="button"
             onClick={() => togglePreset("critical")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               preset === "critical" && "ring-2 ring-rose-500/40",
             )}
           >
@@ -742,7 +742,7 @@ export function BreachesPage() {
             type="button"
             onClick={() => togglePreset("warning")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               preset === "warning" && "ring-2 ring-amber-500/40",
             )}
           >
@@ -752,7 +752,7 @@ export function BreachesPage() {
             type="button"
             onClick={() => togglePreset("resolved")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               preset === "resolved" && "ring-2 ring-emerald-500/40",
             )}
           >
@@ -1051,10 +1051,10 @@ function BreachesTable({
         enableBulk && canResolve && selectedOpen.length > 0 ? (
           <>
             <Button size="sm" variant="outline" className="h-7 whitespace-nowrap text-[11px] tabular-nums" onClick={runBulkResolve}>
-              <CheckCircle2 className="mr-1 h-3 w-3" /> Resolve selected ({selectedOpen.length})
+              <CheckCircle2 className="me-1 h-3 w-3" /> Resolve selected ({selectedOpen.length})
             </Button>
             <Button size="sm" variant="destructive" className="h-7 whitespace-nowrap text-[11px] tabular-nums" onClick={runBulkEscalate}>
-              <AlertTriangle className="mr-1 h-3 w-3" /> Escalate selected ({selectedOpen.length})
+              <AlertTriangle className="me-1 h-3 w-3" /> Escalate selected ({selectedOpen.length})
             </Button>
           </>
         ) : null

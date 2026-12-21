@@ -96,7 +96,7 @@ export function MarketplaceReviewPage() {
       cell: (r) => (
         <button
           type="button"
-          className="text-left font-medium text-primary hover:underline"
+          className="text-start font-medium text-primary hover:underline"
           onClick={() => {
             setDetailId(r.id);
             setTab("manifest");
@@ -162,7 +162,7 @@ export function MarketplaceReviewPage() {
                 Suspend
               </Button>
               <Button size="sm" variant="outline" className="h-6 text-[10px] text-destructive" onClick={() => setRevoke(r)}>
-                <Ban className="mr-1 h-3 w-3" />Revoke
+                <Ban className="me-1 h-3 w-3" />Revoke
               </Button>
             </>
           )}
@@ -172,7 +172,7 @@ export function MarketplaceReviewPage() {
             className="h-6 text-[10px]"
             onClick={() => setRollbackTarget(r)}
           >
-            <RotateCcw className="mr-1 h-3 w-3" />
+            <RotateCcw className="me-1 h-3 w-3" />
             Rollback
           </Button>
         </div>
@@ -219,16 +219,16 @@ export function MarketplaceReviewPage() {
                 <Tabs value={tab} onValueChange={setTab} className="mt-3">
                   <TabsList>
                     <TabsTrigger value="manifest">
-                      <FileDiff className="mr-1 h-3 w-3" />Manifest diff
+                      <FileDiff className="me-1 h-3 w-3" />Manifest diff
                     </TabsTrigger>
                     <TabsTrigger value="sandbox">
-                      <FlaskConical className="mr-1 h-3 w-3" />Sandbox
+                      <FlaskConical className="me-1 h-3 w-3" />Sandbox
                     </TabsTrigger>
                     <TabsTrigger value="security">
-                      <ShieldQuestion className="mr-1 h-3 w-3" />Security
+                      <ShieldQuestion className="me-1 h-3 w-3" />Security
                     </TabsTrigger>
                     <TabsTrigger value="rollout">
-                      <Gauge className="mr-1 h-3 w-3" />Rollout
+                      <Gauge className="me-1 h-3 w-3" />Rollout
                     </TabsTrigger>
                     <TabsTrigger value="activity">Activity</TabsTrigger>
                   </TabsList>
@@ -287,7 +287,7 @@ export function MarketplaceReviewPage() {
                             }}
                             disabled={retest === detail.id}
                           >
-                            <FlaskConical className="mr-1 h-3 w-3" />
+                            <FlaskConical className="me-1 h-3 w-3" />
                             {retest === detail.id ? "Running…" : "Re-run all"}
                           </Button>
                         </div>
@@ -347,7 +347,7 @@ export function MarketplaceReviewPage() {
                         <p className="font-semibold">Staged rollout percentage</p>
                         <div className="flex items-center gap-3">
                           <Progress value={detail.rollout} className="flex-1" />
-                          <span className="w-10 text-right font-semibold tabular-nums">{detail.rollout}%</span>
+                          <span className="w-10 text-end font-semibold tabular-nums">{detail.rollout}%</span>
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {ROLLOUT_STEPS.map((pct) => (
@@ -369,7 +369,7 @@ export function MarketplaceReviewPage() {
                         </div>
                         <div>
                           <p className="mb-1 font-semibold">Ramp schedule</p>
-                          <ol className="ml-4 list-decimal space-y-0.5 text-[11px] text-muted-foreground">
+                          <ol className="ms-4 list-decimal space-y-0.5 text-[11px] text-muted-foreground">
                             {detail.ramp.map((r, i) => (
                               <li key={i}>{r}</li>
                             ))}
@@ -377,7 +377,7 @@ export function MarketplaceReviewPage() {
                         </div>
                         <div className="flex gap-2 border-t pt-2">
                           <Button size="sm" variant="outline" className="h-7 text-[10px] text-destructive" disabled={detail.state !== "published"} onClick={() => setRevoke(detail)}>
-                            <Ban className="mr-1 h-3 w-3" />Revoke app
+                            <Ban className="me-1 h-3 w-3" />Revoke app
                           </Button>
                           <span className="self-center text-[10px] text-muted-foreground">Revocation uninstalls for all tenants, cuts scopes and is audit-logged.</span>
                         </div>

@@ -414,7 +414,7 @@ export function GlobalSearchDialog() {
                   value={`${hit.label} ${hit.description}`}
                   onSelect={() => handleSelect(hit)}
                 >
-                  <Icon className="mr-2 h-4 w-4 text-primary/80" />
+                  <Icon className="me-2 h-4 w-4 text-primary/80" />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium text-foreground">{hit.label}</span>
                     <span className="truncate text-xs text-muted-foreground">{hit.description}</span>
@@ -435,7 +435,7 @@ export function GlobalSearchDialog() {
                   value={`${hit.label} ${hit.description} ${hit.group}`}
                   onSelect={() => handleSelect(hit)}
                 >
-                  <Icon className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <Icon className="me-2 h-4 w-4 text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate text-sm font-medium text-foreground">{hit.label}</span>
                     <span className="truncate text-xs text-muted-foreground">{hit.description}</span>

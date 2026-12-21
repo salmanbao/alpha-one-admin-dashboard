@@ -283,7 +283,7 @@ export function RiskCasesPage() {
         icon={ShieldAlert}
         actions={
           <Button size="sm" variant="outline" onClick={() => navigate("correlation-clusters")}>
-            <Network className="mr-1 h-3 w-3" /> Correlation Clusters
+            <Network className="me-1 h-3 w-3" /> Correlation Clusters
           </Button>
         }
       />
@@ -310,7 +310,7 @@ export function RiskCasesPage() {
               <option value="dismissed">Dismissed</option>
             </select>
             <Button size="sm" variant="outline" onClick={() => setNewOpen(true)}>
-              <Plus className="mr-1 h-3 w-3" /> New case
+              <Plus className="me-1 h-3 w-3" /> New case
             </Button>
           </div>
           <DataTable

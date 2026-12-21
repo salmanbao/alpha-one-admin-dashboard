@@ -418,15 +418,15 @@ export function ChargebackDefensePage() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-4 py-2.5">Alert / Source</th>
                         <th className="px-4 py-2.5">Trader &amp; Account</th>
                         <th className="px-4 py-2.5">Reason / BIN</th>
-                        <th className="px-4 py-2.5 text-right">Amount</th>
+                        <th className="px-4 py-2.5 text-end">Amount</th>
                         <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Defense Actions</th>
+                        <th className="px-4 py-2.5 text-end">Defense Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/70">
@@ -450,7 +450,7 @@ export function ChargebackDefensePage() {
                               BIN {item.cardBin} · {item.region} · IP {item.ipAddress}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                          <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                             {formatCurrency(item.amountUsd)}
                           </td>
                           <td className="px-4 py-3">
@@ -467,7 +467,7 @@ export function ChargebackDefensePage() {
                               {item.status.replace("_", " ").toUpperCase()}
                             </Badge>
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-end">
                             <div className="flex flex-wrap justify-end gap-1.5">
                               <Button
                                 size="sm"
@@ -475,7 +475,7 @@ export function ChargebackDefensePage() {
                                 className="h-7 text-[11px]"
                                 onClick={() => setEvidenceTarget(item)}
                               >
-                                <FileArchive className="mr-1 h-3 w-3" />
+                                <FileArchive className="me-1 h-3 w-3" />
                                 Evidence Packet
                               </Button>
                               {item.status === "open_alert" ? (
@@ -494,7 +494,7 @@ export function ChargebackDefensePage() {
                                     className="h-7 text-[11px]"
                                     onClick={() => handleAutoBanAndBlacklist(item)}
                                   >
-                                    <Ban className="mr-1 h-3 w-3" />
+                                    <Ban className="me-1 h-3 w-3" />
                                     Auto-Breach + Ban
                                   </Button>
                                 </>
@@ -524,15 +524,15 @@ export function ChargebackDefensePage() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-4 py-2.5">Priority / PSP MID</th>
                         <th className="px-4 py-2.5">Regions &amp; Rails</th>
-                        <th className="px-4 py-2.5 text-right">Auth Rate</th>
-                        <th className="px-4 py-2.5 text-right">VAMP %</th>
-                        <th className="px-4 py-2.5 text-right">Daily Cap Used</th>
-                        <th className="px-4 py-2.5 text-right">State</th>
+                        <th className="px-4 py-2.5 text-end">Auth Rate</th>
+                        <th className="px-4 py-2.5 text-end">VAMP %</th>
+                        <th className="px-4 py-2.5 text-end">Daily Cap Used</th>
+                        <th className="px-4 py-2.5 text-end">State</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/70">
@@ -547,10 +547,10 @@ export function ChargebackDefensePage() {
                           <td className="px-4 py-3 font-mono text-[10.5px]">
                             {m.regions.join(", ")} · {m.cardNetworks.join("/")}
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <td className="px-4 py-3 text-end font-mono tabular-nums">
                             {m.approvalRatePct}%
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <td className="px-4 py-3 text-end font-mono tabular-nums">
                             <span
                               className={
                                 m.vampRatioPct >= 0.75
@@ -561,10 +561,10 @@ export function ChargebackDefensePage() {
                               {m.vampRatioPct.toFixed(2)}%
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          <td className="px-4 py-3 text-end font-mono tabular-nums">
                             {formatCurrency(m.dailyVolumeUsedUsd)} / {formatCurrency(m.dailyCapUsd)}
                           </td>
-                          <td className="px-4 py-3 text-right">
+                          <td className="px-4 py-3 text-end">
                             <Button
                               size="sm"
                               variant={m.enabled ? "outline" : "secondary"}

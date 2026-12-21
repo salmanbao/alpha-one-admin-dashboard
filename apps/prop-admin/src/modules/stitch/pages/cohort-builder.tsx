@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -67,13 +67,13 @@ const INITIAL_SAVED_COHORTS: SavedCohort[] = [
     name: "Q1 2024 Funded Trader Longevity",
     description: "Trailing Phase 2 graduates with funded MT5 accounts",
     anchorBadge: "Challenge Pass",
-    anchorClass: "bg-primary-fixed text-on-primary-fixed",
+    anchorClass: "bg-primary-fixed text-primary-foreground-fixed",
     anchorFull: "Challenge Pass (Phase 2 Passed & Verified)",
     interval: "Monthly",
     windowsCount: 7,
     cohortSize: 8520,
     retention90d: "45.4%",
-    retentionClass: "bg-primary text-on-primary",
+    retentionClass: "bg-primary text-primary-foreground",
     lastRun: "14m ago",
     owner: "Marcus Vance",
     sharing: "Shared (8 desks)",
@@ -109,7 +109,7 @@ const INITIAL_SAVED_COHORTS: SavedCohort[] = [
     windowsCount: 5,
     cohortSize: 1480,
     retention90d: "56.8%",
-    retentionClass: "bg-primary text-on-primary",
+    retentionClass: "bg-primary text-primary-foreground",
     lastRun: "Yesterday",
     owner: "Marcus Vance",
     sharing: "Shared (14 desks)",
@@ -121,13 +121,13 @@ const INITIAL_SAVED_COHORTS: SavedCohort[] = [
     name: "VIP High-Volume Scalper Cohorts",
     description: "Traders doing >50 lots/month across EURUSD/XAUUSD",
     anchorBadge: "First Funded Account",
-    anchorClass: "bg-primary-fixed text-on-primary-fixed",
+    anchorClass: "bg-primary-fixed text-primary-foreground-fixed",
     anchorFull: "First Funded Account Live (MT5 Credentials Issued)",
     interval: "Monthly",
     windowsCount: 8,
     cohortSize: 940,
     retention90d: "68.4%",
-    retentionClass: "bg-primary text-on-primary",
+    retentionClass: "bg-primary text-primary-foreground",
     lastRun: "3d ago",
     owner: "Sophie D.",
     sharing: "Shared (4 desks)",
@@ -175,13 +175,13 @@ const INITIAL_SAVED_COHORTS: SavedCohort[] = [
     name: "News Event Volatility Survivors",
     description: "Accounts active across CPI/FOMC windows with zero breach",
     anchorBadge: "Challenge Pass",
-    anchorClass: "bg-primary-fixed text-on-primary-fixed",
+    anchorClass: "bg-primary-fixed text-primary-foreground-fixed",
     anchorFull: "Challenge Pass (Phase 2 Passed & Verified)",
     interval: "Quarterly",
     windowsCount: 5,
     cohortSize: 1920,
     retention90d: "52.3%",
-    retentionClass: "bg-primary text-on-primary",
+    retentionClass: "bg-primary text-primary-foreground",
     lastRun: "1w ago",
     owner: "Marcus Vance",
     sharing: "Shared (3 desks)",
@@ -241,7 +241,7 @@ const MATRIX_ROWS: {
 ];
 
 function getHeatmapClass(pct: number): string {
-  if (pct >= 75) return "bg-primary text-on-primary";
+  if (pct >= 75) return "bg-primary text-primary-foreground";
   if (pct >= 60) return "bg-[#679a76] text-white";
   if (pct >= 50) return "bg-[#97b89f] text-on-surface";
   if (pct >= 40) return "bg-[#d8c39e] text-on-surface";
@@ -409,13 +409,13 @@ export function CohortBuilderStitchPage() {
         name: trimmed,
         description: cohortDesc.trim() || `${shortAnchor} retention specification`,
         anchorBadge: shortAnchor,
-        anchorClass: "bg-primary-fixed text-on-primary-fixed",
+        anchorClass: "bg-primary-fixed text-primary-foreground-fixed",
         anchorFull: anchorEvent,
         interval: bucketInterval,
         windowsCount: activeWindowCount,
         cohortSize: matchedPoolSize,
         retention90d: "46.8%",
-        retentionClass: "bg-primary text-on-primary",
+        retentionClass: "bg-primary text-primary-foreground",
         lastRun: "Just now",
         owner: "Marcus Vance",
         sharing: sharingLabel,
@@ -535,22 +535,22 @@ export function CohortBuilderStitchPage() {
               <span>/</span>
               <span className="text-primary font-bold">COHORT BUILDER</span>
             </div>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <div className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
               <span className="text-on-surface font-semibold">Engine:</span>
               ClickHouse OLAP
             </div>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <div>
               <span className="text-on-surface font-semibold">Daemon:</span>{" "}
               <span className="text-primary font-bold">ACTIVE (0.3ms)</span>
             </div>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <div>
               <span className="text-on-surface font-semibold">Calculated Cohorts:</span> 34,120 Traders
             </div>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <div>
               <span className="text-on-surface font-semibold">Multi-Window Cache:</span>{" "}
               <span className="text-primary font-bold">100% HIT</span>
@@ -558,14 +558,14 @@ export function CohortBuilderStitchPage() {
           </div>
           <div className="flex items-center gap-4 text-[11px]">
             <div className="flex items-center gap-1.5">
-              <MsIcon name="dns" className="text-[14px] text-tertiary" />
+              <PortalIcon name="dns" className="text-[14px] text-tertiary" />
               <span>
                 Cluster: <strong className="text-on-surface">LDN-01A (Primary)</strong>
               </span>
             </div>
-            <span className="text-outline-variant">|</span>
+            <span className="text-muted-foreground/60">|</span>
             <div className="flex items-center gap-1.5">
-              <MsIcon name="sync" className="text-[14px] text-primary" />
+              <PortalIcon name="sync" className="text-[14px] text-primary" />
               <span>
                 Recalculate: <strong className="text-on-surface">Hourly Sync (00:00 UTC)</strong>
               </span>
@@ -575,8 +575,8 @@ export function CohortBuilderStitchPage() {
 
         <header className="px-8 pt-6 pb-6 w-full flex flex-col md:flex-row md:items-center md:justify-between gap-6">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm mt-0.5">
-              <MsIcon name="join_inner" className="text-[26px]" />
+            <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm mt-0.5">
+              <PortalIcon name="join_inner" className="text-[26px]" />
             </div>
             <div>
               <div className="flex items-center gap-3">
@@ -584,7 +584,7 @@ export function CohortBuilderStitchPage() {
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-secondary-container text-on-secondary-container">
                   v2.6 Stable
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-primary-fixed text-on-primary-fixed">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-primary-fixed text-primary-foreground-fixed">
                   OLAP HyperLogLog
                 </span>
               </div>
@@ -600,7 +600,7 @@ export function CohortBuilderStitchPage() {
               className="px-4 py-2 rounded-lg bg-surface-container text-on-surface-variant hover:text-on-surface text-xs font-bold tracking-wide transition-all shadow-sm flex items-center gap-1.5"
               id="reset-spec-btn"
             >
-              <MsIcon name="restart_alt" className="text-[16px]" />
+              <PortalIcon name="restart_alt" className="text-[16px]" />
               Clear / Reset
             </button>
             <button
@@ -609,7 +609,7 @@ export function CohortBuilderStitchPage() {
               className="px-4 py-2 rounded-lg bg-secondary-container text-on-secondary-container hover:bg-surface-container-highest text-xs font-bold tracking-wide transition-all shadow-sm flex items-center gap-1.5"
               id="run-analysis-btn"
             >
-              <MsIcon name="bolt" className="text-[16px] text-tertiary" />
+              <PortalIcon name="bolt" className="text-[16px] text-tertiary" />
               Run Analysis
             </button>
             <button
@@ -619,9 +619,9 @@ export function CohortBuilderStitchPage() {
                 setCohortName("New Retention Cohort Specification");
                 setSo1(true);
               }}
-              className="px-4 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold tracking-wide transition-all shadow-sm flex items-center gap-1.5"
+              className="px-4 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold tracking-wide transition-all shadow-sm flex items-center gap-1.5"
             >
-              <MsIcon name="add" className="text-[16px]" />
+              <PortalIcon name="add" className="text-[16px]" />
               + New Cohort
             </button>
           </div>
@@ -651,7 +651,7 @@ export function CohortBuilderStitchPage() {
           <div className="p-5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
             <div className="flex items-start justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Active Cohorts</span>
-              <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed text-[10px] font-mono font-bold">
+              <span className="px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed text-[10px] font-mono font-bold">
                 +2 this month
               </span>
             </div>
@@ -693,7 +693,7 @@ export function CohortBuilderStitchPage() {
               <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
                 Avg Retention (+90d)
               </span>
-              <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed text-[10px] font-mono font-bold">
+              <span className="px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed text-[10px] font-mono font-bold">
                 +8.7% Alpha
               </span>
             </div>
@@ -712,7 +712,7 @@ export function CohortBuilderStitchPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 bg-surface-container-low">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="tune" className="text-[20px]" />
+                  <PortalIcon name="tune" className="text-[20px]" />
                 </div>
                 <div>
                   <h2 className="text-base font-headline font-bold text-on-surface">Cohort Definition Spec</h2>
@@ -732,7 +732,7 @@ export function CohortBuilderStitchPage() {
                   onClick={() => setSo1(true)}
                 >
                   <span>Save Cohort</span>
-                  <MsIcon name="save" className="text-[15px]" />
+                  <PortalIcon name="save" className="text-[15px]" />
                 </button>
               </div>
             </div>
@@ -777,7 +777,7 @@ export function CohortBuilderStitchPage() {
                     <select
                       value={anchorEvent}
                       onChange={(e) => setAnchorEvent(e.target.value)}
-                      className="w-full appearance-none px-3.5 py-2.5 rounded-lg bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm pr-10"
+                      className="w-full appearance-none px-3.5 py-2.5 rounded-lg bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm pe-10"
                     >
                       <option>Challenge Pass (Phase 2 Passed &amp; Verified)</option>
                       <option>Signup / Account Creation (Direct Onboarding)</option>
@@ -785,7 +785,7 @@ export function CohortBuilderStitchPage() {
                       <option>First Funded Account Live (MT5 Credentials Issued)</option>
                       <option>First Payout Received (Deel / Crypto Settled)</option>
                     </select>
-                    <MsIcon name="expand_more" className="absolute right-3 top-2.5 text-[18px] text-on-surface-variant pointer-events-none" />
+                    <PortalIcon name="expand_more" className="absolute end-3 top-2.5 text-[18px] text-on-surface-variant pointer-events-none" />
                   </div>
                 </div>
               </div>
@@ -829,7 +829,7 @@ export function CohortBuilderStitchPage() {
                         onClick={() => handleApplyPreset(p.id)}
                         className={`px-2.5 py-1 rounded text-[11px] font-bold transition-colors ${
                           datePreset === p.id
-                            ? "bg-primary-fixed text-on-primary-fixed"
+                            ? "bg-primary-fixed text-primary-foreground-fixed"
                             : "bg-surface-container hover:bg-surface-container-high text-on-surface"
                         }`}
                       >
@@ -854,7 +854,7 @@ export function CohortBuilderStitchPage() {
                         onClick={() => setBucketInterval(iv)}
                         className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                           bucketInterval === iv
-                            ? "bg-primary text-on-primary shadow-sm"
+                            ? "bg-primary text-primary-foreground shadow-sm"
                             : "text-on-surface-variant hover:text-on-surface"
                         }`}
                       >
@@ -904,7 +904,7 @@ export function CohortBuilderStitchPage() {
                       }}
                       className="px-3 py-1.5 rounded-lg text-xs font-bold text-tertiary hover:underline flex items-center gap-1"
                     >
-                      <MsIcon name="add" className="text-[14px]" />
+                      <PortalIcon name="add" className="text-[14px]" />
                       Custom Window
                     </button>
                   </div>
@@ -921,7 +921,7 @@ export function CohortBuilderStitchPage() {
                     <select
                       value={retentionTarget}
                       onChange={(e) => setRetentionTarget(e.target.value)}
-                      className="w-full appearance-none px-3.5 py-2.5 rounded-lg bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm pr-10"
+                      className="w-full appearance-none px-3.5 py-2.5 rounded-lg bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm pe-10"
                     >
                       <option>Active Account (Traded ≥1 Lot within Window)</option>
                       <option>Placed at least 1 Order (No Volume Minimum)</option>
@@ -929,7 +929,7 @@ export function CohortBuilderStitchPage() {
                       <option>Made an Approved Payout Request</option>
                       <option>Any Trader Activity (Web Portal Session or API Heartbeat)</option>
                     </select>
-                    <MsIcon name="expand_more" className="absolute right-3 top-2.5 text-[18px] text-on-surface-variant pointer-events-none" />
+                    <PortalIcon name="expand_more" className="absolute end-3 top-2.5 text-[18px] text-on-surface-variant pointer-events-none" />
                   </div>
                 </div>
               </div>
@@ -943,12 +943,12 @@ export function CohortBuilderStitchPage() {
                   <div className="flex items-center gap-2">
                     {appliedSegment ? (
                       <div className="px-3 py-1.5 rounded-lg bg-secondary-container text-on-secondary-container text-xs font-bold flex items-center gap-2 shadow-sm">
-                        <MsIcon name="filter_alt" className="text-[15px] text-tertiary" />
+                        <PortalIcon name="filter_alt" className="text-[15px] text-tertiary" />
                         <span>{appliedSegment}</span>
                         <button
                           type="button"
                           onClick={() => setAppliedSegment(null)}
-                          className="text-on-secondary-container hover:text-error ml-1"
+                          className="text-on-secondary-container hover:text-error ms-1"
                         >
                           ✕
                         </button>
@@ -972,7 +972,7 @@ export function CohortBuilderStitchPage() {
                     className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
                   >
                     Edit Segment Rule
-                    <MsIcon name="open_in_new" className="text-[14px]" />
+                    <PortalIcon name="open_in_new" className="text-[14px]" />
                   </button>
                 </div>
               </div>
@@ -997,11 +997,11 @@ export function CohortBuilderStitchPage() {
                         onClick={() => setBenchmarkOverlay(bm.id)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors ${
                           benchmarkOverlay === bm.id
-                            ? "bg-primary-fixed text-on-primary-fixed"
+                            ? "bg-primary-fixed text-primary-foreground-fixed"
                             : "bg-surface-container text-on-surface-variant hover:text-on-surface"
                         }`}
                       >
-                        {benchmarkOverlay === bm.id && <MsIcon name="check" className="text-[15px]" />}
+                        {benchmarkOverlay === bm.id && <PortalIcon name="check" className="text-[15px]" />}
                         {bm.label}
                       </button>
                     ))}
@@ -1012,7 +1012,7 @@ export function CohortBuilderStitchPage() {
 
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 bg-surface-container rounded-xl p-4 mt-2 shadow-sm">
               <div className="flex items-center gap-2 text-[11px] text-on-surface-variant font-mono">
-                <MsIcon name="speed" className="text-[16px] text-primary" />
+                <PortalIcon name="speed" className="text-[16px] text-primary" />
                 <span>
                   ClickHouse OLAP execution estimated query time:{" "}
                   <strong className="text-on-surface">~{computeLatencyMs}ms</strong> (HyperLogLog Cached)
@@ -1039,10 +1039,10 @@ export function CohortBuilderStitchPage() {
                 <button
                   type="button"
                   onClick={handleRunComputation}
-                  className="px-4 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-xs font-bold text-on-primary transition-colors flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-xs font-bold text-primary-foreground transition-colors flex items-center gap-1.5 shadow-sm"
                 >
                   <span>Compute &amp; Update Live Matrix</span>
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1051,10 +1051,10 @@ export function CohortBuilderStitchPage() {
           <div className="lg:col-span-4 p-6 rounded-xl bg-surface-container-low shadow-sm flex flex-col gap-5">
             <div className="flex items-center justify-between pb-3">
               <div className="flex items-center gap-2">
-                <MsIcon name="analytics" className="text-[20px] text-tertiary" />
+                <PortalIcon name="analytics" className="text-[20px] text-tertiary" />
                 <h3 className="text-sm font-headline font-bold text-on-surface">Retention Preview</h3>
               </div>
-              <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed text-[10px] font-mono font-bold flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed text-[10px] font-mono font-bold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                 COMPILED ({computeLatencyMs}ms)
               </span>
@@ -1090,7 +1090,7 @@ export function CohortBuilderStitchPage() {
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="text-[10px] font-mono text-on-surface-variant uppercase">
                       <th className="pb-2 font-bold">Cohort</th>
@@ -1186,7 +1186,7 @@ export function CohortBuilderStitchPage() {
               onClick={() => setSo0(true)}
             >
               <span>View Full Retention Matrix (Interactive)</span>
-              <MsIcon name="open_in_new" className="text-[16px]" />
+              <PortalIcon name="open_in_new" className="text-[16px]" />
             </button>
           </div>
         </section>
@@ -1196,7 +1196,7 @@ export function CohortBuilderStitchPage() {
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="folder_special" className="text-[20px]" />
+                  <PortalIcon name="folder_special" className="text-[20px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
@@ -1212,14 +1212,14 @@ export function CohortBuilderStitchPage() {
               </div>
               <div className="flex items-center gap-3 w-full sm:w-auto">
                 <div className="relative flex-1 sm:w-64">
-                  <MsIcon name="search" className="absolute left-3 top-2.5 text-[16px] text-on-surface-variant" />
+                  <PortalIcon name="search" className="absolute start-3 top-2.5 text-[16px] text-on-surface-variant" />
                   <input
                     value={cohortSearch}
                     onChange={(e) => {
                       setCohortSearch(e.target.value);
                       setRegistryPage(1);
                     }}
-                    className="w-full pl-9 pr-3 py-2 rounded-lg bg-surface-container text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                    className="w-full ps-9 pe-3 py-2 rounded-lg bg-surface-container text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     placeholder="Filter cohorts by name, owner..."
                     type="text"
                   />
@@ -1229,14 +1229,14 @@ export function CohortBuilderStitchPage() {
                   onClick={handleExportRegistryCsv}
                   className="px-3.5 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface flex items-center gap-1.5 transition-colors shadow-sm whitespace-nowrap"
                 >
-                  <MsIcon name="download" className="text-[16px]" />
+                  <PortalIcon name="download" className="text-[16px]" />
                   Export CSV
                 </button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-body">
+              <table className="w-full text-start text-xs font-body">
                 <thead>
                   <tr className="text-[10px] font-mono uppercase text-on-surface-variant border-b border-surface-container">
                     <th className="py-3 px-4 font-bold">Name &amp; Description</th>
@@ -1247,7 +1247,7 @@ export function CohortBuilderStitchPage() {
                     <th className="py-3 px-3 font-bold">Avg Retention (+90d)</th>
                     <th className="py-3 px-3 font-bold">Last Run</th>
                     <th className="py-3 px-3 font-bold">Owner &amp; Sharing</th>
-                    <th className="py-3 px-4 font-bold text-right">Actions</th>
+                    <th className="py-3 px-4 font-bold text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container">
@@ -1277,7 +1277,7 @@ export function CohortBuilderStitchPage() {
                         <div className="text-[11px] font-bold text-on-surface">{coh.owner}</div>
                         <div className="text-[10px] text-tertiary">{coh.sharing}</div>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-end">
                         <div className="flex items-center justify-end gap-1 text-on-surface-variant">
                           <button
                             type="button"
@@ -1299,7 +1299,7 @@ export function CohortBuilderStitchPage() {
                             className="p-1 hover:text-primary"
                             title="Run Computation"
                           >
-                            <MsIcon name="bolt" className="text-[16px]" />
+                            <PortalIcon name="bolt" className="text-[16px]" />
                           </button>
                           <button
                             type="button"
@@ -1316,7 +1316,7 @@ export function CohortBuilderStitchPage() {
                             className="p-1 hover:text-on-surface"
                             title="Edit Spec"
                           >
-                            <MsIcon name="edit" className="text-[16px]" />
+                            <PortalIcon name="edit" className="text-[16px]" />
                           </button>
                           <button
                             type="button"
@@ -1339,7 +1339,7 @@ export function CohortBuilderStitchPage() {
                             className="p-1 hover:text-on-surface"
                             title="Duplicate"
                           >
-                            <MsIcon name="content_copy" className="text-[16px]" />
+                            <PortalIcon name="content_copy" className="text-[16px]" />
                           </button>
                           <button
                             type="button"
@@ -1357,7 +1357,7 @@ export function CohortBuilderStitchPage() {
                             className="p-1 hover:text-error"
                             title="Delete"
                           >
-                            <MsIcon name="delete" className="text-[16px]" />
+                            <PortalIcon name="delete" className="text-[16px]" />
                           </button>
                         </div>
                       </td>
@@ -1392,7 +1392,7 @@ export function CohortBuilderStitchPage() {
                     onClick={() => setRegistryPage(p)}
                     className={`px-2.5 py-1 rounded ${
                       p === currentPage
-                        ? "bg-primary text-on-primary font-bold"
+                        ? "bg-primary text-primary-foreground font-bold"
                         : "bg-surface-container hover:bg-surface-container-high text-on-surface"
                     }`}
                   >
@@ -1414,7 +1414,7 @@ export function CohortBuilderStitchPage() {
 
         <footer className="w-full bg-surface-container-low px-8 py-3.5 flex flex-wrap items-center justify-between text-[11px] font-mono text-on-surface-variant gap-4 shadow-inner">
           <div className="flex items-center gap-2">
-            <MsIcon name="shield" className="text-[16px] text-tertiary" />
+            <PortalIcon name="shield" className="text-[16px] text-tertiary" />
             <span>SEC Rule 17a-4 / MiFID II RTS 25 Cohort Telemetry Engine</span>
           </div>
           <div className="flex items-center flex-wrap gap-4 text-[10px]">
@@ -1440,7 +1440,7 @@ export function CohortBuilderStitchPage() {
           onClick={() => setSo0(false)}
         >
           <div
-            className="fixed top-0 right-0 h-full w-full max-w-[960px] bg-surface-container-lowest z-50 shadow-2xl flex flex-col overflow-hidden transition-transform duration-300 ease-out"
+            className="fixed top-0 end-0 h-full w-full max-w-[960px] bg-surface-container-lowest z-50 shadow-2xl flex flex-col overflow-hidden transition-transform duration-300 ease-out"
             id="retention-sheet"
             style={{ backgroundColor: "#ffffff" }}
             onClick={(e) => e.stopPropagation()}
@@ -1451,7 +1451,7 @@ export function CohortBuilderStitchPage() {
                   <span className="text-[10px] font-bold tracking-widest uppercase font-mono px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">
                     COHORT ANALYTICS // CLICKHOUSE OLAP FULL MATRIX
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-semibold tracking-tight">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[11px] font-semibold tracking-tight">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                     <span>COMPILED ({computeLatencyMs}ms) // 100% CACHE HIT</span>
                   </span>
@@ -1462,10 +1462,10 @@ export function CohortBuilderStitchPage() {
                   type="button"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
-              <div className="pr-8">
+              <div className="pe-8">
                 <h2 className="text-2xl font-headline font-bold text-on-surface tracking-tight">
                   Full Retention Matrix — {cohortName}
                 </h2>
@@ -1478,46 +1478,46 @@ export function CohortBuilderStitchPage() {
             <div className="flex-1 overflow-y-auto px-8 py-5 space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-tsc block">Base Population</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">Base Population</span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-lg font-headline font-bold text-on-surface">
                       {matchedPoolSize.toLocaleString()}
                     </span>
                     <span className="text-[11px] text-on-surface-variant font-medium">Traders</span>
                   </div>
-                  <span className="text-[10px] text-tsc mt-0.5 block">
+                  <span className="text-[10px] text-muted-foreground mt-0.5 block">
                     {dateFrom} – {dateTo}
                   </span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-tsc block">Mean +30D Retention</span>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">Mean +30D Retention</span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-lg font-headline font-bold text-primary">68.2%</span>
-                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-primary-fixed text-on-primary-fixed">
+                    <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-primary-fixed text-primary-foreground-fixed">
                       +6.4% alpha
                     </span>
                   </div>
-                  <span className="text-[10px] text-tsc mt-0.5 block">vs prop industry baseline</span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5 block">vs prop industry baseline</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-tsc block">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
                     Long-Term +180D Retention
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-lg font-headline font-bold text-on-surface">38.6%</span>
-                    <span className="text-[10px] text-tsc font-medium font-mono">Mature pools</span>
+                    <span className="text-[10px] text-muted-foreground font-medium font-mono">Mature pools</span>
                   </div>
-                  <span className="text-[10px] text-tsc mt-0.5 block">Steady active account state</span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5 block">Steady active account state</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low hover:bg-surface-container transition-colors">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-tsc block">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground block">
                     Capital Under Retention
                   </span>
                   <div className="flex items-baseline gap-1.5 mt-1">
                     <span className="text-lg font-headline font-bold text-on-surface">$92.4M</span>
                     <span className="text-[11px] text-tertiary font-bold">Equity</span>
                   </div>
-                  <span className="text-[10px] text-tsc mt-0.5 block">Allocated prop buying power</span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5 block">Allocated prop buying power</span>
                 </div>
               </div>
 
@@ -1552,7 +1552,7 @@ export function CohortBuilderStitchPage() {
                 </div>
                 <div className="flex items-center gap-4">
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold text-on-surface-variant">
-                    <span className="text-tsc mr-1">Scale:</span>
+                    <span className="text-muted-foreground me-1">Scale:</span>
                     <span className="inline-flex items-center gap-1">
                       <span className="w-2.5 h-2.5 rounded bg-primary"></span>
                       <span>&gt;75%</span>
@@ -1579,7 +1579,7 @@ export function CohortBuilderStitchPage() {
                     onClick={handleExportMatrixCsv}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors"
                   >
-                    <MsIcon name="download" className="text-[16px]" />
+                    <PortalIcon name="download" className="text-[16px]" />
                     <span>Export CSV</span>
                   </button>
                 </div>
@@ -1587,11 +1587,11 @@ export function CohortBuilderStitchPage() {
 
               <div className="rounded-xl overflow-hidden bg-surface-container-lowest shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs font-body border-collapse min-w-[780px]">
+                  <table className="w-full text-start text-xs font-body border-collapse min-w-[780px]">
                     <thead>
-                      <tr className="bg-surface-container-low text-tsc text-[11px] font-bold uppercase tracking-wider">
+                      <tr className="bg-surface-container-low text-muted-foreground text-[11px] font-bold uppercase tracking-wider">
                         <th className="py-3 px-4 w-44">Cohort Month</th>
-                        <th className="py-3 px-3 text-right">Base Size</th>
+                        <th className="py-3 px-3 text-end">Base Size</th>
                         <th className="py-3 px-3 text-center">+Day 1</th>
                         <th className="py-3 px-3 text-center">+Day 7</th>
                         <th className="py-3 px-3 text-center">+Day 14</th>
@@ -1606,9 +1606,9 @@ export function CohortBuilderStitchPage() {
                         <tr key={row.month} className="hover:bg-surface-container-low/40 transition-colors">
                           <td className="py-3 px-4">
                             <div className="font-headline font-bold text-sm text-on-surface">{row.month}</div>
-                            <div className="text-[10px] text-tsc">{row.subtitle}</div>
+                            <div className="text-[10px] text-muted-foreground">{row.subtitle}</div>
                           </td>
-                          <td className="py-3 px-3 text-right font-semibold text-on-surface">
+                          <td className="py-3 px-3 text-end font-semibold text-on-surface">
                             {row.baseSize.toLocaleString()}
                           </td>
                           {row.cells.map((cell) => {
@@ -1616,14 +1616,14 @@ export function CohortBuilderStitchPage() {
                               return (
                                 <td key={cell.dayLabel} className="py-2.5 px-2">
                                   <div
-                                    className="p-2 rounded-lg bg-surface-container border border-dashed border-outline-variant/60 text-center select-none"
+                                    className="p-2 rounded-lg bg-surface-container border border-dashed border-border/60 text-center select-none"
                                     style={{
                                       backgroundImage:
                                         "repeating-linear-gradient(45deg, transparent, transparent 4px, rgba(116, 121, 110, 0.06) 4px, rgba(116, 121, 110, 0.06) 8px)",
                                     }}
                                   >
-                                    <span className="text-[11px] font-bold text-tsc block font-mono">IN-FLIGHT</span>
-                                    <span className="text-[9px] text-tsc block tracking-tight">{cell.note}</span>
+                                    <span className="text-[11px] font-bold text-muted-foreground block font-mono">IN-FLIGHT</span>
+                                    <span className="text-[9px] text-muted-foreground block tracking-tight">{cell.note}</span>
                                   </div>
                                 </td>
                               );
@@ -1663,7 +1663,7 @@ export function CohortBuilderStitchPage() {
                                   <span className="font-bold text-xs block">{primaryValue}</span>
                                   <span className="text-[9px] opacity-85 block whitespace-nowrap">{subValue}</span>
                                   {isSelected && (
-                                    <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-primary text-on-primary rounded-full flex items-center justify-center text-[9px] font-bold">
+                                    <span className="absolute -top-1.5 -end-1.5 w-3.5 h-3.5 bg-primary text-primary-foreground rounded-full flex items-center justify-center text-[9px] font-bold">
                                       ✓
                                     </span>
                                   )}
@@ -1676,16 +1676,16 @@ export function CohortBuilderStitchPage() {
                       <tr className="bg-surface-container font-semibold">
                         <td className="py-3 px-4">
                           <div className="font-headline font-bold text-sm text-on-surface">Weighted Average</div>
-                          <div className="text-[10px] text-tsc">Aggregate Q1 Baseline</div>
+                          <div className="text-[10px] text-muted-foreground">Aggregate Q1 Baseline</div>
                         </td>
-                        <td className="py-3 px-3 text-right text-on-surface">8,520</td>
+                        <td className="py-3 px-3 text-end text-on-surface">8,520</td>
                         <td className="py-3 px-2 text-center text-xs text-primary font-bold">97.0%</td>
                         <td className="py-3 px-2 text-center text-xs text-primary font-bold">89.3%</td>
                         <td className="py-3 px-2 text-center text-xs text-primary font-bold">78.0%</td>
                         <td className="py-3 px-2 text-center text-xs text-[#446d51] font-bold">66.3%</td>
                         <td className="py-3 px-2 text-center text-xs text-on-surface font-bold">54.0%</td>
                         <td className="py-3 px-2 text-center text-xs text-on-surface font-bold">46.3%</td>
-                        <td className="py-3 px-2 text-center text-xs text-tsc font-bold">38.5%</td>
+                        <td className="py-3 px-2 text-center text-xs text-muted-foreground font-bold">38.5%</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1703,7 +1703,7 @@ export function CohortBuilderStitchPage() {
                       {selectedCell.month} Cohort • {selectedCell.dayLabel} Evaluation
                     </span>
                   </div>
-                  <span className="text-[11px] text-tsc font-mono">
+                  <span className="text-[11px] text-muted-foreground font-mono">
                     Filter Ref: COH-{selectedCell.month.replace(/\s+/g, "").toUpperCase()}-{selectedCell.dayLabel.replace(/\D/g, "")}
                   </span>
                 </div>
@@ -1713,7 +1713,7 @@ export function CohortBuilderStitchPage() {
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-primary flex items-center gap-1.5">
-                          <MsIcon name="verified" className="text-[16px]" />
+                          <PortalIcon name="verified" className="text-[16px]" />
                           {selectedCell.retained.toLocaleString()} Retained / Active Traders
                         </span>
                         <span className="text-xs font-bold font-mono text-primary">{selectedCell.pct.toFixed(1)}%</span>
@@ -1724,11 +1724,11 @@ export function CohortBuilderStitchPage() {
                     </div>
                     <div className="mt-4 pt-3 border-t border-surface-container grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <span className="text-[10px] text-tsc block uppercase tracking-wider">Window Volume</span>
+                        <span className="text-[10px] text-muted-foreground block uppercase tracking-wider">Window Volume</span>
                         <span className="font-bold text-on-surface">{selectedCell.lots.toLocaleString()} lots</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-tsc block uppercase tracking-wider">Avg Equity Tier</span>
+                        <span className="text-[10px] text-muted-foreground block uppercase tracking-wider">Avg Equity Tier</span>
                         <span className="font-bold text-on-surface">$112,400</span>
                       </div>
                     </div>
@@ -1737,11 +1737,11 @@ export function CohortBuilderStitchPage() {
                   <div className="p-4 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
                     <div className="space-y-1">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-tsc flex items-center gap-1.5">
-                          <MsIcon name="person_off" className="text-[16px]" />
+                        <span className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
+                          <PortalIcon name="person_off" className="text-[16px]" />
                           {churnedCount.toLocaleString()} Churned / Dormant
                         </span>
-                        <span className="text-xs font-bold font-mono text-tsc">{churnedPct}%</span>
+                        <span className="text-xs font-bold font-mono text-muted-foreground">{churnedPct}%</span>
                       </div>
                       <p className="text-[11px] text-on-surface-variant">
                         Zero trades executed or drawdown breach sustained prior to {selectedCell.dayLabel} timestamp.
@@ -1749,11 +1749,11 @@ export function CohortBuilderStitchPage() {
                     </div>
                     <div className="mt-4 pt-3 border-t border-surface-container grid grid-cols-2 gap-2 text-xs">
                       <div>
-                        <span className="text-[10px] text-tsc block uppercase tracking-wider">Trading Velocity</span>
+                        <span className="text-[10px] text-muted-foreground block uppercase tracking-wider">Trading Velocity</span>
                         <span className="font-bold text-on-surface">0.1 lots / mo</span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-tsc block uppercase tracking-wider">Primary Off-ramp</span>
+                        <span className="text-[10px] text-muted-foreground block uppercase tracking-wider">Primary Off-ramp</span>
                         <span className="font-bold text-error">Max Daily Trailing DD (71%)</span>
                       </div>
                     </div>
@@ -1775,9 +1775,9 @@ export function CohortBuilderStitchPage() {
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors"
                     >
-                      <MsIcon name="filter_alt" className="text-[16px] text-primary" />
+                      <PortalIcon name="filter_alt" className="text-[16px] text-primary" />
                       <span>Inspect {selectedCell.retained.toLocaleString()} Matching Traders in Segment Drawer</span>
-                      <MsIcon name="north_east" className="text-[14px]" />
+                      <PortalIcon name="north_east" className="text-[14px]" />
                     </button>
                     <button
                       type="button"
@@ -1798,7 +1798,7 @@ export function CohortBuilderStitchPage() {
                       <span>🚀</span>
                     </button>
                   </div>
-                  <span className="text-[10px] text-tsc italic">Clicking any table cell dynamically refreshes this split.</span>
+                  <span className="text-[10px] text-muted-foreground italic">Clicking any table cell dynamically refreshes this split.</span>
                 </div>
               </div>
             </div>
@@ -1817,7 +1817,7 @@ export function CohortBuilderStitchPage() {
                   onClick={handleExportMatrixCsv}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container-lowest hover:bg-surface-container text-xs font-semibold text-on-surface shadow-sm transition-colors"
                 >
-                  <MsIcon name="file_download" className="text-[16px]" />
+                  <PortalIcon name="file_download" className="text-[16px]" />
                   <span>Export Full Retention Dataset (CSV/XLSX)</span>
                 </button>
                 <button
@@ -1835,10 +1835,10 @@ export function CohortBuilderStitchPage() {
                     });
                     navigate("analytics-retention");
                   }}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary hover:bg-[#3d6749] text-xs font-bold text-on-primary shadow-sm transition-all transform active:scale-95"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-primary hover:bg-[#3d6749] text-xs font-bold text-primary-foreground shadow-sm transition-all transform active:scale-95"
                 >
                   <span>Apply Cohort to BI Dashboard</span>
-                  <MsIcon name="north_east" className="text-[16px]" />
+                  <PortalIcon name="north_east" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1864,19 +1864,19 @@ export function CohortBuilderStitchPage() {
                   <span className="text-[10px] font-bold tracking-widest text-primary uppercase font-mono">
                     RETENTION ENGINE // COHORT SPECIFICATION PERSISTENCE
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold tracking-wider inline-flex items-center gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[10px] font-bold tracking-wider inline-flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                     STAGED SPECIFICATION // {matchedPoolSize.toLocaleString()} TRADERS
                   </span>
                 </div>
                 <button
                   aria-label="Dismiss sheet"
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-tsc hover:text-on-surface hover:bg-surface-container transition-all"
+                  className="w-8 h-8 rounded-full flex items-center justify-center text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all"
                   id="dismiss-drawer"
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[19px]" />
+                  <PortalIcon name="close" className="text-[19px]" />
                 </button>
               </div>
               <div className="space-y-1">
@@ -1891,13 +1891,13 @@ export function CohortBuilderStitchPage() {
 
             <div className="flex-1 overflow-y-auto px-8 py-6 space-y-6">
               <div className="p-4 rounded-xl bg-surface-container-low shadow-sm">
-                <div className="text-[10px] font-bold tracking-wider text-tsc uppercase mb-3 flex items-center gap-1.5">
-                  <MsIcon name="sensors" className="text-[14px] text-primary" />
+                <div className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase mb-3 flex items-center gap-1.5">
+                  <PortalIcon name="sensors" className="text-[14px] text-primary" />
                   <span>Active Spec Configuration Telemetry</span>
                 </div>
                 <div className="grid grid-cols-4 gap-3">
                   <div className="p-3 rounded-lg bg-surface-container-lowest">
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-tsc block">Anchor Trigger</span>
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground block">Anchor Trigger</span>
                     <span className="text-xs font-headline font-bold text-on-surface mt-1 block">
                       {anchorEvent.split(" (")[0]}
                     </span>
@@ -1906,23 +1906,23 @@ export function CohortBuilderStitchPage() {
                     </span>
                   </div>
                   <div className="p-3 rounded-lg bg-surface-container-lowest">
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-tsc block">
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground block">
                       Population Window
                     </span>
                     <span className="text-xs font-headline font-bold text-on-surface mt-1 block">
                       {dateFrom} – {dateTo}
                     </span>
-                    <span className="text-[10px] text-tsc font-semibold mt-0.5 block font-mono">Base Period</span>
+                    <span className="text-[10px] text-muted-foreground font-semibold mt-0.5 block font-mono">Base Period</span>
                   </div>
                   <div className="p-3 rounded-lg bg-surface-container-lowest">
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-tsc block">Matched Pool</span>
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground block">Matched Pool</span>
                     <span className="text-xs font-headline font-bold text-on-surface mt-1 block">
                       {matchedPoolSize.toLocaleString()} Traders
                     </span>
                     <span className="text-[10px] text-primary font-semibold mt-0.5 block font-mono">91.4% completeness</span>
                   </div>
                   <div className="p-3 rounded-lg bg-surface-container-lowest">
-                    <span className="text-[10px] uppercase tracking-wider font-semibold text-tsc block">Windows</span>
+                    <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground block">Windows</span>
                     <span className="text-xs font-headline font-bold text-on-surface mt-1 block">
                       {activeWindowCount} Active Windows
                     </span>
@@ -1973,7 +1973,7 @@ export function CohortBuilderStitchPage() {
                         <option value="payout_decay">Payout Recipient Decay</option>
                         <option value="acquisition_roi">Acquisition Channel ROI</option>
                       </select>
-                      <MsIcon name="expand_more" className="absolute right-3.5 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[18px]" />
+                      <PortalIcon name="expand_more" className="absolute end-3.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]" />
                     </div>
                   </div>
 
@@ -1982,7 +1982,7 @@ export function CohortBuilderStitchPage() {
                       <label className="text-xs font-bold text-on-surface" htmlFor="cohort-description">
                         Operational Description &amp; Rationale
                       </label>
-                      <span className="text-[10px] text-tsc font-mono">{cohortDesc.length} / 350 chars</span>
+                      <span className="text-[10px] text-muted-foreground font-mono">{cohortDesc.length} / 350 chars</span>
                     </div>
                     <textarea
                       value={cohortDesc}
@@ -2049,7 +2049,7 @@ export function CohortBuilderStitchPage() {
                           <span className="text-xs font-bold text-on-surface">
                             Restricted Desk (London Risk &amp; NY Matching)
                           </span>
-                          <span className="text-[10px] font-mono text-tsc">Desk-Gated</span>
+                          <span className="text-[10px] font-mono text-muted-foreground">Desk-Gated</span>
                         </div>
                         <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">
                           Restricted visibility to designated surveillance desks and capital risk underwriters only.
@@ -2074,7 +2074,7 @@ export function CohortBuilderStitchPage() {
                       <div className="flex-1">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-on-surface">Private (Marcus Vance only)</span>
-                          <span className="text-[10px] font-mono text-tsc">Restricted Author</span>
+                          <span className="text-[10px] font-mono text-muted-foreground">Restricted Author</span>
                         </div>
                         <p className="text-[11px] text-on-surface-variant mt-0.5 leading-snug">
                           Only visible within your personal workspace and private automated report triggers.
@@ -2088,7 +2088,7 @@ export function CohortBuilderStitchPage() {
                   <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
                       <span className="text-xs font-bold text-on-surface block">Automated Engine Recalculation</span>
-                      <span className="text-[11px] text-tsc block">
+                      <span className="text-[11px] text-muted-foreground block">
                         Execute cohort re-sync on incoming blotter ticks and equity snapshots
                       </span>
                     </div>
@@ -2100,7 +2100,7 @@ export function CohortBuilderStitchPage() {
                         id="toggle-recurring"
                         type="checkbox"
                       />
-                      <div className="w-10 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-10 h-6 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
 
@@ -2121,7 +2121,7 @@ export function CohortBuilderStitchPage() {
                           <option value="biweekly">Bi-Weekly (Alternate Mondays)</option>
                           <option value="monthly">Monthly on 1st Calendar Day</option>
                         </select>
-                        <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[16px]" />
+                        <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[16px]" />
                       </div>
                     </div>
                     <div>
@@ -2140,17 +2140,17 @@ export function CohortBuilderStitchPage() {
                           <option value="top_decile">Top Decile Accounts Benchmark</option>
                           <option value="none">No Automated Baseline</option>
                         </select>
-                        <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[16px]" />
+                        <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[16px]" />
                       </div>
                     </div>
                   </div>
 
                   <div className="flex items-center justify-between pt-2">
                     <div className="flex items-center gap-2.5">
-                      <MsIcon name="crisis_alert" className="text-tertiary text-[18px]" />
+                      <PortalIcon name="crisis_alert" className="text-tertiary text-[18px]" />
                       <div>
                         <span className="text-xs font-semibold text-on-surface block">Alert on Sudden Retention Drop</span>
-                        <span className="text-[10px] text-tsc font-medium block">
+                        <span className="text-[10px] text-muted-foreground font-medium block">
                           Notifies CRO Desk when actual decay exceeds &gt;5% delta vs benchmark
                         </span>
                       </div>
@@ -2163,19 +2163,19 @@ export function CohortBuilderStitchPage() {
                         id="toggle-alert"
                         type="checkbox"
                       />
-                      <div className="w-8 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-tertiary"></div>
+                      <div className="w-8 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-tertiary"></div>
                     </label>
                   </div>
                 </div>
 
                 <div className="p-3.5 rounded-xl bg-surface-container-low flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
-                      <MsIcon name="verified" className="text-[18px]" />
+                    <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed">
+                      <PortalIcon name="verified" className="text-[18px]" />
                     </div>
                     <div>
                       <span className="text-xs font-bold text-on-surface block">Validation Check: Passed</span>
-                      <span className="text-[10px] text-tsc block font-mono">
+                      <span className="text-[10px] text-muted-foreground block font-mono">
                         Zero circular dependencies across {activeWindowCount} sub-windows
                       </span>
                     </div>
@@ -2189,7 +2189,7 @@ export function CohortBuilderStitchPage() {
 
             <div className="px-8 py-4 bg-surface-bright/95 flex items-center justify-between gap-4 shrink-0">
               <button
-                className="px-4 py-2.5 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                 id="btn-cancel"
                 type="button"
                 onClick={() => setSo1(false)}
@@ -2206,13 +2206,13 @@ export function CohortBuilderStitchPage() {
                   Save as Private Draft
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-on-primary hover:bg-primary-container shadow-sm hover:shadow transition-all flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:bg-primary-container shadow-sm hover:shadow transition-all flex items-center gap-1.5"
                   id="btn-publish"
                   type="button"
                   onClick={() => handleSaveCohort("publish")}
                 >
                   <span>Save &amp; Publish Cohort</span>
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                 </button>
               </div>
             </div>

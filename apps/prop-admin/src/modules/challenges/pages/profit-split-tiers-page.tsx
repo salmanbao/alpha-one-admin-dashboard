@@ -356,7 +356,7 @@ export function ProfitSplitTiersPage() {
       header: "",
       cell: (t) => (
         <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => openEditTierModal(t)}>
-          <Pencil className="mr-1 h-3 w-3" /> Edit
+          <Pencil className="me-1 h-3 w-3" /> Edit
         </Button>
       ),
     },
@@ -474,7 +474,7 @@ export function ProfitSplitTiersPage() {
               className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
               onClick={() => handleOpenReleaseConfirm(p.accountId)}
             >
-              <Unlock className="mr-1 h-3 w-3" /> Release
+              <Unlock className="me-1 h-3 w-3" /> Release
             </Button>
           )}
         </div>
@@ -530,13 +530,13 @@ export function ProfitSplitTiersPage() {
             </div>
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <div className="relative w-full sm:w-64">
-                <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   placeholder="e.g. ACC-10149 or T-001…"
                   value={quickCheckId}
                   onChange={(e) => setQuickCheckId(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleQuickCheck()}
-                  className="pl-8 h-8 text-xs"
+                  className="ps-8 h-8 text-xs"
                 />
               </div>
               <Button size="sm" className="h-8 text-xs px-3" onClick={handleQuickCheck}>
@@ -746,7 +746,7 @@ export function ProfitSplitTiersPage() {
                     handleOpenReleaseConfirm(acc);
                   }}
                 >
-                  <Unlock className="mr-1.5 h-3.5 w-3.5" />
+                  <Unlock className="me-1.5 h-3.5 w-3.5" />
                   Authorize Release
                 </Button>
               )}

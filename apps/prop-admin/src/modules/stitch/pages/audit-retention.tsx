@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -46,7 +46,7 @@ const INITIAL_MODULES: ModuleOverride[] = [
   { id: "risk", name: "Portfolio & Risk", icon: "shield_with_heart", iconClass: "text-primary", horizonDays: 2555, footprintTb: "8.2 TB", trigger: "7-Year Lock", status: "Active" },
   { id: "checkout", name: "Checkout & Payments", icon: "account_balance_wallet", iconClass: "text-tertiary", horizonDays: 1825, footprintTb: "5.1 TB", trigger: "Glacier Transition", status: "Overridden" },
   { id: "kyc", name: "KYC & AML Verification", icon: "verified_user", iconClass: "text-primary", horizonDays: 3650, footprintTb: "4.6 TB", trigger: "Strict AML Lock", status: "Overridden" },
-  { id: "ai", name: "AI Ingestion & Prompts", icon: "neurology", iconClass: "text-tsc", horizonDays: 730, footprintTb: "3.2 TB", trigger: "Auto-Purge Raw", status: "Overridden" },
+  { id: "ai", name: "AI Ingestion & Prompts", icon: "neurology", iconClass: "text-muted-foreground", horizonDays: 730, footprintTb: "3.2 TB", trigger: "Auto-Purge Raw", status: "Overridden" },
   { id: "support", name: "Support & Helpdesk", icon: "support_agent", iconClass: "text-primary", horizonDays: 1095, footprintTb: "2.3 TB", trigger: "Anonymized Archive", status: "Active" },
 ];
 
@@ -54,7 +54,7 @@ const INITIAL_SCHEDULES: ExportSchedule[] = [
   {
     id: "SCH-AUD-001",
     initials: "CO",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed",
     recipient: "compliance-ops@terradesk.io",
     frequency: "Weekly",
     frequencyDetail: "Weekly (Mon 00:00 UTC)",
@@ -142,7 +142,7 @@ const INITIAL_SCHEDULES: ExportSchedule[] = [
   {
     id: "SCH-AUD-005",
     initials: "SO",
-    badgeClass: "bg-primary-fixed text-on-primary-fixed",
+    badgeClass: "bg-primary-fixed text-primary-foreground-fixed",
     recipient: "security-operations@terradesk.io",
     frequency: "Daily",
     frequencyDetail: "Daily (06:00 UTC)",
@@ -413,7 +413,7 @@ export function AuditRetentionStitchPage() {
       const created: ExportSchedule = {
         id: newId,
         initials,
-        badgeClass: "bg-primary-fixed text-on-primary-fixed",
+        badgeClass: "bg-primary-fixed text-primary-foreground-fixed",
         recipient: cleanRecipient,
         frequency: formFrequency,
         frequencyDetail: freqDetail,
@@ -468,21 +468,21 @@ export function AuditRetentionStitchPage() {
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2 font-label text-on-surface-variant">
               <span>Operations</span>
-              <MsIcon name="chevron_right" className="text-[13px] text-tsc" />
+              <PortalIcon name="chevron_right" className="text-[13px] text-muted-foreground" />
               <span>Settings &amp; Audit</span>
-              <MsIcon name="chevron_right" className="text-[13px] text-tsc" />
+              <PortalIcon name="chevron_right" className="text-[13px] text-muted-foreground" />
               <span className="text-on-surface font-semibold">Retention &amp; Export Scheduling</span>
             </div>
             <div className="flex items-center gap-4 text-xs font-label">
-              <div className="flex items-center gap-1.5 text-tsc">
+              <div className="flex items-center gap-1.5 text-muted-foreground">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                 <span>
                   Archival Sync: <strong className="text-on-surface font-semibold">1.14ms</strong>
                 </span>
               </div>
               <div className="h-3 w-px bg-surface-container-highest" />
-              <div className="flex items-center gap-1.5 text-tsc">
-                <MsIcon name="cloud_done" className="text-[14px] text-primary" />
+              <div className="flex items-center gap-1.5 text-muted-foreground">
+                <PortalIcon name="cloud_done" className="text-[14px] text-primary" />
                 <span>
                   Storage Quota: <strong className="text-on-surface font-semibold">68.4% Nominal</strong>
                 </span>
@@ -496,17 +496,17 @@ export function AuditRetentionStitchPage() {
               <span className="font-bold tracking-wider text-primary uppercase text-[10px]">
                 SEC RULE 17A-4 &amp; FINRA 4511
               </span>
-              <span className="text-tsc">·</span>
-              <span className="tracking-wide text-tsc truncate">
+              <span className="text-muted-foreground">·</span>
+              <span className="tracking-wide text-muted-foreground truncate">
                 WORM RETENTION ARCHITECTURE · AUTOMATED PRUNING · ENCLAVE ATTESTATION VERIFIED
               </span>
             </div>
-            <div className="flex items-center gap-2 pl-4 flex-shrink-0 font-mono text-[10px] text-tsc">
+            <div className="flex items-center gap-2 ps-4 flex-shrink-0 font-mono text-[10px] text-muted-foreground">
               <span className="px-1.5 py-0.5 rounded bg-surface-container font-medium text-on-surface-variant">
                 CLUSTER: LD4-COLD-01
               </span>
               <span className="text-primary font-semibold flex items-center gap-1">
-                <MsIcon name="verified" className="text-[12px]" />
+                <PortalIcon name="verified" className="text-[12px]" />
                 IMMUTABLE
               </span>
             </div>
@@ -516,18 +516,18 @@ export function AuditRetentionStitchPage() {
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-2">
           <div className="flex items-start gap-3.5">
             <div className="w-12 h-12 rounded-xl bg-primary-fixed/40 text-primary flex items-center justify-center flex-shrink-0 shadow-sm mt-0.5">
-              <MsIcon name="hard_drive_2" className="text-[28px]" />
+              <PortalIcon name="hard_drive_2" className="text-[28px]" />
             </div>
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-2xl font-headline font-bold text-on-surface tracking-tight">
                   Retention &amp; Export Scheduling
                 </h1>
-                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-bold font-label tracking-wide uppercase">
+                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-bold font-label tracking-wide uppercase">
                   WORM Vault Active
                 </span>
               </div>
-              <p className="text-sm text-tsc font-body mt-1 max-w-2xl leading-relaxed">
+              <p className="text-sm text-muted-foreground font-body mt-1 max-w-2xl leading-relaxed">
                 Configure compliance data retention horizons, cryptographic WORM archival policies, and recurring
                 multi-cloud audit export pipelines.
               </p>
@@ -539,15 +539,15 @@ export function AuditRetentionStitchPage() {
               onClick={handleManualSnapshot}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold font-label transition-colors shadow-sm"
             >
-              <MsIcon name="download_for_offline" className="text-[16px] text-tsc" />
+              <PortalIcon name="download_for_offline" className="text-[16px] text-muted-foreground" />
               <span>Manual Cold Snapshot</span>
             </button>
             <button
               type="button"
               onClick={handleSaveConfig}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold font-label shadow-sm transition-all"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold font-label shadow-sm transition-all"
             >
-              <MsIcon name="verified_user" className="text-[16px]" />
+              <PortalIcon name="verified_user" className="text-[16px]" />
               <span>Save Configuration</span>
             </button>
           </div>
@@ -556,19 +556,19 @@ export function AuditRetentionStitchPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">Total Audit Records</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">Total Audit Records</span>
               <span className="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-primary">
-                <MsIcon name="receipt_long" className="text-[18px]" />
+                <PortalIcon name="receipt_long" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-headline font-bold text-on-surface tracking-tight">41,842,910</div>
               <div className="flex items-center gap-2 mt-1.5 text-xs font-label">
                 <span className="inline-flex items-center text-primary font-bold">
-                  <MsIcon name="trending_up" className="text-[14px]" />
+                  <PortalIcon name="trending_up" className="text-[14px]" />
                   +6.8% MoM
                 </span>
-                <span className="text-tsc">·</span>
+                <span className="text-muted-foreground">·</span>
                 <span className="text-on-surface-variant truncate">Indexed in WORM vault</span>
               </div>
             </div>
@@ -576,11 +576,11 @@ export function AuditRetentionStitchPage() {
 
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                 Records Older Than 1y
               </span>
               <span className="w-8 h-8 rounded-lg bg-tertiary-fixed flex items-center justify-center text-tertiary">
-                <MsIcon name="history" className="text-[18px]" />
+                <PortalIcon name="history" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
@@ -589,16 +589,16 @@ export function AuditRetentionStitchPage() {
                 <span className="px-2 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed-variant text-[10px] font-bold">
                   {tiersOptimized ? "Compaction Queued" : "Eligible for Cold Storage"}
                 </span>
-                <span className="text-tsc font-medium">34.1% of total</span>
+                <span className="text-muted-foreground font-medium">34.1% of total</span>
               </div>
             </div>
           </div>
 
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">Scheduled Exports</span>
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">Scheduled Exports</span>
               <span className="w-8 h-8 rounded-lg bg-primary-fixed/40 flex items-center justify-center text-primary">
-                <MsIcon name="schedule_send" className="text-[18px]" />
+                <PortalIcon name="schedule_send" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
@@ -606,30 +606,30 @@ export function AuditRetentionStitchPage() {
                 {activeCount} Active Pipelines
               </div>
               <div className="flex items-center gap-2 mt-1.5 text-xs font-label">
-                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-bold">
                   All nominal
                 </span>
-                <span className="text-tsc font-medium">0 failing · 100% SLA</span>
+                <span className="text-muted-foreground font-medium">0 failing · 100% SLA</span>
               </div>
             </div>
           </div>
 
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-[0_4px_20px_rgba(46,50,48,0.04)] flex flex-col justify-between">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+              <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                 Last Automated Export
               </span>
-              <span className="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-tsc">
-                <MsIcon name="done_all" className="text-[18px]" />
+              <span className="w-8 h-8 rounded-lg bg-surface-container-low flex items-center justify-center text-muted-foreground">
+                <PortalIcon name="done_all" className="text-[18px]" />
               </span>
             </div>
             <div className="mt-3">
               <div className="flex items-baseline justify-between">
                 <span className="text-2xl font-headline font-bold text-on-surface tracking-tight">28 mins ago</span>
-                <span className="font-mono text-[11px] text-tsc">0x8f2d...419b</span>
+                <span className="font-mono text-[11px] text-muted-foreground">0x8f2d...419b</span>
               </div>
               <div className="flex items-center gap-1.5 mt-1.5 text-xs font-label text-on-surface-variant truncate">
-                <MsIcon name="send" className="text-[14px] text-primary" />
+                <PortalIcon name="send" className="text-[14px] text-primary" />
                 <span className="truncate">
                   Recipient: <strong className="font-semibold text-on-surface">FINRA / SecOps Audit Trail</strong>
                 </span>
@@ -646,15 +646,15 @@ export function AuditRetentionStitchPage() {
                   <h2 className="text-base font-headline font-bold text-on-surface">
                     Retention Policy &amp; Archival Governance
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-bold font-label uppercase">
+                  <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-bold font-label uppercase">
                     SEC Rule 17a-4 Compliant
                   </span>
                 </div>
-                <p className="text-xs text-tsc font-body mt-0.5">
+                <p className="text-xs text-muted-foreground font-body mt-0.5">
                   Define statutory hold durations, hardware-enforced deletion triggers, and enclave KMS bindings.
                 </p>
               </div>
-              <MsIcon name="policy" className="text-tsc text-[20px]" />
+              <PortalIcon name="policy" className="text-muted-foreground text-[20px]" />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
@@ -665,14 +665,14 @@ export function AuditRetentionStitchPage() {
                 </div>
                 <div className="relative flex items-center">
                   <input
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface pr-10 focus:outline-none cursor-default"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface pe-10 focus:outline-none cursor-default"
                     readOnly
                     type="text"
                     value="2,555 days (7 Years Minimum)"
                   />
-                  <MsIcon name="lock" className="absolute right-3 text-[18px] text-tsc" />
+                  <PortalIcon name="lock" className="absolute end-3 text-[18px] text-muted-foreground" />
                 </div>
-                <p className="text-[11px] text-tsc font-body">
+                <p className="text-[11px] text-muted-foreground font-body">
                   Cryptographically enforced non-erasable and non-rewritable minimum.
                 </p>
               </div>
@@ -686,14 +686,14 @@ export function AuditRetentionStitchPage() {
                     value={purgeStrategy}
                     onChange={(e) => setPurgeStrategy(e.target.value)}
                     aria-label="Purge Strategy"
-                    className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface pr-10 focus:outline-none cursor-pointer"
+                    className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface pe-10 focus:outline-none cursor-pointer"
                   >
                     <option>Soft-Delete (WORM Cold Archival)</option>
                     <option>Hard-Delete (Cryptographic Shredding)</option>
                   </select>
-                  <MsIcon name="expand_more" className="absolute right-3 top-2.5 text-[18px] text-tsc pointer-events-none" />
+                  <PortalIcon name="expand_more" className="absolute end-3 top-2.5 text-[18px] text-muted-foreground pointer-events-none" />
                 </div>
-                <p className="text-[11px] text-tsc font-body">
+                <p className="text-[11px] text-muted-foreground font-body">
                   Preserves tamper-evident Merkle roots for verification.
                 </p>
               </div>
@@ -705,14 +705,14 @@ export function AuditRetentionStitchPage() {
                     value={cloudDestination}
                     onChange={(e) => setCloudDestination(e.target.value)}
                     aria-label="Archive Cloud Destination"
-                    className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface pr-10 focus:outline-none cursor-pointer"
+                    className="w-full appearance-none px-3.5 py-2.5 rounded-xl bg-surface-container-low text-xs font-semibold text-on-surface pe-10 focus:outline-none cursor-pointer"
                   >
                     <option>Amazon S3 Glacier Vault (eu-west-1 / Enclave-Locked)</option>
                     <option>Google Cloud Storage Coldline (Immutable Bucket)</option>
                     <option>Azure Immutable Blob Storage (Hot/Cold Tier)</option>
                     <option>Local Encrypted Hardware Vault (Frankfurt NAS)</option>
                   </select>
-                  <MsIcon name="expand_more" className="absolute right-3 top-2.5 text-[18px] text-tsc pointer-events-none" />
+                  <PortalIcon name="expand_more" className="absolute end-3 top-2.5 text-[18px] text-muted-foreground pointer-events-none" />
                 </div>
               </div>
 
@@ -728,18 +728,18 @@ export function AuditRetentionStitchPage() {
                       navigator.clipboard?.writeText("arn:aws:kms:eu-west-1:941820491:key/audit-worm-2025");
                       toast({ title: "Key ARN Copied", description: "KMS Vault Key ARN copied to clipboard." });
                     }}
-                    className="text-tsc hover:text-primary transition-colors ml-2"
+                    className="text-muted-foreground hover:text-primary transition-colors ms-2"
                     title="Copy Key ARN"
                     aria-label="Copy Key ARN"
                   >
-                    <MsIcon name="content_copy" className="text-[16px]" />
+                    <PortalIcon name="content_copy" className="text-[16px]" />
                   </button>
                 </div>
               </div>
             </div>
 
             <div className="p-3.5 rounded-xl bg-surface-container-low flex items-start gap-3">
-              <MsIcon name="security_update_good" className="text-primary text-[18px] mt-0.5" />
+              <PortalIcon name="security_update_good" className="text-primary text-[18px] mt-0.5" />
               <div className="text-xs text-on-surface-variant leading-relaxed">
                 <strong className="font-semibold text-on-surface">WORM Preservation Guarantee:</strong> Soft-delete
                 migrates purged records into compressed Glacier storage while retaining immutable SHA-256 Merkle proofs
@@ -749,28 +749,28 @@ export function AuditRetentionStitchPage() {
 
             <div className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                   Per-Module Retention Overrides
                 </span>
-                <span className="text-xs text-tsc font-label">{modules.length} Modules Configured (Click Horizon to Extend)</span>
+                <span className="text-xs text-muted-foreground font-label">{modules.length} Modules Configured (Click Horizon to Extend)</span>
               </div>
               <div className="overflow-hidden rounded-xl bg-surface-container-low">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="bg-surface-container text-tsc font-bold font-label uppercase text-[10px] tracking-wider">
+                  <table className="w-full text-start text-xs">
+                    <thead className="bg-surface-container text-muted-foreground font-bold font-label uppercase text-[10px] tracking-wider">
                       <tr>
                         <th className="py-2.5 px-3.5">Module Name</th>
                         <th className="py-2.5 px-3">Horizon</th>
                         <th className="py-2.5 px-3">Footprint</th>
                         <th className="py-2.5 px-3">Trigger</th>
-                        <th className="py-2.5 px-3 text-right">Status</th>
+                        <th className="py-2.5 px-3 text-end">Status</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y-0 text-on-surface font-body">
                       {modules.map((mod) => (
                         <tr key={mod.id} className="hover:bg-surface-container transition-colors">
                           <td className="py-2.5 px-3.5 font-medium flex items-center gap-2">
-                            <MsIcon name={mod.icon} className={`text-[16px] ${mod.iconClass}`} />
+                            <PortalIcon name={mod.icon} className={`text-[16px] ${mod.iconClass}`} />
                             <span>{mod.name}</span>
                           </td>
                           <td className="py-2.5 px-3">
@@ -781,16 +781,16 @@ export function AuditRetentionStitchPage() {
                               className="inline-flex items-center gap-1 bg-surface-container-lowest hover:bg-primary/10 px-2 py-1 rounded-md transition-colors"
                             >
                               <span className="font-mono font-semibold text-[11px]">{mod.horizonDays}</span>
-                              <span className="text-[10px] text-tsc">d</span>
+                              <span className="text-[10px] text-muted-foreground">d</span>
                             </button>
                           </td>
                           <td className="py-2.5 px-3 font-mono text-[11px] text-on-surface-variant">{mod.footprintTb}</td>
-                          <td className="py-2.5 px-3 text-tsc text-[11px]">{mod.trigger}</td>
-                          <td className="py-2.5 px-3 text-right">
+                          <td className="py-2.5 px-3 text-muted-foreground text-[11px]">{mod.trigger}</td>
+                          <td className="py-2.5 px-3 text-end">
                             <span
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 mod.status === "Active"
-                                  ? "bg-primary-fixed text-on-primary-fixed-variant"
+                                  ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                                   : "bg-secondary-fixed text-on-secondary-fixed-variant"
                               }`}
                             >
@@ -811,7 +811,7 @@ export function AuditRetentionStitchPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-base font-headline font-bold text-on-surface">Storage &amp; Growth Trajectory</h2>
-                  <p className="text-xs text-tsc font-body mt-0.5">ClickHouse Cloud Cluster + S3 Glacier Vault</p>
+                  <p className="text-xs text-muted-foreground font-body mt-0.5">ClickHouse Cloud Cluster + S3 Glacier Vault</p>
                 </div>
                 <span className="px-2 py-1 rounded bg-surface-container-low font-mono text-[11px] text-on-surface-variant font-semibold">
                   Tier 1
@@ -823,7 +823,7 @@ export function AuditRetentionStitchPage() {
                   <span className="text-xs font-bold font-label text-on-surface">
                     {tiersOptimized ? "34.1 TB Used (Optimized)" : "38.8 TB Used"}
                   </span>
-                  <span className="text-xs font-mono text-tsc">
+                  <span className="text-xs font-mono text-muted-foreground">
                     50.0 TB Quota ({tiersOptimized ? "68.2%" : "77.6%"})
                   </span>
                 </div>
@@ -840,7 +840,7 @@ export function AuditRetentionStitchPage() {
                     title="Cold Glacier: 18.2 TB"
                   />
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-label text-tsc pt-1">
+                <div className="flex items-center justify-between text-[11px] font-label text-muted-foreground pt-1">
                   <div className="flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-primary" />
                     <span>Hot (Live)</span>
@@ -858,7 +858,7 @@ export function AuditRetentionStitchPage() {
 
               <div className="mt-6 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                     Monthly Ingestion Trend ({selectedMonth.month}: {selectedMonth.tb} TB)
                   </span>
                   <span className="text-[11px] font-mono text-primary font-semibold">Avg +3.1 TB/mo</span>
@@ -882,7 +882,7 @@ export function AuditRetentionStitchPage() {
                         />
                         <span
                           className={`text-[9px] font-mono ${
-                            isSelected ? "font-bold text-primary" : "text-tsc"
+                            isSelected ? "font-bold text-primary" : "text-muted-foreground"
                           }`}
                         >
                           {item.month}
@@ -896,36 +896,36 @@ export function AuditRetentionStitchPage() {
               <div className="mt-5 space-y-2">
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low text-xs">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="bolt" className="text-[16px] text-primary" />
+                    <PortalIcon name="bolt" className="text-[16px] text-primary" />
                     <span className="font-medium text-on-surface">Hot NVMe (ClickHouse Live, 90d)</span>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <span className="font-mono font-bold text-on-surface">6.4 TB</span>
-                    <span className="text-tsc text-[11px] ml-1">(16.5%)</span>
+                    <span className="text-muted-foreground text-[11px] ms-1">(16.5%)</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low text-xs">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="filter_drama" className="text-[16px] text-primary" />
+                    <PortalIcon name="filter_drama" className="text-[16px] text-primary" />
                     <span className="font-medium text-on-surface">Warm SSD (Vector Ingest, 365d)</span>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <span className="font-mono font-bold text-on-surface">
                       {tiersOptimized ? "9.5 TB" : "14.2 TB"}
                     </span>
-                    <span className="text-tsc text-[11px] ml-1">
+                    <span className="text-muted-foreground text-[11px] ms-1">
                       ({tiersOptimized ? "27.8%" : "36.6%"})
                     </span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low text-xs">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="ac_unit" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="ac_unit" className="text-[16px] text-tertiary" />
                     <span className="font-medium text-on-surface">Cold Glacier Vault (WORM Immutable)</span>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <span className="font-mono font-bold text-on-surface">18.2 TB</span>
-                    <span className="text-tsc text-[11px] ml-1">(46.9%)</span>
+                    <span className="text-muted-foreground text-[11px] ms-1">(46.9%)</span>
                   </div>
                 </div>
               </div>
@@ -933,12 +933,12 @@ export function AuditRetentionStitchPage() {
 
             <div className="pt-4 flex items-center justify-between bg-surface-container-low p-3.5 rounded-xl">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc font-label block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground font-label block">
                   Estimated Monthly Storage Fee
                 </span>
                 <span className="text-lg font-headline font-bold text-on-surface">
                   {tiersOptimized ? "$1,458.30" : "$1,842.50"}{" "}
-                  <span className="text-xs font-normal text-tsc">/ mo</span>
+                  <span className="text-xs font-normal text-muted-foreground">/ mo</span>
                 </span>
               </div>
               <button
@@ -960,22 +960,22 @@ export function AuditRetentionStitchPage() {
                 <h2 className="text-lg font-headline font-bold text-on-surface">
                   Automated Compliance &amp; Audit Exports
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-bold font-label">
+                <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-bold font-label">
                   {activeCount} Active
                 </span>
               </div>
-              <p className="text-xs text-tsc font-body mt-0.5">
+              <p className="text-xs text-muted-foreground font-body mt-0.5">
                 Periodic encrypted delivery of audit journals and transaction streams directly to compliance officers,
                 external auditors, and regulatory bodies.
               </p>
             </div>
             <div className="flex items-center gap-3 flex-shrink-0">
               <div className="relative">
-                <MsIcon name="search" className="absolute left-3 top-2.5 text-[16px] text-tsc pointer-events-none" />
+                <PortalIcon name="search" className="absolute start-3 top-2.5 text-[16px] text-muted-foreground pointer-events-none" />
                 <input
                   value={scheduleSearch}
                   onChange={(e) => setScheduleSearch(e.target.value)}
-                  className="pl-9 pr-3 py-2 rounded-lg bg-surface-container-low text-xs text-on-surface placeholder:text-tsc focus:outline-none w-56"
+                  className="ps-9 pe-3 py-2 rounded-lg bg-surface-container-low text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none w-56"
                   placeholder="Search schedules..."
                   type="text"
                 />
@@ -983,9 +983,9 @@ export function AuditRetentionStitchPage() {
               <button
                 type="button"
                 onClick={() => openScheduleDrawer(null)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold font-label shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold font-label shadow-sm transition-colors"
               >
-                <MsIcon name="add" className="text-[16px]" />
+                <PortalIcon name="add" className="text-[16px]" />
                 <span>New Export Schedule</span>
               </button>
             </div>
@@ -993,8 +993,8 @@ export function AuditRetentionStitchPage() {
 
           <div className="overflow-hidden rounded-xl bg-surface-container-low">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-surface-container text-tsc font-bold font-label uppercase text-[10px] tracking-wider">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-surface-container text-muted-foreground font-bold font-label uppercase text-[10px] tracking-wider">
                   <tr>
                     <th className="py-3 px-4">Schedule ID</th>
                     <th className="py-3 px-4">Recipient</th>
@@ -1003,13 +1003,13 @@ export function AuditRetentionStitchPage() {
                     <th className="py-3 px-4">Format</th>
                     <th className="py-3 px-4">Next Run</th>
                     <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y-0 text-on-surface font-body">
                   {filteredSchedules.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-8 text-center text-xs text-tsc">
+                      <td colSpan={8} className="py-8 text-center text-xs text-muted-foreground">
                         No scheduled export pipelines match &ldquo;{scheduleSearch}&rdquo;.
                       </td>
                     </tr>
@@ -1018,7 +1018,7 @@ export function AuditRetentionStitchPage() {
                       <tr key={sched.id} className="hover:bg-surface-container transition-colors">
                         <td
                           className={`py-3 px-4 font-mono font-semibold ${
-                            sched.status === "Active" ? "text-primary" : "text-tsc"
+                            sched.status === "Active" ? "text-primary" : "text-muted-foreground"
                           }`}
                         >
                           {sched.id}
@@ -1030,7 +1030,7 @@ export function AuditRetentionStitchPage() {
                             >
                               {sched.initials}
                             </div>
-                            <span className={`font-medium ${sched.status === "Paused" ? "text-tsc" : ""}`}>
+                            <span className={`font-medium ${sched.status === "Paused" ? "text-muted-foreground" : ""}`}>
                               {sched.recipient}
                             </span>
                           </div>
@@ -1046,27 +1046,27 @@ export function AuditRetentionStitchPage() {
                           </span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className="font-mono text-[11px] font-semibold text-tsc">{sched.format}</span>
+                          <span className="font-mono text-[11px] font-semibold text-muted-foreground">{sched.format}</span>
                         </td>
                         <td className="py-3 px-4">
-                          <span className={`font-medium ${sched.status === "Paused" ? "text-tsc" : "text-on-surface"}`}>
+                          <span className={`font-medium ${sched.status === "Paused" ? "text-muted-foreground" : "text-on-surface"}`}>
                             {sched.nextRunRelative}
                           </span>
-                          <span className="text-tsc text-[11px] block">{sched.nextRunDate}</span>
+                          <span className="text-muted-foreground text-[11px] block">{sched.nextRunDate}</span>
                         </td>
                         <td className="py-3 px-4">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               sched.status === "Active"
-                                ? "bg-primary-fixed text-on-primary-fixed-variant"
-                                : "bg-surface-container-highest text-tsc"
+                                ? "bg-primary-fixed text-primary-foreground-fixed-variant"
+                                : "bg-surface-container-highest text-muted-foreground"
                             }`}
                           >
                             {sched.status}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-right">
-                          <div className="flex items-center justify-end gap-1 text-tsc">
+                        <td className="py-3 px-4 text-end">
+                          <div className="flex items-center justify-end gap-1 text-muted-foreground">
                             <button
                               type="button"
                               onClick={() => {
@@ -1099,7 +1099,7 @@ export function AuditRetentionStitchPage() {
                               title="Trigger Instant Export"
                               aria-label={`Trigger instant export for ${sched.id}`}
                             >
-                              <MsIcon name="bolt" className="text-[16px]" />
+                              <PortalIcon name="bolt" className="text-[16px]" />
                             </button>
                             <button
                               type="button"
@@ -1108,7 +1108,7 @@ export function AuditRetentionStitchPage() {
                               title="Edit Schedule"
                               aria-label={`Edit ${sched.id}`}
                             >
-                              <MsIcon name="edit" className="text-[16px]" />
+                              <PortalIcon name="edit" className="text-[16px]" />
                             </button>
                             <button
                               type="button"
@@ -1127,7 +1127,7 @@ export function AuditRetentionStitchPage() {
                               title={sched.status === "Active" ? "Pause Schedule" : "Resume Schedule"}
                               aria-label={`${sched.status === "Active" ? "Pause" : "Resume"} ${sched.id}`}
                             >
-                              <MsIcon name={sched.status === "Active" ? "pause" : "play_arrow"} className="text-[16px]" />
+                              <PortalIcon name={sched.status === "Active" ? "pause" : "play_arrow"} className="text-[16px]" />
                             </button>
                             <button
                               type="button"
@@ -1139,7 +1139,7 @@ export function AuditRetentionStitchPage() {
                               title="Delete Schedule"
                               aria-label={`Delete ${sched.id}`}
                             >
-                              <MsIcon name="delete" className="text-[16px]" />
+                              <PortalIcon name="delete" className="text-[16px]" />
                             </button>
                           </div>
                         </td>
@@ -1154,8 +1154,8 @@ export function AuditRetentionStitchPage() {
 
         <div className="p-4 rounded-xl bg-surface-container-low flex flex-col md:flex-row md:items-center justify-between gap-4 text-xs font-label">
           <div className="flex items-start gap-3 max-w-3xl">
-            <MsIcon name="verified" className="text-primary text-[20px] flex-shrink-0 mt-0.5" />
-            <p className="text-[11px] text-tsc leading-relaxed">
+            <PortalIcon name="verified" className="text-primary text-[20px] flex-shrink-0 mt-0.5" />
+            <p className="text-[11px] text-muted-foreground leading-relaxed">
               <strong className="text-on-surface font-semibold">
                 SEC Rule 17a-4(f) &amp; FINRA Rule 4511 WORM Retention Standard
               </strong>{" "}
@@ -1163,7 +1163,7 @@ export function AuditRetentionStitchPage() {
               is cryptographically prevented across all configured cold storage enclaves.
             </p>
           </div>
-          <div className="flex items-center gap-4 flex-shrink-0 text-[11px] text-tsc font-mono">
+          <div className="flex items-center gap-4 flex-shrink-0 text-[11px] text-muted-foreground font-mono">
             <span>
               Merkle Root: <strong className="text-on-surface font-normal">0x7c49...b19e</strong>
             </span>
@@ -1185,7 +1185,7 @@ export function AuditRetentionStitchPage() {
           <div className="w-full max-w-[520px] bg-surface-container-lowest rounded-2xl shadow-[0_24px_48px_rgba(46,50,48,0.22)] overflow-hidden">
             <div className="px-7 pt-7 pb-4 bg-surface-container-low/70 flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-error-container/60 flex items-center justify-center flex-shrink-0 text-error shadow-sm">
-                <MsIcon name="warning" className="text-[26px]" />
+                <PortalIcon name="warning" className="text-[26px]" />
               </div>
               <div className="min-w-0 flex-1 pt-0.5">
                 <div className="flex items-center justify-between">
@@ -1196,12 +1196,12 @@ export function AuditRetentionStitchPage() {
                     type="button"
                     aria-label="Close dialog"
                     onClick={() => setDeleteTarget(null)}
-                    className="text-tsc hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors"
+                    className="text-muted-foreground hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors"
                   >
-                    <MsIcon name="close" className="text-[20px]" />
+                    <PortalIcon name="close" className="text-[20px]" />
                   </button>
                 </div>
-                <p className="text-xs text-tsc font-medium mt-1 leading-relaxed">
+                <p className="text-xs text-muted-foreground font-medium mt-1 leading-relaxed">
                   Permanently delete automated export schedule{" "}
                   <span className="font-mono font-semibold text-on-surface">{deleteTarget.id}</span> (
                   <span className="text-on-surface-variant font-medium">{deleteTarget.recipient}</span>)
@@ -1211,7 +1211,7 @@ export function AuditRetentionStitchPage() {
 
             <div className="p-7 space-y-5">
               <div className="bg-error-container/40 p-4 rounded-xl flex items-start gap-3">
-                <MsIcon name="gavel" className="text-error text-[20px] mt-0.5 flex-shrink-0" />
+                <PortalIcon name="gavel" className="text-error text-[20px] mt-0.5 flex-shrink-0" />
                 <p className="text-xs text-on-surface-variant leading-relaxed">
                   <strong className="text-error font-bold block mb-0.5">Regulatory Notice:</strong> Deleting this
                   scheduled export pipeline will immediately halt automated delivery to compliance officers. Historical
@@ -1221,41 +1221,41 @@ export function AuditRetentionStitchPage() {
 
               <div className="bg-surface-container-low p-4 rounded-xl space-y-3">
                 <div className="flex items-center justify-between pb-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-tsc font-label">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground font-label">
                     Pipeline Architecture Snapshot
                   </span>
-                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                     {deleteTarget.status}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                   <div className="bg-surface-container-lowest p-2.5 rounded-lg">
-                    <span className="text-[10px] font-medium text-tsc uppercase tracking-wider block mb-0.5">
+                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-0.5">
                       Schedule ID
                     </span>
                     <span className="font-mono font-bold text-on-surface">{deleteTarget.id}</span>
                   </div>
                   <div className="bg-surface-container-lowest p-2.5 rounded-lg">
-                    <span className="text-[10px] font-medium text-tsc uppercase tracking-wider block mb-0.5">
+                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-0.5">
                       Data Format
                     </span>
                     <span className="font-medium text-on-surface">{deleteTarget.format}</span>
                   </div>
                   <div className="col-span-2 bg-surface-container-lowest p-2.5 rounded-lg">
-                    <span className="text-[10px] font-medium text-tsc uppercase tracking-wider block mb-0.5">
+                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-0.5">
                       Primary Recipient Sink
                     </span>
                     <span className="font-medium text-on-surface font-mono text-[11px]">{deleteTarget.recipient}</span>
                   </div>
                   <div className="bg-surface-container-lowest p-2.5 rounded-lg">
-                    <span className="text-[10px] font-medium text-tsc uppercase tracking-wider block mb-0.5">
+                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-0.5">
                       Cadence
                     </span>
                     <span className="font-medium text-on-surface">{deleteTarget.frequencyDetail}</span>
                   </div>
                   <div className="bg-surface-container-lowest p-2.5 rounded-lg">
-                    <span className="text-[10px] font-medium text-tsc uppercase tracking-wider block mb-0.5">
+                    <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider block mb-0.5">
                       Active Since
                     </span>
                     <span className="font-medium text-on-surface">{deleteTarget.activeSince}</span>
@@ -1278,10 +1278,10 @@ export function AuditRetentionStitchPage() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                     Decommission Justification Reason <span className="text-error">*</span>
                   </label>
-                  <span className="text-[10px] text-tsc">Logged to SEC 17a-4 Audit Trail</span>
+                  <span className="text-[10px] text-muted-foreground">Logged to SEC 17a-4 Audit Trail</span>
                 </div>
                 <textarea
                   value={justificationText}
@@ -1296,17 +1296,17 @@ export function AuditRetentionStitchPage() {
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface bg-surface-container hover:bg-surface-container-high transition-colors"
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface bg-surface-container hover:bg-surface-container-high transition-colors"
               >
                 Cancel &amp; Keep Schedule
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="bg-error hover:bg-on-error-container text-on-error font-semibold rounded-xl px-5 py-2.5 text-xs shadow-sm flex items-center gap-1.5 transition-all"
+                className="bg-error hover:bg-on-error-container text-destructive-foreground font-semibold rounded-xl px-5 py-2.5 text-xs shadow-sm flex items-center gap-1.5 transition-all"
               >
                 <span>Permanently Delete Schedule</span>
-                <MsIcon name="delete" className="text-[16px]" />
+                <PortalIcon name="delete" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -1322,17 +1322,17 @@ export function AuditRetentionStitchPage() {
           <aside
             aria-modal="true"
             role="dialog"
-            className="fixed top-0 right-0 h-full w-[95vw] sm:w-[600px] bg-surface-bright z-50 shadow-2xl flex flex-col justify-between overflow-hidden"
+            className="fixed top-0 end-0 h-full w-[95vw] sm:w-[600px] bg-surface-bright z-50 shadow-2xl flex flex-col justify-between overflow-hidden"
           >
-            <div className="p-6 bg-surface-container-low shrink-0 border-b border-outline-variant/30 relative">
+            <div className="p-6 bg-surface-container-low shrink-0 border-b border-border/30 relative">
               <div className="flex items-start justify-between gap-4">
-                <div className="space-y-1.5 pr-6">
+                <div className="space-y-1.5 pe-6">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-fixed text-on-primary-fixed-variant font-label">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-fixed text-primary-foreground-fixed-variant font-label">
                       {editingScheduleId ? `${editingScheduleId} (Edit Mode)` : "New Export Schedule"}
                     </span>
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide bg-tertiary-fixed text-on-tertiary-fixed font-label flex items-center gap-1">
-                      <MsIcon name="verified" className="text-[13px]" />
+                      <PortalIcon name="verified" className="text-[13px]" />
                       WORM Certified
                     </span>
                   </div>
@@ -1350,7 +1350,7 @@ export function AuditRetentionStitchPage() {
                   aria-label="Close schedule drawer"
                   className="w-8 h-8 rounded-xl bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors shrink-0"
                 >
-                  <MsIcon name="close" className="text-lg" />
+                  <PortalIcon name="close" className="text-lg" />
                 </button>
               </div>
             </div>
@@ -1361,19 +1361,19 @@ export function AuditRetentionStitchPage() {
                   Recipient Email
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-tsc">
-                    <MsIcon name="alternate_email" className="text-[18px]" />
+                  <div className="absolute inset-y-0 start-0 ps-3.5 flex items-center pointer-events-none text-muted-foreground">
+                    <PortalIcon name="alternate_email" className="text-[18px]" />
                   </div>
                   <input
                     value={formRecipient}
                     onChange={(e) => setFormRecipient(e.target.value)}
-                    className="w-full bg-surface-container-low text-on-surface text-xs rounded-xl pl-10 pr-4 py-2.5 font-medium placeholder-tsc focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                    className="w-full bg-surface-container-low text-on-surface text-xs rounded-xl ps-10 pe-4 py-2.5 font-medium placeholder-tsc focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                     placeholder="e.g. auditor@regulator.gov"
                     type="email"
                   />
                 </div>
-                <div className="flex items-center gap-1.5 text-[11px] text-tsc font-label mt-1">
-                  <MsIcon name="lock" className="text-[14px] text-primary" />
+                <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-label mt-1">
+                  <PortalIcon name="lock" className="text-[14px] text-primary" />
                   <span>Multiple emails can be comma-separated. PGP public key encryption enforced.</span>
                 </div>
               </section>
@@ -1393,8 +1393,8 @@ export function AuditRetentionStitchPage() {
                       onClick={() => setFormFrequency(freq)}
                       className={`text-center py-2 px-3 rounded-xl text-xs font-semibold transition-all ${
                         formFrequency === freq
-                          ? "bg-primary text-on-primary shadow-sm"
-                          : "bg-surface text-tsc hover:bg-surface-container"
+                          ? "bg-primary text-primary-foreground shadow-sm"
+                          : "bg-surface text-muted-foreground hover:bg-surface-container"
                       }`}
                     >
                       {freq}
@@ -1403,7 +1403,7 @@ export function AuditRetentionStitchPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-tsc font-label">Day of Week</label>
+                    <label className="text-[11px] font-semibold text-muted-foreground font-label">Day of Week</label>
                     <select
                       value={formDayOfWeek}
                       onChange={(e) => setFormDayOfWeek(e.target.value)}
@@ -1417,7 +1417,7 @@ export function AuditRetentionStitchPage() {
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-semibold text-tsc font-label">Trigger Time (UTC)</label>
+                    <label className="text-[11px] font-semibold text-muted-foreground font-label">Trigger Time (UTC)</label>
                     <input
                       value={formTriggerTime}
                       onChange={(e) => setFormTriggerTime(e.target.value)}
@@ -1447,11 +1447,11 @@ export function AuditRetentionStitchPage() {
                           }
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
                             active
-                              ? "bg-primary-fixed text-on-primary-fixed-variant"
-                              : "bg-surface-container text-tsc hover:bg-surface-container-high"
+                              ? "bg-primary-fixed text-primary-foreground-fixed-variant"
+                              : "bg-surface-container text-muted-foreground hover:bg-surface-container-high"
                           }`}
                         >
-                          {active && <MsIcon name="check" className="text-[14px]" />}
+                          {active && <PortalIcon name="check" className="text-[14px]" />}
                           {mod}
                         </button>
                       );
@@ -1478,9 +1478,9 @@ export function AuditRetentionStitchPage() {
                           className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors ${
                             active
                               ? sev === "Critical"
-                                ? "bg-error-container text-on-error-container"
+                                ? "bg-error-container text-destructive-foreground-container"
                                 : "bg-tertiary-fixed text-on-tertiary-fixed"
-                              : "bg-surface-container text-tsc"
+                              : "bg-surface-container text-muted-foreground"
                           }`}
                         >
                           {sev}
@@ -1497,7 +1497,7 @@ export function AuditRetentionStitchPage() {
                   <input
                     value={formActorFilter}
                     onChange={(e) => setFormActorFilter(e.target.value)}
-                    className="w-full bg-surface-container-low text-on-surface text-xs rounded-xl px-3.5 py-2 font-mono placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                    className="w-full bg-surface-container-low text-on-surface text-xs rounded-xl px-3.5 py-2 font-mono placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     placeholder="e.g. user_*, rule_*, * (All)"
                     type="text"
                   />
@@ -1506,11 +1506,11 @@ export function AuditRetentionStitchPage() {
 
               <section className="space-y-3.5 p-4 bg-surface-container-low rounded-2xl">
                 <h4 className="text-xs font-bold text-on-surface font-label uppercase tracking-wider flex items-center gap-1.5">
-                  <MsIcon name="enhanced_encryption" className="text-[18px] text-primary" />
+                  <PortalIcon name="enhanced_encryption" className="text-[18px] text-primary" />
                   Export Delivery &amp; Cryptographic Packaging
                 </h4>
                 <div className="space-y-2">
-                  <label className="text-[11px] font-semibold text-tsc font-label">Serialization Format</label>
+                  <label className="text-[11px] font-semibold text-muted-foreground font-label">Serialization Format</label>
                   <div className="space-y-2">
                     {(
                       [
@@ -1529,7 +1529,7 @@ export function AuditRetentionStitchPage() {
                         />
                         <div className="text-xs">
                           <span className="font-bold text-on-surface block">{opt.title}</span>
-                          <span className="text-[11px] text-tsc">{opt.desc}</span>
+                          <span className="text-[11px] text-muted-foreground">{opt.desc}</span>
                         </div>
                       </label>
                     ))}
@@ -1537,7 +1537,7 @@ export function AuditRetentionStitchPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-semibold text-tsc font-label">
+                  <label className="text-[11px] font-semibold text-muted-foreground font-label">
                     Compression &amp; Cipher Layer
                   </label>
                   <select
@@ -1553,7 +1553,7 @@ export function AuditRetentionStitchPage() {
 
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <label className="text-[11px] font-semibold text-tsc font-label">
+                    <label className="text-[11px] font-semibold text-muted-foreground font-label">
                       Destination Rail &amp; Endpoint URL
                     </label>
                     <span className="text-[10px] font-bold text-primary">mTLS 1.3 Active</span>
@@ -1569,7 +1569,7 @@ export function AuditRetentionStitchPage() {
                 <div className="p-3 bg-surface rounded-xl flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-on-surface">Attach Cryptographic Merkle Proof</p>
-                    <p className="text-[11px] text-tsc leading-snug">
+                    <p className="text-[11px] text-muted-foreground leading-snug">
                       Include SHA-256 leaf proofs and hardware enclave signature in ZIP bundle.
                     </p>
                   </div>
@@ -1580,7 +1580,7 @@ export function AuditRetentionStitchPage() {
                       className="sr-only peer"
                       type="checkbox"
                     />
-                    <div className="w-10 h-6 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary" />
+                    <div className="w-10 h-6 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary" />
                   </label>
                 </div>
 
@@ -1592,11 +1592,11 @@ export function AuditRetentionStitchPage() {
               </section>
             </div>
 
-            <div className="p-5 bg-surface-container-low shrink-0 border-t border-outline-variant/30 flex items-center justify-between gap-3">
+            <div className="p-5 bg-surface-container-low shrink-0 border-t border-border/30 flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="px-4 py-2 text-xs font-bold text-tsc hover:text-on-surface transition-colors font-label"
+                className="px-4 py-2 text-xs font-bold text-muted-foreground hover:text-on-surface transition-colors font-label"
               >
                 Cancel
               </button>
@@ -1614,16 +1614,16 @@ export function AuditRetentionStitchPage() {
                   }}
                   className="px-3.5 py-2 bg-surface text-on-surface text-xs font-semibold rounded-xl hover:bg-surface-container-high transition-colors shadow-sm flex items-center gap-1.5 font-label"
                 >
-                  <MsIcon name="play_arrow" className="text-[16px]" />
+                  <PortalIcon name="play_arrow" className="text-[16px]" />
                   Test Payload
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveSchedule}
-                  className="px-5 py-2.5 bg-primary text-on-primary text-xs font-semibold rounded-xl shadow-sm hover:opacity-95 active:scale-95 transition-all flex items-center gap-1.5 font-label"
+                  className="px-5 py-2.5 bg-primary text-primary-foreground text-xs font-semibold rounded-xl shadow-sm hover:opacity-95 active:scale-95 transition-all flex items-center gap-1.5 font-label"
                 >
                   <span>Save &amp; Activate Export Schedule</span>
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                 </button>
               </div>
             </div>

@@ -360,12 +360,12 @@ export function TradingPatternsPage() {
               onClick={exportCsv}
               disabled={patterns.bySetup.length === 0}
             >
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Export Patterns CSV
             </Button>
             <Button size="sm" asChild>
               <Link href="/trading-journal">
-                <BookOpen className="mr-1.5 h-4 w-4" />
+                <BookOpen className="me-1.5 h-4 w-4" />
                 Open Trading Journal
               </Link>
             </Button>
@@ -424,13 +424,13 @@ export function TradingPatternsPage() {
               </Button>
             </div>
             <div className="relative sm:w-60">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search setup or symbol..."
                 aria-label="Search setups or symbols"
-                className="h-9 pl-8 text-xs"
+                className="h-9 ps-8 text-xs"
               />
             </div>
           </div>
@@ -609,8 +609,8 @@ export function TradingPatternsPage() {
                       <TableHead>Avg R</TableHead>
                       <TableHead>Avg Hold</TableHead>
                       <TableHead>Expectancy</TableHead>
-                      <TableHead className="text-right">Net P&amp;L</TableHead>
-                      <TableHead className="text-right">Status</TableHead>
+                      <TableHead className="text-end">Net P&amp;L</TableHead>
+                      <TableHead className="text-end">Status</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -667,7 +667,7 @@ export function TradingPatternsPage() {
                           >
                             {formatUsd(row.netPnlUsd, true)}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <Badge
                               variant={
                                 isLowSample

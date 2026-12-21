@@ -106,7 +106,7 @@ export function LivePriceFeedWidget() {
               <div className="w-14 shrink-0">
                 <Sparkline data={s.history} color={isUp ? "#16a34a" : "#dc2626"} height={24} />
               </div>
-              <div className="w-20 shrink-0 text-right">
+              <div className="w-20 shrink-0 text-end">
                 <p className={cn("text-xs font-semibold tabular-nums transition-colors", isUp ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
                   {s.price.toLocaleString("en-US", { minimumFractionDigits: s.decimals, maximumFractionDigits: s.decimals })}
                 </p>

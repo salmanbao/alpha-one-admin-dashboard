@@ -200,7 +200,7 @@ function DualListBox({
           aria-label="Add all"
         >
           <ChevronRight className="h-3.5 w-3.5" />
-          <span className="sr-only md:not-sr-only md:ml-1">Add all</span>
+          <span className="sr-only md:not-sr-only md:ms-1">Add all</span>
         </Button>
         <Button
           type="button"
@@ -211,7 +211,7 @@ function DualListBox({
           aria-label="Remove all"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
-          <span className="sr-only md:not-sr-only md:ml-1">Remove all</span>
+          <span className="sr-only md:not-sr-only md:ms-1">Remove all</span>
         </Button>
       </div>
 
@@ -497,11 +497,11 @@ export function OfferEditPage() {
                 variant="outline"
                 onClick={() => navigate("offer-matching-users", { id })}
               >
-                <Users className="mr-1 h-4 w-4" /> Preview Matching Traders
+                <Users className="me-1 h-4 w-4" /> Preview Matching Traders
               </Button>
             ) : null}
             <Button size="sm" variant="outline" onClick={() => navigate("offer-management")}>
-              <ChevronLeft className="mr-1 h-4 w-4" /> Back to Offers
+              <ChevronLeft className="me-1 h-4 w-4" /> Back to Offers
             </Button>
           </div>
         }
@@ -517,7 +517,7 @@ export function OfferEditPage() {
             className="h-7 px-2 text-xs"
             onClick={() => navigate("offer-matching-users", { id })}
           >
-            <Users className="mr-1 h-3.5 w-3.5" /> Preview Matching Traders
+            <Users className="me-1 h-3.5 w-3.5" /> Preview Matching Traders
           </Button>
           <Button
             size="sm"
@@ -525,7 +525,7 @@ export function OfferEditPage() {
             className="h-7 px-2 text-xs"
             onClick={() => navigate("offer-change-history", { id })}
           >
-            <History className="mr-1 h-3.5 w-3.5" /> View Change History
+            <History className="me-1 h-3.5 w-3.5" /> View Change History
           </Button>
         </div>
       ) : null}
@@ -613,7 +613,7 @@ export function OfferEditPage() {
                       className="h-7 w-fit px-2 text-xs"
                       onClick={() => setImageUrl("")}
                     >
-                      <Trash2 className="mr-1 h-3 w-3" /> Remove image
+                      <Trash2 className="me-1 h-3 w-3" /> Remove image
                     </Button>
                   ) : null}
                 </div>
@@ -742,7 +742,7 @@ export function OfferEditPage() {
           <section className="rounded-lg border bg-card p-4">
             <CollapsibleTrigger
               type="button"
-              className="flex w-full items-center justify-between gap-2 text-left"
+              className="flex w-full items-center justify-between gap-2 text-start"
             >
               <div className="flex items-start gap-2">
                 <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
@@ -886,7 +886,7 @@ export function OfferEditPage() {
               <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogTrigger asChild>
                   <Button size="sm" variant="destructive">
-                    <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
+                    <Trash2 className="me-1 h-3.5 w-3.5" /> Delete
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
@@ -917,17 +917,17 @@ export function OfferEditPage() {
               variant="outline"
               onClick={onSaveAndAdd}
             >
-              <Plus className="mr-1 h-3.5 w-3.5" /> Save and add another
+              <Plus className="me-1 h-3.5 w-3.5" /> Save and add another
             </Button>
             <Button
               size="sm"
               variant="outline"
               onClick={onSaveAndContinue}
             >
-              <Save className="mr-1 h-3.5 w-3.5" /> Save and continue editing
+              <Save className="me-1 h-3.5 w-3.5" /> Save and continue editing
             </Button>
             <Button size="sm" onClick={onSave}>
-              <Save className="mr-1 h-3.5 w-3.5" /> Save
+              <Save className="me-1 h-3.5 w-3.5" /> Save
             </Button>
           </div>
         </div>

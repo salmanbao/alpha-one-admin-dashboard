@@ -169,7 +169,7 @@ export function TenantOffboardingWizard({
                 aria-pressed={retention === "preserve"}
                 onClick={() => setRetention("preserve")}
                 className={cn(
-                  "rounded-md border px-3 py-2.5 text-left transition-colors",
+                  "rounded-md border px-3 py-2.5 text-start transition-colors",
                   retention === "preserve"
                     ? "border-primary bg-primary/5"
                     : "border-border hover:bg-muted/40",
@@ -187,7 +187,7 @@ export function TenantOffboardingWizard({
                 aria-pressed={retention === "purge"}
                 onClick={() => setRetention("purge")}
                 className={cn(
-                  "rounded-md border px-3 py-2.5 text-left transition-colors",
+                  "rounded-md border px-3 py-2.5 text-start transition-colors",
                   retention === "purge"
                     ? "border-destructive bg-destructive/5"
                     : "border-border hover:bg-muted/40",
@@ -258,7 +258,7 @@ export function TenantOffboardingWizard({
                   navigate("approval-center");
                 }}
               >
-                Open Approval Center <ArrowRight className="ml-1 h-3 w-3" />
+                Open Approval Center <ArrowRight className="ms-1 h-3 w-3" />
               </Button>
             </div>
           ) : null}
@@ -280,7 +280,7 @@ export function TenantOffboardingWizard({
           >
             {submitting ? (
               <>
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="me-1.5 h-3.5 w-3.5 animate-spin" />
                 Submitting…
               </>
             ) : approvalPending ? (

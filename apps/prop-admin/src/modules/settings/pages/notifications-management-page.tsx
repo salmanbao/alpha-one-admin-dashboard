@@ -378,7 +378,7 @@ export function NotificationsManagementPage() {
       header: "Audience",
       cell: (n) => (
         <Badge variant="outline" className={cn("text-[10px]", audienceBadgeClass(n.targetAudience))}>
-          <Users className="mr-1 h-3 w-3" />
+          <Users className="me-1 h-3 w-3" />
           {n.targetAudience}
         </Badge>
       ),
@@ -500,7 +500,7 @@ export function NotificationsManagementPage() {
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium text-foreground">
               All Notifications
-              <Badge variant="outline" className="ml-2 text-[10px]">
+              <Badge variant="outline" className="ms-2 text-[10px]">
                 {filtered.length}
               </Badge>
             </p>
@@ -517,7 +517,7 @@ export function NotificationsManagementPage() {
               hint="Tip: schedule notifications to start and end on specific dates so they don't run forever."
               action={
                 <Button size="sm" onClick={() => navigate("notification-edit")}>
-                  <Plus className="mr-1 h-4 w-4" /> Add Notification
+                  <Plus className="me-1 h-4 w-4" /> Add Notification
                 </Button>
               }
             />

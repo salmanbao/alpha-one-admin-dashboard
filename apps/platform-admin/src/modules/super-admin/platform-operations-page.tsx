@@ -342,17 +342,17 @@ export function PlatformOperationsPage() {
               onClick={() => setPlatformTime(new Date())}
               aria-label="Refresh operational snapshot"
             >
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              <RefreshCw className="me-1.5 h-3.5 w-3.5" />
               Refresh
             </Button>
             {canFullInfra ? (
               <Button size="sm" variant="outline" onClick={() => navigate("bridge-sync-log")}>
-                <GitBranch className="mr-1.5 h-3.5 w-3.5" /> Bridge Sync
+                <GitBranch className="me-1.5 h-3.5 w-3.5" /> Bridge Sync
               </Button>
             ) : null}
             {canEmergency ? (
               <Button size="sm" variant="outline" onClick={() => navigate("emergency-controls")}>
-                <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Emergency Controls
+                <ShieldCheck className="me-1.5 h-3.5 w-3.5" /> Emergency Controls
               </Button>
             ) : null}
           </div>
@@ -426,7 +426,7 @@ export function PlatformOperationsPage() {
                       return (
                         <div
                           key={item.id}
-                          className="flex w-full items-center gap-3 px-4 py-3 text-left opacity-85"
+                          className="flex w-full items-center gap-3 px-4 py-3 text-start opacity-85"
                         >
                           {content}
                         </div>
@@ -438,7 +438,7 @@ export function PlatformOperationsPage() {
                         type="button"
                         key={item.id}
                         onClick={() => navigate(item.navigateTo, item.navigateParams)}
-                        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-background/70"
+                        className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-background/70"
                       >
                         {content}
                       </button>
@@ -528,7 +528,7 @@ export function PlatformOperationsPage() {
                 </div>
                 {canSystemHealth ? (
                   <Button size="sm" variant="ghost" onClick={() => navigate("system-health")}>
-                    System Health <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                    System Health <ArrowRight className="ms-1 h-3.5 w-3.5" />
                   </Button>
                 ) : null}
               </div>
@@ -548,7 +548,7 @@ export function PlatformOperationsPage() {
                         key={s.id}
                         onClick={() => setSelectedService(s)}
                         className={cn(
-                          "flex w-full items-center gap-2.5 rounded-md border px-3 py-2.5 text-left transition-colors hover:bg-muted/40",
+                          "flex w-full items-center gap-2.5 rounded-md border px-3 py-2.5 text-start transition-colors hover:bg-muted/40",
                           s.status !== "operational" && "border-amber-500/40 bg-amber-50/30 dark:bg-amber-950/10",
                         )}
                         aria-label={`Inspect ${s.name}`}
@@ -609,7 +609,7 @@ export function PlatformOperationsPage() {
                       return (
                         <div
                           key={s.label}
-                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start"
                           title="Restricted to Super Admin / Security Officer"
                         >
                           {inner}
@@ -622,7 +622,7 @@ export function PlatformOperationsPage() {
                         type="button"
                         key={s.label}
                         onClick={() => navigate(s.navigateTo, s.navigateParams)}
-                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/40"
                       >
                         {inner}
                       </button>
@@ -645,7 +645,7 @@ export function PlatformOperationsPage() {
                   variant="ghost"
                   onClick={() => navigate("cross-tenant-queues")}
                 >
-                  View all <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  View all <ArrowRight className="ms-1 h-3.5 w-3.5" />
                 </Button>
               </CardHeader>
               <CardContent className="p-0">
@@ -655,7 +655,7 @@ export function PlatformOperationsPage() {
                       type="button"
                       key={row.queue}
                       onClick={() => navigate("cross-tenant-queues", { queue: row.queue })}
-                      className="flex w-full items-center justify-between px-4 py-3 text-left text-xs transition-colors hover:bg-muted/40"
+                      className="flex w-full items-center justify-between px-4 py-3 text-start text-xs transition-colors hover:bg-muted/40"
                     >
                       <span className="font-medium text-foreground">{row.label}</span>
                       <span className="inline-flex items-center gap-2 font-mono text-xs font-semibold tabular-nums text-foreground">
@@ -681,10 +681,10 @@ export function PlatformOperationsPage() {
               {canFullInfra ? (
                 <div className="flex items-center gap-1.5">
                   <Button size="sm" variant="ghost" onClick={() => navigate("deployments")}>
-                    <GitBranch className="mr-1.5 h-3.5 w-3.5" /> Deployments
+                    <GitBranch className="me-1.5 h-3.5 w-3.5" /> Deployments
                   </Button>
                   <Button size="sm" variant="ghost" onClick={() => navigate("backups-dr")}>
-                    <Database className="mr-1.5 h-3.5 w-3.5" /> Backups
+                    <Database className="me-1.5 h-3.5 w-3.5" /> Backups
                   </Button>
                 </div>
               ) : null}
@@ -762,7 +762,7 @@ export function PlatformOperationsPage() {
                       }}
                     >
                       Open System Health
-                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                      <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                     </Button>
                   ) : null}
                   {canIncidents ? (

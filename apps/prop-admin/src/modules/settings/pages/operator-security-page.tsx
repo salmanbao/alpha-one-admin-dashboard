@@ -569,7 +569,7 @@ export function OperatorSecurityPage() {
                 setPanicOpen(true);
               }}
             >
-              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+              <ShieldAlert className="me-1.5 h-3.5 w-3.5" />
               Revoke All Staff Sessions
             </Button>
           </div>
@@ -633,7 +633,7 @@ export function OperatorSecurityPage() {
                     className="h-7 px-2 text-xs"
                     onClick={() => setPwdDraft({ ...state.passwordPolicy })}
                   >
-                    <RotateCcw className="mr-1 h-3 w-3" /> Reset
+                    <RotateCcw className="me-1 h-3 w-3" /> Reset
                   </Button>
                 ) : null}
                 <Button
@@ -643,7 +643,7 @@ export function OperatorSecurityPage() {
                   disabled={!pwdDirty}
                   onClick={savePasswordPolicy}
                 >
-                  <Save className="mr-1 h-3 w-3" /> Save
+                  <Save className="me-1 h-3 w-3" /> Save
                 </Button>
               </div>
             </div>
@@ -720,7 +720,7 @@ export function OperatorSecurityPage() {
                     className="h-7 px-2 text-xs"
                     onClick={() => setSessionDraft({ ...state.sessionPolicy })}
                   >
-                    <RotateCcw className="mr-1 h-3 w-3" /> Reset
+                    <RotateCcw className="me-1 h-3 w-3" /> Reset
                   </Button>
                 ) : null}
                 <Button
@@ -730,7 +730,7 @@ export function OperatorSecurityPage() {
                   disabled={!sessionDirty}
                   onClick={saveSessionPolicy}
                 >
-                  <Save className="mr-1 h-3 w-3" /> Save
+                  <Save className="me-1 h-3 w-3" /> Save
                 </Button>
               </div>
             </div>
@@ -804,7 +804,7 @@ export function OperatorSecurityPage() {
                   disabled={!dualDirty}
                   onClick={saveDualApproval}
                 >
-                  <Save className="mr-1 h-3 w-3" /> Save
+                  <Save className="me-1 h-3 w-3" /> Save
                 </Button>
               </div>
             </div>
@@ -884,7 +884,7 @@ export function OperatorSecurityPage() {
                     className="h-7 text-xs capitalize"
                     onClick={() => toggle2faRole(role)}
                   >
-                    {active ? <Check className="mr-1 h-3 w-3" /> : null}
+                    {active ? <Check className="me-1 h-3 w-3" /> : null}
                     {role}
                   </Button>
                 );
@@ -934,9 +934,9 @@ export function OperatorSecurityPage() {
               <span>
                 Your current IP: <code className="font-mono font-semibold text-foreground">{CURRENT_OPERATOR_IP}</code>
                 {!operatorCoveredByAllowlist ? (
-                  <span className="ml-2 text-amber-700 dark:text-amber-400">· Not in allowlist</span>
+                  <span className="ms-2 text-amber-700 dark:text-amber-400">· Not in allowlist</span>
                 ) : (
-                  <span className="ml-2 text-emerald-700 dark:text-emerald-400">· Protected</span>
+                  <span className="ms-2 text-emerald-700 dark:text-emerald-400">· Protected</span>
                 )}
               </span>
               {!state.ipPolicy.allowlist.includes(`${CURRENT_OPERATOR_IP}/32`) &&
@@ -948,7 +948,7 @@ export function OperatorSecurityPage() {
                   className="h-6 px-2 text-[10px]"
                   onClick={() => addAllowIp(`${CURRENT_OPERATOR_IP}/32`)}
                 >
-                  <Plus className="mr-1 h-2.5 w-2.5" /> Add my IP
+                  <Plus className="me-1 h-2.5 w-2.5" /> Add my IP
                 </Button>
               ) : null}
             </div>
@@ -1060,7 +1060,7 @@ export function OperatorSecurityPage() {
                   disabled={!ssoDirty}
                   onClick={saveSsoPolicy}
                 >
-                  <Save className="mr-1 h-3 w-3" /> Save
+                  <Save className="me-1 h-3 w-3" /> Save
                 </Button>
               </div>
             </div>
@@ -1175,7 +1175,7 @@ export function OperatorSecurityPage() {
                 disabled={testingHandshake}
                 onClick={runSsoHandshake}
               >
-                <Zap className="mr-1 h-3 w-3" />
+                <Zap className="me-1 h-3 w-3" />
                 {testingHandshake ? "Testing…" : "Test Handshake"}
               </Button>
             </div>

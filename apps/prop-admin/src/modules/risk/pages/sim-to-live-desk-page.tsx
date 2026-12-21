@@ -250,15 +250,15 @@ export function SimToLiveDeskPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Trader &amp; Sim Login</th>
-                    <th className="px-4 py-2.5 text-right">Track Record</th>
-                    <th className="px-4 py-2.5 text-right">Buffer Carryover</th>
+                    <th className="px-4 py-2.5 text-end">Track Record</th>
+                    <th className="px-4 py-2.5 text-end">Buffer Carryover</th>
                     <th className="px-4 py-2.5">LP Venue &amp; Live Sub-Account</th>
                     <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5 text-right">Actions</th>
+                    <th className="px-4 py-2.5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -270,13 +270,13 @@ export function SimToLiveDeskPage() {
                           {rec.simAccountId} · {rec.traderEmail}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums">
+                      <td className="px-4 py-3 text-end font-mono tabular-nums">
                         <div>{rec.completedPayouts} payouts</div>
                         <div className="text-emerald-600 dark:text-emerald-400">
                           +{rec.netProfitPct}% net
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                      <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                         {formatCurrency(rec.profitBufferCarryoverUsd)}
                       </td>
                       <td className="px-4 py-3">
@@ -299,7 +299,7 @@ export function SimToLiveDeskPage() {
                           </div>
                         ) : null}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <div className="flex flex-wrap justify-end gap-1.5">
                           <Button
                             size="sm"
@@ -307,7 +307,7 @@ export function SimToLiveDeskPage() {
                             className="h-7 text-[11px]"
                             onClick={() => openEditor(rec)}
                           >
-                            <Send className="mr-1 h-3 w-3" />
+                            <Send className="me-1 h-3 w-3" />
                             {rec.status === "eligible" ? "Invite & Allocate" : "Configure LP"}
                           </Button>
                           {rec.status !== "live_active" ? (
@@ -316,7 +316,7 @@ export function SimToLiveDeskPage() {
                               className="h-7 text-[11px]"
                               onClick={() => handleForceActivate(rec)}
                             >
-                              <CheckCircle2 className="mr-1 h-3 w-3" />
+                              <CheckCircle2 className="me-1 h-3 w-3" />
                               Activate Live
                             </Button>
                           ) : null}

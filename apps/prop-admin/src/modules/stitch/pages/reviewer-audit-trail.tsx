@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -230,10 +230,10 @@ export function ReviewerAuditTrailStitchPage() {
         <div className="flex flex-col w-full space-y-5 pb-6">
           <div className="flex flex-col md:flex-row justify-between gap-5">
             <div className="flex flex-col gap-1">
-              <div className="text-xs font-semibold text-tsc">Compliance Review Console</div>
+              <div className="text-xs font-semibold text-muted-foreground">Compliance Review Console</div>
               <div className="text-3xl font-headline font-bold text-on-surface leading-tight">Reviewer Audit Trail</div>
-              <div className="text-xs text-tsc font-mono">
-                <MsIcon name="shield" className="inline mr-1 text-primary" />
+              <div className="text-xs text-muted-foreground font-mono">
+                <PortalIcon name="shield" className="inline me-1 text-primary" />
                 REVIEWER INSPECTION LOG · COMPLIANCE DASHBOARD
               </div>
             </div>
@@ -243,28 +243,28 @@ export function ReviewerAuditTrailStitchPage() {
                 onClick={handleRefresh}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold transition-colors cursor-pointer"
               >
-                <MsIcon name="refresh" className="text-[15px]" />
+                <PortalIcon name="refresh" className="text-[15px]" />
                 <span>Refresh</span>
               </button>
               <button
                 type="button"
                 onClick={() => setExportModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary hover:opacity-95 text-xs font-semibold shadow-sm transition-all cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:opacity-95 text-xs font-semibold shadow-sm transition-all cursor-pointer"
               >
-                <MsIcon name="download" className="text-[15px]" />
+                <PortalIcon name="download" className="text-[15px]" />
                 <span>Export Proofs</span>
               </button>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low text-xs font-mono text-tsc">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface-container-low text-xs font-mono text-muted-foreground">
               <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
               <span className="font-semibold">Path:</span>
               <select
                 value={selectedPath}
                 onChange={(e) => setSelectedPath(e.target.value)}
-                className="bg-transparent text-tsc font-medium outline-none cursor-pointer text-xs"
+                className="bg-transparent text-muted-foreground font-medium outline-none cursor-pointer text-xs"
               >
                 <option value="All">All</option>
                 <option value="overview">overview</option>
@@ -281,17 +281,17 @@ export function ReviewerAuditTrailStitchPage() {
             <button
               type="button"
               onClick={cycleFilter}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-tsc text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-muted-foreground text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
             >
-              <MsIcon name="filter" className="text-[15px]" />
+              <PortalIcon name="filter" className="text-[15px]" />
               <span>Filter: {statusFilter}</span>
             </button>
             <button
               type="button"
               onClick={() => setSearchOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-tsc text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container text-muted-foreground text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
             >
-              <MsIcon name="search" className="text-[15px]" />
+              <PortalIcon name="search" className="text-[15px]" />
               <span>Search</span>
             </button>
             {searchOpen && (
@@ -300,12 +300,12 @@ export function ReviewerAuditTrailStitchPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filter by reviewer, TX ID, or summary..."
-                className="px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary w-64"
+                className="px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-border text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary w-64"
               />
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase text-tsc">
+          <div className="flex items-center gap-2 text-[11px] font-semibold tracking-wider uppercase text-muted-foreground">
             <button
               type="button"
               onClick={() => navigate("overview")}
@@ -334,7 +334,7 @@ export function ReviewerAuditTrailStitchPage() {
                       entry.highlighted ? "bg-primary/10" : "bg-surface-container"
                     }`}
                   >
-                    <MsIcon name="person" className={`text-[20px] ${entry.highlighted ? "text-primary" : "text-tsc"}`} />
+                    <PortalIcon name="person" className={`text-[20px] ${entry.highlighted ? "text-primary" : "text-muted-foreground"}`} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -343,10 +343,10 @@ export function ReviewerAuditTrailStitchPage() {
                         {entry.status}
                       </span>
                     </div>
-                    <div className="text-xs text-tsc mt-0.5">{entry.role}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{entry.role}</div>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                      <span className="px-2 py-0.5 rounded-full bg-surface-container text-tsc font-mono">{entry.timestamp}</span>
-                      <span className="text-tsc">·</span>
+                      <span className="px-2 py-0.5 rounded-full bg-surface-container text-muted-foreground font-mono">{entry.timestamp}</span>
+                      <span className="text-muted-foreground">·</span>
                       <span className="text-on-surface">{entry.headline}</span>
                     </div>
                     <div className="mt-1 text-xs text-on-surface-variant leading-relaxed">{entry.detail}</div>
@@ -357,7 +357,7 @@ export function ReviewerAuditTrailStitchPage() {
                     title="Inspect Reviewer Record"
                     className="p-1.5 rounded-lg hover:bg-surface-container transition-colors flex-shrink-0 cursor-pointer"
                   >
-                    <MsIcon name="more_vert" className="text-[16px] text-tsc" />
+                    <PortalIcon name="more_vert" className="text-[16px] text-muted-foreground" />
                   </button>
                 </div>
               ))}
@@ -365,10 +365,10 @@ export function ReviewerAuditTrailStitchPage() {
           ) : (
             <div className="flex flex-col items-center justify-center py-16 text-center">
               <div className="w-16 h-16 rounded-3xl bg-surface-container flex items-center justify-center mb-4">
-                <MsIcon name="history" className="text-[32px] text-tsc" />
+                <PortalIcon name="history" className="text-[32px] text-muted-foreground" />
               </div>
               <div className="text-lg font-headline font-bold text-on-surface">No Activity</div>
-              <div className="text-sm text-tsc mt-1 max-w-sm">
+              <div className="text-sm text-muted-foreground mt-1 max-w-sm">
                 No reviewer inspection activity matches the active path or search filter.
               </div>
               <button
@@ -399,42 +399,42 @@ export function ReviewerAuditTrailStitchPage() {
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center">
-                    <MsIcon name="search" className="text-[20px] text-tsc" />
+                    <PortalIcon name="search" className="text-[20px] text-muted-foreground" />
                   </div>
                   <div>
                     <div className="font-headline font-bold text-lg text-on-surface">Reviewer Inspection · {inspectedEntry.reviewer}</div>
-                    <div className="text-xs font-mono text-tsc">IN-DEPTH RECORDS REVIEW · COMPLIANCE VERIFICATION</div>
+                    <div className="text-xs font-mono text-muted-foreground">IN-DEPTH RECORDS REVIEW · COMPLIANCE VERIFICATION</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setInspectedEntry(null)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-tsc hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
 
               <div className="space-y-4 mb-4">
                 <div>
-                  <div className="text-xs font-bold text-tsc mb-1">Inspection Subject</div>
+                  <div className="text-xs font-bold text-muted-foreground mb-1">Inspection Subject</div>
                   <div className="bg-surface-container-lowest rounded-xl p-4">
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div>
-                        <span className="text-tsc">Transaction ID:</span>
-                        <span className="ml-2 font-mono text-on-surface font-medium">{inspectedEntry.txId}</span>
+                        <span className="text-muted-foreground">Transaction ID:</span>
+                        <span className="ms-2 font-mono text-on-surface font-medium">{inspectedEntry.txId}</span>
                       </div>
                       <div>
-                        <span className="text-tsc">Amount:</span>
-                        <span className="ml-2 font-mono font-bold text-primary">{inspectedEntry.amount}</span>
+                        <span className="text-muted-foreground">Amount:</span>
+                        <span className="ms-2 font-mono font-bold text-primary">{inspectedEntry.amount}</span>
                       </div>
                       <div>
-                        <span className="text-tsc">Account:</span>
-                        <span className="ml-2 font-mono text-on-surface">{inspectedEntry.account}</span>
+                        <span className="text-muted-foreground">Account:</span>
+                        <span className="ms-2 font-mono text-on-surface">{inspectedEntry.account}</span>
                       </div>
                       <div>
-                        <span className="text-tsc">Status:</span>
-                        <span className="ml-2 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-semibold">
+                        <span className="text-muted-foreground">Status:</span>
+                        <span className="ms-2 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-semibold">
                           {inspectedEntry.status}
                         </span>
                       </div>
@@ -443,7 +443,7 @@ export function ReviewerAuditTrailStitchPage() {
                 </div>
 
                 <div>
-                  <div className="text-xs font-bold text-tsc mb-1">Inspection Checklist</div>
+                  <div className="text-xs font-bold text-muted-foreground mb-1">Inspection Checklist</div>
                   <div className="space-y-2">
                     {checklist.map((item) => (
                       <label
@@ -462,7 +462,7 @@ export function ReviewerAuditTrailStitchPage() {
                         />
                         <div className="text-xs">
                           <span className="font-medium text-on-surface">{item.title}</span>
-                          <div className="text-tsc mt-0.5">{item.desc}</div>
+                          <div className="text-muted-foreground mt-0.5">{item.desc}</div>
                         </div>
                       </label>
                     ))}
@@ -474,16 +474,16 @@ export function ReviewerAuditTrailStitchPage() {
                 <button
                   type="button"
                   onClick={() => setInspectedEntry(null)}
-                  className="px-4 py-2 rounded-lg bg-surface-container text-tsc text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-surface-container text-muted-foreground text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
                 >
                   Close Inspection
                 </button>
                 <button
                   type="button"
                   onClick={handleCompleteReview}
-                  className="px-5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-95 transition-opacity flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-95 transition-opacity flex items-center gap-2 cursor-pointer"
                 >
-                  <MsIcon name="check" className="text-[15px]" />
+                  <PortalIcon name="check" className="text-[15px]" />
                   Complete Review
                 </button>
               </div>
@@ -504,24 +504,24 @@ export function ReviewerAuditTrailStitchPage() {
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                    <MsIcon name="security" className="text-[20px] text-primary" />
+                    <PortalIcon name="security" className="text-[20px] text-primary" />
                   </div>
                   <div>
                     <div className="font-headline font-bold text-lg text-on-surface">Export Cryptographic Proofs</div>
-                    <div className="text-xs font-mono text-tsc">WORM AUDIT TRAIL · CRYPTO-CERTIFICATE EXPORT</div>
+                    <div className="text-xs font-mono text-muted-foreground">WORM AUDIT TRAIL · CRYPTO-CERTIFICATE EXPORT</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setExportModalOpen(false)}
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-tsc hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-colors cursor-pointer"
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
 
               <div className="p-4 rounded-xl bg-surface-container-low mb-4">
-                <div className="text-xs font-semibold text-tsc mb-2">Available Proofs for Export</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-2">Available Proofs for Export</div>
                 <div className="space-y-2">
                   {AVAILABLE_PROOFS.map((proof) => (
                     <label
@@ -537,17 +537,17 @@ export function ReviewerAuditTrailStitchPage() {
                         />
                         <div>
                           <div className="text-sm font-medium text-on-surface">{proof.title}</div>
-                          <div className="text-xs text-tsc mt-0.5">Hash: {proof.hash}</div>
+                          <div className="text-xs text-muted-foreground mt-0.5">Hash: {proof.hash}</div>
                         </div>
                       </div>
-                      <span className="text-[10px] font-mono text-tsc">{proof.time}</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{proof.time}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
               <div className="p-4 rounded-xl bg-surface-container-low mb-4">
-                <div className="text-xs font-semibold text-tsc mb-2">Export Format</div>
+                <div className="text-xs font-semibold text-muted-foreground mb-2">Export Format</div>
                 <div className="flex flex-wrap items-center gap-4">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -586,7 +586,7 @@ export function ReviewerAuditTrailStitchPage() {
                 <button
                   type="button"
                   onClick={() => setExportModalOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-surface-container text-tsc text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-surface-container text-muted-foreground text-xs font-semibold hover:bg-surface-container-high transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -594,9 +594,9 @@ export function ReviewerAuditTrailStitchPage() {
                   type="button"
                   disabled={selectedProofIds.length === 0}
                   onClick={handleExportProofs}
-                  className="px-5 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:opacity-95 disabled:opacity-40 transition-opacity flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:opacity-95 disabled:opacity-40 transition-opacity flex items-center gap-2 cursor-pointer"
                 >
-                  <MsIcon name="download" className="text-[15px]" />
+                  <PortalIcon name="download" className="text-[15px]" />
                   Export Proofs ({selectedProofIds.length})
                 </button>
               </div>

@@ -156,9 +156,9 @@ export function CryptoKytGovernancePage() {
                 <TableRow>
                   <TableHead>Label & Chain</TableHead>
                   <TableHead>Address</TableHead>
-                  <TableHead className="text-right">KYT Risk Score</TableHead>
+                  <TableHead className="text-end">KYT Risk Score</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Governance Action</TableHead>
+                  <TableHead className="text-end">Governance Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -169,7 +169,7 @@ export function CryptoKytGovernancePage() {
                       <div className="text-xs text-muted-foreground">{w.chain}</div>
                     </TableCell>
                     <TableCell className="font-mono text-xs">{w.address}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">{w.kytScore}/100</TableCell>
+                    <TableCell className="text-end font-mono tabular-nums">{w.kytScore}/100</TableCell>
                     <TableCell>
                       <StatusBadge
                         tone={
@@ -183,7 +183,7 @@ export function CryptoKytGovernancePage() {
                         {w.status}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       {w.status === "blocked" ? (
                         <Button size="sm" variant="outline" onClick={() => approveWallet(w.id)}>
                           Clear Hold

@@ -86,7 +86,7 @@ export function DeploymentsPage() {
                 <p className="text-sm font-semibold">Current deployment: {current.version}</p>
                 <p className="text-xs text-muted-foreground">Deployed {current.timestamp} · {current.services} services</p>
               </div>
-              <Badge variant="outline" className="ml-auto border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
+              <Badge variant="outline" className="ms-auto border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
                 In production
               </Badge>
             </CardHeader>
@@ -126,7 +126,7 @@ export function DeploymentsPage() {
                   </Button>
                   {!d.isCurrent && d.status !== "failed" && (
                     <Button size="sm" variant="outline" className="text-xs" onClick={() => handleRollback(d)}>
-                      <ArrowDownCircle className="mr-1 h-3 w-3" /> Rollback
+                      <ArrowDownCircle className="me-1 h-3 w-3" /> Rollback
                     </Button>
                   )}
                 </div>
@@ -151,7 +151,7 @@ export function DeploymentsPage() {
                 <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                 <span className="font-medium">{svc.name}</span>
                 <Badge variant="outline" className="text-[9px]">{svc.version}</Badge>
-                <span className="ml-auto text-[10px] font-medium text-muted-foreground uppercase">{svc.health}</span>
+                <span className="ms-auto text-[10px] font-medium text-muted-foreground uppercase">{svc.health}</span>
               </div>
             ))}
           </CardContent>
@@ -236,7 +236,7 @@ export function DeploymentsPage() {
                       handleRollback(target);
                     }}
                   >
-                    <ArrowDownCircle className="mr-1.5 h-3.5 w-3.5" />
+                    <ArrowDownCircle className="me-1.5 h-3.5 w-3.5" />
                     Initiate Rollback to {inspectedDeployment.version}
                   </Button>
                 )}

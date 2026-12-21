@@ -259,7 +259,7 @@ export function SecurityOverviewPage() {
                     unblockIp(e.ip);
                   }}
                 >
-                  <Undo2 className="mr-1 h-3 w-3" /> Unblock
+                  <Undo2 className="me-1 h-3 w-3" /> Unblock
                 </Button>
               ) : null}
             </div>
@@ -276,7 +276,7 @@ export function SecurityOverviewPage() {
               setBlockTarget({ ip: e.ip, actor: e.actor });
             }}
           >
-            <Ban className="mr-1 h-3 w-3" /> Block IP
+            <Ban className="me-1 h-3 w-3" /> Block IP
           </Button>
         );
       },
@@ -298,17 +298,17 @@ export function SecurityOverviewPage() {
                 className="whitespace-nowrap"
                 onClick={() => setBlockTarget({ ip: unblockedSuspicious[0].ip, actor: unblockedSuspicious[0].actor })}
               >
-                <Ban className="mr-1.5 h-3.5 w-3.5" /> Block IP ({unblockedSuspicious[0].ip})
+                <Ban className="me-1.5 h-3.5 w-3.5" /> Block IP ({unblockedSuspicious[0].ip})
               </Button>
             )}
             {!canManageSecurity ? (
               <Badge variant="outline" className="text-xs">Read-only review</Badge>
             ) : null}
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("tenant-sessions")}>
-              <Users className="mr-1.5 h-3.5 w-3.5" /> Sessions
+              <Users className="me-1.5 h-3.5 w-3.5" /> Sessions
             </Button>
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("abuse-signals")}>
-              <ShieldOff className="mr-1.5 h-3.5 w-3.5" /> Abuse
+              <ShieldOff className="me-1.5 h-3.5 w-3.5" /> Abuse
             </Button>
             {canReadAudit ? (
               <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("audit-log")}>
@@ -385,7 +385,7 @@ export function SecurityOverviewPage() {
                             onClick={() => setRotateTarget(c)}
                             disabled={rotated}
                           >
-                            <RefreshCw className="mr-1 h-3 w-3" /> {rotated ? "Done" : "Rotate"}
+                            <RefreshCw className="me-1 h-3 w-3" /> {rotated ? "Done" : "Rotate"}
                           </Button>
                         ) : null}
                       </div>
@@ -515,7 +515,7 @@ export function SecurityOverviewPage() {
                         variant="destructive"
                         onClick={() => setBlockTarget({ ip: selectedEvent.ip, actor: selectedEvent.actor })}
                       >
-                        <Ban className="mr-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
+                        <Ban className="me-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
                       </Button>
                     ) : canManageSecurity && selectedEvent.ip !== "—" && blockedIps.includes(selectedEvent.ip) ? (
                       <Button
@@ -523,7 +523,7 @@ export function SecurityOverviewPage() {
                         variant="outline"
                         onClick={() => unblockIp(selectedEvent.ip)}
                       >
-                        <Undo2 className="mr-1.5 h-3.5 w-3.5" /> Unblock IP ({selectedEvent.ip})
+                        <Undo2 className="me-1.5 h-3.5 w-3.5" /> Unblock IP ({selectedEvent.ip})
                       </Button>
                     ) : null}
                     {canReadAudit ? (

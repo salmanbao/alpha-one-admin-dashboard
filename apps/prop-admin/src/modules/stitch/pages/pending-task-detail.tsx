@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -46,7 +46,7 @@ const INITIAL_NOTES: DeskNote[] = [
     author: "Marcus Vance",
     initials: "MV",
     badge: "Principal Admin",
-    avatarBg: "bg-primary text-on-primary",
+    avatarBg: "bg-primary text-primary-foreground",
     time: "2h ago",
     body: "Sumsub KYC Level 3 biometric facial liveness test passed clean. PEP / Sanctions screening returned 0 hits across OFAC, EU, and UK HMT registries.",
   },
@@ -65,7 +65,7 @@ const INITIAL_NOTES: DeskNote[] = [
     initials: "MV",
     badge: "Desk Lead (You)",
     isSelf: true,
-    avatarBg: "bg-primary text-on-primary",
+    avatarBg: "bg-primary text-primary-foreground",
     time: "35m ago",
     body: "Bridge sync verified with LD4 gateway. Awaiting secondary compliance sign-off before funded account credentials generate. Contract payload is drafted and ready for one-click release.",
   },
@@ -105,14 +105,14 @@ const INITIAL_TIMELINE: TimelineEvent[] = [
     title: "Task created automatically",
     detail: "EvaluationEngine-01 ingested metric threshold breach (Target +5.0%)",
     time: "08:30 UTC",
-    dotClass: "bg-tsc",
+    dotClass: "bg-muted-foreground",
   },
 ];
 
 const INITIAL_TAGS: OperationalTag[] = [
   { label: "Phase 2 Pass", className: "bg-surface-container text-on-surface" },
-  { label: "SLA Urgent", className: "bg-error-container text-on-error-container" },
-  { label: "Funded Contract", className: "bg-primary-fixed text-on-primary-fixed" },
+  { label: "SLA Urgent", className: "bg-error-container text-destructive-foreground-container" },
+  { label: "Funded Contract", className: "bg-primary-fixed text-primary-foreground-fixed" },
   { label: "Alpha Capital", className: "bg-surface-container text-on-surface" },
   { label: "VIP Fast-Track", className: "bg-tertiary-fixed text-on-tertiary-fixed" },
 ];
@@ -173,7 +173,7 @@ export function PendingTaskDetailStitchPage() {
         initials: "MV",
         badge: "Desk Lead (You)",
         isSelf: true,
-        avatarBg: "bg-primary text-on-primary",
+        avatarBg: "bg-primary text-primary-foreground",
         time: "Just now",
         body: trimmed,
       },
@@ -233,12 +233,12 @@ export function PendingTaskDetailStitchPage() {
 
   const statusPillClass =
     status === "Resolved & Approved"
-      ? "bg-primary text-on-primary"
+      ? "bg-primary text-primary-foreground"
       : status === "Rejected"
-      ? "bg-error-container text-on-error-container"
+      ? "bg-error-container text-destructive-foreground-container"
       : status === "Snoozed"
       ? "bg-secondary-container text-on-secondary-container"
-      : "bg-primary-fixed text-on-primary-fixed";
+      : "bg-primary-fixed text-primary-foreground-fixed";
 
   return (
     <>
@@ -249,19 +249,19 @@ export function PendingTaskDetailStitchPage() {
               <button className="hover:text-primary transition-colors" type="button" onClick={() => navigate("overview")}>
                 Home
               </button>
-              <span className="text-outline-variant font-sans">/</span>
+              <span className="text-muted-foreground/60 font-sans">/</span>
               <button className="hover:text-primary transition-colors" type="button" onClick={() => navigate("settings")}>
                 Platform Operations
               </button>
-              <span className="text-outline-variant font-sans">/</span>
+              <span className="text-muted-foreground/60 font-sans">/</span>
               <button className="hover:text-primary transition-colors" type="button" onClick={() => navigate("pending-tasks")}>
                 Operational Hub
               </button>
-              <span className="text-outline-variant font-sans">/</span>
+              <span className="text-muted-foreground/60 font-sans">/</span>
               <button className="hover:text-primary transition-colors" type="button" onClick={() => navigate("pending-tasks")}>
                 Pending Tasks
               </button>
-              <span className="text-outline-variant font-sans">/</span>
+              <span className="text-muted-foreground/60 font-sans">/</span>
               <span className="text-on-surface font-semibold">TASK-94182</span>
             </nav>
             <button
@@ -269,7 +269,7 @@ export function PendingTaskDetailStitchPage() {
               type="button"
               onClick={() => navigate("pending-tasks")}
             >
-              <MsIcon name="arrow_back" className="text-[16px]" />
+              <PortalIcon name="arrow_back" className="text-[16px]" />
               <span>Back to Pending Tasks</span>
             </button>
           </div>
@@ -280,19 +280,19 @@ export function PendingTaskDetailStitchPage() {
                 <span className="text-on-surface font-semibold tracking-wide">UID:</span>
                 TSK-2025-94182
               </span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span>
                 <strong className="text-on-surface font-semibold font-body">Tenant:</strong> Alpha Capital Media (
                 <code className="text-primary font-mono text-[11px]">tenant_acm_91823a</code>)
               </span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span className="flex items-center gap-1 text-tertiary">
-                <MsIcon name="timer" className="text-[14px]" />
+                <PortalIcon name="timer" className="text-[14px]" />
                 <span className="font-sans font-semibold">SLA: 2h 45m Remaining (Tier 1 P1)</span>
               </span>
             </div>
-            <div className="flex items-center gap-2 font-mono text-[11px] text-tsc">
-              <MsIcon name="enhanced_encryption" className="text-[14px]" />
+            <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
+              <PortalIcon name="enhanced_encryption" className="text-[14px]" />
               <span className="hidden sm:inline">Merkle:</span>
               0x9f4a...8812
             </div>
@@ -301,8 +301,8 @@ export function PendingTaskDetailStitchPage() {
 
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 p-6 rounded-xl bg-surface-container-lowest shadow-sm">
           <div className="flex items-start gap-4">
-            <div className="w-12 h-12 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-sm mt-0.5">
-              <MsIcon name="assignment_turned_in" className="text-2xl" />
+            <div className="w-12 h-12 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0 shadow-sm mt-0.5">
+              <PortalIcon name="assignment_turned_in" className="text-2xl" />
             </div>
             <div className="space-y-2">
               <div className="flex items-center flex-wrap gap-2">
@@ -319,7 +319,7 @@ export function PendingTaskDetailStitchPage() {
                 </span>
               </div>
               <h1 className="font-headline font-bold text-xl md:text-2xl text-on-surface leading-tight">
-                Elena Althaus (<span className="font-mono text-lg font-normal text-tsc">#MT5-882049</span>) — Phase 2 Funded Verification
+                Elena Althaus (<span className="font-mono text-lg font-normal text-muted-foreground">#MT5-882049</span>) — Phase 2 Funded Verification
               </h1>
             </div>
           </div>
@@ -329,7 +329,7 @@ export function PendingTaskDetailStitchPage() {
               type="button"
               onClick={() => setAssignModalOpen(true)}
             >
-              <MsIcon name="person_add" className="text-[17px]" />
+              <PortalIcon name="person_add" className="text-[17px]" />
               <span>Assign</span>
             </button>
             <button
@@ -337,24 +337,24 @@ export function PendingTaskDetailStitchPage() {
               type="button"
               onClick={() => setSnoozeModalOpen(true)}
             >
-              <MsIcon name="schedule" className="text-[17px]" />
+              <PortalIcon name="schedule" className="text-[17px]" />
               <span>Snooze</span>
             </button>
             <button
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error-container hover:opacity-90 text-on-error-container text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error-container hover:opacity-90 text-destructive-foreground-container text-xs font-semibold transition-colors"
               type="button"
               onClick={() => setRejectModalOpen(true)}
             >
-              <MsIcon name="cancel" className="text-[17px]" />
+              <PortalIcon name="cancel" className="text-[17px]" />
               <span>Reject</span>
             </button>
             <button
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-xs font-bold transition-colors shadow-sm disabled:opacity-60"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-colors shadow-sm disabled:opacity-60"
               disabled={status === "Resolved & Approved"}
               type="button"
               onClick={handleResolveApprove}
             >
-              <MsIcon name="verified" className="text-[18px]" />
+              <PortalIcon name="verified" className="text-[18px]" />
               <span>{status === "Resolved & Approved" ? "Approved & Released" : "Resolve & Approve Payout / Account"}</span>
             </button>
           </div>
@@ -363,45 +363,45 @@ export function PendingTaskDetailStitchPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex items-start justify-between">
             <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Created At</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Created At</span>
               <div className="font-headline font-bold text-lg text-on-surface">Today 08:30:14 UTC</div>
               <div className="text-xs text-on-surface-variant flex items-center gap-1 pt-1">
-                <MsIcon name="smart_toy" className="text-[14px] text-primary" />
+                <PortalIcon name="smart_toy" className="text-[14px] text-primary" />
                 <span>4h 12m ago by Auto-Eval Engine v4.8</span>
               </div>
             </div>
-            <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-tsc">
-              <MsIcon name="event_available" className="text-lg" />
+            <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-muted-foreground">
+              <PortalIcon name="event_available" className="text-lg" />
             </div>
           </div>
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex items-start justify-between">
             <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Due Date / SLA Deadline</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Due Date / SLA Deadline</span>
               <div className="font-headline font-bold text-lg text-on-surface">Today 15:30:00 UTC</div>
               <div className="text-xs text-on-surface-variant flex items-center gap-1 pt-1">
-                <MsIcon name="flag" className="text-[14px] text-tertiary" />
+                <PortalIcon name="flag" className="text-[14px] text-tertiary" />
                 <span>Standard Tier-1 Target SLA: 7h 00m</span>
               </div>
             </div>
-            <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-tsc">
-              <MsIcon name="alarm" className="text-lg" />
+            <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-muted-foreground">
+              <PortalIcon name="alarm" className="text-lg" />
             </div>
           </div>
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex items-start justify-between">
             <div className="space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Time Until Due / SLA Clock</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Time Until Due / SLA Clock</span>
               <div className="font-mono font-bold text-2xl text-primary tracking-tight" id="sla-countdown">
                 02:47:46
               </div>
               <div className="text-xs text-on-surface-variant flex items-center gap-1.5 pt-0.5">
                 <span className="w-2 h-2 rounded-full bg-primary"></span>
                 <span className="font-medium text-on-surface">Status: {status === "Snoozed" ? "Paused (Snoozed)" : "On Track"}</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span>Buffer: 38%</span>
               </div>
             </div>
             <div className="w-11 h-11 rounded-xl bg-primary-fixed/40 flex items-center justify-center">
-              <MsIcon name="hourglass_top" className="text-[22px] text-primary" />
+              <PortalIcon name="hourglass_top" className="text-[22px] text-primary" />
             </div>
           </div>
         </div>
@@ -411,7 +411,7 @@ export function PendingTaskDetailStitchPage() {
             <div className="p-6 rounded-xl bg-surface-container-lowest shadow-sm space-y-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="fact_check" className="text-primary text-xl" />
+                  <PortalIcon name="fact_check" className="text-primary text-xl" />
                   <h2 className="font-headline font-bold text-base text-on-surface">Task Overview &amp; Dispatch Trigger</h2>
                 </div>
                 <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded bg-surface-container text-on-surface-variant">
@@ -425,51 +425,51 @@ export function PendingTaskDetailStitchPage() {
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-surface-container-low text-xs">
                 <div className="space-y-1">
-                  <div className="text-[11px] text-tsc uppercase font-semibold">Account Login</div>
+                  <div className="text-[11px] text-muted-foreground uppercase font-semibold">Account Login</div>
                   <div className="font-mono font-bold text-on-surface text-sm">#MT5-882049</div>
                   <div className="text-[10px] text-on-surface-variant">MT5 Institutional LD4</div>
                 </div>
                 <div className="space-y-1">
-                  <div className="text-[11px] text-tsc uppercase font-semibold">Challenge Type</div>
+                  <div className="text-[11px] text-muted-foreground uppercase font-semibold">Challenge Type</div>
                   <div className="font-semibold text-on-surface text-sm truncate">Two-Phase Std 100k</div>
                   <div className="text-[10px] text-on-surface-variant">Capital Scale Tier 1</div>
                 </div>
                 <div className="space-y-1">
-                  <div className="text-[11px] text-tsc uppercase font-semibold">Net Profit</div>
+                  <div className="text-[11px] text-muted-foreground uppercase font-semibold">Net Profit</div>
                   <div className="font-mono font-bold text-primary text-sm">+$5,240.00 (+5.24%)</div>
                   <div className="text-[10px] text-on-surface-variant">Target: $5,000.00</div>
                 </div>
                 <div className="space-y-1">
-                  <div className="text-[11px] text-tsc uppercase font-semibold">Max Daily Drawdown</div>
+                  <div className="text-[11px] text-muted-foreground uppercase font-semibold">Max Daily Drawdown</div>
                   <div className="font-mono font-semibold text-on-surface text-sm">1.84%</div>
                   <div className="text-[10px] text-on-surface-variant">Limit Ceiling: 5.0%</div>
                 </div>
                 <div className="space-y-1">
-                  <div className="text-[11px] text-tsc uppercase font-semibold">Max Total Drawdown</div>
+                  <div className="text-[11px] text-muted-foreground uppercase font-semibold">Max Total Drawdown</div>
                   <div className="font-mono font-semibold text-on-surface text-sm">2.41%</div>
                   <div className="text-[10px] text-on-surface-variant">Limit Ceiling: 10.0%</div>
                 </div>
                 <div className="space-y-1">
-                  <div className="text-[11px] text-tsc uppercase font-semibold">Source Event Link</div>
+                  <div className="text-[11px] text-muted-foreground uppercase font-semibold">Source Event Link</div>
                   <button
                     className="font-mono text-primary hover:underline inline-flex items-center gap-1 font-semibold text-xs truncate"
                     type="button"
                     onClick={() => navigate("account-event-detail")}
                   >
                     <span>evt_01JWM48AK9</span>
-                    <MsIcon name="open_in_new" className="text-[13px]" />
+                    <PortalIcon name="open_in_new" className="text-[13px]" />
                   </button>
                   <div className="text-[10px] text-on-surface-variant">Eval Passed Trigger</div>
                 </div>
               </div>
               <div className="flex items-center gap-4 p-3 rounded-xl bg-surface-container">
-                <div className="w-12 h-12 rounded-lg shrink-0 bg-primary text-on-primary font-bold flex items-center justify-center text-sm">
+                <div className="w-12 h-12 rounded-lg shrink-0 bg-primary text-primary-foreground font-bold flex items-center justify-center text-sm">
                   EA
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-on-surface truncate">Biometric Facial Verification Cleared</span>
-                    <MsIcon name="verified" className="text-primary text-[16px]" />
+                    <PortalIcon name="verified" className="text-primary text-[16px]" />
                   </div>
                   <p className="text-[11px] text-on-surface-variant truncate">
                     Sumsub Liveness Score: 99.8% · Document: German National Identity Card · Match Confidence: High
@@ -488,7 +488,7 @@ export function PendingTaskDetailStitchPage() {
             <div className="p-6 rounded-xl bg-surface-container-lowest shadow-sm space-y-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="forum" className="text-primary text-xl" />
+                  <PortalIcon name="forum" className="text-primary text-xl" />
                   <h2 className="font-headline font-bold text-base text-on-surface">Operator Discussion &amp; Desk Notes</h2>
                 </div>
                 <span className="px-2 py-0.5 text-xs rounded-full bg-surface-container text-on-surface-variant font-semibold">
@@ -512,14 +512,14 @@ export function PendingTaskDetailStitchPage() {
                           <span className="text-xs font-bold text-on-surface">{n.author}</span>
                           <span
                             className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${
-                              n.isSelf ? "bg-primary-fixed text-on-primary-fixed font-semibold" : "bg-surface-container text-on-surface-variant"
+                              n.isSelf ? "bg-primary-fixed text-primary-foreground-fixed font-semibold" : "bg-surface-container text-on-surface-variant"
                             }`}
                           >
                             {n.badge}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-tsc">{n.time}</span>
+                          <span className="text-[11px] text-muted-foreground">{n.time}</span>
                           {n.isSelf && (
                             <>
                               <button
@@ -532,7 +532,7 @@ export function PendingTaskDetailStitchPage() {
                               >
                                 Edit
                               </button>
-                              <span className="text-outline-variant text-[10px]">·</span>
+                              <span className="text-muted-foreground/60 text-[10px]">·</span>
                               <button
                                 className="text-error hover:opacity-80 text-[11px] font-medium transition-colors"
                                 type="button"
@@ -554,14 +554,14 @@ export function PendingTaskDetailStitchPage() {
                           />
                           <div className="flex justify-end gap-2">
                             <button
-                              className="px-2.5 py-1 rounded text-[11px] font-semibold bg-surface-container-low text-tsc"
+                              className="px-2.5 py-1 rounded text-[11px] font-semibold bg-surface-container-low text-muted-foreground"
                               type="button"
                               onClick={() => setEditingNoteId(null)}
                             >
                               Cancel
                             </button>
                             <button
-                              className="px-2.5 py-1 rounded text-[11px] font-bold bg-primary text-on-primary"
+                              className="px-2.5 py-1 rounded text-[11px] font-bold bg-primary text-primary-foreground"
                               type="button"
                               onClick={() => handleSaveEditedNote(n.id)}
                             >
@@ -587,21 +587,21 @@ export function PendingTaskDetailStitchPage() {
                     value={commentInput}
                     onChange={(e) => setCommentInput(e.target.value)}
                   />
-                  <div className="absolute bottom-2.5 right-3 text-[10px] font-mono text-tsc" id="char-counter">
+                  <div className="absolute bottom-2.5 end-3 text-[10px] font-mono text-muted-foreground" id="char-counter">
                     {commentInput.length} / 500
                   </div>
                 </div>
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <div className="flex items-center gap-1.5 text-[11px] text-tsc">
-                    <MsIcon name="lock" className="text-[15px] text-primary" />
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    <PortalIcon name="lock" className="text-[15px] text-primary" />
                     <span>Internal Audit Visible Only</span>
                   </div>
                   <button
-                    className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-colors shadow-sm flex items-center gap-1.5"
                     type="button"
                     onClick={handlePostNote}
                   >
-                    <MsIcon name="send" className="text-[16px]" />
+                    <PortalIcon name="send" className="text-[16px]" />
                     <span>Post Note</span>
                   </button>
                 </div>
@@ -611,20 +611,20 @@ export function PendingTaskDetailStitchPage() {
             <div className="p-6 rounded-xl bg-surface-container-lowest shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="history" className="text-primary text-xl" />
+                  <PortalIcon name="history" className="text-primary text-xl" />
                   <h2 className="font-headline font-bold text-base text-on-surface">Audit Trail &amp; Lifecycle Transitions</h2>
                 </div>
-                <span className="text-[11px] font-mono text-tsc">{timeline.length} events recorded</span>
+                <span className="text-[11px] font-mono text-muted-foreground">{timeline.length} events recorded</span>
               </div>
-              <div className="relative pl-6 space-y-6 before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container">
+              <div className="relative ps-6 space-y-6 before:content-[''] before:absolute before:start-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container">
                 {timeline.map((ev) => (
                   <div key={ev.id} className="relative flex items-start justify-between gap-4">
-                    <div className={`absolute -left-6 top-1 w-3 h-3 rounded-full ${ev.dotClass} ring-4 ring-surface-container-lowest`}></div>
+                    <div className={`absolute -start-6 top-1 w-3 h-3 rounded-full ${ev.dotClass} ring-4 ring-surface-container-lowest`}></div>
                     <div className="space-y-0.5 text-xs">
                       <div className="font-semibold text-on-surface">{ev.title}</div>
                       <div className="text-on-surface-variant text-[11px]">{ev.detail}</div>
                     </div>
-                    <span className="font-mono text-[11px] text-tsc shrink-0">{ev.time}</span>
+                    <span className="font-mono text-[11px] text-muted-foreground shrink-0">{ev.time}</span>
                   </div>
                 ))}
               </div>
@@ -635,24 +635,24 @@ export function PendingTaskDetailStitchPage() {
             <div className="p-6 rounded-xl bg-surface-container-lowest shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="badge" className="text-primary text-xl" />
+                  <PortalIcon name="badge" className="text-primary text-xl" />
                   <h2 className="font-headline font-bold text-base text-on-surface">Assigned Operator</h2>
                 </div>
                 <span className="w-2.5 h-2.5 rounded-full bg-primary" title="Online & Active"></span>
               </div>
               <div className="flex items-center gap-3.5 p-3 rounded-xl bg-surface-container-low">
-                <div className="w-12 h-12 rounded-xl bg-primary text-on-primary flex items-center justify-center font-bold text-base shadow-sm shrink-0">
+                <div className="w-12 h-12 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-base shadow-sm shrink-0">
                   {operator.initials}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-sm text-on-surface truncate">{operator.name}</div>
                   <div className="text-xs text-on-surface-variant truncate">{operator.role}</div>
-                  <div className="text-[11px] font-mono text-tsc pt-0.5">{operator.desk}</div>
+                  <div className="text-[11px] font-mono text-muted-foreground pt-0.5">{operator.desk}</div>
                 </div>
               </div>
               <div className="px-3.5 py-2.5 rounded-xl bg-surface-container flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2 text-on-surface font-medium">
-                  <MsIcon name="task_alt" className="text-primary text-[17px]" />
+                  <PortalIcon name="task_alt" className="text-primary text-[17px]" />
                   <span>{operator.tasksToday} tasks assigned today</span>
                 </div>
                 <span className="font-mono font-bold text-primary">98% on-time</span>
@@ -662,7 +662,7 @@ export function PendingTaskDetailStitchPage() {
                 type="button"
                 onClick={() => setAssignModalOpen(true)}
               >
-                <MsIcon name="sync_alt" className="text-[16px]" />
+                <PortalIcon name="sync_alt" className="text-[16px]" />
                 <span>Reassign Task</span>
               </button>
             </div>
@@ -670,20 +670,20 @@ export function PendingTaskDetailStitchPage() {
             <div className="p-6 rounded-xl bg-surface-container-lowest shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="hub" className="text-primary text-xl" />
+                  <PortalIcon name="hub" className="text-primary text-xl" />
                   <h2 className="font-headline font-bold text-base text-on-surface">Related Platform Entities</h2>
                 </div>
-                <span className="text-xs text-tsc font-mono">5 Links</span>
+                <span className="text-xs text-muted-foreground font-mono">5 Links</span>
               </div>
               <div className="space-y-2.5">
                 <button
-                  className="w-full text-left group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
+                  className="w-full text-start group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
                   type="button"
                   onClick={() => navigate("trader-detail")}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MsIcon name="person" className="text-tsc group-hover:text-primary transition-colors text-[18px]" />
+                      <PortalIcon name="person" className="text-muted-foreground group-hover:text-primary transition-colors text-[18px]" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate">
                           Elena Althaus (#TRD-94182)
@@ -691,19 +691,19 @@ export function PendingTaskDetailStitchPage() {
                         <div className="text-[11px] text-on-surface-variant">Trader Profile Dossier</div>
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-primary-fixed text-on-primary-fixed shrink-0">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-primary-fixed text-primary-foreground-fixed shrink-0">
                       KYC Approved
                     </span>
                   </div>
                 </button>
                 <button
-                  className="w-full text-left group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
+                  className="w-full text-start group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
                   type="button"
                   onClick={() => navigate("account-workspace")}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MsIcon name="query_stats" className="text-tsc group-hover:text-primary transition-colors text-[18px]" />
+                      <PortalIcon name="query_stats" className="text-muted-foreground group-hover:text-primary transition-colors text-[18px]" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate">MT5-882049</div>
                         <div className="text-[11px] text-on-surface-variant font-mono">Server: LD4-PRD-01</div>
@@ -713,13 +713,13 @@ export function PendingTaskDetailStitchPage() {
                   </div>
                 </button>
                 <button
-                  className="w-full text-left group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
+                  className="w-full text-start group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
                   type="button"
                   onClick={() => navigate("kyc-record-detail")}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MsIcon name="verified_user" className="text-tsc group-hover:text-primary transition-colors text-[18px]" />
+                      <PortalIcon name="verified_user" className="text-muted-foreground group-hover:text-primary transition-colors text-[18px]" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate">
                           KYC Record #KYC-94182
@@ -733,13 +733,13 @@ export function PendingTaskDetailStitchPage() {
                   </div>
                 </button>
                 <button
-                  className="w-full text-left group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
+                  className="w-full text-start group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
                   type="button"
                   onClick={() => navigate("challenges")}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MsIcon name="workspace_premium" className="text-tsc group-hover:text-primary transition-colors text-[18px]" />
+                      <PortalIcon name="workspace_premium" className="text-muted-foreground group-hover:text-primary transition-colors text-[18px]" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate">
                           Two-Phase Standard 100k
@@ -747,17 +747,17 @@ export function PendingTaskDetailStitchPage() {
                         <div className="text-[11px] text-on-surface-variant">Capital Allocation Track</div>
                       </div>
                     </div>
-                    <MsIcon name="chevron_right" className="text-on-surface-variant text-[16px] group-hover:translate-x-0.5 transition-transform shrink-0" />
+                    <PortalIcon name="chevron_right" className="text-on-surface-variant text-[16px] group-hover:translate-x-0.5 transition-transform shrink-0" />
                   </div>
                 </button>
                 <button
-                  className="w-full text-left group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
+                  className="w-full text-start group block p-3 rounded-xl bg-surface-container-low hover:bg-surface-container transition-all"
                   type="button"
                   onClick={() => navigate("payouts-pending")}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <MsIcon name="payments" className="text-tsc group-hover:text-primary transition-colors text-[18px]" />
+                      <PortalIcon name="payments" className="text-muted-foreground group-hover:text-primary transition-colors text-[18px]" />
                       <div className="min-w-0">
                         <div className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors truncate">
                           #PO-94182 ($24,500.00)
@@ -776,10 +776,10 @@ export function PendingTaskDetailStitchPage() {
             <div className="p-6 rounded-xl bg-surface-container-lowest shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="label" className="text-primary text-xl" />
+                  <PortalIcon name="label" className="text-primary text-xl" />
                   <h2 className="font-headline font-bold text-base text-on-surface">Operational Tags</h2>
                 </div>
-                <span className="text-xs text-tsc font-mono">{tags.length} Applied</span>
+                <span className="text-xs text-muted-foreground font-mono">{tags.length} Applied</span>
               </div>
               <div className="flex items-center flex-wrap gap-1.5" id="tag-container">
                 {tags.map((tag) => (
@@ -801,7 +801,7 @@ export function PendingTaskDetailStitchPage() {
               </div>
               <div className="pt-1">
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-container-low text-xs">
-                  <MsIcon name="add" className="text-[16px] text-tsc" />
+                  <PortalIcon name="add" className="text-[16px] text-muted-foreground" />
                   <input
                     className="bg-transparent flex-1 text-on-surface placeholder:text-on-surface-variant focus:outline-none"
                     id="new-tag-input"
@@ -829,7 +829,7 @@ export function PendingTaskDetailStitchPage() {
         </div>
 
         <div className="p-4 rounded-xl bg-surface-container text-xs text-on-surface-variant flex items-start gap-3 shadow-sm">
-          <MsIcon name="policy" className="text-primary text-[20px] shrink-0 mt-0.5" />
+          <PortalIcon name="policy" className="text-primary text-[20px] shrink-0 mt-0.5" />
           <div className="space-y-1">
             <div className="font-bold text-on-surface">Statutory Queue Policy &amp; WORM Audit Safeguard</div>
             <p className="leading-relaxed text-[11px]">
@@ -837,7 +837,7 @@ export function PendingTaskDetailStitchPage() {
               <strong className="text-on-surface">FINRA Rule 4511</strong> and{" "}
               <strong className="text-on-surface">SEC Rule 17a-4(f)</strong> WORM immutable storage. Operational session tokens, biometric assertions, and bridge dispatch payloads are hashed into the active platform Merkle tree.
             </p>
-            <div className="font-mono text-[10px] text-tsc pt-0.5 break-all">
+            <div className="font-mono text-[10px] text-muted-foreground pt-0.5 break-all">
               Active Merkle Root: 0x9f4a218d84b291c4e01a89c91e0400941828812c3f80c98e1a90c1f4e91823ab
             </div>
           </div>
@@ -851,11 +851,11 @@ export function PendingTaskDetailStitchPage() {
               <h2 className="font-headline font-bold text-lg text-on-surface">Reassign TASK-94182</h2>
               <button
                 aria-label="Close reassign modal"
-                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-tsc"
+                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-muted-foreground"
                 type="button"
                 onClick={() => setAssignModalOpen(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="space-y-2">
@@ -875,13 +875,13 @@ export function PendingTaskDetailStitchPage() {
                   }}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-primary text-on-primary flex items-center justify-center font-bold text-xs">{op.initials}</div>
+                    <div className="w-9 h-9 rounded-lg bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs">{op.initials}</div>
                     <div>
                       <div className="text-xs font-bold text-on-surface">{op.name}</div>
                       <div className="text-[11px] text-on-surface-variant">{op.role}</div>
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono text-tsc">{op.tasksToday} open</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">{op.tasksToday} open</span>
                 </button>
               ))}
             </div>
@@ -907,7 +907,7 @@ export function PendingTaskDetailStitchPage() {
               <button className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold" type="button" onClick={() => setSnoozeModalOpen(false)}>
                 Cancel
               </button>
-              <button className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold" type="button" onClick={handleConfirmSnooze}>
+              <button className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold" type="button" onClick={handleConfirmSnooze}>
                 Confirm Snooze
               </button>
             </div>
@@ -930,7 +930,7 @@ export function PendingTaskDetailStitchPage() {
               <button className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold" type="button" onClick={() => setRejectModalOpen(false)}>
                 Cancel
               </button>
-              <button className="px-4 py-2 rounded-xl bg-error text-on-error text-xs font-bold" type="button" onClick={handleConfirmReject}>
+              <button className="px-4 py-2 rounded-xl bg-error text-destructive-foreground text-xs font-bold" type="button" onClick={handleConfirmReject}>
                 Confirm Rejection
               </button>
             </div>
@@ -945,28 +945,28 @@ export function PendingTaskDetailStitchPage() {
               <h2 className="font-headline font-bold text-lg text-on-surface">KYC Biometric Dossier — #KYC-94182</h2>
               <button
                 aria-label="Close dossier modal"
-                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-tsc"
+                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-muted-foreground"
                 type="button"
                 onClick={() => setDossierModalOpen(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="p-4 rounded-xl bg-surface-container-low space-y-2 text-xs">
               <div className="flex justify-between">
-                <span className="text-tsc">Applicant</span>
+                <span className="text-muted-foreground">Applicant</span>
                 <span className="font-bold text-on-surface">Elena Althaus (Germany)</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Sumsub Liveness Score</span>
+                <span className="text-muted-foreground">Sumsub Liveness Score</span>
                 <span className="font-mono font-bold text-primary">99.8% Passed</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">OFAC / EU / UK HMT Screening</span>
+                <span className="text-muted-foreground">OFAC / EU / UK HMT Screening</span>
                 <span className="font-mono font-bold text-primary">0 Hits (#DJ-99182a)</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Tax Compliance</span>
+                <span className="text-muted-foreground">Tax Compliance</span>
                 <span className="font-semibold text-on-surface">Signed W-8BEN Verified</span>
               </div>
             </div>
@@ -975,7 +975,7 @@ export function PendingTaskDetailStitchPage() {
                 Close
               </button>
               <button
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
                 type="button"
                 onClick={() => {
                   setDossierModalOpen(false);

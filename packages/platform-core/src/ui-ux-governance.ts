@@ -1,4 +1,4 @@
-export type UiLocale = "en" | "ar" | "es" | "fr";
+export type UiLocale = "en" | "ar" | "es" | "pt-BR" | "zh" | "fr";
 export type UiCurrency = "USD" | "EUR" | "GBP" | "AED";
 export type WorkspaceMode = "prop_challenges" | "live_brokerage";
 
@@ -23,12 +23,14 @@ export interface UiPreferencesState {
   workspaceMode: WorkspaceMode;
 }
 
-export const UI_LOCALE_ORDER: UiLocale[] = ["en", "ar", "es", "fr"];
+export const UI_LOCALE_ORDER: UiLocale[] = ["en", "ar", "es", "pt-BR", "zh", "fr"];
 
 export const UI_LOCALE_SPECS: Record<UiLocale, UiLocaleSpec> = {
   en: { code: "en", label: "English", nativeLabel: "English", shortTag: "EN", dir: "ltr" },
   ar: { code: "ar", label: "Arabic (RTL)", nativeLabel: "العربية", shortTag: "AR", dir: "rtl" },
   es: { code: "es", label: "Spanish", nativeLabel: "Español", shortTag: "ES", dir: "ltr" },
+  "pt-BR": { code: "pt-BR", label: "Portuguese (BR)", nativeLabel: "Português (BR)", shortTag: "PT-BR", dir: "ltr" },
+  zh: { code: "zh", label: "Chinese (Simplified)", nativeLabel: "简体中文", shortTag: "ZH", dir: "ltr" },
   fr: { code: "fr", label: "French", nativeLabel: "Français", shortTag: "FR", dir: "ltr" },
 };
 
@@ -850,3 +852,354 @@ export function subscribePredictionMarkets(listener: () => void): () => void {
     window.removeEventListener("storage", onStorage);
   };
 }
+
+// ============================================================================
+// Core Trader Portal Localization Dictionary (EN, AR, ES, PT-BR, ZH, FR)
+// Covers Top 20+ Trader Routes, KPIs, and Primary Actions
+// ============================================================================
+
+export type UiTranslationMap = Record<UiLocale, string>;
+
+export const TRADER_UI_TRANSLATIONS: Record<string, UiTranslationMap> = {
+  "nav.dashboard": {
+    en: "Dashboard",
+    ar: "لوحة التحكم",
+    es: "Panel Principal",
+    "pt-BR": "Painel",
+    zh: "仪表盘",
+    fr: "Tableau de bord",
+  },
+  "nav.accounts": {
+    en: "My Accounts",
+    ar: "حساباتي",
+    es: "Mis Cuentas",
+    "pt-BR": "Minhas Contas",
+    zh: "我的账户",
+    fr: "Mes Comptes",
+  },
+  "nav.marketplace": {
+    en: "Challenge Marketplace",
+    ar: "متجر التحديات",
+    es: "Mercado de Desafíos",
+    "pt-BR": "Loja de Desafios",
+    zh: "挑战市场",
+    fr: "Boutique Challenges",
+  },
+  "nav.checkout": {
+    en: "Challenge Checkout",
+    ar: "إتمام الشراء",
+    es: "Finalizar Compra",
+    "pt-BR": "Finalizar Compra",
+    zh: "结账",
+    fr: "Paiement",
+  },
+  "nav.objectives": {
+    en: "Trading Objectives",
+    ar: "أهداف التداول",
+    es: "Objetivos de Trading",
+    "pt-BR": "Objetivos de Trading",
+    zh: "交易目标",
+    fr: "Objectifs de Trading",
+  },
+  "nav.payouts": {
+    en: "Payouts & Withdrawals",
+    ar: "المدفوعات والسحب",
+    es: "Pagos y Retiros",
+    "pt-BR": "Saques e Pagamentos",
+    zh: "出金与提现",
+    fr: "Paiements & Retraits",
+  },
+  "nav.web_terminal": {
+    en: "Web Terminal",
+    ar: "منصة التداول",
+    es: "Terminal Web",
+    "pt-BR": "Terminal Web",
+    zh: "网页交易终端",
+    fr: "Terminal Web",
+  },
+  "nav.open_positions": {
+    en: "Open Positions & Working Orders",
+    ar: "الصفقات المفتوحة والأوامر المعلقة",
+    es: "Posiciones Abiertas y Órdenes",
+    "pt-BR": "Posições Abertas e Ordens",
+    zh: "持仓与挂单",
+    fr: "Positions Ouvertes",
+  },
+  "nav.closed_positions": {
+    en: "Closed Positions",
+    ar: "الصفقات المغلقة",
+    es: "Posiciones Cerradas",
+    "pt-BR": "Posições Fechadas",
+    zh: "已平仓记录",
+    fr: "Positions Fermées",
+  },
+  "nav.trade_history": {
+    en: "Trade History",
+    ar: "سجل الصفقات",
+    es: "Historial de Operaciones",
+    "pt-BR": "Histórico de Operações",
+    zh: "交易历史",
+    fr: "Historique des Trades",
+  },
+  "nav.performance_analytics": {
+    en: "Performance Analytics",
+    ar: "تحليلات الأداء",
+    es: "Analítica de Rendimiento",
+    "pt-BR": "Análise de Desempenho",
+    zh: "绩效分析",
+    fr: "Analytique de Performance",
+  },
+  "nav.risk_dashboard": {
+    en: "Risk & Exposure Monitor",
+    ar: "مراقب المخاطر والتعرض",
+    es: "Monitor de Riesgo y Exposición",
+    "pt-BR": "Monitor de Risco e Exposição",
+    zh: "风险与敞口监控",
+    fr: "Moniteur de Risque",
+  },
+  "nav.risk_calculator": {
+    en: "Position Size & Drawdown Risk Calculator",
+    ar: "حاسبة حجم الصفقة والمخاطر",
+    es: "Calculadora de Riesgo y Lote",
+    "pt-BR": "Calculadora de Risco e Lote",
+    zh: "仓位与回撤风险计算器",
+    fr: "Calculateur de Risque",
+  },
+  "nav.trade_replay": {
+    en: "Trade Replay",
+    ar: "إعادة عرض الصفقة",
+    es: "Repetición de Operación",
+    "pt-BR": "Replay de Operação",
+    zh: "交易回放",
+    fr: "Replay de Trade",
+  },
+  "nav.options_greeks": {
+    en: "Options Greeks Monitor & 0DTE Auto-Close Guard",
+    ar: "مراقب يونانيات الخيارات وحماية الإغلاق التلقائي",
+    es: "Monitor de Griegas y Cierre 0DTE",
+    "pt-BR": "Monitor de Gregas e Proteção 0DTE",
+    zh: "期权希腊字母与0DTE风控",
+    fr: "Grecques d'Options & 0DTE",
+  },
+  "nav.trading_journal": {
+    en: "Trading Journal",
+    ar: "مفكرة التداول",
+    es: "Diario de Trading",
+    "pt-BR": "Diário de Trading",
+    zh: "交易日志",
+    fr: "Journal de Trading",
+  },
+  "nav.trading_calendar": {
+    en: "Trading Calendar",
+    ar: "تقويم التداول",
+    es: "Calendario de Trading",
+    "pt-BR": "Calendário de Trading",
+    zh: "交易日历",
+    fr: "Calendrier de Trading",
+  },
+  "nav.economic_calendar": {
+    en: "Economic Calendar & News Guard",
+    ar: "التقويم الاقتصادي وحماية الأخبار",
+    es: "Calendario Económico",
+    "pt-BR": "Calendário Econômico",
+    zh: "财经日历与新闻限制",
+    fr: "Calendrier Économique",
+  },
+  "nav.certificates": {
+    en: "Certificates & Achievements",
+    ar: "الشهادات والإنجازات",
+    es: "Certificados y Logros",
+    "pt-BR": "Certificados e Conquistas",
+    zh: "证书与成就",
+    fr: "Certificats",
+  },
+  "nav.documents": {
+    en: "Documents & Tax Forms",
+    ar: "المستندات والنماذج الضريبية",
+    es: "Documentos y Formularios Fiscales",
+    "pt-BR": "Documentos e Impostos",
+    zh: "文件与税务表格",
+    fr: "Documents & Fiscalité",
+  },
+  "nav.support": {
+    en: "Support & Dispute Center",
+    ar: "مركز الدعم والنزاعات",
+    es: "Centro de Soporte y Disputas",
+    "pt-BR": "Suporte e Contestações",
+    zh: "客服与申诉中心",
+    fr: "Support & Litiges",
+  },
+  "nav.settings": {
+    en: "Profile & Security Settings",
+    ar: "إعدادات الحساب والأمان",
+    es: "Configuración de Perfil y Seguridad",
+    "pt-BR": "Configurações de Perfil e Segurança",
+    zh: "账户与安全设置",
+    fr: "Paramètres & Sécurité",
+  },
+  "nav.prediction_markets": {
+    en: "Prediction Markets & Event Contracts",
+    ar: "أسواق التوقعات وعقود الأحداث",
+    es: "Mercados de Predicción",
+    "pt-BR": "Mercados de Previsão",
+    zh: "预测市场与事件合约",
+    fr: "Marchés Prédictifs",
+  },
+  "nav.futures_hub": {
+    en: "Futures Desk & CME Rules",
+    ar: "منصة العقود الآجلة وقواعد CME",
+    es: "Mesa de Futuros y Reglas CME",
+    "pt-BR": "Mesa de Futuros e Regras CME",
+    zh: "期货中心与CME规则",
+    fr: "Bureau Futures & CME",
+  },
+  "nav.crypto_funding": {
+    en: "Crypto Funding & Margin",
+    ar: "تمويل العملات الرقمية والهامش",
+    es: "Financiación Cripto y Margen",
+    "pt-BR": "Financiamento Cripto e Margem",
+    zh: "加密资金费率与保证金",
+    fr: "Financement Crypto",
+  },
+  "kpi.equity": {
+    en: "Equity",
+    ar: "الرصيد الحالي",
+    es: "Patrimonio",
+    "pt-BR": "Patrimônio",
+    zh: "净值",
+    fr: "Équité",
+  },
+  "kpi.balance": {
+    en: "Balance",
+    ar: "الرصيد",
+    es: "Saldo",
+    "pt-BR": "Saldo",
+    zh: "余额",
+    fr: "Solde",
+  },
+  "kpi.daily_loss_used": {
+    en: "Daily Loss Used",
+    ar: "الخسارة اليومية المستخدمة",
+    es: "Pérdida Diaria Usada",
+    "pt-BR": "Perda Diária Usada",
+    zh: "已用日内亏损",
+    fr: "Perte Journalière",
+  },
+  "kpi.win_rate": {
+    en: "Win Rate & Streaks",
+    ar: "نسبة الفوز والسلاسل",
+    es: "Tasa de Acierto",
+    "pt-BR": "Taxa de Acerto",
+    zh: "胜率与连胜",
+    fr: "Taux de Réussite",
+  },
+  "action.open_terminal": {
+    en: "Open Terminal",
+    ar: "فتح منصة التداول",
+    es: "Abrir Terminal",
+    "pt-BR": "Abrir Terminal",
+    zh: "打开终端",
+    fr: "Ouvrir le Terminal",
+  },
+  "action.export_csv": {
+    en: "Export Full Trade CSV",
+    ar: "تصدير سجل الصفقات CSV",
+    es: "Exportar CSV Completo",
+    "pt-BR": "Exportar CSV Completo",
+    zh: "导出完整交易CSV",
+    fr: "Exporter CSV",
+  },
+  "action.inspect_account": {
+    en: "Inspect account",
+    ar: "فحص الحساب",
+    es: "Inspeccionar cuenta",
+    "pt-BR": "Inspecionar conta",
+    zh: "查看账户",
+    fr: "Inspecter le compte",
+  },
+  "action.inspect_details": {
+    en: "Inspect details",
+    ar: "عرض التفاصيل",
+    es: "Ver detalles",
+    "pt-BR": "Ver detalhes",
+    zh: "查看详情",
+    fr: "Voir les détails",
+  },
+  "action.close_drawer": {
+    en: "Close drawer",
+    ar: "إغلاق اللوحة",
+    es: "Cerrar panel",
+    "pt-BR": "Fechar painel",
+    zh: "关闭抽屉",
+    fr: "Fermer",
+  },
+  "state.empty_default_title": {
+    en: "No records match the current filter",
+    ar: "لا توجد سجلات تطابق التصفية الحالية",
+    es: "No hay registros que coincidan con el filtro",
+    "pt-BR": "Nenhum registro corresponde ao filtro atual",
+    zh: "当前筛选条件下暂无记录",
+    fr: "Aucun enregistrement trouvé",
+  },
+  "state.empty_default_desc": {
+    en: "Adjust filters or switch accounts to view activity.",
+    ar: "عدّل خيارات التصفية أو بدّل الحساب لعرض النشاط.",
+    es: "Ajusta los filtros o cambia de cuenta para ver actividad.",
+    "pt-BR": "Ajuste os filtros ou troque de conta para ver atividades.",
+    zh: "请调整筛选条件或切换账户以查看活动。",
+    fr: "Modifiez les filtres ou changez de compte.",
+  },
+};
+
+const EXACT_EN_TO_KEY = new Map<string, string>(
+  Object.entries(TRADER_UI_TRANSLATIONS).map(([k, v]) => [v.en.toLowerCase(), k]),
+);
+
+const EXTRA_TITLE_ALIASES: Record<string, string> = {
+  "trader dashboard": "nav.dashboard",
+  "prop trading dashboard": "nav.dashboard",
+  "overview": "nav.dashboard",
+  "objectives": "nav.objectives",
+  "challenge objectives": "nav.objectives",
+  "trading objectives & rules": "nav.objectives",
+  "payout history": "nav.payouts",
+  "request payout": "nav.payouts",
+  "payout eligibility": "nav.payouts",
+  "my challenges": "nav.accounts",
+  "my trading accounts": "nav.accounts",
+  "purchase history": "nav.checkout",
+  "marketplace": "nav.marketplace",
+  "buy challenge": "nav.marketplace",
+  "performance": "nav.performance_analytics",
+  "prediction markets": "nav.prediction_markets",
+  "risk monitor": "nav.risk_dashboard",
+  "support tickets": "nav.support",
+  "tax documents": "nav.documents",
+  "certificates": "nav.certificates",
+  "profile settings": "nav.settings",
+};
+
+export function translateUi(
+  key: string,
+  locale: UiLocale = "en",
+  fallback?: string,
+): string {
+  const entry = TRADER_UI_TRANSLATIONS[key];
+  if (!entry) return fallback ?? key;
+  return entry[locale] ?? entry.en ?? fallback ?? key;
+}
+
+export function translateTraderCopy(
+  text: string,
+  locale: UiLocale = "en",
+): string {
+  if (locale === "en" || !text) return text;
+  const trimmed = text.trim();
+  const direct = TRADER_UI_TRANSLATIONS[trimmed];
+  if (direct) return direct[locale] ?? direct.en;
+  const lower = trimmed.toLowerCase();
+  const key = EXACT_EN_TO_KEY.get(lower) ?? EXTRA_TITLE_ALIASES[lower];
+  if (!key) return text;
+  return TRADER_UI_TRANSLATIONS[key]?.[locale] ?? text;
+}
+

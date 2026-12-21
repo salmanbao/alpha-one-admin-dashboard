@@ -287,7 +287,7 @@ export function TenantContractsPage() {
               e.stopPropagation();
               navigate("tenant-detail", { id: t.id });
             }}
-            className="font-medium text-foreground underline-offset-2 hover:underline text-left"
+            className="font-medium text-foreground underline-offset-2 hover:underline text-start"
           >
             {t.name}
           </button>
@@ -319,7 +319,7 @@ export function TenantContractsPage() {
         const mrr = effectiveMonthlyPrice(t);
         const hasCustom = Boolean(t.priceOverride && t.priceOverride > 0);
         return (
-          <div className="text-right whitespace-nowrap">
+          <div className="text-end whitespace-nowrap">
             <span className="font-mono font-semibold tabular-nums">
               {formatCurrency(mrr)}
             </span>
@@ -403,7 +403,7 @@ export function TenantContractsPage() {
                 openEditor(t);
               }}
             >
-              <Sliders className="h-3 w-3 mr-1" /> Edit terms
+              <Sliders className="h-3 w-3 me-1" /> Edit terms
             </Button>
           ) : (
             <Button
@@ -452,7 +452,7 @@ export function TenantContractsPage() {
                 className="whitespace-nowrap shrink-0"
                 onClick={() => navigate("create-tenant")}
               >
-                <Plus className="h-3.5 w-3.5 mr-1" /> Provision firm
+                <Plus className="h-3.5 w-3.5 me-1" /> Provision firm
               </Button>
             ) : null}
           </div>

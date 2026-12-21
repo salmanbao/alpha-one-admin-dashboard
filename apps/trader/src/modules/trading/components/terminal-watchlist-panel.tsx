@@ -133,13 +133,13 @@ export function TerminalWatchlistPanel({
         <TabsContent value="markets" className="m-0 flex flex-1 flex-col overflow-hidden">
           <div className="space-y-2 border-b border-border/70 p-2">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 aria-label="Search watchlist symbols"
                 placeholder="Search symbol (XAU, EUR, NAS)..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="h-7 pl-7 text-xs"
+                className="h-7 ps-7 text-xs"
               />
             </div>
             <div className="flex flex-wrap gap-1">
@@ -177,8 +177,8 @@ export function TerminalWatchlistPanel({
           {/* Column Header */}
           <div className="grid grid-cols-12 border-b border-border/60 bg-muted/20 px-2.5 py-1 text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">
             <span className="col-span-5">Symbol</span>
-            <span className="col-span-3 text-right">Bid</span>
-            <span className="col-span-4 text-right">Ask / Spd</span>
+            <span className="col-span-3 text-end">Bid</span>
+            <span className="col-span-4 text-end">Ask / Spd</span>
           </div>
 
           <div className="flex-1 divide-y divide-border/50 overflow-y-auto">
@@ -208,7 +208,7 @@ export function TerminalWatchlistPanel({
                     }}
                     className={`group grid cursor-pointer grid-cols-12 items-center gap-1 px-2 py-2 text-xs transition ${
                       isSelected
-                        ? "border-l-2 border-l-primary bg-primary/[0.08]"
+                        ? "border-s-2 border-s-primary bg-primary/[0.08]"
                         : "hover:bg-muted/40"
                     } ${
                       flash === "up"
@@ -305,7 +305,7 @@ export function TerminalWatchlistPanel({
                         <strong className="font-bold">{askParts.big}</strong>
                         <span className="text-[9px] opacity-75">{askParts.tail}</span>
                       </button>
-                      <span className="pr-1 font-mono text-[9px] text-muted-foreground tabular-nums">
+                      <span className="pe-1 font-mono text-[9px] text-muted-foreground tabular-nums">
                         {q.spreadPips}p
                       </span>
                     </div>

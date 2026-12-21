@@ -625,7 +625,7 @@ export function SendQueuePage() {
                           setProviderTick((n) => n + 1);
                         }}
                       >
-                        <RefreshCw className="mr-1 h-3 w-3" /> Ping
+                        <RefreshCw className="me-1 h-3 w-3" /> Ping
                       </Button>
                     </div>
                   </CardContent>

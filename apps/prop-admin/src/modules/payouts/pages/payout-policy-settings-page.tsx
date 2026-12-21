@@ -81,7 +81,7 @@ export function PayoutPolicySettingsPage() {
         icon={Settings}
         actions={
           <Button onClick={saveSettings} disabled={!isValid}>
-            <Save className="mr-1 h-4 w-4" /> Save Policy
+            <Save className="me-1 h-4 w-4" /> Save Policy
           </Button>
         }
       />
@@ -161,7 +161,7 @@ export function PayoutPolicySettingsPage() {
 
             <div className="pt-6">
               <Button variant="default" onClick={saveSettings} disabled={!isValid} className="w-full">
-                <Save className="mr-1 h-4 w-4" /> Save Payout Policy Settings
+                <Save className="me-1 h-4 w-4" /> Save Payout Policy Settings
               </Button>
             </div>
           </CardContent>

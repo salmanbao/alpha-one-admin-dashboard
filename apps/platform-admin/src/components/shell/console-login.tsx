@@ -243,7 +243,7 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
             ) : null}
 
             <Button className="w-full" onClick={submitCredentials} disabled={submitting}>
-              {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {submitting ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : null}
               {submitting ? "Checking credentials…" : "Continue to 2FA"}
             </Button>
 
@@ -271,8 +271,8 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                       }}
                       className={
                         selected
-                          ? "flex flex-col items-start gap-0.5 rounded-lg border border-primary bg-primary/5 px-2.5 py-2 text-left transition-colors"
-                          : "flex flex-col items-start gap-0.5 rounded-lg border bg-muted/25 px-2.5 py-2 text-left transition-colors hover:border-primary/40 hover:bg-muted/50"
+                          ? "flex flex-col items-start gap-0.5 rounded-lg border border-primary bg-primary/5 px-2.5 py-2 text-start transition-colors"
+                          : "flex flex-col items-start gap-0.5 rounded-lg border bg-muted/25 px-2.5 py-2 text-start transition-colors hover:border-primary/40 hover:bg-muted/50"
                       }
                     >
                       <span className="flex w-full items-center justify-between gap-1 text-xs font-medium text-foreground">
@@ -341,7 +341,7 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
               </div>
 
               <Button className="w-full" disabled={code.length !== 6 || verifying} onClick={() => void verifyOtp()}>
-                {verifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {verifying ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : null}
                 {verifying ? "Verifying…" : "Verify & enter console"}
               </Button>
 
@@ -357,7 +357,7 @@ export function ConsoleLogin({ onLogin }: { onLogin: () => void }) {
                   void verifyOtp(DEMO_OTP_CODE);
                 }}
               >
-                <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Fill Demo OTP ({DEMO_OTP_CODE})
+                <Sparkles className="me-1.5 h-3.5 w-3.5" /> Fill Demo OTP ({DEMO_OTP_CODE})
               </Button>
             </div>
 

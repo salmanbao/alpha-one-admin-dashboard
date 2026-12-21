@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -198,7 +198,7 @@ export function Screen2faSetupDialogStitchPage() {
               : "w-full space-y-8 transition-all pb-12"
           }
         >
-          <div className="flex items-start justify-between pb-6 border-b border-outline-variant/30">
+          <div className="flex items-start justify-between pb-6 border-b border-border/30">
             <div className="flex items-center gap-5">
               <div className="relative">
                 <div className="w-20 h-20 rounded-2xl bg-surface-container-high overflow-hidden shadow-md">
@@ -208,14 +208,14 @@ export function Screen2faSetupDialogStitchPage() {
                     src="https://lh3.googleusercontent.com/aida-public/AB6AXuC-FP6DF2RQZK7mbRXkoQUtEjdYX5hyANwCVZFp5PxIJ6J8wVA7hpiowXzKRTdBwGwTeb5Frg0ox1oRrveXOevdx5nBhOFWULPBBF_k9uK1oAnphz4oS3MzM6WxMte0_7R8haV1XknEMR8z4SDRnINmYsyKxLtfNW3p9Y0zjNYJe8Qx0LB8JMfL1u9QWc_zsDnJbCMXcKVYSak1pi1TB8GuB76-VXjbxhtCDgW6y6Ed7jvabdNKiW9h"
                   />
                 </div>
-                <div className="absolute -bottom-1.5 -right-1.5 bg-primary text-on-primary w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-sm">
-                  <MsIcon name="verified" className="text-sm" />
+                <div className="absolute -bottom-1.5 -end-1.5 bg-primary text-primary-foreground w-6 h-6 rounded-full flex items-center justify-center text-xs shadow-sm">
+                  <PortalIcon name="verified" className="text-sm" />
                 </div>
               </div>
               <div>
                 <div className="flex items-center gap-3">
                   <h1 className="text-2xl font-headline font-semibold text-on-surface">Marcus Vance</h1>
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-primary-foreground-fixed">
                     Platform Principal · L5
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface-variant">
@@ -238,7 +238,7 @@ export function Screen2faSetupDialogStitchPage() {
               <button
                 type="button"
                 onClick={() => navigate("profile")}
-                className="px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-on-primary hover:opacity-90 transition-opacity"
+                className="px-4 py-2 rounded-xl text-sm font-semibold bg-primary text-primary-foreground hover:opacity-90 transition-opacity"
               >
                 Edit Profile
               </button>
@@ -256,14 +256,14 @@ export function Screen2faSetupDialogStitchPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-4 rounded-xl bg-surface-container space-y-2">
-                    <span className="text-xs uppercase tracking-wider text-tsc font-bold">Primary Auth Method</span>
+                    <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold">Primary Auth Method</span>
                     <p className="text-sm font-semibold text-on-surface">Hardware Key (FIPS YubiKey 5C NFC)</p>
                     <p className="text-xs text-on-surface-variant">
                       Enrolled 142 days ago · Last verified today 08:14 UTC
                     </p>
                   </div>
                   <div className="p-4 rounded-xl bg-surface-container space-y-2">
-                    <span className="text-xs uppercase tracking-wider text-tsc font-bold">Secondary Verification</span>
+                    <span className="text-xs uppercase tracking-wider text-muted-foreground font-bold">Secondary Verification</span>
                     <p className="text-sm font-semibold text-primary">
                       {totpEnabled ? "TOTP Authenticator Enrolled (AAL2)" : "Pending Multi-Factor Setup"}
                     </p>
@@ -277,7 +277,7 @@ export function Screen2faSetupDialogStitchPage() {
                           setMode("enroll");
                           setDialogOpen(true);
                         }}
-                        className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                        className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                       >
                         {totpEnabled ? "Manage 2FA Setup" : "Configure 2FA (TOTP)"}
                       </button>
@@ -300,7 +300,7 @@ export function Screen2faSetupDialogStitchPage() {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container">
                     <div className="flex items-center gap-3">
-                      <MsIcon name="laptop_mac" className="text-primary text-xl" />
+                      <PortalIcon name="laptop_mac" className="text-primary text-xl" />
                       <div>
                         <p className="text-xs font-semibold text-on-surface">
                           macOS Sequoia · Chrome 124.0 (Terra Corp Managed)
@@ -310,13 +310,13 @@ export function Screen2faSetupDialogStitchPage() {
                         </p>
                       </div>
                     </div>
-                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed">
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed">
                       Current Session
                     </span>
                   </div>
                   <div className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container">
                     <div className="flex items-center gap-3">
-                      <MsIcon name="terminal" className="text-tsc text-xl" />
+                      <PortalIcon name="terminal" className="text-muted-foreground text-xl" />
                       <div>
                         <p className="text-xs font-semibold text-on-surface">
                           Kube-Control CLI · Bastion Proxy v2.8
@@ -334,7 +334,7 @@ export function Screen2faSetupDialogStitchPage() {
 
             <div className="col-span-4 space-y-6">
               <div className="p-6 rounded-2xl bg-surface-container-low shadow-sm space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-tsc">Compliance Matrix</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Compliance Matrix</h3>
                 <div className="space-y-2 text-xs">
                   <div className="flex justify-between py-1.5 border-b border-surface-container">
                     <span className="text-on-surface-variant">NIST SP 800-63B</span>
@@ -358,7 +358,7 @@ export function Screen2faSetupDialogStitchPage() {
 
         {dialogOpen && (
           <div
-            className="fixed inset-0 top-16 left-72 z-50 flex items-center justify-center p-6 bg-inverse-surface/60 backdrop-blur-md overflow-y-auto"
+            className="fixed inset-0 top-16 start-72 z-50 flex items-center justify-center p-6 bg-inverse-surface/60 backdrop-blur-md overflow-y-auto"
             id="dialog-overlay"
           >
             <div className="relative w-full max-w-2xl bg-surface-container-lowest rounded-2xl shadow-2xl overflow-hidden my-auto flex flex-col transition-all duration-300">
@@ -403,8 +403,8 @@ export function Screen2faSetupDialogStitchPage() {
                 <div className="flex flex-col" id="enrollment-container">
                   <div className="p-7 pb-5 flex items-start justify-between gap-4">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-primary-fixed/60 text-on-primary-fixed flex items-center justify-center shrink-0 shadow-sm">
-                        <MsIcon name="enhanced_encryption" className="text-2xl" fill />
+                      <div className="w-12 h-12 rounded-2xl bg-primary-fixed/60 text-primary-foreground-fixed flex items-center justify-center shrink-0 shadow-sm">
+                        <PortalIcon name="enhanced_encryption" className="text-2xl" fill />
                       </div>
                       <div className="space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
@@ -427,15 +427,15 @@ export function Screen2faSetupDialogStitchPage() {
                       className="w-8 h-8 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors shrink-0"
                       type="button"
                     >
-                      <MsIcon name="close" className="text-lg" />
+                      <PortalIcon name="close" className="text-lg" />
                     </button>
                   </div>
 
                   <div className="px-7 py-3 bg-surface-container-low">
                     <div className="grid grid-cols-4 items-center gap-2">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-primary text-on-primary text-[11px] font-bold flex items-center justify-center shrink-0">
-                          <MsIcon name="check" className="text-sm" />
+                        <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center shrink-0">
+                          <PortalIcon name="check" className="text-sm" />
                         </div>
                         <div className="min-w-0">
                           <p className="text-[11px] font-bold text-primary truncate leading-none">Method</p>
@@ -449,7 +449,7 @@ export function Screen2faSetupDialogStitchPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-primary text-on-primary text-[11px] font-bold flex items-center justify-center shrink-0 ring-4 ring-primary/20">
+                        <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-[11px] font-bold flex items-center justify-center shrink-0 ring-4 ring-primary/20">
                           2
                         </div>
                         <div className="min-w-0">
@@ -484,7 +484,7 @@ export function Screen2faSetupDialogStitchPage() {
 
                   <div className="px-7 py-6 space-y-6 max-h-[540px] overflow-y-auto">
                     <div className="space-y-2">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                         1. Selected Factor Architecture
                       </span>
                       <div className="grid grid-cols-3 gap-2.5">
@@ -498,9 +498,9 @@ export function Screen2faSetupDialogStitchPage() {
                           }`}
                         >
                           <div className="flex items-center justify-between w-full">
-                            <MsIcon name="mobile_friendly" className="text-primary text-xl" />
+                            <PortalIcon name="mobile_friendly" className="text-primary text-xl" />
                             {selectedFactor === "totp" && (
-                              <span className="w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center text-[10px]">
+                              <span className="w-4 h-4 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px]">
                                 ✓
                               </span>
                             )}
@@ -518,7 +518,7 @@ export function Screen2faSetupDialogStitchPage() {
                           }`}
                         >
                           <div className="flex items-center justify-between w-full">
-                            <MsIcon name="key" className="text-tsc text-xl" />
+                            <PortalIcon name="key" className="text-muted-foreground text-xl" />
                             <span className="text-[9px] font-mono uppercase bg-surface-container-highest px-1.5 py-0.5 rounded text-on-surface-variant">
                               Enrolled
                             </span>
@@ -536,7 +536,7 @@ export function Screen2faSetupDialogStitchPage() {
                           }`}
                         >
                           <div className="flex items-center justify-between w-full">
-                            <MsIcon name="phonelink_lock" className="text-tsc text-xl" />
+                            <PortalIcon name="phonelink_lock" className="text-muted-foreground text-xl" />
                             <span className="text-[9px] font-mono uppercase bg-surface-container-highest px-1.5 py-0.5 rounded text-on-surface-variant">
                               Optional
                             </span>
@@ -549,20 +549,20 @@ export function Screen2faSetupDialogStitchPage() {
 
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                           2. Scan Pairing Key
                         </span>
                         <span className="text-[11px] text-primary font-semibold flex items-center gap-1">
-                          <MsIcon name="schedule" className="text-sm" />
+                          <PortalIcon name="schedule" className="text-sm" />
                           TOTP Epoch: 30s cycle
                         </span>
                       </div>
                       <div className="p-4 rounded-xl bg-surface-container-low flex flex-col md:flex-row gap-5 items-center">
                         <div className="relative p-2.5 bg-surface-container-lowest rounded-xl shadow-sm shrink-0">
-                          <div className="absolute top-1.5 left-1.5 w-3 h-3 border-t-2 border-l-2 border-primary rounded-tl"></div>
-                          <div className="absolute top-1.5 right-1.5 w-3 h-3 border-t-2 border-r-2 border-primary rounded-tr"></div>
-                          <div className="absolute bottom-1.5 left-1.5 w-3 h-3 border-b-2 border-l-2 border-primary rounded-bl"></div>
-                          <div className="absolute bottom-1.5 right-1.5 w-3 h-3 border-b-2 border-r-2 border-primary rounded-br"></div>
+                          <div className="absolute top-1.5 start-1.5 w-3 h-3 border-t-2 border-s-2 border-primary rounded-tl"></div>
+                          <div className="absolute top-1.5 end-1.5 w-3 h-3 border-t-2 border-e-2 border-primary rounded-tr"></div>
+                          <div className="absolute bottom-1.5 start-1.5 w-3 h-3 border-b-2 border-s-2 border-primary rounded-bl"></div>
+                          <div className="absolute bottom-1.5 end-1.5 w-3 h-3 border-b-2 border-e-2 border-primary rounded-br"></div>
                           <svg className="w-32 h-32 text-on-surface" fill="currentColor" viewBox="0 0 100 100">
                             <rect fill="#2e3230" height={26} rx={3} width={26} x={5} y={5}></rect>
                             <rect fill="#ffffff" height={18} rx={1} width={18} x={9} y={9}></rect>
@@ -603,7 +603,7 @@ export function Screen2faSetupDialogStitchPage() {
                                 type="button"
                                 onClick={handleCopySecret}
                               >
-                                <MsIcon name="content_copy" className="text-sm" />
+                                <PortalIcon name="content_copy" className="text-sm" />
                                 <span id="copy-label">{copiedSecret ? "Copied" : "Copy"}</span>
                               </button>
                             </div>
@@ -614,7 +614,7 @@ export function Screen2faSetupDialogStitchPage() {
                               onClick={() => setSo1(true)}
                               className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:underline"
                             >
-                              <MsIcon name="open_in_new" className="text-sm" />
+                              <PortalIcon name="open_in_new" className="text-sm" />
                               <span>Open Step 4 Recovery Keys Preview</span>
                             </button>
                           </div>
@@ -624,7 +624,7 @@ export function Screen2faSetupDialogStitchPage() {
 
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                           3. Verify Token Validation
                         </span>
                         <div
@@ -632,7 +632,7 @@ export function Screen2faSetupDialogStitchPage() {
                             isOtpComplete ? "text-primary" : "text-error"
                           }`}
                         >
-                          <MsIcon name={isOtpComplete ? "check_circle" : "error"} className="text-sm" />
+                          <PortalIcon name={isOtpComplete ? "check_circle" : "error"} className="text-sm" />
                           <span>{isOtpComplete ? "6-Digit Code Validated" : "Enter 6 numeric digits"}</span>
                         </div>
                       </div>
@@ -647,7 +647,7 @@ export function Screen2faSetupDialogStitchPage() {
                               aria-label={`TOTP digit ${idx + 1}`}
                               className={`w-11 h-12 text-center text-lg font-headline font-bold rounded-xl focus:outline-none transition-all ${
                                 idx === 5
-                                  ? "bg-primary-fixed text-on-primary-fixed shadow-sm"
+                                  ? "bg-primary-fixed text-primary-foreground-fixed shadow-sm"
                                   : "bg-surface-container text-on-surface focus:bg-surface-container-high"
                               }`}
                               maxLength={1}
@@ -665,14 +665,14 @@ export function Screen2faSetupDialogStitchPage() {
 
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                           4. Emergency Recovery Codes
                         </span>
-                        <span className="text-[11px] font-semibold text-tsc">10 Single-Use Keys</span>
+                        <span className="text-[11px] font-semibold text-muted-foreground">10 Single-Use Keys</span>
                       </div>
                       <div className="p-4 rounded-xl bg-surface-container-low space-y-3">
                         <div className="flex items-start gap-2.5 text-xs text-on-tertiary-container bg-tertiary-container/20 p-2.5 rounded-lg">
-                          <MsIcon name="warning" className="text-tertiary text-base shrink-0 mt-0.5" />
+                          <PortalIcon name="warning" className="text-tertiary text-base shrink-0 mt-0.5" />
                           <span className="leading-relaxed">
                             Store these recovery codes in an encrypted password manager or secure vault. Each code
                             can be redeemed exactly once if you lose device access.
@@ -693,7 +693,7 @@ export function Screen2faSetupDialogStitchPage() {
                         </div>
                         <div className="flex items-center justify-between pt-1">
                           <span className="text-[11px] text-on-surface-variant flex items-center gap-1">
-                            <MsIcon name="verified_user" className="text-xs text-primary" />
+                            <PortalIcon name="verified_user" className="text-xs text-primary" />
                             SHA-256 Checksum: c7b4...91e0
                           </span>
                           <div className="flex items-center gap-2">
@@ -703,7 +703,7 @@ export function Screen2faSetupDialogStitchPage() {
                               type="button"
                               onClick={handleCopyBackupCodes}
                             >
-                              <MsIcon name="file_copy" className="text-xs" />
+                              <PortalIcon name="file_copy" className="text-xs" />
                               <span>{copiedCodes ? "Copied All" : "Copy All"}</span>
                             </button>
                             <button
@@ -711,7 +711,7 @@ export function Screen2faSetupDialogStitchPage() {
                               type="button"
                               onClick={handleDownloadBackupCodes}
                             >
-                              <MsIcon name="download" className="text-xs" />
+                              <PortalIcon name="download" className="text-xs" />
                               <span>Download (.txt)</span>
                             </button>
                           </div>
@@ -734,15 +734,15 @@ export function Screen2faSetupDialogStitchPage() {
                         className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-1.5"
                         type="button"
                       >
-                        <MsIcon name="save_alt" className="text-sm" />
+                        <PortalIcon name="save_alt" className="text-sm" />
                         <span>Download Codes</span>
                       </button>
                       <button
                         onClick={handleConfirmEnable2fa}
-                        className="px-6 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-on-primary-fixed-variant text-on-primary shadow-sm flex items-center gap-2 transition-all"
+                        className="px-6 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground shadow-sm flex items-center gap-2 transition-all"
                         type="button"
                       >
-                        <MsIcon name="lock" className="text-sm" />
+                        <PortalIcon name="lock" className="text-sm" />
                         <span>Confirm &amp; Enable 2FA ✓</span>
                       </button>
                     </div>
@@ -752,15 +752,15 @@ export function Screen2faSetupDialogStitchPage() {
                 <div className="flex flex-col" id="disable-container">
                   <div className="p-7 pb-4 flex items-start justify-between gap-4">
                     <div className="flex items-start gap-4">
-                      <div className="w-12 h-12 rounded-2xl bg-error-container text-on-error-container flex items-center justify-center shrink-0">
-                        <MsIcon name="gpp_maybe" className="text-2xl" />
+                      <div className="w-12 h-12 rounded-2xl bg-error-container text-destructive-foreground-container flex items-center justify-center shrink-0">
+                        <PortalIcon name="gpp_maybe" className="text-2xl" />
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <h2 className="text-xl font-headline font-semibold text-on-surface">
                             De-Enroll Two-Factor Authentication
                           </h2>
-                          <span className="text-[10px] font-mono tracking-tight font-semibold px-2 py-0.5 rounded-full bg-error-container text-on-error-container">
+                          <span className="text-[10px] font-mono tracking-tight font-semibold px-2 py-0.5 rounded-full bg-error-container text-destructive-foreground-container">
                             Degraded Security Level
                           </span>
                         </div>
@@ -776,16 +776,16 @@ export function Screen2faSetupDialogStitchPage() {
                       className="w-8 h-8 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors shrink-0"
                       type="button"
                     >
-                      <MsIcon name="close" className="text-lg" />
+                      <PortalIcon name="close" className="text-lg" />
                     </button>
                   </div>
                   <div className="px-7 py-6 space-y-5">
                     <div className="p-4 rounded-xl bg-error-container/40 space-y-2">
-                      <div className="flex items-center gap-2 text-xs font-bold text-on-error-container">
-                        <MsIcon name="emergency_home" className="text-sm" />
+                      <div className="flex items-center gap-2 text-xs font-bold text-destructive-foreground-container">
+                        <PortalIcon name="emergency_home" className="text-sm" />
                         <span>Impact on Platform Administrator Access</span>
                       </div>
-                      <p className="text-xs text-on-error-container leading-relaxed">
+                      <p className="text-xs text-destructive-foreground-container leading-relaxed">
                         TerraDesk compliance rule #SEC-819 forbids access to production cluster manifests,
                         multi-tenant database exports, and root key rotators without an active secondary
                         verification factor.
@@ -832,10 +832,10 @@ export function Screen2faSetupDialogStitchPage() {
                     </button>
                     <button
                       onClick={handleOpenDisableDialog}
-                      className="px-6 py-2.5 rounded-xl text-xs font-bold bg-error hover:bg-error/90 text-on-error shadow-sm flex items-center gap-2 transition-all"
+                      className="px-6 py-2.5 rounded-xl text-xs font-bold bg-error hover:bg-error/90 text-destructive-foreground shadow-sm flex items-center gap-2 transition-all"
                       type="button"
                     >
-                      <MsIcon name="delete_forever" className="text-sm" />
+                      <PortalIcon name="delete_forever" className="text-sm" />
                       <span>Revoke 2FA Credentials</span>
                     </button>
                   </div>
@@ -861,15 +861,15 @@ export function Screen2faSetupDialogStitchPage() {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-2xl bg-error-container/70 text-error flex items-center justify-center shrink-0 shadow-sm">
-                    <MsIcon name="shield_with_heart" className="text-2xl font-bold" fill />
+                    <PortalIcon name="shield_with_heart" className="text-2xl font-bold" fill />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold tracking-wide uppercase">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold tracking-wide uppercase">
                         <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
                         High Severity Action
                       </span>
-                      <span className="text-[11px] font-mono text-tsc">REF: #2FA-DIS-882049</span>
+                      <span className="text-[11px] font-mono text-muted-foreground">REF: #2FA-DIS-882049</span>
                     </div>
                     <h2
                       className="font-headline text-2xl font-bold text-on-surface leading-snug mt-0.5"
@@ -888,11 +888,11 @@ export function Screen2faSetupDialogStitchPage() {
                     }}
                     className="px-3.5 py-1.5 rounded-lg text-xs font-medium text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-1.5"
                   >
-                    <MsIcon name="add_moderator" className="text-[15px]" />
+                    <PortalIcon name="add_moderator" className="text-[15px]" />
                     Setup 2FA (TOTP)
                   </button>
                   <div className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-lowest text-error shadow-sm flex items-center gap-1.5">
-                    <MsIcon name="warning" className="text-[15px]" fill />
+                    <PortalIcon name="warning" className="text-[15px]" fill />
                     Disable 2FA Mode
                   </div>
                 </div>
@@ -904,13 +904,13 @@ export function Screen2faSetupDialogStitchPage() {
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
-            <div className="p-4 sm:p-5 rounded-xl bg-error-container/40 text-on-error-container space-y-2.5 text-xs">
+            <div className="p-4 sm:p-5 rounded-xl bg-error-container/40 text-destructive-foreground-container space-y-2.5 text-xs">
               <div className="flex items-center gap-2 font-bold uppercase tracking-wider text-error">
-                <MsIcon name="error" className="text-[18px]" />
+                <PortalIcon name="error" className="text-[18px]" />
                 <span>Policy Violation &amp; Operational Risks</span>
               </div>
               <p className="text-on-surface-variant">
@@ -926,7 +926,7 @@ export function Screen2faSetupDialogStitchPage() {
                 </label>
                 <div className="relative flex items-center">
                   <input
-                    className="w-full bg-surface-container-low px-3.5 py-2.5 pr-10 rounded-xl text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-error/40"
+                    className="w-full bg-surface-container-low px-3.5 py-2.5 pe-10 rounded-xl text-sm font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-error/40"
                     id="master-password"
                     required
                     type={showPwd ? "text" : "password"}
@@ -934,13 +934,13 @@ export function Screen2faSetupDialogStitchPage() {
                     onChange={(e) => setModalPwd(e.target.value)}
                   />
                   <button
-                    className="absolute right-3 text-on-surface-variant hover:text-on-surface p-1 rounded"
+                    className="absolute end-3 text-on-surface-variant hover:text-on-surface p-1 rounded"
                     id="toggle-pw-visibility"
                     title="Toggle password visibility"
                     type="button"
                     onClick={() => setShowPwd((p) => !p)}
                   >
-                    <MsIcon name={showPwd ? "visibility_off" : "visibility"} className="text-[18px]" />
+                    <PortalIcon name={showPwd ? "visibility_off" : "visibility"} className="text-[18px]" />
                   </button>
                 </div>
               </div>
@@ -1011,17 +1011,17 @@ export function Screen2faSetupDialogStitchPage() {
                   type="button"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="arrow_back" className="text-[16px]" />
+                  <PortalIcon name="arrow_back" className="text-[16px]" />
                   Cancel &amp; Keep 2FA Enabled
                 </button>
                 <button
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed text-on-error text-xs font-bold shadow-sm flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-error hover:bg-error/90 disabled:opacity-50 disabled:cursor-not-allowed text-destructive-foreground text-xs font-bold shadow-sm flex items-center justify-center gap-2"
                   disabled={!disableAck}
                   id="confirm-disable-btn"
                   type="button"
                   onClick={handleConfirmDisable2fa}
                 >
-                  <MsIcon name="lock_reset" className="text-[16px]" />
+                  <PortalIcon name="lock_reset" className="text-[16px]" />
                   Confirm &amp; Disable 2FA Permanently
                 </button>
               </div>
@@ -1043,18 +1043,18 @@ export function Screen2faSetupDialogStitchPage() {
           >
             <div className="px-6 py-2 bg-surface-container-high flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <MsIcon name="security" className="text-[15px] text-primary" fill />
+                <PortalIcon name="security" className="text-[15px] text-primary" fill />
                 <span className="text-[11px] font-bold tracking-wider uppercase text-on-surface-variant">
                   NIST SP 800-63B · AAL2 / FIPS 140-3
                 </span>
               </div>
-              <span className="text-[10px] font-mono tracking-tight text-tsc">HSM-SIG: SHA384_ENC</span>
+              <span className="text-[10px] font-mono tracking-tight text-muted-foreground">HSM-SIG: SHA384_ENC</span>
             </div>
 
             <div className="px-6 sm:px-8 pt-6 pb-5 flex items-start justify-between gap-4">
               <div className="flex items-start gap-4">
                 <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shrink-0 shadow-sm">
-                  <MsIcon name="key" className="text-2xl" fill />
+                  <PortalIcon name="key" className="text-2xl" fill />
                 </div>
                 <div className="flex flex-col">
                   <h2
@@ -1076,14 +1076,14 @@ export function Screen2faSetupDialogStitchPage() {
                 type="button"
                 onClick={() => setSo1(false)}
               >
-                <MsIcon name="close" className="text-xl" />
+                <PortalIcon name="close" className="text-xl" />
               </button>
             </div>
 
             <div className="px-6 sm:px-8 py-5 space-y-5 overflow-y-auto max-h-[65vh]">
               <div className="p-4 rounded-xl bg-tertiary-fixed/60 flex items-start gap-3.5 shadow-sm">
                 <div className="w-7 h-7 rounded-lg bg-tertiary-container flex items-center justify-center shrink-0 mt-0.5 text-on-tertiary-container">
-                  <MsIcon name="warning" className="text-lg" fill />
+                  <PortalIcon name="warning" className="text-lg" fill />
                 </div>
                 <p className="text-xs text-on-tertiary-container leading-relaxed">
                   <strong>Critical: One-Time Reveal Only.</strong> These backup codes will never be displayed again
@@ -1105,7 +1105,7 @@ export function Screen2faSetupDialogStitchPage() {
                     type="button"
                     onClick={handleCopyBackupCodes}
                   >
-                    <MsIcon name="content_copy" className="text-[15px] text-primary" />
+                    <PortalIcon name="content_copy" className="text-[15px] text-primary" />
                     <span>{copiedCodes ? "Copied" : "Copy All"}</span>
                   </button>
                   <button
@@ -1114,7 +1114,7 @@ export function Screen2faSetupDialogStitchPage() {
                     type="button"
                     onClick={handleDownloadBackupCodes}
                   >
-                    <MsIcon name="download" className="text-[15px] text-tsc" />
+                    <PortalIcon name="download" className="text-[15px] text-muted-foreground" />
                     <span>.txt File</span>
                   </button>
                   <button
@@ -1126,7 +1126,7 @@ export function Screen2faSetupDialogStitchPage() {
                       toast({ title: "Print dialog opened", description: "Ready to print recovery sheet." });
                     }}
                   >
-                    <MsIcon name="print" className="text-[15px] text-tsc" />
+                    <PortalIcon name="print" className="text-[15px] text-muted-foreground" />
                     <span>Print</span>
                   </button>
                 </div>
@@ -1139,7 +1139,7 @@ export function Screen2faSetupDialogStitchPage() {
                       key={code}
                       className="flex items-center justify-between px-3 py-2 rounded-lg bg-surface-container-lowest"
                     >
-                      <span className="text-[11px] font-bold text-tsc tracking-wider font-mono">
+                      <span className="text-[11px] font-bold text-muted-foreground tracking-wider font-mono">
                         {String(idx + 1).padStart(2, "0")}.
                       </span>
                       <span className="font-mono text-xs sm:text-[13px] font-bold tracking-widest text-on-surface select-all">
@@ -1181,18 +1181,18 @@ export function Screen2faSetupDialogStitchPage() {
                 type="button"
                 onClick={() => setSo1(false)}
               >
-                <MsIcon name="arrow_back" className="text-[16px]" />
+                <PortalIcon name="arrow_back" className="text-[16px]" />
                 <span>Back to Verify</span>
               </button>
               <button
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-on-primary bg-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 shadow-sm"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-primary-foreground bg-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 shadow-sm"
                 disabled={!backupAck}
                 id="complete-btn"
                 type="button"
                 onClick={handleCompleteEnrollment}
               >
                 <span>I&apos;ve Saved Them · Complete Enrollment</span>
-                <MsIcon name="check_circle" className="text-[16px]" />
+                <PortalIcon name="check_circle" className="text-[16px]" />
               </button>
             </div>
           </div>

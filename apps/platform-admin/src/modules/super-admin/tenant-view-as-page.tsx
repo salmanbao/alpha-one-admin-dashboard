@@ -227,13 +227,13 @@ export function TenantViewAsPage() {
                       )
                     }
                   >
-                    <Copy className="mr-1 h-3.5 w-3.5" /> Copy Console Handoff Link
+                    <Copy className="me-1 h-3.5 w-3.5" /> Copy Console Handoff Link
                   </Button>
                   <Button size="sm" variant="outline" data-readonly-allow onClick={renew}>
-                    <RefreshCw className="mr-1 h-3.5 w-3.5" /> Renew 15 min
+                    <RefreshCw className="me-1 h-3.5 w-3.5" /> Renew 15 min
                   </Button>
                   <Button size="sm" variant="destructive" data-readonly-allow onClick={end}>
-                    <LogOut className="mr-1 h-3.5 w-3.5" /> End session
+                    <LogOut className="me-1 h-3.5 w-3.5" /> End session
                   </Button>
                 </span>
               </div>
@@ -368,7 +368,7 @@ export function TenantViewAsPage() {
               disabled={!selectedUserId || Boolean(denyReason(selectedTenantId)) || activeSession !== null}
               onClick={() => setOtpOpen(true)}
             >
-              <Eye className="mr-1 h-4 w-4" /> Start View-As session (15 min, 2FA)
+              <Eye className="me-1 h-4 w-4" /> Start View-As session (15 min, 2FA)
             </Button>
             {activeSession ? (
               <p className="text-center text-xs text-muted-foreground">

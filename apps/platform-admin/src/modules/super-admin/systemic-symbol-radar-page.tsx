@@ -80,11 +80,11 @@ export function SystemicSymbolRadarPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("fraud-consortium")}>
-              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+              <ShieldAlert className="me-1.5 h-3.5 w-3.5" />
               Fraud Consortium
             </Button>
             <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export Exposure CSV
             </Button>
           </>
@@ -134,12 +134,12 @@ export function SystemicSymbolRadarPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Symbol & Catalyst</TableHead>
-                  <TableHead className="text-right">Long Notional</TableHead>
-                  <TableHead className="text-right">Short Notional</TableHead>
-                  <TableHead className="text-right">Net Directional</TableHead>
-                  <TableHead className="text-right">Skew / Firms</TableHead>
+                  <TableHead className="text-end">Long Notional</TableHead>
+                  <TableHead className="text-end">Short Notional</TableHead>
+                  <TableHead className="text-end">Net Directional</TableHead>
+                  <TableHead className="text-end">Skew / Firms</TableHead>
                   <TableHead>Risk Tier</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-end">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -152,16 +152,16 @@ export function SystemicSymbolRadarPage() {
                       </div>
                       <div className="text-xs text-muted-foreground">{sym.upcomingCatalyst}</div>
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                    <TableCell className="text-end font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       ${formatCompact(sym.longNotionalUsd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                    <TableCell className="text-end font-mono tabular-nums text-rose-700 dark:text-rose-400">
                       ${formatCompact(sym.shortNotionalUsd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    <TableCell className="text-end font-mono font-semibold tabular-nums">
                       {risk.dominantSide} ${formatCompact(Math.abs(risk.netDirectionalUsd))}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
                       <div>{risk.skewPct}% skew</div>
                       <div className="text-muted-foreground">
                         {sym.activeTenants}/{sym.totalTenants} tenants
@@ -180,7 +180,7 @@ export function SystemicSymbolRadarPage() {
                         {risk.riskTier}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button
                         size="sm"
                         variant={risk.riskTier === "critical" ? "destructive" : "outline"}
@@ -192,7 +192,7 @@ export function SystemicSymbolRadarPage() {
                           });
                         }}
                       >
-                        <BellRing className="mr-1.5 h-3.5 w-3.5" />
+                        <BellRing className="me-1.5 h-3.5 w-3.5" />
                         {sym.alertDispatchedAt ? "Re-Push Alert" : "Push Risk Alert"}
                       </Button>
                     </TableCell>
@@ -216,10 +216,10 @@ export function SystemicSymbolRadarPage() {
                 <TableRow>
                   <TableHead>Cluster & Fingerprint</TableHead>
                   <TableHead>Affected Prop Firms</TableHead>
-                  <TableHead className="text-right">Latency Window</TableHead>
-                  <TableHead className="text-right">Exposure</TableHead>
+                  <TableHead className="text-end">Latency Window</TableHead>
+                  <TableHead className="text-end">Exposure</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Escalation</TableHead>
+                  <TableHead className="text-end">Escalation</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -238,10 +238,10 @@ export function SystemicSymbolRadarPage() {
                     <TableCell className="text-xs">
                       {syn.affectedTenantNames.join(", ")}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                    <TableCell className="text-end font-mono tabular-nums text-rose-700 dark:text-rose-400">
                       {syn.latencyWindowMs}ms
                     </TableCell>
-                    <TableCell className="text-right font-mono font-semibold tabular-nums">
+                    <TableCell className="text-end font-mono font-semibold tabular-nums">
                       {formatCurrency(syn.estimatedExposureUsd)}
                     </TableCell>
                     <TableCell>
@@ -257,7 +257,7 @@ export function SystemicSymbolRadarPage() {
                         {syn.status.replace(/_/g, " ")}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="flex justify-end gap-1.5">
                         {syn.status !== "escalated_consortium" && syn.status !== "mitigated" && (
                           <Button

@@ -337,7 +337,7 @@ function RichTextEditor({
             ))}
           </SelectContent>
         </Select>
-        <div className="ml-auto">
+        <div className="ms-auto">
           <button
             type="button"
             className={cn(
@@ -495,14 +495,14 @@ export function EmailTemplateEditPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={onSendTest}>
-              <Send className="mr-1 h-3.5 w-3.5" /> Send Test
+              <Send className="me-1 h-3.5 w-3.5" /> Send Test
             </Button>
             <Button
               size="sm"
               variant="outline"
               onClick={() => navigate("email-templates")}
             >
-              <ChevronLeft className="mr-1 h-4 w-4" /> Back to Templates
+              <ChevronLeft className="me-1 h-4 w-4" /> Back to Templates
             </Button>
           </div>
         }
@@ -616,7 +616,7 @@ export function EmailTemplateEditPage() {
                         {preview.subject}
                       </p>
                       <div
-                        className="mt-2 prose prose-sm max-w-none text-muted-foreground [&_a]:text-emerald-700 [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5"
+                        className="mt-2 prose prose-sm max-w-none text-muted-foreground [&_a]:text-emerald-700 [&_a]:underline [&_ol]:list-decimal [&_ol]:ps-5 [&_ul]:list-disc [&_ul]:ps-5"
                          
                         dangerouslySetInnerHTML={{ __html: body || "<p>(empty body)</p>" }}
                       />
@@ -744,7 +744,7 @@ export function EmailTemplateEditPage() {
               <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <AlertDialogTrigger asChild>
                   <Button size="sm" variant="destructive">
-                    <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete
+                    <Trash2 className="me-1 h-3.5 w-3.5" /> Delete
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
@@ -773,13 +773,13 @@ export function EmailTemplateEditPage() {
               </AlertDialog>
             ) : null}
             <Button size="sm" variant="outline" onClick={onSaveAndAdd}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Save and add another
+              <Plus className="me-1 h-3.5 w-3.5" /> Save and add another
             </Button>
             <Button size="sm" variant="outline" onClick={onSaveAndContinue}>
-              <Save className="mr-1 h-3.5 w-3.5" /> Save and continue editing
+              <Save className="me-1 h-3.5 w-3.5" /> Save and continue editing
             </Button>
             <Button size="sm" onClick={onSave}>
-              <Save className="mr-1 h-3.5 w-3.5" /> Save
+              <Save className="me-1 h-3.5 w-3.5" /> Save
             </Button>
           </div>
         </div>

@@ -168,12 +168,12 @@ export function MarketingApiConsolePage(){
   };
 
   const cols: Column<ApiKey>[] = [
-    {key:"name",header:"Key",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>setSel(r.id)}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.tenant} · v{r.version}</span></button>},
+    {key:"name",header:"Key",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>setSel(r.id)}>{r.name}<span className="block text-[10px] text-muted-foreground">{r.tenant} · v{r.version}</span></button>},
     {key:"tier",header:"Tier",cell:r=><StatusBadge tone={r.tier==="premium"?"success":r.tier==="sandbox"?"muted":"info"}>{r.tier}</StatusBadge>},
     {key:"scopes",header:"Scopes",cell:r=><span className="font-mono text-[10px]">{r.scopes.join(", ")}</span>},
     {key:"br",header:"30d breaches",numeric:true,cell:r=><span className={r.breaches?"text-destructive":""}>{r.breaches}</span>},
     {key:"lu",header:"Last used",cell:r=><span className="text-xs">{new Date(r.lastUsed).toLocaleDateString()}</span>},
-    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end" onClick={(e)=>e.stopPropagation()}><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={()=>toggleRowScope(r)}><Key className="mr-1 h-3 w-3"/>Scope</Button><Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={()=>setRevokeTarget(r)}>Revoke</Button></div>},
+    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end" onClick={(e)=>e.stopPropagation()}><Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={()=>toggleRowScope(r)}><Key className="me-1 h-3 w-3"/>Scope</Button><Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={()=>setRevokeTarget(r)}>Revoke</Button></div>},
   ];
   const run = ()=>{
     if (!key) {
@@ -196,7 +196,7 @@ export function MarketingApiConsolePage(){
         icon={Code2}
         actions={
           <Button size="sm" onClick={() => setNewKeyOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" /> Issue API Key
+            <Plus className="me-1 h-4 w-4" /> Issue API Key
           </Button>
         }
       />
@@ -214,7 +214,7 @@ export function MarketingApiConsolePage(){
             </div>
           </TabsContent>
           <TabsContent value="playground" className="mt-3 space-y-3">
-            <Card><CardContent className="p-3 space-y-2 text-xs"><div className="flex flex-wrap items-center gap-2"><Select value={playTenant} onValueChange={setPlayTenant}><SelectTrigger className="w-48 h-8" aria-label="Sandbox tenant"><SelectValue/></SelectTrigger><SelectContent>{tenantNames.map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select><span className="text-muted-foreground">{key ? `Key: ${key.name} (${key.tier})` : "No key selected"} · POST https://api.alpha.one/v2/marketing/segments</span></div><div className="space-y-1"><Label htmlFor="mk-api-body" className="text-xs">Request JSON payload</Label><Textarea id="mk-api-body" rows={7} className="font-mono text-xs" value={body} onChange={e=>setBody(e.target.value)}/></div><div className="flex gap-2"><Button size="sm" onClick={run} disabled={!key}><Play className="mr-1 h-3 w-3"/>Run request</Button><span className="text-muted-foreground self-center">Ready-made requests against sandbox tenants (AC-1).</span></div>{resp&&<pre className="rounded bg-muted p-2 text-[11px] whitespace-pre-wrap">{resp}</pre>}</CardContent></Card>
+            <Card><CardContent className="p-3 space-y-2 text-xs"><div className="flex flex-wrap items-center gap-2"><Select value={playTenant} onValueChange={setPlayTenant}><SelectTrigger className="w-48 h-8" aria-label="Sandbox tenant"><SelectValue/></SelectTrigger><SelectContent>{tenantNames.map(t=><SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select><span className="text-muted-foreground">{key ? `Key: ${key.name} (${key.tier})` : "No key selected"} · POST https://api.alpha.one/v2/marketing/segments</span></div><div className="space-y-1"><Label htmlFor="mk-api-body" className="text-xs">Request JSON payload</Label><Textarea id="mk-api-body" rows={7} className="font-mono text-xs" value={body} onChange={e=>setBody(e.target.value)}/></div><div className="flex gap-2"><Button size="sm" onClick={run} disabled={!key}><Play className="me-1 h-3 w-3"/>Run request</Button><span className="text-muted-foreground self-center">Ready-made requests against sandbox tenants (AC-1).</span></div>{resp&&<pre className="rounded bg-muted p-2 text-[11px] whitespace-pre-wrap">{resp}</pre>}</CardContent></Card>
           </TabsContent>
           <TabsContent value="runs" className="mt-3 space-y-3">
             <Card><CardContent className="p-3 space-y-2 text-xs">
@@ -225,7 +225,7 @@ export function MarketingApiConsolePage(){
                   recordBreach({ keyId: key.id, keyName: key.name, tenant: key.tenant, count: 1, severity: "warning" });
                   pushNotification({ title: "Rate-limit breach", message: `${key.name} (${key.tenant}) hit the rate limit — recorded in the gateway console.`, severity: "warning", module: "marketing" });
                   toast({ title: "Breach recorded", description: "Pushed to the tenant alert subscription (AC-2)." });
-                }}><AlertTriangle className="mr-1 h-3 w-3"/>Simulate breach</Button>
+                }}><AlertTriangle className="me-1 h-3 w-3"/>Simulate breach</Button>
               </div>
               {runs.length === 0 && <p className="text-muted-foreground">No runs yet — execute a request in the Playground tab.</p>}
               {runs.slice(0,8).map(r => (

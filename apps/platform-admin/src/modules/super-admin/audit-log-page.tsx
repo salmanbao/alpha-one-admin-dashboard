@@ -418,10 +418,10 @@ export function AuditLogPage() {
               Model / change history
             </Button>
             <Button variant="outline" size="sm" onClick={() => exportAuditCSV(filtered)}>
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
             <Button variant="outline" size="sm" onClick={() => exportComplianceReport(filtered)}>
-              <ShieldCheck className="mr-1 h-4 w-4" /> Compliance Report
+              <ShieldCheck className="me-1 h-4 w-4" /> Compliance Report
             </Button>
           </>
         }
@@ -452,16 +452,16 @@ export function AuditLogPage() {
         {/* Compliance badges */}
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="mr-1 h-3 w-3" /> SOC 2 Type II
+            <CheckCircle2 className="me-1 h-3 w-3" /> SOC 2 Type II
           </Badge>
           <Badge variant="outline" className="border-amber-500/30 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400">
-            <Lock className="mr-1 h-3 w-3" /> SEC Rule 17a-4 WORM
+            <Lock className="me-1 h-3 w-3" /> SEC Rule 17a-4 WORM
           </Badge>
           <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
-            <Globe className="mr-1 h-3 w-3" /> GDPR Compliant
+            <Globe className="me-1 h-3 w-3" /> GDPR Compliant
           </Badge>
           <Badge variant="outline" className="text-muted-foreground">
-            <Clock className="mr-1 h-3 w-3" /> Retention: 7 years
+            <Clock className="me-1 h-3 w-3" /> Retention: 7 years
           </Badge>
         </div>
 
@@ -489,7 +489,7 @@ export function AuditLogPage() {
                   onClick={() => setFlaggedOnly((v) => !v)}
                   disabled={stats.flagged === 0}
                 >
-                  <AlertTriangle className="mr-1 h-3 w-3" aria-hidden="true" />
+                  <AlertTriangle className="me-1 h-3 w-3" aria-hidden="true" />
                   {flaggedOnly ? "Showing flagged" : "Flagged only"}
                 </Button>
               </div>
@@ -519,7 +519,7 @@ export function AuditLogPage() {
                         className={`relative h-5 w-9 shrink-0 rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${enabled ? "bg-primary" : "bg-muted-foreground/30"}`}
                       >
                         <span
-                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all ${enabled ? "left-[18px]" : "left-0.5"}`}
+                          className={`absolute top-0.5 h-4 w-4 rounded-full bg-background shadow transition-all ${enabled ? "start-[18px]" : "start-0.5"}`}
                           aria-hidden="true"
                         />
                       </button>
@@ -551,12 +551,12 @@ export function AuditLogPage() {
         {/* Filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by event ID, actor, action, or target..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -619,7 +619,7 @@ export function AuditLogPage() {
                 return (
                   <div
                     key={evt.id}
-                    className={`flex items-start gap-4 p-4 hover:bg-muted/30 transition-colors ${flags.length > 0 ? "border-l-2 border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/10" : ""}`}
+                    className={`flex items-start gap-4 p-4 hover:bg-muted/30 transition-colors ${flags.length > 0 ? "border-s-2 border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/10" : ""}`}
                   >
                     {/* Action icon */}
                     <div
@@ -650,7 +650,7 @@ export function AuditLogPage() {
                                   : "border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400"
                               }`}
                             >
-                              <ShieldAlert className="mr-0.5 h-2.5 w-2.5" aria-hidden="true" />
+                              <ShieldAlert className="me-0.5 h-2.5 w-2.5" aria-hidden="true" />
                               {f.name}
                             </Badge>
                           ))}
@@ -737,7 +737,7 @@ export function AuditLogPage() {
                     }
                   }}
                 >
-                  <CheckCircle2 className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <CheckCircle2 className="me-2 h-4 w-4 text-muted-foreground" />
                   {f.label}
                 </Button>
               ))}
@@ -828,10 +828,10 @@ export function AuditLogPage() {
                     toast({ title: "Copied", description: `${inspectedEvent.id} copied to clipboard.` });
                   }}
                 >
-                  <Copy className="mr-1 h-3.5 w-3.5" /> Copy ID
+                  <Copy className="me-1 h-3.5 w-3.5" /> Copy ID
                 </Button>
                 <Button size="sm" onClick={() => downloadEventJson(inspectedEvent)}>
-                  <Download className="mr-1 h-3.5 w-3.5" /> Download JSON
+                  <Download className="me-1 h-3.5 w-3.5" /> Download JSON
                 </Button>
               </SheetFooter>
             </div>

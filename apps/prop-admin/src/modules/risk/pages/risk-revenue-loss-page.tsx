@@ -259,7 +259,7 @@ export function RiskRevenueLossPage() {
         icon={TrendingDown}
         actions={
           <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />

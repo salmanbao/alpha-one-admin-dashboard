@@ -227,7 +227,7 @@ export function BattleArenaPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/competitions" className="whitespace-nowrap">
-                <Trophy className="mr-1.5 h-4 w-4" />
+                <Trophy className="me-1.5 h-4 w-4" />
                 Tournaments
               </Link>
             </Button>
@@ -236,7 +236,7 @@ export function BattleArenaPage() {
               disabled={!policy.arenaAvailable}
               onClick={() => openIssueModal(undefined)}
             >
-              <Plus className="mr-1.5 h-4 w-4" />
+              <Plus className="me-1.5 h-4 w-4" />
               Issue Challenge
             </Button>
           </div>
@@ -327,7 +327,7 @@ export function BattleArenaPage() {
                           : activeAccount.id,
                     )}`}
                   >
-                    <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                    <Terminal className="me-1.5 h-3.5 w-3.5" />
                     Open Terminal to Trade Duel
                   </Link>
                 </Button>
@@ -337,7 +337,7 @@ export function BattleArenaPage() {
                   className="bg-white/10 text-white hover:bg-white/20 border-white/15"
                   onClick={() => setInspectTarget(activeShowdown)}
                 >
-                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  <Eye className="me-1.5 h-3.5 w-3.5" />
                   Inspect VS Duel
                 </Button>
               </div>
@@ -362,7 +362,7 @@ export function BattleArenaPage() {
                     className="h-6 bg-white/10 px-2.5 text-[11px] text-white hover:bg-white/20 border-white/15"
                     onClick={handleHeroTick}
                   >
-                    <Play className="mr-1 h-3 w-3" />
+                    <Play className="me-1 h-3 w-3" />
                     Simulate Session Tick
                   </Button>
                 ) : null}
@@ -403,7 +403,7 @@ export function BattleArenaPage() {
                 </div>
               </div>
 
-              <div className="md:col-span-4 space-y-1 md:text-right">
+              <div className="md:col-span-4 space-y-1 md:text-end">
                 {spotlightOpponent ? (
                   <>
                     <div className="text-[11px] uppercase tracking-wide text-emerald-200/70">
@@ -520,12 +520,12 @@ export function BattleArenaPage() {
             </div>
 
             <div className="relative w-full sm:w-[210px]">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search duels or traders..."
-                className="h-8 pl-8 text-xs"
+                className="h-8 ps-8 text-xs"
               />
             </div>
           </div>
@@ -628,7 +628,7 @@ export function BattleArenaPage() {
                       </div>
                     </div>
 
-                    <div className="text-right">
+                    <div className="text-end">
                       <div className="text-[11px] text-muted-foreground">
                         {match.opponent ? "Opponent" : "Compatibility Rule"}
                       </div>
@@ -693,7 +693,7 @@ export function BattleArenaPage() {
                           onClick={() => setInspectTarget(match)}
                         >
                           Inspect VS
-                          <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                          <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                         </Button>
                       )}
                     </div>
@@ -762,7 +762,7 @@ export function BattleArenaPage() {
                 disabled={!policy.arenaAvailable || !policy.allowDirectInvites}
                 onClick={() => openIssueModal(c.traderId)}
               >
-                <Swords className="mr-1.5 h-3.5 w-3.5" />
+                <Swords className="me-1.5 h-3.5 w-3.5" />
                 Challenge {c.name.split(" ")[0]}
               </Button>
             </div>
@@ -779,14 +779,14 @@ export function BattleArenaPage() {
           </CardDescription>
         </CardHeader>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-start text-xs">
             <thead className="border-b bg-muted/20 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
               <tr>
                 <th className="px-5 py-3">Match</th>
                 <th className="px-4 py-3">Format &amp; Tiers</th>
                 <th className="px-4 py-3">Normalized Score</th>
                 <th className="px-4 py-3">Outcome &amp; Payout</th>
-                <th className="px-5 py-3 text-right">Inspect</th>
+                <th className="px-5 py-3 text-end">Inspect</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -845,7 +845,7 @@ export function BattleArenaPage() {
                         </>
                       )}
                     </td>
-                    <td className="px-5 py-3.5 text-right align-top">
+                    <td className="px-5 py-3.5 text-end align-top">
                       <Button
                         size="sm"
                         variant="ghost"

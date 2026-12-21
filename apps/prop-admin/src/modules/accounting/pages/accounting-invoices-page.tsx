@@ -763,7 +763,7 @@ export function AccountingInvoicesPage() {
             aria-label={`View invoice ${i.id}`}
             onClick={() => openPanel("accounting-invoice-detail", { id: i.id })}
           >
-            <Eye className="mr-1 h-3.5 w-3.5" /> View
+            <Eye className="me-1 h-3.5 w-3.5" /> View
           </Button>
           <Button
             size="sm"
@@ -772,7 +772,7 @@ export function AccountingInvoicesPage() {
             aria-label={`Download ${i.id} as PDF`}
             onClick={() => handleDownloadPdf(i)}
           >
-            <Download className="mr-1 h-3.5 w-3.5" /> PDF
+            <Download className="me-1 h-3.5 w-3.5" /> PDF
           </Button>
           {(i.status === "draft" || i.status === "sent") && (
             <Button
@@ -782,7 +782,7 @@ export function AccountingInvoicesPage() {
               aria-label={`Send invoice ${i.id}`}
               onClick={() => handleSend(i)}
             >
-              <Send className="mr-1 h-3.5 w-3.5" /> Send
+              <Send className="me-1 h-3.5 w-3.5" /> Send
             </Button>
           )}
           {i.status !== "paid" && i.status !== "cancelled" && (
@@ -793,7 +793,7 @@ export function AccountingInvoicesPage() {
               aria-label={`Mark invoice ${i.id} as paid`}
               onClick={() => handleMarkPaid(i)}
             >
-              <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Paid
+              <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Paid
             </Button>
           )}
           {i.status !== "cancelled" && i.status !== "paid" && (
@@ -804,7 +804,7 @@ export function AccountingInvoicesPage() {
               aria-label={`Cancel invoice ${i.id}`}
               onClick={() => setCancelTarget(i)}
             >
-              <XCircle className="mr-1 h-3.5 w-3.5" /> Cancel
+              <XCircle className="me-1 h-3.5 w-3.5" /> Cancel
             </Button>
           )}
           <Button
@@ -832,7 +832,7 @@ export function AccountingInvoicesPage() {
         term={`${plural(term("account"))} · ${invoices.length} total invoices`}
         actions={
           <Button size="sm" onClick={() => setCreating(true)}>
-            <Plus className="mr-1 h-4 w-4" /> Create Invoice
+            <Plus className="me-1 h-4 w-4" /> Create Invoice
           </Button>
         }
       />
@@ -896,7 +896,7 @@ export function AccountingInvoicesPage() {
             </span>
           </div>
           <Button size="sm" variant="outline" onClick={exportInvoices}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         </div>
 
@@ -988,16 +988,16 @@ export function AccountingInvoicesPage() {
                     ])
                   }
                 >
-                  <Plus className="mr-1 h-3 w-3" /> Add Item
+                  <Plus className="me-1 h-3 w-3" /> Add Item
                 </Button>
               </div>
               <div className="rounded-lg border divide-y">
                 <div className="grid grid-cols-[1fr_54px_76px_58px_72px_28px] gap-1.5 bg-muted/40 px-2.5 py-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                   <span>Description</span>
-                  <span className="text-right">Qty</span>
-                  <span className="text-right">Unit</span>
-                  <span className="text-right">VAT %</span>
-                  <span className="text-right">Total</span>
+                  <span className="text-end">Qty</span>
+                  <span className="text-end">Unit</span>
+                  <span className="text-end">VAT %</span>
+                  <span className="text-end">Total</span>
                   <span />
                 </div>
                 {draftItems.map((item) => {
@@ -1028,7 +1028,7 @@ export function AccountingInvoicesPage() {
                             prev.map((x) => (x.id === item.id ? { ...x, qty: Number(e.target.value) } : x)),
                           )
                         }
-                        className="h-7 text-xs px-1.5 text-right font-mono"
+                        className="h-7 text-xs px-1.5 text-end font-mono"
                       />
                       <Input
                         type="number"
@@ -1040,7 +1040,7 @@ export function AccountingInvoicesPage() {
                             prev.map((x) => (x.id === item.id ? { ...x, unit: Number(e.target.value) } : x)),
                           )
                         }
-                        className="h-7 text-xs px-1.5 text-right font-mono"
+                        className="h-7 text-xs px-1.5 text-end font-mono"
                       />
                       <Input
                         type="number"
@@ -1052,9 +1052,9 @@ export function AccountingInvoicesPage() {
                             prev.map((x) => (x.id === item.id ? { ...x, taxPct: Number(e.target.value) } : x)),
                           )
                         }
-                        className="h-7 text-xs px-1.5 text-right font-mono"
+                        className="h-7 text-xs px-1.5 text-end font-mono"
                       />
-                      <span className="text-right font-mono font-medium tabular-nums">
+                      <span className="text-end font-mono font-medium tabular-nums">
                         {formatCurrency(lineTot, currency)}
                       </span>
                       <Button
@@ -1076,7 +1076,7 @@ export function AccountingInvoicesPage() {
               </div>
             </div>
 
-            <div className="ml-auto w-full max-w-xs space-y-1.5 text-sm">
+            <div className="ms-auto w-full max-w-xs space-y-1.5 text-sm">
               <div className="flex items-center justify-between">
                 <LabelWithHelp help="Sum of (Qty × Unit Price) before VAT/tax.">Subtotal</LabelWithHelp>
                 <span className="tabular-nums">{formatCurrency(computedDraft.amount, currency)}</span>
@@ -1110,7 +1110,7 @@ export function AccountingInvoicesPage() {
                 disabled={draftItems.length === 0}
                 onClick={() => handleDownloadPdf(buildDraftInvoice("draft"))}
               >
-                <Printer className="mr-1 h-4 w-4" /> Print / PDF
+                <Printer className="me-1 h-4 w-4" /> Print / PDF
               </Button>
               <Button
                 size="sm"
@@ -1123,10 +1123,10 @@ export function AccountingInvoicesPage() {
                   resetDraft();
                 }}
               >
-                <Send className="mr-1 h-4 w-4" /> Send Email
+                <Send className="me-1 h-4 w-4" /> Send Email
               </Button>
-              <Button size="sm" onClick={handleSaveDraft} className="ml-auto">
-                <Clock className="mr-1 h-4 w-4" /> Save Draft
+              <Button size="sm" onClick={handleSaveDraft} className="ms-auto">
+                <Clock className="me-1 h-4 w-4" /> Save Draft
               </Button>
             </SheetFooter>
           </div>

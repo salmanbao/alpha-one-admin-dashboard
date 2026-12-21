@@ -348,7 +348,7 @@ export function PayoutRejectDialog({
             onClick={confirm}
             aria-label={count > 1 ? `Reject ${count} payouts` : "Reject payout"}
           >
-            <Ban className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            <Ban className="me-1.5 h-4 w-4" aria-hidden="true" />
             {count > 1 ? `Reject ${count} payouts` : "Reject payout"}
           </Button>
         </DialogFooter>

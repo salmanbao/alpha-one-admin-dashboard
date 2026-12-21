@@ -54,7 +54,7 @@ export function ConsentCenterPage() {
     { key: "status", header: "Status", sortValue: (c) => c.status, cell: (c) => <StatusBadge tone={c.status === "granted" ? "success" : "muted"}>{c.status}</StatusBadge> },
     { key: "source", header: "Source", cell: (c) => <span className="text-xs"><span className="capitalize">{c.source}</span><span className="block text-[10px] text-muted-foreground">{c.origin}</span></span> },
     { key: "ts", header: "Timestamp", sortValue: (c) => c.timestamp, cell: (c) => <span className="text-xs" title={absoluteTime(c.timestamp)}>{relativeTime(c.timestamp)}</span> },
-    { key: "ev", header: "Evidence", cell: (c) => <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => setEvidence(c)}><FileSearch className="mr-1 h-3 w-3" />View</Button> },
+    { key: "ev", header: "Evidence", cell: (c) => <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => setEvidence(c)}><FileSearch className="me-1 h-3 w-3" />View</Button> },
   ];
 
   const suppCols: Column<SuppressionEntry>[] = [
@@ -63,13 +63,13 @@ export function ConsentCenterPage() {
     { key: "by", header: "Added by", cell: (s) => <span className="text-xs">{s.addedBy}</span> },
     { key: "date", header: "Date", sortValue: (s) => s.date, cell: (s) => <span className="text-xs" title={absoluteTime(s.date)}>{relativeTime(s.date)}</span> },
     { key: "source", header: "Source", cell: (s) => <span className="text-xs">{s.source}</span> },
-    { key: "actions", header: "", cell: (s) => <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" onClick={() => { setRemoveTarget(s); setRemoveReason(""); }}><Trash2 className="mr-1 h-3 w-3" />Remove</Button> },
+    { key: "actions", header: "", cell: (s) => <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" onClick={() => { setRemoveTarget(s); setRemoveReason(""); }}><Trash2 className="me-1 h-3 w-3" />Remove</Button> },
   ];
 
   return (
     <Page>
       <PageHeader title="Consent & Suppression" description="Opt-ins, withdrawals, evidence and the suppression ledger that gates every send." icon={ShieldCheck}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setImportOpen(true)}><Upload className="mr-1 h-4 w-4" />Import CSV</Button><Button variant="outline" size="sm" onClick={() => exportToCsv(consent, [{ key: "id", header: "ID", value: (c) => c.id }, { key: "contact", header: "Contact", value: (c) => c.contact }, { key: "channel", header: "Channel", value: (c) => c.channel }, { key: "status", header: "Status", value: (c) => c.status }, { key: "source", header: "Source", value: (c) => c.source }, { key: "ts", header: "Timestamp", value: (c) => c.timestamp }], "consent-ledger.csv")}><Download className="mr-1 h-4 w-4" />Export ledger</Button><Button size="sm" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add suppression</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={() => setImportOpen(true)}><Upload className="me-1 h-4 w-4" />Import CSV</Button><Button variant="outline" size="sm" onClick={() => exportToCsv(consent, [{ key: "id", header: "ID", value: (c) => c.id }, { key: "contact", header: "Contact", value: (c) => c.contact }, { key: "channel", header: "Channel", value: (c) => c.channel }, { key: "status", header: "Status", value: (c) => c.status }, { key: "source", header: "Source", value: (c) => c.source }, { key: "ts", header: "Timestamp", value: (c) => c.timestamp }], "consent-ledger.csv")}><Download className="me-1 h-4 w-4" />Export ledger</Button><Button size="sm" onClick={() => setAddOpen(true)}><Plus className="me-1 h-4 w-4" />Add suppression</Button></div>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard label="Consent coverage" value={`${stats.coverage}%`} tone={stats.coverage < 70 ? "warning" : "positive"} />

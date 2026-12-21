@@ -739,7 +739,7 @@ export function EnhancedWithdrawalsPage() {
         icon={Wallet}
         actions={
           <Button size="sm" variant="outline" onClick={exportAll}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -865,12 +865,12 @@ export function EnhancedWithdrawalsPage() {
         {/* Filter bar */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full md:w-64">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search reference, login, name, country…"
-              className="pl-8"
+              className="ps-8"
               aria-label="Search withdrawals"
             />
           </div>
@@ -920,7 +920,7 @@ export function EnhancedWithdrawalsPage() {
               </SelectContent>
             </Select>
           </div>
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ms-auto text-xs text-muted-foreground">
             {sorted.length} of {payouts.length} withdrawals
           </span>
         </div>
@@ -931,9 +931,9 @@ export function EnhancedWithdrawalsPage() {
             <span className="text-sm font-medium tabular-nums text-emerald-800 dark:text-emerald-300">
               {selected.size} selected · {formatCurrency(selectedPayouts.reduce((s, p) => s + p.amount, 0), currency)}
             </span>
-            <div className="ml-auto flex flex-wrap gap-2">
+            <div className="ms-auto flex flex-wrap gap-2">
               <Button size="sm" variant="default" onClick={() => setApproveOpen(true)} className="whitespace-nowrap bg-emerald-600 hover:bg-emerald-700">
-                <CheckCircle2 className="mr-1 h-4 w-4" /> Approve Selected
+                <CheckCircle2 className="me-1 h-4 w-4" /> Approve Selected
               </Button>
               <Button
                 size="sm"
@@ -968,10 +968,10 @@ export function EnhancedWithdrawalsPage() {
                 disabled={selected.size === 0}
                 className="whitespace-nowrap border-rose-500/40 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/20"
               >
-                <XCircle className="mr-1 h-4 w-4" /> Reject Selected
+                <XCircle className="me-1 h-4 w-4" /> Reject Selected
               </Button>
               <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={batchExport}>
-                <Download className="mr-1 h-4 w-4" /> Export Selected
+                <Download className="me-1 h-4 w-4" /> Export Selected
               </Button>
               <Button size="sm" variant="ghost" className="whitespace-nowrap" onClick={() => setSelected(new Set())}>
                 Clear
@@ -1001,7 +1001,7 @@ export function EnhancedWithdrawalsPage() {
                   <SortHeader k="name" label="Full Name" />
                 </TableHead>
                 <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">Country</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs font-medium whitespace-nowrap" aria-sort={sortKey === "amount" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
+                <TableHead className="h-9 px-3 text-end text-xs font-medium whitespace-nowrap" aria-sort={sortKey === "amount" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                   <SortHeader k="amount" label="Amount" numeric />
                 </TableHead>
                 <TableHead className="h-9 px-3 text-xs font-medium whitespace-nowrap">Size</TableHead>
@@ -1070,7 +1070,7 @@ export function EnhancedWithdrawalsPage() {
                       <TableCell className="px-3 py-2.5 text-xs text-muted-foreground">
                         {country}
                       </TableCell>
-                      <TableCell className="px-3 py-2.5 text-right tabular-nums font-semibold">
+                      <TableCell className="px-3 py-2.5 text-end tabular-nums font-semibold">
                         {formatCurrency(p.amount, p.currency)}
                       </TableCell>
                       <TableCell className="px-3 py-2.5">
@@ -1160,7 +1160,7 @@ export function EnhancedWithdrawalsPage() {
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span className="w-24 shrink-0 text-right tabular-nums text-muted-foreground">
+                    <span className="w-24 shrink-0 text-end tabular-nums text-muted-foreground">
                       {avg}d avg · {target}d target
                     </span>
                   </div>
@@ -1364,7 +1364,7 @@ export function EnhancedWithdrawalsPage() {
                 batchApprove();
               }}
             >
-              <CheckCircle2 className="mr-1 h-4 w-4" /> Approve
+              <CheckCircle2 className="me-1 h-4 w-4" /> Approve
             </Button>
           </DialogFooter>
         </DialogContent>

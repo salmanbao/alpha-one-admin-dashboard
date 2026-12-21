@@ -517,7 +517,7 @@ export default function ApplyForOnboardingPage() {
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" asChild>
               <Link href="/">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" /> Operator Sign In
+                <ArrowLeft className="me-1.5 h-3.5 w-3.5" /> Operator Sign In
               </Link>
             </Button>
           </div>
@@ -568,12 +568,12 @@ export default function ApplyForOnboardingPage() {
                   }}
                 >
                   <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Search className="pointer-events-none absolute start-3 top-2.5 h-4 w-4 text-muted-foreground" />
                     <Input
                       value={trackInput}
                       onChange={(e) => setTrackInput(e.target.value)}
                       placeholder="Enter Application ID (e.g. APP-BETA-2026, APP-GAMMA-2026, KYB-9038)"
-                      className="pl-9 font-mono text-sm"
+                      className="ps-9 font-mono text-sm"
                     />
                   </div>
                   <Button type="submit" className="shrink-0">
@@ -603,15 +603,15 @@ export default function ApplyForOnboardingPage() {
                           <span className="font-mono">{c.applicationCode}</span>
                           <span className="text-[11px] opacity-80">· {c.tenantName}</span>
                           {c.status === "docs_requested" ? (
-                            <Badge variant="destructive" className="ml-0.5 h-4 px-1.5 text-[9px]">
+                            <Badge variant="destructive" className="ms-0.5 h-4 px-1.5 text-[9px]">
                               Docs Requested
                             </Badge>
                           ) : c.status === "approved" ? (
-                            <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[9px] text-emerald-700 dark:text-emerald-300">
+                            <Badge variant="secondary" className="ms-0.5 h-4 px-1.5 text-[9px] text-emerald-700 dark:text-emerald-300">
                               Live
                             </Badge>
                           ) : (
-                            <Badge variant="outline" className="ml-0.5 h-4 px-1.5 text-[9px]">
+                            <Badge variant="outline" className="ms-0.5 h-4 px-1.5 text-[9px]">
                               Under Review
                             </Badge>
                           )}
@@ -668,7 +668,7 @@ export default function ApplyForOnboardingPage() {
                           </CardDescription>
                         </div>
                         <div className="flex items-center gap-2">
-                          <div className="rounded-md border bg-muted/40 px-2.5 py-1 text-right">
+                          <div className="rounded-md border bg-muted/40 px-2.5 py-1 text-end">
                             <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
                               Application ID
                             </p>
@@ -838,7 +838,7 @@ export default function ApplyForOnboardingPage() {
                       <Button variant="outline" size="sm" asChild>
                         <Link href="/?view=platform-kyb-status&autostart=1">
                           Open Super-Admin KYB Queue
-                          <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
                         </Link>
                       </Button>
                     </CardHeader>
@@ -1017,7 +1017,7 @@ export default function ApplyForOnboardingPage() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Legal Entity</span>
-                  <span className="text-right">
+                  <span className="text-end">
                     {submittedCase.legalEntity} ({submittedCase.jurisdiction})
                   </span>
                 </div>
@@ -1035,7 +1035,7 @@ export default function ApplyForOnboardingPage() {
                   onClick={() => openTrackerFor(submittedCase.applicationCode)}
                 >
                   Track Application Status
-                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                  <ArrowRight className="ms-1.5 h-4 w-4" />
                 </Button>
                 <Button variant="outline" className="flex-1" asChild>
                   <Link href="/?view=platform-kyb-status&autostart=1">
@@ -1084,7 +1084,7 @@ export default function ApplyForOnboardingPage() {
                       }}
                       disabled={s.id > step}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors",
+                        "flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-start text-xs transition-colors",
                         active
                           ? "border-primary bg-primary/5 font-semibold text-foreground"
                           : complete
@@ -1105,7 +1105,7 @@ export default function ApplyForOnboardingPage() {
                         {complete ? <Check className="h-3.5 w-3.5" /> : s.id}
                       </span>
                       <span className="min-w-0 truncate">
-                        <Icon className="mr-1 inline h-3.5 w-3.5 opacity-70" />
+                        <Icon className="me-1 inline h-3.5 w-3.5 opacity-70" />
                         {s.title}
                       </span>
                     </button>
@@ -1126,7 +1126,7 @@ export default function ApplyForOnboardingPage() {
                         type="button"
                         onClick={() => setSaasPlan(plan.id)}
                         className={cn(
-                          "flex flex-col rounded-xl border bg-card p-5 text-left transition-all",
+                          "flex flex-col rounded-xl border bg-card p-5 text-start transition-all",
                           selected
                             ? "border-primary ring-2 ring-primary/20 shadow-sm"
                             : "hover:border-primary/40",
@@ -1144,7 +1144,7 @@ export default function ApplyForOnboardingPage() {
                             </div>
                             <p className="mt-1 text-xs text-muted-foreground">{plan.tagline}</p>
                           </div>
-                          <div className="text-right">
+                          <div className="text-end">
                             <span className="font-mono text-xl font-bold tabular-nums">
                               ${plan.priceMonthly.toLocaleString()}
                             </span>
@@ -1168,7 +1168,7 @@ export default function ApplyForOnboardingPage() {
                 <div className="flex justify-end">
                   <Button onClick={() => setStep(2)}>
                     Continue to Brand &amp; Domain
-                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                    <ArrowRight className="ms-1.5 h-4 w-4" />
                   </Button>
                 </div>
               </div>
@@ -1318,11 +1318,11 @@ export default function ApplyForOnboardingPage() {
 
                 <div className="flex justify-between lg:col-span-5">
                   <Button variant="outline" onClick={() => setStep(1)}>
-                    <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+                    <ArrowLeft className="me-1.5 h-4 w-4" /> Back
                   </Button>
                   <Button disabled={!canAdvanceStep2} onClick={() => setStep(3)}>
                     Continue to Entity &amp; KYB
-                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                    <ArrowRight className="ms-1.5 h-4 w-4" />
                   </Button>
                 </div>
               </div>
@@ -1415,7 +1415,7 @@ export default function ApplyForOnboardingPage() {
                       </CardDescription>
                     </div>
                     <Button type="button" variant="outline" size="sm" onClick={attachAllSamples}>
-                      <Upload className="mr-1.5 h-3.5 w-3.5" /> Attach All Sample Docs
+                      <Upload className="me-1.5 h-3.5 w-3.5" /> Attach All Sample Docs
                     </Button>
                   </CardHeader>
                   <CardContent className="space-y-3">
@@ -1482,11 +1482,11 @@ export default function ApplyForOnboardingPage() {
 
                 <div className="flex justify-between">
                   <Button variant="outline" onClick={() => setStep(2)}>
-                    <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+                    <ArrowLeft className="me-1.5 h-4 w-4" /> Back
                   </Button>
                   <Button disabled={!canAdvanceStep3} onClick={() => setStep(4)}>
                     Review Application
-                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                    <ArrowRight className="ms-1.5 h-4 w-4" />
                   </Button>
                 </div>
               </div>
@@ -1561,10 +1561,10 @@ export default function ApplyForOnboardingPage() {
 
                 <div className="flex justify-between">
                   <Button variant="outline" onClick={() => setStep(3)}>
-                    <ArrowLeft className="mr-1.5 h-4 w-4" /> Back
+                    <ArrowLeft className="me-1.5 h-4 w-4" /> Back
                   </Button>
                   <Button onClick={handleSubmit}>
-                    <ShieldCheck className="mr-1.5 h-4 w-4" />
+                    <ShieldCheck className="me-1.5 h-4 w-4" />
                     Submit KYB Application
                   </Button>
                 </div>

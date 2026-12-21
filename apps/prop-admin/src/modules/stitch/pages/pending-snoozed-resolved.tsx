@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -265,26 +265,26 @@ export function PendingSnoozedResolvedStitchPage() {
                 onClick={() => navigate("pending-tasks")}
                 className="hover:text-primary transition-colors flex items-center gap-1.5 font-semibold text-primary"
               >
-                <MsIcon name="arrow_back" className="text-sm" />
+                <PortalIcon name="arrow_back" className="text-sm" />
                 Back to Pending Tasks Queue
               </button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <button type="button" onClick={() => navigate("overview")} className="hover:text-on-surface">Platform Operations</button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <button type="button" onClick={() => navigate("my-tasks")} className="hover:text-on-surface">Operational Hub</button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span className="text-on-surface font-semibold">Snoozed &amp; Resolved History</span>
             </div>
             <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container-low text-[11px] text-on-surface-variant shadow-sm">
               <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                <MsIcon name="verified" className="text-[14px]" />
+                <PortalIcon name="verified" className="text-[14px]" />
                 FINRA 4511 &amp; SEC 17a-4
               </span>
-              <span className="w-1 h-1 rounded-full bg-outline-variant"></span>
+              <span className="w-1 h-1 rounded-full bg-border"></span>
               <span>HSM Signed</span>
-              <span className="w-1 h-1 rounded-full bg-outline-variant"></span>
+              <span className="w-1 h-1 rounded-full bg-border"></span>
               <span className="font-mono text-tertiary">0.38ms Latency</span>
-              <span className="w-1 h-1 rounded-full bg-outline-variant"></span>
+              <span className="w-1 h-1 rounded-full bg-border"></span>
               <span className="font-medium text-on-surface">Global Scope (8 Tenants)</span>
             </div>
           </div>
@@ -306,15 +306,15 @@ export function PendingSnoozedResolvedStitchPage() {
               type="button"
               onClick={handleExportCsv}
             >
-              <MsIcon name="download" className="text-[18px]" />
+              <PortalIcon name="download" className="text-[18px]" />
               Export History CSV
             </button>
             <button
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-surface-tint shadow-sm transition-all"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-surface-tint shadow-sm transition-all"
               type="button"
               onClick={() => navigate("pending-tasks")}
             >
-              <MsIcon name="pending_actions" className="text-[18px]" />
+              <PortalIcon name="pending_actions" className="text-[18px]" />
               Open Queue (47)
             </button>
           </div>
@@ -333,7 +333,7 @@ export function PendingSnoozedResolvedStitchPage() {
                 setPage(1);
               }}
             >
-              <MsIcon name="snooze" className="text-[16px] text-tertiary" />
+              <PortalIcon name="snooze" className="text-[16px] text-tertiary" />
               <span>Snoozed Tasks</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-tertiary/15 text-tertiary font-extrabold">{snoozedCount}</span>
             </button>
@@ -348,7 +348,7 @@ export function PendingSnoozedResolvedStitchPage() {
                 setPage(1);
               }}
             >
-              <MsIcon name="task_alt" className="text-[16px] text-primary" />
+              <PortalIcon name="task_alt" className="text-[16px] text-primary" />
               <span>Resolved Archive</span>
               <span className="px-2 py-0.5 rounded-full text-[10px] bg-surface-container-high text-on-surface-variant font-extrabold">{resolvedCount}</span>
             </button>
@@ -363,7 +363,7 @@ export function PendingSnoozedResolvedStitchPage() {
               type="button"
               onClick={() => toast({ title: "Triage synchronized", description: "LD4-OPS-WORM-01 stream matches latest block #8,419,021." })}
             >
-              <MsIcon name="refresh" className="text-[15px]" />
+              <PortalIcon name="refresh" className="text-[15px]" />
               Sync Triage
             </button>
           </div>
@@ -371,19 +371,19 @@ export function PendingSnoozedResolvedStitchPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
-            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Currently Snoozed</span><div className="w-8 h-8 rounded-xl bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed"><MsIcon name="bedtime" className="text-[18px]" /></div></div>
+            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Currently Snoozed</span><div className="w-8 h-8 rounded-xl bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed"><PortalIcon name="bedtime" className="text-[18px]" /></div></div>
             <div className="mt-4"><div className="flex items-baseline gap-2"><span className="font-headline font-bold text-3xl text-on-surface">{snoozedCount}</span><span className="text-xs font-semibold text-tertiary">Tasks in deferral</span></div><p className="text-xs text-on-surface-variant mt-1.5">3 resurfacing within 4h · 1 hold</p></div>
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
-            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Avg Snooze Duration</span><div className="w-8 h-8 rounded-xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant"><MsIcon name="timer" className="text-[18px]" /></div></div>
+            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Avg Snooze Duration</span><div className="w-8 h-8 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant"><PortalIcon name="timer" className="text-[18px]" /></div></div>
             <div className="mt-4"><div className="flex items-baseline gap-2"><span className="font-headline font-bold text-3xl text-on-surface">14.2h</span><span className="text-xs font-semibold text-primary">↓ 2.4h vs last wk</span></div><p className="text-xs text-on-surface-variant mt-1.5">Max threshold capped at 72.0h policy limit</p></div>
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
-            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Resolved (Last 7d)</span><div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-on-primary"><MsIcon name="check_circle" className="text-[18px]" /></div></div>
+            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Resolved (Last 7d)</span><div className="w-8 h-8 rounded-xl bg-primary flex items-center justify-center text-primary-foreground"><PortalIcon name="check_circle" className="text-[18px]" /></div></div>
             <div className="mt-4"><div className="flex items-baseline gap-2"><span className="font-headline font-bold text-3xl text-on-surface">{resolvedCount + 62}</span><span className="text-xs font-semibold text-primary">98.4% in SLA</span></div><p className="text-xs text-on-surface-variant mt-1.5">Mean resolution time: 26 mins</p></div>
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm flex flex-col justify-between">
-            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Reopened Rate (30d)</span><div className="w-8 h-8 rounded-xl bg-secondary-container flex items-center justify-center text-on-secondary-container"><MsIcon name="history" className="text-[18px]" /></div></div>
+            <div className="flex items-start justify-between"><span className="text-xs font-bold tracking-wider uppercase text-on-surface-variant">Reopened Rate (30d)</span><div className="w-8 h-8 rounded-xl bg-secondary-container flex items-center justify-center text-on-secondary-container"><PortalIcon name="history" className="text-[18px]" /></div></div>
             <div className="mt-4"><div className="flex items-baseline gap-2"><span className="font-headline font-bold text-3xl text-on-surface">1.8%</span><span className="text-xs font-semibold text-on-surface-variant">3 total cases</span></div><p className="text-xs text-on-surface-variant mt-1.5">Dual-custody reconciled post-audit</p></div>
           </div>
         </div>
@@ -391,9 +391,9 @@ export function PendingSnoozedResolvedStitchPage() {
         <div className="p-4 rounded-2xl bg-surface-container-lowest shadow-sm space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
             <div className="md:col-span-4 relative flex items-center">
-              <MsIcon name="search" className="absolute left-3.5 text-on-surface-variant text-[18px]" />
+              <PortalIcon name="search" className="absolute start-3.5 text-on-surface-variant text-[18px]" />
               <input
-                className="w-full bg-surface-container-low pl-10 pr-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
+                className="w-full bg-surface-container-low ps-10 pe-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all"
                 id="tableSearchInput"
                 placeholder="Search by task ID, trader, reason, operator..."
                 type="text"
@@ -444,13 +444,13 @@ export function PendingSnoozedResolvedStitchPage() {
               {categoryFilter !== "all" && (
                 <button type="button" onClick={() => setCategoryFilter("all")} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-semibold text-[11px]">
                   Category: {categoryFilter}
-                  <MsIcon name="close" className="text-[13px] text-on-surface-variant" />
+                  <PortalIcon name="close" className="text-[13px] text-on-surface-variant" />
                 </button>
               )}
               {operatorFilter !== "all" && (
                 <button type="button" onClick={() => setOperatorFilter("all")} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-semibold text-[11px]">
                   Operator: {operatorFilter}
-                  <MsIcon name="close" className="text-[13px] text-on-surface-variant" />
+                  <PortalIcon name="close" className="text-[13px] text-on-surface-variant" />
                 </button>
               )}
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-on-surface font-semibold text-[11px]">
@@ -468,7 +468,7 @@ export function PendingSnoozedResolvedStitchPage() {
                 setUrgencyFilter("all");
               }}
             >
-              <MsIcon name="filter_alt_off" className="text-[14px]" />
+              <PortalIcon name="filter_alt_off" className="text-[14px]" />
               Clear Filters
             </button>
           </div>
@@ -476,10 +476,10 @@ export function PendingSnoozedResolvedStitchPage() {
 
         <div className="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-start border-collapse">
               <thead>
                 <tr className="bg-surface-container text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-surface-container-high">
-                  <th className="py-3.5 pl-6 pr-3 w-10">
+                  <th className="py-3.5 ps-6 pe-3 w-10">
                     <input checked={allSelected} onChange={handleToggleAll} className="rounded text-primary accent-primary cursor-pointer" type="checkbox" aria-label="Select all rows" />
                   </th>
                   <th className="py-3.5 px-4 font-bold">Task &amp; Entity</th>
@@ -488,20 +488,20 @@ export function PendingSnoozedResolvedStitchPage() {
                   <th className="py-3.5 px-4 font-bold">{activeTab === "snoozed" ? "Snoozed By" : "Authorized By"}</th>
                   <th className="py-3.5 px-4 font-bold max-w-xs">{activeTab === "snoozed" ? "Snooze Reason & Operational Notes" : "Resolution Verdict"}</th>
                   <th className="py-3.5 px-4 font-bold">{activeTab === "snoozed" ? "Resurfaces At / SLA" : "Resolution Time"}</th>
-                  <th className="py-3.5 pl-4 pr-6 text-right font-bold">Actions</th>
+                  <th className="py-3.5 ps-4 pe-6 text-end font-bold">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-low text-xs text-on-surface">
                 {pagedRows.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-tsc">
+                    <td colSpan={8} className="py-10 text-center text-muted-foreground">
                       No {activeTab} history items match the active filters.
                     </td>
                   </tr>
                 ) : (
                   pagedRows.map((row) => (
                     <tr key={row.id} className="hover:bg-surface-container-low/60 transition-colors group">
-                      <td className="py-4 pl-6 pr-3 align-top">
+                      <td className="py-4 ps-6 pe-3 align-top">
                         <input
                           checked={selectedIds.includes(row.id)}
                           onChange={() =>
@@ -515,7 +515,7 @@ export function PendingSnoozedResolvedStitchPage() {
                       </td>
                       <td className="py-4 px-4 align-top">
                         <div className="flex flex-col gap-1">
-                          <button type="button" onClick={() => navigate("pending-task-detail")} className="text-left font-bold text-on-surface text-sm group-hover:text-primary transition-colors">
+                          <button type="button" onClick={() => navigate("pending-task-detail")} className="text-start font-bold text-on-surface text-sm group-hover:text-primary transition-colors">
                             {row.title}
                           </button>
                           <span className="font-mono text-[11px] text-tertiary font-bold tracking-tight">{row.id}</span>
@@ -531,7 +531,7 @@ export function PendingSnoozedResolvedStitchPage() {
                       </td>
                       <td className="py-4 px-4 align-top">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-[11px] font-bold text-on-primary">{row.operatorInitials}</div>
+                          <div className="w-7 h-7 rounded-full bg-primary flex items-center justify-center text-[11px] font-bold text-primary-foreground">{row.operatorInitials}</div>
                           <div className="flex flex-col">
                             <span className="font-semibold text-on-surface leading-tight">{row.operator}</span>
                             <span className="text-[10px] text-on-surface-variant">{row.operatorRole}</span>
@@ -541,26 +541,26 @@ export function PendingSnoozedResolvedStitchPage() {
                       <td className="py-4 px-4 align-top">
                         <div className="max-w-xs space-y-1">
                           <p className="text-on-surface text-xs leading-relaxed">{row.reason}</p>
-                          <div className="text-[10px] font-mono text-tsc">{row.extraRef}</div>
+                          <div className="text-[10px] font-mono text-muted-foreground">{row.extraRef}</div>
                         </div>
                       </td>
                       <td className="py-4 px-4 align-top whitespace-nowrap">
                         <div className="flex flex-col gap-1">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold w-fit ${row.urgent ? "bg-error-container text-on-error-container" : "bg-surface-container text-on-surface-variant"}`}>
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold w-fit ${row.urgent ? "bg-error-container text-destructive-foreground-container" : "bg-surface-container text-on-surface-variant"}`}>
                             {row.resurfaceOrTime}
                           </span>
                           <span className="text-[11px] text-on-surface-variant font-mono">{row.resurfaceSub}</span>
                         </div>
                       </td>
-                      <td className="py-4 pl-4 pr-6 align-top text-right whitespace-nowrap">
+                      <td className="py-4 ps-4 pe-6 align-top text-end whitespace-nowrap">
                         {activeTab === "snoozed" ? (
                           <div className="flex items-center justify-end gap-2">
                             <button
-                              className="px-3 py-1.5 rounded-xl bg-surface-container-lowest text-primary text-xs font-bold hover:bg-primary hover:text-on-primary shadow-sm transition-all flex items-center gap-1"
+                              className="px-3 py-1.5 rounded-xl bg-surface-container-lowest text-primary text-xs font-bold hover:bg-primary hover:text-primary-foreground shadow-sm transition-all flex items-center gap-1"
                               type="button"
                               onClick={() => handleWakeNow(row)}
                             >
-                              <MsIcon name="alarm_on" className="text-[15px]" />
+                              <PortalIcon name="alarm_on" className="text-[15px]" />
                               Wake Now
                             </button>
                             <button
@@ -572,19 +572,19 @@ export function PendingSnoozedResolvedStitchPage() {
                                 setSo0(true);
                               }}
                             >
-                              <MsIcon name="undo" className="text-[18px]" />
+                              <PortalIcon name="undo" className="text-[18px]" />
                             </button>
                           </div>
                         ) : (
                           <button
-                            className="px-3 py-1.5 rounded-xl bg-surface-container text-error text-xs font-bold hover:bg-error-container transition-all flex items-center gap-1 ml-auto"
+                            className="px-3 py-1.5 rounded-xl bg-surface-container text-error text-xs font-bold hover:bg-error-container transition-all flex items-center gap-1 ms-auto"
                             type="button"
                             onClick={() => {
                               setReopenTarget(row);
                               setSo0(true);
                             }}
                           >
-                            <MsIcon name="undo" className="text-[15px]" />
+                            <PortalIcon name="undo" className="text-[15px]" />
                             Reopen Task
                           </button>
                         )}
@@ -603,7 +603,7 @@ export function PendingSnoozedResolvedStitchPage() {
                 <strong className="text-on-surface font-semibold">{filtered.length}</strong> {activeTab} tasks
                 {selectedIds.length > 0 ? ` · ${selectedIds.length} selected` : ""}
               </span>
-              <span className="text-outline-variant">|</span>
+              <span className="text-muted-foreground/60">|</span>
               <span>Per page:</span>
               <select
                 className="bg-surface-container-lowest rounded-lg px-2 py-1 text-xs text-on-surface border-none focus:outline-none"
@@ -625,7 +625,7 @@ export function PendingSnoozedResolvedStitchPage() {
                 type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
-                <MsIcon name="chevron_left" className="text-[16px]" />
+                <PortalIcon name="chevron_left" className="text-[16px]" />
               </button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                 <button
@@ -633,7 +633,7 @@ export function PendingSnoozedResolvedStitchPage() {
                   type="button"
                   onClick={() => setPage(p)}
                   className={`w-8 h-8 rounded-xl font-bold text-xs ${
-                    p === safePage ? "bg-primary text-on-primary" : "text-on-surface-variant hover:bg-surface-container-high"
+                    p === safePage ? "bg-primary text-primary-foreground" : "text-on-surface-variant hover:bg-surface-container-high"
                   }`}
                 >
                   {p}
@@ -645,7 +645,7 @@ export function PendingSnoozedResolvedStitchPage() {
                 type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >
-                <MsIcon name="chevron_right" className="text-[16px]" />
+                <PortalIcon name="chevron_right" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -653,9 +653,9 @@ export function PendingSnoozedResolvedStitchPage() {
 
         <div className="p-5 rounded-2xl bg-surface-container-low flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0 shadow-sm"><MsIcon name="account_tree" className="text-xl" /></div>
+            <div className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center text-primary shrink-0 shadow-sm"><PortalIcon name="account_tree" className="text-xl" /></div>
             <div className="space-y-1">
-              <div className="flex items-center gap-2"><h4 className="font-headline font-semibold text-sm text-on-surface">Dual-Custody Operational Safeguards Active</h4><span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">FIPS-140-3</span></div>
+              <div className="flex items-center gap-2"><h4 className="font-headline font-semibold text-sm text-on-surface">Dual-Custody Operational Safeguards Active</h4><span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">FIPS-140-3</span></div>
               <p className="text-xs text-on-surface-variant max-w-2xl">Tasks modified in this history retain cryptographic audit traces. Any manual waking or reopening creates a signed state transition on the institutional immutable ledger.</p>
             </div>
           </div>
@@ -664,13 +664,13 @@ export function PendingSnoozedResolvedStitchPage() {
 
         <div className="p-6 rounded-2xl bg-surface-container-lowest shadow-sm space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-container pb-3">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-tsc">
-              <MsIcon name="verified" className="text-base text-primary" />
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <PortalIcon name="verified" className="text-base text-primary" />
               Statutory Accountability &amp; Immutable Audit Record
             </div>
             <div className="flex items-center gap-2 text-[11px] font-mono text-on-surface-variant">
               <span>Node: <strong>LD4-OPS-WORM-01</strong></span>
-              <span className="text-outline-variant">|</span>
+              <span className="text-muted-foreground/60">|</span>
               <span>Cluster Live: <strong>99.98% SLA</strong></span>
             </div>
           </div>
@@ -698,18 +698,18 @@ export function PendingSnoozedResolvedStitchPage() {
       </div>
 
       {so0 && (
-        <div className="fixed inset-0 top-16 left-72 z-50 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+        <div className="fixed inset-0 top-16 start-72 z-50 bg-stone-900/60 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
           <div className="relative w-full max-w-xl rounded-2xl bg-surface-container-lowest shadow-2xl overflow-hidden my-auto">
             <div className="px-6 py-2.5 bg-surface-container-high flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
-                <MsIcon name="lock_reset" className="text-[16px] text-tertiary" />
+                <PortalIcon name="lock_reset" className="text-[16px] text-tertiary" />
                 <span className="font-mono text-[10px] font-bold tracking-wider text-on-surface-variant uppercase">DUAL-CUSTODY GOVERNANCE · SEC RULE 17A-4(F) &amp; FINRA 4511 · WORM AUDIT LOGGED</span>
               </div>
               <span className="px-2 py-0.5 rounded font-mono text-[10px] font-bold uppercase bg-surface-variant text-on-surface-variant">ACTION: REOPEN_TRIAGE</span>
             </div>
             <div className="p-6 sm:p-7 space-y-5">
               <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-tertiary-container/30 flex items-center justify-center shrink-0"><MsIcon name="emergency_home" className="text-2xl text-tertiary" fill /></div>
+                <div className="w-12 h-12 rounded-2xl bg-tertiary-container/30 flex items-center justify-center shrink-0"><PortalIcon name="emergency_home" className="text-2xl text-tertiary" fill /></div>
                 <div className="space-y-1">
                   <h2 className="font-headline text-xl font-semibold text-on-surface tracking-tight leading-snug">Reopen Task &amp; Break Deferral Quorum?</h2>
                   <p className="text-xs leading-relaxed text-on-surface-variant">Reopening an archived or snoozed task aborts the active deferral schedule, restores the item to the live operator queue with SLA clock reset, and mandates an immutable audit ledger entry.</p>
@@ -723,12 +723,12 @@ export function PendingSnoozedResolvedStitchPage() {
                       <span className="font-mono font-bold text-xs text-on-surface">{reopenTarget.id}</span>
                       <span className="text-xs text-on-surface-variant font-medium">{reopenTarget.title}</span>
                     </div>
-                    <div className="text-[11px] font-mono text-tsc">{reopenTarget.entityLine}</div>
+                    <div className="text-[11px] font-mono text-muted-foreground">{reopenTarget.entityLine}</div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-error-container text-on-error-container shrink-0">{reopenTarget.category}</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-error-container text-destructive-foreground-container shrink-0">{reopenTarget.category}</span>
                 </div>
-                <div className="flex items-start gap-2 bg-surface-container/60 p-2.5 rounded-lg text-[11px] text-tsc">
-                  <MsIcon name="sticky_note_2" className="text-[14px] shrink-0 text-tsc mt-0.5" />
+                <div className="flex items-start gap-2 bg-surface-container/60 p-2.5 rounded-lg text-[11px] text-muted-foreground">
+                  <PortalIcon name="sticky_note_2" className="text-[14px] shrink-0 text-muted-foreground mt-0.5" />
                   <span className="italic">&quot;{reopenTarget.reason}&quot;</span>
                 </div>
               </div>
@@ -785,7 +785,7 @@ export function PendingSnoozedResolvedStitchPage() {
               <button className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-surface-container text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors" type="button" onClick={() => setSo0(false)}>Cancel &amp; Keep Deferral</button>
               <button className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-tertiary text-on-tertiary hover:opacity-95 text-xs font-semibold shadow-md flex items-center justify-center gap-2" type="button" onClick={handleConfirmReopen}>
                 <span>Confirm &amp; Reopen to Active Queue</span>
-                <MsIcon name="sync" className="text-[16px]" />
+                <PortalIcon name="sync" className="text-[16px]" />
               </button>
             </div>
           </div>

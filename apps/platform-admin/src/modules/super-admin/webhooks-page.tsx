@@ -300,13 +300,13 @@ export function WebhooksPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => setShowDeliveries(!showDeliveries)}>
-              <Activity className="mr-1 h-4 w-4" /> {showDeliveries ? "Hide" : "Show"} Delivery Log
+              <Activity className="me-1 h-4 w-4" /> {showDeliveries ? "Hide" : "Show"} Delivery Log
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate("integrations")}>
-              <ExternalLink className="mr-1 h-4 w-4" /> Integrations
+              <ExternalLink className="me-1 h-4 w-4" /> Integrations
             </Button>
             <Button size="sm" onClick={() => setShowCreate(true)}>
-              <Plus className="mr-1 h-4 w-4" /> Add Endpoint
+              <Plus className="me-1 h-4 w-4" /> Add Endpoint
             </Button>
           </>
         }
@@ -363,12 +363,12 @@ export function WebhooksPage() {
         {/* Search + filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by name, URL, or tenant..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -389,14 +389,14 @@ export function WebhooksPage() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">URL</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Events</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Success</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Deliveries</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Delivery</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">URL</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Events</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Success</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Deliveries</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Delivery</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -493,13 +493,13 @@ export function WebhooksPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Event</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Endpoint</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Response</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Duration</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attempt</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Timestamp</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Event</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Endpoint</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Response</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Duration</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Attempt</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Timestamp</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -574,7 +574,7 @@ export function WebhooksPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b bg-muted/50 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr className="border-b bg-muted/50 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="px-4 py-2.5">Event ID &amp; Provider</th>
                     <th className="px-4 py-2.5">Failure Contract</th>
                     <th className="px-4 py-2.5">HMAC-SHA256</th>
@@ -760,7 +760,7 @@ export function WebhooksPage() {
                           className="h-6 px-2 text-xs"
                           onClick={() => setRevealSecret((v) => !v)}
                         >
-                          {revealSecret ? <EyeOff className="mr-1 h-3 w-3" /> : <Eye className="mr-1 h-3 w-3" />}
+                          {revealSecret ? <EyeOff className="me-1 h-3 w-3" /> : <Eye className="me-1 h-3 w-3" />}
                           {revealSecret ? "Hide" : "Reveal"}
                         </Button>
                         <Button
@@ -769,7 +769,7 @@ export function WebhooksPage() {
                           className="h-6 px-2 text-xs"
                           onClick={() => handleCopySecret(selectedWebhook.secret)}
                         >
-                          <Copy className="mr-1 h-3 w-3" /> Copy
+                          <Copy className="me-1 h-3 w-3" /> Copy
                         </Button>
                       </div>
                     </div>
@@ -803,7 +803,7 @@ export function WebhooksPage() {
                         Endpoint Deliveries ({selectedDeliveries.length})
                       </p>
                       <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handleTest(selectedWebhook.id)}>
-                        <Play className="mr-1 h-3 w-3" /> Send Test
+                        <Play className="me-1 h-3 w-3" /> Send Test
                       </Button>
                     </div>
                     {selectedDeliveries.length === 0 ? (
@@ -832,7 +832,7 @@ export function WebhooksPage() {
                     size="sm"
                     onClick={() => setDeleteTarget(selectedWebhook)}
                   >
-                    <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete Endpoint
+                    <Trash2 className="me-1 h-3.5 w-3.5" /> Delete Endpoint
                   </Button>
                   <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => setSelectedId(null)}>Close</Button>

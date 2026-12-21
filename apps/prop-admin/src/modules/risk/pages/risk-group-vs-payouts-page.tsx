@@ -244,7 +244,7 @@ export function RiskGroupVsPayoutsPage() {
         icon={Layers}
         actions={
           <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -301,7 +301,7 @@ export function RiskGroupVsPayoutsPage() {
               </SelectContent>
             </Select>
           </div>
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ms-auto text-xs text-muted-foreground">
             {filteredGroups.length} of {groups.length} groups · {totalOrders} orders · {totalAccounts} accounts · {totalTraders} {plural(term("trader")).toLowerCase()}
           </span>
         </div>
@@ -312,12 +312,12 @@ export function RiskGroupVsPayoutsPage() {
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Challenge Name</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Account Size</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Account Size</TableHead>
                 <TableHead className="h-9 px-3 text-xs uppercase tracking-wide">Broker</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Order Revenue</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Order Count</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Total Payouts</TableHead>
-                <TableHead className="h-9 px-3 text-right text-xs uppercase tracking-wide">Profit Margin</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Order Revenue</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Order Count</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Total Payouts</TableHead>
+                <TableHead className="h-9 px-3 text-end text-xs uppercase tracking-wide">Profit Margin</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -336,22 +336,22 @@ export function RiskGroupVsPayoutsPage() {
                         <span className="font-medium text-foreground">{g.challengeName}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right tabular-nums">
+                    <TableCell className="px-3 py-2.5 text-end tabular-nums">
                       {formatCurrency(g.accountSize, currency)}
                     </TableCell>
                     <TableCell className="px-3 py-2.5">
                       <StatusBadge tone="muted">{g.broker}</StatusBadge>
                     </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right tabular-nums font-medium">
+                    <TableCell className="px-3 py-2.5 text-end tabular-nums font-medium">
                       {formatCurrency(g.orderRevenue, currency)}
                     </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right tabular-nums">
+                    <TableCell className="px-3 py-2.5 text-end tabular-nums">
                       {formatCompact(g.orderCount)}
                     </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right tabular-nums">
+                    <TableCell className="px-3 py-2.5 text-end tabular-nums">
                       {formatCurrency(g.totalPayouts, currency)}
                     </TableCell>
-                    <TableCell className="px-3 py-2.5 text-right tabular-nums">
+                    <TableCell className="px-3 py-2.5 text-end tabular-nums">
                       <Badge
                         variant="outline"
                         className={cn(
@@ -372,20 +372,20 @@ export function RiskGroupVsPayoutsPage() {
             <TableFooter>
               <TableRow className="bg-muted/30 hover:bg-muted/30">
                 <TableCell className="px-3 py-2.5 font-semibold">Totals</TableCell>
-                <TableCell className="px-3 py-2.5 text-right tabular-nums font-semibold">—</TableCell>
+                <TableCell className="px-3 py-2.5 text-end tabular-nums font-semibold">—</TableCell>
                 <TableCell className="px-3 py-2.5 text-xs text-muted-foreground">All brokers</TableCell>
-                <TableCell className="px-3 py-2.5 text-right tabular-nums font-semibold">
+                <TableCell className="px-3 py-2.5 text-end tabular-nums font-semibold">
                   {formatCurrency(totalRevenue, currency)}
                 </TableCell>
-                <TableCell className="px-3 py-2.5 text-right tabular-nums font-semibold">
+                <TableCell className="px-3 py-2.5 text-end tabular-nums font-semibold">
                   {formatCompact(totalOrders)}
                 </TableCell>
-                <TableCell className="px-3 py-2.5 text-right tabular-nums font-semibold">
+                <TableCell className="px-3 py-2.5 text-end tabular-nums font-semibold">
                   {formatCurrency(totalPayoutsSum, currency)}
                 </TableCell>
-                <TableCell className="px-3 py-2.5 text-right tabular-nums font-semibold">
+                <TableCell className="px-3 py-2.5 text-end tabular-nums font-semibold">
                   <Badge variant="outline" className="border-foreground/30 text-foreground">
-                    {overallMargin}% <span className="ml-1 text-[10px] text-muted-foreground">avg {avgMargin}%</span>
+                    {overallMargin}% <span className="ms-1 text-[10px] text-muted-foreground">avg {avgMargin}%</span>
                   </Badge>
                 </TableCell>
               </TableRow>

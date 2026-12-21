@@ -91,7 +91,7 @@ function PositionStopsPopover({
     >
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]" title="Edit SL/TP & Trailing Stop">
-          <Pencil className="mr-1 h-3 w-3" />
+          <Pencil className="me-1 h-3 w-3" />
           SL/TP
         </Button>
       </PopoverTrigger>
@@ -190,7 +190,7 @@ function PendingEditPopover({
     >
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]">
-          <Pencil className="mr-1 h-3 w-3" />
+          <Pencil className="me-1 h-3 w-3" />
           Edit
         </Button>
       </PopoverTrigger>
@@ -443,7 +443,7 @@ export function TerminalBlotterDock({
           {/* Right: Live Net P&L + Bulk Close Controls */}
           <div className="flex items-center gap-2">
             <span className="font-mono text-[11px] tabular-nums">
-              <span className="mr-1 text-muted-foreground">Open P&amp;L:</span>
+              <span className="me-1 text-muted-foreground">Open P&amp;L:</span>
               <strong
                 className={
                   totalFloating >= 0
@@ -534,8 +534,8 @@ export function TerminalBlotterDock({
                       <TableHead className="h-7">Pips</TableHead>
                       <TableHead className="h-7">SL / TP</TableHead>
                       <TableHead className="h-7">Comm / Swap</TableHead>
-                      <TableHead className="h-7 text-right">Net P&amp;L</TableHead>
-                      <TableHead className="h-7 text-right">Actions</TableHead>
+                      <TableHead className="h-7 text-end">Net P&amp;L</TableHead>
+                      <TableHead className="h-7 text-end">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -553,7 +553,7 @@ export function TerminalBlotterDock({
                             <button
                               type="button"
                               onClick={() => onSelectSymbol(p.symbol)}
-                              className="text-left hover:underline"
+                              className="text-start hover:underline"
                             >
                               <div className="font-mono text-xs font-bold">{p.symbol}</div>
                               <div className="font-mono text-[9.5px] text-muted-foreground">
@@ -614,7 +614,7 @@ export function TerminalBlotterDock({
                               {pctBal}%)
                             </div>
                           </TableCell>
-                          <TableCell className="py-1.5 text-right">
+                          <TableCell className="py-1.5 text-end">
                             <div className="flex flex-wrap justify-end gap-0.5">
                               <PositionStopsPopover
                                 pos={p}
@@ -745,7 +745,7 @@ export function TerminalBlotterDock({
                   <TableHead className="h-7">Lots</TableHead>
                   <TableHead className="h-7">Trigger (Dist)</TableHead>
                   <TableHead className="h-7">SL / TP</TableHead>
-                  <TableHead className="h-7 text-right">Actions</TableHead>
+                  <TableHead className="h-7 text-end">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -777,7 +777,7 @@ export function TerminalBlotterDock({
                         {ord.stopLoss > 0 ? ord.stopLoss.toFixed(dec) : "—"} /{" "}
                         {ord.takeProfit > 0 ? ord.takeProfit.toFixed(dec) : "—"}
                       </TableCell>
-                      <TableCell className="py-1.5 text-right">
+                      <TableCell className="py-1.5 text-end">
                         <div className="flex justify-end gap-1">
                           <PendingEditPopover ord={ord} onModify={onModifyPending} />
                           <Button
@@ -821,9 +821,9 @@ export function TerminalBlotterDock({
                   <TableHead className="h-7">Side / Lots</TableHead>
                   <TableHead className="h-7">Entry → Exit</TableHead>
                   <TableHead className="h-7">Setup / Reason</TableHead>
-                  <TableHead className="h-7 text-right">R-Mult</TableHead>
-                  <TableHead className="h-7 text-right">Net P&amp;L</TableHead>
-                  <TableHead className="h-7 text-right">Review</TableHead>
+                  <TableHead className="h-7 text-end">R-Mult</TableHead>
+                  <TableHead className="h-7 text-end">Net P&amp;L</TableHead>
+                  <TableHead className="h-7 text-end">Review</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -841,7 +841,7 @@ export function TerminalBlotterDock({
                       {t.entryPrice} → {t.exitPrice}
                     </TableCell>
                     <TableCell className="py-1.5 text-[11px] text-muted-foreground">{t.setupTag}</TableCell>
-                    <TableCell className="py-1.5 text-right font-mono text-[11px] tabular-nums">
+                    <TableCell className="py-1.5 text-end font-mono text-[11px] tabular-nums">
                       {typeof t.rMultiple === "number"
                         ? `${t.rMultiple >= 0 ? "+" : ""}${t.rMultiple.toFixed(2)}R`
                         : "—"}
@@ -853,17 +853,17 @@ export function TerminalBlotterDock({
                     >
                       {formatUsd(t.netPnl, true)}
                     </TableCell>
-                    <TableCell className="py-1.5 text-right">
+                    <TableCell className="py-1.5 text-end">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[10.5px]" asChild>
                           <Link href={`/trade-replay?id=${t.id}`}>
-                            <Play className="mr-1 h-2.5 w-2.5" />
+                            <Play className="me-1 h-2.5 w-2.5" />
                             Replay
                           </Link>
                         </Button>
                         <Button variant="ghost" size="sm" className="h-6 px-1.5 text-[10.5px]" asChild>
                           <Link href={`/trading-journal?tradeId=${t.id}`}>
-                            <BookOpen className="mr-1 h-2.5 w-2.5" />
+                            <BookOpen className="me-1 h-2.5 w-2.5" />
                             Journal
                           </Link>
                         </Button>

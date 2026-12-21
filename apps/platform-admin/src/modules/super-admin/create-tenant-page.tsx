@@ -1331,7 +1331,7 @@ function BasicsStep({
                 });
               }}
               className={cn(
-                "rounded-lg border p-3 text-left transition-colors",
+                "rounded-lg border p-3 text-start transition-colors",
                 active ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40",
               )}
             >
@@ -1847,7 +1847,7 @@ function ModulesStep({
                 }
               }}
               className={cn(
-                "flex flex-col items-start gap-2 rounded-lg border p-3 text-left transition-all hover:shadow-sm",
+                "flex flex-col items-start gap-2 rounded-lg border p-3 text-start transition-all hover:shadow-sm",
                 selected
                   ? "border-primary bg-primary/5 ring-1 ring-primary/20"
                   : "border-border hover:border-primary/40",
@@ -1991,9 +1991,9 @@ function AdminStep({
           />
           Owner differs from admin?
           {ownerDiffers ? (
-            <Badge variant="secondary" className="ml-auto text-[9px]">Custom owner</Badge>
+            <Badge variant="secondary" className="ms-auto text-[9px]">Custom owner</Badge>
           ) : (
-            <span className="ml-auto text-[10px] font-normal text-muted-foreground">
+            <span className="ms-auto text-[10px] font-normal text-muted-foreground">
               defaults to the admin
             </span>
           )}
@@ -2106,7 +2106,7 @@ function ReviewStep({
         <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
           <ListChecks className="h-3.5 w-3.5 text-primary" aria-hidden />
           Pre-flight checklist
-          <span className="ml-auto font-normal text-muted-foreground">
+          <span className="ms-auto font-normal text-muted-foreground">
             {checks.length - flagged.length}/{checks.length} passed
           </span>
         </p>
@@ -2325,7 +2325,7 @@ function ReviewRow({
   return (
     <div className="flex items-start justify-between gap-3 text-sm">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className={cn("text-right", mono && "font-mono text-xs")}>{value}</span>
+      <span className={cn("text-end", mono && "font-mono text-xs")}>{value}</span>
     </div>
   );
 }

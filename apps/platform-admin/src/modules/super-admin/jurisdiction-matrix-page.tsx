@@ -160,7 +160,7 @@ export function JurisdictionMatrixPage() {
                   <TableHead>Crypto</TableHead>
                   <TableHead>Checkout Lock</TableHead>
                   <TableHead>Legal Version</TableHead>
-                  <TableHead className="text-right">Policy</TableHead>
+                  <TableHead className="text-end">Policy</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -215,9 +215,9 @@ export function JurisdictionMatrixPage() {
                       <div>{j.legalVersion}</div>
                       <div className="text-muted-foreground">{j.lastUpdatedAt}</div>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button variant="outline" size="sm" onClick={() => openEditor(j)}>
-                        <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5" />
+                        <SlidersHorizontal className="me-1.5 h-3.5 w-3.5" />
                         Edit
                       </Button>
                     </TableCell>

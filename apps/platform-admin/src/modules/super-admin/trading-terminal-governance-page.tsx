@@ -362,7 +362,7 @@ export function TenantTradingTerminalWorkspace({
 
             {onOpenTenantDetail && !compact ? (
               <Button variant="outline" size="sm" onClick={onOpenTenantDetail}>
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                 Open Tenant Detail
               </Button>
             ) : null}
@@ -506,12 +506,12 @@ export function TenantTradingTerminalWorkspace({
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative w-52">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
                   value={featureSearch}
                   onChange={(e) => setFeatureSearch(e.target.value)}
                   placeholder="Filter features..."
-                  className="h-8 pl-8 text-xs"
+                  className="h-8 ps-8 text-xs"
                 />
               </div>
               <Select
@@ -538,14 +538,14 @@ export function TenantTradingTerminalWorkspace({
 
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-y border-border bg-muted/40 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                   <th className="px-4 py-2.5">Feature &amp; Trader Surface</th>
                   <th className="px-3 py-2.5">Category</th>
                   <th className="px-3 py-2.5 text-center">Provision for Firm</th>
                   <th className="px-3 py-2.5">Firm Trader State</th>
-                  <th className="px-4 py-2.5 text-right">Platform Lock</th>
+                  <th className="px-4 py-2.5 text-end">Platform Lock</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -604,7 +604,7 @@ export function TenantTradingTerminalWorkspace({
                         )}
                       </td>
 
-                      <td className="px-4 py-3 align-top text-right">
+                      <td className="px-4 py-3 align-top text-end">
                         <Button
                           size="sm"
                           variant={state.platformLocked ? "secondary" : "ghost"}
@@ -877,7 +877,7 @@ export function TradingTerminalGovernancePage({
               <Inbox className="h-3.5 w-3.5" />
               Access Requests
               {kpis.pendingRequests > 0 ? (
-                <Badge variant="secondary" className="ml-1 h-4 px-1.5 font-mono text-[10px]">
+                <Badge variant="secondary" className="ms-1 h-4 px-1.5 font-mono text-[10px]">
                   {kpis.pendingRequests}
                 </Badge>
               ) : null}
@@ -898,12 +898,12 @@ export function TradingTerminalGovernancePage({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="relative w-52">
-                      <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                      <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                       <Input
                         value={fleetSearch}
                         onChange={(e) => setFleetSearch(e.target.value)}
                         placeholder="Search prop firms..."
-                        className="h-8 pl-8 text-xs"
+                        className="h-8 ps-8 text-xs"
                       />
                     </div>
                     <Select
@@ -928,16 +928,16 @@ export function TradingTerminalGovernancePage({
 
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead>
                       <tr className="border-y border-border bg-muted/40 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                         <th className="px-4 py-2.5">Prop Firm</th>
                         <th className="px-3 py-2.5">Terminal Access</th>
                         <th className="px-3 py-2.5">Tier</th>
-                        <th className="px-3 py-2.5 text-right">Provisioned</th>
-                        <th className="px-3 py-2.5 text-right">Active for Traders</th>
-                        <th className="px-3 py-2.5 text-right">Max Lots</th>
-                        <th className="px-4 py-2.5 text-right">Action</th>
+                        <th className="px-3 py-2.5 text-end">Provisioned</th>
+                        <th className="px-3 py-2.5 text-end">Active for Traders</th>
+                        <th className="px-3 py-2.5 text-end">Max Lots</th>
+                        <th className="px-4 py-2.5 text-end">Action</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
@@ -984,16 +984,16 @@ export function TradingTerminalGovernancePage({
                             <td className="px-3 py-3 capitalize text-muted-foreground">
                               {cfg?.platformTier ?? "starter"}
                             </td>
-                            <td className="px-3 py-3 text-right font-mono tabular-nums">
+                            <td className="px-3 py-3 text-end font-mono tabular-nums">
                               {policy?.provisionedCount ?? 0} / {TERMINAL_FEATURE_CATALOG.length}
                             </td>
-                            <td className="px-3 py-3 text-right font-mono tabular-nums">
+                            <td className="px-3 py-3 text-end font-mono tabular-nums">
                               {policy?.effectiveEnabledCount ?? 0}
                             </td>
-                            <td className="px-3 py-3 text-right font-mono tabular-nums">
+                            <td className="px-3 py-3 text-end font-mono tabular-nums">
                               {policy?.maxOrderLots ?? 0}
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-4 py-3 text-end">
                               <Button
                                 size="sm"
                                 variant={isSelected ? "default" : "outline"}

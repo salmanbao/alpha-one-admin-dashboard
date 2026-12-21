@@ -181,11 +181,11 @@ export function DealDeskPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("approval-center")}>
-              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" />
+              <ShieldAlert className="me-1.5 h-3.5 w-3.5" />
               Approval Center
             </Button>
             <Button size="sm" onClick={() => setBuilderDialogOpen(true)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               Build Enterprise Quote
             </Button>
           </>
@@ -235,10 +235,10 @@ export function DealDeskPage() {
                 <TableRow>
                   <TableHead>Quote & Prospect</TableHead>
                   <TableHead>Commercial Terms</TableHead>
-                  <TableHead className="text-right">Discount</TableHead>
-                  <TableHead className="text-right">ACV</TableHead>
+                  <TableHead className="text-end">Discount</TableHead>
+                  <TableHead className="text-end">ACV</TableHead>
                   <TableHead>MSA Status</TableHead>
-                  <TableHead className="text-right">Workflow Action</TableHead>
+                  <TableHead className="text-end">Workflow Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -263,12 +263,12 @@ export function DealDeskPage() {
                           {q.gmvRevShareBps} bps GMV · {q.includedServers} servers · ${q.kycPassThroughUsd.toFixed(2)}/KYC
                         </div>
                       </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums">
+                      <TableCell className="text-end font-mono tabular-nums">
                         <StatusBadge tone={ev.requiresApprovalCenter ? "warning" : "muted"}>
                           {ev.blendedDiscountPct}% off
                         </StatusBadge>
                       </TableCell>
-                      <TableCell className="text-right font-mono font-semibold tabular-nums">
+                      <TableCell className="text-end font-mono font-semibold tabular-nums">
                         {formatCurrency(ev.annualContractValueUsd)}
                       </TableCell>
                       <TableCell>
@@ -276,7 +276,7 @@ export function DealDeskPage() {
                           {q.msaStatus.replace(/_/g, " ")}
                         </StatusBadge>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <div className="flex justify-end gap-1.5">
                           {q.msaStatus === "pending_approval" && (
                             <Button
@@ -304,7 +304,7 @@ export function DealDeskPage() {
                           )}
                           {q.msaStatus === "signed" && (
                             <Button size="sm" onClick={() => handleConvert(q)}>
-                              <Rocket className="mr-1.5 h-3.5 w-3.5" />
+                              <Rocket className="me-1.5 h-3.5 w-3.5" />
                               Provision Tenant
                             </Button>
                           )}

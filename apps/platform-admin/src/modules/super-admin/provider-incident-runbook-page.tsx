@@ -358,15 +358,15 @@ export function ProviderIncidentRunbookPage() {
             </div>
 
             <div className="rounded-lg border bg-card overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-start text-sm">
                 <thead>
                   <tr className="border-b bg-muted/30">
                     <th className="px-4 py-2 text-xs font-medium text-muted-foreground">ID</th>
                     <th className="px-4 py-2 text-xs font-medium text-muted-foreground">Name</th>
                     <th className="px-4 py-2 text-xs font-medium text-muted-foreground">Status</th>
-                    <th className="px-4 py-2 text-xs font-medium text-muted-foreground text-right">Tenants</th>
+                    <th className="px-4 py-2 text-xs font-medium text-muted-foreground text-end">Tenants</th>
                     <th className="px-4 py-2 text-xs font-medium text-muted-foreground">Capability</th>
-                    <th className="px-4 py-2 text-xs font-medium text-muted-foreground text-right">Action</th>
+                    <th className="px-4 py-2 text-xs font-medium text-muted-foreground text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -375,9 +375,9 @@ export function ProviderIncidentRunbookPage() {
                       <td className="px-4 py-2 font-mono text-xs">{p.id}</td>
                       <td className="px-4 py-2 font-medium">{p.name}</td>
                       <td className="px-4 py-2 text-xs">{p.status}</td>
-                      <td className="px-4 py-2 text-right tabular-nums">{p.tenantsUsing}</td>
+                      <td className="px-4 py-2 text-end tabular-nums">{p.tenantsUsing}</td>
                       <td className="px-4 py-2 text-xs text-muted-foreground">{p.payoutCapability}</td>
-                      <td className="px-4 py-2 text-right">
+                      <td className="px-4 py-2 text-end">
                         <Button
                           size="sm"
                           variant={selectedProvider === p.id ? "default" : "outline"}

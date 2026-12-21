@@ -696,7 +696,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 onClick={handleExitViewAs}
                 className="h-6 border-amber-600/40 bg-amber-600/15 px-2 text-[11px] font-semibold text-amber-950 hover:bg-amber-600/25 dark:text-amber-100"
               >
-                <X className="mr-1 h-3 w-3" />
+                <X className="me-1 h-3 w-3" />
                 Exit View-As
               </Button>
             </div>
@@ -979,7 +979,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   Switch Demo Persona
                 </DropdownMenuLabel>
                 <DropdownMenuItem onClick={() => handleApplyPersona("phase1")}>
-                  <Target className="mr-2 h-3.5 w-3.5 text-amber-600" />
+                  <Target className="me-2 h-3.5 w-3.5 text-amber-600" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Phase-1 Trader</span>
                     <span className="text-[11px] text-muted-foreground">
@@ -988,7 +988,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleApplyPersona("funded")}>
-                  <ShieldCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" />
+                  <ShieldCheck className="me-2 h-3.5 w-3.5 text-emerald-600" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Funded Trader</span>
                     <span className="text-[11px] text-muted-foreground">
@@ -997,7 +997,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleApplyPersona("breached")}>
-                  <AlertTriangle className="mr-2 h-3.5 w-3.5 text-destructive" />
+                  <AlertTriangle className="me-2 h-3.5 w-3.5 text-destructive" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Breached Trader</span>
                     <span className="text-[11px] text-muted-foreground">
@@ -1006,7 +1006,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   </div>
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => handleApplyPersona("affiliate")}>
-                  <Users className="mr-2 h-3.5 w-3.5 text-primary" />
+                  <Users className="me-2 h-3.5 w-3.5 text-primary" />
                   <div className="flex flex-col">
                     <span className="text-xs font-medium">Affiliate Partner</span>
                     <span className="text-[11px] text-muted-foreground">
@@ -1161,7 +1161,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 >
                   <Bell className="h-4 w-4" />
                   {unreadCount > 0 ? (
-                    <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-primary-foreground">
+                    <span className="absolute end-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-none tabular-nums text-primary-foreground">
                       {unreadCount}
                     </span>
                   ) : null}
@@ -1172,7 +1172,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 className="flex w-full flex-col p-0 sm:max-w-md"
               >
                 <SheetHeader className="border-b border-border/70 px-5 py-4">
-                  <div className="flex items-center justify-between gap-2 pr-6">
+                  <div className="flex items-center justify-between gap-2 pe-6">
                     <SheetTitle className="flex items-center gap-2 text-base">
                       <Bell className="h-4 w-4 text-primary" />
                       <span>Notifications</span>
@@ -1193,7 +1193,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                           toast({ title: "All notifications marked as read" });
                         }}
                       >
-                        <CheckCheck className="mr-1 h-3.5 w-3.5" />
+                        <CheckCheck className="me-1 h-3.5 w-3.5" />
                         Mark all read
                       </Button>
                     ) : null}
@@ -1272,7 +1272,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                                 setInboxOpen(false);
                                 if (n.href) router.push(n.href);
                               }}
-                              className="text-left text-xs font-semibold text-foreground hover:text-primary"
+                              className="text-start text-xs font-semibold text-foreground hover:text-primary"
                             >
                               {n.title}
                             </button>
@@ -1328,7 +1328,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   <Button size="sm" variant="outline" asChild>
                     <Link href="/notification-center" onClick={() => setInboxOpen(false)}>
                       View Full Notification Center
-                      <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                      <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
                     </Link>
                   </Button>
                 </div>
@@ -1386,36 +1386,36 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.push("/marketplace")}>
-                  <ShoppingBag className="mr-2 h-3.5 w-3.5" />
+                  <ShoppingBag className="me-2 h-3.5 w-3.5" />
                   Buy New Challenge
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => toggleTraderDarkMode()}>
                   {store.profile.darkMode ? (
-                    <Sun className="mr-2 h-3.5 w-3.5" />
+                    <Sun className="me-2 h-3.5 w-3.5" />
                   ) : (
-                    <Moon className="mr-2 h-3.5 w-3.5" />
+                    <Moon className="me-2 h-3.5 w-3.5" />
                   )}
                   {store.profile.darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => router.push("/profile")}>
-                  <User className="mr-2 h-3.5 w-3.5" />
+                  <User className="me-2 h-3.5 w-3.5" />
                   My Profile
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push("/account-settings")}>
-                  <Settings className="mr-2 h-3.5 w-3.5" />
+                  <Settings className="me-2 h-3.5 w-3.5" />
                   Account Settings
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push("/profile-security")}>
-                  <ShieldCheck className="mr-2 h-3.5 w-3.5" />
+                  <ShieldCheck className="me-2 h-3.5 w-3.5" />
                   Security &amp; 2FA
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push("/notification-preferences")}>
-                  <Bell className="mr-2 h-3.5 w-3.5" />
+                  <Bell className="me-2 h-3.5 w-3.5" />
                   Alert Preferences
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => router.push("/verification")}>
-                  <UserCheck className="mr-2 h-3.5 w-3.5" />
+                  <UserCheck className="me-2 h-3.5 w-3.5" />
                   KYC Verification
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -1423,7 +1423,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                   className="text-destructive focus:text-destructive"
                   onClick={() => router.push("/login")}
                 >
-                  <LogOut className="mr-2 h-3.5 w-3.5" />
+                  <LogOut className="me-2 h-3.5 w-3.5" />
                   Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -1463,7 +1463,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                     ? `${store.profile.tenantName} has temporarily paused ${ARCHETYPE_LABELS[requiredRouteArchetype]} tools in the Trader Portal. Check back once your firm admin re-publishes this market pack.`
                     : `This workspace belongs to ${ARCHETYPE_LABELS[requiredRouteArchetype]}, which is not part of ${store.profile.tenantName}'s active prop-firm market programs.`}
                 </p>
-                <div className="mt-5 space-y-2 rounded-lg border border-border/70 bg-muted/25 p-3.5 text-left">
+                <div className="mt-5 space-y-2 rounded-lg border border-border/70 bg-muted/25 p-3.5 text-start">
                   <p className="text-xs font-semibold text-foreground">
                     Available market workspaces on {store.profile.tenantName}
                   </p>
@@ -1474,7 +1474,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                         <Button key={arch} variant="outline" size="sm" asChild>
                           <Link href={primaryRoute.href}>
                             {ARCHETYPE_SHORT_LABELS[arch]}: {primaryRoute.label}
-                            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                            <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                           </Link>
                         </Button>
                       );
@@ -1484,7 +1484,7 @@ export function TraderShell({ children }: { children: React.ReactNode }) {
                 <div className="mt-5 flex justify-center">
                   <Button size="sm" asChild>
                     <Link href="/dashboard">
-                      <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                      <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
                       Back to Dashboard
                     </Link>
                   </Button>

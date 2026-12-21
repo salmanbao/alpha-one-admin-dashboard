@@ -195,7 +195,7 @@ export function ModuleSettingsPage({ params: routeParams }: { params?: Record<st
             <CardHeader className="pb-2">
               <span className="text-sm font-medium">Select Module ({allModules.length})</span>
             </CardHeader>
-            <CardContent className="max-h-[34rem] space-y-1.5 overflow-y-auto pr-1">
+            <CardContent className="max-h-[34rem] space-y-1.5 overflow-y-auto pe-1">
               {allModules.map((m) => {
                 const active = m.manifest.id === selectedModuleId;
                 return (
@@ -204,7 +204,7 @@ export function ModuleSettingsPage({ params: routeParams }: { params?: Record<st
                     type="button"
                     onClick={() => setSelectedModuleId(m.manifest.id)}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-md border p-2.5 text-left transition-colors",
+                      "flex w-full items-center justify-between gap-2 rounded-md border p-2.5 text-start transition-colors",
                       active ? "border-primary bg-primary/5 ring-1 ring-primary/20" : "hover:bg-muted",
                     )}
                   >

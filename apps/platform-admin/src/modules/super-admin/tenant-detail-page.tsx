@@ -482,7 +482,7 @@ export function TenantDetailPage() {
     return (
       <Page>
         <Button variant="ghost" size="sm" className="w-fit" onClick={() => navigate("tenants")}>
-          <ArrowLeft className="mr-1 h-4 w-4" />Back to tenants
+          <ArrowLeft className="me-1 h-4 w-4" />Back to tenants
         </Button>
         <EmptyState
           title="Tenant not found"
@@ -551,7 +551,7 @@ export function TenantDetailPage() {
         className="w-fit"
         onClick={() => navigate("tenants")}
       >
-        <ArrowLeft className="mr-1 h-4 w-4" />Back to tenants
+        <ArrowLeft className="me-1 h-4 w-4" />Back to tenants
       </Button>
 
       {/* Header */}
@@ -583,16 +583,16 @@ export function TenantDetailPage() {
                 variant="outline"
                 onClick={() => navigate("go-live-wizard", { tenant: tenantId })}
               >
-                <Rocket className="mr-1 h-4 w-4" />Go live
+                <Rocket className="me-1 h-4 w-4" />Go live
               </Button>
             )}
             {/* Quick jump to this tenant's API usage analytics (audit #1) */}
             <Button size="sm" variant="outline" onClick={() => navigate("tenant-api-usage")}>
-              <Server className="mr-1 h-4 w-4" />API usage
+              <Server className="me-1 h-4 w-4" />API usage
             </Button>
             {/* Tenant-scoped audit trail — same platform events, pre-filtered */}
             <Button size="sm" variant="outline" onClick={() => navigate("audit-log", { tenant: tenantId })}>
-              <ScrollText className="mr-1 h-4 w-4" />Audit log
+              <ScrollText className="me-1 h-4 w-4" />Audit log
             </Button>
             <Button
               size="sm"
@@ -603,14 +603,14 @@ export function TenantDetailPage() {
                 setCloneOpen(true);
               }}
             >
-              <Copy className="mr-1 h-4 w-4" />Clone Blueprint
+              <Copy className="me-1 h-4 w-4" />Clone Blueprint
             </Button>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setResetSandboxOpen(true)}
             >
-              <RotateCcw className="mr-1 h-4 w-4" />Reset Sandbox
+              <RotateCcw className="me-1 h-4 w-4" />Reset Sandbox
             </Button>
             <Button
               size="sm"
@@ -652,7 +652,7 @@ export function TenantDetailPage() {
                 });
               }}
             >
-              <Copy className="mr-1 h-4 w-4" />Copy Console Link
+              <Copy className="me-1 h-4 w-4" />Copy Console Link
             </Button>
 
             {/* Login-as / impersonate — privileged action with audit-trail
@@ -674,7 +674,7 @@ export function TenantDetailPage() {
                     (isImpersonating ? "A View-As session is already active — end it first" : undefined)
                   }
                 >
-                  <LogIn className="mr-1 h-4 w-4" />Login as
+                  <LogIn className="me-1 h-4 w-4" />Login as
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
@@ -698,7 +698,7 @@ export function TenantDetailPage() {
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction onClick={() => setImpersonateOtpOpen(true)}>
-                    <LogIn className="mr-1 h-4 w-4" />Continue to 2FA
+                    <LogIn className="me-1 h-4 w-4" />Continue to 2FA
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -735,24 +735,24 @@ export function TenantDetailPage() {
               variant="outline"
               onClick={() => setActiveTab("configuration")}
             >
-              <SettingsIcon className="mr-1 h-4 w-4" />Edit Configuration
+              <SettingsIcon className="me-1 h-4 w-4" />Edit Configuration
             </Button>
 
             {localTenant.status === "active" || localTenant.status === "trial" ? (
               <Button size="sm" variant="outline" onClick={() => setPendingAction("suspend")}>
-                <Pause className="mr-1 h-4 w-4" />Suspend
+                <Pause className="me-1 h-4 w-4" />Suspend
               </Button>
             ) : null}
 
             {localTenant.status === "suspended" ? (
               <Button size="sm" onClick={() => setPendingAction("reactivate")}>
-                <Play className="mr-1 h-4 w-4" />Reactivate
+                <Play className="me-1 h-4 w-4" />Reactivate
               </Button>
             ) : null}
 
             {localTenant.status !== "terminated" ? (
               <Button size="sm" variant="destructive" onClick={() => setPendingAction("terminate")}>
-                <Ban className="mr-1 h-4 w-4" />Terminate
+                <Ban className="me-1 h-4 w-4" />Terminate
               </Button>
             ) : null}
           </>
@@ -895,7 +895,7 @@ export function TenantDetailPage() {
                     job context preserved — never a silent re-run). */}
                 {provJob.state === "blocked" ? (
                   <Button size="sm" variant="outline" onClick={resumeBlocked}>
-                    <Play className="mr-1 h-3.5 w-3.5" /> Resume
+                    <Play className="me-1 h-3.5 w-3.5" /> Resume
                   </Button>
                 ) : null}
                 <Button
@@ -903,7 +903,7 @@ export function TenantDetailPage() {
                   variant="outline"
                   onClick={() => navigate("provisioning-saga", { job: provJob.id })}
                 >
-                  View saga <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  View saga <ArrowRight className="ms-1 h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
@@ -927,7 +927,7 @@ export function TenantDetailPage() {
           </div>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={reattach}>
-              <Upload className="mr-1 h-3.5 w-3.5" /> Re-attach
+              <Upload className="me-1 h-3.5 w-3.5" /> Re-attach
             </Button>
             <Button
               size="sm"
@@ -1178,7 +1178,7 @@ export function TenantDetailPage() {
                 navigate("tenant-detail", { id: newId });
               }}
             >
-              <Copy className="mr-1.5 h-3.5 w-3.5" /> Create Clone
+              <Copy className="me-1.5 h-3.5 w-3.5" /> Create Clone
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1238,7 +1238,7 @@ export function TenantDetailPage() {
                 });
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Confirm Sandbox Reset
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Confirm Sandbox Reset
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2305,7 +2305,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
-                    className="-ml-1.5 inline-flex items-center gap-1 rounded-md px-1.5 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="-ms-1.5 inline-flex items-center gap-1 rounded-md px-1.5 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     aria-label={`Invoicing schedule: ${schedule}. Change schedule`}
                   >
                     {schedule} <ChevronDown className="h-3 w-3" />
@@ -2315,7 +2315,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                   {["Weekly", "Monthly", "Quarterly", "Annually"].map((s) => (
                     <DropdownMenuItem key={s} onClick={() => changeSchedule(s)}>
                       {s}
-                      {s === schedule ? <CheckCircle2 className="ml-auto h-3.5 w-3.5" /> : null}
+                      {s === schedule ? <CheckCircle2 className="ms-auto h-3.5 w-3.5" /> : null}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
@@ -2449,7 +2449,7 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
         </div>
         <Separator className="my-3" />
         <p className="text-xs text-muted-foreground">
-          <TrendingUp className="mr-1 inline h-3 w-3" />
+          <TrendingUp className="me-1 inline h-3 w-3" />
           Spending tracked since tenant creation.
         </p>
       </div>
@@ -3401,7 +3401,7 @@ const [ownerEmail, setOwnerEmail] = useState(tenant.ownerEmail || "");
         </div>
         <Separator className="my-3" />
         <p className="text-xs text-muted-foreground">
-          <Palette className="mr-1 inline h-3 w-3" />
+          <Palette className="me-1 inline h-3 w-3" />
           White-label changes apply instantly across the tenant's dashboard.
         </p>
         <Button
@@ -3789,7 +3789,7 @@ function TenantIncidentsPanel({ tenantId }: { tenantId: string }) {
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">Incidents for {tenantId}</p>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("incident-center")}>
-          Open Incident Center <ArrowRight className="ml-1 h-3 w-3" />
+          Open Incident Center <ArrowRight className="ms-1 h-3 w-3" />
         </Button>
       </div>
       {openIncidents.length === 0 ? (

@@ -300,7 +300,7 @@ export function TokenManagementPage() {
       header: "Token",
       sortValue: (t) => t.name,
       cell: (t) => (
-        <button type="button" className="text-left" onClick={() => setDetail(t)}>
+        <button type="button" className="text-start" onClick={() => setDetail(t)}>
           <span className="block text-sm font-medium">{t.name}</span>
           <span className="font-mono text-[10px] text-muted-foreground">{t.preview}</span>
         </button>
@@ -362,7 +362,7 @@ export function TokenManagementPage() {
         t.status === "active" ? (
           <div className="flex justify-end gap-1">
             <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => openEditScopesModal(t)}>
-              <Pencil className="mr-1 h-3 w-3" />Scopes
+              <Pencil className="me-1 h-3 w-3" />Scopes
             </Button>
             <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => setRotate(t)} aria-label={`Rotate ${t.name}`}>
               <RotateCcw className="h-3 w-3" />
@@ -374,7 +374,7 @@ export function TokenManagementPage() {
         ) : (
           <div className="flex justify-end">
             <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => setDetail(t)}>
-              <Eye className="mr-1 h-3 w-3" />Audit Trail
+              <Eye className="me-1 h-3 w-3" />Audit Trail
             </Button>
           </div>
         ),
@@ -395,7 +395,7 @@ export function TokenManagementPage() {
               setCreateOpen(true);
             }}
           >
-            <Plus className="mr-1 h-4 w-4" />New Token
+            <Plus className="me-1 h-4 w-4" />New Token
           </Button>
         }
       />
@@ -567,7 +567,7 @@ export function TokenManagementPage() {
               <code className="block break-all rounded bg-muted p-2 text-xs">{reveal.val}</code>
               {reveal.never && <Badge variant="secondary">indefinite</Badge>}
               <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard?.writeText(reveal.val); toast({ title: "Copied" }); }}>
-                <Copy className="mr-1 h-3.5 w-3.5" />Copy
+                <Copy className="me-1 h-3.5 w-3.5" />Copy
               </Button>
             </div>
           )}

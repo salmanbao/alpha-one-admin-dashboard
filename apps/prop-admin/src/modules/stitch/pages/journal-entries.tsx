@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -721,11 +721,11 @@ export function JournalEntriesStitchPage() {
       <div className="flex flex-col w-full space-y-6 pb-12">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 font-mono tracking-wider uppercase text-tsc">
+            <div className="flex items-center gap-2 font-mono tracking-wider uppercase text-muted-foreground">
               <span>Financial Ledger</span>
-              <span className="text-outline-variant font-bold">/</span>
+              <span className="text-muted-foreground/60 font-bold">/</span>
               <span>Accounting &amp; Reconciliation</span>
-              <span className="text-outline-variant font-bold">/</span>
+              <span className="text-muted-foreground/60 font-bold">/</span>
               <span className="font-bold text-primary">Journal Entries</span>
             </div>
             <div className="flex items-center gap-2">
@@ -734,7 +734,7 @@ export function JournalEntriesStitchPage() {
                 ClickHouse Real-time: 0.82ms
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-high text-[11px] font-mono text-tertiary font-semibold">
-                <MsIcon name="verified_user" className="text-[13px]" />
+                <PortalIcon name="verified_user" className="text-[13px]" />
                 WORM Immutable
               </span>
             </div>
@@ -744,7 +744,7 @@ export function JournalEntriesStitchPage() {
               <h1 className="font-headline text-2xl lg:text-3xl font-bold tracking-tight text-on-surface">
                 Journal Entries &amp; Adjustments
               </h1>
-              <p className="text-sm text-tsc max-w-3xl leading-relaxed">
+              <p className="text-sm text-muted-foreground max-w-3xl leading-relaxed">
                 Manual adjustments, accruals, deferrals, and dual-control reconciliation entries to the general ledger. All postings are cryptographically sealed.
               </p>
             </div>
@@ -774,34 +774,34 @@ export function JournalEntriesStitchPage() {
                   toast({ title: "Journal CSV Exported", description: `Exported ${filteredEntries.length} general ledger entries.` });
                 }}
               >
-                <MsIcon name="download" className="text-[18px] text-tsc" />
+                <PortalIcon name="download" className="text-[18px] text-muted-foreground" />
                 <span>Export CSV</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-sm"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:bg-primary-container transition-colors shadow-sm"
                 id="btn-new-entry"
                 type="button"
                 onClick={openCreateDrawer}
               >
-                <MsIcon name="add_circle" className="text-[18px]" />
+                <PortalIcon name="add_circle" className="text-[18px]" />
                 <span>+ New Entry</span>
               </button>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] font-mono uppercase tracking-wide">
             <span className="px-2.5 py-1 rounded-md bg-secondary-container text-on-secondary-container font-bold flex items-center gap-1">
-              <MsIcon name="gavel" className="text-[12px]" />
+              <PortalIcon name="gavel" className="text-[12px]" />
               GAAP ASC 250 // ASC 606
             </span>
             <span className="px-2.5 py-1 rounded-md bg-surface-container-high text-on-surface-variant font-bold flex items-center gap-1">
-              <MsIcon name="lock" className="text-[12px]" />
+              <PortalIcon name="lock" className="text-[12px]" />
               SEC RULE 17A-4 WORM AUDIT
             </span>
             <span className="px-2.5 py-1 rounded-md bg-tertiary-fixed text-on-tertiary-fixed-variant font-bold flex items-center gap-1">
-              <MsIcon name="security" className="text-[12px]" />
+              <PortalIcon name="security" className="text-[12px]" />
               DUAL-CONTROL POLICY ENFORCED (&gt; $10,000.00)
             </span>
-            <span className="px-2.5 py-1 rounded-md bg-surface-container text-tsc font-medium">
+            <span className="px-2.5 py-1 rounded-md bg-surface-container text-muted-foreground font-medium">
               LEDGER STATE: BALANCED (Δ = $0.00)
             </span>
           </div>
@@ -809,15 +809,15 @@ export function JournalEntriesStitchPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-2">
-            <div className="flex items-center justify-between text-xs text-tsc font-medium">
+            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
               <span>Pending Approval</span>
-              <MsIcon name="hourglass_top" className="text-tertiary text-[18px]" />
+              <PortalIcon name="hourglass_top" className="text-tertiary text-[18px]" />
             </div>
             <div>
               <div className="text-xl font-bold font-headline text-on-surface tracking-tight">
                 {kpis.pendingCount} {kpis.pendingCount === 1 ? "Entry" : "Entries"}
               </div>
-              <div className="text-xs font-mono font-semibold text-tsc">
+              <div className="text-xs font-mono font-semibold text-muted-foreground">
                 ${kpis.pendingSum.toLocaleString("en-US", { minimumFractionDigits: 2 })} Total
               </div>
             </div>
@@ -829,65 +829,65 @@ export function JournalEntriesStitchPage() {
             </div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-2">
-            <div className="flex items-center justify-between text-xs text-tsc font-medium">
+            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
               <span>Posted Today</span>
-              <MsIcon name="task_alt" className="text-primary text-[18px]" />
+              <PortalIcon name="task_alt" className="text-primary text-[18px]" />
             </div>
             <div>
               <div className="text-xl font-bold font-headline text-on-surface tracking-tight">
                 {kpis.postedCount} Entries
               </div>
-              <div className="text-xs font-mono font-semibold text-tsc">
+              <div className="text-xs font-mono font-semibold text-muted-foreground">
                 ${kpis.postedSum.toLocaleString("en-US", { minimumFractionDigits: 2 })} Total
               </div>
             </div>
             <div className="pt-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-on-primary-fixed-variant bg-primary-fixed px-2 py-0.5 rounded">
-                <MsIcon name="balance" className="text-[11px]" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-foreground-fixed-variant bg-primary-fixed px-2 py-0.5 rounded">
+                <PortalIcon name="balance" className="text-[11px]" />
                 100% Balanced Δ = $0.00
               </span>
             </div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-2">
-            <div className="flex items-center justify-between text-xs text-tsc font-medium">
+            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
               <span>Reversed (30d)</span>
-              <MsIcon name="replay" className="text-error text-[18px]" />
+              <PortalIcon name="replay" className="text-error text-[18px]" />
             </div>
             <div>
               <div className="text-xl font-bold font-headline text-on-surface tracking-tight">
                 {kpis.reversedCount} {kpis.reversedCount === 1 ? "Entry" : "Entries"}
               </div>
-              <div className="text-xs font-mono font-semibold text-tsc">
+              <div className="text-xs font-mono font-semibold text-muted-foreground">
                 ${kpis.reversedSum.toLocaleString("en-US", { minimumFractionDigits: 2 })} Contra
               </div>
             </div>
             <div className="pt-1">
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-on-secondary-container bg-secondary-container px-2 py-0.5 rounded">
-                <MsIcon name="history_edu" className="text-[11px]" />
+                <PortalIcon name="history_edu" className="text-[11px]" />
                 All WORM memo bound
               </span>
             </div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-2">
-            <div className="flex items-center justify-between text-xs text-tsc font-medium">
+            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
               <span>Avg Approval Time</span>
-              <MsIcon name="speed" className="text-primary text-[18px]" />
+              <PortalIcon name="speed" className="text-primary text-[18px]" />
             </div>
             <div>
               <div className="text-xl font-bold font-headline text-on-surface tracking-tight">2.4 Hours</div>
-              <div className="text-xs font-mono font-semibold text-tsc">Median: 1.1h</div>
+              <div className="text-xs font-mono font-semibold text-muted-foreground">Median: 1.1h</div>
             </div>
             <div className="pt-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-on-primary-fixed-variant bg-primary-fixed px-2 py-0.5 rounded">
-                <MsIcon name="check_circle" className="text-[11px]" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary-foreground-fixed-variant bg-primary-fixed px-2 py-0.5 rounded">
+                <PortalIcon name="check_circle" className="text-[11px]" />
                 SLA: &lt; 4.0 Hours (Nominal)
               </span>
             </div>
           </div>
           <div className="p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between space-y-2">
-            <div className="flex items-center justify-between text-xs text-tsc font-medium">
+            <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
               <span>Largest Pending</span>
-              <MsIcon name="warning" className="text-tertiary text-[18px]" />
+              <PortalIcon name="warning" className="text-tertiary text-[18px]" />
             </div>
             <div>
               <div className="text-xl font-bold font-headline text-on-surface tracking-tight">
@@ -895,7 +895,7 @@ export function JournalEntriesStitchPage() {
                   ? `$${kpis.largestPending.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}`
                   : "$0.00"}
               </div>
-              <div className="text-xs font-mono font-semibold text-tsc">
+              <div className="text-xs font-mono font-semibold text-muted-foreground">
                 {kpis.largestPending ? `Ref: ${kpis.largestPending.reference}` : "Queue Cleared"}
               </div>
             </div>
@@ -911,7 +911,7 @@ export function JournalEntriesStitchPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex items-start md:items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-tertiary-fixed text-on-tertiary-fixed flex items-center justify-center shrink-0">
-                <MsIcon name="shield" className="text-[20px]" />
+                <PortalIcon name="shield" className="text-[20px]" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -922,13 +922,13 @@ export function JournalEntriesStitchPage() {
                     {pendingQueue.length} PENDING SIGN-OFF
                   </span>
                 </div>
-                <p className="text-xs text-tsc mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Under SOX 404 &amp; FINRA Rule 4511, manual adjustments exceeding $10,000.00 USD require an independent second-tier financial officer authorization.
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 self-end md:self-auto">
-              <span className="text-xs font-mono font-medium text-tsc">
+              <span className="text-xs font-mono font-medium text-muted-foreground">
                 Total pending:{" "}
                 <strong className="text-on-surface font-bold">
                   ${kpis.pendingSum.toLocaleString("en-US", { minimumFractionDigits: 2 })}
@@ -939,7 +939,7 @@ export function JournalEntriesStitchPage() {
 
           {pendingQueue.length === 0 ? (
             <div className="p-4 rounded-lg bg-surface-container text-xs text-primary font-semibold flex items-center gap-2">
-              <MsIcon name="verified" className="text-[18px]" />
+              <PortalIcon name="verified" className="text-[18px]" />
               <span>All dual-control journal entries have been reviewed and settled.</span>
             </div>
           ) : (
@@ -956,22 +956,22 @@ export function JournalEntriesStitchPage() {
                       </span>
                       <span className="text-xs font-bold text-on-surface">{item.title}</span>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-tsc font-mono">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
                       <span className="bg-surface-container-highest px-2 py-0.5 rounded text-[11px]">
                         {item.debitCode} {item.debitName}
                       </span>
-                      <MsIcon name="arrow_forward" className="text-[13px]" />
+                      <PortalIcon name="arrow_forward" className="text-[13px]" />
                       <span className="bg-surface-container-highest px-2 py-0.5 rounded text-[11px]">
                         {item.creditCode} {item.creditName}
                       </span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between lg:justify-end gap-4 shrink-0">
-                    <div className="text-right">
+                    <div className="text-end">
                       <span className="font-mono text-sm font-bold text-on-surface">
                         ${item.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                       </span>
-                      <div className="text-[10px] text-tsc">
+                      <div className="text-[10px] text-muted-foreground">
                         Maker: {item.makerName} ({item.makerRole})
                       </div>
                     </div>
@@ -986,14 +986,14 @@ export function JournalEntriesStitchPage() {
                       <button
                         type="button"
                         onClick={() => handleRejectEntry(item)}
-                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-error-container text-on-error-container hover:opacity-80 transition-colors"
+                        className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-error-container text-destructive-foreground-container hover:opacity-80 transition-colors"
                       >
                         Reject
                       </button>
                       <button
                         type="button"
                         onClick={() => handleApproveEntry(item)}
-                        className="px-3 py-1 text-xs font-bold rounded-lg bg-primary text-on-primary hover:bg-primary-container transition-colors shadow-sm"
+                        className="px-3 py-1 text-xs font-bold rounded-lg bg-primary text-primary-foreground hover:bg-primary-container transition-colors shadow-sm"
                       >
                         Approve &amp; Post
                       </button>
@@ -1008,9 +1008,9 @@ export function JournalEntriesStitchPage() {
         <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 flex-1">
             <div className="relative min-w-[240px] max-w-sm flex-1">
-              <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]" />
+              <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-outline text-[18px]" />
               <input
-                className="w-full bg-surface-container pl-9 pr-3 py-2 text-xs rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-inner"
+                className="w-full bg-surface-container ps-9 pe-3 py-2 text-xs rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-inner"
                 id="table-search"
                 placeholder="Search reference, description, account code or maker..."
                 type="text"
@@ -1023,7 +1023,7 @@ export function JournalEntriesStitchPage() {
             </div>
             <div className="relative">
               <select
-                className="bg-surface-container text-xs text-on-surface py-2 pl-3 pr-8 rounded-lg appearance-none font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                className="bg-surface-container text-xs text-on-surface py-2 ps-3 pe-8 rounded-lg appearance-none font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 id="filter-status"
                 value={statusFilter}
                 onChange={(e) => {
@@ -1039,11 +1039,11 @@ export function JournalEntriesStitchPage() {
                 <option value="Reversed">Reversed ({entries.filter((e) => e.status === "Reversed").length})</option>
                 <option value="Draft">Draft ({entries.filter((e) => e.status === "Draft").length})</option>
               </select>
-              <MsIcon name="expand_more" className="absolute right-2 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
             </div>
             <div className="relative">
               <select
-                className="bg-surface-container text-xs text-on-surface py-2 pl-3 pr-8 rounded-lg appearance-none font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                className="bg-surface-container text-xs text-on-surface py-2 ps-3 pe-8 rounded-lg appearance-none font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 id="filter-type"
                 value={typeFilter}
                 onChange={(e) => {
@@ -1058,11 +1058,11 @@ export function JournalEntriesStitchPage() {
                 <option value="Correction">Correction</option>
                 <option value="Reclassification">Reclassification</option>
               </select>
-              <MsIcon name="expand_more" className="absolute right-2 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
             </div>
             <div className="relative">
               <select
-                className="bg-surface-container text-xs text-on-surface py-2 pl-3 pr-8 rounded-lg appearance-none font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                className="bg-surface-container text-xs text-on-surface py-2 ps-3 pe-8 rounded-lg appearance-none font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
                 id="filter-account"
                 value={accountFilter}
                 onChange={(e) => {
@@ -1077,7 +1077,7 @@ export function JournalEntriesStitchPage() {
                   </option>
                 ))}
               </select>
-              <MsIcon name="expand_more" className="absolute right-2 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2 top-1/2 -translate-y-1/2 text-outline text-[16px] pointer-events-none" />
             </div>
             <button
               type="button"
@@ -1087,12 +1087,12 @@ export function JournalEntriesStitchPage() {
               }}
               className="inline-flex items-center gap-2 bg-surface-container px-3 py-2 rounded-lg text-xs font-medium text-on-surface cursor-pointer hover:bg-surface-container-high transition-colors"
             >
-              <MsIcon name="calendar_today" className="text-[16px] text-tsc" />
+              <PortalIcon name="calendar_today" className="text-[16px] text-muted-foreground" />
               <span>{DATE_WINDOWS[dateWindowIdx]}</span>
-              <MsIcon name="arrow_drop_down" className="text-[14px] text-outline" />
+              <PortalIcon name="arrow_drop_down" className="text-[14px] text-outline" />
             </button>
           </div>
-          <div className="flex items-center justify-between lg:justify-end gap-3 text-xs text-tsc shrink-0 pt-1 lg:pt-0">
+          <div className="flex items-center justify-between lg:justify-end gap-3 text-xs text-muted-foreground shrink-0 pt-1 lg:pt-0">
             <span className="font-mono text-[11px] bg-surface-container px-2.5 py-1 rounded">Batch: GL-2025-05-BATCH</span>
             <span className="font-semibold text-on-surface" id="active-count">
               Showing {filteredEntries.length} of {entries.length} entries
@@ -1102,26 +1102,26 @@ export function JournalEntriesStitchPage() {
 
         <div className="bg-surface-container-low rounded-xl shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-on-surface" id="journal-entries-table">
-              <thead className="bg-surface-container font-mono text-[11px] uppercase tracking-wider text-tsc">
+            <table className="w-full text-start text-xs text-on-surface" id="journal-entries-table">
+              <thead className="bg-surface-container font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Reference</th>
                   <th className="px-4 py-3 font-semibold">Date (UTC)</th>
                   <th className="px-4 py-3 font-semibold">Description &amp; Memo</th>
                   <th className="px-4 py-3 font-semibold">Debit Account</th>
                   <th className="px-4 py-3 font-semibold">Credit Account</th>
-                  <th className="px-4 py-3 font-semibold text-right">Amount</th>
+                  <th className="px-4 py-3 font-semibold text-end">Amount</th>
                   <th className="px-4 py-3 font-semibold text-center">Type</th>
                   <th className="px-4 py-3 font-semibold text-center">Status</th>
                   <th className="px-4 py-3 font-semibold">Created By</th>
                   <th className="px-4 py-3 font-semibold">Approved By</th>
-                  <th className="px-4 py-3 font-semibold text-right">Actions</th>
+                  <th className="px-4 py-3 font-semibold text-end">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container">
                 {pagedEntries.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="px-4 py-10 text-center text-xs text-tsc">
+                    <td colSpan={11} className="px-4 py-10 text-center text-xs text-muted-foreground">
                       No journal entries match the selected filters.
                     </td>
                   </tr>
@@ -1133,12 +1133,12 @@ export function JournalEntriesStitchPage() {
                           <button
                             type="button"
                             onClick={() => setInspectId(entry.id)}
-                            className={`hover:underline ${entry.status === "Reversed" ? "line-through text-tsc" : ""}`}
+                            className={`hover:underline ${entry.status === "Reversed" ? "line-through text-muted-foreground" : ""}`}
                           >
                             {entry.reference}
                           </button>
                           {entry.status === "Draft" && (
-                            <span className="text-[9px] font-mono bg-surface-container px-1 py-0.5 rounded text-tsc font-bold">
+                            <span className="text-[9px] font-mono bg-surface-container px-1 py-0.5 rounded text-muted-foreground font-bold">
                               DRAFT
                             </span>
                           )}
@@ -1148,32 +1148,32 @@ export function JournalEntriesStitchPage() {
                             className="text-outline hover:text-primary transition-colors opacity-60 group-hover:opacity-100"
                             title="Copy Reference"
                           >
-                            <MsIcon name="content_copy" className="text-[13px]" />
+                            <PortalIcon name="content_copy" className="text-[13px]" />
                           </button>
                         </div>
                         {entry.contraRef && (
                           <span className="text-[9px] font-mono text-error font-bold block">{entry.contraRef}</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px] text-tsc">
+                      <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
                         <div>{entry.dateLabel}</div>
                         <div className="text-[10px] text-outline">{entry.timeLabel}</div>
                       </td>
                       <td className="px-4 py-3 max-w-xs">
                         <div className="font-bold text-on-surface truncate">{entry.title}</div>
-                        <div className="text-[11px] text-tsc truncate">{entry.subtitle}</div>
+                        <div className="text-[11px] text-muted-foreground truncate">{entry.subtitle}</div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-mono text-[11px] font-semibold text-on-surface">{entry.debitCode}</div>
-                        <div className="text-[10px] text-tsc truncate">{entry.debitName}</div>
+                        <div className="text-[10px] text-muted-foreground truncate">{entry.debitName}</div>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-mono text-[11px] font-semibold text-on-surface">{entry.creditCode}</div>
-                        <div className="text-[10px] text-tsc truncate">{entry.creditName}</div>
+                        <div className="text-[10px] text-muted-foreground truncate">{entry.creditName}</div>
                       </td>
                       <td
                         className={`px-4 py-3 text-right font-mono font-bold text-sm ${
-                          entry.status === "Reversed" ? "text-tsc line-through" : "text-on-surface"
+                          entry.status === "Reversed" ? "text-muted-foreground line-through" : "text-on-surface"
                         }`}
                       >
                         ${entry.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
@@ -1191,19 +1191,19 @@ export function JournalEntriesStitchPage() {
                           </span>
                         )}
                         {entry.status === "Posted" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">
-                            <MsIcon name="check" className="text-[12px]" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
+                            <PortalIcon name="check" className="text-[12px]" />
                             Posted
                           </span>
                         )}
                         {entry.status === "Reversed" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-on-error-container">
-                            <MsIcon name="replay" className="text-[12px]" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-destructive-foreground-container">
+                            <PortalIcon name="replay" className="text-[12px]" />
                             Reversed
                           </span>
                         )}
                         {entry.status === "Draft" && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-highest text-tsc">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-container-highest text-muted-foreground">
                             <span className="w-1.5 h-1.5 rounded-full bg-outline" />
                             Draft
                           </span>
@@ -1216,7 +1216,7 @@ export function JournalEntriesStitchPage() {
                           </div>
                           <div>
                             <div className="text-xs font-semibold leading-tight">{entry.makerName}</div>
-                            <div className="text-[10px] text-tsc">{entry.makerRole}</div>
+                            <div className="text-[10px] text-muted-foreground">{entry.makerRole}</div>
                           </div>
                         </div>
                       </td>
@@ -1231,7 +1231,7 @@ export function JournalEntriesStitchPage() {
                           </span>
                         ) : (
                           <div className="flex items-center gap-1.5 text-xs text-on-surface font-medium">
-                            <MsIcon
+                            <PortalIcon
                               name={entry.status === "Reversed" ? "cancel" : "verified"}
                               className={`text-[14px] ${entry.status === "Reversed" ? "text-outline" : "text-primary"}`}
                             />
@@ -1239,17 +1239,17 @@ export function JournalEntriesStitchPage() {
                           </div>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <div className="flex items-center justify-end gap-1">
                           {entry.status === "Pending Approval" && (
                             <>
                               <button
                                 type="button"
                                 onClick={() => setInspectId(entry.id)}
-                                className="p-1 rounded hover:bg-surface-container text-tsc hover:text-on-surface"
+                                className="p-1 rounded hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                                 title="View Sheet"
                               >
-                                <MsIcon name="visibility" className="text-[16px]" />
+                                <PortalIcon name="visibility" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
@@ -1257,7 +1257,7 @@ export function JournalEntriesStitchPage() {
                                 className="p-1 rounded hover:bg-primary-fixed text-primary"
                                 title="Approve Entry"
                               >
-                                <MsIcon name="check_circle" className="text-[16px]" />
+                                <PortalIcon name="check_circle" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
@@ -1265,7 +1265,7 @@ export function JournalEntriesStitchPage() {
                                 className="p-1 rounded hover:bg-error-container text-error"
                                 title="Reject Entry"
                               >
-                                <MsIcon name="cancel" className="text-[16px]" />
+                                <PortalIcon name="cancel" className="text-[16px]" />
                               </button>
                             </>
                           )}
@@ -1274,18 +1274,18 @@ export function JournalEntriesStitchPage() {
                               <button
                                 type="button"
                                 onClick={() => setInspectId(entry.id)}
-                                className="p-1 rounded hover:bg-surface-container text-tsc hover:text-on-surface"
+                                className="p-1 rounded hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                                 title="View Voucher"
                               >
-                                <MsIcon name="visibility" className="text-[16px]" />
+                                <PortalIcon name="visibility" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleReversePosted(entry)}
-                                className="p-1 rounded hover:bg-surface-container text-tsc hover:text-error"
+                                className="p-1 rounded hover:bg-surface-container text-muted-foreground hover:text-error"
                                 title="Reverse Entry (Contra)"
                               >
-                                <MsIcon name="undo" className="text-[16px]" />
+                                <PortalIcon name="undo" className="text-[16px]" />
                               </button>
                             </>
                           )}
@@ -1293,10 +1293,10 @@ export function JournalEntriesStitchPage() {
                             <button
                               type="button"
                               onClick={() => setInspectId(entry.id)}
-                              className="p-1 rounded hover:bg-surface-container text-tsc hover:text-on-surface"
+                              className="p-1 rounded hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                               title="View Audit Trail"
                             >
-                              <MsIcon name="visibility" className="text-[16px]" />
+                              <PortalIcon name="visibility" className="text-[16px]" />
                             </button>
                           )}
                           {entry.status === "Draft" && (
@@ -1304,10 +1304,10 @@ export function JournalEntriesStitchPage() {
                               <button
                                 type="button"
                                 onClick={() => openEditDraft(entry)}
-                                className="p-1 rounded hover:bg-surface-container text-tsc hover:text-on-surface"
+                                className="p-1 rounded hover:bg-surface-container text-muted-foreground hover:text-on-surface"
                                 title="Edit Draft"
                               >
-                                <MsIcon name="edit" className="text-[16px]" />
+                                <PortalIcon name="edit" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
@@ -1315,7 +1315,7 @@ export function JournalEntriesStitchPage() {
                                 className="p-1 rounded hover:bg-primary-fixed text-primary"
                                 title="Submit for Approval"
                               >
-                                <MsIcon name="send" className="text-[16px]" />
+                                <PortalIcon name="send" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
@@ -1323,7 +1323,7 @@ export function JournalEntriesStitchPage() {
                                 className="p-1 rounded hover:bg-error-container text-error"
                                 title="Discard Draft"
                               >
-                                <MsIcon name="delete" className="text-[16px]" />
+                                <PortalIcon name="delete" className="text-[16px]" />
                               </button>
                             </>
                           )}
@@ -1335,7 +1335,7 @@ export function JournalEntriesStitchPage() {
               </tbody>
             </table>
           </div>
-          <div className="p-4 bg-surface-container flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-tsc">
+          <div className="p-4 bg-surface-container flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-2 font-mono text-[11px]">
               <span>
                 Showing {(clampedPage - 1) * PAGE_SIZE + (filteredEntries.length ? 1 : 0)} to{" "}
@@ -1351,9 +1351,9 @@ export function JournalEntriesStitchPage() {
                 type="button"
                 disabled={clampedPage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded bg-surface-container-high text-tsc hover:bg-surface-container-highest transition-colors disabled:opacity-40"
+                className="px-2.5 py-1 rounded bg-surface-container-high text-muted-foreground hover:bg-surface-container-highest transition-colors disabled:opacity-40"
               >
-                <MsIcon name="chevron_left" className="text-[14px]" />
+                <PortalIcon name="chevron_left" className="text-[14px]" />
               </button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                 <button
@@ -1362,7 +1362,7 @@ export function JournalEntriesStitchPage() {
                   onClick={() => setPage(p)}
                   className={`px-2.5 py-1 rounded transition-colors ${
                     p === clampedPage
-                      ? "bg-primary text-on-primary font-bold"
+                      ? "bg-primary text-primary-foreground font-bold"
                       : "bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-medium"
                   }`}
                 >
@@ -1373,17 +1373,17 @@ export function JournalEntriesStitchPage() {
                 type="button"
                 disabled={clampedPage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1 rounded bg-surface-container-high text-tsc hover:bg-surface-container-highest transition-colors disabled:opacity-40"
+                className="px-2.5 py-1 rounded bg-surface-container-high text-muted-foreground hover:bg-surface-container-highest transition-colors disabled:opacity-40"
               >
-                <MsIcon name="chevron_right" className="text-[14px]" />
+                <PortalIcon name="chevron_right" className="text-[14px]" />
               </button>
             </div>
           </div>
         </div>
 
-        <div className="p-3 rounded-xl bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono text-tsc">
+        <div className="p-3 rounded-xl bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono text-muted-foreground">
           <div className="flex items-center gap-2">
-            <MsIcon name="verified" className="text-primary text-[15px]" />
+            <PortalIcon name="verified" className="text-primary text-[15px]" />
             <span>SEC Rule 17a-4 Electronic Records Attestation // SHA-256 Merkle root 0x4a7e91d8820c4e1a0b3f8...b820</span>
           </div>
           <div className="flex items-center gap-3">
@@ -1403,19 +1403,19 @@ export function JournalEntriesStitchPage() {
           <div
             aria-labelledby="modal-headline"
             aria-modal="true"
-            className="w-full max-w-[680px] h-full bg-surface-container-lowest shadow-2xl flex flex-col justify-between overflow-hidden rounded-l-2xl relative"
+            className="w-full max-w-[680px] h-full bg-surface-container-lowest shadow-2xl flex flex-col justify-between overflow-hidden rounded-s-2xl relative"
             role="dialog"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-7 pt-6 pb-4 bg-surface-container-lowest z-10 flex-shrink-0">
               <div className="flex items-center justify-between pb-3">
-                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-tsc">
+                <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                   <span className="flex h-2 w-2 relative">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
                     <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
                   </span>
                   <span>General Ledger</span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span>Manual Posting &amp; Adjustment</span>
                 </div>
                 <button
@@ -1424,13 +1424,13 @@ export function JournalEntriesStitchPage() {
                   type="button"
                   onClick={() => setCreateOpen(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight" id="modal-headline">
                 {editingEntryId ? "Edit Draft Journal Entry" : "Create Journal Entry"}
               </h2>
-              <p className="text-xs text-tsc mt-1 leading-relaxed">
+              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                 Post balancing debits and credits to general ledger chart of accounts with automated WORM audit trails.
               </p>
               <div className="flex items-center gap-2 mt-4 pt-1 overflow-x-auto pb-1">
@@ -1441,7 +1441,7 @@ export function JournalEntriesStitchPage() {
                     onClick={() => setFormType(t)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
                       formType === t
-                        ? "bg-primary text-on-primary shadow-sm"
+                        ? "bg-primary text-primary-foreground shadow-sm"
                         : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high"
                     }`}
                   >
@@ -1455,7 +1455,7 @@ export function JournalEntriesStitchPage() {
               <div className="bg-surface-container-low p-4 rounded-xl space-y-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider">Entry Date (UTC)</label>
+                    <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Entry Date (UTC)</label>
                     <input
                       className="w-full bg-surface-container-lowest px-3 py-2 rounded-lg text-xs text-on-surface font-semibold focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                       type="text"
@@ -1465,7 +1465,7 @@ export function JournalEntriesStitchPage() {
                   </div>
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider">Reference No.</label>
+                      <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Reference No.</label>
                       <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-secondary-container text-on-secondary-container">
                         Auto-generated
                       </span>
@@ -1480,7 +1480,7 @@ export function JournalEntriesStitchPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider">Base Currency</label>
+                    <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Base Currency</label>
                     <div className="bg-surface-container-lowest px-3 py-2 rounded-lg text-xs font-semibold text-on-surface flex items-center justify-between shadow-sm">
                       <div className="flex items-center gap-2">
                         <span className="w-4 h-4 rounded-full bg-tertiary-fixed flex items-center justify-center text-[10px] font-bold text-on-tertiary-fixed">
@@ -1488,11 +1488,11 @@ export function JournalEntriesStitchPage() {
                         </span>
                         <span>USD — US Dollar</span>
                       </div>
-                      <span className="text-[10px] text-tsc font-bold">Fixed</span>
+                      <span className="text-[10px] text-muted-foreground font-bold">Fixed</span>
                     </div>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider">Reversal Schedule</label>
+                    <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Reversal Schedule</label>
                     <select
                       className="w-full bg-surface-container-lowest px-3 py-2 rounded-lg text-xs font-medium text-on-surface shadow-sm focus:outline-none"
                       value={formReversalSchedule}
@@ -1509,7 +1509,7 @@ export function JournalEntriesStitchPage() {
               <div className="space-y-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider">
+                    <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                       Description / Narrative (Required)
                     </label>
                     <span className="text-[10px] text-outline">SEC Rule 17a-4 Binding</span>
@@ -1523,7 +1523,7 @@ export function JournalEntriesStitchPage() {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider">
+                  <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     Regulatory &amp; Accounting Category
                   </label>
                   <select
@@ -1543,22 +1543,22 @@ export function JournalEntriesStitchPage() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold font-headline text-on-surface tracking-tight">Ledger Line Items</span>
-                    <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-[10px] font-bold text-tsc">
+                    <span className="px-2 py-0.5 rounded-full bg-surface-container-high text-[10px] font-bold text-muted-foreground">
                       {formLines.length} Lines
                     </span>
                   </div>
                   <span className="text-[11px] text-primary font-bold flex items-center gap-1">
-                    <MsIcon name="lock" className="text-[14px]" />
+                    <PortalIcon name="lock" className="text-[14px]" />
                     Strict Double-Entry
                   </span>
                 </div>
                 <div className="rounded-xl overflow-hidden shadow-sm bg-surface-container-low">
-                  <div className="grid grid-cols-12 bg-surface-container-high/70 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-tsc">
+                  <div className="grid grid-cols-12 bg-surface-container-high/70 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     <div className="col-span-4">GL Account</div>
                     <div className="col-span-3">Line Memo</div>
-                    <div className="col-span-2 text-right">Debit ($)</div>
-                    <div className="col-span-2 text-right">Credit ($)</div>
-                    <div className="col-span-1 text-right">Del</div>
+                    <div className="col-span-2 text-end">Debit ($)</div>
+                    <div className="col-span-2 text-end">Credit ($)</div>
+                    <div className="col-span-1 text-end">Del</div>
                   </div>
                   {formLines.map((line, idx) => (
                     <div
@@ -1614,7 +1614,7 @@ export function JournalEntriesStitchPage() {
                             );
                           }}
                           placeholder="0.00"
-                          className="w-full bg-surface-container-low px-2 py-1.5 rounded font-mono font-bold text-right text-[11px]"
+                          className="w-full bg-surface-container-low px-2 py-1.5 rounded font-mono font-bold text-end text-[11px]"
                         />
                       </div>
                       <div className="col-span-2">
@@ -1630,18 +1630,18 @@ export function JournalEntriesStitchPage() {
                             );
                           }}
                           placeholder="0.00"
-                          className="w-full bg-surface-container-low px-2 py-1.5 rounded font-mono font-bold text-right text-[11px]"
+                          className="w-full bg-surface-container-low px-2 py-1.5 rounded font-mono font-bold text-end text-[11px]"
                         />
                       </div>
-                      <div className="col-span-1 text-right">
+                      <div className="col-span-1 text-end">
                         <button
                           type="button"
                           disabled={formLines.length <= 2}
                           onClick={() => setFormLines((prev) => prev.filter((l) => l.id !== line.id))}
-                          className="p-1 text-tsc hover:text-error disabled:opacity-30"
+                          className="p-1 text-muted-foreground hover:text-error disabled:opacity-30"
                           title="Remove Line"
                         >
-                          <MsIcon name="delete" className="text-[14px]" />
+                          <PortalIcon name="delete" className="text-[14px]" />
                         </button>
                       </div>
                     </div>
@@ -1652,24 +1652,24 @@ export function JournalEntriesStitchPage() {
                       type="button"
                       onClick={handleAddLineItem}
                     >
-                      <MsIcon name="add_circle" className="text-[16px]" />
+                      <PortalIcon name="add_circle" className="text-[16px]" />
                       <span>+ Add Line Item</span>
                     </button>
-                    <span className="text-[10px] text-tsc font-medium italic">Rule: Min. 2 accounts required</span>
+                    <span className="text-[10px] text-muted-foreground font-medium italic">Rule: Min. 2 accounts required</span>
                   </div>
                   <div className="p-3 bg-surface-container-high flex items-center justify-between">
                     <div className="flex items-center gap-4 text-xs font-mono">
                       <div>
-                        <span className="text-[10px] uppercase font-bold text-tsc tracking-wider block font-body">
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block font-body">
                           Total Debits
                         </span>
                         <span className="font-bold text-on-surface">
                           ${formTotals.debitTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </span>
                       </div>
-                      <div className="h-6 w-[1px] bg-outline-variant/50" />
+                      <div className="h-6 w-[1px] bg-border/50" />
                       <div>
-                        <span className="text-[10px] uppercase font-bold text-tsc tracking-wider block font-body">
+                        <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block font-body">
                           Total Credits
                         </span>
                         <span className="font-bold text-on-surface">
@@ -1682,14 +1682,14 @@ export function JournalEntriesStitchPage() {
                         formTotals.balanced ? "bg-primary/10 text-primary" : "bg-error-container text-error"
                       }`}
                     >
-                      <MsIcon name={formTotals.balanced ? "verified" : "warning"} className="text-[18px]" />
-                      <div className="text-right">
+                      <PortalIcon name={formTotals.balanced ? "verified" : "warning"} className="text-[18px]" />
+                      <div className="text-end">
                         <span className="text-[11px] font-bold block leading-none">
                           {formTotals.balanced
                             ? "Balanced ($0.00 Delta)"
                             : `Imbalance ($${formTotals.delta.toFixed(2)})`}
                         </span>
-                        <span className="text-[9px] text-tsc font-medium leading-none">
+                        <span className="text-[9px] text-muted-foreground font-medium leading-none">
                           {formTotals.balanced ? "Ready for verification" : "Debits must equal Credits"}
                         </span>
                       </div>
@@ -1700,7 +1700,7 @@ export function JournalEntriesStitchPage() {
 
               <div className="bg-tertiary-fixed/40 p-4 rounded-xl flex items-start gap-3.5">
                 <div className="w-8 h-8 rounded-lg bg-tertiary text-on-tertiary flex items-center justify-center flex-shrink-0 mt-0.5 shadow-sm">
-                  <MsIcon name="gavel" className="text-[18px]" />
+                  <PortalIcon name="gavel" className="text-[18px]" />
                 </div>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -1721,7 +1721,7 @@ export function JournalEntriesStitchPage() {
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-bold text-tsc uppercase tracking-wider">
+                  <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     Supporting Documentation (WORM SEC 17a-4)
                   </label>
                   <button
@@ -1729,7 +1729,7 @@ export function JournalEntriesStitchPage() {
                     onClick={() => createFileRef.current?.click()}
                     className="text-[11px] text-primary font-semibold flex items-center gap-1 hover:underline"
                   >
-                    <MsIcon name="upload_file" className="text-[14px]" />
+                    <PortalIcon name="upload_file" className="text-[14px]" />
                     Attach File
                   </button>
                 </div>
@@ -1737,25 +1737,25 @@ export function JournalEntriesStitchPage() {
                   <div key={att.id} className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container-low">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-7 h-7 rounded bg-secondary-container text-on-secondary-container flex items-center justify-center flex-shrink-0">
-                        <MsIcon name={att.kind === "csv" ? "table_chart" : "picture_as_pdf"} className="text-[16px]" />
+                        <PortalIcon name={att.kind === "csv" ? "table_chart" : "picture_as_pdf"} className="text-[16px]" />
                       </div>
                       <div className="min-w-0">
                         <div className="font-semibold text-xs text-on-surface truncate">{att.name}</div>
-                        <div className="text-[10px] text-tsc font-mono">{att.size}</div>
+                        <div className="text-[10px] text-muted-foreground font-mono">{att.size}</div>
                       </div>
                     </div>
                     <button
-                      className="text-tsc hover:text-error transition-colors p-1"
+                      className="text-muted-foreground hover:text-error transition-colors p-1"
                       title="Remove attachment"
                       type="button"
                       onClick={() => setFormAttachments((prev) => prev.filter((item) => item.id !== att.id))}
                     >
-                      <MsIcon name="delete" className="text-[16px]" />
+                      <PortalIcon name="delete" className="text-[16px]" />
                     </button>
                   </div>
                 ))}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-tsc uppercase tracking-wider block">
+                  <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
                     Maker Notes / Auditor Memo
                   </label>
                   <textarea
@@ -1772,7 +1772,7 @@ export function JournalEntriesStitchPage() {
             <div className="px-7 py-4 bg-surface-container-lowest shadow-[0_-4px_12px_rgba(46,50,48,0.04)] flex items-center justify-between gap-4 z-10 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <button
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container-low transition-colors"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container-low transition-colors"
                   type="button"
                   onClick={() => setCreateOpen(false)}
                 >
@@ -1787,14 +1787,14 @@ export function JournalEntriesStitchPage() {
                 </button>
               </div>
               <button
-                className="px-6 py-2.5 rounded-xl text-xs font-bold text-on-primary bg-primary hover:opacity-95 shadow-md flex items-center gap-2 transition-transform active:scale-98"
+                className="px-6 py-2.5 rounded-xl text-xs font-bold text-primary-foreground bg-primary hover:opacity-95 shadow-md flex items-center gap-2 transition-transform active:scale-98"
                 type="button"
                 onClick={() => handleSaveCreateDrawer("submit")}
               >
                 <span>
                   Submit for Approval (${formTotals.debitTotal.toLocaleString("en-US", { minimumFractionDigits: 2 })})
                 </span>
-                <MsIcon name="arrow_forward" className="text-[16px]" />
+                <PortalIcon name="arrow_forward" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -1808,16 +1808,16 @@ export function JournalEntriesStitchPage() {
           onClick={() => setInspectId(null)}
         >
           <aside
-            className="w-full max-w-[690px] h-screen bg-surface-container-lowest shadow-2xl flex flex-col justify-between overflow-hidden rounded-l-2xl"
+            className="w-full max-w-[690px] h-screen bg-surface-container-lowest shadow-2xl flex flex-col justify-between overflow-hidden rounded-s-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-8 pt-6 pb-5 bg-surface-container-low shrink-0 shadow-sm relative">
               <div className="flex items-center justify-between mb-2.5">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary text-on-primary tracking-wider uppercase">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary text-primary-foreground tracking-wider uppercase">
                     SEC Rule 17a-4
                   </span>
-                  <span className="text-[11px] font-bold tracking-widest text-tsc uppercase font-label">
+                  <span className="text-[11px] font-bold tracking-widest text-muted-foreground uppercase font-label">
                     Voucher Inspection // Immutable WORM Ledger
                   </span>
                 </div>
@@ -1828,7 +1828,7 @@ export function JournalEntriesStitchPage() {
                   type="button"
                   onClick={() => setInspectId(null)}
                 >
-                  <MsIcon name="close" className="text-[19px]" />
+                  <PortalIcon name="close" className="text-[19px]" />
                 </button>
               </div>
               <div className="flex items-baseline justify-between gap-3 mb-2">
@@ -1836,14 +1836,14 @@ export function JournalEntriesStitchPage() {
                   Journal Entry {inspectedEntry.reference}
                 </h2>
                 <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant text-xs font-bold shadow-sm shrink-0">
-                  <MsIcon
+                  <PortalIcon
                     name={inspectedEntry.status === "Posted" ? "verified" : "hourglass_top"}
                     className="text-[15px]"
                   />
                   <span>{inspectedEntry.status}</span>
                 </div>
               </div>
-              <p className="text-xs text-tsc mb-3 leading-relaxed">
+              <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
                 Originated by <span className="font-semibold text-on-surface">{inspectedEntry.makerName}</span> (
                 {inspectedEntry.makerRole}) on{" "}
                 <span className="font-mono text-on-surface">
@@ -1852,15 +1852,15 @@ export function JournalEntriesStitchPage() {
               </p>
               <div className="flex items-center justify-between p-2.5 rounded-lg bg-surface-container text-xs font-mono">
                 <div className="flex items-center gap-2 truncate">
-                  <MsIcon name="verified_user" className="text-[16px] text-primary" />
-                  <span className="text-tsc text-[11px]">HASH:</span>
+                  <PortalIcon name="verified_user" className="text-[16px] text-primary" />
+                  <span className="text-muted-foreground text-[11px]">HASH:</span>
                   <span className="font-bold text-on-surface truncate" id="voucher-hash">
                     {inspectedEntry.wormHash}
                   </span>
                 </div>
                 <button
                   type="button"
-                  className="ml-3 px-2 py-1 bg-surface-container-lowest hover:bg-surface text-tsc hover:text-on-surface rounded text-[10px] font-bold uppercase tracking-wider shrink-0 transition-all shadow-sm"
+                  className="ms-3 px-2 py-1 bg-surface-container-lowest hover:bg-surface text-muted-foreground hover:text-on-surface rounded text-[10px] font-bold uppercase tracking-wider shrink-0 transition-all shadow-sm"
                   onClick={() => handleCopyText(inspectedEntry.wormHash, "WORM Hash")}
                 >
                   Copy Hash
@@ -1871,25 +1871,25 @@ export function JournalEntriesStitchPage() {
             <div className="flex-1 overflow-y-auto px-8 py-6 space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 bg-surface-container-low rounded-xl">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-tsc mb-1">Voucher Amount</div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Voucher Amount</div>
                   <div className="font-headline font-bold text-lg text-on-surface leading-tight">
                     ${inspectedEntry.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                   </div>
-                  <span className="text-[10px] text-tsc font-medium">USD Settlement</span>
+                  <span className="text-[10px] text-muted-foreground font-medium">USD Settlement</span>
                 </div>
                 <div className="p-3.5 bg-primary-fixed/30 rounded-xl">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-on-primary-fixed-variant mb-1">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-primary-foreground-fixed-variant mb-1">
                     Ledger State
                   </div>
                   <div className="font-headline font-bold text-lg text-primary leading-tight">Balanced</div>
                   <span className="text-[10px] text-primary font-mono font-semibold">Δ = $0.00 (OK)</span>
                 </div>
                 <div className="p-3.5 bg-surface-container-low rounded-xl">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-tsc mb-1">Entry Class</div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">Entry Class</div>
                   <div className="font-headline font-bold text-sm text-on-surface leading-snug mt-0.5">
                     {inspectedEntry.type}
                   </div>
-                  <span className="text-[10px] text-tsc">{inspectedEntry.reversalSchedule.split("(")[0].trim()}</span>
+                  <span className="text-[10px] text-muted-foreground">{inspectedEntry.reversalSchedule.split("(")[0].trim()}</span>
                 </div>
                 <div className="p-3.5 bg-secondary-container/60 rounded-xl">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-on-secondary-container mb-1">
@@ -1898,7 +1898,7 @@ export function JournalEntriesStitchPage() {
                   <div className="font-headline font-bold text-sm text-on-secondary-fixed leading-snug mt-0.5">
                     {inspectedEntry.amount > 10000 ? "Dual-Key SOX" : "Standard Control"}
                   </div>
-                  <span className="text-[10px] text-tsc">
+                  <span className="text-[10px] text-muted-foreground">
                     {inspectedEntry.amount > 10000 ? "Threshold > $10k" : "<= $10k Tier"}
                   </span>
                 </div>
@@ -1908,7 +1908,7 @@ export function JournalEntriesStitchPage() {
                 <div className="flex items-center justify-between">
                   <h3 className="font-headline font-bold text-base text-on-surface">Subledger Double-Entry Posting</h3>
                   <div className="flex items-center gap-1.5 text-xs text-primary font-semibold">
-                    <MsIcon name="balance" className="text-[16px]" />
+                    <PortalIcon name="balance" className="text-[16px]" />
                     <span>Zero Imbalance Enforced</span>
                   </div>
                 </div>
@@ -1922,23 +1922,23 @@ export function JournalEntriesStitchPage() {
                         <div className="flex items-center gap-2">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-extrabold font-mono uppercase ${
-                              line.debit > 0 ? "bg-primary text-on-primary" : "bg-tertiary text-on-tertiary"
+                              line.debit > 0 ? "bg-primary text-primary-foreground" : "bg-tertiary text-on-tertiary"
                             }`}
                           >
                             {line.debit > 0 ? "DEBIT" : "CREDIT"}
                           </span>
                           <span className="font-mono text-xs font-bold text-on-surface">{line.accountCode}</span>
-                          <span className="text-xs text-tsc">·</span>
+                          <span className="text-xs text-muted-foreground">·</span>
                           <span className="text-xs font-bold text-on-surface">{line.accountName}</span>
                         </div>
-                        <div className="text-[11px] font-mono text-tsc">
+                        <div className="text-[11px] font-mono text-muted-foreground">
                           Subledger Ref: <span className="text-on-surface font-semibold">{line.memo}</span>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
+                      <div className="text-end shrink-0">
                         <div
                           className={`font-headline font-bold text-lg ${
-                            line.debit > 0 ? "text-primary" : "text-tsc"
+                            line.debit > 0 ? "text-primary" : "text-muted-foreground"
                           }`}
                         >
                           {line.debit > 0
@@ -1951,10 +1951,10 @@ export function JournalEntriesStitchPage() {
                 </div>
                 <div className="p-3.5 bg-surface-container rounded-xl text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-bold text-on-surface text-[11px] uppercase tracking-wide">
-                    <MsIcon name="info" className="text-[15px] text-tertiary" />
+                    <PortalIcon name="info" className="text-[15px] text-tertiary" />
                     Operator Reconciliation Context
                   </div>
-                  <p className="text-tsc leading-relaxed pl-5">{inspectedEntry.notes}</p>
+                  <p className="text-muted-foreground leading-relaxed ps-5">{inspectedEntry.notes}</p>
                 </div>
               </div>
 
@@ -1968,12 +1968,12 @@ export function JournalEntriesStitchPage() {
                     onClick={() => inspectFileRef.current?.click()}
                     className="text-[11px] text-primary font-semibold hover:underline flex items-center gap-1"
                   >
-                    <MsIcon name="upload_file" className="text-[14px]" />
+                    <PortalIcon name="upload_file" className="text-[14px]" />
                     Add Attachment
                   </button>
                 </div>
                 {inspectedEntry.attachments.length === 0 ? (
-                  <p className="text-xs text-tsc bg-surface-container-low p-3 rounded-xl">
+                  <p className="text-xs text-muted-foreground bg-surface-container-low p-3 rounded-xl">
                     No files attached yet. Upload reconciliation proof for SEC 17a-4 retention.
                   </p>
                 ) : (
@@ -1986,7 +1986,7 @@ export function JournalEntriesStitchPage() {
                           downloadVoucherDocument(inspectedEntry);
                           toast({ title: `Downloaded ${att.name}`, description: "WORM evidence bundle saved." });
                         }}
-                        className="p-3 bg-surface-container rounded-xl flex items-center justify-between hover:bg-surface-container-high transition-colors text-left group"
+                        className="p-3 bg-surface-container rounded-xl flex items-center justify-between hover:bg-surface-container-high transition-colors text-start group"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div
@@ -1994,16 +1994,16 @@ export function JournalEntriesStitchPage() {
                               att.kind === "csv" ? "text-primary" : "text-error"
                             }`}
                           >
-                            <MsIcon name={att.kind === "csv" ? "table_chart" : "picture_as_pdf"} className="text-[18px]" />
+                            <PortalIcon name={att.kind === "csv" ? "table_chart" : "picture_as_pdf"} className="text-[18px]" />
                           </div>
                           <div className="min-w-0">
                             <div className="text-xs font-bold text-on-surface truncate group-hover:text-primary transition-colors">
                               {att.name}
                             </div>
-                            <div className="text-[10px] text-tsc">{att.size}</div>
+                            <div className="text-[10px] text-muted-foreground">{att.size}</div>
                           </div>
                         </div>
-                        <MsIcon name="download" className="text-tsc text-[17px] group-hover:text-on-surface" />
+                        <PortalIcon name="download" className="text-muted-foreground text-[17px] group-hover:text-on-surface" />
                       </button>
                     ))}
                   </div>
@@ -2014,7 +2014,7 @@ export function JournalEntriesStitchPage() {
             <div className="p-6 bg-surface-container-low shrink-0 shadow-lg flex items-center justify-between gap-4">
               <div className="flex items-center gap-2">
                 <button
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                   id="close-sheet-footer"
                   type="button"
                   onClick={() => setInspectId(null)}
@@ -2027,9 +2027,9 @@ export function JournalEntriesStitchPage() {
                     downloadVoucherDocument(inspectedEntry);
                     toast({ title: "Voucher Exported", description: `${inspectedEntry.reference} printable packet downloaded.` });
                   }}
-                  className="px-3 py-2.5 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container flex items-center gap-1.5 transition-colors"
+                  className="px-3 py-2.5 rounded-xl text-xs font-bold text-muted-foreground hover:text-on-surface hover:bg-surface-container flex items-center gap-1.5 transition-colors"
                 >
-                  <MsIcon name="print" className="text-[16px]" />
+                  <PortalIcon name="print" className="text-[16px]" />
                   <span>Print Voucher</span>
                 </button>
               </div>
@@ -2040,16 +2040,16 @@ export function JournalEntriesStitchPage() {
                     className="px-4 py-2.5 rounded-xl text-xs font-bold text-error bg-error-container/40 hover:bg-error-container transition-all flex items-center gap-1.5"
                     onClick={() => handleRejectEntry(inspectedEntry)}
                   >
-                    <MsIcon name="cancel" className="text-[16px]" />
+                    <PortalIcon name="cancel" className="text-[16px]" />
                     <span>Reject Voucher</span>
                   </button>
                   <button
                     type="button"
-                    className="px-6 py-2.5 rounded-xl text-xs font-bold bg-primary text-on-primary hover:opacity-95 shadow-md flex items-center gap-2 transition-all"
+                    className="px-6 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-foreground hover:opacity-95 shadow-md flex items-center gap-2 transition-all"
                     id="approve-post-btn"
                     onClick={() => handleApproveEntry(inspectedEntry)}
                   >
-                    <MsIcon name="verified" className="text-[17px]" />
+                    <PortalIcon name="verified" className="text-[17px]" />
                     <span>Approve &amp; Post to GL</span>
                   </button>
                 </div>
@@ -2057,7 +2057,7 @@ export function JournalEntriesStitchPage() {
                 <button
                   type="button"
                   onClick={() => setInspectId(null)}
-                  className="px-6 py-2.5 rounded-xl text-xs font-bold bg-primary text-on-primary"
+                  className="px-6 py-2.5 rounded-xl text-xs font-bold bg-primary text-primary-foreground"
                 >
                   Done Inspecting
                 </button>

@@ -279,7 +279,7 @@ export function TenantSandboxPage() {
                     </SelectContent>
                   </Select>
                   <Button size="sm" className="shrink-0" onClick={handleProvisionMirror}>
-                    <Plus className="mr-1 h-3.5 w-3.5" />
+                    <Plus className="me-1 h-3.5 w-3.5" />
                     Clone
                   </Button>
                 </div>
@@ -307,12 +307,12 @@ export function TenantSandboxPage() {
               >
                 {activeSandbox.status === "promoted" ? (
                   <>
-                    <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                    <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                     Promoted
                   </>
                 ) : (
                   <>
-                    <Rocket className="mr-1.5 h-3.5 w-3.5" />
+                    <Rocket className="me-1.5 h-3.5 w-3.5" />
                     Promote to Production
                   </>
                 )}

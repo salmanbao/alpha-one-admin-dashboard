@@ -144,7 +144,7 @@ export function MigrationOversightPage() {
                       </div>
                       {project.status === "completed" && project.platformReview === "requested" && (
                         <Button size="sm" onClick={() => review(project.id)}>
-                          <ShieldCheck className="mr-2 h-4 w-4" /> Mark review complete
+                          <ShieldCheck className="me-2 h-4 w-4" /> Mark review complete
                         </Button>
                       )}
                     </div>

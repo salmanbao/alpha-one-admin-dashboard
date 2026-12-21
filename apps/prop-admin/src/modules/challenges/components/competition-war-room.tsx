@@ -324,17 +324,17 @@ export function CompetitionWarRoom({
 
       {/* Live Rank Table */}
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-start text-xs">
           <thead className="bg-muted/50 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             <tr>
               <th className="px-3 py-2">Rank</th>
               <th className="px-3 py-2">Trader / Login</th>
-              <th className="px-3 py-2 text-right">Live Equity</th>
-              <th className="px-3 py-2 text-right">Return %</th>
-              <th className="px-3 py-2 text-right">Max DD %</th>
-              <th className="px-3 py-2 text-right">Trades</th>
+              <th className="px-3 py-2 text-end">Live Equity</th>
+              <th className="px-3 py-2 text-end">Return %</th>
+              <th className="px-3 py-2 text-end">Max DD %</th>
+              <th className="px-3 py-2 text-end">Trades</th>
               <th className="px-3 py-2">Integrity Signals</th>
-              <th className="px-3 py-2 text-right">Action</th>
+              <th className="px-3 py-2 text-end">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -360,7 +360,7 @@ export function CompetitionWarRoom({
                       <p className="font-semibold text-foreground">{entrant.trader}</p>
                       <p className="font-mono text-[10px] text-muted-foreground">{entrant.login}</p>
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono font-medium tabular-nums">
+                    <td className="px-3 py-2.5 text-end font-mono font-medium tabular-nums">
                       {formatCurrencyValue(entrant.equity, "USD")}
                     </td>
                     <td
@@ -373,10 +373,10 @@ export function CompetitionWarRoom({
                       {entrant.returnPct >= 0 ? "+" : ""}
                       {entrant.returnPct.toFixed(2)}%
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                    <td className="px-3 py-2.5 text-end font-mono tabular-nums">
                       {entrant.drawdownPct.toFixed(1)}%
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                    <td className="px-3 py-2.5 text-end font-mono tabular-nums">
                       {entrant.trades}
                     </td>
                     <td className="px-3 py-2.5">
@@ -394,7 +394,7 @@ export function CompetitionWarRoom({
                         </Badge>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right">
+                    <td className="px-3 py-2.5 text-end">
                       <div className="inline-flex items-center gap-1">
                         {isFlagged ? (
                           <Button
@@ -618,14 +618,14 @@ export function CompetitionWarRoom({
             )}
 
             <div className="overflow-x-auto rounded-lg border">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-muted/50 text-[10px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2">Rank</th>
                     <th className="px-3 py-2">Trader</th>
-                    <th className="px-3 py-2 text-right">Return</th>
+                    <th className="px-3 py-2 text-end">Return</th>
                     <th className="px-3 py-2">Reward Allocation</th>
-                    <th className="px-3 py-2 text-right">Cash USD</th>
+                    <th className="px-3 py-2 text-end">Cash USD</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -635,21 +635,21 @@ export function CompetitionWarRoom({
                       <td className="px-3 py-2">
                         <span className="font-medium text-foreground">{row.trader}</span>
                         {row.flagged ? (
-                          <Badge variant="destructive" className="ml-1.5 text-[9px]">
+                          <Badge variant="destructive" className="ms-1.5 text-[9px]">
                             FLAGGED
                           </Badge>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono text-emerald-600">
+                      <td className="px-3 py-2 text-end font-mono text-emerald-600">
                         +{row.returnPct.toFixed(2)}%
                       </td>
                       <td className="px-3 py-2">
-                        <Badge variant="outline" className="mr-1.5 text-[10px] capitalize">
+                        <Badge variant="outline" className="me-1.5 text-[10px] capitalize">
                           {row.kind}
                         </Badge>
                         {row.rewardLabel}
                       </td>
-                      <td className="px-3 py-2 text-right font-mono font-semibold">
+                      <td className="px-3 py-2 text-end font-mono font-semibold">
                         {row.cashUsd > 0 ? formatCurrencyValue(row.cashUsd, "USD") : "—"}
                       </td>
                     </tr>

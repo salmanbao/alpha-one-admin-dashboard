@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
+import { TraderDetailDrawer, TraderEmptyState } from "@/components/trader/page-micro-states";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 
 export function ShortLocatesPage() {
@@ -34,6 +35,7 @@ export function ShortLocatesPage() {
   const { toast } = useToast();
   const [symbol, setSymbol] = useState("NVDA");
   const [shares, setShares] = useState("500");
+  const [inspectedLocateId, setInspectedLocateId] = useState<string | null>(null);
 
   const selectedEntry = ops.locateInventory.find((l) => l.symbol === symbol) ?? ops.locateInventory[0];
   const parsedShares = Math.max(100, Number(shares) || 100);
@@ -106,10 +108,15 @@ export function ShortLocatesPage() {
       <PageHeader
         title="Short-Locate Desk & HTB Inventory"
         description="Reserve Hard-to-Borrow (HTB) share locates from DAS Trader / Sterling / IBKR borrow pools before shorting restricted tickers."
+        breadcrumbs={[
+          { label: "Dashboard", href: "/dashboard" },
+          { label: "Equities Buying-Power", href: "/equities-margin" },
+          { label: "Short Locates" },
+        ]}
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/equities-margin">
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Buying-Power
             </Link>
           </Button>
@@ -147,44 +154,56 @@ export function ShortLocatesPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="text-xs">Symbol</TableHead>
-                  <TableHead className="text-xs">Borrow</TableHead>
-                  <TableHead className="text-right text-xs">Pool Shares</TableHead>
-                  <TableHead className="text-right text-xs">Fee / Share</TableHead>
-                  <TableHead className="text-right text-xs">Allocated</TableHead>
-                  <TableHead className="text-xs">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {ops.locateInventory.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-mono text-xs font-semibold">{item.symbol}</TableCell>
-                    <TableCell>
-                      <Badge variant={item.borrowStatus === "HTB" ? "destructive" : "secondary"} className="text-[10px]">
-                        {item.borrowStatus}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
-                      {item.availableShares.toLocaleString()}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
-                      ${item.feePerShareUsd.toFixed(3)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-xs font-semibold tabular-nums">
-                      {item.requestedShares.toLocaleString()}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={item.status === "allocated" ? "default" : "outline"} className="text-[10px] capitalize">
-                        {item.status}
-                      </Badge>
-                    </TableCell>
+            {ops.locateInventory.length === 0 ? (
+              <TraderEmptyState
+                icon={Layers}
+                title="No HTB locate pools loaded"
+                description="Use the reservation form to request share locates from prime borrow desks."
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="text-xs">Symbol</TableHead>
+                    <TableHead className="text-xs">Borrow</TableHead>
+                    <TableHead className="text-end text-xs">Pool Shares</TableHead>
+                    <TableHead className="text-end text-xs">Fee / Share</TableHead>
+                    <TableHead className="text-end text-xs">Allocated</TableHead>
+                    <TableHead className="text-xs">Status</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {ops.locateInventory.map((item) => (
+                    <TableRow
+                      key={item.id}
+                      className="cursor-pointer hover:bg-muted/40"
+                      onClick={() => setInspectedLocateId(item.id)}
+                    >
+                      <TableCell className="font-mono text-xs font-semibold">{item.symbol}</TableCell>
+                      <TableCell>
+                        <Badge variant={item.borrowStatus === "HTB" ? "destructive" : "secondary"} className="text-[10px]">
+                          {item.borrowStatus}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-end font-mono text-xs tabular-nums">
+                        {item.availableShares.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-end font-mono text-xs tabular-nums">
+                        ${item.feePerShareUsd.toFixed(3)}
+                      </TableCell>
+                      <TableCell className="text-end font-mono text-xs font-semibold tabular-nums">
+                        {item.requestedShares.toLocaleString()}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={item.status === "allocated" ? "default" : "outline"} className="text-[10px] capitalize">
+                          {item.status}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 
@@ -236,6 +255,41 @@ export function ShortLocatesPage() {
           </CardContent>
         </Card>
       </div>
+
+      {(() => {
+        const loc = ops.locateInventory.find((i) => i.id === inspectedLocateId);
+        return (
+          <TraderDetailDrawer
+            open={Boolean(loc)}
+            onClose={() => setInspectedLocateId(null)}
+            title={loc ? `${loc.symbol} · Short Locate Detail` : "Locate Detail"}
+            subtitle={loc ? `${loc.borrowStatus} Pool · $${loc.feePerShareUsd.toFixed(3)}/sh` : undefined}
+          >
+            {loc ? (
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Available Pool</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums">{loc.availableShares.toLocaleString()} sh</div>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Allocated to Account</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums">{loc.requestedShares.toLocaleString()} sh</div>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Accrued Fee</div>
+                  <div className="mt-1 font-mono font-semibold tabular-nums">
+                    {formatUsd(loc.requestedShares * loc.feePerShareUsd)}
+                  </div>
+                </div>
+                <div className="rounded-lg border p-3">
+                  <div className="text-muted-foreground">Status</div>
+                  <div className="mt-1 font-semibold capitalize">{loc.status}</div>
+                </div>
+              </div>
+            ) : null}
+          </TraderDetailDrawer>
+        );
+      })()}
     </div>
   );
 }

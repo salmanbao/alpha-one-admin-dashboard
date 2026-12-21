@@ -360,19 +360,19 @@ export function LeaderboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href={`/trader-record/${selfRecordSlug}`} className="whitespace-nowrap">
-                <ExternalLink className="mr-1.5 h-4 w-4" />
+                <ExternalLink className="me-1.5 h-4 w-4" />
                 My Track Record
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/competitions" className="whitespace-nowrap">
-                <Trophy className="mr-1.5 h-4 w-4" />
+                <Trophy className="me-1.5 h-4 w-4" />
                 Live Competitions
               </Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/performance-analytics" className="whitespace-nowrap">
-                <BarChart3 className="mr-1.5 h-4 w-4" />
+                <BarChart3 className="me-1.5 h-4 w-4" />
                 My Performance
               </Link>
             </Button>
@@ -472,7 +472,7 @@ export function LeaderboardPage() {
                           +{trader.returnPct}%
                         </div>
                       </div>
-                      <div className="shrink-0 text-right">
+                      <div className="shrink-0 text-end">
                         <div className="text-[11px] font-medium text-muted-foreground">Net Gain</div>
                         <div className="font-mono text-[13px] font-semibold text-foreground tabular-nums">
                           {formatUsd(trader.profitUsd, true)}
@@ -544,7 +544,7 @@ export function LeaderboardPage() {
                   {selfReturnPct}%
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <div className="text-[11px] text-white/70">Cumulative Net</div>
                 <div className="font-mono text-base font-semibold text-white tabular-nums">
                   {formatUsd(selfRow.profitUsd, true)}
@@ -595,7 +595,7 @@ export function LeaderboardPage() {
               asChild
             >
               <Link href="/web-terminal">
-                <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                <Terminal className="me-1.5 h-3.5 w-3.5" />
                 Trade Arena
               </Link>
             </Button>
@@ -605,7 +605,7 @@ export function LeaderboardPage() {
               onClick={() => setSelectedTrader(podiumEntries[0] ?? null)}
               className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white whitespace-nowrap"
             >
-              <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeftRight className="me-1.5 h-3.5 w-3.5" />
               Compare vs #1
             </Button>
           </div>
@@ -660,7 +660,7 @@ export function LeaderboardPage() {
             <Button size="sm" variant="ghost" className="h-8 text-xs" asChild>
               <Link href={`/trader-record/${selfRecordSlug}`}>
                 Track Record
-                <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
               </Link>
             </Button>
           </div>
@@ -714,12 +714,12 @@ export function LeaderboardPage() {
 
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div className="relative w-full sm:w-52">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter handle, tier, or #rank..."
-              className="pl-8"
+              className="ps-8"
             />
           </div>
 
@@ -728,7 +728,7 @@ export function LeaderboardPage() {
             onValueChange={(val) => setProgramFilter(val as ProgramFilter)}
           >
             <SelectTrigger className="w-full sm:w-44" aria-label="Filter by program tier">
-              <Layers className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <Layers className="me-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <SelectValue placeholder="All Programs" />
             </SelectTrigger>
             <SelectContent>
@@ -744,7 +744,7 @@ export function LeaderboardPage() {
             onValueChange={(val) => setRegionFilter(val as LeaderboardRegionFilter)}
           >
             <SelectTrigger className="w-full sm:w-40" aria-label="Filter by region">
-              <Globe className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <Globe className="me-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <SelectValue placeholder="All Regions" />
             </SelectTrigger>
             <SelectContent>
@@ -761,7 +761,7 @@ export function LeaderboardPage() {
             onValueChange={(val) => setSortBy(val as LeaderboardSortBy)}
           >
             <SelectTrigger className="w-full sm:w-52" aria-label="Sort leaderboard">
-              <SlidersHorizontal className="mr-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              <SlidersHorizontal className="me-1.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <SelectValue placeholder="Sort standings" />
             </SelectTrigger>
             <SelectContent>
@@ -779,7 +779,7 @@ export function LeaderboardPage() {
               onClick={resetFilters}
               className="whitespace-nowrap text-muted-foreground hover:text-foreground"
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" />
               Reset
             </Button>
           ) : null}
@@ -830,7 +830,7 @@ export function LeaderboardPage() {
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={resetFilters}>
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Reset Filters
               </Button>
             </div>
@@ -840,7 +840,7 @@ export function LeaderboardPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                      <TableHead className="w-20 pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="w-20 ps-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Rank
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
@@ -861,10 +861,10 @@ export function LeaderboardPage() {
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Return %
                       </TableHead>
-                      <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Cumulative Gain
                       </TableHead>
-                      <TableHead className="w-12 pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="w-12 pe-6 text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                         <span className="sr-only">Compare</span>
                       </TableHead>
                     </TableRow>
@@ -895,7 +895,7 @@ export function LeaderboardPage() {
                               : "cursor-pointer transition-colors hover:bg-muted/40"
                           }
                         >
-                          <TableCell className="pl-6 py-3.5 align-middle">
+                          <TableCell className="ps-6 py-3.5 align-middle">
                             <div className="flex items-center gap-1.5 font-mono text-sm font-semibold tabular-nums">
                               {rankMedalIcon(r.rank)}
                               <span
@@ -1033,12 +1033,12 @@ export function LeaderboardPage() {
                             </div>
                           </TableCell>
 
-                          <TableCell className="py-3.5 text-right align-middle font-mono text-sm font-semibold tabular-nums text-foreground">
+                          <TableCell className="py-3.5 text-end align-middle font-mono text-sm font-semibold tabular-nums text-foreground">
                             {formatUsd(r.profitUsd, true)}
                           </TableCell>
 
-                          <TableCell className="pr-6 py-3.5 text-right align-middle">
-                            <ArrowLeftRight className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
+                          <TableCell className="pe-6 py-3.5 text-end align-middle">
+                            <ArrowLeftRight className="ms-auto h-3.5 w-3.5 text-muted-foreground" />
                           </TableCell>
                         </TableRow>
                       );
@@ -1087,7 +1087,7 @@ export function LeaderboardPage() {
                         <div>
                           {r.winRate} · PF {r.profitFactor.toFixed(2)}
                         </div>
-                        <div className="text-right font-semibold text-foreground">
+                        <div className="text-end font-semibold text-foreground">
                           {formatUsd(r.profitUsd, true)}
                         </div>
                       </div>
@@ -1138,9 +1138,9 @@ export function LeaderboardPage() {
               <div className="divide-y divide-border/70 rounded-lg border border-border/80 bg-muted/20">
                 <div className="grid grid-cols-12 items-center gap-2 px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                   <div className="col-span-3">Metric</div>
-                  <div className="col-span-3 text-right truncate">{selectedTrader.handle}</div>
-                  <div className="col-span-3 text-right">You</div>
-                  <div className="col-span-3 text-right">Delta</div>
+                  <div className="col-span-3 text-end truncate">{selectedTrader.handle}</div>
+                  <div className="col-span-3 text-end">You</div>
+                  <div className="col-span-3 text-end">Delta</div>
                 </div>
 
                 {[
@@ -1211,10 +1211,10 @@ export function LeaderboardPage() {
                     <div className="col-span-3 font-medium text-foreground">
                       {metric.label}
                     </div>
-                    <div className="col-span-3 text-right font-mono font-semibold text-foreground tabular-nums">
+                    <div className="col-span-3 text-end font-mono font-semibold text-foreground tabular-nums">
                       {metric.targetVal}
                     </div>
-                    <div className="col-span-3 text-right font-mono font-semibold text-primary tabular-nums">
+                    <div className="col-span-3 text-end font-mono font-semibold text-primary tabular-nums">
                       {metric.selfVal}
                     </div>
                     <div
@@ -1242,19 +1242,19 @@ export function LeaderboardPage() {
                         toRecordSlug(selectedTrader.handle)
                       }`}
                     >
-                      <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                      <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                       Track Record
                     </Link>
                   </Button>
                   <Button variant="outline" size="sm" asChild>
                     <Link href="/performance-analytics">
-                      <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
+                      <BarChart3 className="me-1.5 h-3.5 w-3.5" />
                       My Analytics
                     </Link>
                   </Button>
                   <Button size="sm" asChild>
                     <Link href="/web-terminal">
-                      <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                      <Terminal className="me-1.5 h-3.5 w-3.5" />
                       Open Terminal
                     </Link>
                   </Button>

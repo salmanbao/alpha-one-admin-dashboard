@@ -288,7 +288,7 @@ function OfferDetailPanel({
           className="text-rose-600 hover:text-rose-700"
           onClick={() => onRequestDelete(offer)}
         >
-          <Trash2 className="mr-1 h-3.5 w-3.5" /> Delete Offer
+          <Trash2 className="me-1 h-3.5 w-3.5" /> Delete Offer
         </Button>
         <div className="flex flex-wrap items-center gap-2">
           <Button
@@ -296,20 +296,20 @@ function OfferDetailPanel({
             variant="outline"
             onClick={() => onPreviewMatchingTraders(offer)}
           >
-            <Users className="mr-1 h-3.5 w-3.5" /> Preview Matching Traders
+            <Users className="me-1 h-3.5 w-3.5" /> Preview Matching Traders
           </Button>
           <Button
             size="sm"
             variant="outline"
             onClick={() => onChangeHistory(offer)}
           >
-            <History className="mr-1 h-3.5 w-3.5" /> View Change History
+            <History className="me-1 h-3.5 w-3.5" /> View Change History
           </Button>
           <Button
             size="sm"
             onClick={() => onEdit(offer)}
           >
-            <Pencil className="mr-1 h-3.5 w-3.5" /> Edit Offer
+            <Pencil className="me-1 h-3.5 w-3.5" /> Edit Offer
           </Button>
         </div>
       </div>
@@ -473,7 +473,7 @@ export function OfferManagementPage() {
           <span className="text-xs text-muted-foreground">All</span>
         ) : (
           <Badge variant="outline" className="text-[10px]">
-            <Globe className="mr-1 h-3 w-3" />
+            <Globe className="me-1 h-3 w-3" />
             {o.targetCountries.length}
           </Badge>
         ),
@@ -513,7 +513,7 @@ export function OfferManagementPage() {
               setExpandedId((id) => (id === o.id ? null : o.id));
             }}
           >
-            <Eye className="mr-1 h-3.5 w-3.5" /> View
+            <Eye className="me-1 h-3.5 w-3.5" /> View
           </Button>
           <Button
             size="sm"
@@ -563,7 +563,7 @@ export function OfferManagementPage() {
         icon={Tag}
         actions={
           <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" /> Add Offer
+            <Plus className="me-1 h-4 w-4" /> Add Offer
           </Button>
         }
       />

@@ -107,7 +107,7 @@ export function PayoutStatusTracker({
           {!compact ? (
             <Button variant="outline" size="sm" className="h-7 text-xs print:hidden" asChild>
               <Link href="/support">
-                <MessageSquareWarning className="mr-1.5 h-3.5 w-3.5" />
+                <MessageSquareWarning className="me-1.5 h-3.5 w-3.5" />
                 Dispute / Contact Risk Desk
               </Link>
             </Button>
@@ -175,7 +175,7 @@ export function PayoutStatusTracker({
               onClick={handleAdvance}
               className={compact ? "h-5 px-1.5 text-[11px]" : "h-6 px-2 text-[11px]"}
             >
-              <FastForward className="mr-1 h-3 w-3 text-primary" />
+              <FastForward className="me-1 h-3 w-3 text-primary" />
               Advance Stage
             </Button>
           </div>

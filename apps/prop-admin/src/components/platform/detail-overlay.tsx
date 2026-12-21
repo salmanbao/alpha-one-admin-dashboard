@@ -129,11 +129,11 @@ export function DetailOverlayHost() {
     >
       <SheetContent
         side="right"
-        className="gap-0 border-l bg-background p-0 sm:max-w-2xl lg:max-w-4xl"
+        className="gap-0 border-s bg-background p-0 sm:max-w-2xl lg:max-w-4xl"
       >
         {/* Header: a11y title (Radix requires SheetTitle) + the pattern-1
             escape hatch — jump to the same sub-screen as a full page. */}
-        <div className="flex shrink-0 items-center justify-between border-b px-5 py-3 pr-12">
+        <div className="flex shrink-0 items-center justify-between border-b px-5 py-3 pe-12">
           <SheetTitle className="text-sm font-semibold">{label}</SheetTitle>
           <Button
             variant="ghost"

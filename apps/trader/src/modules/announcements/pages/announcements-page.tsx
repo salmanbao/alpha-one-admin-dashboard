@@ -208,14 +208,14 @@ export function AnnouncementsPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/economic-calendar" className="whitespace-nowrap">
-                <CalendarClock className="mr-1.5 h-4 w-4" />
+                <CalendarClock className="me-1.5 h-4 w-4" />
                 Economic Calendar
               </Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/rules" className="whitespace-nowrap">
                 Trading Rules
-                <ArrowUpRight className="ml-1.5 h-4 w-4" />
+                <ArrowUpRight className="ms-1.5 h-4 w-4" />
               </Link>
             </Button>
           </div>
@@ -306,7 +306,7 @@ export function AnnouncementsPage() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2.5 lg:col-span-4 lg:border-l lg:border-white/15 lg:pl-6">
+              <div className="flex flex-col gap-2.5 lg:col-span-4 lg:border-s lg:border-white/15 lg:ps-6">
                 <div className="text-xs text-white/70">
                   Direct System Action
                 </div>
@@ -316,7 +316,7 @@ export function AnnouncementsPage() {
                   asChild
                 >
                   <Link href="/web-terminal">
-                    <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                    <Terminal className="me-1.5 h-3.5 w-3.5" />
                     Open Web Terminal
                   </Link>
                 </Button>
@@ -326,7 +326,7 @@ export function AnnouncementsPage() {
                   onClick={() => toggleAck(pinnedNotice.id, pinnedNotice.title)}
                   className="border-white/25 bg-transparent text-white hover:bg-white/10 hover:text-white whitespace-nowrap"
                 >
-                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                  <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                   {acknowledgedIds.includes(pinnedNotice.id)
                     ? "Acknowledged"
                     : "Acknowledge Notice"}
@@ -361,12 +361,12 @@ export function AnnouncementsPage() {
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search release notes or dates..."
-              className="pl-8"
+              className="ps-8"
             />
           </div>
           <Button
@@ -376,7 +376,7 @@ export function AnnouncementsPage() {
             onClick={() => setPinnedOnly((p) => !p)}
             className="whitespace-nowrap"
           >
-            <Pin className="mr-1.5 h-3.5 w-3.5" />
+            <Pin className="me-1.5 h-3.5 w-3.5" />
             Pinned Only
           </Button>
         </div>
@@ -397,7 +397,7 @@ export function AnnouncementsPage() {
                   </p>
                 </div>
                 <Button variant="outline" size="sm" onClick={resetFilters}>
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                   Reset Filters
                 </Button>
               </CardContent>
@@ -441,7 +441,7 @@ export function AnnouncementsPage() {
                           variant="outline"
                           className="border-amber-500/50 bg-amber-500/10 text-[10px] font-semibold text-amber-800 dark:text-amber-300"
                         >
-                          <AlertTriangle className="mr-1 h-3 w-3" />
+                          <AlertTriangle className="me-1 h-3 w-3" />
                           Requires Acknowledgment
                         </Badge>
                       ) : null}
@@ -704,7 +704,7 @@ export function AnnouncementsPage() {
                   variant={acknowledgedIds.includes(drawerItem.id) ? "outline" : "default"}
                   onClick={() => toggleAck(drawerItem.id, drawerItem.title)}
                 >
-                  <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                  <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                   {acknowledgedIds.includes(drawerItem.id)
                     ? "Acknowledged"
                     : "Confirm Acknowledgment"}

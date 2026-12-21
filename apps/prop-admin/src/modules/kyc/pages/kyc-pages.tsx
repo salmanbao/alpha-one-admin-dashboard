@@ -247,7 +247,7 @@ export function KycOverviewPage() {
             setViewerRecord(r);
           }}
         >
-          <Eye className="mr-1 h-3 w-3" /> Review
+          <Eye className="me-1 h-3 w-3" /> Review
         </Button>
       ),
     },
@@ -271,7 +271,7 @@ export function KycOverviewPage() {
                 className="whitespace-nowrap"
                 onClick={handleExport}
               >
-                <Download className="mr-1 h-4 w-4" /> Export
+                <Download className="me-1 h-4 w-4" /> Export
               </Button>
             ) : null}
           </div>
@@ -327,35 +327,35 @@ export function KycOverviewPage() {
           <button
             type="button"
             onClick={() => navigate("kyc-reviews")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard label="Pending" value={pending} icon={Clock} tone="warning" />
           </button>
           <button
             type="button"
             onClick={() => navigate("kyc-reviews")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard label="In Review" value={inReview} icon={FileSearch} />
           </button>
           <button
             type="button"
             onClick={() => navigate("kyc-reviews")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard label="Approved" value={approved} icon={CheckCircle2} tone="positive" />
           </button>
           <button
             type="button"
             onClick={() => navigate("kyc-reviews")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard label="Rejected" value={rejected} icon={XCircle} tone="negative" />
           </button>
           <button
             type="button"
             onClick={() => navigate("kyc-risk")}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard label="High Risk" value={highRisk} icon={AlertTriangle} tone="negative" />
           </button>
@@ -588,7 +588,7 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
                     className="h-7 px-2 font-mono text-[11px]"
                     onClick={() => setZoom(z)}
                   >
-                    <ZoomIn className="mr-0.5 h-3 w-3" />
+                    <ZoomIn className="me-0.5 h-3 w-3" />
                     {z}x
                   </Button>
                 ))}
@@ -600,7 +600,7 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
                   onClick={() => setRotation((r) => (r + 90) % 360)}
                   title="Rotate 90 degrees"
                 >
-                  <RotateCw className="mr-1 h-3 w-3" /> {rotation}°
+                  <RotateCw className="me-1 h-3 w-3" /> {rotation}°
                 </Button>
               </div>
             </div>
@@ -659,12 +659,12 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
                 OCR Extracted Data vs Signup Profile Diff
               </p>
               <table className="w-full text-[11px]">
-                <thead className="text-left text-muted-foreground border-b">
+                <thead className="text-start text-muted-foreground border-b">
                   <tr>
                     <th className="pb-1">Field</th>
                     <th className="pb-1">OCR Scan</th>
                     <th className="pb-1">Signup</th>
-                    <th className="pb-1 text-right">Match</th>
+                    <th className="pb-1 text-end">Match</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -672,13 +672,13 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
                     <td className="py-1.5 text-muted-foreground">Full Name</td>
                     <td className="py-1.5 font-medium">{record.traderName}</td>
                     <td className="py-1.5">{trader?.name ?? record.traderName}</td>
-                    <td className="py-1.5 text-right text-emerald-600 font-semibold">Exact</td>
+                    <td className="py-1.5 text-end text-emerald-600 font-semibold">Exact</td>
                   </tr>
                   <tr>
                     <td className="py-1.5 text-muted-foreground">Country</td>
                     <td className="py-1.5 font-medium">{record.country}</td>
                     <td className="py-1.5">{signupCountry}</td>
-                    <td className={`py-1.5 text-right font-semibold ${countryMismatch ? "text-rose-600" : "text-emerald-600"}`}>
+                    <td className={`py-1.5 text-end font-semibold ${countryMismatch ? "text-rose-600" : "text-emerald-600"}`}>
                       {countryMismatch ? "Diff" : "Match"}
                     </td>
                   </tr>
@@ -686,13 +686,13 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
                     <td className="py-1.5 text-muted-foreground">Doc #</td>
                     <td className="py-1.5 font-mono">{docNumber}</td>
                     <td className="py-1.5 text-muted-foreground">Verified</td>
-                    <td className="py-1.5 text-right text-emerald-600 font-semibold">MRZ OK</td>
+                    <td className="py-1.5 text-end text-emerald-600 font-semibold">MRZ OK</td>
                   </tr>
                   <tr>
                     <td className="py-1.5 text-muted-foreground">DOB / Exp</td>
                     <td className="py-1.5 font-mono">{ocrDob}</td>
                     <td className="py-1.5 font-mono text-muted-foreground">Exp {ocrExpiry}</td>
-                    <td className="py-1.5 text-right text-emerald-600 font-semibold">Valid</td>
+                    <td className="py-1.5 text-end text-emerald-600 font-semibold">Valid</td>
                   </tr>
                 </tbody>
               </table>
@@ -788,7 +788,7 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
                 setInlineReason("");
               }}
             >
-              <FileText className="mr-1 h-3.5 w-3.5" /> Request Info
+              <FileText className="me-1 h-3.5 w-3.5" /> Request Info
             </Button>
             <Button
               size="sm"
@@ -800,7 +800,7 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
                 setInlineReason("");
               }}
             >
-              <X className="mr-1 h-3.5 w-3.5" /> Reject
+              <X className="me-1 h-3.5 w-3.5" /> Reject
             </Button>
             <Button
               size="sm"
@@ -808,7 +808,7 @@ function KycDocumentViewer({ record, open, onOpenChange }: {
               disabled={!canApprove}
               onClick={handleInlineApprove}
             >
-              <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+              <CheckCircle2 className="me-1 h-3.5 w-3.5" />
               {bl.matched ? "Override & Approve" : "Approve KYC"}
             </Button>
           </div>
@@ -1256,7 +1256,7 @@ export function KycReviewsPage() {
             className="h-7 px-2 text-xs"
             onClick={() => setInspectDecidedRecord(r)}
           >
-            <Eye className="mr-1 h-3 w-3" /> View Docs &amp; Audit
+            <Eye className="me-1 h-3 w-3" /> View Docs &amp; Audit
           </Button>
         ),
     },
@@ -1315,66 +1315,175 @@ export function KycReviewsPage() {
               </span>
             ) : null}
           </div>
-          <DataTable
-            columns={columns}
-            data={filteredRecords}
-            rowKey={(r) => r.id}
-            searchableText={(r) => `${r.traderName} ${r.documentType} ${r.country} ${r.status} ${r.riskLevel}`}
-            searchPlaceholder="Search KYC records…"
-            emptyTitle="No matching KYC records"
-            emptyDescription="Adjust the status or risk filter, or wait for new trader submissions."
-            selectable={canApprove}
-            selectedIds={selected}
-            onSelectionChange={setSelected}
-            toolbar={
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter KYC by status">
-                  {([
-                    { id: "all", label: `All (${records.length})` },
-                    { id: "action-needed", label: `Action Needed (${counts.actionNeeded})` },
-                    { id: "info-requested", label: `Info Requested (${counts.infoRequested})` },
-                    { id: "approved", label: `Approved (${counts.approved})` },
-                    { id: "rejected", label: `Rejected (${counts.rejected})` },
-                  ] as const).map((item) => (
-                    <Button
-                      key={item.id}
-                      size="sm"
-                      variant={statusFilter === item.id ? "default" : "outline"}
-                      className="h-7 px-2.5 text-xs"
-                      onClick={() => setStatusFilter(item.id)}
-                    >
-                      {item.label}
-                    </Button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-1 border-l pl-2" role="group" aria-label="Filter KYC by risk">
-                  {(["all", "high", "medium", "low"] as const).map((lvl) => (
-                    <Button
-                      key={lvl}
-                      size="sm"
-                      variant={riskFilter === lvl ? "secondary" : "ghost"}
-                      className="h-7 px-2 text-xs capitalize"
-                      onClick={() => setRiskFilter(lvl)}
-                    >
-                      {lvl === "all" ? "Any risk" : lvl}
-                    </Button>
-                  ))}
-                </div>
+          {/* Mobile 44px touch-friendly KYC approval cards */}
+          <div className="space-y-3 md:hidden">
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mobile KYC status filter">
+              {([
+                { id: "all", label: `All (${records.length})` },
+                { id: "action-needed", label: `Action (${counts.actionNeeded})` },
+                { id: "approved", label: `Approved (${counts.approved})` },
+                { id: "rejected", label: `Rejected (${counts.rejected})` },
+              ] as const).map((item) => (
+                <Button
+                  key={item.id}
+                  size="sm"
+                  variant={statusFilter === item.id ? "default" : "outline"}
+                  className="min-h-[44px] px-3 text-xs tabular-nums"
+                  onClick={() => setStatusFilter(item.id)}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+            {filteredRecords.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                No matching KYC records.
               </div>
-            }
-            bulkToolbar={
-              canApprove && actionable.length > 0 ? (
-                <>
-                  <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={runBulkApprove}>
-                    <CheckCircle2 className="mr-1 h-3 w-3" /> Approve selected ({actionable.length})
-                  </Button>
-                  <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={() => setBulkRejectOpen(true)}>
-                    <XCircle className="mr-1 h-3 w-3" /> Reject selected
-                  </Button>
-                </>
-              ) : null
-            }
-          />
+            ) : (
+              filteredRecords.map((r) => {
+                const isPending = r.status === "pending" || r.status === "review";
+                return (
+                  <div key={r.id} className="rounded-xl border border-border bg-background p-3.5 shadow-xs space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">{r.accountName}</p>
+                        <p className="text-xs text-muted-foreground capitalize">
+                          {r.documentType.replace("-", " ")} · {r.country}
+                        </p>
+                      </div>
+                      <StatusBadge tone={kycStatusTone(r.status)}>{r.status}</StatusBadge>
+                    </div>
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span className="capitalize">
+                        Risk:{" "}
+                        <strong
+                          className={
+                            r.riskLevel === "high"
+                              ? "text-rose-600 dark:text-rose-400"
+                              : r.riskLevel === "medium"
+                                ? "text-amber-600 dark:text-amber-400"
+                                : "text-emerald-600 dark:text-emerald-400"
+                          }
+                        >
+                          {r.riskLevel}
+                        </strong>
+                      </span>
+                      <span className="tabular-nums">{new Date(r.submittedAt).toLocaleDateString()}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {isPending && canApprove ? (
+                        <>
+                          <Button
+                            size="sm"
+                            className="min-h-[44px] flex-1 gap-1.5 text-xs"
+                            onClick={() => {
+                              const res = applyKycDecision(r.id, "approved");
+                              toast({
+                                title: res.ok ? `Approved ${r.accountName}` : "Approval blocked",
+                                description: res.ok
+                                  ? "Applicant notified and audit logged."
+                                  : res.reason,
+                                variant: res.ok ? "default" : "destructive",
+                              });
+                            }}
+                          >
+                            <CheckCircle2 className="h-4 w-4" /> Approve
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            className="min-h-[44px] flex-1 gap-1.5 text-xs"
+                            onClick={() => {
+                              applyKycDecision(r.id, "rejected", {
+                                reason: "Rejected via mobile compliance review",
+                              });
+                              toast({
+                                title: `Rejected ${r.accountName}`,
+                                description: "Applicant notified and may re-submit.",
+                              });
+                            }}
+                          >
+                            <XCircle className="h-4 w-4" /> Reject
+                          </Button>
+                        </>
+                      ) : null}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="min-h-[44px] flex-1 gap-1.5 text-xs"
+                        onClick={() => setInspectDecidedRecord(r)}
+                      >
+                        <Eye className="h-4 w-4" /> View Docs
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden md:block">
+            <DataTable
+              columns={columns}
+              data={filteredRecords}
+              rowKey={(r) => r.id}
+              searchableText={(r) => `${r.traderName} ${r.documentType} ${r.country} ${r.status} ${r.riskLevel}`}
+              searchPlaceholder="Search KYC records…"
+              emptyTitle="No matching KYC records"
+              emptyDescription="Adjust the status or risk filter, or wait for new trader submissions."
+              selectable={canApprove}
+              selectedIds={selected}
+              onSelectionChange={setSelected}
+              toolbar={
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Filter KYC by status">
+                    {([
+                      { id: "all", label: `All (${records.length})` },
+                      { id: "action-needed", label: `Action Needed (${counts.actionNeeded})` },
+                      { id: "info-requested", label: `Info Requested (${counts.infoRequested})` },
+                      { id: "approved", label: `Approved (${counts.approved})` },
+                      { id: "rejected", label: `Rejected (${counts.rejected})` },
+                    ] as const).map((item) => (
+                      <Button
+                        key={item.id}
+                        size="sm"
+                        variant={statusFilter === item.id ? "default" : "outline"}
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => setStatusFilter(item.id)}
+                      >
+                        {item.label}
+                      </Button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-1 border-s ps-2" role="group" aria-label="Filter KYC by risk">
+                    {(["all", "high", "medium", "low"] as const).map((lvl) => (
+                      <Button
+                        key={lvl}
+                        size="sm"
+                        variant={riskFilter === lvl ? "secondary" : "ghost"}
+                        className="h-7 px-2 text-xs capitalize"
+                        onClick={() => setRiskFilter(lvl)}
+                      >
+                        {lvl === "all" ? "Any risk" : lvl}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              }
+              bulkToolbar={
+                canApprove && actionable.length > 0 ? (
+                  <>
+                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={runBulkApprove}>
+                      <CheckCircle2 className="me-1 h-3 w-3" /> Approve selected ({actionable.length})
+                    </Button>
+                    <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={() => setBulkRejectOpen(true)}>
+                      <XCircle className="me-1 h-3 w-3" /> Reject selected
+                    </Button>
+                  </>
+                ) : null
+              }
+            />
+          </div>
         </div>
       </PageContent>
 
@@ -1634,7 +1743,7 @@ export function KycRiskPage() {
                       toast({ title: "Removed from blacklist", description: entry.value });
                     }}
                   >
-                    <X className="mr-1 h-3 w-3" /> Remove
+                    <X className="me-1 h-3 w-3" /> Remove
                   </Button>
                 </div>
               ))}
@@ -1689,7 +1798,7 @@ export function KycRiskPage() {
                       });
                       toast({ title: `Unblocked ${country}`, description: "Logged to compliance audit trail." });
                     }}
-                    className="ml-0.5 text-muted-foreground hover:text-destructive disabled:opacity-40"
+                    className="ms-0.5 text-muted-foreground hover:text-destructive disabled:opacity-40"
                   >
                     ×
                   </button>

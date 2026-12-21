@@ -250,15 +250,15 @@ export function FuturesBillingPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Account &amp; Trader</th>
                     <th className="px-4 py-2.5">Program &amp; Exchange Seat</th>
-                    <th className="px-4 py-2.5 text-right">Monthly Fee</th>
+                    <th className="px-4 py-2.5 text-end">Monthly Fee</th>
                     <th className="px-4 py-2.5">Activation Fee</th>
                     <th className="px-4 py-2.5">Billing Status</th>
-                    <th className="px-4 py-2.5 text-right">Actions</th>
+                    <th className="px-4 py-2.5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -285,7 +285,7 @@ export function FuturesBillingPage() {
                             {row.exchangeFeedLabel}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                        <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                           {row.activationPaid ? "$0/mo" : `${formatCurrency(row.monthlyFeeUsd)}/mo`}
                         </td>
                         <td className="px-4 py-3">
@@ -325,7 +325,7 @@ export function FuturesBillingPage() {
                             {row.nextRebillDate}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td className="px-4 py-3 text-end">
                           <div className="flex flex-wrap justify-end gap-1.5">
                             {row.status === "dunning_grace" ? (
                               <Button
@@ -334,7 +334,7 @@ export function FuturesBillingPage() {
                                 className="h-7 text-[11px]"
                                 onClick={() => handleRetryDunning(row)}
                               >
-                                <RefreshCw className="mr-1 h-3 w-3" />
+                                <RefreshCw className="me-1 h-3 w-3" />
                                 Retry Card Now
                               </Button>
                             ) : null}
@@ -344,7 +344,7 @@ export function FuturesBillingPage() {
                                 className="h-7 text-[11px]"
                                 onClick={() => handleCollectActivation(row)}
                               >
-                                <CheckCircle2 className="mr-1 h-3 w-3" />
+                                <CheckCircle2 className="me-1 h-3 w-3" />
                                 Reconcile ${row.activationFeeUsd}
                               </Button>
                             ) : null}
@@ -355,7 +355,7 @@ export function FuturesBillingPage() {
                                 className="h-7 text-[11px]"
                                 onClick={() => handleTogglePause(row, "pause")}
                               >
-                                <Pause className="mr-1 h-3 w-3" />
+                                <Pause className="me-1 h-3 w-3" />
                                 Pause
                               </Button>
                             ) : null}
@@ -366,7 +366,7 @@ export function FuturesBillingPage() {
                                 className="h-7 text-[11px]"
                                 onClick={() => handleTogglePause(row, "resume")}
                               >
-                                <Play className="mr-1 h-3 w-3" />
+                                <Play className="me-1 h-3 w-3" />
                                 Resume
                               </Button>
                             ) : null}

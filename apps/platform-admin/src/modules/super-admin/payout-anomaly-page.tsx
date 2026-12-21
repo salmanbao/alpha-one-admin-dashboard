@@ -216,7 +216,7 @@ export function PayoutAnomalyPage() {
         icon={Share2}
         actions={
           <Button variant="outline" size="sm" onClick={exportTab} disabled={active.count === 0}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -361,7 +361,7 @@ export function PayoutAnomalyPage() {
                           navigate("payout-detail", { payoutId: p.id });
                         }}
                       >
-                        <ExternalLink className="mr-1 h-3 w-3" />
+                        <ExternalLink className="me-1 h-3 w-3" />
                         Inspect
                       </Button>
                     </div>

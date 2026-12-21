@@ -244,8 +244,8 @@ export function RiskEnginePage() {
         icon={Gauge}
         actions={
           <Button variant="outline" size="sm" onClick={() => navigate("audit-log")}>
-            <Activity className="mr-1.5 h-4 w-4" /> Audit Log
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            <Activity className="me-1.5 h-4 w-4" /> Audit Log
+            <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
           </Button>
         }
       />
@@ -340,7 +340,7 @@ export function RiskEnginePage() {
                 </StatusBadge>
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" disabled={!paramsDirty} onClick={discardParams}>
-                    <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Discard
+                    <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Discard
                   </Button>
                   <Button variant="default" size="sm" onClick={applyParams}>
                     Apply

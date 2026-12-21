@@ -312,7 +312,7 @@ export function AccountSettingsPage() {
                     <Label htmlFor="set-name">Full Legal Name</Label>
                     {kycLocked ? (
                       <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
-                        <Lock className="mr-1 h-2.5 w-2.5" />
+                        <Lock className="me-1 h-2.5 w-2.5" />
                         KYC Verified
                       </Badge>
                     ) : null}
@@ -347,7 +347,7 @@ export function AccountSettingsPage() {
                     <Label htmlFor="set-country">Country</Label>
                     {kycLocked ? (
                       <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
-                        <Lock className="mr-1 h-2.5 w-2.5" />
+                        <Lock className="me-1 h-2.5 w-2.5" />
                         KYC Locked
                       </Badge>
                     ) : null}
@@ -438,7 +438,7 @@ export function AccountSettingsPage() {
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" className="w-full">
-                  <RotateCcw className="mr-1.5 h-4 w-4" />
+                  <RotateCcw className="me-1.5 h-4 w-4" />
                   Reset Demo Workspace Data
                 </Button>
               </AlertDialogTrigger>
@@ -684,7 +684,7 @@ export function TwoFactorSetupPage() {
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/recovery-codes">
-              <KeyRound className="mr-1.5 h-3.5 w-3.5" />
+              <KeyRound className="me-1.5 h-3.5 w-3.5" />
               Recovery Codes
             </Link>
           </Button>
@@ -715,7 +715,7 @@ export function TwoFactorSetupPage() {
               <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-background px-2.5 py-1.5">
                 <code className="font-mono text-xs font-semibold">JBSW Y3DP EHPK 3PXP</code>
                 <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={copySecret}>
-                  <Copy className="mr-1 h-3 w-3" />
+                  <Copy className="me-1 h-3 w-3" />
                   Copy Key
                 </Button>
               </div>
@@ -800,7 +800,7 @@ export function SessionsPage() {
                 size="sm"
                 disabled={otherSessions.length === 0}
               >
-                <Ban className="mr-1.5 h-3.5 w-3.5" />
+                <Ban className="me-1.5 h-3.5 w-3.5" />
                 Revoke All Other Sessions ({otherSessions.length})
               </Button>
             </AlertDialogTrigger>
@@ -839,7 +839,7 @@ export function SessionsPage() {
                 <TableHead>Location</TableHead>
                 <TableHead>IP</TableHead>
                 <TableHead>Last Active</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead className="text-end">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -852,7 +852,7 @@ export function SessionsPage() {
                   <TableCell className="text-xs text-muted-foreground">{ses.location}</TableCell>
                   <TableCell className="font-mono text-xs">{ses.ip}</TableCell>
                   <TableCell className="text-xs">{ses.lastActive}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     {ses.current ? (
                       <Badge>Current Device</Badge>
                     ) : (
@@ -893,7 +893,7 @@ export function SessionsPage() {
                 <TableHead>Timestamp</TableHead>
                 <TableHead>Event</TableHead>
                 <TableHead>Source IP</TableHead>
-                <TableHead className="text-right">Outcome</TableHead>
+                <TableHead className="text-end">Outcome</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -902,7 +902,7 @@ export function SessionsPage() {
                   <TableCell className="font-mono text-xs text-muted-foreground">{row.at}</TableCell>
                   <TableCell className="text-xs font-medium text-foreground">{row.event}</TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{row.ip}</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     <Badge variant="secondary" className="text-[10px] text-emerald-700 dark:text-emerald-400">
                       {row.status}
                     </Badge>
@@ -1015,7 +1015,7 @@ export function ApiTokensPage() {
               </div>
               <div className="flex items-end sm:col-span-3">
                 <Button type="submit" className="w-full">
-                  <Plus className="mr-1.5 h-4 w-4" />
+                  <Plus className="me-1.5 h-4 w-4" />
                   Generate Key
                 </Button>
               </div>
@@ -1072,7 +1072,7 @@ export function ApiTokensPage() {
           <Table>
             <TableHeader>
               <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                <TableHead className="ps-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
                   Token Label
                 </TableHead>
                 <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
@@ -1084,7 +1084,7 @@ export function ApiTokensPage() {
                 <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                   Status
                 </TableHead>
-                <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                <TableHead className="pe-6 text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                   Access
                 </TableHead>
               </TableRow>
@@ -1092,7 +1092,7 @@ export function ApiTokensPage() {
             <TableBody>
               {store.apiTokens.map((t) => (
                 <TableRow key={t.id} className="transition-colors hover:bg-muted/35">
-                  <TableCell className="pl-6 py-3.5 align-middle">
+                  <TableCell className="ps-6 py-3.5 align-middle">
                     <div className="text-sm font-medium text-foreground">{t.name}</div>
                     <div className="font-mono text-[11px] text-muted-foreground">
                       ID {t.id} · Last used {t.lastUsed}
@@ -1124,7 +1124,7 @@ export function ApiTokensPage() {
                       {t.status}
                     </span>
                   </TableCell>
-                  <TableCell className="pr-6 py-3.5 text-right align-middle">
+                  <TableCell className="pe-6 py-3.5 text-end align-middle">
                     {t.status === "active" ? (
                       <Button
                         variant="ghost"
@@ -1184,7 +1184,7 @@ export function ApiTokensPage() {
                     className="shrink-0"
                     onClick={() => copySecret(revealedToken.secret)}
                   >
-                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    <Copy className="me-1.5 h-3.5 w-3.5" />
                     Copy
                   </Button>
                 </div>
@@ -1266,12 +1266,12 @@ export function TradingCredentialsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={copyInvestorBundle}>
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              <Copy className="me-1.5 h-3.5 w-3.5" />
               Copy Investor Bundle
             </Button>
             <Button size="sm" asChild>
               <Link href={`/web-terminal?accountId=${encodeURIComponent(acc.id)}`}>
-                <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                <Terminal className="me-1.5 h-3.5 w-3.5" />
                 Launch Web Terminal
               </Link>
             </Button>
@@ -1357,12 +1357,12 @@ export function TradingCredentialsPage() {
             >
               {showPasswords ? (
                 <>
-                  <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                  <EyeOff className="me-1.5 h-3.5 w-3.5" />
                   Hide Passwords
                 </>
               ) : (
                 <>
-                  <Eye className="mr-1.5 h-3.5 w-3.5" />
+                  <Eye className="me-1.5 h-3.5 w-3.5" />
                   Show Passwords
                 </>
               )}
@@ -1390,7 +1390,7 @@ export function TradingCredentialsPage() {
                     <AlertDialog>
                       <AlertDialogTrigger asChild>
                         <Button type="button" variant="ghost" size="sm">
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                          <RefreshCw className="me-1.5 h-3.5 w-3.5" />
                           Rotate Master
                         </Button>
                       </AlertDialogTrigger>
@@ -1422,7 +1422,7 @@ export function TradingCredentialsPage() {
                       size="sm"
                       onClick={() => handleRotate("investor")}
                     >
-                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                      <RefreshCw className="me-1.5 h-3.5 w-3.5" />
                       Rotate Investor
                     </Button>
                   ) : null}
@@ -1431,7 +1431,7 @@ export function TradingCredentialsPage() {
                     size="sm"
                     onClick={() => copyText(row.label, row.val, row.isSecret)}
                   >
-                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    <Copy className="me-1.5 h-3.5 w-3.5" />
                     Copy
                   </Button>
                 </div>
@@ -1445,7 +1445,7 @@ export function TradingCredentialsPage() {
                   Myfxbook &amp; TradeZella Read-Only Auto-Sync
                 </span>
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={copyInvestorBundle}>
-                  <Copy className="mr-1 h-3 w-3" />
+                  <Copy className="me-1 h-3 w-3" />
                   Copy Bundle
                 </Button>
               </div>
@@ -1482,7 +1482,7 @@ export function TradingCredentialsPage() {
                   toast({ title: "Latency diagnostics refreshed", description: "LD4, NY4 & TY3 bridge nodes online." });
                 }}
               >
-                <Radio className="mr-1 h-3 w-3" />
+                <Radio className="me-1 h-3 w-3" />
                 Re-ping
               </Button>
             </CardHeader>
@@ -1608,12 +1608,12 @@ export function NotificationCenterPage() {
             ))}
           </div>
           <div className="relative w-full lg:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search alerts..."
-              className="h-9 pl-8 text-xs"
+              className="h-9 ps-8 text-xs"
             />
           </div>
         </CardContent>
@@ -1635,7 +1635,7 @@ export function NotificationCenterPage() {
                 setQuery("");
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" />
               Show All Notifications
             </Button>
           </CardContent>
@@ -1736,7 +1736,7 @@ export function NotificationPreferencesPage() {
         description="Configure near-breach drawdown alerts, quiet hours, phase transitions, and Telegram / Discord delivery channels."
         actions={
           <Button variant="outline" size="sm" onClick={handleSendTestAlert}>
-            <Send className="mr-1.5 h-3.5 w-3.5" />
+            <Send className="me-1.5 h-3.5 w-3.5" />
             Send Test Alert
           </Button>
         }
@@ -1856,7 +1856,7 @@ export function NotificationPreferencesPage() {
               <div className="flex flex-wrap gap-2">
                 <Button type="submit">Save Delivery Settings</Button>
                 <Button type="button" variant="outline" onClick={handleSendTestAlert}>
-                  <Send className="mr-1.5 h-3.5 w-3.5" />
+                  <Send className="me-1.5 h-3.5 w-3.5" />
                   Send Test Alert
                 </Button>
               </div>
@@ -1924,12 +1924,12 @@ export function CommsHistoryPage() {
       <Card>
         <CardContent className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:w-72">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search subject, body, or category..."
-              className="pl-8 text-xs"
+              className="ps-8 text-xs"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1979,7 +1979,7 @@ export function CommsHistoryPage() {
                   <TableHead>Category</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Sent</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-end">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -2014,7 +2014,7 @@ export function CommsHistoryPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{n.at}</TableCell>
-                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <TableCell className="text-end" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
                         <Button
                           size="sm"
@@ -2083,7 +2083,7 @@ export function CommsHistoryPage() {
                   variant="outline"
                   onClick={() => handleResend(previewItem.title)}
                 >
-                  <Send className="mr-1.5 h-3.5 w-3.5" />
+                  <Send className="me-1.5 h-3.5 w-3.5" />
                   Resend Receipt
                 </Button>
                 <Button size="sm" onClick={() => setPreviewItem(null)}>

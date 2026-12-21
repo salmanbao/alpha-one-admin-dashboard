@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
@@ -206,7 +206,7 @@ const BLUEPRINTS = [
     desc: "Start from scratch with clean semantic tables and default compliance footer.",
     meta: "0 KB Payload • Clean Slate",
     icon: "crop_free",
-    iconBg: "bg-primary text-on-primary",
+    iconBg: "bg-primary text-primary-foreground",
     starterBody: "<p>Hello {{first_name}},</p>\n<p>Start authoring your campaign copy for {{challenge_name}} here.</p>\n<p>Support: {{support_email}}</p>",
     ctaLabel: "Open Trader Dashboard",
   },
@@ -246,7 +246,7 @@ const BLUEPRINTS = [
     desc: "High-priority warning callout, current drawdown gauge, and instant rule review links.",
     meta: "Recommended for Selected Category",
     icon: "warning",
-    iconBg: "bg-error-container text-on-error-container",
+    iconBg: "bg-error-container text-destructive-foreground-container",
     starterBody: "<p>Attention {{first_name}},</p>\n<p>Your {{challenge_name}} account ({{trader_tier}}) reached 80% of daily drawdown threshold. Contact {{support_email}} if you require hedging clarification.</p>",
     ctaLabel: "Review Drawdown Metrics",
   },
@@ -557,7 +557,7 @@ export function MarketingTemplateEditorStitchPage() {
                 >
                   Marketing &amp; Growth
                 </button>
-                <span className="text-outline-variant text-[10px]">›</span>
+                <span className="text-muted-foreground/60 text-[10px]">›</span>
                 <button
                   type="button"
                   onClick={() => navigate("marketing-email-campaigns")}
@@ -565,7 +565,7 @@ export function MarketingTemplateEditorStitchPage() {
                 >
                   Email Templates
                 </button>
-                <span className="text-outline-variant text-[10px]">›</span>
+                <span className="text-muted-foreground/60 text-[10px]">›</span>
                 <span className="text-primary font-bold">Template Editor</span>
               </div>
               <div className="flex items-center gap-3">
@@ -587,18 +587,18 @@ export function MarketingTemplateEditorStitchPage() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-start gap-3.5">
                 <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary mt-0.5">
-                  <MsIcon name="description" className="text-[28px]" />
+                  <PortalIcon name="description" className="text-[28px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-3">
                     <h1 className="font-headline text-2xl font-bold tracking-tight text-on-surface">
                       Template Editor
                     </h1>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-fixed text-on-primary-fixed">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-fixed text-primary-foreground-fixed">
                       v3.4 Hybrid Engine
                     </span>
                   </div>
-                  <p className="text-sm text-tsc mt-0.5">
+                  <p className="text-sm text-muted-foreground mt-0.5">
                     Author, parameterize, and preview marketing &amp; lifecycle email templates with real-time trader merge tokens.
                   </p>
                 </div>
@@ -610,7 +610,7 @@ export function MarketingTemplateEditorStitchPage() {
                   type="button"
                   onClick={() => openMergeModal("body")}
                 >
-                  <MsIcon name="data_object" className="text-[17px] text-primary" />
+                  <PortalIcon name="data_object" className="text-[17px] text-primary" />
                   <span>Insert Merge Field</span>
                 </button>
                 <button
@@ -618,15 +618,15 @@ export function MarketingTemplateEditorStitchPage() {
                   type="button"
                   onClick={() => handleSaveTemplate(false)}
                 >
-                  <MsIcon name="save" className="text-[17px]" />
+                  <PortalIcon name="save" className="text-[17px]" />
                   <span>Save Draft</span>
                 </button>
                 <button
-                  className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-xs font-bold flex items-center gap-2 shadow-sm transition-all"
+                  className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold flex items-center gap-2 shadow-sm transition-all"
                   type="button"
                   onClick={() => handleSaveTemplate(true)}
                 >
-                  <MsIcon name="verified" className="text-[18px]" />
+                  <PortalIcon name="verified" className="text-[18px]" />
                   <span>Publish Template</span>
                 </button>
                 <button
@@ -634,7 +634,7 @@ export function MarketingTemplateEditorStitchPage() {
                   type="button"
                   onClick={() => setSo1(true)}
                 >
-                  <MsIcon name="add" className="text-[18px] text-primary" />
+                  <PortalIcon name="add" className="text-[18px] text-primary" />
                   <span>New Template</span>
                 </button>
               </div>
@@ -647,25 +647,25 @@ export function MarketingTemplateEditorStitchPage() {
             <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="auto_stories" className="text-[18px]" />
+                  <PortalIcon name="auto_stories" className="text-[18px]" />
                 </div>
                 <div>
                   <h2 className="font-headline text-base font-bold text-on-surface">
                     Templates ({templates.length} Reusable Layouts)
                   </h2>
-                  <p className="text-xs text-tsc">
+                  <p className="text-xs text-muted-foreground">
                     Pre-validated responsive HTML blueprints for evaluations and payouts
                   </p>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative w-64">
-                  <MsIcon
+                  <PortalIcon
                     name="filter_list"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[16px]"
+                    className="absolute start-3 top-1/2 -translate-y-1/2 text-outline text-[16px]"
                   />
                   <input
-                    className="w-full h-8 pl-8 pr-3 text-xs bg-surface-container rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-high transition-all"
+                    className="w-full h-8 ps-8 pe-3 text-xs bg-surface-container rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:bg-surface-container-high transition-all"
                     placeholder="Search templates..."
                     type="text"
                     value={templateSearch}
@@ -694,7 +694,7 @@ export function MarketingTemplateEditorStitchPage() {
             </div>
 
             {filteredTemplates.length === 0 ? (
-              <div className="rounded-xl bg-surface-container-low p-6 text-center text-xs text-tsc">
+              <div className="rounded-xl bg-surface-container-low p-6 text-center text-xs text-muted-foreground">
                 No templates match the current filter.{" "}
                 <button
                   type="button"
@@ -720,7 +720,7 @@ export function MarketingTemplateEditorStitchPage() {
                           : "bg-surface-container hover:bg-surface-container-high"
                       }`}
                     >
-                      {isLoaded && <div className="absolute top-0 left-0 right-0 h-1 bg-primary" />}
+                      {isLoaded && <div className="absolute top-0 start-0 end-0 h-1 bg-primary" />}
                       <div>
                         <div className="flex items-center justify-between mb-3">
                           <span
@@ -729,7 +729,7 @@ export function MarketingTemplateEditorStitchPage() {
                                 ? "bg-tertiary-fixed text-on-tertiary-fixed-variant"
                                 : tpl.tone === "secondary"
                                   ? "bg-secondary-fixed text-on-secondary-fixed"
-                                  : "bg-primary-container/40 text-on-primary-fixed-variant"
+                                  : "bg-primary-container/40 text-primary-foreground-fixed-variant"
                             }`}
                           >
                             {tpl.badge}
@@ -755,7 +755,7 @@ export function MarketingTemplateEditorStitchPage() {
                               tpl.tone === "tertiary"
                                 ? "bg-tertiary"
                                 : tpl.tone === "secondary"
-                                  ? "bg-tsc"
+                                  ? "bg-muted-foreground"
                                   : "bg-primary"
                             }`}
                           />
@@ -772,22 +772,22 @@ export function MarketingTemplateEditorStitchPage() {
                         <h3 className="font-headline text-sm font-bold text-on-surface leading-snug">
                           {tpl.name}
                         </h3>
-                        <p className="text-[11px] text-tsc mt-1">{tpl.updatedLabel}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{tpl.updatedLabel}</p>
                       </div>
 
                       {isLoaded ? (
                         <div className="mt-4 pt-3 flex items-center justify-between bg-surface-container/60 -mx-4 -mb-4 px-4 py-2.5 rounded-b-xl">
                           <span className="text-[11px] font-bold text-primary flex items-center gap-1">
-                            <MsIcon name="edit_note" className="text-[15px]" />
+                            <PortalIcon name="edit_note" className="text-[15px]" />
                             Loaded in Editor
                           </span>
-                          <MsIcon name="check_circle" className="text-primary text-[18px]" />
+                          <PortalIcon name="check_circle" className="text-primary text-[18px]" />
                         </div>
                       ) : (
                         <div className="mt-4 pt-3 flex items-center justify-between">
-                          <span className="text-[11px] text-tsc">{tpl.metricLabel}</span>
+                          <span className="text-[11px] text-muted-foreground">{tpl.metricLabel}</span>
                           <button
-                            className="px-3 py-1 rounded-lg text-xs font-bold text-on-surface bg-surface-container-lowest hover:bg-primary hover:text-on-primary transition-colors"
+                            className="px-3 py-1 rounded-lg text-xs font-bold text-on-surface bg-surface-container-lowest hover:bg-primary hover:text-primary-foreground transition-colors"
                             type="button"
                             onClick={() => loadTemplateIntoEditor(tpl)}
                           >
@@ -807,7 +807,7 @@ export function MarketingTemplateEditorStitchPage() {
               <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3 pb-5 mb-5 border-b border-surface-container">
                   <div className="flex items-center gap-2.5">
-                    <MsIcon name="edit_document" className="text-primary text-[20px]" />
+                    <PortalIcon name="edit_document" className="text-primary text-[20px]" />
                     <h2 className="font-headline text-base font-bold text-on-surface">
                       Template Configuration &amp; Body Markup
                     </h2>
@@ -821,7 +821,7 @@ export function MarketingTemplateEditorStitchPage() {
                 <div className="flex flex-col gap-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div className="sm:col-span-2 flex flex-col gap-1.5">
-                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-tsc">
+                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-muted-foreground">
                         Template Name
                       </label>
                       <input
@@ -832,7 +832,7 @@ export function MarketingTemplateEditorStitchPage() {
                       />
                     </div>
                     <div className="flex flex-col gap-1.5">
-                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-tsc">
+                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-muted-foreground">
                         Category
                       </label>
                       <select
@@ -852,7 +852,7 @@ export function MarketingTemplateEditorStitchPage() {
 
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-tsc">
+                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-muted-foreground">
                         Subject Line
                       </label>
                       <span className="text-[10px] text-outline">
@@ -861,17 +861,17 @@ export function MarketingTemplateEditorStitchPage() {
                     </div>
                     <div className="relative">
                       <input
-                        className="w-full h-10 pl-3.5 pr-28 rounded-xl bg-surface-container text-xs text-on-surface font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                        className="w-full h-10 ps-3.5 pe-28 rounded-xl bg-surface-container text-xs text-on-surface font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                         type="text"
                         value={subjectLine}
                         onChange={(e) => setSubjectLine(e.target.value)}
                       />
                       <button
-                        className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-dim text-[11px] font-bold text-primary flex items-center gap-1 transition-colors"
+                        className="absolute end-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-dim text-[11px] font-bold text-primary flex items-center gap-1 transition-colors"
                         type="button"
                         onClick={() => openMergeModal("subject")}
                       >
-                        <MsIcon name="data_object" className="text-[13px]" />
+                        <PortalIcon name="data_object" className="text-[13px]" />
                         <span>Insert Tag</span>
                       </button>
                     </div>
@@ -879,7 +879,7 @@ export function MarketingTemplateEditorStitchPage() {
 
                   <div className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-tsc">
+                      <label className="text-[11px] font-label font-bold uppercase tracking-wider text-muted-foreground">
                         Preview Text / Preheader
                       </label>
                       <span className="text-[10px] text-outline">
@@ -888,17 +888,17 @@ export function MarketingTemplateEditorStitchPage() {
                     </div>
                     <div className="relative">
                       <input
-                        className="w-full h-10 pl-3.5 pr-28 rounded-xl bg-surface-container text-xs text-on-surface font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                        className="w-full h-10 ps-3.5 pe-28 rounded-xl bg-surface-container text-xs text-on-surface font-medium focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                         type="text"
                         value={preheader}
                         onChange={(e) => setPreheader(e.target.value)}
                       />
                       <button
-                        className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-dim text-[11px] font-bold text-primary flex items-center gap-1 transition-colors"
+                        className="absolute end-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface-container-highest hover:bg-surface-dim text-[11px] font-bold text-primary flex items-center gap-1 transition-colors"
                         type="button"
                         onClick={() => openMergeModal("preheader")}
                       >
-                        <MsIcon name="data_object" className="text-[13px]" />
+                        <PortalIcon name="data_object" className="text-[13px]" />
                         <span>Insert Tag</span>
                       </button>
                     </div>
@@ -906,7 +906,7 @@ export function MarketingTemplateEditorStitchPage() {
 
                   <div className="flex flex-col gap-2 pt-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-label font-bold uppercase tracking-wider text-tsc">
+                      <span className="text-[11px] font-label font-bold uppercase tracking-wider text-muted-foreground">
                         Merge Fields Active in Template ({activeTokens.length})
                       </span>
                       <button
@@ -921,7 +921,7 @@ export function MarketingTemplateEditorStitchPage() {
                       {activeTokens.map((tok) => (
                         <span
                           key={tok}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-fixed text-on-primary-fixed-variant text-xs font-mono font-medium"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary-fixed text-primary-foreground-fixed-variant text-xs font-mono font-medium"
                         >
                           <code>{tok}</code>
                           <button
@@ -930,7 +930,7 @@ export function MarketingTemplateEditorStitchPage() {
                             onClick={() => handleRemoveToken(tok)}
                             className="hover:text-error transition-colors"
                           >
-                            <MsIcon name="close" className="text-[12px]" />
+                            <PortalIcon name="close" className="text-[12px]" />
                           </button>
                         </span>
                       ))}
@@ -939,7 +939,7 @@ export function MarketingTemplateEditorStitchPage() {
                         onClick={() => openMergeModal("body")}
                         className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-primary transition-all flex items-center gap-1"
                       >
-                        <MsIcon name="add" className="text-[14px]" />
+                        <PortalIcon name="add" className="text-[14px]" />
                         <span>Add Token</span>
                       </button>
                     </div>
@@ -972,9 +972,9 @@ export function MarketingTemplateEditorStitchPage() {
                           className="w-7 h-7 rounded hover:bg-surface-container-highest flex items-center justify-center"
                           title="Link"
                         >
-                          <MsIcon name="link" className="text-[15px]" />
+                          <PortalIcon name="link" className="text-[15px]" />
                         </button>
-                        <div className="h-4 w-px bg-outline-variant/60 mx-1"></div>
+                        <div className="h-4 w-px bg-border/60 mx-1"></div>
                         <button
                           type="button"
                           onClick={() =>
@@ -983,7 +983,7 @@ export function MarketingTemplateEditorStitchPage() {
                           className="w-7 h-7 rounded hover:bg-surface-container-highest flex items-center justify-center"
                           title="Unordered List"
                         >
-                          <MsIcon name="format_list_bulleted" className="text-[15px]" />
+                          <PortalIcon name="format_list_bulleted" className="text-[15px]" />
                         </button>
                         <button
                           type="button"
@@ -991,7 +991,7 @@ export function MarketingTemplateEditorStitchPage() {
                           className="w-7 h-7 rounded hover:bg-surface-container-highest flex items-center justify-center"
                           title="Heading"
                         >
-                          <MsIcon name="title" className="text-[15px]" />
+                          <PortalIcon name="title" className="text-[15px]" />
                         </button>
                         <button
                           type="button"
@@ -1001,28 +1001,28 @@ export function MarketingTemplateEditorStitchPage() {
                           className="w-7 h-7 rounded hover:bg-surface-container-highest flex items-center justify-center"
                           title="Banner Block"
                         >
-                          <MsIcon name="image" className="text-[15px]" />
+                          <PortalIcon name="image" className="text-[15px]" />
                         </button>
-                        <div className="h-4 w-px bg-outline-variant/60 mx-1"></div>
+                        <div className="h-4 w-px bg-border/60 mx-1"></div>
                         <button
                           type="button"
                           onClick={() => setHtmlView((v) => !v)}
                           className={`px-2.5 py-1 rounded-md font-bold text-xs flex items-center gap-1 transition-all ${
                             htmlView
-                              ? "bg-primary text-on-primary"
-                              : "bg-primary-container text-on-primary-container hover:brightness-105"
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-primary-container text-primary-foreground-container hover:brightness-105"
                           }`}
                         >
-                          <MsIcon name="code" className="text-[14px]" />
+                          <PortalIcon name="code" className="text-[14px]" />
                           <span>{htmlView ? "Visual View" : "HTML View"}</span>
                         </button>
                       </div>
                       <button
                         type="button"
                         onClick={() => openMergeModal("body")}
-                        className="px-3 py-1 rounded-md bg-primary text-on-primary font-bold text-xs flex items-center gap-1.5 shadow-sm hover:bg-primary/90 transition-all"
+                        className="px-3 py-1 rounded-md bg-primary text-primary-foreground font-bold text-xs flex items-center gap-1.5 shadow-sm hover:bg-primary/90 transition-all"
                       >
-                        <MsIcon name="token" className="text-[14px]" />
+                        <PortalIcon name="token" className="text-[14px]" />
                         <span>+ Insert Token</span>
                       </button>
                     </div>
@@ -1044,22 +1044,22 @@ export function MarketingTemplateEditorStitchPage() {
                           ))}
                         <div className="p-3 my-1 rounded-xl bg-surface-container-low flex flex-col gap-1.5 max-w-sm">
                           <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-tsc font-medium">Trader Tier:</span>
-                            <span className="bg-primary-fixed text-on-primary-fixed-variant px-1.5 py-0.5 rounded font-mono font-bold">
+                            <span className="text-muted-foreground font-medium">Trader Tier:</span>
+                            <span className="bg-primary-fixed text-primary-foreground-fixed-variant px-1.5 py-0.5 rounded font-mono font-bold">
                               {"{{trader_tier}}"}
                             </span>
                           </div>
                           <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-tsc font-medium">Realized Net Profit:</span>
+                            <span className="text-muted-foreground font-medium">Realized Net Profit:</span>
                             <span className="font-bold text-primary">$10,450.00 USD</span>
                           </div>
                           <div className="flex justify-between items-center text-[11px]">
-                            <span className="text-tsc font-medium">Recorded Max Drawdown:</span>
+                            <span className="text-muted-foreground font-medium">Recorded Max Drawdown:</span>
                             <span className="font-bold text-on-surface">2.14% (Allowed 5.0%)</span>
                           </div>
                         </div>
                         <div className="py-1">
-                          <span className="inline-block px-4 py-2.5 rounded-lg bg-primary text-on-primary font-bold text-xs shadow-sm">
+                          <span className="inline-block px-4 py-2.5 rounded-lg bg-primary text-primary-foreground font-bold text-xs shadow-sm">
                             [ {activeTemplate.ctaLabel} ]
                           </span>
                         </div>
@@ -1073,7 +1073,7 @@ export function MarketingTemplateEditorStitchPage() {
                         <span className="text-xs font-bold text-on-surface">
                           Institutional Compliance Footer
                         </span>
-                        <span className="text-[11px] text-tsc">
+                        <span className="text-[11px] text-muted-foreground">
                           Appends global FCA/SEC regulatory disclaimers and physical addresses.
                         </span>
                       </div>
@@ -1084,11 +1084,11 @@ export function MarketingTemplateEditorStitchPage() {
                           className="sr-only peer"
                           type="checkbox"
                         />
-                        <div className="w-11 h-6 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                        <div className="w-11 h-6 bg-surface-container-high peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                       </label>
                     </div>
                     {complianceFooter && (
-                      <div className="p-3 rounded-xl bg-surface-container text-[11px] font-mono text-tsc flex flex-col gap-1">
+                      <div className="p-3 rounded-xl bg-surface-container text-[11px] font-mono text-muted-foreground flex flex-col gap-1">
                         <span className="text-[10px] font-sans font-bold uppercase tracking-wider text-outline">
                           Included Disclaimer Preview:
                         </span>
@@ -1121,10 +1121,10 @@ export function MarketingTemplateEditorStitchPage() {
                         className={`px-2.5 py-1 rounded-lg text-[11px] flex items-center gap-1 transition-all ${
                           previewViewport === vp.id
                             ? "bg-surface-container-lowest font-bold text-on-surface shadow-sm"
-                            : "text-tsc font-medium hover:text-on-surface"
+                            : "text-muted-foreground font-medium hover:text-on-surface"
                         }`}
                       >
-                        <MsIcon
+                        <PortalIcon
                           name={vp.icon}
                           className={`text-[13px] ${
                             previewViewport === vp.id ? "text-primary" : ""
@@ -1138,7 +1138,7 @@ export function MarketingTemplateEditorStitchPage() {
                     <button
                       type="button"
                       onClick={() => setPreviewZoom((z) => (z === "100%" ? "90%" : "100%"))}
-                      className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface-container hover:bg-surface-container-high text-tsc"
+                      className="px-2 py-0.5 rounded text-[10px] font-mono bg-surface-container hover:bg-surface-container-high text-muted-foreground"
                     >
                       {previewZoom}
                     </button>
@@ -1148,7 +1148,7 @@ export function MarketingTemplateEditorStitchPage() {
                       type="button"
                       onClick={handleSendTestEmail}
                     >
-                      <MsIcon name="send" className="text-[16px] text-primary" />
+                      <PortalIcon name="send" className="text-[16px] text-primary" />
                     </button>
                   </div>
                 </div>
@@ -1177,15 +1177,15 @@ export function MarketingTemplateEditorStitchPage() {
                       )}
                       <div className="px-4 py-2.5 bg-[#f0ece4] flex items-center justify-between text-on-surface">
                         <div className="flex items-center gap-1 text-primary">
-                          <MsIcon name="arrow_back_ios_new" className="text-[18px]" />
+                          <PortalIcon name="arrow_back_ios_new" className="text-[18px]" />
                           <span className="text-xs font-bold font-headline">Inbox</span>
-                          <span className="px-1.5 py-0.2 rounded-full bg-primary/20 text-[10px] font-bold text-primary ml-1">
+                          <span className="px-1.5 py-0.2 rounded-full bg-primary/20 text-[10px] font-bold text-primary ms-1">
                             12
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-outline">
-                          <MsIcon name="star" className="text-[16px]" />
-                          <MsIcon name="archive" className="text-[16px]" />
+                          <PortalIcon name="star" className="text-[16px]" />
+                          <PortalIcon name="archive" className="text-[16px]" />
                         </div>
                       </div>
 
@@ -1197,7 +1197,7 @@ export function MarketingTemplateEditorStitchPage() {
                               <span className="text-outline">10:42 AM</span>
                             </div>
                             <div className="text-xs font-bold text-on-surface">{renderedSubject}</div>
-                            <div className="text-[11px] text-tsc line-clamp-2">{renderedPreheader}</div>
+                            <div className="text-[11px] text-muted-foreground line-clamp-2">{renderedPreheader}</div>
                           </div>
                           <div className="p-3 rounded-xl bg-[#f5f1ea] opacity-75 space-y-1">
                             <div className="flex justify-between text-[11px]">
@@ -1205,32 +1205,32 @@ export function MarketingTemplateEditorStitchPage() {
                               <span className="text-outline">Yesterday</span>
                             </div>
                             <div className="text-xs font-medium text-on-surface">Daily Equity Snapshot Ready</div>
-                            <div className="text-[11px] text-tsc line-clamp-1">Max intraday drawdown remained below 1.4%...</div>
+                            <div className="text-[11px] text-muted-foreground line-clamp-1">Max intraday drawdown remained below 1.4%...</div>
                           </div>
                         </div>
                       ) : (
                         <>
                           <div className="px-4 py-3 bg-[#f5f1ea] border-b border-[#e4e0d8] flex flex-col gap-1">
                             <div className="flex items-center justify-between text-[11px]">
-                              <span className="text-tsc font-medium">
+                              <span className="text-muted-foreground font-medium">
                                 From: <strong className="text-on-surface">{activeTemplate.senderName}</strong>{" "}
                                 &lt;{activeTemplate.fromEmail}&gt;
                               </span>
                               <span className="text-[10px] text-outline">10:42 AM</span>
                             </div>
-                            <div className="text-[11px] text-tsc">
+                            <div className="text-[11px] text-muted-foreground">
                               To: <span className="text-on-surface font-semibold">Elena Althaus</span> (elena.a@scalper.ch)
                             </div>
                             <div className="text-xs font-headline font-bold text-on-surface mt-1 leading-snug">
                               {renderedSubject}
                             </div>
-                            <div className="text-[10px] text-tsc line-clamp-1">{renderedPreheader}</div>
+                            <div className="text-[10px] text-muted-foreground line-clamp-1">{renderedPreheader}</div>
                           </div>
                           <div className="p-4 flex-1 flex flex-col justify-between overflow-y-auto">
                             <div className="flex flex-col gap-4">
                               <div className="flex items-center justify-between pt-1">
                                 <div className="flex items-center gap-2">
-                                  <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center text-on-primary font-headline font-bold text-xs">
+                                  <div className="w-6 h-6 rounded-md bg-primary flex items-center justify-center text-primary-foreground font-headline font-bold text-xs">
                                     T
                                   </div>
                                   <span className="font-headline text-xs font-bold text-on-surface tracking-tight">
@@ -1242,7 +1242,7 @@ export function MarketingTemplateEditorStitchPage() {
                                 </span>
                               </div>
                               <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 text-primary w-fit">
-                                <MsIcon name="check_circle" className="text-[14px]" />
+                                <PortalIcon name="check_circle" className="text-[14px]" />
                                 <span className="text-[10px] font-bold uppercase tracking-wider">
                                   {templateCategory}
                                 </span>
@@ -1254,7 +1254,7 @@ export function MarketingTemplateEditorStitchPage() {
                               </div>
                               <div className="flex flex-col items-center gap-2 pt-1">
                                 <button
-                                  className="w-full py-2.5 rounded-xl bg-primary text-on-primary font-bold text-xs shadow-md hover:bg-primary/95 flex items-center justify-center gap-1.5 transition-all"
+                                  className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-xs shadow-md hover:bg-primary/95 flex items-center justify-center gap-1.5 transition-all"
                                   type="button"
                                   onClick={() =>
                                     toast({
@@ -1264,7 +1264,7 @@ export function MarketingTemplateEditorStitchPage() {
                                   }
                                 >
                                   <span>{activeTemplate.ctaLabel}</span>
-                                  <MsIcon name="arrow_forward" className="text-[14px]" />
+                                  <PortalIcon name="arrow_forward" className="text-[14px]" />
                                 </button>
                                 <span className="text-[9px] text-outline text-center">
                                   Token expires in 72 hours · KYC document sync required
@@ -1272,7 +1272,7 @@ export function MarketingTemplateEditorStitchPage() {
                               </div>
                             </div>
 
-                            <div className="mt-6 pt-4 border-t border-[#e4e0d8] text-center flex flex-col gap-1 text-[9px] text-tsc">
+                            <div className="mt-6 pt-4 border-t border-[#e4e0d8] text-center flex flex-col gap-1 text-[9px] text-muted-foreground">
                               <p>Sent to elena.a@scalper.ch via TerraDesk Mail System.</p>
                               <div className="flex items-center justify-center gap-2 text-primary font-semibold">
                                 <button
@@ -1317,9 +1317,9 @@ export function MarketingTemplateEditorStitchPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-tsc mt-3 px-2">
+                <div className="flex items-center justify-between text-xs text-muted-foreground mt-3 px-2">
                   <span className="flex items-center gap-1 text-[11px]">
-                    <MsIcon name="speed" className="text-[14px] text-primary" /> Render Latency:{" "}
+                    <PortalIcon name="speed" className="text-[14px] text-primary" /> Render Latency:{" "}
                     <strong>42ms</strong>
                   </span>
                   <span className="text-[11px] font-mono text-outline">
@@ -1330,9 +1330,9 @@ export function MarketingTemplateEditorStitchPage() {
             </div>
           </div>
 
-          <div className="px-6 py-4 rounded-xl bg-surface-container-low flex flex-wrap items-center justify-between gap-4 text-xs text-tsc shadow-sm">
+          <div className="px-6 py-4 rounded-xl bg-surface-container-low flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground shadow-sm">
             <div className="flex items-center gap-2.5">
-              <MsIcon name="verified_user" className="text-primary text-[18px]" />
+              <PortalIcon name="verified_user" className="text-primary text-[18px]" />
               <span>
                 Institutional Email Engine: Merge tags dynamically hydrate from ClickHouse trader partitions at send-time. DKIM, SPF, and DMARC 100% compliant.
               </span>
@@ -1347,7 +1347,7 @@ export function MarketingTemplateEditorStitchPage() {
 
       {so0 && (
         <div
-          className="fixed inset-0 top-16 left-72 bg-inverse-surface/45 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 top-16 start-72 bg-inverse-surface/45 backdrop-blur-sm z-50 flex items-center justify-center p-4"
           id="modal-container"
           onClick={(e) => {
             if (e.target === e.currentTarget) setSo0(false);
@@ -1360,7 +1360,7 @@ export function MarketingTemplateEditorStitchPage() {
                   <span className="px-2.5 py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-[10px] font-label font-bold uppercase tracking-wider">
                     Variable Data Tokens · Target: {tokenTarget}
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-mono font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-mono font-semibold">
                     Live Schema v4.2
                   </span>
                 </div>
@@ -1370,12 +1370,12 @@ export function MarketingTemplateEditorStitchPage() {
                   type="button"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="flex items-start gap-3 mt-1">
                 <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
-                  <MsIcon name="code_blocks" className="text-[20px]" />
+                  <PortalIcon name="code_blocks" className="text-[20px]" />
                 </div>
                 <div className="flex flex-col">
                   <h2 className="font-headline text-lg font-bold text-on-surface leading-tight">
@@ -1390,12 +1390,12 @@ export function MarketingTemplateEditorStitchPage() {
 
             <div className="px-6 py-3 bg-surface-container-low flex flex-col gap-3">
               <div className="relative w-full">
-                <MsIcon
+                <PortalIcon
                   name="search"
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-outline"
+                  className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[18px] text-outline"
                 />
                 <input
-                  className="w-full h-10 pl-10 pr-9 text-xs font-body rounded-xl bg-surface-container-lowest text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
+                  className="w-full h-10 ps-10 pe-9 text-xs font-body rounded-xl bg-surface-container-lowest text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-sm"
                   id="token-search-input"
                   placeholder="Search merge fields, tokens or fallback keys..."
                   type="text"
@@ -1404,12 +1404,12 @@ export function MarketingTemplateEditorStitchPage() {
                 />
                 {tokenQuery.length > 0 && (
                   <button
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface text-xs"
+                    className="absolute end-3 top-1/2 -translate-y-1/2 text-outline hover:text-on-surface text-xs"
                     id="clear-search-btn"
                     type="button"
                     onClick={() => setTokenQuery("")}
                   >
-                    <MsIcon name="cancel" className="text-[16px]" />
+                    <PortalIcon name="cancel" className="text-[16px]" />
                   </button>
                 )}
               </div>
@@ -1429,7 +1429,7 @@ export function MarketingTemplateEditorStitchPage() {
                     onClick={() => setTokenCategory(cat.id)}
                     className={`px-3 py-1.5 rounded-full transition-all whitespace-nowrap ${
                       tokenCategory === cat.id
-                        ? "bg-primary text-on-primary shadow-sm"
+                        ? "bg-primary text-primary-foreground shadow-sm"
                         : "bg-surface-container-highest text-on-surface-variant hover:bg-secondary-fixed"
                     }`}
                   >
@@ -1441,7 +1441,7 @@ export function MarketingTemplateEditorStitchPage() {
 
             <div className="flex-1 overflow-y-auto p-6 space-y-3 max-h-[340px] bg-surface-bright">
               {filteredMergeTokens.length === 0 ? (
-                <div className="rounded-xl bg-surface-container-lowest p-5 text-center text-xs text-tsc">
+                <div className="rounded-xl bg-surface-container-lowest p-5 text-center text-xs text-muted-foreground">
                   No merge tokens match your query.
                 </div>
               ) : (
@@ -1460,7 +1460,7 @@ export function MarketingTemplateEditorStitchPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex flex-col gap-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary-fixed/60 font-mono text-[11px] font-bold text-on-primary-fixed-variant">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary-fixed/60 font-mono text-[11px] font-bold text-primary-foreground-fixed-variant">
                               {m.token}
                             </span>
                             <span className="text-xs font-bold text-on-surface">{m.label}</span>
@@ -1468,14 +1468,14 @@ export function MarketingTemplateEditorStitchPage() {
                           <p className="text-[11px] text-on-surface-variant leading-relaxed">
                             {m.description}
                           </p>
-                          <div className="flex items-center gap-3 pt-1 text-[10px] font-mono text-tsc">
+                          <div className="flex items-center gap-3 pt-1 text-[10px] font-mono text-muted-foreground">
                             <span className="flex items-center gap-1">
                               <span className="text-outline">Preview:</span>
                               <span className="text-primary font-bold truncate max-w-[160px]">
                                 {m.preview}
                               </span>
                             </span>
-                            <span className="text-outline-variant">•</span>
+                            <span className="text-muted-foreground/60">•</span>
                             <span className="flex items-center gap-1">
                               <span className="text-outline">Fallback:</span>
                               <span>"{m.fallback}"</span>
@@ -1483,14 +1483,14 @@ export function MarketingTemplateEditorStitchPage() {
                           </div>
                         </div>
                         <button
-                          className="shrink-0 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary hover:text-on-primary text-on-surface-variant text-[11px] font-bold transition-all flex items-center gap-1"
+                          className="shrink-0 px-3 py-1.5 rounded-lg bg-surface-container-high hover:bg-primary hover:text-primary-foreground text-on-surface-variant text-[11px] font-bold transition-all flex items-center gap-1"
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             insertTokenIntoTarget(m.token);
                           }}
                         >
-                          <MsIcon name="add" className="text-[14px]" />
+                          <PortalIcon name="add" className="text-[14px]" />
                           Insert
                         </button>
                       </div>
@@ -1525,30 +1525,30 @@ export function MarketingTemplateEditorStitchPage() {
                     value={fallbackValue}
                     onChange={(e) => setFallbackValue(e.target.value)}
                   />
-                  <span className="text-[11px] font-mono text-tsc">| default: "..."</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">| default: "..."</span>
                 </div>
               )}
             </div>
 
             <div className="px-6 py-4 bg-surface-container-lowest flex items-center justify-between gap-4">
-              <div className="flex items-center gap-1.5 text-[11px] text-tsc font-body">
-                <MsIcon name="cloud_done" className="text-[16px] text-primary" />
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-body">
+                <PortalIcon name="cloud_done" className="text-[16px] text-primary" />
                 <span>ClickHouse schema v4.2.8</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <button
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-all"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all"
                   type="button"
                   onClick={() => setSo0(false)}
                 >
                   Cancel
                 </button>
                 <button
-                  className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/95 shadow-[0_2px_10px_rgba(74,124,89,0.25)] flex items-center gap-1.5 transition-all"
+                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:bg-primary/95 shadow-[0_2px_10px_rgba(74,124,89,0.25)] flex items-center gap-1.5 transition-all"
                   type="button"
                   onClick={() => insertTokenIntoTarget(selectedToken)}
                 >
-                  <MsIcon name="add_circle" className="text-[16px]" />
+                  <PortalIcon name="add_circle" className="text-[16px]" />
                   <span>Insert {selectedToken}</span>
                 </button>
               </div>
@@ -1583,7 +1583,7 @@ export function MarketingTemplateEditorStitchPage() {
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="mt-1">
@@ -1599,7 +1599,7 @@ export function MarketingTemplateEditorStitchPage() {
             <div className="flex-1 overflow-y-auto px-8 py-2 space-y-8 z-10 custom-scrollbar">
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                     1
                   </span>
                   <h3 className="font-headline text-sm font-bold uppercase tracking-wider text-on-surface">
@@ -1671,14 +1671,14 @@ export function MarketingTemplateEditorStitchPage() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">
+                    <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                       2
                     </span>
                     <h3 className="font-headline text-sm font-bold uppercase tracking-wider text-on-surface">
                       Starting Layout Blueprint
                     </h3>
                   </div>
-                  <span className="text-[11px] font-mono text-tsc">5 Schemas Available</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">5 Schemas Available</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {BLUEPRINTS.map((bp, idx) => {
@@ -1706,16 +1706,16 @@ export function MarketingTemplateEditorStitchPage() {
                           <div
                             className={`w-9 h-9 rounded-lg flex items-center justify-center shadow-xs ${bp.iconBg}`}
                           >
-                            <MsIcon name={bp.icon} className="text-[20px]" />
+                            <PortalIcon name={bp.icon} className="text-[20px]" />
                           </div>
                           <div
                             className={`w-5 h-5 rounded-full flex items-center justify-center text-[12px] ${
                               selected
-                                ? "bg-primary text-on-primary"
+                                ? "bg-primary text-primary-foreground"
                                 : "bg-surface-container-high text-transparent"
                             }`}
                           >
-                            <MsIcon name="check" className="text-[14px]" />
+                            <PortalIcon name="check" className="text-[14px]" />
                           </div>
                         </div>
                         <span className="font-headline text-xs font-bold text-on-surface">
@@ -1735,7 +1735,7 @@ export function MarketingTemplateEditorStitchPage() {
 
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                     3
                   </span>
                   <h3 className="font-headline text-sm font-bold uppercase tracking-wider text-on-surface">
@@ -1798,7 +1798,7 @@ export function MarketingTemplateEditorStitchPage() {
 
               <section className="space-y-4 pb-4">
                 <div className="flex items-center gap-2">
-                  <span className="w-6 h-6 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">
+                  <span className="w-6 h-6 rounded-full bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center">
                     4
                   </span>
                   <h3 className="font-headline text-sm font-bold uppercase tracking-wider text-on-surface">
@@ -1875,12 +1875,12 @@ export function MarketingTemplateEditorStitchPage() {
                   Save as Draft
                 </button>
                 <button
-                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d694b] text-on-primary font-label font-bold text-xs flex items-center gap-2 shadow-[0_4px_16px_rgba(74,124,89,0.28)] transition-all"
+                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d694b] text-primary-foreground font-label font-bold text-xs flex items-center gap-2 shadow-[0_4px_16px_rgba(74,124,89,0.28)] transition-all"
                   type="button"
                   onClick={() => handleCreateBlueprint(true)}
                 >
                   <span>Create &amp; Open in Editor</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>

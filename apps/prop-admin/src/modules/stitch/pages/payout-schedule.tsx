@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -644,7 +644,7 @@ export function PayoutScheduleStitchPage() {
       <div className="flex flex-col w-full">
         <div className="p-8 space-y-8 max-w-7xl mx-auto w-full">
           <div className="flex flex-wrap items-center justify-between gap-4 pb-1">
-            <div className="flex items-center gap-2 text-[11px] tracking-wide font-medium text-tsc uppercase">
+            <div className="flex items-center gap-2 text-[11px] tracking-wide font-medium text-muted-foreground uppercase">
               <button
                 type="button"
                 onClick={() => navigate("overview")}
@@ -652,7 +652,7 @@ export function PayoutScheduleStitchPage() {
               >
                 OPERATIONS CORE
               </button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <button
                 type="button"
                 onClick={() => navigate("payouts")}
@@ -660,18 +660,18 @@ export function PayoutScheduleStitchPage() {
               >
                 PAYOUTS
               </button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span className="text-primary font-bold">PAYOUT SCHEDULE</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container/20 text-on-surface text-[11px] font-semibold">
                 <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
                 <span>AUTOMATED SETTLEMENT DISPATCH ENGINE</span>
-                <span className="text-outline-variant">•</span>
+                <span className="text-muted-foreground/60">•</span>
                 <span className="text-primary uppercase">ACTIVE</span>
               </div>
-              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-[11px] text-tsc font-medium">
-                <MsIcon name="verified" className="text-[14px] text-tertiary" />
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container text-[11px] text-muted-foreground font-medium">
+                <PortalIcon name="verified" className="text-[14px] text-tertiary" />
                 SOX 404 / SEC RULE 17A-4 SETTLEMENT COMPLIANCE
               </div>
             </div>
@@ -681,13 +681,13 @@ export function PayoutScheduleStitchPage() {
             <div className="space-y-1.5 max-w-2xl">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <MsIcon name="schedule" className="text-[24px]" />
+                  <PortalIcon name="schedule" className="text-[24px]" />
                 </div>
                 <h1 className="font-headline font-bold text-2xl tracking-tight text-on-surface">
                   Payout Schedule
                 </h1>
               </div>
-              <p className="text-sm text-tsc leading-relaxed pl-13">
+              <p className="text-sm text-muted-foreground leading-relaxed ps-13">
                 Configure automated batch payout windows, blackout dates (bank holidays, maintenance), and trader-facing settlement expectations across institutional corridors.
               </p>
             </div>
@@ -697,15 +697,15 @@ export function PayoutScheduleStitchPage() {
                 onClick={openCreateBlackout}
                 className="px-4 py-2.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold flex items-center gap-2 transition-all"
               >
-                <MsIcon name="event_busy" className="text-[18px] text-error" />
+                <PortalIcon name="event_busy" className="text-[18px] text-error" />
                 + Add Blackout Window
               </button>
               <button
                 type="button"
                 onClick={openCreateSchedule}
-                className="px-4 py-2.5 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-semibold flex items-center gap-2 shadow-sm transition-all"
+                className="px-4 py-2.5 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-semibold flex items-center gap-2 shadow-sm transition-all"
               >
-                <MsIcon name="add" className="text-[18px]" />
+                <PortalIcon name="add" className="text-[18px]" />
                 + Add Schedule
               </button>
             </div>
@@ -713,15 +713,15 @@ export function PayoutScheduleStitchPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
-              <div className="flex items-center justify-between text-xs text-tsc font-medium">
+              <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
                 <span>Active Schedules</span>
-                <MsIcon name="calendar_month" className="text-[18px] text-primary" />
+                <PortalIcon name="calendar_month" className="text-[18px] text-primary" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline font-bold text-2xl text-on-surface">{activeCount} Active</span>
-                <span className="text-xs text-tsc font-normal">({schedules.length} configured)</span>
+                <span className="text-xs text-muted-foreground font-normal">({schedules.length} configured)</span>
               </div>
-              <div className="pt-1 flex items-center justify-between text-[11px] text-tsc">
+              <div className="pt-1 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span className="text-tertiary font-medium">{pausedCount} schedules currently paused</span>
                 <span className="text-primary font-semibold">{livePct}% Live</span>
               </div>
@@ -731,9 +731,9 @@ export function PayoutScheduleStitchPage() {
             </div>
 
             <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
-              <div className="flex items-center justify-between text-xs text-tsc font-medium">
+              <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
                 <span>Next Automated Run</span>
-                <MsIcon name="forward_media" className="text-[18px] text-tertiary" />
+                <PortalIcon name="forward_media" className="text-[18px] text-tertiary" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline font-bold text-2xl text-on-surface">18:00 UTC</span>
@@ -744,46 +744,46 @@ export function PayoutScheduleStitchPage() {
               <div className="pt-1 text-[11px] text-on-surface font-medium truncate">
                 USDT &amp; Crypto Fast-Track Batch
               </div>
-              <div className="text-[11px] text-tsc flex items-center gap-1">
+              <div className="text-[11px] text-muted-foreground flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                 <span>Corridor: Multi-chain Fireblocks</span>
               </div>
             </div>
 
             <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
-              <div className="flex items-center justify-between text-xs text-tsc font-medium">
+              <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
                 <span>Blackout Windows</span>
-                <MsIcon name="beach_access" className="text-[18px] text-tsc" />
+                <PortalIcon name="beach_access" className="text-[18px] text-muted-foreground" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline font-bold text-2xl text-on-surface">
                   {blackouts.length} Configured
                 </span>
-                <span className="text-xs text-tsc font-normal">Active calendar</span>
+                <span className="text-xs text-muted-foreground font-normal">Active calendar</span>
               </div>
-              <div className="pt-1 text-[11px] text-tsc font-medium truncate">
+              <div className="pt-1 text-[11px] text-muted-foreground font-medium truncate">
                 Next:{" "}
                 <span className="text-on-surface font-semibold">
                   {blackouts.find((b) => b.status === "Upcoming")?.name ?? "None upcoming"}
                 </span>
               </div>
               <div className="text-[11px] text-error flex items-center gap-1">
-                <MsIcon name="notification_important" className="text-[13px]" />
+                <PortalIcon name="notification_important" className="text-[13px]" />
                 <span>Settlements defer to T+1</span>
               </div>
             </div>
 
             <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm space-y-2 relative overflow-hidden group hover:shadow-md transition-all">
-              <div className="flex items-center justify-between text-xs text-tsc font-medium">
+              <div className="flex items-center justify-between text-xs text-muted-foreground font-medium">
                 <span>Avg Settlement Window</span>
-                <MsIcon name="speed" className="text-[18px] text-primary" />
+                <PortalIcon name="speed" className="text-[18px] text-primary" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline font-bold text-2xl text-on-surface">T+1 Business Day</span>
               </div>
-              <div className="pt-1 text-[11px] text-tsc flex items-center justify-between">
+              <div className="pt-1 text-[11px] text-muted-foreground flex items-center justify-between">
                 <span className="text-primary font-semibold">98.4% within SLA</span>
-                <span className="text-tsc">Target: 95.0%</span>
+                <span className="text-muted-foreground">Target: 95.0%</span>
               </div>
               <div className="w-full bg-surface-container h-1 rounded-full overflow-hidden">
                 <div className="bg-primary h-full rounded-full" style={{ width: "98.4%" }}></div>
@@ -795,13 +795,13 @@ export function PayoutScheduleStitchPage() {
             <div className="p-6 bg-surface-container-low flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-lg bg-surface-container-highest flex items-center justify-center text-on-surface">
-                  <MsIcon name="calendar_today" className="text-[20px]" />
+                  <PortalIcon name="calendar_today" className="text-[20px]" />
                 </div>
                 <div>
                   <h2 className="font-headline font-semibold text-base text-on-surface">
                     Interactive Settlement &amp; Batch Calendar
                   </h2>
-                  <p className="text-xs text-tsc">
+                  <p className="text-xs text-muted-foreground">
                     Selected Day: <strong className="text-on-surface">{selectedDayLabel}</strong> · Visual clearing timelines and interbank holidays
                   </p>
                 </div>
@@ -812,20 +812,20 @@ export function PayoutScheduleStitchPage() {
                     type="button"
                     disabled={monthIdx === 0}
                     onClick={() => setMonthIdx((m) => Math.max(0, m - 1))}
-                    className="p-1 rounded text-tsc hover:text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40"
+                    className="p-1 rounded text-muted-foreground hover:text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40"
                     title="Previous Month"
                   >
-                    <MsIcon name="chevron_left" className="text-[18px]" />
+                    <PortalIcon name="chevron_left" className="text-[18px]" />
                   </button>
                   <span className="px-3 text-xs font-bold text-on-surface font-headline">{monthSpec.label}</span>
                   <button
                     type="button"
                     disabled={monthIdx === CALENDAR_MONTHS.length - 1}
                     onClick={() => setMonthIdx((m) => Math.min(CALENDAR_MONTHS.length - 1, m + 1))}
-                    className="p-1 rounded text-tsc hover:text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40"
+                    className="p-1 rounded text-muted-foreground hover:text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40"
                     title="Next Month"
                   >
-                    <MsIcon name="chevron_right" className="text-[18px]" />
+                    <PortalIcon name="chevron_right" className="text-[18px]" />
                   </button>
                 </div>
                 <button
@@ -834,14 +834,14 @@ export function PayoutScheduleStitchPage() {
                     setMonthIdx(1);
                     setSelectedDayLabel("May 28, 2025");
                   }}
-                  className="px-2.5 py-1.5 bg-surface-container hover:bg-surface-container-high text-xs font-semibold rounded-lg text-tsc transition-colors"
+                  className="px-2.5 py-1.5 bg-surface-container hover:bg-surface-container-high text-xs font-semibold rounded-lg text-muted-foreground transition-colors"
                 >
                   Today
                 </button>
               </div>
             </div>
 
-            <div className="px-6 py-2.5 bg-surface-container-lowest flex flex-wrap items-center justify-between gap-3 text-[11px] text-tsc">
+            <div className="px-6 py-2.5 bg-surface-container-lowest flex flex-wrap items-center justify-between gap-3 text-[11px] text-muted-foreground">
               <div className="flex flex-wrap items-center gap-4">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-primary"></span>
@@ -862,13 +862,13 @@ export function PayoutScheduleStitchPage() {
                   <span className="font-medium text-on-surface">Today (May 28)</span>
                 </div>
               </div>
-              <div className="text-[10px] text-tsc">
+              <div className="text-[10px] text-muted-foreground">
                 Displaying London &amp; European Banking Calendars (TARGET2)
               </div>
             </div>
 
             <div className="p-6">
-              <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-semibold text-tsc uppercase tracking-wider">
+              <div className="grid grid-cols-7 gap-2 mb-2 text-center text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 <div className="py-1">Mon</div>
                 <div className="py-1">Tue</div>
                 <div className="py-1">Wed</div>
@@ -910,7 +910,7 @@ export function PayoutScheduleStitchPage() {
                           : isToday
                           ? "bg-primary-container/25 shadow-sm ring-2 ring-primary"
                           : isWeekend
-                          ? "bg-surface-container/40 text-tsc hover:bg-surface-container/70"
+                          ? "bg-surface-container/40 text-muted-foreground hover:bg-surface-container/70"
                           : "bg-surface-container-low hover:bg-surface-container"
                       } ${isSelected && !isToday ? "ring-2 ring-tertiary" : ""}`}
                     >
@@ -923,7 +923,7 @@ export function PayoutScheduleStitchPage() {
                           {day}
                         </span>
                         {isToday ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary text-on-primary font-bold tracking-wide uppercase">
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-primary text-primary-foreground font-bold tracking-wide uppercase">
                             Today
                           </span>
                         ) : ev?.tone === "holiday" ? (
@@ -931,7 +931,7 @@ export function PayoutScheduleStitchPage() {
                             HOLIDAY
                           </span>
                         ) : day === 1 ? (
-                          <span className="text-[10px] text-tsc">{monthSpec.monthShort}</span>
+                          <span className="text-[10px] text-muted-foreground">{monthSpec.monthShort}</span>
                         ) : null}
                       </div>
 
@@ -950,7 +950,7 @@ export function PayoutScheduleStitchPage() {
                           {ev.text}
                         </div>
                       ) : isWeekend ? (
-                        <span className="text-[10px] italic text-tsc">Non-clearing</span>
+                        <span className="text-[10px] italic text-muted-foreground">Non-clearing</span>
                       ) : null}
                     </button>
                   );
@@ -966,7 +966,7 @@ export function PayoutScheduleStitchPage() {
                   <h2 className="font-headline font-semibold text-base text-on-surface">
                     Automated Batch Schedules
                   </h2>
-                  <p className="text-xs text-tsc">
+                  <p className="text-xs text-muted-foreground">
                     Define recurrence timing, threshold caps, and automated payment rail targeting
                   </p>
                 </div>
@@ -976,7 +976,7 @@ export function PayoutScheduleStitchPage() {
                     onClick={() => setRunNowTarget("ALL_DUE")}
                     className="px-3.5 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center gap-2 transition-colors"
                   >
-                    <MsIcon name="flash_on" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="flash_on" className="text-[16px] text-tertiary" />
                     Run All Due Now
                   </button>
                 </div>
@@ -988,8 +988,8 @@ export function PayoutScheduleStitchPage() {
                     onClick={() => setStatusFilter("all")}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       statusFilter === "all"
-                        ? "bg-primary text-on-primary"
-                        : "bg-surface-container text-tsc hover:text-on-surface"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-surface-container text-muted-foreground hover:text-on-surface"
                     }`}
                   >
                     All ({schedules.length})
@@ -999,8 +999,8 @@ export function PayoutScheduleStitchPage() {
                     onClick={() => setStatusFilter("active")}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       statusFilter === "active"
-                        ? "bg-primary text-on-primary"
-                        : "bg-surface-container text-tsc hover:text-on-surface"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-surface-container text-muted-foreground hover:text-on-surface"
                     }`}
                   >
                     Active ({activeCount})
@@ -1010,19 +1010,19 @@ export function PayoutScheduleStitchPage() {
                     onClick={() => setStatusFilter("paused")}
                     className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                       statusFilter === "paused"
-                        ? "bg-primary text-on-primary"
-                        : "bg-surface-container text-tsc hover:text-on-surface"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-surface-container text-muted-foreground hover:text-on-surface"
                     }`}
                   >
                     Paused ({pausedCount})
                   </button>
                 </div>
                 <div className="relative w-full sm:w-64">
-                  <MsIcon name="search" className="absolute left-3 top-2 text-tsc text-[18px]" />
+                  <PortalIcon name="search" className="absolute start-3 top-2 text-muted-foreground text-[18px]" />
                   <input
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-surface-container pl-9 pr-3 py-1.5 rounded-lg text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary"
+                    className="w-full bg-surface-container ps-9 pe-3 py-1.5 rounded-lg text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
                     id="schedule-search"
                     placeholder="Filter corridors..."
                     type="text"
@@ -1032,9 +1032,9 @@ export function PayoutScheduleStitchPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs" id="schedules-table">
+              <table className="w-full text-start text-xs" id="schedules-table">
                 <thead>
-                  <tr className="bg-surface-container text-[11px] font-bold uppercase tracking-wider text-tsc">
+                  <tr className="bg-surface-container text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     <th className="py-3 px-6">Name / Corridor</th>
                     <th className="py-3 px-4">Frequency</th>
                     <th className="py-3 px-4">Schedule Day</th>
@@ -1044,13 +1044,13 @@ export function PayoutScheduleStitchPage() {
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Last Run</th>
                     <th className="py-3 px-4">Next Run</th>
-                    <th className="py-3 px-6 text-right">Actions</th>
+                    <th className="py-3 px-6 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-on-surface divide-y-0">
                   {filteredSchedules.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="py-10 text-center text-tsc">
+                      <td colSpan={10} className="py-10 text-center text-muted-foreground">
                         No payout schedules match the active filter.
                       </td>
                     </tr>
@@ -1064,14 +1064,14 @@ export function PayoutScheduleStitchPage() {
                       >
                         <td className="py-4 px-6">
                           <div className="font-semibold text-on-surface">{row.name}</div>
-                          <div className="text-[11px] text-tsc">{row.subtitle}</div>
+                          <div className="text-[11px] text-muted-foreground">{row.subtitle}</div>
                         </td>
                         <td className="py-4 px-4">
                           <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold">
                             {row.frequency}
                           </span>
                         </td>
-                        <td className="py-4 px-4 font-medium text-tsc">{row.scheduleDay}</td>
+                        <td className="py-4 px-4 font-medium text-muted-foreground">{row.scheduleDay}</td>
                         <td className="py-4 px-4 font-mono font-medium text-on-surface">{row.executionUtc}</td>
                         <td className="py-4 px-4">
                           <div className="flex items-center gap-1 flex-wrap">
@@ -1084,13 +1084,13 @@ export function PayoutScheduleStitchPage() {
                               </span>
                             ))}
                             {row.extraMethods && (
-                              <span className="text-[10px] text-tsc font-medium">{row.extraMethods}</span>
+                              <span className="text-[10px] text-muted-foreground font-medium">{row.extraMethods}</span>
                             )}
                           </div>
                         </td>
-                        <td className="py-4 px-4 text-tsc">
+                        <td className="py-4 px-4 text-muted-foreground">
                           <div>{row.minTicket}</div>
-                          <div className="text-[10px] text-tsc">{row.capLabel}</div>
+                          <div className="text-[10px] text-muted-foreground">{row.capLabel}</div>
                         </td>
                         <td className="py-4 px-4">
                           {row.status === "Active" ? (
@@ -1099,51 +1099,51 @@ export function PayoutScheduleStitchPage() {
                               Active
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high text-tsc text-[11px] font-bold">
-                              <span className="w-1.5 h-1.5 rounded-full bg-tsc"></span>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high text-muted-foreground text-[11px] font-bold">
+                              <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground"></span>
                               Paused
                             </span>
                           )}
                         </td>
-                        <td className="py-4 px-4 text-tsc">
+                        <td className="py-4 px-4 text-muted-foreground">
                           <div className="text-on-surface font-medium">{row.lastRunTitle}</div>
                           <div className="text-[10px] text-primary">{row.lastRunSub}</div>
                         </td>
                         <td className="py-4 px-4">
                           <div
                             className={`font-semibold ${
-                              row.status === "Paused" ? "italic text-tsc" : "text-primary"
+                              row.status === "Paused" ? "italic text-muted-foreground" : "text-primary"
                             }`}
                           >
                             {row.nextRunTitle}
                           </div>
-                          <div className="text-[10px] text-tsc">{row.nextRunSub}</div>
+                          <div className="text-[10px] text-muted-foreground">{row.nextRunSub}</div>
                         </td>
-                        <td className="py-4 px-6 text-right">
+                        <td className="py-4 px-6 text-end">
                           <div className="flex items-center justify-end gap-1">
                             <button
                               type="button"
                               onClick={() => setRunNowTarget(row)}
-                              className="p-1.5 rounded-lg text-tsc hover:text-tertiary hover:bg-surface-container transition-colors"
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-tertiary hover:bg-surface-container transition-colors"
                               title="Run Now"
                             >
-                              <MsIcon name="bolt" className="text-[18px]" />
+                              <PortalIcon name="bolt" className="text-[18px]" />
                             </button>
                             <button
                               type="button"
                               onClick={() => openEditSchedule(row)}
-                              className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                               title="Edit"
                             >
-                              <MsIcon name="edit" className="text-[18px]" />
+                              <PortalIcon name="edit" className="text-[18px]" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleToggleScheduleStatus(row)}
-                              className="p-1.5 rounded-lg text-tsc hover:text-primary hover:bg-surface-container transition-colors"
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-surface-container transition-colors"
                               title={row.status === "Active" ? "Pause" : "Resume"}
                             >
-                              <MsIcon
+                              <PortalIcon
                                 name={row.status === "Active" ? "pause_circle" : "play_circle"}
                                 className="text-[18px]"
                               />
@@ -1151,10 +1151,10 @@ export function PayoutScheduleStitchPage() {
                             <button
                               type="button"
                               onClick={() => handleDeleteSchedule(row)}
-                              className="p-1.5 rounded-lg text-tsc hover:text-error hover:bg-surface-container transition-colors"
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-error hover:bg-surface-container transition-colors"
                               title="Delete"
                             >
-                              <MsIcon name="delete" className="text-[18px]" />
+                              <PortalIcon name="delete" className="text-[18px]" />
                             </button>
                           </div>
                         </td>
@@ -1177,7 +1177,7 @@ export function PayoutScheduleStitchPage() {
                     {blackouts.length} Rules
                   </span>
                 </div>
-                <p className="text-xs text-tsc mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   During blackout windows, automated disbursements are deferred to the next clearing business day.
                 </p>
               </div>
@@ -1186,14 +1186,14 @@ export function PayoutScheduleStitchPage() {
                 onClick={openCreateBlackout}
                 className="px-3.5 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center gap-2 transition-colors"
               >
-                <MsIcon name="add" className="text-[16px] text-error" />
+                <PortalIcon name="add" className="text-[16px] text-error" />
                 New Blackout Window
               </button>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
-                  <tr className="bg-surface-container text-[11px] font-bold uppercase tracking-wider text-tsc">
+                  <tr className="bg-surface-container text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     <th className="py-3 px-6">Window Name</th>
                     <th className="py-3 px-4">Start (UTC)</th>
                     <th className="py-3 px-4">End (UTC)</th>
@@ -1201,14 +1201,14 @@ export function PayoutScheduleStitchPage() {
                     <th className="py-3 px-4">Affected Schedules</th>
                     <th className="py-3 px-4">Interbank Reason / Notes</th>
                     <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-6 text-right">Actions</th>
+                    <th className="py-3 px-6 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-on-surface divide-y-0">
                   {blackouts.map((blk) => (
                     <tr key={blk.id} className="hover:bg-surface-container-low transition-colors">
                       <td className="py-4 px-6 font-semibold text-on-surface flex items-center gap-2">
-                        <MsIcon
+                        <PortalIcon
                           name={blk.icon}
                           className={`text-[16px] ${
                             blk.iconTone === "error" ? "text-error" : "text-tertiary"
@@ -1216,21 +1216,21 @@ export function PayoutScheduleStitchPage() {
                         />
                         <span>{blk.name}</span>
                       </td>
-                      <td className="py-4 px-4 font-mono text-tsc">{blk.startUtc}</td>
-                      <td className="py-4 px-4 font-mono text-tsc">{blk.endUtc}</td>
+                      <td className="py-4 px-4 font-mono text-muted-foreground">{blk.startUtc}</td>
+                      <td className="py-4 px-4 font-mono text-muted-foreground">{blk.endUtc}</td>
                       <td className="py-4 px-4 font-medium text-on-surface">{blk.duration}</td>
                       <td className="py-4 px-4">
                         <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[10px] font-bold">
                           {blk.affected}
                         </span>
                       </td>
-                      <td className="py-4 px-4 text-tsc max-w-xs truncate" title={blk.reason}>
+                      <td className="py-4 px-4 text-muted-foreground max-w-xs truncate" title={blk.reason}>
                         {blk.reason}
                       </td>
                       <td className="py-4 px-4">
                         {blk.status === "Past" ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-tsc text-[10px] font-semibold">
-                            <span className="w-1.5 h-1.5 rounded-full bg-tsc"></span>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface-container text-muted-foreground text-[10px] font-semibold">
+                            <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground"></span>
                             Past
                           </span>
                         ) : (
@@ -1240,15 +1240,15 @@ export function PayoutScheduleStitchPage() {
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-6 text-right">
-                        <div className="flex items-center justify-end gap-1 text-tsc">
+                      <td className="py-4 px-6 text-end">
+                        <div className="flex items-center justify-end gap-1 text-muted-foreground">
                           <button
                             type="button"
                             onClick={() => openEditBlackout(blk)}
                             className="p-1.5 rounded-lg hover:text-on-surface hover:bg-surface-container transition-colors"
                             title="Edit"
                           >
-                            <MsIcon name="edit" className="text-[16px]" />
+                            <PortalIcon name="edit" className="text-[16px]" />
                           </button>
                           <button
                             type="button"
@@ -1256,7 +1256,7 @@ export function PayoutScheduleStitchPage() {
                             className="p-1.5 rounded-lg hover:text-error hover:bg-surface-container transition-colors"
                             title="Delete"
                           >
-                            <MsIcon name="delete" className="text-[16px]" />
+                            <PortalIcon name="delete" className="text-[16px]" />
                           </button>
                         </div>
                       </td>
@@ -1270,20 +1270,20 @@ export function PayoutScheduleStitchPage() {
           <div className="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
             <div className="p-6 bg-surface-container-low flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-surface-container-highest flex items-center justify-center text-on-surface">
-                <MsIcon name="chat_bubble_outline" className="text-[20px]" />
+                <PortalIcon name="chat_bubble_outline" className="text-[20px]" />
               </div>
               <div>
                 <h2 className="font-headline font-semibold text-base text-on-surface">
                   Trader Portal Settlement Notice
                 </h2>
-                <p className="text-xs text-tsc">
+                <p className="text-xs text-muted-foreground">
                   This live text is dynamically rendered on trader payout request forms and withdrawal receipt dashboards
                 </p>
               </div>
             </div>
             <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8">
               <div className="lg:col-span-5 space-y-3">
-                <div className="flex items-center justify-between text-xs text-tsc">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span className="font-bold uppercase tracking-wider text-[11px]">Live Interactive Preview</span>
                   <span className="px-2 py-0.5 rounded bg-primary/10 text-primary font-bold text-[10px]">
                     Client Web App v3.4
@@ -1291,12 +1291,12 @@ export function PayoutScheduleStitchPage() {
                 </div>
                 <div className="p-5 rounded-xl bg-surface-container-low shadow-xs space-y-3">
                   <div className="flex items-start gap-3">
-                    <MsIcon name="info" className="text-primary text-[22px] shrink-0 mt-0.5" />
+                    <PortalIcon name="info" className="text-primary text-[22px] shrink-0 mt-0.5" />
                     <div className="space-y-2">
                       <div className="font-headline font-semibold text-xs text-on-surface tracking-tight">
                         Payout Policy &amp; Settlement SLA
                       </div>
-                      <p className="text-xs text-tsc leading-relaxed" id="preview-text">
+                      <p className="text-xs text-muted-foreground leading-relaxed" id="preview-text">
                         {noticeText}
                       </p>
                     </div>
@@ -1306,15 +1306,15 @@ export function PayoutScheduleStitchPage() {
                       className="mt-3 p-3 rounded-lg bg-secondary-container/60 flex items-start gap-2.5 text-xs text-on-secondary-container"
                       id="preview-alert-banner"
                     >
-                      <MsIcon name="event_note" className="text-tertiary text-[18px] shrink-0" />
+                      <PortalIcon name="event_note" className="text-tertiary text-[18px] shrink-0" />
                       <span className="leading-snug text-[11px]">
                         <strong>Clearing Notice:</strong> Bank wire settlement pauses during scheduled TARGET2 / Fedwire holidays. Crypto sweeps remain unaffected.
                       </span>
                     </div>
                   )}
                 </div>
-                <div className="text-[11px] text-tsc flex items-center gap-1.5">
-                  <MsIcon name="visibility" className="text-[14px] text-primary" />
+                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                  <PortalIcon name="visibility" className="text-[14px] text-primary" />
                   <span>Renders identically on iOS, Android, and Desktop Trader Terminals</span>
                 </div>
               </div>
@@ -1323,7 +1323,7 @@ export function PayoutScheduleStitchPage() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-semibold text-on-surface">Notice Body Content</label>
-                    <div className="flex items-center gap-1 text-[11px] text-tsc">
+                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
                       <span>Variables:</span>
                       <button
                         className="px-1.5 py-0.5 rounded bg-surface-container hover:bg-surface-container-high text-primary font-mono text-[10px]"
@@ -1350,11 +1350,11 @@ export function PayoutScheduleStitchPage() {
                   />
                 </div>
                 <div className="p-3.5 rounded-lg bg-surface-container flex items-center justify-between">
-                  <div className="space-y-0.5 pr-4">
+                  <div className="space-y-0.5 pe-4">
                     <div className="text-xs font-semibold text-on-surface">
                       Show Blackout Alert Banner automatically
                     </div>
-                    <div className="text-[11px] text-tsc">
+                    <div className="text-[11px] text-muted-foreground">
                       Display warning banner within 48h of upcoming bank holidays or scheduled HSM maintenance
                     </div>
                   </div>
@@ -1366,7 +1366,7 @@ export function PayoutScheduleStitchPage() {
                       id="toggle-alert-banner"
                       type="checkbox"
                     />
-                    <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    <div className="w-11 h-6 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                   </label>
                 </div>
                 <div className="flex items-center justify-end gap-3 pt-2">
@@ -1377,25 +1377,25 @@ export function PayoutScheduleStitchPage() {
                       setShowBlackoutBanner(true);
                       toast({ title: "Notice reset to system default" });
                     }}
-                    className="px-4 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-tsc hover:text-on-surface transition-colors"
+                    className="px-4 py-2 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors"
                   >
                     Reset to System Default
                   </button>
                   <button
                     type="button"
                     onClick={handleSaveNotice}
-                    className="px-4 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
+                    className="px-4 py-2 rounded-lg bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
                     id="btn-save-notice"
                   >
                     <span>Save Notice Changes</span>
-                    <MsIcon name="check" className="text-[16px]" />
+                    <PortalIcon name="check" className="text-[16px]" />
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-container-low flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-tsc">
+          <div className="p-4 rounded-xl bg-surface-container-low flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center gap-6">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-primary"></span>
@@ -1405,7 +1405,7 @@ export function PayoutScheduleStitchPage() {
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <MsIcon name="verified" className="text-[16px]" />
+                <PortalIcon name="verified" className="text-[16px]" />
                 <span>
                   SOX 404 Settlement Hash: <span className="font-mono text-on-surface">0x9c3d...b881</span>
                 </span>
@@ -1414,9 +1414,9 @@ export function PayoutScheduleStitchPage() {
                 Route: <span className="font-medium text-on-surface">LDN-GATEWAY-01</span>
               </div>
             </div>
-            <div className="text-[11px] text-tsc flex items-center gap-3">
+            <div className="text-[11px] text-muted-foreground flex items-center gap-3">
               <span>Dual Multi-Sig Escrow Active</span>
-              <span className="text-outline-variant">•</span>
+              <span className="text-muted-foreground/60">•</span>
               <span>Institutional Surveillance © 2025</span>
             </div>
           </div>
@@ -1435,26 +1435,26 @@ export function PayoutScheduleStitchPage() {
             onClick={() => setScheduleSheetOpen(false)}
             className="absolute inset-0 bg-on-surface/30 backdrop-blur-xs transition-opacity"
           ></div>
-          <div className="fixed inset-y-0 right-0 pl-10 max-w-full flex">
+          <div className="fixed inset-y-0 end-0 ps-10 max-w-full flex">
             <div className="w-screen max-w-md bg-surface-container-lowest shadow-xl flex flex-col">
               <div className="p-6 bg-surface-container-low flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                    <MsIcon name="calendar_add_on" className="text-[20px]" />
+                    <PortalIcon name="calendar_add_on" className="text-[20px]" />
                   </div>
                   <div>
                     <h3 className="font-headline font-semibold text-base text-on-surface" id="slide-over-title">
                       {editingScheduleId ? "Edit Settlement Schedule" : "Configure Settlement Schedule"}
                     </h3>
-                    <p className="text-[11px] text-tsc">Institutional Automated Batch Engine</p>
+                    <p className="text-[11px] text-muted-foreground">Institutional Automated Batch Engine</p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setScheduleSheetOpen(false)}
-                  className="p-1 rounded-lg text-tsc hover:bg-surface-container transition-colors"
+                  className="p-1 rounded-lg text-muted-foreground hover:bg-surface-container transition-colors"
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-6 space-y-5">
@@ -1546,7 +1546,7 @@ export function PayoutScheduleStitchPage() {
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-xs font-semibold text-on-surface">Compliance Fallback Behavior</label>
-                  <div className="p-3 rounded-lg bg-surface-container-low text-[11px] text-tsc space-y-1.5">
+                  <div className="p-3 rounded-lg bg-surface-container-low text-[11px] text-muted-foreground space-y-1.5">
                     <label className="flex items-center gap-2 text-on-surface cursor-pointer">
                       <input
                         checked={schFallback === "next_day"}
@@ -1574,14 +1574,14 @@ export function PayoutScheduleStitchPage() {
                 <button
                   type="button"
                   onClick={() => setScheduleSheetOpen(false)}
-                  className="px-4 py-2 rounded-lg bg-surface-container text-xs font-semibold text-tsc hover:text-on-surface transition-colors"
+                  className="px-4 py-2 rounded-lg bg-surface-container text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveSchedule}
-                  className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-on-primary-fixed-variant transition-colors"
+                  className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold hover:bg-on-primary-fixed-variant transition-colors"
                 >
                   Save Schedule
                 </button>
@@ -1603,14 +1603,14 @@ export function PayoutScheduleStitchPage() {
                 <h3 className="font-headline font-bold text-base text-on-surface">
                   {editingBlackoutId ? "Edit Blackout Window" : "Add Holiday / Maintenance Blackout"}
                 </h3>
-                <p className="text-[11px] text-tsc">Payouts automatically roll forward during active blackouts</p>
+                <p className="text-[11px] text-muted-foreground">Payouts automatically roll forward during active blackouts</p>
               </div>
               <button
                 type="button"
                 onClick={() => setBlackoutModalOpen(false)}
-                className="p-1.5 rounded-lg text-tsc hover:text-on-surface"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="p-5 space-y-4 text-xs">
@@ -1673,14 +1673,14 @@ export function PayoutScheduleStitchPage() {
               <button
                 type="button"
                 onClick={() => setBlackoutModalOpen(false)}
-                className="px-4 py-2 rounded-lg bg-surface-container text-xs font-semibold text-tsc hover:text-on-surface"
+                className="px-4 py-2 rounded-lg bg-surface-container text-xs font-semibold text-muted-foreground hover:text-on-surface"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleSaveBlackout}
-                className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
               >
                 Save Blackout Rule
               </button>
@@ -1706,9 +1706,9 @@ export function PayoutScheduleStitchPage() {
             <div className="p-6 sm:p-7 space-y-5">
               <div className="flex items-start gap-4">
                 <div className="relative shrink-0 w-12 h-12 rounded-2xl bg-secondary-container flex items-center justify-center text-primary shadow-sm">
-                  <MsIcon name="bolt" className="text-[26px]" />
-                  <span className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center text-[12px] shadow">
-                    <MsIcon name="schedule" className="text-[13px]" />
+                  <PortalIcon name="bolt" className="text-[26px]" />
+                  <span className="absolute -bottom-1 -end-1 w-5 h-5 rounded-full bg-tertiary text-on-tertiary flex items-center justify-center text-[12px] shadow">
+                    <PortalIcon name="schedule" className="text-[13px]" />
                   </span>
                 </div>
                 <div className="flex-1 min-w-0">
@@ -1720,7 +1720,7 @@ export function PayoutScheduleStitchPage() {
                   <h2 className="font-headline text-2xl font-bold text-on-surface leading-tight" id="dialog-title">
                     Trigger Immediate Batch Run?
                   </h2>
-                  <p className="text-sm text-tsc mt-1 leading-relaxed" id="dialog-subtitle">
+                  <p className="text-sm text-muted-foreground mt-1 leading-relaxed" id="dialog-subtitle">
                     You are about to execute{" "}
                     <strong className="text-on-surface font-semibold">
                       {runNowTarget === "ALL_DUE" ? "All Active Due Batch Schedules" : `“${runNowTarget.name}”`}
@@ -1731,7 +1731,7 @@ export function PayoutScheduleStitchPage() {
               </div>
 
               <div className="rounded-xl bg-surface-container-low p-4 space-y-3 shadow-inner">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-tsc flex items-center justify-between">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                   <span>Live Queue Impact Assessment</span>
                   <span className="flex items-center gap-1.5 text-primary text-[10px] font-bold">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
@@ -1740,24 +1740,24 @@ export function PayoutScheduleStitchPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                   <div className="p-3 rounded-lg bg-surface-container-lowest shadow-sm">
-                    <div className="text-[11px] text-tsc font-medium">Ready Payouts</div>
+                    <div className="text-[11px] text-muted-foreground font-medium">Ready Payouts</div>
                     <div className="text-lg font-headline font-bold text-on-surface mt-0.5 tabular-nums">
                       {runNowTarget === "ALL_DUE"
                         ? schedules.filter((s) => s.status === "Active").reduce((acc, s) => acc + s.readyPayouts, 0)
                         : runNowTarget.readyPayouts}{" "}
                       Requests
                     </div>
-                    <div className="text-[10px] text-tsc mt-0.5">In pending queue</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">In pending queue</div>
                   </div>
                   <div className="p-3 rounded-lg bg-surface-container-lowest shadow-sm">
-                    <div className="text-[11px] text-tsc font-medium">Gross Disbursement</div>
+                    <div className="text-[11px] text-muted-foreground font-medium">Gross Disbursement</div>
                     <div className="text-lg font-headline font-bold text-primary mt-0.5 tabular-nums">
                       {runNowTarget === "ALL_DUE" ? "$738,450.00" : runNowTarget.grossValue}
                     </div>
-                    <div className="text-[10px] text-tsc mt-0.5">USD equivalent value</div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">USD equivalent value</div>
                   </div>
                   <div className="p-3 rounded-lg bg-surface-container-lowest shadow-sm">
-                    <div className="text-[11px] text-tsc font-medium">Target Rails</div>
+                    <div className="text-[11px] text-muted-foreground font-medium">Target Rails</div>
                     <div className="text-xs font-bold text-on-surface mt-1 leading-tight">
                       {runNowTarget === "ALL_DUE" ? "Multi-Rail Treasury" : runNowTarget.methods.join(" · ")}
                     </div>
@@ -1773,7 +1773,7 @@ export function PayoutScheduleStitchPage() {
                   <select
                     value={executionReason}
                     onChange={(e) => setExecutionReason(e.target.value)}
-                    className="w-full bg-surface-container-low text-xs text-on-surface font-medium rounded-lg px-3 py-2.5 pr-8 appearance-none focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                    className="w-full bg-surface-container-low text-xs text-on-surface font-medium rounded-lg px-3 py-2.5 pe-8 appearance-none focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     id="execution-reason"
                   >
                     <option value="maintenance">Clearing Queue Ahead of Scheduled Node Maintenance</option>
@@ -1781,17 +1781,17 @@ export function PayoutScheduleStitchPage() {
                     <option value="liquidity-rebalance">Treasury Vault Rebalance / Pre-Weekend Clearing</option>
                     <option value="compliance-order">Desk Compliance / Expedited Manual Instruction</option>
                   </select>
-                  <MsIcon
+                  <PortalIcon
                     name="arrow_drop_down"
-                    className="absolute right-2.5 top-2.5 text-tsc text-[18px] pointer-events-none"
+                    className="absolute end-2.5 top-2.5 text-muted-foreground text-[18px] pointer-events-none"
                   />
                 </div>
               </div>
             </div>
 
             <div className="px-6 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 shadow-inner">
-              <div className="flex items-center gap-2 text-[11px] text-tsc">
-                <MsIcon name="lock" className="text-[15px] text-tertiary" />
+              <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                <PortalIcon name="lock" className="text-[15px] text-tertiary" />
                 <span>
                   Audit Spec <strong className="text-on-surface font-semibold">#SEC-17a-4</strong>
                 </span>
@@ -1806,13 +1806,13 @@ export function PayoutScheduleStitchPage() {
                   Cancel &amp; Await Scheduled Run
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 active:scale-[0.98]"
+                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-[#3d6749] text-primary-foreground text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 active:scale-[0.98]"
                   id="btn-execute"
                   type="button"
                   onClick={handleConfirmExecuteBatch}
                 >
                   <span>Execute Immediate Batch</span>
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                 </button>
               </div>
             </div>

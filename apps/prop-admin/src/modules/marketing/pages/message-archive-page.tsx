@@ -73,7 +73,7 @@ export function MessageArchivePage(){
   };
 
   const cols: Column<ArchivedMessage>[] = [
-    {key:"id",header:"Message",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>setDetailId(r.id)}>{r.id}<span className="block text-[10px] font-normal text-muted-foreground">{r.campaign||r.flow||"—"} · {r.channel}</span></button>},
+    {key:"id",header:"Message",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>setDetailId(r.id)}>{r.id}<span className="block text-[10px] font-normal text-muted-foreground">{r.campaign||r.flow||"—"} · {r.channel}</span></button>},
     {key:"to",header:"Recipient",cell:r=><span className="text-xs">{r.to}<span className="block text-[10px] text-muted-foreground">{r.consentState}</span></span>},
     {key:"snippet",header:"Match",cell:r=>{
       const hit = hits.find(h=>h.message.id===r.id);
@@ -107,8 +107,8 @@ export function MessageArchivePage(){
               </SelectContent>
             </Select>
             <Button size="sm" variant="outline" disabled={!canExport||rows.length===0} title={gateExport??"Exports the current result set"}
-              onClick={()=>runExport(rows.map(r=>r.id),format,`${rows.length} search result(s)`)}><Download className="mr-1 h-4 w-4"/>Export</Button>
-            <Button size="sm" variant="destructive" disabled={!canPurge} title={gatePurge} onClick={()=>setPurgeOpen(true)}><Trash2 className="mr-1 h-4 w-4"/>Purge</Button>
+              onClick={()=>runExport(rows.map(r=>r.id),format,`${rows.length} search result(s)`)}><Download className="me-1 h-4 w-4"/>Export</Button>
+            <Button size="sm" variant="destructive" disabled={!canPurge} title={gatePurge} onClick={()=>setPurgeOpen(true)}><Trash2 className="me-1 h-4 w-4"/>Purge</Button>
           </div>
         } />
       <PageContent>
@@ -167,15 +167,15 @@ export function MessageArchivePage(){
               <div className="mt-1 flex items-center gap-2">
                 <span className="font-mono">{detail.holdCase?.caseId ?? "hold"}</span>
                 {detail.holdCase?.caseId.startsWith("aml") && (
-                  <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={()=>navigate("aml-case",{id:detail.holdCase!.caseId})}><ExternalLink className="mr-1 h-3 w-3"/>Open AML case</Button>
+                  <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={()=>navigate("aml-case",{id:detail.holdCase!.caseId})}><ExternalLink className="me-1 h-3 w-3"/>Open AML case</Button>
                 )}
               </div>
             </CardContent></Card>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={!canExport} title={gateExport} onClick={()=>{const r=exportMessage(detail.id,"eml",user?.name??"operator"); if(r.ok){download(r.content,r.filename,r.mime); toast({title:"Exported .eml",description:`${r.filename} — full RFC 822 multipart message with X-* evidence headers.`});}}}><Download className="mr-1 h-3 w-3"/>Export .eml</Button>
-            <Button variant="outline" disabled={!canExport} title={gateExport} onClick={()=>{const r=exportMessage(detail.id,"pdf",user?.name??"operator"); if(r.ok){download(r.content,r.filename,r.mime); toast({title:"Exported .pdf",description:`${r.filename} — evidence record with timeline and snapshots.`});}}}><FileText className="mr-1 h-3 w-3"/>Export .pdf</Button>
-            <Button variant={detail.legalHold?"default":"outline"} onClick={()=>{const next=!detail.legalHold; setLegalHold(detail.id,next,next?"Operator hold from archive detail":""); recordAudit({action:`archive.legal_hold.${next?"on":"off"}`,entity:"message",entityId:detail.id,summary:`Legal hold ${next?"set":"removed"} for ${detail.id}`,severity:"warning",module:"marketing"}); setDetailId(null); toast({title:next?"Legal hold set":"Legal hold removed",description:next?"Purge job will refuse this message and name its hold case.":"Message is eligible for the next purge run."});}}><Lock className="mr-1 h-3 w-3"/>Legal hold</Button>
+            <Button variant="outline" disabled={!canExport} title={gateExport} onClick={()=>{const r=exportMessage(detail.id,"eml",user?.name??"operator"); if(r.ok){download(r.content,r.filename,r.mime); toast({title:"Exported .eml",description:`${r.filename} — full RFC 822 multipart message with X-* evidence headers.`});}}}><Download className="me-1 h-3 w-3"/>Export .eml</Button>
+            <Button variant="outline" disabled={!canExport} title={gateExport} onClick={()=>{const r=exportMessage(detail.id,"pdf",user?.name??"operator"); if(r.ok){download(r.content,r.filename,r.mime); toast({title:"Exported .pdf",description:`${r.filename} — evidence record with timeline and snapshots.`});}}}><FileText className="me-1 h-3 w-3"/>Export .pdf</Button>
+            <Button variant={detail.legalHold?"default":"outline"} onClick={()=>{const next=!detail.legalHold; setLegalHold(detail.id,next,next?"Operator hold from archive detail":""); recordAudit({action:`archive.legal_hold.${next?"on":"off"}`,entity:"message",entityId:detail.id,summary:`Legal hold ${next?"set":"removed"} for ${detail.id}`,severity:"warning",module:"marketing"}); setDetailId(null); toast({title:next?"Legal hold set":"Legal hold removed",description:next?"Purge job will refuse this message and name its hold case.":"Message is eligible for the next purge run."});}}><Lock className="me-1 h-3 w-3"/>Legal hold</Button>
           </div>
         </div>}
       </SheetContent></Sheet>

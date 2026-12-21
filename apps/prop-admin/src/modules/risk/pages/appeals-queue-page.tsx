@@ -236,7 +236,7 @@ export function AppealsQueuePage() {
             <button
               type="button"
               onClick={() => navigate("risk-rule-engine")}
-              className="ml-auto text-xs font-medium text-primary hover:underline"
+              className="ms-auto text-xs font-medium text-primary hover:underline"
             >
               Rule versions →
             </button>
@@ -249,41 +249,75 @@ export function AppealsQueuePage() {
           </div>
         ) : (
           <>
-            {/* Compact Queue Selector Strip */}
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {/* Compact Queue Selector Strip + Mobile 44px Quick-Adjudication Actions */}
+            <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
               {rows.map((a) => {
                 const isSelected = selected?.id === a.id;
                 const st = effectiveStatus(a);
+                const actionable = canAdjudicate && isActionable(st);
                 return (
-                  <button
+                  <div
                     key={a.id}
-                    type="button"
-                    onClick={() => setSelectedId(a.id)}
-                    className={`rounded-xl border p-3 text-left transition-all ${
+                    className={`rounded-xl border p-3 transition-all ${
                       isSelected
                         ? "border-primary bg-primary/5 ring-2 ring-primary/30"
                         : "bg-card hover:bg-muted/40"
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-bold text-foreground">{a.id}</span>
-                      <Badge variant={STATUS_BADGE[st].variant} className="text-[10px]">
-                        {STATUS_BADGE[st].label}
-                      </Badge>
-                    </div>
-                    <p className="mt-1 truncate text-xs font-semibold text-foreground">
-                      {a.traderId}{" "}
-                      <span className="font-mono font-normal text-muted-foreground">
-                        ({a.accountId})
-                      </span>
-                    </p>
-                    <p className="mt-0.5 flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>{KIND_LABEL[a.kind]}</span>
-                      <span className="font-mono">
-                        {a.evidence.breachSnapshot?.symbol ?? a.evidence.ruleId ?? "—"}
-                      </span>
-                    </p>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedId(a.id)}
+                      className="block w-full text-start focus-visible:outline-none"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-bold text-foreground">{a.id}</span>
+                        <Badge variant={STATUS_BADGE[st].variant} className="text-[10px]">
+                          {STATUS_BADGE[st].label}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 truncate text-xs font-semibold text-foreground">
+                        {a.traderId}{" "}
+                        <span className="font-mono font-normal text-muted-foreground">
+                          ({a.accountId})
+                        </span>
+                      </p>
+                      <p className="mt-0.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span>{KIND_LABEL[a.kind]}</span>
+                        <span className="font-mono">
+                          {a.evidence.breachSnapshot?.symbol ?? a.evidence.ruleId ?? "—"}
+                        </span>
+                      </p>
+                    </button>
+                    {actionable ? (
+                      <div className="mt-3 flex flex-wrap gap-2 border-t border-border/60 pt-2.5 md:hidden">
+                        {st === "open" ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            className="min-h-[44px] flex-1 gap-1 text-xs"
+                            onClick={() => markUnderReview(a)}
+                          >
+                            <Clock className="h-3.5 w-3.5" /> Review
+                          </Button>
+                        ) : null}
+                        <Button
+                          size="sm"
+                          className="min-h-[44px] flex-1 gap-1 text-xs"
+                          onClick={() => openVerdict(a, "accepted", "reverse")}
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Reverse
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="min-h-[44px] flex-1 gap-1 text-xs"
+                          onClick={() => openVerdict(a, "rejected")}
+                        >
+                          <XCircle className="h-3.5 w-3.5" /> Uphold
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
@@ -534,15 +568,15 @@ export function AppealsQueuePage() {
                           Positions Liquidated at Breach ({snapshot.openPositionsAtLiquidation.length})
                         </p>
                         <div className="overflow-x-auto rounded-lg border">
-                          <table className="w-full text-left text-xs">
+                          <table className="w-full text-start text-xs">
                             <thead className="bg-muted/50 text-[11px] font-medium text-muted-foreground">
                               <tr>
                                 <th className="px-2.5 py-2">Ticket</th>
                                 <th className="px-2.5 py-2">Symbol</th>
                                 <th className="px-2.5 py-2">Side</th>
-                                <th className="px-2.5 py-2 text-right">Lots</th>
-                                <th className="px-2.5 py-2 text-right">Entry → Liq.</th>
-                                <th className="px-2.5 py-2 text-right">P&amp;L</th>
+                                <th className="px-2.5 py-2 text-end">Lots</th>
+                                <th className="px-2.5 py-2 text-end">Entry → Liq.</th>
+                                <th className="px-2.5 py-2 text-end">P&amp;L</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y">
@@ -555,11 +589,11 @@ export function AppealsQueuePage() {
                                       {pos.side}
                                     </span>
                                   </td>
-                                  <td className="px-2.5 py-2 text-right font-mono tabular-nums">{pos.lots}</td>
-                                  <td className="px-2.5 py-2 text-right font-mono text-[11px] tabular-nums">
+                                  <td className="px-2.5 py-2 text-end font-mono tabular-nums">{pos.lots}</td>
+                                  <td className="px-2.5 py-2 text-end font-mono text-[11px] tabular-nums">
                                     {pos.entryPrice} → {pos.liquidationPrice}
                                   </td>
-                                  <td className="px-2.5 py-2 text-right font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                                  <td className="px-2.5 py-2 text-end font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                                     {formatCurrencyValue(pos.pnlUsd, currency)}
                                   </td>
                                 </tr>

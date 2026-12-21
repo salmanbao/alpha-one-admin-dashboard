@@ -419,7 +419,7 @@ export function UnifiedConnectorWizard({
                   <span>Step 5 · Sandbox Dry-Run &amp; Go-Live Activation</span>
                 </div>
                 <Button type="button" size="sm" variant="outline" onClick={handleRunDryRun}>
-                  <Play className="mr-1.5 h-3.5 w-3.5" />
+                  <Play className="me-1.5 h-3.5 w-3.5" />
                   Run Sandbox Dry-Run
                 </Button>
               </div>
@@ -464,7 +464,7 @@ export function UnifiedConnectorWizard({
             disabled={step === 1}
             onClick={() => setStep((s) => Math.max(1, s - 1))}
           >
-            <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+            <ChevronLeft className="me-1 h-3.5 w-3.5" />
             Back
           </Button>
           <div className="flex items-center gap-2">
@@ -474,11 +474,11 @@ export function UnifiedConnectorWizard({
             {step < 5 ? (
               <Button type="button" size="sm" onClick={() => setStep((s) => Math.min(5, s + 1))}>
                 Next Step
-                <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                <ChevronRight className="ms-1 h-3.5 w-3.5" />
               </Button>
             ) : (
               <Button type="button" size="sm" onClick={handleSaveGoLive}>
-                <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                 Save &amp; Go Live
               </Button>
             )}

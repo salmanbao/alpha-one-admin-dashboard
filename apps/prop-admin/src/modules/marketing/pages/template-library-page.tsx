@@ -123,7 +123,7 @@ export function TemplateLibraryPage() {
         icon={LayoutTemplate}
         actions={
           <Button size="sm" onClick={() => navigate("automation-flows")}>
-            <Rocket className="mr-1 h-4 w-4" /> New flow
+            <Rocket className="me-1 h-4 w-4" /> New flow
           </Button>
         }
       />
@@ -132,18 +132,18 @@ export function TemplateLibraryPage() {
         {/* Toolbar */}
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search templates…"
-              className="pl-8"
+              className="ps-8"
               aria-label="Search templates"
             />
           </div>
           <Select value={category} onValueChange={(v) => setCategory(v as (typeof CATEGORIES)[number])}>
             <SelectTrigger className="w-full sm:w-[170px]" aria-label="Category filter">
-              <Filter className="mr-1 h-3.5 w-3.5" />
+              <Filter className="me-1 h-3.5 w-3.5" />
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -169,7 +169,7 @@ export function TemplateLibraryPage() {
         {/* Launch preset set */}
         <div className="rounded-lg border bg-muted/30 p-3">
           <p className="text-xs font-semibold">
-            Launch preset set <Badge variant="secondary" className="ml-1 text-[9px]">Day one</Badge>
+            Launch preset set <Badge variant="secondary" className="ms-1 text-[9px]">Day one</Badge>
           </p>
           <p className="mt-0.5 text-[11px] text-muted-foreground">
             Welcome &amp; KYC nudge series · Challenge passed upsell · Payout approved celebration · Dormant 30-day
@@ -236,7 +236,7 @@ export function TemplateLibraryPage() {
                       Preview
                     </Button>
                     <Button size="sm" className="flex-1 h-7 text-xs" onClick={() => applyTemplate(t)}>
-                      Use template <ArrowRight className="ml-1 h-3 w-3" />
+                      Use template <ArrowRight className="ms-1 h-3 w-3" />
                     </Button>
                   </div>
                 </CardContent>
@@ -313,7 +313,7 @@ export function TemplateLibraryPage() {
 
                 <div className="flex gap-2">
                   <Button className="flex-1" onClick={() => applyTemplate(preview)}>
-                    <Rocket className="mr-1 h-4 w-4" /> Use template
+                    <Rocket className="me-1 h-4 w-4" /> Use template
                   </Button>
                   <Button variant="outline" onClick={() => setPreview(null)}>
                     Close

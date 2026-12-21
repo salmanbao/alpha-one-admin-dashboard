@@ -14,7 +14,7 @@ export function AmlAlertsPage(){
   const { navigate } = usePlatform();
   const rows = listAmlAlerts();
   const cols: Column<AmlCase>[] = [
-    {key:"id",header:"Alert",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>navigate("aml-case",{id:r.id})}>{r.id}<span className="block text-[10px] text-muted-foreground font-normal">{r.typology}</span></button>},
+    {key:"id",header:"Alert",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>navigate("aml-case",{id:r.id})}>{r.id}<span className="block text-[10px] text-muted-foreground font-normal">{r.typology}</span></button>},
     {key:"trader",header:"Trader",cell:r=><span>{r.traderName}<span className="block text-[10px] text-muted-foreground">{r.email}</span></span>},
     {key:"risk",header:"Risk",cell:r=><StatusBadge tone={tone(r.risk) as any}>{r.risk}</StatusBadge>},
     {key:"amt",header:"Amount",numeric:true,cell:r=>`${r.currency} ${r.amount.toLocaleString()}`},

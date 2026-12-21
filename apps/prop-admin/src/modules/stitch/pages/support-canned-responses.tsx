@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/audit";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -620,7 +620,7 @@ export function SupportCannedResponsesStitchPage() {
     <>
       <div className="flex flex-col w-full">
         <div className="w-full bg-surface-container-low px-8 py-3 flex items-center justify-between flex-wrap gap-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-tsc">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <button
               className="hover:text-on-surface transition-colors cursor-pointer uppercase"
               type="button"
@@ -628,7 +628,7 @@ export function SupportCannedResponsesStitchPage() {
             >
               Operations
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <button
               className="hover:text-on-surface transition-colors cursor-pointer uppercase"
               type="button"
@@ -636,7 +636,7 @@ export function SupportCannedResponsesStitchPage() {
             >
               Support &amp; Helpdesk
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span className="text-primary font-bold">Canned Responses</span>
           </div>
           <div className="flex items-center gap-3 text-xs bg-surface-container px-3.5 py-1.5 rounded-full">
@@ -644,13 +644,13 @@ export function SupportCannedResponsesStitchPage() {
               <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
               MACRO ENGINE: Synchronized
             </span>
-            <span className="text-outline-variant">•</span>
-            <span className="text-tsc font-mono text-[11px]">{activeCount} Active Macros</span>
-            <span className="text-outline-variant">•</span>
-            <span className="text-tsc">
+            <span className="text-muted-foreground/60">•</span>
+            <span className="text-muted-foreground font-mono text-[11px]">{activeCount} Active Macros</span>
+            <span className="text-muted-foreground/60">•</span>
+            <span className="text-muted-foreground">
               Latency: <span className="font-mono font-semibold text-primary">&lt;1ms</span>
             </span>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <span className="font-mono text-[11px] text-tertiary">LND-PROD-01 (14ms)</span>
           </div>
         </div>
@@ -658,18 +658,18 @@ export function SupportCannedResponsesStitchPage() {
         <div className="px-8 pt-8 pb-6 flex items-start justify-between flex-wrap gap-6">
           <div className="flex items-start gap-4 max-w-2xl">
             <div className="w-12 h-12 rounded-xl bg-primary-fixed/60 flex items-center justify-center text-primary shadow-sm shrink-0 mt-1">
-              <MsIcon name="description" className="text-[26px]" />
+              <PortalIcon name="description" className="text-[26px]" />
             </div>
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="font-headline font-bold text-2xl lg:text-3xl text-on-surface tracking-tight leading-tight">
                   Canned Responses
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed-variant">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed text-primary-foreground-fixed-variant">
                   v3.4 Governance
                 </span>
               </div>
-              <p className="text-tsc text-sm mt-1.5 leading-relaxed">
+              <p className="text-muted-foreground text-sm mt-1.5 leading-relaxed">
                 Operational macros and reusable response templates — author, govern, and streamline tier-1 &amp; tier-2
                 trader resolution workflows with automated merge telemetry.
               </p>
@@ -681,16 +681,16 @@ export function SupportCannedResponsesStitchPage() {
               type="button"
               onClick={() => navigate("audit")}
             >
-              <MsIcon name="history" className="text-[18px]" />
+              <PortalIcon name="history" className="text-[18px]" />
               Audit Log
             </button>
             <button
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-sm font-semibold shadow-sm transition-all"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-sm font-semibold shadow-sm transition-all"
               id="btn-new-macro"
               type="button"
               onClick={openCreateDrawer}
             >
-              <MsIcon name="add" className="text-[20px]" />
+              <PortalIcon name="add" className="text-[20px]" />
               New Response
             </button>
           </div>
@@ -700,9 +700,9 @@ export function SupportCannedResponsesStitchPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-surface-container p-5 rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Total Responses</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Responses</span>
                 <div className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
-                  <MsIcon name="collections_bookmark" className="text-[18px]" />
+                  <PortalIcon name="collections_bookmark" className="text-[18px]" />
                 </div>
               </div>
               <div className="mt-4">
@@ -710,7 +710,7 @@ export function SupportCannedResponsesStitchPage() {
                   <span className="font-headline text-3xl font-bold text-on-surface">{macros.length}</span>
                   <span className="text-xs font-semibold text-primary">+{macros.length - 4} curated</span>
                 </div>
-                <p className="text-xs text-tsc mt-1">Full library across 6 desks</p>
+                <p className="text-xs text-muted-foreground mt-1">Full library across 6 desks</p>
               </div>
               <div className="mt-3 w-full bg-surface-container-highest rounded-full h-1">
                 <div className="bg-primary h-full rounded-full" style={{ width: "82%" }}></div>
@@ -719,8 +719,8 @@ export function SupportCannedResponsesStitchPage() {
 
             <div className="bg-surface-container p-5 rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Active Responses</span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Responses</span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                   Enforced
                 </span>
               </div>
@@ -731,9 +731,9 @@ export function SupportCannedResponsesStitchPage() {
                     {macros.length > 0 ? Math.round((activeCount / macros.length) * 100) : 0}% Live
                   </span>
                 </div>
-                <p className="text-xs text-tsc mt-1">{macros.length - activeCount} Drafts &amp; Archived</p>
+                <p className="text-xs text-muted-foreground mt-1">{macros.length - activeCount} Drafts &amp; Archived</p>
               </div>
-              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-tsc">
+              <div className="mt-3 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                 <span>Zero outdated syntax tokens</span>
               </div>
@@ -741,9 +741,9 @@ export function SupportCannedResponsesStitchPage() {
 
             <div className="bg-surface-container p-5 rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Most Used Macro</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Most Used Macro</span>
                 <div className="w-8 h-8 rounded-lg bg-tertiary-fixed/60 flex items-center justify-center text-tertiary">
-                  <MsIcon name="local_fire_department" className="text-[18px]" />
+                  <PortalIcon name="local_fire_department" className="text-[18px]" />
                 </div>
               </div>
               <div className="mt-2">
@@ -754,7 +754,7 @@ export function SupportCannedResponsesStitchPage() {
                   <span className="font-mono text-base font-bold text-tertiary">
                     {mostUsedMacro.usage30d.toLocaleString()}
                   </span>
-                  <span className="text-xs text-tsc">dispatches</span>
+                  <span className="text-xs text-muted-foreground">dispatches</span>
                 </div>
                 <div className="mt-1.5 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-secondary-container text-on-secondary-container">
                   {totalUses > 0 ? Math.round((mostUsedMacro.usage30d / totalUses) * 100) : 0}% of all ticket
@@ -768,9 +768,9 @@ export function SupportCannedResponsesStitchPage() {
 
             <div className="bg-surface-container p-5 rounded-xl shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Total 30d Dispatches</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total 30d Dispatches</span>
                 <div className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
-                  <MsIcon name="check_circle" className="text-[18px]" />
+                  <PortalIcon name="check_circle" className="text-[18px]" />
                 </div>
               </div>
               <div className="mt-4">
@@ -778,14 +778,14 @@ export function SupportCannedResponsesStitchPage() {
                   <span className="font-headline text-3xl font-bold text-on-surface">
                     {totalUses.toLocaleString()}
                   </span>
-                  <span className="text-xs font-mono text-tsc">/ 30d</span>
+                  <span className="text-xs font-mono text-muted-foreground">/ 30d</span>
                 </div>
                 <p className="text-xs font-semibold text-primary mt-1 flex items-center gap-1">
-                  <MsIcon name="trending_up" className="text-[14px]" />
+                  <PortalIcon name="trending_up" className="text-[14px]" />
                   +18% deflection efficiency
                 </p>
               </div>
-              <div className="mt-3 flex items-center justify-between text-[11px] text-tsc">
+              <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>Target: 3,500 / mo</span>
                 <span className="font-semibold text-primary">{Math.round((totalUses / 3500) * 100)}% achieved</span>
               </div>
@@ -795,9 +795,9 @@ export function SupportCannedResponsesStitchPage() {
           <div className="bg-surface-container p-3 rounded-xl flex items-center justify-between flex-wrap gap-3 shadow-sm">
             <div className="flex items-center gap-3 flex-1 min-w-[320px] flex-wrap">
               <div className="relative flex-1 min-w-[240px]">
-                <MsIcon name="search" className="absolute left-3 top-2.5 text-[18px] text-outline" />
+                <PortalIcon name="search" className="absolute start-3 top-2.5 text-[18px] text-outline" />
                 <input
-                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-surface-container-lowest text-xs text-on-surface placeholder:text-outline outline-none focus:ring-2 focus:ring-primary/40 font-body transition-all"
+                  className="w-full ps-9 pe-4 py-2 rounded-xl bg-surface-container-lowest text-xs text-on-surface placeholder:text-outline outline-none focus:ring-2 focus:ring-primary/40 font-body transition-all"
                   id="macro-search-input"
                   placeholder="Search title, token, body preview (#macro-id)..."
                   type="text"
@@ -810,7 +810,7 @@ export function SupportCannedResponsesStitchPage() {
               </div>
               <div className="relative">
                 <select
-                  className="appearance-none bg-surface-container-lowest text-xs font-medium text-on-surface px-3 py-2 pr-8 rounded-xl outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+                  className="appearance-none bg-surface-container-lowest text-xs font-medium text-on-surface px-3 py-2 pe-8 rounded-xl outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
                   id="category-select"
                   value={categoryFilter}
                   onChange={(e) => {
@@ -826,9 +826,9 @@ export function SupportCannedResponsesStitchPage() {
                   <option value="billing">Refund &amp; Billing</option>
                   <option value="greeting">Greetings &amp; Closings</option>
                 </select>
-                <MsIcon
+                <PortalIcon
                   name="expand_more"
-                  className="absolute right-2 top-2 text-[16px] text-tsc pointer-events-none"
+                  className="absolute end-2 top-2 text-[16px] text-muted-foreground pointer-events-none"
                 />
               </div>
 
@@ -840,7 +840,7 @@ export function SupportCannedResponsesStitchPage() {
                       key={tag.value}
                       className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all ${
                         isActive
-                          ? "bg-primary text-on-primary shadow-sm"
+                          ? "bg-primary text-primary-foreground shadow-sm"
                           : "bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant"
                       }`}
                       type="button"
@@ -874,7 +874,7 @@ export function SupportCannedResponsesStitchPage() {
                       }}
                     />
                     <button
-                      className="px-2 py-1 rounded-lg bg-primary text-on-primary text-[11px] font-bold"
+                      className="px-2 py-1 rounded-lg bg-primary text-primary-foreground text-[11px] font-bold"
                       type="button"
                       onClick={() => {
                         if (newFilterTagInput.trim()) {
@@ -897,7 +897,7 @@ export function SupportCannedResponsesStitchPage() {
                     type="button"
                     onClick={() => setAddingFilterTag(true)}
                   >
-                    <MsIcon name="add" className="text-[14px]" />
+                    <PortalIcon name="add" className="text-[14px]" />
                     Tag
                   </button>
                 )}
@@ -905,7 +905,7 @@ export function SupportCannedResponsesStitchPage() {
 
               <div className="relative">
                 <select
-                  className="appearance-none bg-surface-container-lowest text-xs font-medium text-on-surface px-3 py-2 pr-8 rounded-xl outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
+                  className="appearance-none bg-surface-container-lowest text-xs font-medium text-on-surface px-3 py-2 pe-8 rounded-xl outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer"
                   id="status-select"
                   value={statusFilter}
                   onChange={(e) => {
@@ -918,25 +918,25 @@ export function SupportCannedResponsesStitchPage() {
                   <option value="draft">Draft</option>
                   <option value="archived">Archived</option>
                 </select>
-                <MsIcon
+                <PortalIcon
                   name="expand_more"
-                  className="absolute right-2 top-2 text-[16px] text-tsc pointer-events-none"
+                  className="absolute end-2 top-2 text-[16px] text-muted-foreground pointer-events-none"
                 />
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="text-xs text-tsc">
+              <span className="text-xs text-muted-foreground">
                 Showing <strong className="text-on-surface font-semibold">{filteredMacros.length}</strong> of{" "}
                 {macros.length} macros
               </span>
               <button
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-xs font-semibold text-tsc hover:text-on-surface transition-all"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-xs font-semibold text-muted-foreground hover:text-on-surface transition-all"
                 id="btn-reset-filter"
                 type="button"
                 onClick={resetFilters}
               >
-                <MsIcon name="restart_alt" className="text-[15px]" />
+                <PortalIcon name="restart_alt" className="text-[15px]" />
                 Reset
               </button>
             </div>
@@ -949,7 +949,7 @@ export function SupportCannedResponsesStitchPage() {
                   <h2 className="font-headline font-bold text-base text-on-surface">
                     Responses ({activeCount} Active)
                   </h2>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary text-on-primary">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary text-primary-foreground">
                     Live Desks
                   </span>
                 </div>
@@ -959,27 +959,27 @@ export function SupportCannedResponsesStitchPage() {
                     type="button"
                     onClick={() => setBulkMenuOpen((v) => !v)}
                   >
-                    <MsIcon name="select_all" className="text-[16px]" />
+                    <PortalIcon name="select_all" className="text-[16px]" />
                     Bulk Actions ({checkedIds.length})
                   </button>
                   {bulkMenuOpen && (
-                    <div className="absolute right-36 top-9 z-30 w-44 bg-surface-container-lowest rounded-xl shadow-xl p-1.5 space-y-1 text-xs">
+                    <div className="absolute end-36 top-9 z-30 w-44 bg-surface-container-lowest rounded-xl shadow-xl p-1.5 space-y-1 text-xs">
                       <button
-                        className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-surface-container font-semibold text-primary"
+                        className="w-full text-start px-3 py-1.5 rounded-lg hover:bg-surface-container font-semibold text-primary"
                         type="button"
                         onClick={() => handleBulkAction("Published")}
                       >
                         Publish Selected
                       </button>
                       <button
-                        className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-surface-container font-semibold text-tertiary"
+                        className="w-full text-start px-3 py-1.5 rounded-lg hover:bg-surface-container font-semibold text-tertiary"
                         type="button"
                         onClick={() => handleBulkAction("Draft Review")}
                       >
                         Move to Draft Review
                       </button>
                       <button
-                        className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-error-container/30 font-semibold text-error"
+                        className="w-full text-start px-3 py-1.5 rounded-lg hover:bg-error-container/30 font-semibold text-error"
                         type="button"
                         onClick={() => handleBulkAction("Archived")}
                       >
@@ -992,15 +992,15 @@ export function SupportCannedResponsesStitchPage() {
                     type="button"
                     onClick={handleExportCsv}
                   >
-                    <MsIcon name="download" className="text-[16px]" />
+                    <PortalIcon name="download" className="text-[16px]" />
                     Export Macro CSV
                   </button>
                 </div>
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-surface-container-highest/60 text-tsc uppercase tracking-wider font-bold text-[10px]">
+                <table className="w-full text-start text-xs">
+                  <thead className="bg-surface-container-highest/60 text-muted-foreground uppercase tracking-wider font-bold text-[10px]">
                     <tr>
                       <th className="py-3 px-4 w-8">
                         <input
@@ -1014,7 +1014,7 @@ export function SupportCannedResponsesStitchPage() {
                       <th className="py-3 px-3">Category</th>
                       <th className="py-3 px-3">Body Preview</th>
                       <th className="py-3 px-3">Tags</th>
-                      <th className="py-3 px-3 text-right">30d Uses</th>
+                      <th className="py-3 px-3 text-end">30d Uses</th>
                       <th className="py-3 px-3">Last Edited</th>
                       <th className="py-3 px-3">Status</th>
                       <th className="py-3 px-4 text-center">Actions</th>
@@ -1023,7 +1023,7 @@ export function SupportCannedResponsesStitchPage() {
                   <tbody className="divide-y-0 text-on-surface font-body" id="macro-table-body">
                     {paginatedMacros.length === 0 ? (
                       <tr>
-                        <td className="py-10 px-4 text-center text-tsc" colSpan={9}>
+                        <td className="py-10 px-4 text-center text-muted-foreground" colSpan={9}>
                           No canned responses match your current filters.{" "}
                           <button className="text-primary font-bold underline" type="button" onClick={resetFilters}>
                             Reset filters
@@ -1068,14 +1068,14 @@ export function SupportCannedResponsesStitchPage() {
                                       ? "bg-primary"
                                       : macro.status === "Draft Review"
                                         ? "bg-tertiary"
-                                        : "bg-outline-variant"
+                                        : "bg-border"
                                   }`}
                                 ></span>
                                 <div className="font-semibold text-on-surface text-xs leading-snug group-hover:text-primary transition-colors">
                                   {macro.title}
                                 </div>
                               </div>
-                              <div className="font-mono text-[10px] text-tsc pl-4">#{macro.id}</div>
+                              <div className="font-mono text-[10px] text-muted-foreground ps-4">#{macro.id}</div>
                             </td>
                             <td className="py-3.5 px-3 whitespace-nowrap">
                               <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-surface-container-high text-on-surface">
@@ -1083,7 +1083,7 @@ export function SupportCannedResponsesStitchPage() {
                               </span>
                             </td>
                             <td className="py-3.5 px-3 max-w-[160px]">
-                              <p className="truncate text-tsc text-[11px] font-mono leading-tight">
+                              <p className="truncate text-muted-foreground text-[11px] font-mono leading-tight">
                                 {macro.body.replace(/\n+/g, " ")}
                               </p>
                             </td>
@@ -1092,18 +1092,18 @@ export function SupportCannedResponsesStitchPage() {
                                 {macro.tags.slice(0, 2).map((t) => (
                                   <span
                                     key={t}
-                                    className="px-1.5 py-0.5 rounded text-[10px] bg-surface-container-highest text-tsc"
+                                    className="px-1.5 py-0.5 rounded text-[10px] bg-surface-container-highest text-muted-foreground"
                                   >
                                     {t}
                                   </span>
                                 ))}
                               </div>
                             </td>
-                            <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                            <td className="py-3.5 px-3 text-end whitespace-nowrap">
                               <span className="font-mono font-bold text-on-surface text-xs">
                                 {macro.usage30d.toLocaleString()}
                               </span>
-                              <div className="w-12 h-1 bg-surface-container-highest rounded-full ml-auto mt-1 overflow-hidden">
+                              <div className="w-12 h-1 bg-surface-container-highest rounded-full ms-auto mt-1 overflow-hidden">
                                 <div
                                   className={`h-full rounded-full ${
                                     macro.status === "Draft Review"
@@ -1116,13 +1116,13 @@ export function SupportCannedResponsesStitchPage() {
                                 ></div>
                               </div>
                             </td>
-                            <td className="py-3.5 px-3 whitespace-nowrap text-tsc text-[11px]">
+                            <td className="py-3.5 px-3 whitespace-nowrap text-muted-foreground text-[11px]">
                               <span>{macro.lastEdited}</span>
                               <span className="block text-[10px] text-outline">{macro.author}</span>
                             </td>
                             <td className="py-3.5 px-3 whitespace-nowrap">
                               {macro.status === "Published" && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                                   Published
                                 </span>
                               )}
@@ -1132,7 +1132,7 @@ export function SupportCannedResponsesStitchPage() {
                                 </span>
                               )}
                               {macro.status === "Archived" && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant text-tsc">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-variant text-muted-foreground">
                                   Archived
                                 </span>
                               )}
@@ -1148,23 +1148,23 @@ export function SupportCannedResponsesStitchPage() {
                                   type="button"
                                   onClick={() => setSelectedMacroId(macro.id)}
                                 >
-                                  <MsIcon name="visibility" className="text-[16px]" />
+                                  <PortalIcon name="visibility" className="text-[16px]" />
                                 </button>
                                 <button
-                                  className="p-1 rounded-lg hover:bg-surface-container-highest text-tsc"
+                                  className="p-1 rounded-lg hover:bg-surface-container-highest text-muted-foreground"
                                   title="Edit Macro"
                                   type="button"
                                   onClick={() => openEditDrawer(macro)}
                                 >
-                                  <MsIcon name="edit" className="text-[16px]" />
+                                  <PortalIcon name="edit" className="text-[16px]" />
                                 </button>
                                 <button
-                                  className="p-1 rounded-lg hover:bg-surface-container-highest text-tsc"
+                                  className="p-1 rounded-lg hover:bg-surface-container-highest text-muted-foreground"
                                   title="Duplicate"
                                   type="button"
                                   onClick={() => handleDuplicate(macro)}
                                 >
-                                  <MsIcon name="content_copy" className="text-[16px]" />
+                                  <PortalIcon name="content_copy" className="text-[16px]" />
                                 </button>
                                 {macro.status === "Archived" ? (
                                   <button
@@ -1173,16 +1173,16 @@ export function SupportCannedResponsesStitchPage() {
                                     type="button"
                                     onClick={() => handleUnarchive(macro)}
                                   >
-                                    <MsIcon name="unarchive" className="text-[16px]" />
+                                    <PortalIcon name="unarchive" className="text-[16px]" />
                                   </button>
                                 ) : (
                                   <button
-                                    className="p-1 rounded-lg hover:bg-error-container/40 text-tsc hover:text-error"
+                                    className="p-1 rounded-lg hover:bg-error-container/40 text-muted-foreground hover:text-error"
                                     title="Archive Macro"
                                     type="button"
                                     onClick={() => handleOpenArchiveModal(macro)}
                                   >
-                                    <MsIcon name="archive" className="text-[16px]" />
+                                    <PortalIcon name="archive" className="text-[16px]" />
                                   </button>
                                 )}
                               </div>
@@ -1195,7 +1195,7 @@ export function SupportCannedResponsesStitchPage() {
                 </table>
               </div>
 
-              <div className="p-4 bg-surface-container-high flex items-center justify-between text-xs text-tsc flex-wrap gap-3">
+              <div className="p-4 bg-surface-container-high flex items-center justify-between text-xs text-muted-foreground flex-wrap gap-3">
                 <div className="flex items-center gap-2">
                   <span>
                     Showing{" "}
@@ -1205,7 +1205,7 @@ export function SupportCannedResponsesStitchPage() {
                     </span>{" "}
                     of {filteredMacros.length} entries
                   </span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span>
                     Batch sync: <span className="font-mono text-primary font-semibold">Active</span>
                   </span>
@@ -1224,7 +1224,7 @@ export function SupportCannedResponsesStitchPage() {
                       key={n}
                       className={`px-2.5 py-1 rounded-lg font-semibold ${
                         n === safePage
-                          ? "bg-primary text-on-primary"
+                          ? "bg-primary text-primary-foreground"
                           : "bg-surface-container hover:bg-surface-container-lowest text-on-surface"
                       }`}
                       type="button"
@@ -1252,7 +1252,7 @@ export function SupportCannedResponsesStitchPage() {
                   <h3 className="font-headline font-bold text-base text-on-surface">Macro Inspector</h3>
                 </div>
                 <span
-                  className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-on-primary-fixed-variant"
+                  className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-primary-foreground-fixed-variant"
                   id="preview-macro-badge"
                 >
                   #{selectedMacro.id}
@@ -1262,7 +1262,7 @@ export function SupportCannedResponsesStitchPage() {
                 <h4 className="font-headline font-bold text-sm text-on-surface leading-snug" id="preview-macro-title">
                   {selectedMacro.title}
                 </h4>
-                <div className="flex items-center gap-2 mt-1 text-xs text-tsc">
+                <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                   <span className="text-primary font-semibold" id="preview-macro-cat">
                     {selectedMacro.category}
                   </span>
@@ -1271,31 +1271,31 @@ export function SupportCannedResponsesStitchPage() {
                 </div>
               </div>
               <div className="bg-surface-container-high p-3 rounded-xl space-y-2">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-tsc">
+                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   <span>Dynamic Sample Context</span>
                   <span className="text-primary text-[10px]">Live Preview</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs font-mono">
                   <div className="bg-surface-container px-2.5 py-1.5 rounded-lg">
-                    <span className="text-[10px] text-tsc block font-sans">trader_first_name</span>
+                    <span className="text-[10px] text-muted-foreground block font-sans">trader_first_name</span>
                     <span className="text-on-surface font-semibold">Elena</span>
                   </div>
                   <div className="bg-surface-container px-2.5 py-1.5 rounded-lg">
-                    <span className="text-[10px] text-tsc block font-sans">account_login</span>
+                    <span className="text-[10px] text-muted-foreground block font-sans">account_login</span>
                     <span className="text-on-surface font-semibold">MT5-882049</span>
                   </div>
                   <div className="bg-surface-container px-2.5 py-1.5 rounded-lg">
-                    <span className="text-[10px] text-tsc block font-sans">instrument_symbol</span>
+                    <span className="text-[10px] text-muted-foreground block font-sans">instrument_symbol</span>
                     <span className="text-on-surface font-semibold">EURUSD</span>
                   </div>
                   <div className="bg-surface-container px-2.5 py-1.5 rounded-lg">
-                    <span className="text-[10px] text-tsc block font-sans">event_time</span>
+                    <span className="text-[10px] text-muted-foreground block font-sans">event_time</span>
                     <span className="text-on-surface font-semibold">14:30 UTC</span>
                   </div>
                 </div>
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center justify-between">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                   <span>Rendered Output</span>
                   <span className="text-[10px] text-primary font-mono lowercase">live-interpolated</span>
                 </label>
@@ -1307,7 +1307,7 @@ export function SupportCannedResponsesStitchPage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Assigned Tags</span>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Assigned Tags</span>
                 <div className="flex flex-wrap gap-1.5" id="preview-tags-container">
                   {selectedMacro.tags.map((tag) => (
                     <span key={tag} className="px-2 py-0.5 rounded-md text-xs bg-surface-container-high text-on-surface">
@@ -1318,12 +1318,12 @@ export function SupportCannedResponsesStitchPage() {
               </div>
               <div className="pt-2 flex flex-col gap-2">
                 <button
-                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold transition-all shadow-sm"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold transition-all shadow-sm"
                   id="btn-copy-macro"
                   type="button"
                   onClick={handleCopyRendered}
                 >
-                  <MsIcon name="content_copy" className="text-[18px]" />
+                  <PortalIcon name="content_copy" className="text-[18px]" />
                   Copy Rendered Text
                 </button>
                 <button
@@ -1331,7 +1331,7 @@ export function SupportCannedResponsesStitchPage() {
                   type="button"
                   onClick={handleInsertToTicket}
                 >
-                  <MsIcon name="input" className="text-[18px]" />
+                  <PortalIcon name="input" className="text-[18px]" />
                   Insert to Active Ticket #TK-9941
                 </button>
                 <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1340,7 +1340,7 @@ export function SupportCannedResponsesStitchPage() {
                     type="button"
                     onClick={() => openEditDrawer(selectedMacro)}
                   >
-                    <MsIcon name="edit" className="text-[15px]" />
+                    <PortalIcon name="edit" className="text-[15px]" />
                     Edit Macro
                   </button>
                   <button
@@ -1352,7 +1352,7 @@ export function SupportCannedResponsesStitchPage() {
                         : handleOpenArchiveModal(selectedMacro)
                     }
                   >
-                    <MsIcon name={selectedMacro.status === "Archived" ? "unarchive" : "archive"} className="text-[15px]" />
+                    <PortalIcon name={selectedMacro.status === "Archived" ? "unarchive" : "archive"} className="text-[15px]" />
                     {selectedMacro.status === "Archived" ? "Restore" : "Archive"}
                   </button>
                 </div>
@@ -1360,9 +1360,9 @@ export function SupportCannedResponsesStitchPage() {
             </div>
           </div>
 
-          <div className="p-4 bg-surface-container-high/60 rounded-xl flex items-center justify-between flex-wrap gap-4 text-xs text-tsc">
+          <div className="p-4 bg-surface-container-high/60 rounded-xl flex items-center justify-between flex-wrap gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-2.5">
-              <MsIcon name="verified_user" className="text-[18px] text-primary" />
+              <PortalIcon name="verified_user" className="text-[18px] text-primary" />
               <span>
                 <strong className="text-on-surface font-semibold">
                   SEC Rule 17a-4 &amp; FINRA Rule 4511 Compliant Macro Vault
@@ -1391,7 +1391,7 @@ export function SupportCannedResponsesStitchPage() {
           >
             <div>
               <div className="w-12 h-12 rounded-2xl bg-error-container text-error flex items-center justify-center mb-4 shadow-sm">
-                <MsIcon name="archive" className="text-[26px]" />
+                <PortalIcon name="archive" className="text-[26px]" />
               </div>
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -1414,18 +1414,18 @@ export function SupportCannedResponsesStitchPage() {
                       #{archiveTarget.id}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 mt-1.5 text-xs text-tsc">
+                  <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground">
                     <span className="font-medium text-on-surface-variant">Category: {archiveTarget.category}</span>
-                    <span className="text-outline-variant">•</span>
+                    <span className="text-muted-foreground/60">•</span>
                     <span className="font-medium text-primary">
                       {archiveTarget.usage30d.toLocaleString()} dispatches
                     </span>
                   </div>
                 </div>
-                <MsIcon name="verified" className="text-[20px] text-tertiary" />
+                <PortalIcon name="verified" className="text-[20px] text-tertiary" />
               </div>
               <div className="bg-surface-container-high rounded-xl p-3 flex items-start gap-3">
-                <MsIcon name="warning" className="text-tertiary text-[20px] shrink-0 mt-0.5" />
+                <PortalIcon name="warning" className="text-tertiary text-[20px] shrink-0 mt-0.5" />
                 <div className="text-xs leading-relaxed text-on-surface">
                   <span className="font-bold text-tertiary uppercase tracking-wider block mb-0.5 text-[10px]">
                     High-Volume Template Alert
@@ -1437,7 +1437,7 @@ export function SupportCannedResponsesStitchPage() {
               </div>
             </div>
             <div className="flex flex-col gap-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                 Operational &amp; Regulatory Impact
               </h3>
               <ul className="text-xs text-on-surface-variant space-y-2 leading-relaxed">
@@ -1512,7 +1512,7 @@ export function SupportCannedResponsesStitchPage() {
                   Operational Deprecation Reason
                   <span className="text-error font-bold">*</span>
                 </label>
-                <span className="text-[11px] font-mono text-tsc">Logged to SEC WORM</span>
+                <span className="text-[11px] font-mono text-muted-foreground">Logged to SEC WORM</span>
               </div>
               <div className="relative">
                 <textarea
@@ -1525,7 +1525,7 @@ export function SupportCannedResponsesStitchPage() {
               </div>
             </div>
             <div className="bg-surface-container-low p-3 rounded-xl flex items-start gap-2.5">
-              <MsIcon name="shield" className="text-tsc text-[18px] shrink-0 mt-0.5" />
+              <PortalIcon name="shield" className="text-muted-foreground text-[18px] shrink-0 mt-0.5" />
               <p className="text-[11px] text-on-surface-variant leading-relaxed">
                 <span className="font-semibold text-on-surface">FINRA Rule 4511 &amp; SEC Rule 17a-4</span> require
                 permanent audit trail records for all macro template revisions, replacements, and revocations. Signed by{" "}
@@ -1542,12 +1542,12 @@ export function SupportCannedResponsesStitchPage() {
                 Cancel &amp; Retain Template
               </button>
               <button
-                className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-sm font-bold text-on-error bg-error hover:opacity-95 shadow-md flex items-center justify-center gap-2 transition-all"
+                className="w-full sm:w-auto px-6 py-2.5 rounded-xl text-sm font-bold text-destructive-foreground bg-error hover:opacity-95 shadow-md flex items-center justify-center gap-2 transition-all"
                 id="btn-confirm"
                 type="button"
                 onClick={handleConfirmArchive}
               >
-                <MsIcon name="archive" className="text-[19px]" />
+                <PortalIcon name="archive" className="text-[19px]" />
                 <span>Confirm &amp; Archive Template</span>
               </button>
             </div>
@@ -1564,7 +1564,7 @@ export function SupportCannedResponsesStitchPage() {
           ></div>
           <aside
             aria-label="Create or Edit Canned Response Drawer"
-            className="fixed right-0 top-0 h-screen w-full sm:w-[640px] max-w-[95vw] bg-surface-container-lowest z-50 flex flex-col shadow-2xl transition-transform duration-300 ease-in-out"
+            className="fixed end-0 top-0 h-screen w-full sm:w-[640px] max-w-[95vw] bg-surface-container-lowest z-50 flex flex-col shadow-2xl transition-transform duration-300 ease-in-out"
             id="response-slideover"
           >
             <div className="px-8 pt-7 pb-5 bg-surface-container-low shrink-0 relative flex flex-col gap-3">
@@ -1580,13 +1580,13 @@ export function SupportCannedResponsesStitchPage() {
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[19px]" />
+                  <PortalIcon name="close" className="text-[19px]" />
                 </button>
               </div>
               <div>
                 <div className="flex items-center gap-2.5">
                   <div className="w-7 h-7 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
-                    <MsIcon name="auto_awesome" className="text-[18px]" />
+                    <PortalIcon name="auto_awesome" className="text-[18px]" />
                   </div>
                   <h2 className="font-headline text-xl font-bold text-on-surface tracking-tight">
                     {editingId ? `Edit Canned Response (#${editingId})` : "Create Canned Response"}
@@ -1602,8 +1602,8 @@ export function SupportCannedResponsesStitchPage() {
             <div className="flex-1 overflow-y-auto px-8 py-6 space-y-7 bg-surface-container-lowest divide-y divide-surface-container/60">
               <section className="space-y-4 pt-1 first:pt-0">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                    <MsIcon name="inventory_2" className="text-primary text-[16px]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <PortalIcon name="inventory_2" className="text-primary text-[16px]" />
                     Core Template Metadata
                   </h3>
                   <span className="text-[11px] font-mono text-outline">SEC Rule 17a-4 ID: #{draftSlug}</span>
@@ -1630,11 +1630,11 @@ export function SupportCannedResponsesStitchPage() {
                         <span className="text-[10px] text-primary font-semibold">Slash-Command Ready</span>
                       </div>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-tsc">
+                        <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-muted-foreground">
                           #
                         </span>
                         <input
-                          className="w-full pl-7 pr-3 py-2.5 bg-surface-container rounded-xl text-xs font-mono text-on-surface font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
+                          className="w-full ps-7 pe-3 py-2.5 bg-surface-container rounded-xl text-xs font-mono text-on-surface font-semibold focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all"
                           id="macro-slug"
                           type="text"
                           value={draftSlug}
@@ -1642,7 +1642,7 @@ export function SupportCannedResponsesStitchPage() {
                         />
                       </div>
                       <p className="text-[11px] text-on-surface-variant flex items-center gap-1">
-                        <MsIcon name="info" className="text-[13px] text-tertiary" />
+                        <PortalIcon name="info" className="text-[13px] text-tertiary" />
                         Auto-indexed for{" "}
                         <code className="font-mono bg-surface-container px-1 py-0.5 rounded text-[10px]">/macro</code>{" "}
                         prompt in chat
@@ -1654,7 +1654,7 @@ export function SupportCannedResponsesStitchPage() {
                       </label>
                       <div className="relative">
                         <select
-                          className="w-full appearance-none px-3.5 py-2.5 bg-surface-container rounded-xl text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all pr-8"
+                          className="w-full appearance-none px-3.5 py-2.5 bg-surface-container rounded-xl text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all pe-8"
                           id="macro-category"
                           value={draftCategory}
                           onChange={(e) => setDraftCategory(e.target.value)}
@@ -1667,9 +1667,9 @@ export function SupportCannedResponsesStitchPage() {
                           <option>Greetings &amp; Closings</option>
                           <option>Account Security</option>
                         </select>
-                        <MsIcon
+                        <PortalIcon
                           name="expand_more"
-                          className="text-[18px] text-tsc absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                          className="text-[18px] text-muted-foreground absolute end-3 top-1/2 -translate-y-1/2 pointer-events-none"
                         />
                       </div>
                       <p className="text-[11px] text-on-surface-variant">Determines routing policy &amp; desk clearance</p>
@@ -1704,7 +1704,7 @@ export function SupportCannedResponsesStitchPage() {
                             <span className="text-xs font-bold text-on-surface">{opt.label}</span>
                             <span
                               className={`text-[10px] ${
-                                draftStatus === opt.val ? "text-primary font-semibold" : "text-tsc"
+                                draftStatus === opt.val ? "text-primary font-semibold" : "text-muted-foreground"
                               }`}
                             >
                               {opt.sub}
@@ -1719,8 +1719,8 @@ export function SupportCannedResponsesStitchPage() {
 
               <section className="space-y-3 pt-5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                    <MsIcon name="data_object" className="text-tertiary text-[16px]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <PortalIcon name="data_object" className="text-tertiary text-[16px]" />
                     Dynamic Merge Syntax Tokens
                   </h3>
                   <span className="text-[11px] text-primary font-semibold bg-primary/10 px-2 py-0.5 rounded-full">
@@ -1734,11 +1734,11 @@ export function SupportCannedResponsesStitchPage() {
                   {TOKEN_LIST.map((item) => (
                     <button
                       key={item.token}
-                      className="token-btn px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-primary hover:text-on-primary text-xs font-mono text-on-surface font-medium transition-all flex items-center gap-1 shadow-sm"
+                      className="token-btn px-2.5 py-1.5 rounded-lg bg-surface-container hover:bg-primary hover:text-primary-foreground text-xs font-mono text-on-surface font-medium transition-all flex items-center gap-1 shadow-sm"
                       type="button"
                       onClick={() => insertIntoEditor(item.token)}
                     >
-                      <MsIcon name={item.icon} className="text-[14px]" />
+                      <PortalIcon name={item.icon} className="text-[14px]" />
                       {item.token}
                     </button>
                   ))}
@@ -1748,17 +1748,17 @@ export function SupportCannedResponsesStitchPage() {
               <section className="space-y-2 pt-5">
                 <div className="flex items-center justify-between">
                   <label
-                    className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5"
+                    className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"
                     htmlFor="template-editor"
                   >
-                    <MsIcon name="edit_note" className="text-primary text-[16px]" />
+                    <PortalIcon name="edit_note" className="text-primary text-[16px]" />
                     Response Template Content Editor
                   </label>
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded">
                       {activeTokensCount} Active Tokens
                     </span>
-                    <span className="text-[11px] font-mono text-tsc" id="char-counter">
+                    <span className="text-[11px] font-mono text-muted-foreground" id="char-counter">
                       {draftBody.length} / 2000 chars
                     </span>
                   </div>
@@ -1788,16 +1788,16 @@ export function SupportCannedResponsesStitchPage() {
                         type="button"
                         onClick={() => insertIntoEditor("`", "`")}
                       >
-                        <MsIcon name="code" className="text-[15px]" />
+                        <PortalIcon name="code" className="text-[15px]" />
                       </button>
-                      <div className="w-px h-4 bg-outline-variant/40 mx-1"></div>
+                      <div className="w-px h-4 bg-border/40 mx-1"></div>
                       <button
                         className="w-7 h-7 rounded hover:bg-surface-container-high text-on-surface flex items-center justify-center"
                         title="Insert Link"
                         type="button"
                         onClick={() => insertIntoEditor("[Compliance Portal](https://portal.terradesk.io)")}
                       >
-                        <MsIcon name="link" className="text-[15px]" />
+                        <PortalIcon name="link" className="text-[15px]" />
                       </button>
                       <button
                         className="w-7 h-7 rounded hover:bg-surface-container-high text-on-surface flex items-center justify-center"
@@ -1805,20 +1805,20 @@ export function SupportCannedResponsesStitchPage() {
                         type="button"
                         onClick={() => insertIntoEditor("\n- ")}
                       >
-                        <MsIcon name="format_list_bulleted" className="text-[15px]" />
+                        <PortalIcon name="format_list_bulleted" className="text-[15px]" />
                       </button>
-                      <div className="w-px h-4 bg-outline-variant/40 mx-1"></div>
+                      <div className="w-px h-4 bg-border/40 mx-1"></div>
                       <button
                         className="flex items-center gap-1 px-2 py-1 rounded hover:bg-surface-container-high text-xs font-semibold text-primary"
                         type="button"
                         onClick={() => insertIntoEditor("Prop Rule 4.2 (Slippage & Gap Thresholds)")}
                       >
-                        <MsIcon name="tune" className="text-[14px]" />
+                        <PortalIcon name="tune" className="text-[14px]" />
                         <span>Rule Ref</span>
                       </button>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-tsc px-2 py-0.5 bg-surface-container-high rounded">
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground px-2 py-0.5 bg-surface-container-high rounded">
                         Markdown V2
                       </span>
                     </div>
@@ -1839,8 +1839,8 @@ export function SupportCannedResponsesStitchPage() {
 
               <section className="space-y-2.5 pt-5">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                    <MsIcon name="visibility" className="text-tertiary text-[16px]" />
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <PortalIcon name="visibility" className="text-tertiary text-[16px]" />
                     Live Interpolation Preview Sandbox
                   </h3>
                   <span className="text-[11px] font-mono text-tertiary font-bold bg-tertiary-fixed px-2 py-0.5 rounded">
@@ -1848,7 +1848,7 @@ export function SupportCannedResponsesStitchPage() {
                   </span>
                 </div>
                 <div className="bg-secondary-fixed/40 p-4 rounded-xl flex flex-col gap-3">
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-tsc bg-surface-container-lowest/80 p-2 rounded-lg">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-muted-foreground bg-surface-container-lowest/80 p-2 rounded-lg">
                     <div className="flex items-center gap-1">
                       <span className="font-bold text-on-surface">Trader:</span>
                       <span className="text-primary font-semibold">Elena Althaus</span>
@@ -1879,8 +1879,8 @@ export function SupportCannedResponsesStitchPage() {
               </section>
 
               <section className="space-y-4 pt-5 pb-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                  <MsIcon name="security" className="text-primary text-[16px]" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <PortalIcon name="security" className="text-primary text-[16px]" />
                   Classification Tags &amp; Desk Scope
                 </h3>
                 <div className="space-y-1.5">
@@ -1893,11 +1893,11 @@ export function SupportCannedResponsesStitchPage() {
                       >
                         #{tag}
                         <button
-                          className="hover:text-error ml-0.5"
+                          className="hover:text-error ms-0.5"
                           type="button"
                           onClick={() => setDraftTags((prev) => prev.filter((t) => t !== tag))}
                         >
-                          <MsIcon name="close" className="text-[13px]" />
+                          <PortalIcon name="close" className="text-[13px]" />
                         </button>
                       </span>
                     ))}
@@ -1919,7 +1919,7 @@ export function SupportCannedResponsesStitchPage() {
                           }}
                         />
                         <button
-                          className="px-2.5 py-1 rounded-full bg-primary text-on-primary text-xs font-bold"
+                          className="px-2.5 py-1 rounded-full bg-primary text-primary-foreground text-xs font-bold"
                           type="button"
                           onClick={() => {
                             if (draftTagInput.trim()) {
@@ -1939,7 +1939,7 @@ export function SupportCannedResponsesStitchPage() {
                         type="button"
                         onClick={() => setAddingDraftTag(true)}
                       >
-                        <MsIcon name="add" className="text-[14px]" />
+                        <PortalIcon name="add" className="text-[14px]" />
                         Add tag
                       </button>
                     )}
@@ -1971,7 +1971,7 @@ export function SupportCannedResponsesStitchPage() {
                           />
                           <div className="flex flex-col">
                             <span className="text-xs font-bold text-on-surface">{r.role}</span>
-                            <span className="text-[10px] text-tsc">{r.desc}</span>
+                            <span className="text-[10px] text-muted-foreground">{r.desc}</span>
                           </div>
                         </label>
                       );
@@ -1982,8 +1982,8 @@ export function SupportCannedResponsesStitchPage() {
             </div>
 
             <div className="px-8 py-4 bg-surface-container-low shrink-0 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
-              <div className="flex items-center gap-2 text-xs font-semibold text-tsc">
-                <MsIcon name="verified_user" className="text-primary text-[18px]" />
+              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                <PortalIcon name="verified_user" className="text-primary text-[18px]" />
                 <span className="text-[11px] leading-tight">SEC Rule 17a-4 WORM auto-hash enabled</span>
               </div>
               <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
@@ -1996,12 +1996,12 @@ export function SupportCannedResponsesStitchPage() {
                   Cancel
                 </button>
                 <button
-                  className="bg-primary hover:bg-[#3d6649] text-on-primary px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+                  className="bg-primary hover:bg-[#3d6649] text-primary-foreground px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
                   id="save-macro-btn"
                   type="button"
                   onClick={handleSaveMacro}
                 >
-                  <MsIcon name="done_all" className="text-[17px]" />
+                  <PortalIcon name="done_all" className="text-[17px]" />
                   <span>{editingId ? "Update & Publish Macro" : "Save & Publish Macro"}</span>
                 </button>
               </div>

@@ -270,7 +270,7 @@ export function ComplianceHoldCaseDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-full sm:max-w-xl overflow-y-auto">
         <SheetHeader className="pb-3">
-          <div className="flex flex-wrap items-center gap-2 pr-6">
+          <div className="flex flex-wrap items-center gap-2 pe-6">
             <Gavel className="h-4 w-4 text-primary" />
             <SheetTitle className="text-base">
               Compliance Hold Case — {payout.reference}
@@ -355,7 +355,7 @@ export function ComplianceHoldCaseDrawer({
                 className="text-xs"
               />
               <Button size="sm" variant="outline" onClick={handlePlaceHold}>
-                <Gavel className="mr-1.5 h-3.5 w-3.5" /> Place on Compliance Hold
+                <Gavel className="me-1.5 h-3.5 w-3.5" /> Place on Compliance Hold
               </Button>
             </div>
           ) : null}
@@ -402,7 +402,7 @@ export function ComplianceHoldCaseDrawer({
             </div>
 
             <Button size="sm" variant="outline" onClick={handleRequestDoc}>
-              <Send className="mr-1.5 h-3.5 w-3.5" /> Send Document Request
+              <Send className="me-1.5 h-3.5 w-3.5" /> Send Document Request
             </Button>
 
             {docRequests.length > 0 ? (
@@ -460,7 +460,7 @@ export function ComplianceHoldCaseDrawer({
             </div>
 
             <Button size="sm" variant="secondary" onClick={handleSimulateUpload}>
-              <Upload className="mr-1.5 h-3.5 w-3.5" /> Record Proof Upload &amp; Preview
+              <Upload className="me-1.5 h-3.5 w-3.5" /> Record Proof Upload &amp; Preview
             </Button>
 
             {attachments.length > 0 ? (
@@ -493,7 +493,7 @@ export function ComplianceHoldCaseDrawer({
                           setPreviewedIds((prev) => new Set([...prev, att.id]));
                         }}
                       >
-                        <Eye className="mr-1 h-3 w-3" /> Preview
+                        <Eye className="me-1 h-3 w-3" /> Preview
                       </Button>
                     </div>
                   );
@@ -513,7 +513,7 @@ export function ComplianceHoldCaseDrawer({
                     variant="outline"
                     className="border-emerald-500/60 bg-emerald-50 text-emerald-700 text-[10px] dark:bg-emerald-950 dark:text-emerald-300"
                   >
-                    <ShieldCheck className="mr-1 h-3 w-3" /> Checksum Verified
+                    <ShieldCheck className="me-1 h-3 w-3" /> Checksum Verified
                   </Badge>
                 </div>
                 <Separator />
@@ -576,7 +576,7 @@ export function ComplianceHoldCaseDrawer({
               disabled={payout.status !== "on-hold"}
               onClick={handleRelease}
             >
-              <PlayCircle className="mr-1.5 h-4 w-4" />
+              <PlayCircle className="me-1.5 h-4 w-4" />
               {payout.status === "on-hold"
                 ? "Release to Payout Queue"
                 : `Payout is currently ${payout.status}`}

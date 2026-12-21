@@ -196,7 +196,7 @@ export function PayoutMethodsReviewPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="text-right text-xs text-muted-foreground">
+                      <div className="text-end text-xs text-muted-foreground">
                         <p>{new Date(record.createdAt).toLocaleTimeString()}</p>
                       </div>
                     </div>
@@ -228,7 +228,7 @@ export function PayoutMethodsReviewPage() {
                         variant="default"
                         onClick={() => setDialog({ kind: "verify", record })}
                       >
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
+                        <CheckCircle2 className="me-1 h-3 w-3" />
                         Verify method
                       </Button>
                       <Button
@@ -236,7 +236,7 @@ export function PayoutMethodsReviewPage() {
                         variant="destructive"
                         onClick={() => setDialog({ kind: "reject", record })}
                       >
-                        <XCircle className="mr-1 h-3 w-3" />
+                        <XCircle className="me-1 h-3 w-3" />
                         Reject method
                       </Button>
                     </div>

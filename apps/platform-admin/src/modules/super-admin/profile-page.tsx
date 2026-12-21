@@ -288,7 +288,7 @@ export function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-110"
+                  className="absolute -bottom-1 -end-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-110"
                   aria-label="Upload avatar"
                   title="Upload avatar"
                 >
@@ -367,14 +367,14 @@ export function ProfilePage() {
                 variant="outline"
                 onClick={() => navigate("global-defaults")}
               >
-                <Settings className="mr-1.5 h-3.5 w-3.5" /> Global Defaults
+                <Settings className="me-1.5 h-3.5 w-3.5" /> Global Defaults
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => navigate("operator-directory")}
               >
-                <Users className="mr-1.5 h-3.5 w-3.5" /> Operator Directory
+                <Users className="me-1.5 h-3.5 w-3.5" /> Operator Directory
               </Button>
             </div>
           </CardHeader>
@@ -661,14 +661,14 @@ export function ProfilePage() {
                 variant="outline"
                 onClick={() => navigate("security-overview")}
               >
-                <Lock className="mr-1.5 h-3.5 w-3.5" /> Security Overview
+                <Lock className="me-1.5 h-3.5 w-3.5" /> Security Overview
               </Button>
               <Button
                 size="sm"
                 variant="outline"
                 onClick={() => navigate("my-sessions")}
               >
-                <KeyRound className="mr-1.5 h-3.5 w-3.5" /> Manage Sessions (
+                <KeyRound className="me-1.5 h-3.5 w-3.5" /> Manage Sessions (
                 {sessions.length})
               </Button>
             </div>

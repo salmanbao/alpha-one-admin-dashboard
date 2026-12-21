@@ -207,7 +207,7 @@ export function SessionExpiryBanner({
     return (
       <div
         role="status"
-        className="fixed top-0 left-0 right-0 z-50 bg-primary px-4 py-2 text-primary-foreground shadow-lg"
+        className="fixed top-0 start-0 end-0 z-50 bg-primary px-4 py-2 text-primary-foreground shadow-lg"
       >
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold">

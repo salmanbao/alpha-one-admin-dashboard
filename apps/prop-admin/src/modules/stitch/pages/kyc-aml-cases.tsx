@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { useToast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -491,7 +491,7 @@ export function KycAmlCasesStitchPage() {
       <div className="flex flex-col w-full">
         <div className="px-8 py-6 space-y-6">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-1">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-tsc">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider uppercase text-muted-foreground">
               <button
                 type="button"
                 onClick={() => navigate("overview")}
@@ -499,7 +499,7 @@ export function KycAmlCasesStitchPage() {
               >
                 Operations
               </button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <button
                 type="button"
                 onClick={() => navigate("kyc")}
@@ -507,22 +507,22 @@ export function KycAmlCasesStitchPage() {
               >
                 Compliance &amp; KYC
               </button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span className="text-primary font-bold">AML Cases &amp; Escalations</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-surface-container text-xs shadow-sm">
                 <span className="w-2 h-2 rounded-full bg-primary animate-ping" />
                 <span className="font-mono text-[11px] font-semibold text-on-surface">AML SURVEILLANCE ENGINE</span>
-                <span className="text-tsc text-[11px]">| FinCEN BSA Direct Bridge Active</span>
-                <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-mono text-[10px] font-bold">
+                <span className="text-muted-foreground text-[11px]">| FinCEN BSA Direct Bridge Active</span>
+                <span className="px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed font-mono text-[10px] font-bold">
                   SAR Auto-Ingest: 18ms
                 </span>
               </div>
               <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-low text-xs shadow-sm">
-                <MsIcon name="fingerprint" className="text-[15px] text-tertiary" />
-                <span className="text-[11px] font-mono text-tsc">WORM: 0x9F41..E80B</span>
-                <div className="h-3 w-[1px] bg-outline-variant" />
+                <PortalIcon name="fingerprint" className="text-[15px] text-tertiary" />
+                <span className="text-[11px] font-mono text-muted-foreground">WORM: 0x9F41..E80B</span>
+                <div className="h-3 w-[1px] bg-border" />
                 <span className="text-[11px] font-medium text-on-surface">Marcus Vance (MLRO)</span>
               </div>
             </div>
@@ -531,8 +531,8 @@ export function KycAmlCasesStitchPage() {
           <div className="bg-surface-container-low rounded-xl p-6 lg:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 shadow-[0_4px_20px_rgba(46,50,48,0.03)]">
             <div className="space-y-2 max-w-3xl">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm">
-                  <MsIcon name="shield_person" className="text-[28px]" />
+                <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
+                  <PortalIcon name="shield_person" className="text-[28px]" />
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
@@ -543,7 +543,7 @@ export function KycAmlCasesStitchPage() {
                       FINCEN BSA / 5AMLD COMPLIANCE
                     </span>
                   </div>
-                  <p className="text-xs text-tsc mt-0.5">SEC Rule 17a-4 / FINMA AMLO-FINMA Case Registry</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">SEC Rule 17a-4 / FINMA AMLO-FINMA Case Registry</p>
                 </div>
               </div>
               <p className="text-sm text-on-surface-variant font-normal leading-relaxed pt-1">
@@ -557,15 +557,15 @@ export function KycAmlCasesStitchPage() {
                 onClick={handleExportCsv}
                 className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold text-primary bg-surface-container hover:bg-surface-container-high transition-colors shadow-sm"
               >
-                <MsIcon name="sim_card_download" className="text-[18px]" />
+                <PortalIcon name="sim_card_download" className="text-[18px]" />
                 <span>Export Case Log</span>
               </button>
               <button
                 type="button"
                 onClick={() => openOverlayFor("new-case")}
-                className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-on-primary bg-primary hover:bg-primary/90 shadow-md transition-all"
+                className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 shadow-md transition-all"
               >
-                <MsIcon name="add" className="text-[18px]" />
+                <PortalIcon name="add" className="text-[18px]" />
                 <span>New Case</span>
               </button>
             </div>
@@ -574,24 +574,24 @@ export function KycAmlCasesStitchPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Active Case Load</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Case Load</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="inventory_2" className="text-[18px]" />
+                  <PortalIcon name="inventory_2" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
                 <div className="font-headline font-bold text-3xl text-on-surface">
-                  {activeCount} <span className="text-sm font-body font-normal text-tsc">Cases</span>
+                  {activeCount} <span className="text-sm font-body font-normal text-muted-foreground">Cases</span>
                 </div>
                 <div className="text-xs font-medium text-tertiary mt-1 flex items-center gap-1">
-                  <MsIcon name="pending" className="text-[14px]" />
+                  <PortalIcon name="pending" className="text-[14px]" />
                   <span>
                     {activeCount - pendingSarCount} In Review · {pendingSarCount} Pending SAR
                   </span>
                 </div>
               </div>
               <div className="flex items-center justify-between text-[11px] pt-2">
-                <span className="text-tsc font-medium">Real-time queue telemetry</span>
+                <span className="text-muted-foreground font-medium">Real-time queue telemetry</span>
                 <span className="font-mono text-tertiary font-bold">Live</span>
               </div>
             </div>
@@ -599,8 +599,8 @@ export function KycAmlCasesStitchPage() {
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-error">Critical FinCEN Priority</span>
-                <span className="w-8 h-8 rounded-lg bg-error-container text-on-error-container flex items-center justify-center">
-                  <MsIcon name="warning" className="text-[18px]" />
+                <span className="w-8 h-8 rounded-lg bg-error-container text-destructive-foreground-container flex items-center justify-center">
+                  <PortalIcon name="warning" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
@@ -608,56 +608,56 @@ export function KycAmlCasesStitchPage() {
                   {criticalCount} <span className="text-sm font-body font-normal text-on-surface-variant">Immediate</span>
                 </div>
                 <div className="text-xs font-medium text-error mt-1 flex items-center gap-1">
-                  <MsIcon name="timer" className="text-[14px]" />
+                  <PortalIcon name="timer" className="text-[14px]" />
                   <span>OFAC / High-Risk Jurisdictions</span>
                 </div>
               </div>
               <div className="flex items-center justify-between text-[11px] pt-2">
-                <span className="text-tsc">Statutory SLA Window</span>
+                <span className="text-muted-foreground">Statutory SLA Window</span>
                 <span className="font-mono text-error font-bold">&lt; 4 Hours</span>
               </div>
             </div>
 
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Resolution Velocity</span>
-                <span className="w-8 h-8 rounded-lg bg-primary-fixed text-on-primary-fixed flex items-center justify-center">
-                  <MsIcon name="schedule" className="text-[18px]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Resolution Velocity</span>
+                <span className="w-8 h-8 rounded-lg bg-primary-fixed text-primary-foreground-fixed flex items-center justify-center">
+                  <PortalIcon name="schedule" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
                 <div className="font-headline font-bold text-3xl text-on-surface">
-                  3.2 <span className="text-sm font-body font-normal text-tsc">Days</span>
+                  3.2 <span className="text-sm font-body font-normal text-muted-foreground">Days</span>
                 </div>
                 <div className="text-xs font-medium text-primary mt-1 flex items-center gap-1">
-                  <MsIcon name="trending_down" className="text-[14px]" />
+                  <PortalIcon name="trending_down" className="text-[14px]" />
                   <span>Target: &lt; 5.0 Days SLA Target</span>
                 </div>
               </div>
               <div className="flex items-center justify-between text-[11px] pt-2">
-                <span className="text-tsc">Improvement vs 30d Cohort</span>
+                <span className="text-muted-foreground">Improvement vs 30d Cohort</span>
                 <span className="font-mono text-primary font-bold">-0.8d faster</span>
               </div>
             </div>
 
             <div className="bg-surface-container-low rounded-xl p-5 shadow-sm flex flex-col justify-between">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Monthly Dispositions</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Monthly Dispositions</span>
                 <span className="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="verified" className="text-[18px]" />
+                  <PortalIcon name="verified" className="text-[18px]" />
                 </span>
               </div>
               <div className="my-3">
                 <div className="font-headline font-bold text-3xl text-primary">
-                  {47 + clearedCount} <span className="text-sm font-body font-normal text-tsc">Cleared</span>
+                  {47 + clearedCount} <span className="text-sm font-body font-normal text-muted-foreground">Cleared</span>
                 </div>
-                <div className="text-xs font-medium text-tsc mt-1 flex items-center gap-1">
-                  <MsIcon name="pie_chart" className="text-[14px]" />
+                <div className="text-xs font-medium text-muted-foreground mt-1 flex items-center gap-1">
+                  <PortalIcon name="pie_chart" className="text-[14px]" />
                   <span>86.4% No SAR · 13.6% Esc. to FIU</span>
                 </div>
               </div>
               <div className="flex items-center justify-between text-[11px] pt-2">
-                <span className="text-tsc">False-Positive Ratio</span>
+                <span className="text-muted-foreground">False-Positive Ratio</span>
                 <span className="font-mono text-on-surface font-bold">11.2%</span>
               </div>
             </div>
@@ -665,14 +665,14 @@ export function KycAmlCasesStitchPage() {
 
           <div className="bg-surface-container-low rounded-xl p-4 shadow-sm space-y-3">
             <div className="relative w-full">
-              <MsIcon name="search" className="absolute left-3.5 top-3 text-[18px] text-outline" />
+              <PortalIcon name="search" className="absolute start-3.5 top-3 text-[18px] text-outline" />
               <input
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className="w-full bg-surface-container-lowest text-xs rounded-xl pl-10 pr-4 py-2.5 text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-inner transition-all"
+                className="w-full bg-surface-container-lowest text-xs rounded-xl ps-10 pe-4 py-2.5 text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-inner transition-all"
                 placeholder="Search by Case ID (#AML-2025-XXXX), Trader Name, Account ID (#TR-XXXXX), or FinCEN SAR ID..."
                 type="text"
               />
@@ -680,7 +680,7 @@ export function KycAmlCasesStitchPage() {
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <div className="flex items-center gap-1.5 bg-surface-container-lowest px-3 py-1.5 rounded-lg text-xs">
-                <span className="text-tsc font-medium">Status:</span>
+                <span className="text-muted-foreground font-medium">Status:</span>
                 <select
                   value={statusFilter}
                   onChange={(e) => {
@@ -699,7 +699,7 @@ export function KycAmlCasesStitchPage() {
               </div>
 
               <div className="flex items-center gap-1.5 bg-surface-container-lowest px-3 py-1.5 rounded-lg text-xs">
-                <span className="text-tsc font-medium">Priority:</span>
+                <span className="text-muted-foreground font-medium">Priority:</span>
                 <select
                   value={priorityFilter}
                   onChange={(e) => {
@@ -716,7 +716,7 @@ export function KycAmlCasesStitchPage() {
               </div>
 
               <div className="flex items-center gap-1.5 bg-surface-container-lowest px-3 py-1.5 rounded-lg text-xs">
-                <span className="text-tsc font-medium">Risk Tier:</span>
+                <span className="text-muted-foreground font-medium">Risk Tier:</span>
                 <select
                   value={riskFilter}
                   onChange={(e) => {
@@ -733,7 +733,7 @@ export function KycAmlCasesStitchPage() {
               </div>
 
               <div className="flex items-center gap-1.5 bg-surface-container-lowest px-3 py-1.5 rounded-lg text-xs">
-                <span className="text-tsc font-medium">Assignee:</span>
+                <span className="text-muted-foreground font-medium">Assignee:</span>
                 <select
                   value={assigneeFilter}
                   onChange={(e) => {
@@ -752,7 +752,7 @@ export function KycAmlCasesStitchPage() {
               </div>
 
               <div className="flex items-center gap-1.5 bg-surface-container-lowest px-3 py-1.5 rounded-lg text-xs">
-                <MsIcon name="calendar_today" className="text-[16px] text-tsc" />
+                <PortalIcon name="calendar_today" className="text-[16px] text-muted-foreground" />
                 <select
                   value={windowFilter}
                   onChange={(e) => {
@@ -770,9 +770,9 @@ export function KycAmlCasesStitchPage() {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="ml-auto text-xs font-semibold text-tsc hover:text-primary transition-colors flex items-center gap-1 py-1 px-2.5 rounded-lg hover:bg-surface-container"
+                className="ms-auto text-xs font-semibold text-muted-foreground hover:text-primary transition-colors flex items-center gap-1 py-1 px-2.5 rounded-lg hover:bg-surface-container"
               >
-                <MsIcon name="restart_alt" className="text-[16px]" />
+                <PortalIcon name="restart_alt" className="text-[16px]" />
                 <span>Reset Filters</span>
               </button>
             </div>
@@ -783,10 +783,10 @@ export function KycAmlCasesStitchPage() {
               <div className="flex items-center gap-3">
                 <h3 className="font-headline font-bold text-base text-on-surface">AML Cases Workspace</h3>
                 <div className="flex items-center gap-1.5">
-                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary text-on-primary">
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary text-primary-foreground">
                     {filteredCases.length} Matched
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-on-error-container">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-destructive-foreground-container">
                     {criticalCount} Critical SLA
                   </span>
                 </div>
@@ -796,18 +796,18 @@ export function KycAmlCasesStitchPage() {
                 onClick={() => setSortDir((d) => (d === "desc" ? "asc" : "desc"))}
                 className="flex items-center gap-2 text-xs hover:text-primary transition-colors"
               >
-                <span className="text-tsc font-medium">Sorted by:</span>
+                <span className="text-muted-foreground font-medium">Sorted by:</span>
                 <span className="font-bold text-on-surface flex items-center gap-1">
                   <span>Risk Score ({sortDir === "desc" ? "Desc" : "Asc"})</span>
-                  <MsIcon name={sortDir === "desc" ? "arrow_downward" : "arrow_upward"} className="text-[16px]" />
+                  <PortalIcon name={sortDir === "desc" ? "arrow_downward" : "arrow_upward"} className="text-[16px]" />
                 </span>
               </button>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="w-full text-start text-xs border-collapse">
                 <thead>
-                  <tr className="bg-surface-container text-tsc text-[11px] font-bold uppercase tracking-wider">
+                  <tr className="bg-surface-container text-muted-foreground text-[11px] font-bold uppercase tracking-wider">
                     <th className="py-3.5 px-4">Case ID</th>
                     <th className="py-3.5 px-4">Trader &amp; Account</th>
                     <th className="py-3.5 px-4">Risk Score</th>
@@ -816,13 +816,13 @@ export function KycAmlCasesStitchPage() {
                     <th className="py-3.5 px-4">Assigned Analyst</th>
                     <th className="py-3.5 px-4">Opened (UTC)</th>
                     <th className="py-3.5 px-4">Status</th>
-                    <th className="py-3.5 px-4 text-right">Actions</th>
+                    <th className="py-3.5 px-4 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-on-surface divide-y divide-surface-container">
                   {paginatedCases.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-10 text-center text-tsc">
+                      <td colSpan={9} className="py-10 text-center text-muted-foreground">
                         No AML cases match your active filter criteria.
                       </td>
                     </tr>
@@ -834,7 +834,7 @@ export function KycAmlCasesStitchPage() {
                         <tr key={c.id} className="hover:bg-surface-container-low/70 transition-colors">
                           <td className="py-4 px-4 font-mono font-bold text-primary">
                             {c.id}
-                            <div className="text-[10px] font-sans font-normal text-tsc">{c.ruleRef}</div>
+                            <div className="text-[10px] font-sans font-normal text-muted-foreground">{c.ruleRef}</div>
                           </td>
                           <td className="py-4 px-4">
                             <div className="flex items-center gap-3">
@@ -843,7 +843,7 @@ export function KycAmlCasesStitchPage() {
                               </div>
                               <div>
                                 <div className="font-bold text-on-surface">{c.traderName}</div>
-                                <div className="text-[11px] text-tsc font-mono">
+                                <div className="text-[11px] text-muted-foreground font-mono">
                                   {c.email} · {c.accountId}
                                 </div>
                               </div>
@@ -891,7 +891,7 @@ export function KycAmlCasesStitchPage() {
                             <span
                               className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide uppercase flex items-center gap-1 w-fit ${
                                 c.priority === "Critical"
-                                  ? "bg-error-container text-on-error-container"
+                                  ? "bg-error-container text-destructive-foreground-container"
                                   : c.priority === "High"
                                   ? "bg-tertiary-fixed text-on-tertiary-fixed"
                                   : "bg-secondary-fixed text-on-secondary-fixed-variant"
@@ -903,7 +903,7 @@ export function KycAmlCasesStitchPage() {
                                     ? "bg-error"
                                     : c.priority === "High"
                                     ? "bg-tertiary"
-                                    : "bg-tsc"
+                                    : "bg-muted-foreground"
                                 }`}
                               />
                               {c.priority}
@@ -911,19 +911,19 @@ export function KycAmlCasesStitchPage() {
                           </td>
                           <td className="py-4 px-4">
                             {c.assignee === "Unassigned" ? (
-                              <span className="px-2 py-0.5 rounded-md bg-surface-container-high text-tsc text-[11px] font-semibold italic">
+                              <span className="px-2 py-0.5 rounded-md bg-surface-container-high text-muted-foreground text-[11px] font-semibold italic">
                                 Unassigned
                               </span>
                             ) : (
                               <div className="flex items-center gap-2">
-                                <div className="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center text-[10px] font-bold">
+                                <div className="w-6 h-6 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-[10px] font-bold">
                                   {c.assigneeInitials}
                                 </div>
                                 <span className="font-semibold text-on-surface">{c.assignee}</span>
                               </div>
                             )}
                           </td>
-                          <td className="py-4 px-4 font-mono text-[11px] text-tsc">
+                          <td className="py-4 px-4 font-mono text-[11px] text-muted-foreground">
                             {c.openedAgo}
                             <div className="text-[10px]">{c.openedTime}</div>
                           </td>
@@ -931,15 +931,15 @@ export function KycAmlCasesStitchPage() {
                             <span
                               className={`px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide flex items-center gap-1 w-fit ${
                                 c.status === "Cleared"
-                                  ? "bg-primary-fixed text-on-primary-fixed"
+                                  ? "bg-primary-fixed text-primary-foreground-fixed"
                                   : c.status === "Escalated to MLRO"
-                                  ? "bg-error-container text-on-error-container"
+                                  ? "bg-error-container text-destructive-foreground-container"
                                   : c.status === "Pending SAR"
                                   ? "bg-tertiary text-on-tertiary"
                                   : "bg-tertiary-fixed text-on-tertiary-fixed"
                               }`}
                             >
-                              <MsIcon
+                              <PortalIcon
                                 name={
                                   c.status === "Cleared"
                                     ? "verified"
@@ -952,7 +952,7 @@ export function KycAmlCasesStitchPage() {
                               <span>{c.status}</span>
                             </span>
                           </td>
-                          <td className="py-4 px-4 text-right">
+                          <td className="py-4 px-4 text-end">
                             <div className="flex items-center justify-end gap-1.5">
                               {c.status !== "Cleared" && (
                                 <>
@@ -960,9 +960,9 @@ export function KycAmlCasesStitchPage() {
                                     type="button"
                                     onClick={() => openOverlayFor("assign", c)}
                                     title="Assign Officer"
-                                    className="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-tsc hover:text-on-surface transition-colors"
+                                    className="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-muted-foreground hover:text-on-surface transition-colors"
                                   >
-                                    <MsIcon name="person_add" className="text-[16px]" />
+                                    <PortalIcon name="person_add" className="text-[16px]" />
                                   </button>
                                   <button
                                     type="button"
@@ -970,7 +970,7 @@ export function KycAmlCasesStitchPage() {
                                     title="Attach SAR Document"
                                     className="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-tertiary transition-colors"
                                   >
-                                    <MsIcon name="feed" className="text-[16px]" />
+                                    <PortalIcon name="feed" className="text-[16px]" />
                                   </button>
                                   <button
                                     type="button"
@@ -978,14 +978,14 @@ export function KycAmlCasesStitchPage() {
                                     title="Mark Cleared"
                                     className="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-primary transition-colors"
                                   >
-                                    <MsIcon name="check_circle" className="text-[16px]" />
+                                    <PortalIcon name="check_circle" className="text-[16px]" />
                                   </button>
                                 </>
                               )}
                               <button
                                 type="button"
                                 onClick={() => openOverlayFor("detail", c)}
-                                className="px-2.5 py-1 rounded-lg bg-primary text-on-primary font-bold text-[11px] hover:bg-primary/90 transition-all"
+                                className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-bold text-[11px] hover:bg-primary/90 transition-all"
                               >
                                 {c.status === "Cleared" ? "Review" : "Open"}
                               </button>
@@ -999,7 +999,7 @@ export function KycAmlCasesStitchPage() {
               </table>
             </div>
 
-            <div className="p-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-tsc">
+            <div className="p-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
               <div>
                 Showing{" "}
                 <span className="font-bold text-on-surface">
@@ -1025,7 +1025,7 @@ export function KycAmlCasesStitchPage() {
                       onClick={() => setCurrentPage(page)}
                       className={`w-7 h-7 rounded-lg font-bold ${
                         page === safePage
-                          ? "bg-primary text-on-primary"
+                          ? "bg-primary text-primary-foreground"
                           : "bg-surface-container hover:bg-surface-container-high text-on-surface font-medium"
                       }`}
                     >
@@ -1045,9 +1045,9 @@ export function KycAmlCasesStitchPage() {
             </div>
           </div>
 
-          <div className="rounded-xl p-5 bg-surface-container flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 text-xs text-tsc">
+          <div className="rounded-xl p-5 bg-surface-container flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 text-xs text-muted-foreground">
             <div className="flex items-start gap-3">
-              <MsIcon name="verified_user" className="text-[24px] text-primary shrink-0 mt-0.5" />
+              <PortalIcon name="verified_user" className="text-[24px] text-primary shrink-0 mt-0.5" />
               <div>
                 <div className="font-bold text-on-surface">
                   FinCEN Bank Secrecy Act (BSA) &amp; FATF Recommendation 20 Compliant Case Management
@@ -1078,11 +1078,11 @@ export function KycAmlCasesStitchPage() {
             <div className="p-6 bg-surface-container-low flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-                  <MsIcon name="flip_camera_ios" className="text-[24px]" />
+                  <PortalIcon name="flip_camera_ios" className="text-[24px]" />
                 </div>
                 <div>
                   <h2 className="font-headline font-bold text-lg text-on-surface">Initiate AML Case File</h2>
-                  <p className="text-xs text-tsc font-medium">FINCEN-BSA / OFAC Rule 17a-4 Ingestion Protocol</p>
+                  <p className="text-xs text-muted-foreground font-medium">FINCEN-BSA / OFAC Rule 17a-4 Ingestion Protocol</p>
                 </div>
               </div>
               <button
@@ -1090,13 +1090,13 @@ export function KycAmlCasesStitchPage() {
                 onClick={() => setOverlay(null)}
                 className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
             <div className="p-6 overflow-y-auto space-y-5 flex-1">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                   Target Trader Account
                 </label>
                 <input
@@ -1110,7 +1110,7 @@ export function KycAmlCasesStitchPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                     Primary Escalation Trigger
                   </label>
                   <select
@@ -1126,7 +1126,7 @@ export function KycAmlCasesStitchPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                     Initial Priority SLA
                   </label>
                   <select
@@ -1142,7 +1142,7 @@ export function KycAmlCasesStitchPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                   Surveillance Narrative &amp; Forensic Context
                 </label>
                 <textarea
@@ -1155,7 +1155,7 @@ export function KycAmlCasesStitchPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-1.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                   Attach Initial Evidence Package (ZIP / XML / PDF)
                 </label>
                 <button
@@ -1164,7 +1164,7 @@ export function KycAmlCasesStitchPage() {
                   className="w-full rounded-xl p-6 bg-surface-container-low flex flex-col items-center justify-center text-center cursor-pointer hover:bg-surface-container transition-colors"
                 >
                   <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center mb-2">
-                    <MsIcon name="upload_file" className="text-[20px]" />
+                    <PortalIcon name="upload_file" className="text-[20px]" />
                   </div>
                   <span className="text-xs font-semibold text-on-surface">
                     {newAttachment ? `Attached: ${newAttachment}` : "Click to attach Chainalysis / FinCEN evidence archive"}
@@ -1177,16 +1177,16 @@ export function KycAmlCasesStitchPage() {
               <button
                 type="button"
                 onClick={() => setOverlay(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleCreateNewCase}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:bg-primary/90 shadow-sm flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm flex items-center gap-2"
               >
-                <MsIcon name="add_task" className="text-[16px]" />
+                <PortalIcon name="add_task" className="text-[16px]" />
                 <span>Register Case File</span>
               </button>
             </div>
@@ -1207,11 +1207,11 @@ export function KycAmlCasesStitchPage() {
             <div className="p-6 bg-surface-container-low flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="person_add" className="text-[22px]" />
+                  <PortalIcon name="person_add" className="text-[22px]" />
                 </div>
                 <div>
                   <h2 className="font-headline font-bold text-base text-on-surface">Assign Case Reviewer</h2>
-                  <p className="text-xs text-tsc font-mono">
+                  <p className="text-xs text-muted-foreground font-mono">
                     {selectedCase.id} · {selectedCase.traderName}
                   </p>
                 </div>
@@ -1221,12 +1221,12 @@ export function KycAmlCasesStitchPage() {
                 onClick={() => setOverlay(null)}
                 className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
             <div className="p-6 space-y-3 flex-1 overflow-y-auto">
-              <p className="text-xs text-tsc mb-2">
+              <p className="text-xs text-muted-foreground mb-2">
                 Select accredited compliance officer with available queue bandwidth:
               </p>
               {ANALYSTS.map((analyst) => {
@@ -1248,12 +1248,12 @@ export function KycAmlCasesStitchPage() {
                         onChange={() => setAssignOfficer(analyst.name)}
                         className="accent-primary"
                       />
-                      <div className="w-8 h-8 rounded-full bg-primary text-on-primary flex items-center justify-center text-xs font-bold">
+                      <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">
                         {analyst.initials}
                       </div>
                       <div>
                         <div className="text-xs font-bold text-on-surface">{analyst.name}</div>
-                        <div className="text-[11px] text-tsc">{analyst.title}</div>
+                        <div className="text-[11px] text-muted-foreground">{analyst.title}</div>
                       </div>
                     </div>
                     <span className="text-[11px] font-mono px-2 py-0.5 bg-surface-container rounded-md text-on-surface-variant">
@@ -1268,14 +1268,14 @@ export function KycAmlCasesStitchPage() {
               <button
                 type="button"
                 onClick={() => setOverlay(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleAssignSubmit}
-                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:bg-primary/90 shadow-sm"
+                className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm"
               >
                 Assign Officer
               </button>
@@ -1297,13 +1297,13 @@ export function KycAmlCasesStitchPage() {
             <div className="p-6 bg-surface-container-low flex flex-col gap-3 shadow-sm">
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-error text-on-error flex items-center justify-center shadow-sm">
-                    <MsIcon name="verified" className="text-[24px]" />
+                  <div className="w-10 h-10 rounded-xl bg-error text-destructive-foreground flex items-center justify-center shadow-sm">
+                    <PortalIcon name="verified" className="text-[24px]" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
                       <h2 className="font-headline font-bold text-xl text-on-surface">File FinCEN Form 111 SAR</h2>
-                      <span className="px-2 py-0.5 bg-error-container text-on-error-container text-[11px] font-bold rounded uppercase tracking-wider">
+                      <span className="px-2 py-0.5 bg-error-container text-destructive-foreground-container text-[11px] font-bold rounded uppercase tracking-wider">
                         Level 5 Filing
                       </span>
                     </div>
@@ -1318,7 +1318,7 @@ export function KycAmlCasesStitchPage() {
                   onClick={() => setOverlay(null)}
                   className="w-8 h-8 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface-variant flex items-center justify-center"
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="flex items-center flex-wrap gap-2 pt-1 font-mono text-[11px]">
@@ -1333,15 +1333,15 @@ export function KycAmlCasesStitchPage() {
 
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5 text-on-surface">
               <div className="p-4 rounded-xl bg-error-container/60 flex items-start gap-3">
-                <MsIcon name="gavel" className="text-error text-[18px] mt-0.5" />
-                <p className="text-xs text-on-error-container leading-relaxed">
+                <PortalIcon name="gavel" className="text-error text-[18px] mt-0.5" />
+                <p className="text-xs text-destructive-foreground-container leading-relaxed">
                   Under <strong>31 U.S.C. 5318(g)(2)</strong>, unauthorized disclosure of a SAR filing carries severe
                   penalties. Anti-tipping-off safeguards remain locked across client portals.
                 </p>
               </div>
 
               <div className="bg-surface-container-low p-4 rounded-xl space-y-3">
-                <label className="text-[11px] font-bold text-tsc uppercase tracking-wider block">
+                <label className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">
                   Primary FinCEN Activity Classification
                 </label>
                 <select
@@ -1386,7 +1386,7 @@ export function KycAmlCasesStitchPage() {
 
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div>
-                    <label className="text-[11px] font-bold text-tsc uppercase block mb-1">
+                    <label className="text-[11px] font-bold text-muted-foreground uppercase block mb-1">
                       Total Value Involved (USD)
                     </label>
                     <input
@@ -1397,7 +1397,7 @@ export function KycAmlCasesStitchPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] font-bold text-tsc uppercase block mb-1">Activity Date Range</label>
+                    <label className="text-[11px] font-bold text-muted-foreground uppercase block mb-1">Activity Date Range</label>
                     <input
                       value={sarDateRange}
                       onChange={(e) => setSarDateRange(e.target.value)}
@@ -1411,7 +1411,7 @@ export function KycAmlCasesStitchPage() {
               <div className="bg-surface-container-low p-4 rounded-xl space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider">Regulatory Narrative Summary</span>
-                  <span className="text-[11px] font-mono text-tsc">
+                  <span className="text-[11px] font-mono text-muted-foreground">
                     {sarWordCount} words · {sarNarrative.length} chars
                   </span>
                 </div>
@@ -1421,7 +1421,7 @@ export function KycAmlCasesStitchPage() {
                     onClick={() => setSarNarrative((v) => `${v}\n[Ledger Ref: ClickHouse Block #98204]`)}
                     className="px-2.5 py-1 bg-surface-container-lowest hover:bg-surface-container rounded text-[11px] font-semibold text-primary flex items-center gap-1"
                   >
-                    <MsIcon name="link" className="text-[13px]" />
+                    <PortalIcon name="link" className="text-[13px]" />
                     <span>Cite Ledger Block #98204</span>
                   </button>
                   <button
@@ -1429,7 +1429,7 @@ export function KycAmlCasesStitchPage() {
                     onClick={() => setSarNarrative((v) => `${v}\n[WORM Proof: ED25519-0x9F41E80B]`)}
                     className="px-2.5 py-1 bg-surface-container-lowest hover:bg-surface-container rounded text-[11px] font-semibold text-tertiary flex items-center gap-1"
                   >
-                    <MsIcon name="fingerprint" className="text-[13px]" />
+                    <PortalIcon name="fingerprint" className="text-[13px]" />
                     <span>Insert WORM Proof</span>
                   </button>
                 </div>
@@ -1453,7 +1453,7 @@ export function KycAmlCasesStitchPage() {
                   />
                   <div>
                     <span className="text-xs font-bold block">Direct BSA E-Filing Batch (SFTP TLS 1.3)</span>
-                    <span className="text-[11px] text-tsc">Automated XML transmission to FinCEN gateway node.</span>
+                    <span className="text-[11px] text-muted-foreground">Automated XML transmission to FinCEN gateway node.</span>
                   </div>
                 </label>
                 <label className="flex items-start gap-3 p-3 bg-surface-container-lowest rounded-lg cursor-pointer">
@@ -1466,7 +1466,7 @@ export function KycAmlCasesStitchPage() {
                   />
                   <div>
                     <span className="text-xs font-bold block">Manual Submission (Export Validated XSD Package)</span>
-                    <span className="text-[11px] text-tsc">Generate signed BSA Form 111 archive for portal upload.</span>
+                    <span className="text-[11px] text-muted-foreground">Generate signed BSA Form 111 archive for portal upload.</span>
                   </div>
                 </label>
               </div>
@@ -1516,9 +1516,9 @@ export function KycAmlCasesStitchPage() {
                 <button
                   type="button"
                   onClick={() => handleSarSubmit(false)}
-                  className="px-5 py-2.5 rounded-lg bg-error hover:bg-error/90 text-on-error text-xs font-bold flex items-center gap-2"
+                  className="px-5 py-2.5 rounded-lg bg-error hover:bg-error/90 text-destructive-foreground text-xs font-bold flex items-center gap-2"
                 >
-                  <MsIcon name="verified_user" className="text-[18px]" />
+                  <PortalIcon name="verified_user" className="text-[18px]" />
                   <span>Submit SAR &amp; Freeze Account</span>
                 </button>
               </div>
@@ -1541,7 +1541,7 @@ export function KycAmlCasesStitchPage() {
             <div className="px-6 pt-5 pb-4 flex items-start justify-between">
               <div className="flex items-start gap-3.5">
                 <div className="w-11 h-11 rounded-full bg-primary-fixed flex items-center justify-center text-primary shrink-0">
-                  <MsIcon name="verified" className="text-[24px]" />
+                  <PortalIcon name="verified" className="text-[24px]" />
                 </div>
                 <div>
                   <h2 className="font-headline text-lg font-bold text-on-surface">
@@ -1558,7 +1558,7 @@ export function KycAmlCasesStitchPage() {
                 onClick={() => setOverlay(null)}
                 className="w-8 h-8 rounded-full bg-surface-container-low hover:bg-surface-container flex items-center justify-center"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
@@ -1584,7 +1584,7 @@ export function KycAmlCasesStitchPage() {
                   <label className="text-xs font-bold text-on-surface uppercase tracking-wide">
                     Investigator Disposition Memo
                   </label>
-                  <span className="text-[11px] font-mono text-tsc">{clearMemo.length} / 1,000 characters</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">{clearMemo.length} / 1,000 characters</span>
                 </div>
                 <textarea
                   value={clearMemo}
@@ -1641,9 +1641,9 @@ export function KycAmlCasesStitchPage() {
               <button
                 type="button"
                 onClick={handleClearCaseSubmit}
-                className="bg-primary hover:bg-[#3d6849] text-on-primary font-semibold text-xs py-2.5 px-5 rounded-xl shadow-md flex items-center gap-2"
+                className="bg-primary hover:bg-[#3d6849] text-primary-foreground font-semibold text-xs py-2.5 px-5 rounded-xl shadow-md flex items-center gap-2"
               >
-                <MsIcon name="task_alt" className="text-[17px]" />
+                <PortalIcon name="task_alt" className="text-[17px]" />
                 <span>Confirm Clearance &amp; Close Case</span>
               </button>
             </div>
@@ -1665,7 +1665,7 @@ export function KycAmlCasesStitchPage() {
               <div>
                 <span className="font-mono text-xs font-bold text-primary">{selectedCase.id}</span>
                 <h2 className="font-headline font-bold text-lg text-on-surface">{selectedCase.traderName}</h2>
-                <p className="text-xs text-tsc">
+                <p className="text-xs text-muted-foreground">
                   {selectedCase.accountId} · {selectedCase.email}
                 </p>
               </div>
@@ -1674,24 +1674,24 @@ export function KycAmlCasesStitchPage() {
                 onClick={() => setOverlay(null)}
                 className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="p-6 space-y-5 flex-1 overflow-y-auto text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3 rounded-xl bg-surface-container-low">
-                  <span className="text-[10px] uppercase font-bold text-tsc block">Risk Evaluation</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Risk Evaluation</span>
                   <span className="text-base font-mono font-bold text-error">{selectedCase.riskScore}/100</span>
-                  <span className="block text-[11px] text-tsc">{selectedCase.riskTag}</span>
+                  <span className="block text-[11px] text-muted-foreground">{selectedCase.riskTag}</span>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-container-low">
-                  <span className="text-[10px] uppercase font-bold text-tsc block">Current Status</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Current Status</span>
                   <span className="text-sm font-bold text-on-surface">{selectedCase.status}</span>
-                  <span className="block text-[11px] text-tsc">Assignee: {selectedCase.assignee}</span>
+                  <span className="block text-[11px] text-muted-foreground">Assignee: {selectedCase.assignee}</span>
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
-                <span className="text-[11px] font-bold uppercase text-tsc block">Escalation Grounds</span>
+                <span className="text-[11px] font-bold uppercase text-muted-foreground block">Escalation Grounds</span>
                 <div className="flex flex-wrap gap-1.5">
                   {selectedCase.grounds.map((g) => (
                     <span key={g} className="px-2.5 py-1 rounded-lg bg-surface-container-lowest font-semibold">
@@ -1709,7 +1709,7 @@ export function KycAmlCasesStitchPage() {
                   }}
                   className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high font-semibold text-on-surface flex items-center gap-1.5"
                 >
-                  <MsIcon name="person" className="text-[16px]" />
+                  <PortalIcon name="person" className="text-[16px]" />
                   <span>Inspect Trader Profile</span>
                 </button>
                 <button
@@ -1720,7 +1720,7 @@ export function KycAmlCasesStitchPage() {
                   }}
                   className="px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high font-semibold text-on-surface flex items-center gap-1.5"
                 >
-                  <MsIcon name="shield" className="text-[16px]" />
+                  <PortalIcon name="shield" className="text-[16px]" />
                   <span>Open Risk Surveillance</span>
                 </button>
               </div>
@@ -1736,7 +1736,7 @@ export function KycAmlCasesStitchPage() {
               <button
                 type="button"
                 onClick={() => setOverlay("clear")}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 Mark Cleared
               </button>

@@ -295,10 +295,10 @@ export function BackupsDrPage() {
         {/* Actions */}
         <div className="flex flex-wrap gap-2">
           <Button variant="default" onClick={handleVerify}>
-            <RefreshCw className="mr-1 h-4 w-4" /> Verify backup now
+            <RefreshCw className="me-1 h-4 w-4" /> Verify backup now
           </Button>
           <Button variant="outline" onClick={() => setDrillDialogOpen(true)}>
-            <ShieldCheck className="mr-1 h-4 w-4" /> Start restore drill
+            <ShieldCheck className="me-1 h-4 w-4" /> Start restore drill
           </Button>
         </div>
 
@@ -454,7 +454,7 @@ export function BackupsDrPage() {
             <DialogFooter>
               <Button variant="outline" onClick={() => setDrillDialogOpen(false)}>Cancel</Button>
               <Button onClick={handleConfirmDrill}>
-                <ShieldCheck className="mr-1.5 h-4 w-4" /> Launch Isolated Drill
+                <ShieldCheck className="me-1.5 h-4 w-4" /> Launch Isolated Drill
               </Button>
             </DialogFooter>
           </DialogContent>

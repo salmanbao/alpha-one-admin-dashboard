@@ -67,7 +67,7 @@ export function InstalledAppsPage() {
   };
 
   const columns: Column<InstalledApp>[] = [
-    { key: "app", header: "App", sortValue: (r) => r.name, cell: (r) => <span className="text-sm font-medium">{r.name}<span className="ml-1.5 text-[10px] text-muted-foreground">v{r.version}</span></span> },
+    { key: "app", header: "App", sortValue: (r) => r.name, cell: (r) => <span className="text-sm font-medium">{r.name}<span className="ms-1.5 text-[10px] text-muted-foreground">v{r.version}</span></span> },
     { key: "status", header: "Status", sortValue: (r) => r.status, cell: (r) => <div className="space-y-0.5"><StatusBadge tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</StatusBadge>{r.disabledAt && r.purgeAt && <p className="text-[10px] text-amber-700">Purges {relativeTime(r.purgeAt)} unless restored</p>}</div> },
     { key: "scopes", header: "Scopes granted", cell: (r) => (
       <Popover><PopoverTrigger type="button" className="text-xs underline decoration-dotted">{r.scopesGranted.length} scopes</PopoverTrigger>
@@ -77,9 +77,9 @@ export function InstalledAppsPage() {
     { key: "by", header: "Installed by", cell: (r) => <span className="text-xs">{r.installedBy}</span> },
     { key: "actions", header: "", cell: (r) => (
       <div className="flex flex-wrap justify-end gap-1">
-        {r.status === "update" && <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => { setUpdateTarget(r); setAck(Object.fromEntries((r.newScopes ?? []).map((s) => [s, false]))); }}><RefreshCw className="mr-1 h-3 w-3" />Update</Button>}
-        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => openConfigure(r)}><Settings2 className="mr-1 h-3 w-3" />Configure</Button>
-        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => setReview(r)}><ShieldCheck className="mr-1 h-3 w-3" />Permissions</Button>
+        {r.status === "update" && <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => { setUpdateTarget(r); setAck(Object.fromEntries((r.newScopes ?? []).map((s) => [s, false]))); }}><RefreshCw className="me-1 h-3 w-3" />Update</Button>}
+        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => openConfigure(r)}><Settings2 className="me-1 h-3 w-3" />Configure</Button>
+        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => setReview(r)}><ShieldCheck className="me-1 h-3 w-3" />Permissions</Button>
         <div className="flex items-center gap-1 px-1" title={r.status === "disabled" ? "Enable" : "Disable"}>
           <Switch checked={r.status !== "disabled"} onCheckedChange={(v) => {
             if (v) { enableApp(r.id, "You"); recordAudit({ action: "marketplace.enable", entity: "installed-app", entityId: r.id, summary: `Enabled ${r.name}.`, module: "settings" }); toast({ title: "App enabled", description: r.name }); }
@@ -87,7 +87,7 @@ export function InstalledAppsPage() {
             refresh();
           }} aria-label={`Toggle ${r.name}`} />
         </div>
-        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" onClick={() => { setUninstallTarget(r); setConfirmName(""); }}><Trash2 className="mr-1 h-3 w-3" />Uninstall</Button>
+        <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" onClick={() => { setUninstallTarget(r); setConfirmName(""); }}><Trash2 className="me-1 h-3 w-3" />Uninstall</Button>
       </div>
     )},
   ];
@@ -98,7 +98,7 @@ export function InstalledAppsPage() {
   return (
     <Page>
       <PageHeader title="Installed Apps" description="Versions, scopes and lifecycle for everything installed from the marketplace." icon={Package}
-        actions={<div className="flex items-center gap-2">{lastCheckedAt && <span className="text-[11px] text-muted-foreground">Checked {lastCheckedAt}</span>}<Button variant="ghost" size="sm" onClick={() => { const t = new Date().toLocaleTimeString(); setLastCheckedAt(t); refresh(); toast({ title: "Checked for updates", description: `Version manifest verified at ${t}.` }); }}>Check for updates</Button><Button variant="outline" size="sm" onClick={() => navigate("marketplace")}><Store className="mr-1 h-4 w-4" />Open Marketplace</Button></div>} />
+        actions={<div className="flex items-center gap-2">{lastCheckedAt && <span className="text-[11px] text-muted-foreground">Checked {lastCheckedAt}</span>}<Button variant="ghost" size="sm" onClick={() => { const t = new Date().toLocaleTimeString(); setLastCheckedAt(t); refresh(); toast({ title: "Checked for updates", description: `Version manifest verified at ${t}.` }); }}>Check for updates</Button><Button variant="outline" size="sm" onClick={() => navigate("marketplace")}><Store className="me-1 h-4 w-4" />Open Marketplace</Button></div>} />
       <PageContent>
         {rows.length === 0 ? (
           <EmptyState title="Nothing installed yet" description="Browse the marketplace to add integrations." icon={Package} action={<Button size="sm" onClick={() => navigate("marketplace")}>Open Marketplace</Button>} />

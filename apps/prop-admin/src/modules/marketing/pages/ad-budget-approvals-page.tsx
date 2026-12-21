@@ -122,7 +122,7 @@ export function AdBudgetApprovalsPage() {
   const cols: Column<BudgetRequest>[] = [
     {
       key: "req", header: "Request", cell: r => (
-        <button type="button" className="text-left font-medium text-primary hover:underline" onClick={() => setDetail(r)}>
+        <button type="button" className="text-start font-medium text-primary hover:underline" onClick={() => setDetail(r)}>
           {r.campaign}
           <span className="block text-[10px] font-normal text-muted-foreground">{r.id} · {r.provider}</span>
         </button>
@@ -168,11 +168,11 @@ export function AdBudgetApprovalsPage() {
           <div className="flex justify-end gap-1">
             <Button size="sm" className="h-6 text-[10px]" disabled={!canApprove || isOwn} title={title}
               onClick={() => { setDecision({ req: r, mode: "approve" }); setComment(""); }}>
-              <CheckCircle2 className="mr-1 h-3 w-3" />Approve
+              <CheckCircle2 className="me-1 h-3 w-3" />Approve
             </Button>
             <Button size="sm" variant="outline" className="h-6 text-[10px] text-destructive" disabled={!canApprove || isOwn} title={title}
               onClick={() => { setDecision({ req: r, mode: "reject" }); setComment(""); }}>
-              <XCircle className="mr-1 h-3 w-3" />Reject
+              <XCircle className="me-1 h-3 w-3" />Reject
             </Button>
           </div>
         );
@@ -188,7 +188,7 @@ export function AdBudgetApprovalsPage() {
         icon={DollarSign}
         actions={
           <Button size="sm" disabled={!canRequest} title={gateRequest} onClick={() => setComposeOpen(true)}>
-            <Plus className="mr-1 h-4 w-4" />Request change
+            <Plus className="me-1 h-4 w-4" />Request change
           </Button>
         }
       />
@@ -264,7 +264,7 @@ export function AdBudgetApprovalsPage() {
                   <StatusBadge tone={STATE_TONE[detail.state]}>{STATE_LABEL[detail.state]}</StatusBadge>
                   {detail.state === "pending" && (
                     <Badge variant={slaHours(detail) < 0 ? "destructive" : "outline"} className="text-[10px]">
-                      <Clock className="mr-1 h-3 w-3" />
+                      <Clock className="me-1 h-3 w-3" />
                       {slaHours(detail) < 0 ? `SLA overdue ${Math.abs(slaHours(detail))}h` : `SLA due in ${slaHours(detail)}h`}
                     </Badge>
                   )}
@@ -306,12 +306,12 @@ export function AdBudgetApprovalsPage() {
                     <Button size="sm" className="flex-1" disabled={!canApprove || detail.requester === actor}
                       title={!canApprove ? gateApprove : detail.requester === actor ? "Four-eyes: you raised this request" : undefined}
                       onClick={() => { setDecision({ req: detail, mode: "approve" }); setComment(""); }}>
-                      <CheckCircle2 className="mr-1 h-3 w-3" />Approve
+                      <CheckCircle2 className="me-1 h-3 w-3" />Approve
                     </Button>
                     <Button size="sm" variant="outline" className="flex-1 text-destructive" disabled={!canApprove || detail.requester === actor}
                       title={!canApprove ? gateApprove : detail.requester === actor ? "Four-eyes: you raised this request" : undefined}
                       onClick={() => { setDecision({ req: detail, mode: "reject" }); setComment(""); }}>
-                      <XCircle className="mr-1 h-3 w-3" />Reject
+                      <XCircle className="me-1 h-3 w-3" />Reject
                     </Button>
                   </div>
                 )}

@@ -654,7 +654,7 @@ export function DisbursementBatchesPanel({
               </SelectContent>
             </Select>
             <Button size="sm" onClick={createBatchFromApproved} disabled={selectedCandidates.length === 0}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> Bundle {selectedCandidates.length} on {selectedRail}
+              <Plus className="me-1.5 h-3.5 w-3.5" /> Bundle {selectedCandidates.length} on {selectedRail}
             </Button>
           </div>
         </div>
@@ -718,7 +718,7 @@ export function DisbursementBatchesPanel({
                 className="h-8 text-xs"
                 onClick={() => setSplitTarget(p)}
               >
-                <Split className="mr-1.5 h-3.5 w-3.5" />
+                <Split className="me-1.5 h-3.5 w-3.5" />
                 Split {p.reference} · {p.traderName} ({formatCurrency(p.amount, currency)})
               </Button>
             ))}
@@ -755,7 +755,7 @@ export function DisbursementBatchesPanel({
                     <span className="text-sm font-semibold">{b.name}</span>
                     {b.txHash ? (
                       <Badge variant="outline" className="font-mono text-[10px]">
-                        <Hash className="mr-0.5 h-2.5 w-2.5" /> {b.txHash}
+                        <Hash className="me-0.5 h-2.5 w-2.5" /> {b.txHash}
                       </Badge>
                     ) : null}
                   </div>
@@ -775,23 +775,23 @@ export function DisbursementBatchesPanel({
                       className="text-xs text-rose-600 hover:text-rose-700"
                       onClick={() => cancelDraftBatch(b)}
                     >
-                      <XCircle className="mr-1 h-3.5 w-3.5" /> Cancel Draft
+                      <XCircle className="me-1 h-3.5 w-3.5" /> Cancel Draft
                     </Button>
                   ) : null}
                   {nextStep ? (
                     <Button size="sm" onClick={() => requestAdvanceBatch(b)}>
                       {nextStep === "Exported" ? (
-                        <Download className="mr-1 h-3.5 w-3.5" />
+                        <Download className="me-1 h-3.5 w-3.5" />
                       ) : nextStep === "Settled" ? (
-                        <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                        <CheckCircle2 className="me-1 h-3.5 w-3.5" />
                       ) : (
-                        <ArrowRight className="mr-1 h-3.5 w-3.5" />
+                        <ArrowRight className="me-1 h-3.5 w-3.5" />
                       )}
                       Advance to {nextStep}
                     </Button>
                   ) : b.status === "Settled" ? (
                     <Badge variant="secondary" className="text-xs">
-                      <CheckCircle2 className="mr-1 h-3.5 w-3.5 text-emerald-600" /> Settled
+                      <CheckCircle2 className="me-1 h-3.5 w-3.5 text-emerald-600" /> Settled
                     </Badge>
                   ) : null}
                 </div>
@@ -799,15 +799,15 @@ export function DisbursementBatchesPanel({
 
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-xs">
-                  <thead className="bg-muted/40 text-left text-muted-foreground">
+                  <thead className="bg-muted/40 text-start text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 font-medium">Payout Ref</th>
                       <th className="px-3 py-2 font-medium">Trader</th>
                       <th className="px-3 py-2 font-medium">Rail / Tranche</th>
                       <th className="px-3 py-2 font-medium">Beneficiary &amp; Checksum</th>
-                      <th className="px-3 py-2 font-medium text-right">Gross / Net</th>
+                      <th className="px-3 py-2 font-medium text-end">Gross / Net</th>
                       <th className="px-3 py-2 font-medium">Row / Tranche Status</th>
-                      <th className="px-3 py-2 font-medium text-right">Action</th>
+                      <th className="px-3 py-2 font-medium text-end">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -830,7 +830,7 @@ export function DisbursementBatchesPanel({
                               <ShieldCheck className="h-3 w-3" /> {ben.checkLabel}
                             </span>
                           </td>
-                          <td className="px-3 py-2 text-right font-mono">
+                          <td className="px-3 py-2 text-end font-mono">
                             <div className="font-semibold">{formatCurrency(r.amount, currency)}</div>
                             <div className="text-[10px] text-muted-foreground">
                               Net {formatCurrency(net, currency)} (-{formatCurrency(fee, currency)})
@@ -859,7 +859,7 @@ export function DisbursementBatchesPanel({
                               ) : null}
                             </div>
                           </td>
-                          <td className="px-3 py-2 text-right">
+                          <td className="px-3 py-2 text-end">
                             {b.status === "Cancelled" ? (
                               <span className="text-[10px] text-muted-foreground">Cancelled</span>
                             ) : r.status === "bounced" ? (
@@ -873,7 +873,7 @@ export function DisbursementBatchesPanel({
                                     className="h-6 px-2 text-[11px] text-emerald-700"
                                     onClick={() => settleSingleRow(b.id, r)}
                                   >
-                                    <CheckCircle2 className="mr-1 h-3 w-3" /> Settle
+                                    <CheckCircle2 className="me-1 h-3 w-3" /> Settle
                                   </Button>
                                 ) : null}
                                 <Button
@@ -882,7 +882,7 @@ export function DisbursementBatchesPanel({
                                   className="h-6 px-2 text-[11px] text-rose-600 hover:text-rose-700"
                                   onClick={() => markRowBounced(b.id, r)}
                                 >
-                                  <AlertTriangle className="mr-1 h-3 w-3" /> Mark Bounced
+                                  <AlertTriangle className="me-1 h-3 w-3" /> Mark Bounced
                                 </Button>
                               </div>
                             )}

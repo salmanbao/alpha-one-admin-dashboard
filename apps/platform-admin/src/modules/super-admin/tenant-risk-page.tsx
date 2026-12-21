@@ -176,7 +176,7 @@ export function TenantRiskPage() {
               e.stopPropagation();
               navigate("tenant-detail", { id: p.tenantId });
             }}
-            className="font-medium text-foreground underline-offset-2 hover:underline text-left"
+            className="font-medium text-foreground underline-offset-2 hover:underline text-start"
           >
             {p.tenantName}
           </button>
@@ -275,7 +275,7 @@ export function TenantRiskPage() {
               openEdit(p);
             }}
           >
-            <Sliders className="h-3 w-3 mr-1" /> Configure
+            <Sliders className="h-3 w-3 me-1" /> Configure
           </Button>
         </div>
       ),
@@ -316,9 +316,9 @@ export function TenantRiskPage() {
               size="sm"
               onClick={() => navigate("fleet-risk-exposure")}
             >
-              <TrendingUp className="h-3.5 w-3.5 mr-1.5" />
+              <TrendingUp className="h-3.5 w-3.5 me-1.5" />
               Fleet Risk Exposure
-              <ArrowUpRight className="h-3.5 w-3.5 ml-1" />
+              <ArrowUpRight className="h-3.5 w-3.5 ms-1" />
             </Button>
           </div>
         }

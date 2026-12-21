@@ -1249,7 +1249,7 @@ export function GoLiveWizardPage() {
                       </button>
                     ))}
                     <span
-                      className="ml-auto flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold text-white"
+                      className="ms-auto flex h-7 w-7 items-center justify-center rounded-md text-xs font-bold text-white"
                       style={{ background: (COLOR_PRESETS[form.preset] ?? COLOR_PRESETS[0]).primary }}
                       aria-hidden
                     >
@@ -1276,12 +1276,12 @@ export function GoLiveWizardPage() {
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative min-w-[200px] flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                    <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
                     <Input
                       value={tenantSearch}
                       onChange={(e) => setTenantSearch(e.target.value)}
                       placeholder="Search by name or slug…"
-                      className="h-9 pl-8"
+                      className="h-9 ps-8"
                       aria-label="Search tenants"
                     />
                   </div>
@@ -1353,7 +1353,7 @@ export function GoLiveWizardPage() {
                   onClick={() => setPlanChoice(p.id)}
                   aria-pressed={planValue === p.id}
                   className={cn(
-                    "rounded-lg border p-3 text-left transition-colors",
+                    "rounded-lg border p-3 text-start transition-colors",
                     planValue === p.id ? "border-primary bg-primary/5" : "hover:bg-muted/50",
                   )}
                 >
@@ -1455,7 +1455,7 @@ export function GoLiveWizardPage() {
                     }}
                     aria-pressed={kycValue === o.id}
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors",
+                      "flex w-full items-start gap-3 rounded-lg border p-3 text-start transition-colors",
                       kycValue === o.id ? "border-primary bg-primary/5" : "hover:bg-muted/50",
                     )}
                   >
@@ -1467,7 +1467,7 @@ export function GoLiveWizardPage() {
                       </div>
                       <p className="text-xs text-muted-foreground">{o.blurb}</p>
                     </div>
-                    {kycValue === o.id && <Check className="ml-auto h-4 w-4 shrink-0 text-primary" />}
+                    {kycValue === o.id && <Check className="ms-auto h-4 w-4 shrink-0 text-primary" />}
                   </button>
                 );
               })}
@@ -1717,7 +1717,7 @@ export function GoLiveWizardPage() {
                       {r.link && (
                         <button
                           type="button"
-                          className="ml-auto shrink-0 underline underline-offset-2"
+                          className="ms-auto shrink-0 underline underline-offset-2"
                           onClick={() => navigate(r.link!.view, r.link!.params)}
                         >
                           {r.link.label}
@@ -1752,7 +1752,7 @@ export function GoLiveWizardPage() {
                         aria-label={`Edit ${r.label} in step ${r.edit + 1}`}
                         onClick={() => goTo(r.edit!)}
                       >
-                        <Pencil className="mr-1 h-3 w-3" /> Edit
+                        <Pencil className="me-1 h-3 w-3" /> Edit
                       </Button>
                     )}
                   </span>
@@ -1911,10 +1911,10 @@ export function GoLiveWizardPage() {
               </Badge>
             )}
             <Button variant="outline" size="sm" onClick={() => navigate("audit-log")}>
-              <Activity className="mr-1.5 h-4 w-4" /> Audit Log
+              <Activity className="me-1.5 h-4 w-4" /> Audit Log
             </Button>
             <Button variant="ghost" size="sm" onClick={restart}>
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Restart
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Restart
             </Button>
           </>
         }
@@ -1930,7 +1930,7 @@ export function GoLiveWizardPage() {
                   Choose another tenant
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={restart}>
-                  <RotateCcw className="mr-1 h-3 w-3" /> Restart the wizard
+                  <RotateCcw className="me-1 h-3 w-3" /> Restart the wizard
                 </Button>
               </div>
             </div>
@@ -1964,7 +1964,7 @@ export function GoLiveWizardPage() {
             </div>
             {progress.completed.includes(STEP_META[step].id) && (
               <Badge variant="secondary" className="text-[10px]">
-                <Check className="mr-1 h-3 w-3" /> saved
+                <Check className="me-1 h-3 w-3" /> saved
               </Badge>
             )}
           </div>

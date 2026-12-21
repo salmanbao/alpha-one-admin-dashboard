@@ -249,13 +249,13 @@ export function IntegrationsPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("webhooks")}>
-              <Activity className="mr-1 h-4 w-4" /> Webhooks
+              <Activity className="me-1 h-4 w-4" /> Webhooks
             </Button>
             <Button variant="outline" size="sm" onClick={() => setAddCustomOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> Add custom
+              <Plus className="me-1 h-4 w-4" /> Add custom
             </Button>
             <Button variant={showCatalog ? "default" : "outline"} size="sm" onClick={() => setShowCatalog((v) => !v)}>
-              <Store className="mr-1 h-4 w-4" /> Marketplace catalog
+              <Store className="me-1 h-4 w-4" /> Marketplace catalog
             </Button>
           </>
         }
@@ -306,7 +306,7 @@ export function IntegrationsPage() {
                           setPicked([...(overrides[app.id]?.assignedTenants ?? [])]);
                         }}
                       >
-                        <UserPlus className="mr-1 h-3 w-3" />
+                        <UserPlus className="me-1 h-3 w-3" />
                         {assigned > 0 ? "Manage assignment" : "Assign to tenants"}
                       </Button>
                     </div>
@@ -319,10 +319,10 @@ export function IntegrationsPage() {
           {/* Search + Filters */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search integrations by name or description…"
-                className="pl-9"
+                className="ps-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -405,7 +405,7 @@ export function IntegrationsPage() {
                       {int.status === "connected" ? (
                         <>
                           <Button size="sm" variant="outline" className="flex-1 h-8 text-xs" onClick={() => openConfig(int.id)}>
-                            <Settings2 className="mr-1 h-3.5 w-3.5" /> Configure
+                            <Settings2 className="me-1 h-3.5 w-3.5" /> Configure
                           </Button>
                           <Button
                             size="sm"
@@ -423,7 +423,7 @@ export function IntegrationsPage() {
                         </>
                       ) : (
                         <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => connect(int.id, int.name)}>
-                          <Link2 className="mr-1 h-3.5 w-3.5" /> Connect
+                          <Link2 className="me-1 h-3.5 w-3.5" /> Connect
                         </Button>
                       )}
                       {int.status === "error" && (
@@ -485,7 +485,7 @@ export function IntegrationsPage() {
                     size="sm"
                     onClick={() => testConnection(selectedInt.id, selectedInt.name)}
                   >
-                    <Radio className="mr-1 h-3.5 w-3.5 text-emerald-600" /> Test Connection
+                    <Radio className="me-1 h-3.5 w-3.5 text-emerald-600" /> Test Connection
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => setSelectedIntegration(null)}>Cancel</Button>
                   <Button size="sm" onClick={saveConfig}>Save Changes</Button>

@@ -582,7 +582,7 @@ function InlineSlTpPopover({
     >
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
-          <Pencil className="mr-1 h-3 w-3" />
+          <Pencil className="me-1 h-3 w-3" />
           SL/TP
         </Button>
       </PopoverTrigger>
@@ -658,7 +658,7 @@ function PartialClosePopover({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="sm" className="h-7 px-2 text-xs">
-          <Scissors className="mr-1 h-3 w-3" />
+          <Scissors className="me-1 h-3 w-3" />
           Partial
         </Button>
       </PopoverTrigger>
@@ -796,8 +796,8 @@ export function TerminalBlotterCard({
                         <TableHead>Side / Lots</TableHead>
                         <TableHead>Entry → Mark</TableHead>
                         <TableHead>SL / TP</TableHead>
-                        <TableHead className="text-right">Floating P&amp;L</TableHead>
-                        <TableHead className="text-right">Manage</TableHead>
+                        <TableHead className="text-end">Floating P&amp;L</TableHead>
+                        <TableHead className="text-end">Manage</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -834,7 +834,7 @@ export function TerminalBlotterCard({
                           >
                             {formatUsd(p.unrealizedPnl, true)}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <div className="flex flex-wrap justify-end gap-1">
                               <InlineSlTpPopover pos={p} onSave={onSaveLevels} />
                               {p.stopLoss !== p.openPrice ? (
@@ -955,7 +955,7 @@ export function TerminalBlotterCard({
                         <TableHead>Lots</TableHead>
                         <TableHead>Trigger</TableHead>
                         <TableHead>SL / TP</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
+                        <TableHead className="text-end">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -971,7 +971,7 @@ export function TerminalBlotterCard({
                           <TableCell className="font-mono text-xs text-muted-foreground tabular-nums">
                             {ord.stopLoss} / {ord.takeProfit}
                           </TableCell>
-                          <TableCell className="space-x-1.5 text-right">
+                          <TableCell className="space-x-1.5 text-end">
                             <Button
                               variant="outline"
                               size="sm"

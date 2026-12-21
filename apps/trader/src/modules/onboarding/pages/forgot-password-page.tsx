@@ -103,7 +103,7 @@ export function ForgotPasswordPage() {
                 </p>
               </div>
               <Button type="submit" className="w-full">
-                <Mail className="mr-1.5 h-4 w-4" />
+                <Mail className="me-1.5 h-4 w-4" />
                 Send Recovery Link
               </Button>
             </form>

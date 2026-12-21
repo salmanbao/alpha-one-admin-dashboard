@@ -442,7 +442,7 @@ export function IncidentCenterPage() {
               <Megaphone className="h-3.5 w-3.5 text-primary" />
               Broadcast Global Banner
               {activeGlobalBannersCount > 0 ? (
-                <Badge variant="destructive" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                <Badge variant="destructive" className="ms-0.5 h-4 px-1.5 text-[10px]">
                   {activeGlobalBannersCount}
                 </Badge>
               ) : null}
@@ -517,12 +517,12 @@ export function IncidentCenterPage() {
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search incidents, IDs, or services…"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1">
@@ -684,14 +684,14 @@ export function IncidentCenterPage() {
                 <div className="border-t pt-3">
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" variant="default" onClick={handleAssign}>
-                      <User className="mr-1 h-3 w-3" /> Assign to me
+                      <User className="me-1 h-3 w-3" /> Assign to me
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => setEscalateOpen(true)}>
-                      <AlertTriangle className="mr-1 h-3 w-3" /> Escalate
+                      <AlertTriangle className="me-1 h-3 w-3" /> Escalate
                     </Button>
                     {effective.severity !== "resolved" && (
                       <Button size="sm" variant="outline" className="text-emerald-700 hover:text-emerald-700" onClick={() => setResolveOpen(true)}>
-                        <CheckCircle2 className="mr-1 h-3 w-3" /> Resolve
+                        <CheckCircle2 className="me-1 h-3 w-3" /> Resolve
                       </Button>
                     )}
                   </div>
@@ -730,7 +730,7 @@ export function IncidentCenterPage() {
                     disabled={!note.trim()}
                     onClick={handleAddNote}
                   >
-                    <MessageSquare className="mr-1 h-3 w-3" /> Add note
+                    <MessageSquare className="me-1 h-3 w-3" /> Add note
                   </Button>
                 </div>
               </CardContent>
@@ -995,7 +995,7 @@ export function IncidentCenterPage() {
                               </span>
                               <span>{previewTitle}</span>
                               {previewEta && (
-                                <span className="ml-auto text-[10px] opacity-85">ETA: {previewEta}</span>
+                                <span className="ms-auto text-[10px] opacity-85">ETA: {previewEta}</span>
                               )}
                             </div>
                             <p className="mt-1 text-[11px] opacity-90 line-clamp-2">{previewMsg}</p>
@@ -1030,9 +1030,9 @@ export function IncidentCenterPage() {
                               </span>
                               <span>{previewTitle}</span>
                               {previewSev === "info" ? (
-                                <span className="ml-auto text-[10px] opacity-80">Dismissible</span>
+                                <span className="ms-auto text-[10px] opacity-80">Dismissible</span>
                               ) : (
-                                <span className="ml-auto text-[10px] opacity-80">Pinned until resolved</span>
+                                <span className="ms-auto text-[10px] opacity-80">Pinned until resolved</span>
                               )}
                             </div>
                             <p className="mt-1 text-[11px] opacity-90 line-clamp-2">{previewMsg}</p>

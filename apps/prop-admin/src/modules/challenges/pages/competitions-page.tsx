@@ -240,7 +240,7 @@ export function CompetitionsPage() {
             disabled={!canCreate}
             title={canCreate ? undefined : "Requires Challenge Creation access"}
           >
-            <Plus className="mr-1 h-4 w-4" /> Create
+            <Plus className="me-1 h-4 w-4" /> Create
           </Button>
         } />
       <PageContent>
@@ -329,7 +329,7 @@ export function CompetitionsPage() {
                     className="h-7 px-2 text-[11px]"
                     onClick={() => setWarRoomOpen((o) => !o)}
                   >
-                    <Activity className="mr-1 h-3 w-3" /> {warRoomOpen ? "Hide War-Room" : "Open Live War-Room"}
+                    <Activity className="me-1 h-3 w-3" /> {warRoomOpen ? "Hide War-Room" : "Open Live War-Room"}
                   </Button>
                   <Button
                     size="sm"
@@ -337,7 +337,7 @@ export function CompetitionsPage() {
                     className="h-7 px-2 text-[11px]"
                     onClick={() => setEnrollmentFor(selected)}
                   >
-                    <UserPlus className="mr-1 h-3 w-3" /> Manage entrants
+                    <UserPlus className="me-1 h-3 w-3" /> Manage entrants
                   </Button>
                 </div>
               </CardHeader>
@@ -347,20 +347,20 @@ export function CompetitionsPage() {
                   {selected.status === "upcoming" && (
                     <>
                       <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={!canManage} title={manageHint(canManage)} onClick={() => (selected.registrationOpen ? closeRegistration(selected) : reopenRegistration(selected))}>
-                        {selected.registrationOpen ? <><Lock className="mr-1 h-3 w-3" /> Close registration</> : <><Unlock className="mr-1 h-3 w-3" /> Reopen</>}
+                        {selected.registrationOpen ? <><Lock className="me-1 h-3 w-3" /> Close registration</> : <><Unlock className="me-1 h-3 w-3" /> Reopen</>}
                       </Button>
                       <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={!canManage} title={manageHint(canManage)} onClick={() => startCompetition(selected)}>
-                        <Play className="mr-1 h-3 w-3" /> Start now
+                        <Play className="me-1 h-3 w-3" /> Start now
                       </Button>
                     </>
                   )}
                   {selected.status === "active" && (
                     <>
                       <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={!canManage} title={manageHint(canManage)} onClick={() => togglePause(selected)}>
-                        {selected.paused ? <><Play className="mr-1 h-3 w-3" /> Resume</> : <><Pause className="mr-1 h-3 w-3" /> Pause</>}
+                        {selected.paused ? <><Play className="me-1 h-3 w-3" /> Resume</> : <><Pause className="me-1 h-3 w-3" /> Pause</>}
                       </Button>
                       <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled={!canManage} title={manageHint(canManage)} onClick={() => endEarly(selected)}>
-                        <Flag className="mr-1 h-3 w-3" /> End early
+                        <Flag className="me-1 h-3 w-3" /> End early
                       </Button>
                     </>
                   )}
@@ -374,7 +374,7 @@ export function CompetitionsPage() {
                         title={manageHint(canManage) ?? (selected.winnersAnnounced ? "Already announced" : undefined)}
                         onClick={() => announceWinners(selected)}
                       >
-                        <Megaphone className="mr-1 h-3 w-3" /> {selected.winnersAnnounced ? "Announced" : "Announce winners"}
+                        <Megaphone className="me-1 h-3 w-3" /> {selected.winnersAnnounced ? "Announced" : "Announce winners"}
                       </Button>
                       <Button
                         size="sm"
@@ -391,13 +391,13 @@ export function CompetitionsPage() {
                         }
                         onClick={() => distributePrizes(selected)}
                       >
-                        <Wallet className="mr-1 h-3 w-3" /> {selected.prizesDistributed ? "Prizes paid" : "Distribute prizes"}
+                        <Wallet className="me-1 h-3 w-3" /> {selected.prizesDistributed ? "Prizes paid" : "Distribute prizes"}
                       </Button>
                     </>
                   )}
                   {selected.status !== "completed" && (
                     <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" disabled={!canManage} title={manageHint(canManage)} onClick={() => openEdit(selected)}>
-                      <Pencil className="mr-1 h-3 w-3" /> Edit
+                      <Pencil className="me-1 h-3 w-3" /> Edit
                     </Button>
                   )}
                 </div>

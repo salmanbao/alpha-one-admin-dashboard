@@ -252,15 +252,15 @@ export function PlatformOverviewPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => setAlertsOpen(true)}>
-              <AlertTriangle className="mr-1 h-4 w-4" /> Subscribe to Platform Alerts
+              <AlertTriangle className="me-1 h-4 w-4" /> Subscribe to Platform Alerts
             </Button>
             <Button variant="outline" size="sm" onClick={() => setExportOpen(true)}>
-              <Package className="mr-1 h-4 w-4" /> Export Platform Report
+              <Package className="me-1 h-4 w-4" /> Export Platform Report
             </Button>
             {canManageTenants ? (
               <Button size="sm" onClick={() => navigate("create-tenant")}>
-                <Building2 className="mr-1 h-4 w-4" /> Create Tenant
-                <ChevronRight className="ml-1 h-4 w-4" />
+                <Building2 className="me-1 h-4 w-4" /> Create Tenant
+                <ChevronRight className="ms-1 h-4 w-4" />
               </Button>
             ) : null}
           </>
@@ -277,13 +277,13 @@ export function PlatformOverviewPage() {
         {/* Compliance badges */}
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className="border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400">
-            <CheckCircle2 className="mr-1 h-3 w-3" /> SOC 2 Type II Certified
+            <CheckCircle2 className="me-1 h-3 w-3" /> SOC 2 Type II Certified
           </Badge>
           <Badge variant="outline" className="border-amber-500/30 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400">
-            <Activity className="mr-1 h-3 w-3" /> SEC Rule 17a-4 WORM
+            <Activity className="me-1 h-3 w-3" /> SEC Rule 17a-4 WORM
           </Badge>
           <Badge variant="default" className="bg-primary text-primary-foreground">
-            <Zap className="mr-1 h-3 w-3" /> Global Mesh: {activeTenants} Tenants Active
+            <Zap className="me-1 h-3 w-3" /> Global Mesh: {activeTenants} Tenants Active
           </Badge>
         </div>
 
@@ -335,11 +335,11 @@ export function PlatformOverviewPage() {
               </div>
               {attentionTenants > 0 ? (
                 <Badge variant="outline" className="border-amber-500/50 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
-                  <AlertTriangle className="mr-1 h-3 w-3" /> {attentionTenants} need attention
+                  <AlertTriangle className="me-1 h-3 w-3" /> {attentionTenants} need attention
                 </Badge>
               ) : (
                 <Badge variant="outline" className="border-emerald-500/50 text-emerald-700 dark:text-emerald-400">
-                  <CheckCircle2 className="mr-1 h-3 w-3" /> All tenants healthy
+                  <CheckCircle2 className="me-1 h-3 w-3" /> All tenants healthy
                 </Badge>
               )}
             </div>
@@ -350,7 +350,7 @@ export function PlatformOverviewPage() {
                 type="button"
                 disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
+                className="rounded-lg border p-3 text-start transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <ShieldCheck className="h-3.5 w-3.5" /> KYC awaiting review
@@ -361,7 +361,7 @@ export function PlatformOverviewPage() {
                 type="button"
                 disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
+                className="rounded-lg border p-3 text-start transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <AlertTriangle className="h-3.5 w-3.5" /> Open risk breaches
@@ -372,7 +372,7 @@ export function PlatformOverviewPage() {
                 type="button"
                 disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
+                className="rounded-lg border p-3 text-start transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Wallet className="h-3.5 w-3.5" /> Pending payouts
@@ -383,7 +383,7 @@ export function PlatformOverviewPage() {
                 type="button"
                 disabled={!canReadQueues}
                 onClick={() => navigate("cross-tenant-queues")}
-                className="rounded-lg border p-3 text-left transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
+                className="rounded-lg border p-3 text-start transition-colors hover:bg-muted/50 disabled:cursor-default disabled:hover:bg-transparent"
               >
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <LifeBuoy className="h-3.5 w-3.5" /> Open support tickets
@@ -395,17 +395,17 @@ export function PlatformOverviewPage() {
               <span className="text-xs font-medium text-muted-foreground">Quick access:</span>
               {canReadQueues ? (
                 <Button size="sm" variant="outline" onClick={() => navigate("cross-tenant-queues")}>
-                  <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" /> Operational queues
-                  <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                  <ArrowRightLeft className="me-1.5 h-3.5 w-3.5" /> Operational queues
+                  <ChevronRight className="ms-1 h-3.5 w-3.5" />
                 </Button>
               ) : null}
               <Button size="sm" variant="outline" onClick={() => navigate("tenant-health")}>
-                <ShieldCheck className="mr-1.5 h-3.5 w-3.5" /> Tenant health
-                <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                <ShieldCheck className="me-1.5 h-3.5 w-3.5" /> Tenant health
+                <ChevronRight className="ms-1 h-3.5 w-3.5" />
               </Button>
               <Button size="sm" variant="outline" onClick={() => navigate("tenant-sessions")}>
-                <Users className="mr-1.5 h-3.5 w-3.5" /> Active sessions
-                <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                <Users className="me-1.5 h-3.5 w-3.5" /> Active sessions
+                <ChevronRight className="ms-1 h-3.5 w-3.5" />
               </Button>
             </div>
           </CardContent>
@@ -542,7 +542,7 @@ export function PlatformOverviewPage() {
                     key={t.id}
                     type="button"
                     onClick={() => navigate("tenant-detail", { tenant: t.id })}
-                    className="flex w-full items-center justify-between rounded-lg border p-3 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full items-center justify-between rounded-lg border p-3 text-start transition-colors hover:bg-muted/50"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
@@ -595,7 +595,7 @@ export function PlatformOverviewPage() {
                       key={m.manifest.id}
                       type="button"
                       onClick={() => navigate("module-detail", { module: m.manifest.id })}
-                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
+                      className="flex w-full items-center justify-between rounded-md px-2 py-1.5 text-start transition-colors hover:bg-muted/50"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         {Icon ? (

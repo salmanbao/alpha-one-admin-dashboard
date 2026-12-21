@@ -156,7 +156,7 @@ export function KycRejectedQueuePage() {
       cell: (r) => (
         <div className="flex gap-1">
           <Button size="sm" variant="ghost" className="text-xs" onClick={() => notify(r.id, r.traderName, r.reasonCode)}>
-            <Send className="h-3 w-3 mr-1" /> Notify
+            <Send className="h-3 w-3 me-1" /> Notify
           </Button>
           {r.flaggedSuspicious && (
             <Button
@@ -177,7 +177,7 @@ export function KycRejectedQueuePage() {
                 toast({ title: "Escalated to compliance lead", description: `Case ${r.id} locked for compliance lead review.` });
               }}
             >
-              <ShieldAlert className="h-3 w-3 mr-1" /> {escalatedIds.has(r.id) ? "Escalated" : "Escalate"}
+              <ShieldAlert className="h-3 w-3 me-1" /> {escalatedIds.has(r.id) ? "Escalated" : "Escalate"}
             </Button>
           )}
         </div>

@@ -241,15 +241,15 @@ export function ModuleSettingsSectionPage({ sectionId }: { sectionId: string }) 
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => navigate("settings")}>
-              <ArrowLeft className="mr-1 h-4 w-4" />
+              <ArrowLeft className="me-1 h-4 w-4" />
               All Settings
             </Button>
             <Button variant="outline" size="sm" onClick={handleReset}>
-              <RotateCcw className="mr-1 h-4 w-4" />
+              <RotateCcw className="me-1 h-4 w-4" />
               Reset Defaults
             </Button>
             <Button size="sm" onClick={handleSave}>
-              <Save className="mr-1 h-4 w-4" />
+              <Save className="me-1 h-4 w-4" />
               Save Changes
             </Button>
           </div>

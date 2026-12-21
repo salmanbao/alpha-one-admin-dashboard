@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -234,11 +234,11 @@ export function CheckoutTransactionsStitchPage() {
       <div className="flex flex-col w-full pb-12 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-xs text-tsc">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>Operations</span>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span>Finance &amp; Billing</span>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span className="font-semibold text-on-surface">Checkout Transactions</span>
             </div>
             <h1 className="font-headline text-2xl sm:text-3xl font-bold text-on-surface tracking-tight">
@@ -255,7 +255,7 @@ export function CheckoutTransactionsStitchPage() {
               onClick={() => setSo1(true)}
               className="px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center gap-1.5 shadow-sm"
             >
-              <MsIcon name="verified_user" className="text-[16px] text-primary" />
+              <PortalIcon name="verified_user" className="text-[16px] text-primary" />
               <span>Reconciliation Summary</span>
             </button>
             <div className="relative">
@@ -264,11 +264,11 @@ export function CheckoutTransactionsStitchPage() {
                 onClick={() => setPresetOpen((v) => !v)}
                 className="px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center gap-1.5 shadow-sm"
               >
-                <MsIcon name="tune" className="text-[16px]" />
+                <PortalIcon name="tune" className="text-[16px]" />
                 <span>Filter Presets</span>
               </button>
               {presetOpen && (
-                <div className="absolute right-0 mt-2 w-52 rounded-xl bg-surface-container-lowest shadow-xl border border-outline-variant/20 py-1.5 z-30 text-xs">
+                <div className="absolute end-0 mt-2 w-52 rounded-xl bg-surface-container-lowest shadow-xl border border-border/20 py-1.5 z-30 text-xs">
                   {[
                     { label: "All Transactions", status: "all", source: "all" },
                     { label: "Succeeded Only", status: "Succeeded", source: "all" },
@@ -284,7 +284,7 @@ export function CheckoutTransactionsStitchPage() {
                         setPresetOpen(false);
                         setPage(1);
                       }}
-                      className="w-full px-3.5 py-2 text-left hover:bg-surface-container font-medium text-on-surface"
+                      className="w-full px-3.5 py-2 text-start hover:bg-surface-container font-medium text-on-surface"
                     >
                       {p.label}
                     </button>
@@ -295,9 +295,9 @@ export function CheckoutTransactionsStitchPage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center gap-1.5 shadow-sm hover:opacity-95"
+              className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 shadow-sm hover:opacity-95"
             >
-              <MsIcon name="download" className="text-[16px]" />
+              <PortalIcon name="download" className="text-[16px]" />
               <span>Export CSV</span>
             </button>
           </div>
@@ -305,42 +305,42 @@ export function CheckoutTransactionsStitchPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm space-y-1.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-tsc">Gross Volume (30D)</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Gross Volume (30D)</span>
             <div className="font-headline text-2xl font-bold text-on-surface">$284,420.00</div>
             <span className="text-xs font-semibold text-primary">+14.2% vs prior cycle</span>
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm space-y-1.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-tsc">Approval Rate</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Approval Rate</span>
             <div className="font-headline text-2xl font-bold text-on-surface">98.4%</div>
-            <span className="text-xs text-tsc">3DS2.2 Frictionless Enabled</span>
+            <span className="text-xs text-muted-foreground">3DS2.2 Frictionless Enabled</span>
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm space-y-1.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-tsc">Net Provisioned</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Net Provisioned</span>
             <div className="font-headline text-2xl font-bold text-primary">
               {txs.filter((t) => t.status === "Succeeded").length} / {txs.length} Active
             </div>
-            <span className="text-xs text-tsc">Zero-match GL reconciled</span>
+            <span className="text-xs text-muted-foreground">Zero-match GL reconciled</span>
           </div>
           <div className="p-5 rounded-2xl bg-surface-container-lowest shadow-sm space-y-1.5">
-            <span className="text-xs font-bold uppercase tracking-wider text-tsc">Chargebacks / RDR</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Chargebacks / RDR</span>
             <div className="font-headline text-2xl font-bold text-error">
               {txs.filter((t) => t.status === "Disputed (RDR)").length} Open
             </div>
-            <span className="text-xs text-tsc">0.35% dispute ratio (Low)</span>
+            <span className="text-xs text-muted-foreground">0.35% dispute ratio (Low)</span>
           </div>
         </div>
 
         <div className="bg-surface-container-low rounded-2xl p-4 space-y-3 shadow-sm">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
             <div className="md:col-span-4 relative">
-              <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-tsc" />
+              <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-[17px] text-muted-foreground" />
               <input
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                className="w-full bg-surface-container-lowest rounded-xl pl-9 pr-3 py-2 text-xs text-on-surface"
+                className="w-full bg-surface-container-lowest rounded-xl ps-9 pe-3 py-2 text-xs text-on-surface"
                 placeholder="Search tx ID, gateway ref, trader, MT5..."
                 type="text"
               />
@@ -403,7 +403,7 @@ export function CheckoutTransactionsStitchPage() {
                 className="w-full bg-surface-container-lowest rounded-xl px-3 py-2 text-xs font-semibold text-on-surface flex items-center justify-between"
               >
                 <span>{dateRangeLabel}</span>
-                <MsIcon name="calendar_today" className="text-[15px] text-tsc" />
+                <PortalIcon name="calendar_today" className="text-[15px] text-muted-foreground" />
               </button>
             </div>
           </div>
@@ -417,7 +417,7 @@ export function CheckoutTransactionsStitchPage() {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface font-semibold"
                 >
                   <span>Status: {statusFilter}</span>
-                  <MsIcon name="close" className="text-[13px]" />
+                  <PortalIcon name="close" className="text-[13px]" />
                 </button>
               )}
               {sourceFilter !== "all" && (
@@ -427,7 +427,7 @@ export function CheckoutTransactionsStitchPage() {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface font-semibold"
                 >
                   <span>Source: {sourceFilter}</span>
-                  <MsIcon name="close" className="text-[13px]" />
+                  <PortalIcon name="close" className="text-[13px]" />
                 </button>
               )}
               {providerFilter !== "all" && (
@@ -437,7 +437,7 @@ export function CheckoutTransactionsStitchPage() {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface font-semibold"
                 >
                   <span>Rail: {providerFilter}</span>
-                  <MsIcon name="close" className="text-[13px]" />
+                  <PortalIcon name="close" className="text-[13px]" />
                 </button>
               )}
             </div>
@@ -460,15 +460,15 @@ export function CheckoutTransactionsStitchPage() {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
           <div className="xl:col-span-8 bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-surface-container-low text-tsc uppercase text-[10px] font-bold tracking-wider">
+              <table className="w-full text-start text-xs">
+                <thead className="bg-surface-container-low text-muted-foreground uppercase text-[10px] font-bold tracking-wider">
                   <tr>
                     <th className="py-3.5 px-4">Transaction</th>
                     <th className="py-3.5 px-4">Trader / Account</th>
                     <th className="py-3.5 px-4">Rail / Source</th>
                     <th className="py-3.5 px-4">Amount</th>
                     <th className="py-3.5 px-4">Status</th>
-                    <th className="py-3.5 px-4 text-right">Action</th>
+                    <th className="py-3.5 px-4 text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-low">
@@ -484,17 +484,17 @@ export function CheckoutTransactionsStitchPage() {
                       >
                         <td className="py-3.5 px-4">
                           <div className="font-mono font-bold text-on-surface">{tx.id}</div>
-                          <div className="text-[10px] font-mono text-tsc">{tx.gatewayId}</div>
+                          <div className="text-[10px] font-mono text-muted-foreground">{tx.gatewayId}</div>
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="font-semibold text-on-surface">{tx.traderName}</div>
-                          <div className="text-[11px] font-mono text-tsc">
+                          <div className="text-[11px] font-mono text-muted-foreground">
                             {tx.accountId} · {tx.planName}
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="font-semibold text-on-surface">{tx.provider}</div>
-                          <div className="text-[10px] text-tsc">{tx.source}</div>
+                          <div className="text-[10px] text-muted-foreground">{tx.source}</div>
                         </td>
                         <td className="py-3.5 px-4 font-mono font-bold text-on-surface">
                           ${tx.amountUsd.toFixed(2)}
@@ -503,16 +503,16 @@ export function CheckoutTransactionsStitchPage() {
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                               tx.status === "Succeeded"
-                                ? "bg-primary-fixed text-on-primary-fixed-variant"
+                                ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                                 : tx.status === "Disputed (RDR)"
-                                  ? "bg-error-container text-on-error-container"
+                                  ? "bg-error-container text-destructive-foreground-container"
                                   : "bg-secondary-container text-on-secondary-container"
                             }`}
                           >
                             {tx.status}
                           </span>
                         </td>
-                        <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <td className="py-3.5 px-4 text-end" onClick={(e) => e.stopPropagation()}>
                           <button
                             type="button"
                             onClick={() => {
@@ -530,7 +530,7 @@ export function CheckoutTransactionsStitchPage() {
                 </tbody>
               </table>
             </div>
-            <div className="p-4 bg-surface-container-low flex items-center justify-between text-xs text-tsc">
+            <div className="p-4 bg-surface-container-low flex items-center justify-between text-xs text-muted-foreground">
               <div className="flex items-center gap-2">
                 <span>
                   Showing {visibleTxs.length} of {filteredTxs.length}
@@ -557,7 +557,7 @@ export function CheckoutTransactionsStitchPage() {
                 >
                   Prev
                 </button>
-                <span className="px-2.5 py-1 rounded-lg bg-primary text-on-primary font-bold">{safePage}</span>
+                <span className="px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-bold">{safePage}</span>
                 <button
                   type="button"
                   disabled={safePage >= totalPages}
@@ -573,11 +573,11 @@ export function CheckoutTransactionsStitchPage() {
           <div className="xl:col-span-4 bg-surface-container-lowest rounded-2xl shadow-sm p-5 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="text-[10px] font-mono uppercase tracking-wider text-tsc">Active Inspection</span>
+                <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">Active Inspection</span>
                 <h2 className="font-headline text-lg font-bold text-on-surface">{selectedTx.id}</h2>
-                <p className="text-xs text-tsc">{selectedTx.createdAt}</p>
+                <p className="text-xs text-muted-foreground">{selectedTx.createdAt}</p>
               </div>
-              <span className="px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[10px] font-bold">
+              <span className="px-2.5 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[10px] font-bold">
                 {selectedTx.status}
               </span>
             </div>
@@ -593,7 +593,7 @@ export function CheckoutTransactionsStitchPage() {
                   type="button"
                   onClick={() => setDrawerTab(t.id)}
                   className={`flex-1 py-1.5 rounded-lg font-semibold ${
-                    drawerTab === t.id ? "bg-surface-container-lowest text-on-surface shadow-sm" : "text-tsc"
+                    drawerTab === t.id ? "bg-surface-container-lowest text-on-surface shadow-sm" : "text-muted-foreground"
                   }`}
                 >
                   {t.label}
@@ -604,19 +604,19 @@ export function CheckoutTransactionsStitchPage() {
             {drawerTab === "detail" && (
               <div className="space-y-2.5 text-xs bg-surface-container-low p-4 rounded-xl">
                 <div className="flex justify-between">
-                  <span className="text-tsc">Trader</span>
+                  <span className="text-muted-foreground">Trader</span>
                   <span className="font-bold text-on-surface">{selectedTx.traderName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-tsc">Account</span>
+                  <span className="text-muted-foreground">Account</span>
                   <span className="font-mono font-semibold text-primary">{selectedTx.accountId}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-tsc">Instrument / Card</span>
+                  <span className="text-muted-foreground">Instrument / Card</span>
                   <span className="font-medium text-on-surface">{selectedTx.cardLabel}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-tsc">Gross Collected</span>
+                  <span className="text-muted-foreground">Gross Collected</span>
                   <span className="font-mono font-bold text-on-surface">${selectedTx.amountUsd.toFixed(2)} USD</span>
                 </div>
               </div>
@@ -633,7 +633,7 @@ export function CheckoutTransactionsStitchPage() {
             {drawerTab === "refund" && (
               <div className="space-y-2 text-xs bg-surface-container-low p-4 rounded-xl font-mono">
                 <div className="flex justify-between">
-                  <span className="text-tsc">Challenge Purchase</span>
+                  <span className="text-muted-foreground">Challenge Purchase</span>
                   <span>+${selectedTx.amountUsd.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-error">
@@ -652,9 +652,9 @@ export function CheckoutTransactionsStitchPage() {
                 <button
                   type="button"
                   onClick={() => setSo0(true)}
-                  className="px-3 py-2.5 rounded-xl bg-error-container text-on-error-container text-xs font-bold hover:opacity-90 flex items-center justify-center gap-1.5"
+                  className="px-3 py-2.5 rounded-xl bg-error-container text-destructive-foreground-container text-xs font-bold hover:opacity-90 flex items-center justify-center gap-1.5"
                 >
-                  <MsIcon name="replay" className="text-[16px]" />
+                  <PortalIcon name="replay" className="text-[16px]" />
                   <span>Issue Refund</span>
                 </button>
                 <button
@@ -668,16 +668,16 @@ export function CheckoutTransactionsStitchPage() {
                   }}
                   className="px-3 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold flex items-center justify-center gap-1.5"
                 >
-                  <MsIcon name="open_in_new" className="text-[15px]" />
+                  <PortalIcon name="open_in_new" className="text-[15px]" />
                   <span>Gateway Proof</span>
                 </button>
               </div>
               <button
                 type="button"
                 onClick={() => setSo1(true)}
-                className="w-full px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-sm"
+                className="w-full px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center justify-center gap-2 shadow-sm"
               >
-                <MsIcon name="verified_user" className="text-[16px]" />
+                <PortalIcon name="verified_user" className="text-[16px]" />
                 <span>Verify Audit Proof (WORM)</span>
               </button>
             </div>
@@ -706,11 +706,11 @@ export function CheckoutTransactionsStitchPage() {
               </div>
               <button
                 aria-label="Close dialog"
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-tsc hover:bg-surface-container"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-surface-container"
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
@@ -729,7 +729,7 @@ export function CheckoutTransactionsStitchPage() {
                 />
                 <div>
                   <span className="font-bold text-on-surface block">Full Refund</span>
-                  <span className="text-[11px] text-tsc">${selectedTx.amountUsd.toFixed(2)} USD</span>
+                  <span className="text-[11px] text-muted-foreground">${selectedTx.amountUsd.toFixed(2)} USD</span>
                 </div>
               </label>
               <label
@@ -823,11 +823,11 @@ export function CheckoutTransactionsStitchPage() {
                 Cancel &amp; Keep Transaction
               </button>
               <button
-                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-error text-on-error shadow-md flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl text-xs font-bold bg-error text-destructive-foreground shadow-md flex items-center gap-2"
                 type="button"
                 onClick={handleConfirmRefund}
               >
-                <MsIcon name="replay" className="text-[16px]" />
+                <PortalIcon name="replay" className="text-[16px]" />
                 <span>
                   Confirm &amp; Issue Refund ($
                   {refundQuantum === "full" ? selectedTx.amountUsd.toFixed(2) : partialAmount} USD)
@@ -852,7 +852,7 @@ export function CheckoutTransactionsStitchPage() {
             <div className="p-6 bg-surface-container-low flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-primary/15 text-primary">
-                  <MsIcon name="lock" className="text-[13px]" />
+                  <PortalIcon name="lock" className="text-[13px]" />
                   Treasury Audit // WORM Ledger
                 </span>
                 <button
@@ -862,14 +862,14 @@ export function CheckoutTransactionsStitchPage() {
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div>
                 <h2 className="font-headline text-2xl font-bold text-on-surface">
                   Transaction Audit &amp; Reconciliation
                 </h2>
-                <p className="text-xs text-tsc mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Cryptographic proof &amp; double-entry reconciliation for{" "}
                   <span className="font-semibold text-primary">{selectedTx.id}</span>.
                 </p>
@@ -887,7 +887,7 @@ export function CheckoutTransactionsStitchPage() {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-surface-container text-xs font-semibold hover:bg-surface-container-high flex items-center gap-1.5"
                 >
-                  <MsIcon name="verified" className="text-primary text-[15px]" />
+                  <PortalIcon name="verified" className="text-primary text-[15px]" />
                   Export WORM Certificate (.sig)
                 </button>
                 <button
@@ -898,7 +898,7 @@ export function CheckoutTransactionsStitchPage() {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-surface-container text-xs font-semibold hover:bg-surface-container-high flex items-center gap-1.5"
                 >
-                  <MsIcon name="content_copy" className="text-tertiary text-[15px]" />
+                  <PortalIcon name="content_copy" className="text-tertiary text-[15px]" />
                   Copy SHA-256 Digest
                 </button>
                 <button
@@ -913,7 +913,7 @@ export function CheckoutTransactionsStitchPage() {
                   }}
                   className="px-3 py-1.5 rounded-lg bg-surface-container text-xs font-semibold hover:bg-surface-container-high flex items-center gap-1.5"
                 >
-                  <MsIcon name="code" className="text-tsc text-[15px]" />
+                  <PortalIcon name="code" className="text-muted-foreground text-[15px]" />
                   Download Raw JSON
                 </button>
               </div>
@@ -924,7 +924,7 @@ export function CheckoutTransactionsStitchPage() {
                 <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
                   <div className="font-bold text-on-surface">Gateway Record ({selectedTx.provider})</div>
                   <div className="flex justify-between">
-                    <span className="text-tsc">Gross</span>
+                    <span className="text-muted-foreground">Gross</span>
                     <span className="font-semibold">${selectedTx.amountUsd.toFixed(2)} USD</span>
                   </div>
                   <div className="flex justify-between text-error">
@@ -939,7 +939,7 @@ export function CheckoutTransactionsStitchPage() {
                 <div className="p-4 rounded-xl bg-surface-container-low space-y-2">
                   <div className="font-bold text-on-surface">Tenant General Ledger</div>
                   <div className="flex justify-between">
-                    <span className="text-tsc">Acct #4010</span>
+                    <span className="text-muted-foreground">Acct #4010</span>
                     <span className="font-semibold">+${selectedTx.amountUsd.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-error">
@@ -953,7 +953,7 @@ export function CheckoutTransactionsStitchPage() {
                 </div>
               </div>
               <div className="p-4 rounded-xl bg-surface-container">
-                <div className="text-[10px] font-bold uppercase text-tsc mb-1">HSM SHA-256 Digest</div>
+                <div className="text-[10px] font-bold uppercase text-muted-foreground mb-1">HSM SHA-256 Digest</div>
                 <div className="font-mono text-[11px] break-all">{shaDigest}</div>
               </div>
             </div>
@@ -970,7 +970,7 @@ export function CheckoutTransactionsStitchPage() {
                 </button>
                 <button
                   type="button"
-                  className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5"
                   onClick={() => {
                     downloadBlob(
                       `${selectedTx.id.replace("#", "")}-certified-proof.json`,
@@ -987,7 +987,7 @@ export function CheckoutTransactionsStitchPage() {
                     setSo1(false);
                   }}
                 >
-                  <MsIcon name="download" className="text-[16px]" />
+                  <PortalIcon name="download" className="text-[16px]" />
                   Download Certified Proof
                 </button>
               </div>

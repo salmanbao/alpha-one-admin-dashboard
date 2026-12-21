@@ -54,7 +54,7 @@ export function ImpersonationBanner() {
         Tenant: {impersonationSession.tenantName ?? impersonationSession.tenantId} ·{" "}
         {remaining > 0 ? `${Math.floor(remaining / 60)}m ${remaining % 60}s left` : "expiring"}
       </span>
-      <div className="ml-auto flex flex-wrap items-center gap-2">
+      <div className="ms-auto flex flex-wrap items-center gap-2">
         <Button
           size="sm"
           variant="secondary"

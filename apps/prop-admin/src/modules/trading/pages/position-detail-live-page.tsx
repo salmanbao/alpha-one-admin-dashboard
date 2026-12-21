@@ -315,7 +315,7 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
         <PageHeader title="Live Position Inspector" description="No active positions found for this tenant." icon={CandlestickChart} />
         <PageContent>
           <Button variant="outline" size="sm" onClick={() => navigate("trading-positions")}>
-            <ArrowLeft className="mr-1 h-4 w-4" /> Back to Open Positions
+            <ArrowLeft className="me-1 h-4 w-4" /> Back to Open Positions
           </Button>
         </PageContent>
       </Page>
@@ -353,11 +353,11 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
               ))}
             </select>
             <Button size="sm" variant="outline" onClick={() => navigate("trading-positions")}>
-              <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Open Book
+              <ArrowLeft className="me-1 h-3.5 w-3.5" /> Open Book
             </Button>
             {!isClosed && (
               <Button size="sm" variant="destructive" onClick={() => setCloseDialogOpen(true)}>
-                <Ban className="mr-1 h-3.5 w-3.5" /> Close at Market
+                <Ban className="me-1 h-3.5 w-3.5" /> Close at Market
               </Button>
             )}
           </div>

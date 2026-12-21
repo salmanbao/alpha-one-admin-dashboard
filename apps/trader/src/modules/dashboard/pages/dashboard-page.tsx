@@ -562,28 +562,28 @@ export function DashboardPage() {
             <>
               <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
                 <Link href="/web-terminal">
-                  <CandlestickChart className="mr-1.5 h-4 w-4" />
+                  <CandlestickChart className="me-1.5 h-4 w-4" />
                   Web Terminal
                 </Link>
               </Button>
               {isFunded ? (
                 <Button size="sm" asChild className="whitespace-nowrap">
                   <Link href={`/payout-request?account=${active.id}`}>
-                    <Wallet className="mr-1.5 h-4 w-4" />
+                    <Wallet className="me-1.5 h-4 w-4" />
                     Request Payout
                   </Link>
                 </Button>
               ) : isCompetition ? (
                 <Button size="sm" asChild className="whitespace-nowrap">
                   <Link href="/competitions">
-                    <Trophy className="mr-1.5 h-4 w-4" />
+                    <Trophy className="me-1.5 h-4 w-4" />
                     Tournament Standings
                   </Link>
                 </Button>
               ) : (
                 <Button size="sm" asChild className="whitespace-nowrap">
                   <Link href="/objectives">
-                    <TrendingUp className="mr-1.5 h-4 w-4" />
+                    <TrendingUp className="me-1.5 h-4 w-4" />
                     Track Objectives
                   </Link>
                 </Button>
@@ -616,7 +616,7 @@ export function DashboardPage() {
               className="inline-flex shrink-0 items-center font-medium text-primary whitespace-nowrap hover:underline"
             >
               {nextStep.actionLabel}
-              <ArrowUpRight className="ml-0.5 h-3.5 w-3.5" />
+              <ArrowUpRight className="ms-0.5 h-3.5 w-3.5" />
             </Link>
           </div>
         ) : null}
@@ -675,7 +675,7 @@ export function DashboardPage() {
                   >
                     {isFunded ? "Funded news blackout" : "Evaluation news notice"}
                   </span>
-                  <span aria-hidden="true" className="mr-1.5 text-muted-foreground/60">·</span>
+                  <span aria-hidden="true" className="me-1.5 text-muted-foreground/60">·</span>
                   <strong className="font-semibold">
                     {newsAlert.activeEvent.title} ({newsAlert.activeEvent.currency})
                   </strong>{" "}
@@ -700,7 +700,7 @@ export function DashboardPage() {
             className="inline-flex shrink-0 items-center text-xs font-medium text-primary whitespace-nowrap hover:underline"
           >
             Economic Calendar
-            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+            <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
           </Link>
         </div>
 
@@ -709,7 +709,7 @@ export function DashboardPage() {
           {upcomingHighImpact.map((ev, idx) => (
             <span key={ev.id} className="inline-flex items-center gap-1.5 text-foreground">
               {idx > 0 ? (
-                <span aria-hidden="true" className="mr-1 text-muted-foreground/50">·</span>
+                <span aria-hidden="true" className="me-1 text-muted-foreground/50">·</span>
               ) : null}
               <span className="font-mono font-semibold text-destructive">{ev.currency}</span>
               <span className="max-w-[180px] truncate">{ev.title}</span>
@@ -721,7 +721,7 @@ export function DashboardPage() {
             </span>
           ))}
           {heldEmbargos.length > 0 ? (
-            <span className="ml-auto font-mono font-semibold text-amber-700 dark:text-amber-400">
+            <span className="ms-auto font-mono font-semibold text-amber-700 dark:text-amber-400">
               Held Exposure Alert: {heldEmbargos[0].title} ({heldEmbargos[0].minutesFromNow}m)
             </span>
           ) : null}
@@ -892,7 +892,7 @@ export function DashboardPage() {
             className="inline-flex items-center text-[11px] font-medium text-primary hover:underline"
           >
             Positions &amp; orders
-            <ArrowUpRight className="ml-0.5 h-3 w-3" />
+            <ArrowUpRight className="ms-0.5 h-3 w-3" />
           </Link>
         </div>
       </div>
@@ -1005,7 +1005,7 @@ export function DashboardPage() {
                   className="inline-flex items-center font-medium text-primary hover:underline"
                 >
                   Open Competition Leaderboard
-                  <ArrowUpRight className="ml-1 h-3 w-3" />
+                  <ArrowUpRight className="ms-1 h-3 w-3" />
                 </Link>
               </div>
             ) : active.profitTargetPct > 0 ? (
@@ -1102,7 +1102,7 @@ export function DashboardPage() {
                     className="mt-2 inline-flex items-center font-medium text-primary hover:underline"
                   >
                     Open Scaling Roadmap
-                    <ArrowUpRight className="ml-1 h-3 w-3" />
+                    <ArrowUpRight className="ms-1 h-3 w-3" />
                   </Link>
                 </div>
               </div>
@@ -1218,7 +1218,7 @@ export function DashboardPage() {
                   });
                 }}
               >
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                <RefreshCw className="me-1.5 h-3.5 w-3.5" />
                 Refresh quotes
               </Button>
               <Button variant="outline" size="sm" asChild className="whitespace-nowrap">
@@ -1243,9 +1243,9 @@ export function DashboardPage() {
                     <TableHead>Lots</TableHead>
                     <TableHead>Entry</TableHead>
                     <TableHead>SL / TP</TableHead>
-                    <TableHead className="text-right">Risk-to-SL</TableHead>
-                    <TableHead className="text-right">Unrealized</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead className="text-end">Risk-to-SL</TableHead>
+                    <TableHead className="text-end">Unrealized</TableHead>
+                    <TableHead className="text-end">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1267,7 +1267,7 @@ export function DashboardPage() {
                                 className="border-amber-500/50 bg-amber-500/10 px-1.5 py-0 text-[10px] text-amber-700 dark:text-amber-400"
                                 title={`Exposed to ${newsHit.title} (${newsHit.currency}) in ${newsHit.minutesUntil}m`}
                               >
-                                <Flame className="mr-0.5 h-2.5 w-2.5" />
+                                <Flame className="me-0.5 h-2.5 w-2.5" />
                                 News {newsHit.minutesUntil}m
                               </Badge>
                             ) : null}
@@ -1292,7 +1292,7 @@ export function DashboardPage() {
                           {pos.stopLoss > 0 ? pos.stopLoss : "—"} /{" "}
                           {pos.takeProfit > 0 ? pos.takeProfit : "—"}
                         </TableCell>
-                        <TableCell className="text-right font-mono text-xs tabular-nums">
+                        <TableCell className="text-end font-mono text-xs tabular-nums">
                           {!riskInfo?.hasSl ? (
                             <span className="font-sans text-[11px] font-semibold text-destructive">
                               No stop-loss
@@ -1312,7 +1312,7 @@ export function DashboardPage() {
                         >
                           {formatUsd(pos.unrealizedPnl, true)}
                         </TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-end">
                           <div className="flex items-center justify-end gap-1">
                             {pos.stopLoss !== pos.openPrice ? (
                               <Button

@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { Card, CardContent } from "@/components/ui/card";
+import { BarSeries } from "@/components/platform/charts";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { DataTable } from "@/components/platform/data-table";
 import { usePayouts } from "@/lib/platform/payout-store";
 import { tenants as allTenants } from "@/lib/platform/mock-data";
@@ -136,7 +137,7 @@ export function PayoutCurrencyExposurePage() {
         icon={Globe}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={byCurrency.length === 0}>
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         }
       />
@@ -147,6 +148,25 @@ export function PayoutCurrencyExposurePage() {
           <MetricCard label="Currencies" value={currenciesCount} icon={Globe} tone="default" />
           <MetricCard label="Tenants" value={allTenants.filter(t => t.id !== "platform").length} icon={Globe} tone="default" />
         </div>
+
+        {byCurrency.length > 0 ? (
+          <Card className="mb-6">
+            <CardHeader className="pb-2">
+              <h2 className="text-sm font-semibold">Aggregate Payout Obligations by Native Currency</h2>
+              <p className="text-xs text-muted-foreground">Gross scheduled &amp; settled volume per payout currency rail</p>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={byCurrency.map((c) => ({ currency: c.currency, totalAmount: c.totalAmount }))}
+                xKey="currency"
+                yKey="totalAmount"
+                color="#16a34a"
+                height={200}
+                formatValue={(v) => v.toLocaleString()}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
 
         <Card>
           <CardContent className="p-0">
@@ -322,7 +342,7 @@ export function PayoutCurrencyExposurePage() {
                       navigate("payout-operations");
                     }}
                   >
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                     Open Payout Operations
                   </Button>
                 </div>

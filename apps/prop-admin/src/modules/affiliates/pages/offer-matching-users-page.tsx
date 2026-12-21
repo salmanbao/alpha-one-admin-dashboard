@@ -220,7 +220,7 @@ export function OfferMatchingUsersPage() {
               navigate("trader-detail", { id: u.id });
             }}
           >
-            <Eye className="mr-1 h-3.5 w-3.5" /> View User
+            <Eye className="me-1 h-3.5 w-3.5" /> View User
           </Button>
         </div>
       ),
@@ -237,7 +237,7 @@ export function OfferMatchingUsersPage() {
           icon={Users}
           actions={
             <Button size="sm" variant="outline" onClick={() => navigate("offer-management")}>
-              <ChevronLeft className="mr-1 h-4 w-4" /> Back to Offers
+              <ChevronLeft className="me-1 h-4 w-4" /> Back to Offers
             </Button>
           }
         />
@@ -267,7 +267,7 @@ export function OfferMatchingUsersPage() {
         icon={Users}
         actions={
           <Button size="sm" variant="outline" onClick={() => navigate("offer-edit", { id })}>
-            <ChevronLeft className="mr-1 h-4 w-4" /> Back to Offer
+            <ChevronLeft className="me-1 h-4 w-4" /> Back to Offer
           </Button>
         }
       />
@@ -306,7 +306,7 @@ export function OfferMatchingUsersPage() {
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium text-foreground">
               Matching Users
-              <Badge variant="outline" className="ml-2 text-[10px]">
+              <Badge variant="outline" className="ms-2 text-[10px]">
                 {TOTAL_MATCHES.toLocaleString()}
               </Badge>
             </p>

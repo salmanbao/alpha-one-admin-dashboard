@@ -671,10 +671,10 @@ export function ServerCatalogPage() {
               setHybridBalUsd(String(s.hybridThresholdBalanceUsd ?? 100000));
             }}
           >
-            <ArrowLeftRight className="mr-1 h-3 w-3" /> A/B Route
+            <ArrowLeftRight className="me-1 h-3 w-3" /> A/B Route
           </Button>
           <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => handleRunDiagnostics(s)}>
-            <Gauge className="mr-1 h-3 w-3" /> Ping
+            <Gauge className="me-1 h-3 w-3" /> Ping
           </Button>
           <Button
             size="sm"
@@ -683,7 +683,7 @@ export function ServerCatalogPage() {
             title={s.draining ? "Resume provisioning" : "Drain / Maintenance mode"}
             onClick={() => handleToggleDrain(s)}
           >
-            {s.draining ? <PlayCircle className="mr-1 h-3 w-3 text-emerald-600" /> : <PauseCircle className="mr-1 h-3 w-3 text-amber-600" />}
+            {s.draining ? <PlayCircle className="me-1 h-3 w-3 text-emerald-600" /> : <PauseCircle className="me-1 h-3 w-3 text-amber-600" />}
             {s.draining ? "Resume" : "Drain"}
           </Button>
           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Edit ${s.name}`} onClick={() => openEditServer(s)}>
@@ -706,10 +706,10 @@ export function ServerCatalogPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("bridge-sync-log")}>
-              <RefreshCw className="mr-1 h-3.5 w-3.5" /> Sync Log
+              <RefreshCw className="me-1 h-3.5 w-3.5" /> Sync Log
             </Button>
             <Button size="sm" onClick={() => setAddOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Add Server
+              <Plus className="me-1 h-3.5 w-3.5" /> Add Server
             </Button>
           </div>
         }
@@ -734,13 +734,13 @@ export function ServerCatalogPage() {
               </TabsTrigger>
             </TabsList>
             <Button size="sm" variant="outline" onClick={() => setGroupOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Add Broker Group Mapping
+              <Plus className="me-1 h-3.5 w-3.5" /> Add Broker Group Mapping
             </Button>
           </div>
           <TabsContent value="groups">
             <div className="overflow-x-auto rounded-lg border bg-card">
               <table className="w-full text-xs">
-                <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                <thead className="border-b bg-muted/40 text-start text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2 font-medium">Challenge &amp; Phase</th>
                     <th className="px-3 py-2 font-medium">Platform</th>
@@ -748,7 +748,7 @@ export function ServerCatalogPage() {
                     <th className="px-3 py-2 font-medium">Spread / Comm</th>
                     <th className="px-3 py-2 font-medium">Leverage</th>
                     <th className="px-3 py-2 font-medium">Swap-Free</th>
-                    <th className="px-3 py-2 font-medium text-right">Actions</th>
+                    <th className="px-3 py-2 font-medium text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -778,7 +778,7 @@ export function ServerCatalogPage() {
                           }}
                         />
                       </td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2.5 text-end">
                         <div className="inline-flex items-center gap-1">
                           <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Edit ${g.groupName}`} onClick={() => openEditBrokerGroup(g)}>
                             <Pencil className="h-3.5 w-3.5" />
@@ -1156,7 +1156,7 @@ export function BridgeSyncLogPage() {
           </Button>
           {r.status !== "completed" && (
             <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => handleReplaySync(r)}>
-              <RefreshCw className="mr-1 h-3 w-3" /> Replay
+              <RefreshCw className="me-1 h-3 w-3" /> Replay
             </Button>
           )}
         </div>
@@ -1173,10 +1173,10 @@ export function BridgeSyncLogPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={handleManualFullSync}>
-              <RefreshCw className="mr-1 h-3.5 w-3.5" /> Run Full Sync
+              <RefreshCw className="me-1 h-3.5 w-3.5" /> Run Full Sync
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("server-catalog")}>
-              <Server className="mr-1 h-3.5 w-3.5" /> Server Catalog
+              <Server className="me-1 h-3.5 w-3.5" /> Server Catalog
             </Button>
             <Button
               size="sm"
@@ -1198,7 +1198,7 @@ export function BridgeSyncLogPage() {
                 )
               }
             >
-              <Download className="mr-1 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1 h-3.5 w-3.5" /> Export CSV
             </Button>
           </div>
         }
@@ -1265,7 +1265,7 @@ export function BridgeSyncLogPage() {
               <Button variant="outline" size="sm" onClick={() => setDetailRun(null)}>Close</Button>
               {detailRun && detailRun.status !== "completed" && (
                 <Button size="sm" onClick={() => handleReplaySync(detailRun)}>
-                  <RefreshCw className="mr-1 h-3.5 w-3.5" /> Replay Now
+                  <RefreshCw className="me-1 h-3.5 w-3.5" /> Replay Now
                 </Button>
               )}
             </DialogFooter>

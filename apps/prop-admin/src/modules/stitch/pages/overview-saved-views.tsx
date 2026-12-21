@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform, type ViewId } from "@/lib/platform/platform-context";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
@@ -219,7 +219,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
   if (variant === "risk") {
     return (
       <div className="bg-surface-container rounded-lg p-3.5 mb-4 h-32 flex flex-col justify-between overflow-hidden relative">
-        <div className="flex items-center justify-between text-[10px] font-mono text-tsc mb-1">
+        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground mb-1">
           <span>LIVE DRAWDOWN &amp; VAR</span>
           <span className="text-primary font-bold">BRIDGED · 0.42ms</span>
         </div>
@@ -229,7 +229,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
               <path d="M0 25 Q20 28, 40 15 T70 8 T100 18" fill="none" stroke="currentColor" strokeWidth={2} />
               <path d="M0 25 Q20 28, 40 15 T70 8 T100 18 L100 30 L0 30 Z" fill="currentColor" fillOpacity="0.15" />
             </svg>
-            <div className="text-[9px] font-mono text-tsc text-center mt-1">VaR Peak -1.4%</div>
+            <div className="text-[9px] font-mono text-muted-foreground text-center mt-1">VaR Peak -1.4%</div>
           </div>
           <div className="w-1/2 h-full grid grid-cols-2 gap-1 p-1 bg-surface-container-high rounded">
             <div className="bg-primary/20 rounded flex items-center justify-center text-[9px] font-mono font-bold text-on-surface">LD4</div>
@@ -244,7 +244,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
   if (variant === "executive") {
     return (
       <div className="bg-surface-container rounded-lg p-3.5 mb-4 h-32 flex flex-col justify-between overflow-hidden relative">
-        <div className="flex items-center justify-between text-[10px] font-mono text-tsc mb-1">
+        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground mb-1">
           <span>REVENUE &amp; PASS MARGIN</span>
           <span className="text-on-surface font-bold">$1.42M ARR</span>
         </div>
@@ -263,7 +263,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
               </svg>
               <span className="absolute inset-0 flex items-center justify-center text-[10px] font-mono font-bold text-on-surface">84%</span>
             </div>
-            <div className="text-[9px] font-mono text-tsc leading-tight">
+            <div className="text-[9px] font-mono text-muted-foreground leading-tight">
               <div>PASS</div>
               <div className="font-bold text-primary">MARGIN</div>
             </div>
@@ -275,28 +275,28 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
   if (variant === "telemetry") {
     return (
       <div className="bg-surface-container rounded-lg p-3.5 mb-4 h-32 flex flex-col justify-between overflow-hidden relative">
-        <div className="flex items-center justify-between text-[10px] font-mono text-tsc mb-1">
+        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground mb-1">
           <span>BRIDGE TELEMETRY</span>
           <span className="text-tertiary font-bold">MT5 GATEWAY</span>
         </div>
         <div className="flex items-center justify-between gap-3 h-14">
           <div className="space-y-1.5 flex-1">
             <div className="flex justify-between text-[9px] font-mono">
-              <span className="text-tsc">LD4-EQ</span>
+              <span className="text-muted-foreground">LD4-EQ</span>
               <span className="font-bold text-on-surface">0.18ms</span>
             </div>
             <div className="w-full bg-surface-container-high rounded-full h-1.5 overflow-hidden">
               <div className="bg-primary h-full rounded-full" style={{ width: "25%" }}></div>
             </div>
             <div className="flex justify-between text-[9px] font-mono">
-              <span className="text-tsc">NY4-AUR</span>
+              <span className="text-muted-foreground">NY4-AUR</span>
               <span className="font-bold text-on-surface">0.84ms</span>
             </div>
             <div className="w-full bg-surface-container-high rounded-full h-1.5 overflow-hidden">
               <div className="bg-primary h-full rounded-full" style={{ width: "60%" }}></div>
             </div>
           </div>
-          <div className="h-10 flex items-end gap-1 px-2 border-l border-surface-container-high">
+          <div className="h-10 flex items-end gap-1 px-2 border-s border-surface-container-high">
             <div className="w-1.5 bg-primary/40 h-3 rounded-t"></div>
             <div className="w-1.5 bg-primary/70 h-6 rounded-t"></div>
             <div className="w-1.5 bg-primary h-10 rounded-t"></div>
@@ -309,7 +309,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
   if (variant === "payouts") {
     return (
       <div className="bg-surface-container rounded-lg p-3.5 mb-4 h-32 flex flex-col justify-between overflow-hidden relative">
-        <div className="flex items-center justify-between text-[10px] font-mono text-tsc mb-1">
+        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground mb-1">
           <span>PAYOUT DISBURSEMENTS</span>
           <span className="text-primary font-bold">18 PENDING</span>
         </div>
@@ -333,7 +333,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
   if (variant === "funnel") {
     return (
       <div className="bg-surface-container rounded-lg p-3.5 mb-4 h-32 flex flex-col justify-between overflow-hidden relative">
-        <div className="flex items-center justify-between text-[10px] font-mono text-tsc mb-1">
+        <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground mb-1">
           <span>STAGE THROUGHPUT</span>
           <span className="text-on-surface font-bold">12.4% PASS-THRU</span>
         </div>
@@ -346,7 +346,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
             <span>PHASE 2 (3,126)</span>
             <span>30%</span>
           </div>
-          <div className="w-1/3 bg-primary h-3 rounded flex items-center justify-between px-2 text-[8px] font-mono text-on-primary">
+          <div className="w-1/3 bg-primary h-3 rounded flex items-center justify-between px-2 text-[8px] font-mono text-primary-foreground">
             <span>FUNDED (1,290)</span>
             <span>12.4%</span>
           </div>
@@ -356,12 +356,12 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
   }
   return (
     <div className="bg-surface-container rounded-lg p-3.5 mb-4 h-32 flex flex-col justify-between overflow-hidden relative">
-      <div className="flex items-center justify-between text-[10px] font-mono text-tsc mb-1">
+      <div className="flex items-center justify-between text-[10px] font-mono text-muted-foreground mb-1">
         <span>CLUSTER SURVEILLANCE</span>
         <span className="text-error font-bold">2 FLAGS</span>
       </div>
       <div className="relative w-full h-14 flex items-center justify-center">
-        <svg className="w-full h-full text-outline-variant" viewBox="0 0 160 50">
+        <svg className="w-full h-full text-muted-foreground/60" viewBox="0 0 160 50">
           <line stroke="currentColor" strokeDasharray="2 2" strokeWidth={1.5} x1={30} x2={80} y1={25} y2={15}></line>
           <line stroke="currentColor" strokeWidth={1.5} x1={80} x2={130} y1={15} y2={25}></line>
           <line stroke="currentColor" strokeWidth={1.5} x1={80} x2={80} y1={15} y2={40}></line>
@@ -370,7 +370,7 @@ function ViewMiniPreview({ variant }: { variant: SavedViewRecord["previewVariant
           <circle className="fill-primary" cx={130} cy={25} r={5}></circle>
           <circle className="fill-tertiary" cx={80} cy={40} r={4}></circle>
         </svg>
-        <span className="absolute bottom-0 right-1 text-[9px] font-mono text-tsc">EA_ARB_CL_09</span>
+        <span className="absolute bottom-0 end-1 text-[9px] font-mono text-muted-foreground">EA_ARB_CL_09</span>
       </div>
     </div>
   );
@@ -763,7 +763,7 @@ export function OverviewSavedViewsStitchPage() {
     <>
       <div className="flex flex-col w-full pb-16">
         <div className="flex flex-col gap-3 mb-6">
-          <div className="flex items-center gap-2 text-xs text-tsc">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <button
               type="button"
               onClick={() => navigate("overview")}
@@ -771,7 +771,7 @@ export function OverviewSavedViewsStitchPage() {
             >
               Platform Governance
             </button>
-            <MsIcon name="chevron_right" className="text-[13px] text-outline-variant" />
+            <PortalIcon name="chevron_right" className="text-[13px] text-muted-foreground/60" />
             <button
               type="button"
               onClick={() => navigate("overview")}
@@ -779,7 +779,7 @@ export function OverviewSavedViewsStitchPage() {
             >
               Dashboard Manager
             </button>
-            <MsIcon name="chevron_right" className="text-[13px] text-outline-variant" />
+            <PortalIcon name="chevron_right" className="text-[13px] text-muted-foreground/60" />
             <span className="font-semibold text-on-surface">Saved Views</span>
           </div>
 
@@ -797,8 +797,8 @@ export function OverviewSavedViewsStitchPage() {
                 synchronized across Alpha Capital Media clusters
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] font-mono text-tsc bg-surface-container px-2.5 py-1 rounded-md">
-              <MsIcon name="lock" className="text-[13px] text-tertiary" />
+            <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground bg-surface-container px-2.5 py-1 rounded-md">
+              <PortalIcon name="lock" className="text-[13px] text-tertiary" />
               <span>WORM Audit Ledger #0x8e2b419c</span>
             </div>
           </div>
@@ -810,11 +810,11 @@ export function OverviewSavedViewsStitchPage() {
               <h1 className="font-headline font-bold text-3xl text-on-surface tracking-tight">
                 Saved Views
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed/60 text-on-primary-fixed-variant">
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-primary-fixed/60 text-primary-foreground-fixed-variant">
                 {views.length} Stored Locally
               </span>
             </div>
-            <p className="text-sm text-tsc leading-relaxed">
+            <p className="text-sm text-muted-foreground leading-relaxed">
               Switch seamlessly between custom operations workspaces, save dedicated risk and trading layouts, and collaborate across trading desk roles.
             </p>
           </div>
@@ -831,15 +831,15 @@ export function OverviewSavedViewsStitchPage() {
               onClick={() => importInputRef.current?.click()}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container text-on-surface hover:bg-surface-container-high transition-all text-xs font-semibold shadow-sm"
             >
-              <MsIcon name="upload_file" className="text-[18px] text-tsc" />
+              <PortalIcon name="upload_file" className="text-[18px] text-muted-foreground" />
               Import View
             </button>
             <button
               type="button"
               onClick={() => openSaveDrawer()}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary hover:bg-[#3d6749] transition-all text-xs font-bold shadow-[0_4px_16px_rgba(74,124,89,0.25)]"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-[#3d6749] transition-all text-xs font-bold shadow-[0_4px_16px_rgba(74,124,89,0.25)]"
             >
-              <MsIcon name="add" className="text-[18px]" />
+              <PortalIcon name="add" className="text-[18px]" />
               Save Current View
             </button>
           </div>
@@ -849,21 +849,21 @@ export function OverviewSavedViewsStitchPage() {
           <div className="bg-surface-container-low rounded-xl p-5 shadow-sm flex flex-col justify-between">
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">My Views</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">My Views</span>
                 <div className="text-3xl font-headline font-bold text-on-surface mt-1">
                   {views.length}
                 </div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary">
-                <MsIcon name="person_outline" className="text-[20px]" />
+                <PortalIcon name="person_outline" className="text-[20px]" />
               </div>
             </div>
             <div className="pt-4 mt-2 flex items-center justify-between text-xs">
-              <span className="text-tsc font-medium">
+              <span className="text-muted-foreground font-medium">
                 {views.length - sharedCount} Private · {sharedCount} Shared
               </span>
               <span className="inline-flex items-center gap-1 font-semibold text-primary bg-primary-fixed/40 px-2 py-0.5 rounded-md text-[11px]">
-                <MsIcon name="trending_up" className="text-[13px]" />
+                <PortalIcon name="trending_up" className="text-[13px]" />
                 Active Registry
               </span>
             </div>
@@ -872,7 +872,7 @@ export function OverviewSavedViewsStitchPage() {
           <div className="bg-surface-container-low rounded-xl p-5 shadow-sm flex flex-col justify-between">
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Shared with Team
                 </span>
                 <div className="text-3xl font-headline font-bold text-on-surface mt-1">
@@ -880,12 +880,12 @@ export function OverviewSavedViewsStitchPage() {
                 </div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-tertiary">
-                <MsIcon name="groups" className="text-[20px]" />
+                <PortalIcon name="groups" className="text-[20px]" />
               </div>
             </div>
             <div className="pt-4 mt-2 flex items-center justify-between text-xs">
-              <span className="text-tsc font-medium">Across 3 Operator Roles</span>
-              <span className="text-[11px] font-semibold text-tsc bg-surface-container px-2 py-0.5 rounded-md">
+              <span className="text-muted-foreground font-medium">Across 3 Operator Roles</span>
+              <span className="text-[11px] font-semibold text-muted-foreground bg-surface-container px-2 py-0.5 rounded-md">
                 London &amp; NY desks
               </span>
             </div>
@@ -894,7 +894,7 @@ export function OverviewSavedViewsStitchPage() {
           <div className="bg-surface-container-low rounded-xl p-5 shadow-sm flex flex-col justify-between">
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                   Starred Workspaces
                 </span>
                 <div className="text-3xl font-headline font-bold text-on-surface mt-1">
@@ -902,11 +902,11 @@ export function OverviewSavedViewsStitchPage() {
                 </div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-tertiary-fixed/60 flex items-center justify-center text-tertiary">
-                <MsIcon name="star" className="text-[20px]" fill />
+                <PortalIcon name="star" className="text-[20px]" fill />
               </div>
             </div>
             <div className="pt-4 mt-2 flex items-center justify-between text-xs">
-              <span className="text-tsc font-medium">Quick-launch favorites</span>
+              <span className="text-muted-foreground font-medium">Quick-launch favorites</span>
               <span
                 className="text-[11px] font-semibold text-primary truncate max-w-[170px]"
                 title={defaultView?.title}
@@ -919,28 +919,28 @@ export function OverviewSavedViewsStitchPage() {
 
         <div className="bg-surface-container-low rounded-xl p-3 mb-6 shadow-sm flex flex-col lg:flex-row items-center justify-between gap-3">
           <div className="relative w-full lg:max-w-md">
-            <MsIcon
+            <PortalIcon
               name="search"
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-tsc text-[18px]"
+              className="absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px]"
             />
             <input
-              className="w-full pl-9 pr-14 py-2 bg-surface-container rounded-lg text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary"
+              className="w-full ps-9 pe-14 py-2 bg-surface-container rounded-lg text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
               id="viewSearchInput"
               placeholder="Search saved views by name, tag, or creator..."
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-            <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold bg-surface-container-high px-1.5 py-0.5 rounded text-tsc">
+            <span className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono font-bold bg-surface-container-high px-1.5 py-0.5 rounded text-muted-foreground">
               ⌘K
             </span>
           </div>
 
           <div className="flex items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end overflow-x-auto pb-1 lg:pb-0">
             <div className="relative flex items-center bg-surface-container rounded-lg px-3 py-1.5">
-              <MsIcon name="label" className="text-[16px] text-tsc mr-1.5" />
+              <PortalIcon name="label" className="text-[16px] text-muted-foreground me-1.5" />
               <select
-                className="bg-transparent text-xs font-semibold text-on-surface focus:outline-none cursor-pointer pr-2"
+                className="bg-transparent text-xs font-semibold text-on-surface focus:outline-none cursor-pointer pe-2"
                 value={tagFilter}
                 onChange={(e) => setTagFilter(e.target.value)}
               >
@@ -954,9 +954,9 @@ export function OverviewSavedViewsStitchPage() {
             </div>
 
             <div className="relative flex items-center bg-surface-container rounded-lg px-3 py-1.5">
-              <MsIcon name="swap_vert" className="text-[16px] text-tsc mr-1.5" />
+              <PortalIcon name="swap_vert" className="text-[16px] text-muted-foreground me-1.5" />
               <select
-                className="bg-transparent text-xs font-semibold text-on-surface focus:outline-none cursor-pointer pr-2"
+                className="bg-transparent text-xs font-semibold text-on-surface focus:outline-none cursor-pointer pe-2"
                 value={sortMode}
                 onChange={(e) => setSortMode(e.target.value as SortMode)}
               >
@@ -974,11 +974,11 @@ export function OverviewSavedViewsStitchPage() {
                 className={`p-1.5 rounded-md transition-colors ${
                   layoutMode === "grid"
                     ? "bg-surface text-primary shadow-sm"
-                    : "text-tsc hover:text-on-surface"
+                    : "text-muted-foreground hover:text-on-surface"
                 }`}
                 title="Grid View"
               >
-                <MsIcon name="grid_view" className="text-[18px]" />
+                <PortalIcon name="grid_view" className="text-[18px]" />
               </button>
               <button
                 type="button"
@@ -986,11 +986,11 @@ export function OverviewSavedViewsStitchPage() {
                 className={`p-1.5 rounded-md transition-colors ${
                   layoutMode === "list"
                     ? "bg-surface text-primary shadow-sm"
-                    : "text-tsc hover:text-on-surface"
+                    : "text-muted-foreground hover:text-on-surface"
                 }`}
                 title="List View"
               >
-                <MsIcon name="view_list" className="text-[18px]" />
+                <PortalIcon name="view_list" className="text-[18px]" />
               </button>
             </div>
 
@@ -1001,7 +1001,7 @@ export function OverviewSavedViewsStitchPage() {
                 setTagFilter("All Tags");
                 setSortMode("last_used");
               }}
-              className="text-xs font-semibold text-tsc hover:text-on-surface px-2 py-1.5 rounded-lg transition-colors whitespace-nowrap"
+              className="text-xs font-semibold text-muted-foreground hover:text-on-surface px-2 py-1.5 rounded-lg transition-colors whitespace-nowrap"
             >
               Clear Filters
             </button>
@@ -1017,7 +1017,7 @@ export function OverviewSavedViewsStitchPage() {
                 setSearchQuery("");
                 setTagFilter("All Tags");
               }}
-              className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-bold"
+              className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold"
             >
               Reset Search &amp; Tag Filters
             </button>
@@ -1044,18 +1044,18 @@ export function OverviewSavedViewsStitchPage() {
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       {v.isDefault && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary-fixed/80 text-on-primary-fixed-variant flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary-fixed/80 text-primary-foreground-fixed-variant flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                           Default View
                         </span>
                       )}
                       {v.visibility === "Shared" ? (
                         <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-secondary-container text-on-secondary-container flex items-center gap-1">
-                          <MsIcon name="share" className="text-[12px]" />
+                          <PortalIcon name="share" className="text-[12px]" />
                           Shared with Team
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-tsc">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-muted-foreground">
                           Private
                         </span>
                       )}
@@ -1064,11 +1064,11 @@ export function OverviewSavedViewsStitchPage() {
                       type="button"
                       onClick={() => handleToggleStar(v.id)}
                       className={`transition-colors ${
-                        v.starred ? "text-tertiary" : "text-tsc/40 hover:text-tertiary"
+                        v.starred ? "text-tertiary" : "text-muted-foreground/40 hover:text-tertiary"
                       }`}
                       title={v.starred ? "Unstar workspace" : "Star workspace"}
                     >
-                      <MsIcon name="star" className="text-[20px]" fill={v.starred} />
+                      <PortalIcon name="star" className="text-[20px]" fill={v.starred} />
                     </button>
                   </div>
 
@@ -1077,10 +1077,10 @@ export function OverviewSavedViewsStitchPage() {
                   <h3 className="font-headline font-bold text-base text-on-surface group-hover:text-primary transition-colors">
                     {v.title}
                   </h3>
-                  <p className="text-xs text-tsc leading-relaxed mt-1 line-clamp-2">
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-1 line-clamp-2">
                     {v.description}
                   </p>
-                  <div className="flex items-center gap-2 text-[11px] text-tsc/80 mt-3 font-medium">
+                  <div className="flex items-center gap-2 text-[11px] text-muted-foreground/80 mt-3 font-medium">
                     <span>{v.createdLabel}</span>
                     <span>·</span>
                     <span className="text-primary font-semibold">{v.usedLabel}</span>
@@ -1105,10 +1105,10 @@ export function OverviewSavedViewsStitchPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenView(v)}
-                    className="flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-primary text-on-primary hover:bg-[#3d6749] text-xs font-bold transition-all shadow-sm"
+                    className="flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-primary text-primary-foreground hover:bg-[#3d6749] text-xs font-bold transition-all shadow-sm"
                   >
                     Open View
-                    <MsIcon name="arrow_forward" className="text-[16px]" />
+                    <PortalIcon name="arrow_forward" className="text-[16px]" />
                   </button>
                   <button
                     type="button"
@@ -1122,18 +1122,18 @@ export function OverviewSavedViewsStitchPage() {
                       type="button"
                       aria-label={`More options for ${v.title}`}
                       onClick={() => setOpenMenuId((cur) => (cur === v.id ? null : v.id))}
-                      className="p-2 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface transition-all"
+                      className="p-2 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-all"
                     >
-                      <MsIcon name="more_vert" className="text-[18px]" />
+                      <PortalIcon name="more_vert" className="text-[18px]" />
                     </button>
                     {openMenuId === v.id && (
-                      <div className="absolute right-0 bottom-11 w-44 rounded-xl bg-surface-container-lowest border border-outline-variant/40 shadow-xl py-1.5 z-30 text-xs">
+                      <div className="absolute end-0 bottom-11 w-44 rounded-xl bg-surface-container-lowest border border-border/40 shadow-xl py-1.5 z-30 text-xs">
                         <button
                           type="button"
                           onClick={() => openShareModal(v)}
-                          className="w-full px-3 py-2 text-left hover:bg-surface-container flex items-center gap-2 text-on-surface font-medium"
+                          className="w-full px-3 py-2 text-start hover:bg-surface-container flex items-center gap-2 text-on-surface font-medium"
                         >
-                          <MsIcon name="share" className="text-[15px] text-primary" />
+                          <PortalIcon name="share" className="text-[15px] text-primary" />
                           Share with Team
                         </button>
                         <button
@@ -1145,25 +1145,25 @@ export function OverviewSavedViewsStitchPage() {
                             setOpenMenuId(null);
                             toast({ title: `${v.title} set as default view` });
                           }}
-                          className="w-full px-3 py-2 text-left hover:bg-surface-container flex items-center gap-2 text-on-surface font-medium"
+                          className="w-full px-3 py-2 text-start hover:bg-surface-container flex items-center gap-2 text-on-surface font-medium"
                         >
-                          <MsIcon name="check_circle" className="text-[15px] text-primary" />
+                          <PortalIcon name="check_circle" className="text-[15px] text-primary" />
                           Set as Default
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDuplicateView(v)}
-                          className="w-full px-3 py-2 text-left hover:bg-surface-container flex items-center gap-2 text-on-surface font-medium"
+                          className="w-full px-3 py-2 text-start hover:bg-surface-container flex items-center gap-2 text-on-surface font-medium"
                         >
-                          <MsIcon name="content_copy" className="text-[15px]" />
+                          <PortalIcon name="content_copy" className="text-[15px]" />
                           Duplicate View
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteView(v)}
-                          className="w-full px-3 py-2 text-left hover:bg-error-container/40 flex items-center gap-2 text-error font-semibold"
+                          className="w-full px-3 py-2 text-start hover:bg-error-container/40 flex items-center gap-2 text-error font-semibold"
                         >
-                          <MsIcon name="delete" className="text-[15px]" />
+                          <PortalIcon name="delete" className="text-[15px]" />
                           Delete View
                         </button>
                       </div>
@@ -1175,12 +1175,12 @@ export function OverviewSavedViewsStitchPage() {
           </div>
         )}
 
-        <div className="mt-12 pt-6 border-t border-surface-variant/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-tsc text-[11px] font-mono">
+        <div className="mt-12 pt-6 border-t border-surface-variant/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-muted-foreground text-[11px] font-mono">
           <div className="flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
             <span>TerraDesk PFaaS Core v4.2.8 · Multi-Dashboard Switcher Engine</span>
           </div>
-          <div className="text-right">
+          <div className="text-end">
             <span>Checksum: 0x9f4a7c88b432... · SEC Rule 17a-4 / FINRA 4511 WORM Audited</span>
           </div>
         </div>
@@ -1194,7 +1194,7 @@ export function OverviewSavedViewsStitchPage() {
             if (e.target === e.currentTarget) setSo0(false);
           }}
         >
-          <div className="relative w-full max-w-[540px] bg-white h-screen shadow-2xl border-l border-stone-200 flex flex-col justify-between overflow-hidden">
+          <div className="relative w-full max-w-[540px] bg-white h-screen shadow-2xl border-s border-stone-200 flex flex-col justify-between overflow-hidden">
             <div className="px-6 py-5 border-b border-stone-200 bg-stone-50/80 flex items-start justify-between">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -1215,14 +1215,14 @@ export function OverviewSavedViewsStitchPage() {
                 onClick={() => setSo0(false)}
                 className="p-1.5 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-200/60 transition-colors"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6 text-stone-800 text-xs">
               <section className="space-y-4">
                 <div className="flex items-center gap-2 pb-1 border-b border-stone-100">
-                  <MsIcon name="badge" className="text-stone-500 text-[16px]" />
+                  <PortalIcon name="badge" className="text-stone-500 text-[16px]" />
                   <h3 className="font-bold uppercase tracking-wider text-[11px] text-stone-700">
                     1. View Identity &amp; Details
                   </h3>
@@ -1233,14 +1233,14 @@ export function OverviewSavedViewsStitchPage() {
                   </label>
                   <div className="relative">
                     <input
-                      className="w-full px-3 py-2 bg-stone-50 border border-[#4a7c59] rounded-lg text-xs font-medium text-stone-900 pr-9 focus:outline-none focus:ring-1 focus:ring-[#4a7c59]"
+                      className="w-full px-3 py-2 bg-stone-50 border border-[#4a7c59] rounded-lg text-xs font-medium text-stone-900 pe-9 focus:outline-none focus:ring-1 focus:ring-[#4a7c59]"
                       type="text"
                       value={draftName}
                       onChange={(e) => setDraftName(e.target.value)}
                     />
-                    <MsIcon
+                    <PortalIcon
                       name="check_circle"
-                      className="text-[#4a7c59] text-[18px] absolute right-2.5 top-1/2 -translate-y-1/2"
+                      className="text-[#4a7c59] text-[18px] absolute end-2.5 top-1/2 -translate-y-1/2"
                     />
                   </div>
                 </div>
@@ -1285,7 +1285,7 @@ export function OverviewSavedViewsStitchPage() {
                           }
                           className="hover:text-emerald-950"
                         >
-                          <MsIcon name="close" className="text-[12px]" />
+                          <PortalIcon name="close" className="text-[12px]" />
                         </button>
                       </span>
                     ))}
@@ -1296,7 +1296,7 @@ export function OverviewSavedViewsStitchPage() {
                         className="hover:text-stone-900"
                         aria-label="Add tag"
                       >
-                        <MsIcon name="add" className="text-[14px]" />
+                        <PortalIcon name="add" className="text-[14px]" />
                       </button>
                       <input
                         className="bg-transparent w-24 focus:outline-none text-[11px] placeholder:text-stone-400"
@@ -1318,7 +1318,7 @@ export function OverviewSavedViewsStitchPage() {
 
               <section className="space-y-3">
                 <div className="flex items-center gap-2 pb-1 border-b border-stone-100">
-                  <MsIcon name="tune" className="text-stone-500 text-[16px]" />
+                  <PortalIcon name="tune" className="text-stone-500 text-[16px]" />
                   <h3 className="font-bold uppercase tracking-wider text-[11px] text-stone-700">
                     2. Configuration &amp; Active State Capture
                   </h3>
@@ -1326,7 +1326,7 @@ export function OverviewSavedViewsStitchPage() {
                 <div className="bg-stone-50 rounded-xl p-3.5 border border-stone-200/80 space-y-2.5">
                   <div className="flex items-center justify-between pb-2 border-b border-stone-200 text-stone-600 font-mono text-[10px]">
                     <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-stone-700">
-                      <MsIcon name="camera" className="text-[#4a7c59] text-[15px]" /> Captured Context Snapshot
+                      <PortalIcon name="camera" className="text-[#4a7c59] text-[15px]" /> Captured Context Snapshot
                     </span>
                     <span className="px-2 py-0.5 rounded bg-emerald-100/70 text-[#2a6038] font-bold">
                       Synced Just Now
@@ -1351,7 +1351,7 @@ export function OverviewSavedViewsStitchPage() {
 
               <section className="space-y-4">
                 <div className="flex items-center gap-2 pb-1 border-b border-stone-100">
-                  <MsIcon name="visibility" className="text-stone-500 text-[16px]" />
+                  <PortalIcon name="visibility" className="text-stone-500 text-[16px]" />
                   <h3 className="font-bold uppercase tracking-wider text-[11px] text-stone-700">
                     3. Visibility &amp; Preferences
                   </h3>
@@ -1371,14 +1371,14 @@ export function OverviewSavedViewsStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-9 h-5 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#4a7c59]"></div>
+                      <div className="w-9 h-5 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#4a7c59]"></div>
                     </label>
                   </div>
 
                   <div className="flex items-center justify-between p-3 bg-stone-50 rounded-xl border border-stone-200">
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600">
-                        <MsIcon name="star" className="text-[18px]" fill />
+                        <PortalIcon name="star" className="text-[18px]" fill />
                       </div>
                       <div className="space-y-0.5">
                         <div className="font-bold text-stone-800">Add to Starred Favorites</div>
@@ -1394,7 +1394,7 @@ export function OverviewSavedViewsStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-9 h-5 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#4a7c59]"></div>
+                      <div className="w-9 h-5 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#4a7c59]"></div>
                     </label>
                   </div>
 
@@ -1419,7 +1419,7 @@ export function OverviewSavedViewsStitchPage() {
                           />
                           <div className="space-y-0.5">
                             <div className="font-bold text-stone-900 flex items-center gap-1">
-                              <MsIcon
+                              <PortalIcon
                                 name={scope === "Private" ? "lock" : "groups"}
                                 className="text-[14px] text-[#4a7c59]"
                               />
@@ -1461,7 +1461,7 @@ export function OverviewSavedViewsStitchPage() {
                     onClick={handleSaveView}
                     className="px-5 py-2.5 rounded-lg bg-[#4a7c59] text-white hover:bg-[#3d6849] text-xs font-bold shadow-sm transition-all flex items-center gap-1.5"
                   >
-                    Save &amp; Register View <MsIcon name="check" className="text-[16px]" />
+                    Save &amp; Register View <PortalIcon name="check" className="text-[16px]" />
                   </button>
                 </div>
               </div>
@@ -1482,47 +1482,47 @@ export function OverviewSavedViewsStitchPage() {
             <div className="px-6 py-5 border-b border-surface-variant/40 flex items-start justify-between bg-surface-container-low">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-mono font-bold tracking-wider uppercase text-tsc bg-surface-container px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-mono font-bold tracking-wider uppercase text-muted-foreground bg-surface-container px-2 py-0.5 rounded">
                     ACCESS GOVERNANCE · COLLABORATION
                   </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-fixed/60 text-on-primary-fixed-variant">
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary-fixed/60 text-primary-foreground-fixed-variant">
                     {shareTargetView?.visibility} → Governance
                   </span>
                 </div>
                 <h2 className="font-headline font-bold text-xl text-on-surface tracking-tight mt-1">
                   Share View: {shareTargetView?.title}
                 </h2>
-                <p className="text-xs text-tsc leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Grant access to specific desk operators, team roles, or synchronize this workspace layout across the entire Alpha Capital Media tenant.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setSo1(false)}
-                className="p-1.5 rounded-lg text-tsc hover:bg-surface-container hover:text-on-surface transition-all"
+                className="p-1.5 rounded-lg text-muted-foreground hover:bg-surface-container hover:text-on-surface transition-all"
                 title="Close Dialog"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
             <div className="p-6 space-y-6 overflow-y-auto max-h-[72vh] text-on-surface text-xs font-body">
               <div className="bg-surface-container-low p-3.5 rounded-xl border border-surface-variant/40 space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-tsc">
-                    <MsIcon name="verified_user" className="text-[15px] text-primary" />
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                    <PortalIcon name="verified_user" className="text-[15px] text-primary" />
                     Created by {shareTargetView?.owner} · High-Water Mark Enabled
                   </span>
-                  <span className="text-[10px] font-mono text-tsc">ID: #{shareViewId}</span>
+                  <span className="text-[10px] font-mono text-muted-foreground">ID: #{shareViewId}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="relative flex-1">
-                    <MsIcon
+                    <PortalIcon
                       name="link"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[16px] text-tsc"
+                      className="absolute start-3 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground"
                     />
                     <input
-                      className="w-full pl-8 pr-3 py-1.5 bg-surface-container-lowest rounded-lg border border-surface-variant/60 text-[11px] font-mono text-on-surface focus:outline-none"
+                      className="w-full ps-8 pe-3 py-1.5 bg-surface-container-lowest rounded-lg border border-surface-variant/60 text-[11px] font-mono text-on-surface focus:outline-none"
                       readOnly
                       value={`https://mesh.terradesk.internal/app/views/share?id=${shareViewId}`}
                     />
@@ -1536,7 +1536,7 @@ export function OverviewSavedViewsStitchPage() {
                     }}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all shrink-0"
                   >
-                    <MsIcon name="content_copy" className="text-[15px]" />
+                    <PortalIcon name="content_copy" className="text-[15px]" />
                     Copy URL
                   </button>
                 </div>
@@ -1547,7 +1547,7 @@ export function OverviewSavedViewsStitchPage() {
                   <div className="font-bold text-sm text-on-surface">
                     Share with Specific Operator Roles / Teams
                   </div>
-                  <p className="text-tsc text-xs mt-0.5">
+                  <p className="text-muted-foreground text-xs mt-0.5">
                     Delegate workspace read/modify policies to designated trading pods and oversight officers.
                   </p>
                 </div>
@@ -1565,16 +1565,16 @@ export function OverviewSavedViewsStitchPage() {
                         }
                         className="hover:text-error flex items-center"
                       >
-                        <MsIcon name="close" className="text-[13px]" />
+                        <PortalIcon name="close" className="text-[13px]" />
                       </button>
                     </span>
                   ))}
                   <button
                     type="button"
                     onClick={handleAddRoleShare}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-dashed border-outline-variant text-xs text-tsc hover:text-primary hover:border-primary transition-colors"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-dashed border-border text-xs text-muted-foreground hover:text-primary hover:border-primary transition-colors"
                   >
-                    <MsIcon name="add" className="text-[14px]" />
+                    <PortalIcon name="add" className="text-[14px]" />
                     Add Role
                   </button>
                 </div>
@@ -1623,11 +1623,11 @@ export function OverviewSavedViewsStitchPage() {
                         />
                         <div className="flex-1">
                           <div className="font-semibold text-on-surface">{row.title}</div>
-                          <div className="text-tsc text-[11px]">{row.desc}</div>
+                          <div className="text-muted-foreground text-[11px]">{row.desc}</div>
                         </div>
                         <span
                           className={`text-[11px] font-mono shrink-0 ${
-                            checked ? "text-primary font-semibold" : "text-tsc"
+                            checked ? "text-primary font-semibold" : "text-muted-foreground"
                           }`}
                         >
                           {checked ? "Active" : "Inactive"}
@@ -1642,7 +1642,7 @@ export function OverviewSavedViewsStitchPage() {
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <div className="font-bold text-sm text-on-surface">Tenant-Wide Broadcast</div>
-                    <p className="text-tsc text-xs">
+                    <p className="text-muted-foreground text-xs">
                       Makes this workspace view available in the Shared with Team tab for all authorized operators.
                     </p>
                   </div>
@@ -1653,11 +1653,11 @@ export function OverviewSavedViewsStitchPage() {
                       className="sr-only peer"
                       type="checkbox"
                     />
-                    <div className="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                    <div className="w-11 h-6 bg-surface-container-highest rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                   </label>
                 </div>
                 <div className="flex items-center justify-between gap-3 bg-surface-container-low p-2.5 rounded-xl">
-                  <span className="text-xs text-tsc font-medium">Default Member Permissions:</span>
+                  <span className="text-xs text-muted-foreground font-medium">Default Member Permissions:</span>
                   <select
                     className="bg-surface-container-lowest text-xs font-semibold text-on-surface border border-surface-variant px-2.5 py-1 rounded-lg focus:outline-none"
                     value={shareDefaultMemberPerm}
@@ -1677,7 +1677,7 @@ export function OverviewSavedViewsStitchPage() {
                       <div className="font-semibold text-on-surface">
                         Lock Layout for Collaborators
                       </div>
-                      <p className="text-tsc text-[11px]">
+                      <p className="text-muted-foreground text-[11px]">
                         Prevents team members from overwriting widget bindings in this shared view.
                       </p>
                     </div>
@@ -1709,21 +1709,21 @@ export function OverviewSavedViewsStitchPage() {
                 onClick={handleRevokeSharing}
                 className="text-error hover:bg-error-container/40 px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 border border-error/30"
               >
-                <MsIcon name="person_remove" className="text-[16px]" />
+                <PortalIcon name="person_remove" className="text-[16px]" />
                 Revoke All Shared Access
               </button>
               <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                 <button
                   type="button"
                   onClick={() => setSo1(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-all"
+                  className="px-4 py-2 rounded-lg text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveSharing}
-                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-[#3d6749] text-on-primary text-xs font-bold transition-all shadow-[0_4px_16px_rgba(74,124,89,0.25)] flex items-center gap-1.5"
+                  className="px-5 py-2.5 rounded-lg bg-primary hover:bg-[#3d6749] text-primary-foreground text-xs font-bold transition-all shadow-[0_4px_16px_rgba(74,124,89,0.25)] flex items-center gap-1.5"
                 >
                   Save Sharing Permissions ✓
                 </button>

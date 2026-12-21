@@ -58,7 +58,7 @@ export function PlatformArchitecturePage() {
         icon={Building2}
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => navigate("module-catalog")}><Search className="mr-1 h-4 w-4" /> Inspect Manifest</Button>
+            <Button size="sm" variant="outline" onClick={() => navigate("module-catalog")}><Search className="me-1 h-4 w-4" /> Inspect Manifest</Button>
           </>
         }
       />

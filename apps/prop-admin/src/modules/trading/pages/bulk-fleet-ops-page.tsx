@@ -259,14 +259,14 @@ export function BulkFleetOpsPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Batch &amp; Cohort</th>
                     <th className="px-4 py-2.5">Action &amp; Parameter</th>
-                    <th className="px-4 py-2.5 text-right">Accounts</th>
+                    <th className="px-4 py-2.5 text-end">Accounts</th>
                     <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5 text-right">Controls</th>
+                    <th className="px-4 py-2.5 text-end">Controls</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -282,7 +282,7 @@ export function BulkFleetOpsPage() {
                           {b.parameterLabel} · Req by {b.requestedBy}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                      <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                         {b.affectedCount}
                       </td>
                       <td className="px-4 py-3">
@@ -299,7 +299,7 @@ export function BulkFleetOpsPage() {
                           {b.status.replace(/_/g, " ")}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <div className="flex justify-end gap-1.5">
                           {b.status === "awaiting_four_eyes" ? (
                             <Button

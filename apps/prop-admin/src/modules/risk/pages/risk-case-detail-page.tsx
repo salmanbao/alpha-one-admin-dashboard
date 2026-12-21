@@ -219,7 +219,7 @@ export function RiskCaseDetailPage() {
               The case you&apos;re looking for no longer exists or belongs to another firm workspace.
             </p>
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={close}>
-              <ArrowRight className="mr-1 h-4 w-4 rotate-180" /> Back to Risk Cases
+              <ArrowRight className="me-1 h-4 w-4 rotate-180" /> Back to Risk Cases
             </Button>
           </div>
         </PageContent>
@@ -328,17 +328,17 @@ export function RiskCaseDetailPage() {
               })}
               {/* Escalated / action-required variants show on the strip */}
               {riskCase.status === "escalated" && (
-                <span className="ml-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                <span className="ms-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-amber-700 dark:text-amber-400">
                   · Escalated
                 </span>
               )}
               {riskCase.status === "action-required" && (
-                <span className="ml-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                <span className="ms-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-rose-700 dark:text-rose-400">
                   · Action required
                 </span>
               )}
               {riskCase.status === "dismissed" && (
-                <span className="ml-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+                <span className="ms-1 shrink-0 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
                   · Dismissed
                 </span>
               )}
@@ -446,7 +446,7 @@ export function RiskCaseDetailPage() {
               <p className="mb-1 flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                 <FileText className="h-3 w-3" />Evidence
                 {riskCase.status !== "resolved" && riskCase.status !== "dismissed" && (
-                  <span className="ml-auto font-mono tabular-nums">
+                  <span className="ms-auto font-mono tabular-nums">
                     {reviewedCount}/{riskCase.evidence.length} reviewed
                   </span>
                 )}
@@ -537,7 +537,7 @@ export function RiskCaseDetailPage() {
                       }
                       toast({ title: "Investigation started", description: `${riskCase.id} is now under investigation.` });
                     }}>
-                      <Eye className="mr-1 h-3 w-3" /> Investigate
+                      <Eye className="me-1 h-3 w-3" /> Investigate
                     </Button>
                   )}
                   {riskCase.status !== "escalated" && (
@@ -545,7 +545,7 @@ export function RiskCaseDetailPage() {
                       setRiskCaseStatus(tid, riskCase.id, "escalated");
                       toast({ title: "Case escalated", description: `${riskCase.id} escalated to senior risk review.` });
                     }}>
-                      <AlertTriangle className="mr-1 h-3 w-3" /> Escalate
+                      <AlertTriangle className="me-1 h-3 w-3" /> Escalate
                     </Button>
                   )}
                   {riskCase.status !== "action-required" && (
@@ -553,7 +553,7 @@ export function RiskCaseDetailPage() {
                       setRiskCaseStatus(tid, riskCase.id, "action-required");
                       toast({ title: "Action required", description: `${riskCase.id} marked as action required.` });
                     }}>
-                      <AlertTriangle className="mr-1 h-3 w-3" /> Mark action required
+                      <AlertTriangle className="me-1 h-3 w-3" /> Mark action required
                     </Button>
                   )}
                   <Button
@@ -564,7 +564,7 @@ export function RiskCaseDetailPage() {
                     title={allEvidenceReviewed ? undefined : `Review all ${riskCase.evidence.length} evidence items first`}
                     onClick={() => setResolveOpen(true)}
                   >
-                    <CheckCircle2 className="mr-1 h-3 w-3" /> Resolve
+                    <CheckCircle2 className="me-1 h-3 w-3" /> Resolve
                   </Button>
                   {!allEvidenceReviewed && (
                     <span className="self-center text-[11px] tabular-nums text-muted-foreground">
@@ -574,7 +574,7 @@ export function RiskCaseDetailPage() {
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button size="sm" variant="ghost" className="whitespace-nowrap text-muted-foreground">
-                        <XCircle className="mr-1 h-3 w-3" /> Dismiss
+                        <XCircle className="me-1 h-3 w-3" /> Dismiss
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
@@ -623,7 +623,7 @@ export function RiskCaseDetailPage() {
                 stored on the case for the audit trail.
               </AlertDialogDescription>
             </AlertDialogHeader>
-            <div className="space-y-3 text-left">
+            <div className="space-y-3 text-start">
               {/* Breach-type template — prefills text + action taken */}
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">

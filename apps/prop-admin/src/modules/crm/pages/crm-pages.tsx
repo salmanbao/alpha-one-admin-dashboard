@@ -662,7 +662,7 @@ function CreateContactDialog({
             Cancel
           </Button>
           <Button onClick={handleSubmit}>
-            <Plus className="mr-1 h-3.5 w-3.5" /> Create Contact
+            <Plus className="me-1 h-3.5 w-3.5" /> Create Contact
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -855,12 +855,12 @@ function CrmContactSheetBody({
         {/* Activity timeline */}
         <div>
           <h4 className="text-sm font-medium mb-2">Activity Timeline</h4>
-          <ol className="space-y-3 border-l border-border pl-4">
+          <ol className="space-y-3 border-s border-border ps-4">
             {activity.map((e, i) => {
               const Icon = ACTIVITY_ICON[e.icon];
               return (
                 <li key={i} className="relative">
-                  <span className="absolute -left-[21px] top-0.5 flex h-3 w-3 items-center justify-center rounded-full border border-border bg-background">
+                  <span className="absolute -start-[21px] top-0.5 flex h-3 w-3 items-center justify-center rounded-full border border-border bg-background">
                     <Icon className="h-2 w-2 text-muted-foreground" />
                   </span>
                   <div className="flex items-center justify-between gap-2">
@@ -967,7 +967,7 @@ function CrmContactSheetBody({
                 className="h-6 whitespace-nowrap px-2 text-xs"
                 onClick={() => setTaskDialogOpen(true)}
               >
-                <Plus className="mr-1 h-3 w-3" /> Add
+                <Plus className="me-1 h-3 w-3" /> Add
               </Button>
             ) : null}
           </div>
@@ -1242,11 +1242,11 @@ export function CrmOverviewPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={handleExport}>
-              <Download className="mr-1 h-4 w-4" /> Export
+              <Download className="me-1 h-4 w-4" /> Export
             </Button>
             {canUpdateCrm ? (
               <Button size="sm" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
-                <Plus className="mr-1 h-4 w-4" /> New Contact
+                <Plus className="me-1 h-4 w-4" /> New Contact
               </Button>
             ) : null}
           </div>
@@ -1440,7 +1440,7 @@ export function CrmContactsPage() {
                 className="whitespace-nowrap"
                 onClick={() => navigate("tenant-migration-center")}
               >
-                <Upload className="mr-1 h-4 w-4" /> Import Traders
+                <Upload className="me-1 h-4 w-4" /> Import Traders
               </Button>
             ) : null}
             <Button
@@ -1464,11 +1464,11 @@ export function CrmContactsPage() {
                 )
               }
             >
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
             {canUpdateCrm ? (
               <Button size="sm" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
-                <Plus className="mr-1 h-4 w-4" /> New Contact
+                <Plus className="me-1 h-4 w-4" /> New Contact
               </Button>
             ) : null}
           </div>
@@ -1523,7 +1523,7 @@ export function CrmContactsPage() {
                     setOwnerFilter("all");
                   }}
                 >
-                  <X className="mr-1 h-3.5 w-3.5" /> Clear
+                  <X className="me-1 h-3.5 w-3.5" /> Clear
                 </Button>
               )}
             </div>
@@ -1543,7 +1543,7 @@ export function CrmContactsPage() {
             emptyAction={
               !hasFilters && canImportTraders ? (
                 <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("tenant-migration-center")}>
-                  <Upload className="mr-1 h-3.5 w-3.5" /> Import Traders
+                  <Upload className="me-1 h-3.5 w-3.5" /> Import Traders
                 </Button>
               ) : undefined
             }
@@ -1654,7 +1654,7 @@ function ContactKanbanCard({
                   className="text-xs capitalize"
                 >
                   <ArrowRight className="h-3 w-3" />
-                  <span className="ml-1.5 flex items-center gap-1.5">
+                  <span className="ms-1.5 flex items-center gap-1.5">
                     <span
                       className="h-1.5 w-1.5 rounded-sm"
                       style={{ background: STAGE_COLOR[s] }}
@@ -1935,11 +1935,11 @@ export function CrmPipelinePage() {
               className="whitespace-nowrap"
               onClick={() => navigate("abandoned-checkouts")}
             >
-              <ArrowRight className="mr-1 h-3.5 w-3.5" /> Abandoned Checkouts
+              <ArrowRight className="me-1 h-3.5 w-3.5" /> Abandoned Checkouts
             </Button>
             {canUpdateCrm ? (
               <Button size="sm" className="whitespace-nowrap" onClick={() => setCreateOpen(true)}>
-                <Plus className="mr-1 h-3.5 w-3.5" /> New Contact
+                <Plus className="me-1 h-3.5 w-3.5" /> New Contact
               </Button>
             ) : null}
           </div>

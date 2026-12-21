@@ -635,7 +635,7 @@ export function PropBattleArenaPage() {
               disabled={!canManage}
               onClick={() => setRequestOpen(true)}
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               Request Cap / Unlock
               {pendingRequestCount > 0 ? ` (${pendingRequestCount})` : ""}
             </Button>
@@ -786,7 +786,7 @@ export function PropBattleArenaPage() {
                 </div>
               </CardHeader>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="border-b bg-muted/20 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Duel &amp; Tier Rule</th>
@@ -794,7 +794,7 @@ export function PropBattleArenaPage() {
                       <th className="px-4 py-3">Opponent Side</th>
                       <th className="px-4 py-3">Escrow &amp; Stake</th>
                       <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <th className="px-4 py-3 text-end">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -894,7 +894,7 @@ export function PropBattleArenaPage() {
                             </div>
                           </td>
 
-                          <td className="px-4 py-3 text-right align-top">
+                          <td className="px-4 py-3 text-end align-top">
                             <div className="inline-flex flex-wrap justify-end gap-1">
                               {m.status === "live" && (
                                 <>
@@ -905,7 +905,7 @@ export function PropBattleArenaPage() {
                                     disabled={!canModerate}
                                     onClick={() => handleSimulateTick(m)}
                                   >
-                                    <Play className="mr-1 h-3 w-3" />
+                                    <Play className="me-1 h-3 w-3" />
                                     Tick
                                   </Button>
                                   <Button
@@ -915,7 +915,7 @@ export function PropBattleArenaPage() {
                                     disabled={!canModerate}
                                     onClick={() => handleSettle(m)}
                                   >
-                                    <CheckCircle2 className="mr-1 h-3 w-3" />
+                                    <CheckCircle2 className="me-1 h-3 w-3" />
                                     Settle
                                   </Button>
                                   <Button
@@ -948,7 +948,7 @@ export function PropBattleArenaPage() {
                                     )
                                   }
                                 >
-                                  <XCircle className="mr-1 h-3 w-3" />
+                                  <XCircle className="me-1 h-3 w-3" />
                                   Cancel &amp; Refund Open Duel
                                 </Button>
                               )}
@@ -1018,7 +1018,7 @@ export function PropBattleArenaPage() {
                       </p>
                       {!tenantConfig.allowCrossChallengeByPlatform && (
                         <StatusBadge tone="warning">
-                          <Lock className="mr-1 h-3 w-3" />
+                          <Lock className="me-1 h-3 w-3" />
                           Platform Locked
                         </StatusBadge>
                       )}
@@ -1329,7 +1329,7 @@ export function PropBattleArenaPage() {
 
                 <div className="flex justify-end">
                   <Button size="sm" disabled={!canManage} onClick={handleCreateSponsoredDuel}>
-                    <Award className="mr-1.5 h-3.5 w-3.5" />
+                    <Award className="me-1.5 h-3.5 w-3.5" />
                     Publish to Trader Lobby
                   </Button>
                 </div>
@@ -1410,7 +1410,7 @@ export function PropBattleArenaPage() {
                 </p>
               </CardHeader>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="border-b bg-muted/20 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Entry</th>

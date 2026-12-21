@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -256,7 +256,7 @@ export function SupportKnowledgeEditorStitchPage() {
     <>
       <div className="flex flex-col w-full">
         <section className="w-full bg-surface-container-low px-8 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-tsc uppercase">
+          <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             <button
               className="hover:text-primary transition-colors cursor-pointer uppercase"
               type="button"
@@ -264,7 +264,7 @@ export function SupportKnowledgeEditorStitchPage() {
             >
               Operations
             </button>
-            <span className="text-outline-variant font-normal">/</span>
+            <span className="text-muted-foreground/60 font-normal">/</span>
             <button
               className="hover:text-primary transition-colors cursor-pointer uppercase"
               type="button"
@@ -272,7 +272,7 @@ export function SupportKnowledgeEditorStitchPage() {
             >
               Support &amp; Helpdesk
             </button>
-            <span className="text-outline-variant font-normal">/</span>
+            <span className="text-muted-foreground/60 font-normal">/</span>
             <button
               className="hover:text-primary transition-colors cursor-pointer uppercase"
               type="button"
@@ -280,20 +280,20 @@ export function SupportKnowledgeEditorStitchPage() {
             >
               Knowledge Base
             </button>
-            <span className="text-outline-variant font-normal">/</span>
+            <span className="text-muted-foreground/60 font-normal">/</span>
             <span className="text-primary font-bold">Article Editor (#KB-1042)</span>
           </div>
           <div className="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-surface-container text-xs font-mono text-on-surface-variant">
             <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
             <span className="font-semibold text-primary">CMS SYNC: Active</span>
-            <span className="text-outline-variant">·</span>
+            <span className="text-muted-foreground/60">·</span>
             <span>{lastSavedText}</span>
-            <span className="text-outline-variant">·</span>
+            <span className="text-muted-foreground/60">·</span>
             <span className="text-tertiary font-medium">Revision {revision}</span>
-            <span className="text-outline-variant">·</span>
+            <span className="text-muted-foreground/60">·</span>
             <span>Node: LND-PROD-01 (12ms)</span>
-            <span className="text-outline-variant">·</span>
-            <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] uppercase font-bold text-tsc">
+            <span className="text-muted-foreground/60">·</span>
+            <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] uppercase font-bold text-muted-foreground">
               WORM Compliant
             </span>
           </div>
@@ -304,7 +304,7 @@ export function SupportKnowledgeEditorStitchPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-3">
                 <div className="w-11 h-11 rounded-xl bg-primary-container/30 text-primary flex items-center justify-center shadow-sm">
-                  <MsIcon name="description" className="text-2xl" />
+                  <PortalIcon name="description" className="text-2xl" />
                 </div>
                 <div>
                   <div className="flex items-center gap-3 flex-wrap">
@@ -314,7 +314,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     <span
                       className={`px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm ${
                         status === "Published" && !dirty
-                          ? "bg-primary-fixed text-on-primary-fixed"
+                          ? "bg-primary-fixed text-primary-foreground-fixed"
                           : "bg-tertiary-fixed text-on-tertiary-fixed"
                       }`}
                     >
@@ -325,7 +325,7 @@ export function SupportKnowledgeEditorStitchPage() {
                       ></span>
                       {status} ({revision} {dirty ? "Unsaved Changes" : "Synced"})
                     </span>
-                    <span className="text-xs text-tsc font-medium">
+                    <span className="text-xs text-muted-foreground font-medium">
                       Author: <strong className="text-on-surface">Marcus Vance</strong> (Desk Lead)
                     </span>
                   </div>
@@ -338,11 +338,11 @@ export function SupportKnowledgeEditorStitchPage() {
             </div>
             <div className="flex items-center gap-2.5 flex-wrap">
               <button
-                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-error-container hover:text-on-error-container text-tsc text-xs font-semibold transition-all"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-error-container hover:text-destructive-foreground-container text-muted-foreground text-xs font-semibold transition-all"
                 type="button"
                 onClick={() => setShowDeleteModal(true)}
               >
-                <MsIcon name="delete" className="text-base" />
+                <PortalIcon name="delete" className="text-base" />
                 Delete
               </button>
               <button
@@ -350,7 +350,7 @@ export function SupportKnowledgeEditorStitchPage() {
                 type="button"
                 onClick={handleSaveDraft}
               >
-                <MsIcon name="save" className="text-base" />
+                <PortalIcon name="save" className="text-base" />
                 Save Draft
               </button>
               <button
@@ -358,16 +358,16 @@ export function SupportKnowledgeEditorStitchPage() {
                 type="button"
                 onClick={() => setShowPreviewModal(true)}
               >
-                <MsIcon name="visibility" className="text-base" />
+                <PortalIcon name="visibility" className="text-base" />
                 Preview (Full)
               </button>
               <button
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary hover:opacity-95 font-semibold text-xs tracking-wide shadow-md transition-all"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground hover:opacity-95 font-semibold text-xs tracking-wide shadow-md transition-all"
                 type="button"
                 onClick={handlePublish}
               >
                 <span>Publish Article</span>
-                <MsIcon name="arrow_forward" className="text-base" />
+                <PortalIcon name="arrow_forward" className="text-base" />
               </button>
             </div>
           </header>
@@ -380,7 +380,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     <span className="w-2 h-2 rounded-full bg-primary"></span>
                     Core Article Identity
                   </h2>
-                  <span className="text-[11px] font-mono text-tsc uppercase tracking-wider">
+                  <span className="text-[11px] font-mono text-muted-foreground uppercase tracking-wider">
                     SEC Tier-1 Doc
                   </span>
                 </div>
@@ -393,7 +393,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     <span>
                       Article Title <span className="text-error">*</span>
                     </span>
-                    <span className="text-[11px] font-normal text-tsc">Unique Slug Key</span>
+                    <span className="text-[11px] font-normal text-muted-foreground">Unique Slug Key</span>
                   </label>
                   <input
                     className="w-full px-4 py-3 rounded-xl bg-surface-container text-sm font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary shadow-inner"
@@ -414,11 +414,11 @@ export function SupportKnowledgeEditorStitchPage() {
                     className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5"
                     htmlFor="article-slug"
                   >
-                    <MsIcon name="link" className="text-sm text-tsc" />
+                    <PortalIcon name="link" className="text-sm text-muted-foreground" />
                     <span>Canonical Permalink Slug</span>
                   </label>
-                  <div className="flex items-center rounded-xl bg-surface-container px-3.5 py-2.5 text-xs text-tsc font-mono focus-within:ring-2 focus-within:ring-primary">
-                    <span className="text-primary font-bold pr-1">/kb/trading-rules/</span>
+                  <div className="flex items-center rounded-xl bg-surface-container px-3.5 py-2.5 text-xs text-muted-foreground font-mono focus-within:ring-2 focus-within:ring-primary">
+                    <span className="text-primary font-bold pe-1">/kb/trading-rules/</span>
                     <input
                       className="bg-transparent text-on-surface font-mono flex-1 outline-none text-xs"
                       id="article-slug"
@@ -431,7 +431,7 @@ export function SupportKnowledgeEditorStitchPage() {
                       }}
                     />
                     <button
-                      className="p-1 rounded hover:bg-surface-container-high text-tsc hover:text-primary transition-colors"
+                      className="p-1 rounded hover:bg-surface-container-high text-muted-foreground hover:text-primary transition-colors"
                       title={slugLocked ? "Unlock permalink slug" : "Lock permalink slug"}
                       type="button"
                       onClick={() => {
@@ -444,11 +444,11 @@ export function SupportKnowledgeEditorStitchPage() {
                         });
                       }}
                     >
-                      <MsIcon name={slugLocked ? "lock" : "lock_open"} className="text-sm" />
+                      <PortalIcon name={slugLocked ? "lock" : "lock_open"} className="text-sm" />
                     </button>
                   </div>
-                  <p className="text-[11px] text-tsc flex items-center gap-1">
-                    <MsIcon name="info" className="text-xs" />
+                  <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <PortalIcon name="info" className="text-xs" />
                     Permalinks are preserved across revisions &amp; audited for broker compliance.
                   </p>
                 </div>
@@ -463,7 +463,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     </label>
                     <div className="relative">
                       <select
-                        className="w-full appearance-none px-4 py-2.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary pr-9"
+                        className="w-full appearance-none px-4 py-2.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary pe-9"
                         id="category-select"
                         value={category}
                         onChange={(e) => {
@@ -478,9 +478,9 @@ export function SupportKnowledgeEditorStitchPage() {
                         <option>Technical &amp; Bridge</option>
                         <option>Billing &amp; Invoices</option>
                       </select>
-                      <MsIcon
+                      <PortalIcon
                         name="expand_more"
-                        className="absolute right-3 top-2.5 pointer-events-none text-base text-tsc"
+                        className="absolute end-3 top-2.5 pointer-events-none text-base text-muted-foreground"
                       />
                     </div>
                   </div>
@@ -493,7 +493,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     </label>
                     <div className="relative">
                       <select
-                        className="w-full appearance-none px-4 py-2.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary pr-9"
+                        className="w-full appearance-none px-4 py-2.5 rounded-xl bg-surface-container text-xs font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary pe-9"
                         id="visibility-select"
                         value={visibility}
                         onChange={(e) => {
@@ -505,9 +505,9 @@ export function SupportKnowledgeEditorStitchPage() {
                         <option>Authenticated Traders Only</option>
                         <option>Internal / Staff Only</option>
                       </select>
-                      <MsIcon
+                      <PortalIcon
                         name="expand_more"
-                        className="absolute right-3 top-2.5 pointer-events-none text-base text-tsc"
+                        className="absolute end-3 top-2.5 pointer-events-none text-base text-muted-foreground"
                       />
                     </div>
                   </div>
@@ -523,7 +523,7 @@ export function SupportKnowledgeEditorStitchPage() {
                         key={tag}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold ${
                           idx === 2
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : "bg-surface-container-highest text-on-surface"
                         }`}
                       >
@@ -537,7 +537,7 @@ export function SupportKnowledgeEditorStitchPage() {
                             markModified();
                           }}
                         >
-                          <MsIcon name="close" className="text-[14px]" />
+                          <PortalIcon name="close" className="text-[14px]" />
                         </button>
                       </span>
                     ))}
@@ -560,7 +560,7 @@ export function SupportKnowledgeEditorStitchPage() {
                           }}
                         />
                         <button
-                          className="px-2 py-1 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                          className="px-2 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                           type="button"
                           onClick={handleAddTag}
                         >
@@ -569,11 +569,11 @@ export function SupportKnowledgeEditorStitchPage() {
                       </div>
                     ) : (
                       <button
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-xs font-semibold text-primary hover:bg-primary hover:text-on-primary transition-all"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground transition-all"
                         type="button"
                         onClick={() => setShowTagInput(true)}
                       >
-                        <MsIcon name="add" className="text-sm" />
+                        <PortalIcon name="add" className="text-sm" />
                         Add Tag
                       </button>
                     )}
@@ -590,7 +590,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     </label>
                     <span
                       className={`text-[11px] font-mono font-medium ${
-                        summary.length > 200 ? "text-error" : "text-tsc"
+                        summary.length > 200 ? "text-error" : "text-muted-foreground"
                       }`}
                     >
                       {summary.length}/200 chars
@@ -615,7 +615,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5"
                     htmlFor="article-body"
                   >
-                    <MsIcon name="edit_document" className="text-sm text-primary" />
+                    <PortalIcon name="edit_document" className="text-sm text-primary" />
                     Article Body Content (Markdown &amp; Merge-Tokens Supported)
                   </label>
                   <span className="text-[11px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-md">
@@ -648,7 +648,7 @@ export function SupportKnowledgeEditorStitchPage() {
                   >
                     S
                   </button>
-                  <span className="h-4 w-px bg-outline-variant/40 mx-0.5"></span>
+                  <span className="h-4 w-px bg-border/40 mx-0.5"></span>
                   <button
                     className="px-2 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-colors font-headline font-bold text-xs"
                     title="H2 Heading"
@@ -665,14 +665,14 @@ export function SupportKnowledgeEditorStitchPage() {
                   >
                     H3
                   </button>
-                  <span className="h-4 w-px bg-outline-variant/40 mx-0.5"></span>
+                  <span className="h-4 w-px bg-border/40 mx-0.5"></span>
                   <button
                     className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-colors"
                     title="Bullet List"
                     type="button"
                     onClick={() => insertSnippet("\n- ", "", "List item")}
                   >
-                    <MsIcon name="format_list_bulleted" className="text-sm" />
+                    <PortalIcon name="format_list_bulleted" className="text-sm" />
                   </button>
                   <button
                     className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-colors"
@@ -680,7 +680,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     type="button"
                     onClick={() => insertSnippet("\n1. ", "", "Step one")}
                   >
-                    <MsIcon name="format_list_numbered" className="text-sm" />
+                    <PortalIcon name="format_list_numbered" className="text-sm" />
                   </button>
                   <button
                     className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-colors"
@@ -688,7 +688,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     type="button"
                     onClick={() => insertSnippet("`", "`", "Drawdown Formula")}
                   >
-                    <MsIcon name="code" className="text-sm" />
+                    <PortalIcon name="code" className="text-sm" />
                   </button>
                   <button
                     className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-colors"
@@ -696,7 +696,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     type="button"
                     onClick={() => insertSnippet("\n> **Prop Rule Note:** ", "", "Guidance")}
                   >
-                    <MsIcon name="format_quote" className="text-sm" />
+                    <PortalIcon name="format_quote" className="text-sm" />
                   </button>
                   <button
                     className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-colors"
@@ -704,7 +704,7 @@ export function SupportKnowledgeEditorStitchPage() {
                     type="button"
                     onClick={() => insertSnippet("[", "](https://kb.terradesk.internal)", "Rule Reference")}
                   >
-                    <MsIcon name="link" className="text-sm" />
+                    <PortalIcon name="link" className="text-sm" />
                   </button>
                   <button
                     className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-surface-container-high transition-colors"
@@ -712,35 +712,35 @@ export function SupportKnowledgeEditorStitchPage() {
                     type="button"
                     onClick={() => insertSnippet("\n![", "](https://cdn.terradesk.internal/diagrams/trailing-floor.png)", "Drawdown Diagram")}
                   >
-                    <MsIcon name="image" className="text-sm" />
+                    <PortalIcon name="image" className="text-sm" />
                   </button>
                   <button
-                    className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-tertiary-container/30 text-on-tertiary-container text-xs font-bold hover:bg-tertiary-container/50 transition-colors"
+                    className="ms-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-tertiary-container/30 text-on-tertiary-container text-xs font-bold hover:bg-tertiary-container/50 transition-colors"
                     type="button"
                     onClick={() => setShowTokenPicker((v) => !v)}
                   >
-                    <MsIcon name="data_object" className="text-sm" />
+                    <PortalIcon name="data_object" className="text-sm" />
                     &#123; &#125; Insert Token
                   </button>
                 </div>
 
                 {showTokenPicker && (
-                  <div className="p-3 rounded-xl bg-surface-container-high border border-outline-variant/40 space-y-2">
+                  <div className="p-3 rounded-xl bg-surface-container-high border border-border/40 space-y-2">
                     <div className="flex items-center justify-between text-xs font-bold text-on-surface">
                       <span>Insert Dynamic Merge Token</span>
                       <button
-                        className="text-tsc hover:text-on-surface"
+                        className="text-muted-foreground hover:text-on-surface"
                         type="button"
                         onClick={() => setShowTokenPicker(false)}
                       >
-                        <MsIcon name="close" className="text-sm" />
+                        <PortalIcon name="close" className="text-sm" />
                       </button>
                     </div>
                     <div className="grid sm:grid-cols-2 gap-1.5">
                       {MERGE_TOKENS.map((item) => (
                         <button
                           key={item.token}
-                          className="text-left p-2 rounded-lg bg-surface-container-lowest hover:bg-primary/10 transition-colors"
+                          className="text-start p-2 rounded-lg bg-surface-container-lowest hover:bg-primary/10 transition-colors"
                           type="button"
                           onClick={() => {
                             insertSnippet(item.token, "", "");
@@ -750,7 +750,7 @@ export function SupportKnowledgeEditorStitchPage() {
                           <div className="font-mono text-[11px] font-bold text-primary">
                             {item.token}
                           </div>
-                          <div className="text-[10px] text-tsc">{item.label}</div>
+                          <div className="text-[10px] text-muted-foreground">{item.label}</div>
                         </button>
                       ))}
                     </div>
@@ -759,7 +759,7 @@ export function SupportKnowledgeEditorStitchPage() {
 
                 <textarea
                   ref={bodyRef}
-                  className="w-full p-4 rounded-xl bg-surface-container font-mono text-xs text-on-surface leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary shadow-inner selection:bg-primary-fixed selection:text-on-primary-fixed"
+                  className="w-full p-4 rounded-xl bg-surface-container font-mono text-xs text-on-surface leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary shadow-inner selection:bg-primary-fixed selection:text-primary-foreground-fixed"
                   id="article-body"
                   rows={16}
                   value={bodyMarkdown}
@@ -782,19 +782,19 @@ export function SupportKnowledgeEditorStitchPage() {
                         className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container text-xs"
                       >
                         <span className="flex items-center gap-2 font-medium text-on-surface">
-                          <MsIcon name="link" className="text-sm text-primary" />
+                          <PortalIcon name="link" className="text-sm text-primary" />
                           {article.title}
                         </span>
                         <button
                           aria-label={`Unlink ${article.id}`}
-                          className="text-tsc hover:text-error transition-colors"
+                          className="text-muted-foreground hover:text-error transition-colors"
                           type="button"
                           onClick={() => {
                             setLinkedArticles((prev) => prev.filter((a) => a.id !== article.id));
                             markModified();
                           }}
                         >
-                          <MsIcon name="remove_circle_outline" className="text-sm" />
+                          <PortalIcon name="remove_circle_outline" className="text-sm" />
                         </button>
                       </div>
                     ))}
@@ -817,14 +817,14 @@ export function SupportKnowledgeEditorStitchPage() {
                           }}
                         />
                         <button
-                          className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                          className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                           type="button"
                           onClick={handleAddLink}
                         >
                           Link
                         </button>
                         <button
-                          className="px-2 py-1.5 rounded-lg text-xs text-tsc hover:text-on-surface"
+                          className="px-2 py-1.5 rounded-lg text-xs text-muted-foreground hover:text-on-surface"
                           type="button"
                           onClick={() => setShowLinkInput(false)}
                         >
@@ -837,13 +837,13 @@ export function SupportKnowledgeEditorStitchPage() {
                         type="button"
                         onClick={() => setShowLinkInput(true)}
                       >
-                        <MsIcon name="add_link" className="text-sm" />
+                        <PortalIcon name="add_link" className="text-sm" />
                         + Link Related Article
                       </button>
                     )}
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-surface-container flex flex-wrap items-center justify-between gap-3 text-xs text-tsc font-medium">
+                <div className="p-3.5 rounded-xl bg-surface-container flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground font-medium">
                   <div className="flex items-center gap-4">
                     <span>
                       Words: <strong className="text-on-surface">{wordCount}</strong>
@@ -864,7 +864,7 @@ export function SupportKnowledgeEditorStitchPage() {
             <div className="space-y-6">
               <div className="flex items-center justify-between bg-surface-container-lowest p-4 rounded-2xl shadow-sm">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="devices" className="text-primary text-xl" />
+                  <PortalIcon name="devices" className="text-primary text-xl" />
                   <span className="font-headline font-bold text-sm text-on-surface">
                     Trader Experience Live Preview
                   </span>
@@ -874,30 +874,30 @@ export function SupportKnowledgeEditorStitchPage() {
                     <button
                       className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-all ${
                         previewDevice === "mobile"
-                          ? "font-bold bg-primary text-on-primary shadow-sm"
-                          : "font-medium text-tsc hover:text-on-surface"
+                          ? "font-bold bg-primary text-primary-foreground shadow-sm"
+                          : "font-medium text-muted-foreground hover:text-on-surface"
                       }`}
                       type="button"
                       onClick={() => setPreviewDevice("mobile")}
                     >
-                      <MsIcon name="smartphone" className="text-sm" />
+                      <PortalIcon name="smartphone" className="text-sm" />
                       Mobile App
                     </button>
                     <button
                       className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs transition-all ${
                         previewDevice === "desktop"
-                          ? "font-bold bg-primary text-on-primary shadow-sm"
-                          : "font-medium text-tsc hover:text-on-surface"
+                          ? "font-bold bg-primary text-primary-foreground shadow-sm"
+                          : "font-medium text-muted-foreground hover:text-on-surface"
                       }`}
                       type="button"
                       onClick={() => setPreviewDevice("desktop")}
                     >
-                      <MsIcon name="laptop_mac" className="text-sm" />
+                      <PortalIcon name="laptop_mac" className="text-sm" />
                       Desktop Web
                     </button>
                   </div>
                   <button
-                    className="w-8 h-8 rounded-xl bg-surface-container flex items-center justify-center text-tsc hover:text-on-surface transition-colors"
+                    className="w-8 h-8 rounded-xl bg-surface-container flex items-center justify-center text-muted-foreground hover:text-on-surface transition-colors"
                     title="Refresh Live Mirror"
                     type="button"
                     onClick={() => {
@@ -905,7 +905,7 @@ export function SupportKnowledgeEditorStitchPage() {
                       toast({ title: "Live mirror refreshed", description: `Synced ${wordCount} words in ${previewDevice} view.` });
                     }}
                   >
-                    <MsIcon name="cached" className="text-base" />
+                    <PortalIcon name="cached" className="text-base" />
                   </button>
                 </div>
               </div>
@@ -930,9 +930,9 @@ export function SupportKnowledgeEditorStitchPage() {
                         <span className="font-mono text-[11px]">09:41</span>
                         <div className="w-20 h-4 bg-inverse-surface rounded-full mx-auto -mt-1"></div>
                         <div className="flex items-center gap-1 text-[11px]">
-                          <MsIcon name="signal_cellular_alt" className="text-xs" />
-                          <MsIcon name="wifi" className="text-xs" />
-                          <MsIcon name="battery_full" className="text-xs" />
+                          <PortalIcon name="signal_cellular_alt" className="text-xs" />
+                          <PortalIcon name="wifi" className="text-xs" />
+                          <PortalIcon name="battery_full" className="text-xs" />
                         </div>
                       </div>
                     )}
@@ -944,16 +944,16 @@ export function SupportKnowledgeEditorStitchPage() {
                           type="button"
                           onClick={() => navigate("support-knowledge")}
                         >
-                          <MsIcon name="arrow_back" className="text-lg" />
+                          <PortalIcon name="arrow_back" className="text-lg" />
                         </button>
-                        <div className="w-6 h-6 rounded-lg bg-primary flex items-center justify-center text-on-primary text-xs font-bold">
+                        <div className="w-6 h-6 rounded-lg bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
                           T
                         </div>
                         <span className="font-headline font-bold text-xs tracking-tight text-on-surface">
                           Knowledge Core
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-tsc">
+                      <div className="flex items-center gap-2 text-muted-foreground">
                         <input
                           aria-label="Filter preview content"
                           className="w-24 px-2 py-0.5 rounded bg-surface-container text-[11px] text-on-surface outline-none"
@@ -968,20 +968,20 @@ export function SupportKnowledgeEditorStitchPage() {
                           type="button"
                           onClick={() => setBookmarked((b) => !b)}
                         >
-                          <MsIcon name={bookmarked ? "bookmark" : "bookmark_border"} className="text-lg" />
+                          <PortalIcon name={bookmarked ? "bookmark" : "bookmark_border"} className="text-lg" />
                         </button>
                       </div>
                     </div>
 
                     <div className="p-5 space-y-4 flex-1">
                       <div className="space-y-2">
-                        <span className="inline-block px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase bg-primary-fixed text-on-primary-fixed-variant">
+                        <span className="inline-block px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase bg-primary-fixed text-primary-foreground-fixed-variant">
                           {category}
                         </span>
                         <h1 className="font-headline font-bold text-lg text-on-surface leading-snug">
                           {title || "Untitled Article"}
                         </h1>
-                        <div className="flex items-center gap-2 text-[11px] text-tsc">
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
                           <span>{readMinutes} min read</span>
                           <span>•</span>
                           <span className="text-primary font-semibold">
@@ -994,7 +994,7 @@ export function SupportKnowledgeEditorStitchPage() {
 
                       <div className="p-3.5 rounded-xl bg-surface-container-high space-y-1.5 shadow-sm">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-tertiary">
-                          <MsIcon name="speed" className="text-sm" />
+                          <PortalIcon name="speed" className="text-sm" />
                           Executive Summary
                         </div>
                         <p className="text-xs text-on-surface-variant leading-relaxed">
@@ -1034,7 +1034,7 @@ export function SupportKnowledgeEditorStitchPage() {
                                 key={i}
                                 className="p-3 rounded-xl bg-surface-container-highest font-mono text-[11px] text-on-surface"
                               >
-                                <span className="text-tsc block text-[9px] uppercase font-bold tracking-wider mb-1">
+                                <span className="text-muted-foreground block text-[9px] uppercase font-bold tracking-wider mb-1">
                                   Formula / Rule Block
                                 </span>
                                 {line.slice(1, -1)}
@@ -1051,7 +1051,7 @@ export function SupportKnowledgeEditorStitchPage() {
 
                       {linkedArticles.length > 0 && (
                         <div className="p-3 rounded-xl bg-surface-container-low space-y-1">
-                          <div className="text-[10px] font-bold uppercase text-tsc">
+                          <div className="text-[10px] font-bold uppercase text-muted-foreground">
                             Related Guides
                           </div>
                           {linkedArticles.map((link) => (
@@ -1071,8 +1071,8 @@ export function SupportKnowledgeEditorStitchPage() {
                             <button
                               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors ${
                                 userVote === "up"
-                                  ? "bg-primary text-on-primary"
-                                  : "bg-surface-container hover:bg-primary-fixed hover:text-on-primary-fixed"
+                                  ? "bg-primary text-primary-foreground"
+                                  : "bg-surface-container hover:bg-primary-fixed hover:text-primary-foreground-fixed"
                               }`}
                               type="button"
                               onClick={() => handleVote("up")}
@@ -1082,8 +1082,8 @@ export function SupportKnowledgeEditorStitchPage() {
                             <button
                               className={`px-2.5 py-1 rounded-lg text-xs transition-colors ${
                                 userVote === "down"
-                                  ? "bg-error text-on-error"
-                                  : "bg-surface-container hover:bg-error-container hover:text-on-error-container"
+                                  ? "bg-error text-destructive-foreground"
+                                  : "bg-surface-container hover:bg-error-container hover:text-destructive-foreground-container"
                               }`}
                               type="button"
                               onClick={() => handleVote("down")}
@@ -1097,7 +1097,7 @@ export function SupportKnowledgeEditorStitchPage() {
                           type="button"
                           onClick={() => navigate("support-contact")}
                         >
-                          <MsIcon name="support_agent" className="text-sm" />
+                          <PortalIcon name="support_agent" className="text-sm" />
                           Have questions? Open Support Ticket
                         </button>
                       </div>
@@ -1106,7 +1106,7 @@ export function SupportKnowledgeEditorStitchPage() {
                 </div>
               </div>
 
-              <div className="bg-surface-container-lowest p-4 rounded-2xl shadow-sm text-xs text-tsc space-y-2">
+              <div className="bg-surface-container-lowest p-4 rounded-2xl shadow-sm text-xs text-muted-foreground space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-on-surface uppercase tracking-wider text-[11px]">
                     Rendering Engine Target
@@ -1123,14 +1123,14 @@ export function SupportKnowledgeEditorStitchPage() {
             </div>
           </div>
 
-          <footer className="mt-8 pt-6 pb-4 border-t border-surface-container text-center lg:text-left flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-tsc">
+          <footer className="mt-8 pt-6 pb-4 border-t border-surface-container text-center lg:text-start flex flex-col lg:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
             <div className="flex items-center gap-3">
-              <MsIcon name="verified_user" className="text-primary text-xl" />
+              <PortalIcon name="verified_user" className="text-primary text-xl" />
               <div>
                 <p className="font-semibold text-on-surface">
                   SEC Rule 17a-4 &amp; FINRA Rule 4511 Knowledge Governance System
                 </p>
-                <p className="text-[11px] font-mono text-tsc">
+                <p className="text-[11px] font-mono text-muted-foreground">
                   SHA-256 Hash: 0x9f18a24c88e7b9921c54ef02da19f18e2023d8c1042 · Storage: Immutable WORM CMS Vault
                 </p>
               </div>
@@ -1144,7 +1144,7 @@ export function SupportKnowledgeEditorStitchPage() {
 
       {showPreviewModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-3xl max-h-[90vh] bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant flex flex-col overflow-hidden">
+          <div className="w-full max-w-3xl max-h-[90vh] bg-surface-container-lowest rounded-2xl shadow-2xl border border-border flex flex-col overflow-hidden">
             <div className="px-6 py-4 border-b border-surface-container flex items-center justify-between">
               <div>
                 <span className="text-[11px] font-mono uppercase text-primary font-bold">
@@ -1153,20 +1153,20 @@ export function SupportKnowledgeEditorStitchPage() {
                 <h2 className="font-headline font-bold text-xl text-on-surface mt-0.5">{title}</h2>
               </div>
               <button
-                className="p-2 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container"
+                className="p-2 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container"
                 type="button"
                 onClick={() => setShowPreviewModal(false)}
               >
-                <MsIcon name="close" className="text-lg" />
+                <PortalIcon name="close" className="text-lg" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-6 space-y-4">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="px-2.5 py-1 rounded-md bg-primary-fixed text-on-primary-fixed-variant font-bold uppercase text-[10px]">
+                <span className="px-2.5 py-1 rounded-md bg-primary-fixed text-primary-foreground-fixed-variant font-bold uppercase text-[10px]">
                   {category}
                 </span>
                 {tags.map((t) => (
-                  <span key={t} className="px-2 py-0.5 rounded bg-surface-container text-tsc font-mono text-[11px]">
+                  <span key={t} className="px-2 py-0.5 rounded bg-surface-container text-muted-foreground font-mono text-[11px]">
                     {t}
                   </span>
                 ))}
@@ -1187,7 +1187,7 @@ export function SupportKnowledgeEditorStitchPage() {
                 Back to Editor
               </button>
               <button
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold"
+                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold"
                 type="button"
                 onClick={handlePublish}
               >
@@ -1200,10 +1200,10 @@ export function SupportKnowledgeEditorStitchPage() {
 
       {showDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl border border-outline-variant p-6 space-y-4">
+          <div className="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-2xl border border-border p-6 space-y-4">
             <div className="flex items-start gap-3">
-              <div className="p-2.5 rounded-xl bg-error-container text-on-error-container">
-                <MsIcon name="delete_forever" className="text-xl" />
+              <div className="p-2.5 rounded-xl bg-error-container text-destructive-foreground-container">
+                <PortalIcon name="delete_forever" className="text-xl" />
               </div>
               <div>
                 <h2 className="font-headline font-bold text-lg text-on-surface">
@@ -1236,7 +1236,7 @@ export function SupportKnowledgeEditorStitchPage() {
                 Cancel
               </button>
               <button
-                className="px-4 py-2 rounded-xl bg-error text-on-error text-xs font-semibold"
+                className="px-4 py-2 rounded-xl bg-error text-destructive-foreground text-xs font-semibold"
                 type="button"
                 onClick={handleConfirmDelete}
               >

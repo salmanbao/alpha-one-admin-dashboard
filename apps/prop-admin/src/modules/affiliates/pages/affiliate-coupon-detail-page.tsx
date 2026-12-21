@@ -138,7 +138,7 @@ export function AffiliateCouponDetailPage() {
               This coupon code doesn&apos;t exist or was removed.
             </p>
             <Button size="sm" variant="outline" onClick={close}>
-              <ArrowRight className="mr-1 h-4 w-4 rotate-180" /> Back to Coupons
+              <ArrowRight className="me-1 h-4 w-4 rotate-180" /> Back to Coupons
             </Button>
           </div>
         </PageContent>
@@ -236,11 +236,11 @@ export function AffiliateCouponDetailPage() {
             <div className="flex items-center gap-1">
               {editing ? (
                 <Button size="sm" variant="ghost" onClick={() => setEditing(false)} aria-label="Cancel editing">
-                  <X className="mr-1 h-3.5 w-3.5" /> Cancel edit
+                  <X className="me-1 h-3.5 w-3.5" /> Cancel edit
                 </Button>
               ) : (
                 <Button size="sm" variant="outline" onClick={() => setEditing(true)} aria-label="Edit this coupon">
-                  <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                  <Pencil className="me-1 h-3.5 w-3.5" /> Edit
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={close} aria-label="Close detail">
@@ -334,19 +334,19 @@ export function AffiliateCouponDetailPage() {
               {/* Footer actions — §22 contextual */}
               <div className="flex flex-row flex-wrap gap-2 border-t pt-4">
                 <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
-                  <Pencil className="mr-1 h-3.5 w-3.5" /> Edit
+                  <Pencil className="me-1 h-3.5 w-3.5" /> Edit
                 </Button>
                 <Button size="sm" variant="outline" onClick={handleDuplicate}>
-                  <Files className="mr-1 h-3.5 w-3.5" /> Duplicate
+                  <Files className="me-1 h-3.5 w-3.5" /> Duplicate
                 </Button>
                 {coupon.status === "active" && (
                   <Button
                     size="sm"
                     variant="outline"
-                    className="ml-auto text-rose-600 hover:text-rose-700"
+                    className="ms-auto text-rose-600 hover:text-rose-700"
                     onClick={() => setDisableOpen(true)}
                   >
-                    <Ban className="mr-1 h-3.5 w-3.5" /> Disable
+                    <Ban className="me-1 h-3.5 w-3.5" /> Disable
                   </Button>
                 )}
               </div>
@@ -376,7 +376,7 @@ export function AffiliateCouponDetailPage() {
                     onClick={handleGenerate}
                     aria-label="Generate random coupon code"
                   >
-                    <RefreshCw className="mr-1 h-3.5 w-3.5" /> Generate
+                    <RefreshCw className="me-1 h-3.5 w-3.5" /> Generate
                   </Button>
                 </div>
               </div>
@@ -552,12 +552,12 @@ export function AffiliateCouponDetailPage() {
               {/* Edit footer */}
               <div className="flex flex-row flex-wrap gap-2 border-t pt-4">
                 <Button size="sm" onClick={handleSave}>
-                  <Save className="mr-1 h-3.5 w-3.5" /> Save
+                  <Save className="me-1 h-3.5 w-3.5" /> Save
                 </Button>
                 <Button size="sm" variant="outline" onClick={handleDuplicate}>
-                  <Files className="mr-1 h-3.5 w-3.5" /> Duplicate
+                  <Files className="me-1 h-3.5 w-3.5" /> Duplicate
                 </Button>
-                <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setEditing(false)}>
+                <Button size="sm" variant="ghost" className="ms-auto" onClick={() => setEditing(false)}>
                   Cancel
                 </Button>
               </div>

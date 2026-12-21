@@ -231,7 +231,7 @@ export function AttributionSettingsPage() {
                 setRunning(false);
               }}
             >
-              <RefreshCw className="mr-1 h-4 w-4" />
+              <RefreshCw className="me-1 h-4 w-4" />
               Recalculate
             </Button>
             <Button size="sm" onClick={save}>
@@ -261,7 +261,7 @@ export function AttributionSettingsPage() {
                         <span className="block text-sm font-medium">
                           {m.name}
                           {m.id === "data_driven" && (
-                            <Badge variant="secondary" className="ml-1 text-[9px]">
+                            <Badge variant="secondary" className="ms-1 text-[9px]">
                               needs volume
                             </Badge>
                           )}

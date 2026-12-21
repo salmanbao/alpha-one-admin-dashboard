@@ -116,7 +116,7 @@ export function InvoiceDetailPage({
           icon={FileText}
           actions={
             <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Billing
             </Button>
           }
@@ -132,7 +132,7 @@ export function InvoiceDetailPage({
                   key={inv.id}
                   type="button"
                   onClick={() => navigate("invoice-detail", { id: inv.id })}
-                  className="flex w-full items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                  className="flex w-full items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 text-start transition-colors hover:bg-muted/50"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -175,9 +175,9 @@ export function InvoiceDetailPage({
 
   const columns: Column<InvoiceLine>[] = [
     { key: "description", header: "Description", cell: (l) => <span className="font-medium">{l.description}</span>, sortValue: (l) => l.description },
-    { key: "quantity", header: "Qty", cell: (l) => <span className="text-right tabular-nums">{l.quantity}</span>, sortValue: (l) => l.quantity, numeric: true },
-    { key: "unitPrice", header: "Unit Price", cell: (l) => <span className="tabular-nums text-right">{formatCurrency(l.unitPrice, invoice.currency)}</span>, sortValue: (l) => l.unitPrice, numeric: true },
-    { key: "amount", header: "Amount", cell: (l) => <span className="tabular-nums font-bold text-right">{formatCurrency(l.amount, invoice.currency)}</span>, sortValue: (l) => l.amount, numeric: true },
+    { key: "quantity", header: "Qty", cell: (l) => <span className="text-end tabular-nums">{l.quantity}</span>, sortValue: (l) => l.quantity, numeric: true },
+    { key: "unitPrice", header: "Unit Price", cell: (l) => <span className="tabular-nums text-end">{formatCurrency(l.unitPrice, invoice.currency)}</span>, sortValue: (l) => l.unitPrice, numeric: true },
+    { key: "amount", header: "Amount", cell: (l) => <span className="tabular-nums font-bold text-end">{formatCurrency(l.amount, invoice.currency)}</span>, sortValue: (l) => l.amount, numeric: true },
     {
       key: "actions",
       header: "",
@@ -205,17 +205,17 @@ export function InvoiceDetailPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>
-              <ArrowLeft className="mr-1 h-3 w-3" /> Billing
+              <ArrowLeft className="me-1 h-3 w-3" /> Billing
             </Button>
             <Button size="sm" variant="outline" onClick={openEditMeta}>
-              <Pencil className="mr-1 h-3 w-3" /> Edit
+              <Pencil className="me-1 h-3 w-3" /> Edit
             </Button>
             <Button size="sm" variant="outline" onClick={() => setDisputeDrawerOpen(true)}>
-              <Scale className="mr-1 h-3 w-3" /> Dispute &amp; Dunning
+              <Scale className="me-1 h-3 w-3" /> Dispute &amp; Dunning
             </Button>
             {invoice.status !== "cancelled" && (
               <Button size="sm" variant="destructive" onClick={() => setCancelConfirmOpen(true)}>
-                <X className="mr-1 h-3 w-3" /> Cancel Invoice
+                <X className="me-1 h-3 w-3" /> Cancel Invoice
               </Button>
             )}
           </div>
@@ -291,7 +291,7 @@ export function InvoiceDetailPage({
           <CardHeader className="pb-2 flex flex-row items-center justify-between">
             <span className="text-sm font-medium">Line Items</span>
             <Button size="sm" variant="outline" onClick={() => setAddLineOpen(true)}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> Add Line
+              <Plus className="me-1 h-3.5 w-3.5" /> Add Line
             </Button>
           </CardHeader>
           <CardContent>
@@ -315,13 +315,13 @@ export function InvoiceDetailPage({
             }}
             variant="outline"
           >
-            <Clock className="mr-1 h-3 w-3" /> Record Payment
+            <Clock className="me-1 h-3 w-3" /> Record Payment
           </Button>
           <Button
             onClick={() => setAddLineOpen(true)}
             variant="outline"
           >
-            <Plus className="mr-1 h-3 w-3" /> Add Line
+            <Plus className="me-1 h-3 w-3" /> Add Line
           </Button>
         </div>
 

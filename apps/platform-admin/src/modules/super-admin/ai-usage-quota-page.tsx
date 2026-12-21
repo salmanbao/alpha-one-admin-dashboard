@@ -124,7 +124,7 @@ export function AiUsageQuotaPage() {
         icon={Gauge}
         actions={
           <Button size="sm" variant="outline" onClick={() => setResetDialogOpen(true)}>
-            <RotateCcw className="mr-1 h-4 w-4" /> Reset Counters
+            <RotateCcw className="me-1 h-4 w-4" /> Reset Counters
           </Button>
         }
       />
@@ -230,12 +230,12 @@ export function AiUsageQuotaPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <div className="text-right">
+                        <div className="text-end">
                           <p className="text-sm font-medium tabular-nums">{q.remaining.toLocaleString()} remaining</p>
                           <p className="text-[10px] text-muted-foreground">of {q.monthlyQuota.toLocaleString()} · resets {q.resetsAt}</p>
                         </div>
                         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openEditRow(q)}>
-                          <SlidersHorizontal className="mr-1 h-3 w-3" /> Edit Quota
+                          <SlidersHorizontal className="me-1 h-3 w-3" /> Edit Quota
                         </Button>
                       </div>
                     </div>

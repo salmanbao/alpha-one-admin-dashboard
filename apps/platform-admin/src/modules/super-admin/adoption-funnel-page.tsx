@@ -11,6 +11,7 @@ import { useMemo, useState, useEffect } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { BarSeries } from "@/components/platform/charts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -190,7 +191,7 @@ export function AdoptionFunnelPage() {
       cell: (r) => (
         <button
           type="button"
-          className="flex items-center gap-2 text-left hover:text-primary transition-colors"
+          className="flex items-center gap-2 text-start hover:text-primary transition-colors"
           onClick={(e) => {
             e.stopPropagation();
             navigate("tenant-detail", { id: r.tenantId });
@@ -331,7 +332,7 @@ export function AdoptionFunnelPage() {
             navigate("tenant-detail", { id: r.tenantId, tab: "modules" });
           }}
         >
-          Modules <ArrowRight className="ml-1 h-3 w-3" />
+          Modules <ArrowRight className="ms-1 h-3 w-3" />
         </Button>
       ),
     },
@@ -369,8 +370,17 @@ export function AdoptionFunnelPage() {
                     }
                   />
                 ) : (
-                  <div className="flex flex-col lg:flex-row gap-6">
-                    <div className="flex-1 space-y-2.5">
+                  <div className="space-y-5">
+                    <BarSeries
+                      data={stages.map((s) => ({ stage: s.label, tenants: s.count }))}
+                      xKey="stage"
+                      yKey="tenants"
+                      color="#0284c7"
+                      height={190}
+                      formatValue={(v) => `${v} firms`}
+                    />
+                    <div className="flex flex-col lg:flex-row gap-6">
+                      <div className="flex-1 space-y-2.5">
                       {stages.map((stage, idx) => {
                         const maxCount = Math.max(...stages.map((s) => s.count), 1);
                         const width = (stage.count / maxCount) * 100;
@@ -416,20 +426,20 @@ export function AdoptionFunnelPage() {
                                 >
                                   {stage.label}
                                 </span>
-                                <span className="w-12 text-right text-sm font-semibold tabular-nums">
+                                <span className="w-12 text-end text-sm font-semibold tabular-nums">
                                   {stage.count}
                                 </span>
-                                <span className="w-14 text-right text-sm text-muted-foreground tabular-nums">
+                                <span className="w-14 text-end text-sm text-muted-foreground tabular-nums">
                                   {stage.pctOfFleet}%
                                 </span>
                                 {stage.conversionPct !== null ? (
-                                  <span className="text-right text-sm text-muted-foreground tabular-nums">
+                                  <span className="text-end text-sm text-muted-foreground tabular-nums">
                                     → {stage.conversionPct}%
                                   </span>
                                 ) : null}
                               </div>
                               {stage.dropOff > 0 ? (
-                                <span className="w-20 text-right text-sm text-rose-500 tabular-nums">
+                                <span className="w-20 text-end text-sm text-rose-500 tabular-nums">
                                   −{stage.dropOff}
                                 </span>
                               ) : null}
@@ -474,6 +484,7 @@ export function AdoptionFunnelPage() {
                         icon={Zap}
                       />
                     </div>
+                  </div>
                   </div>
                 )}
               </CardContent>

@@ -616,7 +616,7 @@ export function EnhancedUserEventsPage() {
             ev.stopPropagation();
             navigate("trader-detail", { id: e.traderId });
           }}
-          className="flex flex-col text-left text-xs hover:underline"
+          className="flex flex-col text-start text-xs hover:underline"
           title={resolveTermsInString(`Open trader workspace for account ${e.accountId}`, tenant)}
         >
           <span className="font-mono text-muted-foreground">
@@ -688,7 +688,7 @@ export function EnhancedUserEventsPage() {
         icon={ScrollText}
         actions={
           <Button size="sm" variant="outline" onClick={onExportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -746,7 +746,7 @@ export function EnhancedUserEventsPage() {
             <Filter className="h-3.5 w-3.5" />
             <span>Filters</span>
             {activeFilterCount > 0 ? (
-              <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+              <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
                 {activeFilterCount}
               </Badge>
             ) : null}
@@ -766,7 +766,7 @@ export function EnhancedUserEventsPage() {
               <Button size="sm" variant="outline" className="h-8 gap-1 text-xs">
                 <Filter className="h-3 w-3" /> Advanced
                 {activeFilterCount > 0 ? (
-                  <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+                  <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
                     {activeFilterCount}
                   </Badge>
                 ) : null}
@@ -788,7 +788,7 @@ export function EnhancedUserEventsPage() {
               <X className="h-3 w-3" /> Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ms-auto text-xs text-muted-foreground">
             {filtered.length} of {allEvents.length} events
           </span>
         </div>
@@ -798,7 +798,7 @@ export function EnhancedUserEventsPage() {
           <section className="rounded-lg border bg-card p-4">
             <CollapsibleTrigger
               type="button"
-              className="flex w-full items-center justify-between gap-2 text-left"
+              className="flex w-full items-center justify-between gap-2 text-start"
             >
               <div className="flex items-start gap-2">
                 <div className="mt-0.5 rounded-md bg-muted/60 p-1.5">
@@ -982,7 +982,7 @@ export function EnhancedUserEventsPage() {
                     onClick={clearFilters}
                     disabled={activeFilterCount === 0}
                   >
-                    <X className="mr-1 h-3 w-3" /> Clear Filters
+                    <X className="me-1 h-3 w-3" /> Clear Filters
                   </Button>
                   <Button
                     size="sm"

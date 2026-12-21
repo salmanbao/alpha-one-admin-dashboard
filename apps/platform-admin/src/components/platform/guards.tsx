@@ -249,20 +249,16 @@ export function WidgetSkeleton() {
  * platform page anatomy: KPI card row → filter bar → table rows. Used by
  * `PageAsyncBoundary` while a page's async mock data is in flight.
  */
-export function PageSkeleton({ label = "Loading…" }: { label?: string }) {
+export function PageSkeleton({
+  label = "Loading…",
+  variant = "table",
+}: {
+  label?: string;
+  variant?: "overview" | "table" | "cards" | "analytics";
+}) {
   return (
-    <div role="status" aria-label={label} className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-24 w-full rounded-lg" />
-        ))}
-      </div>
-      <Skeleton className="h-9 w-full rounded-md" />
-      <div className="space-y-2 rounded-lg border border-border p-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-full" />
-        ))}
-      </div>
+    <div role="status" aria-label={label}>
+      <PlatformPageSkeleton variant={variant} />
       <span className="sr-only">{label}</span>
     </div>
   );

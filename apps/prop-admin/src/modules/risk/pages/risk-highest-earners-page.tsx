@@ -299,7 +299,7 @@ export function RiskHighestEarnersPage() {
         icon={Trophy}
         actions={
           <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -335,12 +335,12 @@ export function RiskHighestEarnersPage() {
         {/* Filter bar */}
         <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 p-2">
           <div className="relative w-full md:w-72">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by email or name…"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
               aria-label="Search earners"
             />
           </div>
@@ -355,7 +355,7 @@ export function RiskHighestEarnersPage() {
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
-          <span className="ml-auto text-xs text-muted-foreground">
+          <span className="ms-auto text-xs text-muted-foreground">
             {filtered.length} of {allRows.length} earners
           </span>
         </div>

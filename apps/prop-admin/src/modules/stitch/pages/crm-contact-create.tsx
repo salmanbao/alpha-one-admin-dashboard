@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -219,11 +219,11 @@ export function CrmContactCreateStitchPage() {
         <div className={`w-full p-8 transition-all ${drawerOpen ? "select-none opacity-75" : ""}`}>
           <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-tsc uppercase tracking-widest mb-1.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-1.5">
                 <button type="button" onClick={() => navigate("crm")} className="hover:text-primary uppercase cursor-pointer">
                   Marketing &amp; Growth
                 </button>
-                <span className="text-outline-variant">/</span>
+                <span className="text-muted-foreground/60">/</span>
                 <button type="button" onClick={() => navigate("crm-contacts")} className="text-primary font-bold uppercase hover:underline cursor-pointer">
                   Trader Directory &amp; CRM
                 </button>
@@ -236,18 +236,18 @@ export function CrmContactCreateStitchPage() {
                 onClick={handleExportCsv}
                 className="px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-variant text-xs font-bold text-on-surface shadow-sm flex items-center gap-2 cursor-pointer"
               >
-                <MsIcon name="file_download" className="text-[18px]" />
+                <PortalIcon name="file_download" className="text-[18px]" />
                 Export CSV
               </button>
               <button
                 type="button"
-                className="px-4 py-2.5 rounded-xl bg-primary text-xs font-bold text-on-primary shadow-sm flex items-center gap-2 cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-primary text-xs font-bold text-primary-foreground shadow-sm flex items-center gap-2 cursor-pointer"
                 onClick={() => {
                   setStep(1);
                   setDrawerOpen(true);
                 }}
               >
-                <MsIcon name="add" className="text-[18px]" />
+                <PortalIcon name="add" className="text-[18px]" />
                 New Contact
               </button>
             </div>
@@ -256,49 +256,49 @@ export function CrmContactCreateStitchPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
             <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Active Scalper Accounts</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Active Scalper Accounts</span>
                 <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="groups" className="text-[16px]" />
+                  <PortalIcon name="groups" className="text-[16px]" />
                 </span>
               </div>
               <div className="text-2xl font-headline font-bold text-on-surface mb-1">{1480 + roster.length}</div>
               <div className="flex items-center gap-1.5 text-xs text-primary font-bold">
-                <MsIcon name="trending_up" className="text-[14px]" />
+                <PortalIcon name="trending_up" className="text-[14px]" />
                 <span>+8.4% from last epoch</span>
               </div>
             </div>
             <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Pipeline TVL Value</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pipeline TVL Value</span>
                 <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
-                  <MsIcon name="account_balance" className="text-[16px]" />
+                  <PortalIcon name="account_balance" className="text-[16px]" />
                 </span>
               </div>
               <div className="text-2xl font-headline font-bold text-on-surface mb-1">$4,820,400</div>
               <div className="flex items-center gap-1.5 text-xs text-primary font-bold">
-                <MsIcon name="trending_up" className="text-[14px]" />
+                <PortalIcon name="trending_up" className="text-[14px]" />
                 <span>+$340k tier commitments</span>
               </div>
             </div>
             <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Affiliate Attribution</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Affiliate Attribution</span>
                 <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-primary">
-                  <MsIcon name="share" className="text-[16px]" />
+                  <PortalIcon name="share" className="text-[16px]" />
                 </span>
               </div>
               <div className="text-2xl font-headline font-bold text-on-surface mb-1">64.2%</div>
-              <div className="text-xs text-tsc font-medium">952 traders via broker hubs</div>
+              <div className="text-xs text-muted-foreground font-medium">952 traders via broker hubs</div>
             </div>
             <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm">
               <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Algorithmic Warmth Index</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Algorithmic Warmth Index</span>
                 <span className="w-7 h-7 rounded-lg bg-surface-container flex items-center justify-center text-tertiary">
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                 </span>
               </div>
               <div className="text-2xl font-headline font-bold text-on-surface mb-1">79.4</div>
-              <div className="text-xs text-tsc font-medium">Top decile qualified volume</div>
+              <div className="text-xs text-muted-foreground font-medium">Top decile qualified volume</div>
             </div>
           </div>
 
@@ -320,9 +320,9 @@ export function CrmContactCreateStitchPage() {
                 <div key={contact.id} className="p-3.5 rounded-xl bg-surface-container-low flex flex-wrap items-center justify-between gap-4 text-xs">
                   <div>
                     <div className="font-bold text-on-surface">
-                      {contact.firstName} {contact.lastName} <span className="font-mono text-primary ml-1">{contact.id}</span>
+                      {contact.firstName} {contact.lastName} <span className="font-mono text-primary ms-1">{contact.id}</span>
                     </div>
-                    <div className="text-tsc">{contact.email} · {contact.company}</div>
+                    <div className="text-muted-foreground">{contact.email} · {contact.company}</div>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="px-2.5 py-1 rounded-lg bg-surface-container font-semibold text-on-surface">{contact.allocationTier}</span>
@@ -337,19 +337,19 @@ export function CrmContactCreateStitchPage() {
         {drawerOpen && (
           <>
             <div
-              className="fixed inset-0 top-16 left-0 md:left-72 bg-inverse-surface/40 backdrop-blur-[3px] z-40"
+              className="fixed inset-0 top-16 start-0 md:start-72 bg-inverse-surface/40 backdrop-blur-[3px] z-40"
               id="backdrop-overlay"
               onClick={() => setDrawerOpen(false)}
             ></div>
             <aside
-              className="fixed top-16 right-0 bottom-0 w-full max-w-2xl bg-surface shadow-2xl z-50 flex flex-col overflow-hidden"
+              className="fixed top-16 end-0 bottom-0 w-full max-w-2xl bg-surface shadow-2xl z-50 flex flex-col overflow-hidden"
               id="contact-slideover"
             >
               <div className="p-6 bg-surface-container-low shrink-0 relative">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed shadow-sm shrink-0">
-                      <MsIcon name="person_add" className="text-[26px]" />
+                    <div className="w-12 h-12 rounded-2xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed shadow-sm shrink-0">
+                      <PortalIcon name="person_add" className="text-[26px]" />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2 mb-1">
@@ -358,16 +358,16 @@ export function CrmContactCreateStitchPage() {
                             ? "Add Contact Flow — Step 1: Identity & Contact Info"
                             : "Add Contact Flow — Step 2: Stage, Allocation & Owner"}
                         </h2>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary text-on-primary uppercase tracking-wider">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary text-primary-foreground uppercase tracking-wider">
                           CR-8092
                         </span>
                         {validationErrors.length > 0 && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-error text-on-error uppercase tracking-wider">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-error text-destructive-foreground uppercase tracking-wider">
                             {validationErrors.length} VALIDATION ISSUE{validationErrors.length > 1 ? "S" : ""}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-tsc leading-relaxed max-w-md">
+                      <p className="text-xs text-muted-foreground leading-relaxed max-w-md">
                         Add a contact to this trader tenant directory. Real-time lead scoring and attribution will be computed automatically.
                       </p>
                     </div>
@@ -375,17 +375,17 @@ export function CrmContactCreateStitchPage() {
                   <button
                     type="button"
                     onClick={() => setDrawerOpen(false)}
-                    className="w-8 h-8 rounded-xl bg-surface-container hover:bg-surface-container-highest text-tsc hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
+                    className="w-8 h-8 rounded-xl bg-surface-container hover:bg-surface-container-highest text-muted-foreground hover:text-on-surface flex items-center justify-center transition-colors cursor-pointer"
                     id="close-drawer-btn"
                   >
-                    <MsIcon name="close" className="text-[20px]" />
+                    <PortalIcon name="close" className="text-[20px]" />
                   </button>
                 </div>
-                <div className="mt-4 pt-3 flex items-center justify-between text-[11px] font-mono text-tsc">
+                <div className="mt-4 pt-3 flex items-center justify-between text-[11px] font-mono text-muted-foreground">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-primary"></span>
                     <span className="font-bold text-on-surface">Tenant: LDN-ALPHA-SCALPER-01</span>
-                    <span className="text-outline-variant">•</span>
+                    <span className="text-muted-foreground/60">•</span>
                     <span>ClickHouse v3.2 Ledger</span>
                   </div>
                   <span className="bg-surface-container px-2 py-0.5 rounded text-[10px] text-on-surface-variant font-medium">Session: 0x9f4a...e12</span>
@@ -402,14 +402,14 @@ export function CrmContactCreateStitchPage() {
                       step === 1 ? "text-primary border-b-2 border-primary" : "text-primary"
                     }`}
                   >
-                    <span className="w-5 h-5 rounded-full bg-primary text-on-primary text-[11px] flex items-center justify-center font-mono font-bold">
-                      {step === 2 && validationErrors.length === 0 ? <MsIcon name="check" className="text-[14px]" /> : "1"}
+                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-[11px] flex items-center justify-center font-mono font-bold">
+                      {step === 2 && validationErrors.length === 0 ? <PortalIcon name="check" className="text-[14px]" /> : "1"}
                     </span>
                     <span className={step === 2 && validationErrors.length === 0 ? "line-through opacity-80" : ""}>
                       Identity &amp; Contact Info
                     </span>
                     {step === 2 && validationErrors.length === 0 && (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-primary-fixed text-on-primary-fixed-variant uppercase font-bold">Done</span>
+                      <span className="px-1.5 py-0.5 rounded text-[9px] font-mono bg-primary-fixed text-primary-foreground-fixed-variant uppercase font-bold">Done</span>
                     )}
                   </button>
                   <button
@@ -417,23 +417,23 @@ export function CrmContactCreateStitchPage() {
                     id="tab-btn-2"
                     onClick={() => setStep(2)}
                     className={`pb-3 text-xs font-bold uppercase tracking-wider flex items-center gap-2 transition-all cursor-pointer ${
-                      step === 2 ? "text-primary border-b-2 border-primary" : "text-tsc hover:text-on-surface"
+                      step === 2 ? "text-primary border-b-2 border-primary" : "text-muted-foreground hover:text-on-surface"
                     }`}
                   >
                     <span
                       className={`w-5 h-5 rounded-full text-[10px] flex items-center justify-center font-mono font-bold ${
-                        step === 2 ? "bg-primary text-on-primary" : "bg-surface-container-highest text-tsc"
+                        step === 2 ? "bg-primary text-primary-foreground" : "bg-surface-container-highest text-muted-foreground"
                       }`}
                     >
                       2
                     </span>
                     <span className="font-bold">Stage, Allocation &amp; Owner</span>
                     {step === 2 && (
-                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-primary text-on-primary uppercase font-bold">Active</span>
+                      <span className="px-1.5 py-0.5 rounded-full text-[9px] font-mono bg-primary text-primary-foreground uppercase font-bold">Active</span>
                     )}
                   </button>
                 </div>
-                <span className="text-[11px] font-mono font-medium text-tsc">Step {step} of 2</span>
+                <span className="text-[11px] font-mono font-medium text-muted-foreground">Step {step} of 2</span>
               </div>
 
               <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-surface">
@@ -441,7 +441,7 @@ export function CrmContactCreateStitchPage() {
                   <div className="space-y-6" id="step-1-container">
                     {validationErrors.length > 0 && (
                       <div className="p-4 rounded-xl bg-error-container/40 border border-error/30 text-on-surface flex items-start gap-3 shadow-sm">
-                        <MsIcon name="error" className="text-error text-[24px] shrink-0 mt-0.5" />
+                        <PortalIcon name="error" className="text-error text-[24px] shrink-0 mt-0.5" />
                         <div className="flex-1">
                           <h3 className="text-xs font-bold text-error tracking-wide uppercase">
                             {validationErrors.length} Validation Error{validationErrors.length > 1 ? "s" : ""} — Contact Creation Blocked
@@ -455,11 +455,11 @@ export function CrmContactCreateStitchPage() {
 
                     <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                          <MsIcon name="badge" className="text-[16px] text-primary" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <PortalIcon name="badge" className="text-[16px] text-primary" />
                           Trader Identity
                         </span>
-                        <span className="text-[11px] font-mono text-tsc">* Required fields</span>
+                        <span className="text-[11px] font-mono text-muted-foreground">* Required fields</span>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
@@ -508,7 +508,7 @@ export function CrmContactCreateStitchPage() {
                               setDnsOverride(false);
                             }}
                           />
-                          <MsIcon
+                          <PortalIcon
                             name={invalidEmailFormat || disposableDomain ? "error" : "check_circle"}
                             className={`absolute right-3 top-1/2 -translate-y-1/2 text-[18px] ${
                               invalidEmailFormat || disposableDomain ? "text-error" : "text-primary"
@@ -523,23 +523,23 @@ export function CrmContactCreateStitchPage() {
                             </p>
                             <div className="flex items-center gap-3 pt-1 text-[11px] border-t border-error/20 font-semibold">
                               <button type="button" onClick={handleDnsRecheck} className="text-error hover:underline flex items-center gap-1 cursor-pointer">
-                                <MsIcon name="refresh" className="text-[13px]" />
+                                <PortalIcon name="refresh" className="text-[13px]" />
                                 <span>Check domain DNS again</span>
                               </button>
-                              <span className="text-outline-variant">•</span>
+                              <span className="text-muted-foreground/60">•</span>
                               <button
                                 type="button"
                                 onClick={() => navigate("kyc-reviews")}
                                 className="text-tertiary hover:underline flex items-center gap-1 cursor-pointer"
                               >
-                                <MsIcon name="shield_person" className="text-[13px]" />
+                                <PortalIcon name="shield_person" className="text-[13px]" />
                                 <span>Override with KYC Manual Review</span>
                               </button>
                             </div>
                           </div>
                         ) : (
                           <div className="flex items-center gap-1.5 mt-1 text-[11px] text-primary font-semibold">
-                            <MsIcon name="verified" className="text-[13px]" />
+                            <PortalIcon name="verified" className="text-[13px]" />
                             <span>Validated institutional domain (MX record &amp; DNS resolved)</span>
                           </div>
                         )}
@@ -571,8 +571,8 @@ export function CrmContactCreateStitchPage() {
 
                     <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                          <MsIcon name="hub" className="text-[16px] text-primary" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <PortalIcon name="hub" className="text-[16px] text-primary" />
                           Channel &amp; Campaign Attribution
                         </span>
                         <span className="text-[11px] font-mono text-tertiary">Rule: First-Touch Direct</span>
@@ -581,7 +581,7 @@ export function CrmContactCreateStitchPage() {
                         <label className="block text-xs font-bold text-on-surface mb-1.5">Acquisition Source *</label>
                         <div className="relative">
                           <select
-                            className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
+                            className="w-full h-10 ps-3.5 pe-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
                             value={acquisitionSource}
                             onChange={(e) => setAcquisitionSource(e.target.value)}
                           >
@@ -593,16 +593,16 @@ export function CrmContactCreateStitchPage() {
                             <option>Inbound Lead Capture / Webinar</option>
                             <option>Geneva Forex Summit 2025 Event</option>
                           </select>
-                          <MsIcon name="arrow_drop_down" className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[18px]" />
+                          <PortalIcon name="arrow_drop_down" className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]" />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-3 pt-1">
                         <div className="p-3 rounded-lg bg-surface-container flex items-center justify-between">
-                          <span className="text-[11px] text-tsc">Partner ID</span>
+                          <span className="text-[11px] text-muted-foreground">Partner ID</span>
                           <span className="text-xs font-mono font-bold text-on-surface">AFF-ZUR-8902</span>
                         </div>
                         <div className="p-3 rounded-lg bg-surface-container flex items-center justify-between">
-                          <span className="text-[11px] text-tsc">Commission Rev-Share</span>
+                          <span className="text-[11px] text-muted-foreground">Commission Rev-Share</span>
                           <span className="text-xs font-mono font-bold text-primary">12.5% Spread</span>
                         </div>
                       </div>
@@ -616,7 +616,7 @@ export function CrmContactCreateStitchPage() {
                         className="w-full py-3 rounded-xl bg-surface-container-high hover:bg-surface-container-highest disabled:opacity-50 disabled:cursor-not-allowed text-on-surface font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
                       >
                         <span>Continue to Stage, Allocation &amp; Owner</span>
-                        <MsIcon name="arrow_forward" className="text-[16px]" />
+                        <PortalIcon name="arrow_forward" className="text-[16px]" />
                       </button>
                     </div>
                   </div>
@@ -624,18 +624,18 @@ export function CrmContactCreateStitchPage() {
                   <div className="space-y-6" id="step-2-container">
                     <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                          <MsIcon name="account_tree" className="text-[16px] text-primary" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <PortalIcon name="account_tree" className="text-[16px] text-primary" />
                           Pipeline Stage &amp; Allocation
                         </span>
-                        <span className="text-[11px] font-mono text-tsc">Phase 2 Configuration</span>
+                        <span className="text-[11px] font-mono text-muted-foreground">Phase 2 Configuration</span>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label className="block text-xs font-bold text-on-surface mb-1.5">Pipeline Stage *</label>
                           <div className="relative">
                             <select
-                              className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
+                              className="w-full h-10 ps-3.5 pe-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
                               value={stage}
                               onChange={(e) => setStage(e.target.value)}
                             >
@@ -645,14 +645,14 @@ export function CrmContactCreateStitchPage() {
                               <option>Active Trader</option>
                               <option>VIP Institutional</option>
                             </select>
-                            <MsIcon name="arrow_drop_down" className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[18px]" />
+                            <PortalIcon name="arrow_drop_down" className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]" />
                           </div>
                         </div>
                         <div>
                           <label className="block text-xs font-bold text-on-surface mb-1.5">Estimated Evaluation Allocation Tier *</label>
                           <div className="relative">
                             <select
-                              className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
+                              className="w-full h-10 ps-3.5 pe-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
                               value={allocationTier}
                               onChange={(e) => setAllocationTier(e.target.value)}
                             >
@@ -662,29 +662,29 @@ export function CrmContactCreateStitchPage() {
                               <option>$200,000 Challenge</option>
                               <option>Custom Sovereign Pool</option>
                             </select>
-                            <MsIcon name="arrow_drop_down" className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[18px]" />
+                            <PortalIcon name="arrow_drop_down" className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]" />
                           </div>
                         </div>
                       </div>
                       <div className="p-3.5 rounded-xl bg-primary-fixed/30 border border-primary/20 flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <MsIcon name="verified" className="text-primary text-[20px]" />
+                          <PortalIcon name="verified" className="text-primary text-[20px]" />
                           <div>
                             <div className="text-xs font-bold text-on-surface flex items-center gap-2">
                               Initial Lead Score: <span className="font-mono font-bold text-primary">{computedScore} / 100</span>
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary text-on-primary uppercase">High Intent</span>
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary text-primary-foreground uppercase">High Intent</span>
                             </div>
                             <p className="text-[11px] text-on-surface-variant">High Intent scalper based on domain verification &amp; {company}</p>
                           </div>
                         </div>
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-tsc bg-surface-container px-2 py-1 rounded">Auto-computed</span>
+                        <span className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground bg-surface-container px-2 py-1 rounded">Auto-computed</span>
                       </div>
                     </div>
 
                     <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                          <MsIcon name="meeting_room" className="text-[16px] text-primary" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <PortalIcon name="meeting_room" className="text-[16px] text-primary" />
                           Trading Profile &amp; Desk Routing
                         </span>
                         <span className="text-[11px] font-mono text-tertiary">Live Routing Enabled</span>
@@ -694,7 +694,7 @@ export function CrmContactCreateStitchPage() {
                           <label className="block text-xs font-bold text-on-surface mb-1.5">Trading Desk Assignment *</label>
                           <div className="relative">
                             <select
-                              className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
+                              className="w-full h-10 ps-3.5 pe-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
                               value={tradingDesk}
                               onChange={(e) => setTradingDesk(e.target.value)}
                             >
@@ -703,14 +703,14 @@ export function CrmContactCreateStitchPage() {
                               <option>Tokyo Arbitrage</option>
                               <option>US Prop Desk</option>
                             </select>
-                            <MsIcon name="arrow_drop_down" className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[18px]" />
+                            <PortalIcon name="arrow_drop_down" className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]" />
                           </div>
                         </div>
                         <div>
                           <label className="block text-xs font-bold text-on-surface mb-1.5">Risk Tier Category *</label>
                           <div className="relative">
                             <select
-                              className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
+                              className="w-full h-10 ps-3.5 pe-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
                               value={riskTier}
                               onChange={(e) => setRiskTier(e.target.value)}
                             >
@@ -719,7 +719,7 @@ export function CrmContactCreateStitchPage() {
                               <option>Swing Allocator (Max 8% Trailing Drawdown)</option>
                               <option>Institutional Sovereign Arbitrage</option>
                             </select>
-                            <MsIcon name="arrow_drop_down" className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[18px]" />
+                            <PortalIcon name="arrow_drop_down" className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]" />
                           </div>
                         </div>
                       </div>
@@ -727,7 +727,7 @@ export function CrmContactCreateStitchPage() {
                         <label className="block text-xs font-bold text-on-surface mb-1.5">Assigned Account Executive / Owner *</label>
                         <div className="relative">
                           <select
-                            className="w-full h-10 pl-3.5 pr-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
+                            className="w-full h-10 ps-3.5 pe-10 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-semibold appearance-none transition-all"
                             value={owner}
                             onChange={(e) => setOwner(e.target.value)}
                           >
@@ -735,21 +735,21 @@ export function CrmContactCreateStitchPage() {
                             <option>Elena Rostova (Senior Risk Manager)</option>
                             <option>Julian Kesting (Scalper Desk Lead)</option>
                           </select>
-                          <MsIcon name="arrow_drop_down" className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc pointer-events-none text-[18px]" />
+                          <PortalIcon name="arrow_drop_down" className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none text-[18px]" />
                         </div>
                       </div>
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <label className="block text-xs font-bold text-on-surface mb-1.5">Target Allocation / Pipeline Value</label>
                           <div className="relative">
-                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-tsc font-mono text-xs font-bold">$</span>
+                            <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-muted-foreground font-mono text-xs font-bold">$</span>
                             <input
-                              className="w-full h-10 pl-8 pr-12 rounded-xl bg-surface-container-low text-xs text-on-surface font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40"
+                              className="w-full h-10 ps-8 pe-12 rounded-xl bg-surface-container-low text-xs text-on-surface font-mono font-bold focus:outline-none focus:ring-2 focus:ring-primary/40"
                               type="text"
                               value={pipelineValue}
                               onChange={(e) => setPipelineValue(e.target.value)}
                             />
-                            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc font-mono text-[10px]">USD</span>
+                            <span className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground font-mono text-[10px]">USD</span>
                           </div>
                         </div>
                         <div>
@@ -772,12 +772,12 @@ export function CrmContactCreateStitchPage() {
                             >
                               {tag}
                               <button
-                                className="text-tsc hover:text-error cursor-pointer"
+                                className="text-muted-foreground hover:text-error cursor-pointer"
                                 type="button"
                                 aria-label={`Remove tag ${tag}`}
                                 onClick={() => setTags((prev) => prev.filter((item) => item !== tag))}
                               >
-                                <MsIcon name="close" className="text-[14px]" />
+                                <PortalIcon name="close" className="text-[14px]" />
                               </button>
                             </span>
                           ))}
@@ -789,9 +789,9 @@ export function CrmContactCreateStitchPage() {
                                 onChange={(e) => setNewTag(e.target.value)}
                                 placeholder="tag-slug"
                                 autoFocus
-                                className="w-28 px-2 py-1 rounded-lg bg-surface-container-lowest border border-outline-variant text-xs font-mono focus:outline-none"
+                                className="w-28 px-2 py-1 rounded-lg bg-surface-container-lowest border border-border text-xs font-mono focus:outline-none"
                               />
-                              <button type="submit" className="px-2 py-1 rounded-lg bg-primary text-on-primary text-xs font-bold cursor-pointer">
+                              <button type="submit" className="px-2 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-bold cursor-pointer">
                                 Add
                               </button>
                             </form>
@@ -799,9 +799,9 @@ export function CrmContactCreateStitchPage() {
                             <button
                               type="button"
                               onClick={() => setAddingTag(true)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-tsc hover:text-on-surface text-xs font-semibold cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-muted-foreground hover:text-on-surface text-xs font-semibold cursor-pointer"
                             >
-                              <MsIcon name="add" className="text-[14px]" />
+                              <PortalIcon name="add" className="text-[14px]" />
                               <span>Add tag</span>
                             </button>
                           )}
@@ -811,8 +811,8 @@ export function CrmContactCreateStitchPage() {
 
                     <div className="bg-surface-container-lowest rounded-xl p-5 shadow-sm space-y-4">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
-                          <MsIcon name="tune" className="text-[16px] text-primary" />
+                        <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <PortalIcon name="tune" className="text-[16px] text-primary" />
                           Compliance &amp; Onboarding Automations
                         </span>
                         <span className="text-[11px] font-mono text-primary font-bold">{activeTriggerCount} Triggers Active</span>
@@ -841,7 +841,7 @@ export function CrmContactCreateStitchPage() {
                           <div key={row.title} className="p-3 rounded-xl bg-surface-container-low flex items-center justify-between gap-4">
                             <div>
                               <div className="text-xs font-bold text-on-surface">{row.title}</div>
-                              <div className="text-[11px] text-tsc">{row.desc}</div>
+                              <div className="text-[11px] text-muted-foreground">{row.desc}</div>
                             </div>
                             <button
                               type="button"
@@ -864,7 +864,7 @@ export function CrmContactCreateStitchPage() {
                       <div className="space-y-1.5 pt-2">
                         <div className="flex items-center justify-between">
                           <label className="block text-xs font-bold text-on-surface">Internal Operator Notes</label>
-                          <span className="text-[10px] text-tsc font-mono">Dossier Note</span>
+                          <span className="text-[10px] text-muted-foreground font-mono">Dossier Note</span>
                         </div>
                         <textarea
                           className="w-full p-3.5 rounded-xl bg-surface-container-low text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 font-medium transition-all"
@@ -887,14 +887,14 @@ export function CrmContactCreateStitchPage() {
                       className="px-4 py-2.5 rounded-xl text-xs font-bold text-on-surface bg-surface-container hover:bg-surface-container-high transition-all flex items-center gap-1.5 cursor-pointer"
                       id="back-step-btn"
                     >
-                      <MsIcon name="arrow_back" className="text-[16px]" />
+                      <PortalIcon name="arrow_back" className="text-[16px]" />
                       <span>Back to Identity</span>
                     </button>
                   ) : (
                     <button
                       type="button"
                       onClick={() => setDrawerOpen(false)}
-                      className="px-4 py-2.5 rounded-xl text-xs font-bold text-tsc hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl text-xs font-bold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all cursor-pointer"
                       id="cancel-drawer-btn"
                     >
                       Cancel
@@ -907,7 +907,7 @@ export function CrmContactCreateStitchPage() {
                       className="px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface transition-all flex items-center gap-2 cursor-pointer"
                       id="save-draft-btn"
                     >
-                      <MsIcon name="bookmark_border" className="text-[16px]" />
+                      <PortalIcon name="bookmark_border" className="text-[16px]" />
                       <span>Save Draft</span>
                     </button>
                     <button
@@ -916,23 +916,23 @@ export function CrmContactCreateStitchPage() {
                       className="px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-variant text-xs font-bold text-on-surface transition-all flex items-center gap-2 cursor-pointer"
                       id="save-another-btn"
                     >
-                      <MsIcon name="add_circle" className="text-[16px]" />
+                      <PortalIcon name="add_circle" className="text-[16px]" />
                       <span>Save &amp; Add Another</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleSubmit("open")}
-                      className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary font-bold text-xs shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground font-bold text-xs shadow-sm transition-all flex items-center gap-2 cursor-pointer"
                       id="create-contact-btn"
                     >
                       <span>Create Contact &amp; Provision Dossier</span>
-                      <MsIcon name="arrow_forward" className="text-[16px]" />
+                      <PortalIcon name="arrow_forward" className="text-[16px]" />
                     </button>
                   </div>
                 </div>
-                <div className="mt-3 pt-3 flex items-center justify-between text-[10px] text-tsc">
+                <div className="mt-3 pt-3 flex items-center justify-between text-[10px] text-muted-foreground">
                   <span className="flex items-center gap-1">
-                    <MsIcon name="gavel" className="text-[12px] text-primary" />
+                    <PortalIcon name="gavel" className="text-[12px] text-primary" />
                     <span>SEC Rule 17a-4 / FINRA WORM storage ledger enforced</span>
                   </span>
                   <span className="font-mono">GDPR Compliant Audit Trail: ENABLED</span>

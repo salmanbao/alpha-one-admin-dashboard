@@ -250,7 +250,7 @@ export function RetentionAnalyticsPage() {
         icon={Repeat}
         actions={
           <Button size="sm" variant="outline" onClick={handleExport}>
-            <Download className="mr-1 h-4 w-4" /> Export Cohorts CSV
+            <Download className="me-1 h-4 w-4" /> Export Cohorts CSV
           </Button>
         }
       />
@@ -282,42 +282,42 @@ export function RetentionAnalyticsPage() {
               <div className="overflow-x-auto rounded-md border">
                 <table className="w-full text-xs">
                   <thead className="bg-muted/40">
-                    <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <tr className="text-start text-[10px] uppercase tracking-wide text-muted-foreground">
                       <th className="px-3 py-2">Cohort</th>
-                      <th className="px-2.5 py-2 text-right">Start</th>
-                      <th className="px-2.5 py-2 text-right">M0</th>
-                      <th className="px-2.5 py-2 text-right">+30d</th>
-                      <th className="px-2.5 py-2 text-right">+60d</th>
-                      <th className="px-2.5 py-2 text-right">+90d</th>
-                      <th className="px-2.5 py-2 text-right">+180d</th>
-                      <th className="px-2.5 py-2 text-right">Reset %</th>
-                      <th className="px-3 py-2 text-right">Cohort LTV</th>
+                      <th className="px-2.5 py-2 text-end">Start</th>
+                      <th className="px-2.5 py-2 text-end">M0</th>
+                      <th className="px-2.5 py-2 text-end">+30d</th>
+                      <th className="px-2.5 py-2 text-end">+60d</th>
+                      <th className="px-2.5 py-2 text-end">+90d</th>
+                      <th className="px-2.5 py-2 text-end">+180d</th>
+                      <th className="px-2.5 py-2 text-end">Reset %</th>
+                      <th className="px-3 py-2 text-end">Cohort LTV</th>
                     </tr>
                   </thead>
                   <tbody>
                     {cohorts.map((row) => (
                       <tr key={row.cohort} className="border-t last:border-0 hover:bg-muted/20">
                         <td className="px-3 py-2 font-medium text-foreground">{row.cohort}</td>
-                        <td className="px-2.5 py-2 text-right tabular-nums text-muted-foreground">{row.startCount}</td>
-                        <td className="px-2.5 py-2 text-right font-semibold tabular-nums text-foreground bg-muted/25">
+                        <td className="px-2.5 py-2 text-end tabular-nums text-muted-foreground">{row.startCount}</td>
+                        <td className="px-2.5 py-2 text-end font-semibold tabular-nums text-foreground bg-muted/25">
                           {row.m0}%
                         </td>
-                        <td className={cn("px-2.5 py-2 text-right font-semibold tabular-nums", retentionTone(row.d30))}>
+                        <td className={cn("px-2.5 py-2 text-end font-semibold tabular-nums", retentionTone(row.d30))}>
                           {row.d30 === null ? "—" : `${row.d30}%`}
                         </td>
-                        <td className={cn("px-2.5 py-2 text-right font-semibold tabular-nums", retentionTone(row.d60))}>
+                        <td className={cn("px-2.5 py-2 text-end font-semibold tabular-nums", retentionTone(row.d60))}>
                           {row.d60 === null ? "—" : `${row.d60}%`}
                         </td>
-                        <td className={cn("px-2.5 py-2 text-right font-semibold tabular-nums", retentionTone(row.d90))}>
+                        <td className={cn("px-2.5 py-2 text-end font-semibold tabular-nums", retentionTone(row.d90))}>
                           {row.d90 === null ? "—" : `${row.d90}%`}
                         </td>
-                        <td className={cn("px-2.5 py-2 text-right font-semibold tabular-nums", retentionTone(row.d180))}>
+                        <td className={cn("px-2.5 py-2 text-end font-semibold tabular-nums", retentionTone(row.d180))}>
                           {row.d180 === null ? "—" : `${row.d180}%`}
                         </td>
-                        <td className="px-2.5 py-2 text-right font-mono font-medium tabular-nums text-teal-700 dark:text-teal-400">
+                        <td className="px-2.5 py-2 text-end font-mono font-medium tabular-nums text-teal-700 dark:text-teal-400">
                           {row.resetRatePct}%
                         </td>
-                        <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums text-foreground">
+                        <td className="px-3 py-2 text-end font-mono font-semibold tabular-nums text-foreground">
                           {fmt(row.cohortLtv)}
                         </td>
                       </tr>

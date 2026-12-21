@@ -380,7 +380,7 @@ export function ConnectorDrawer({
                   <Collapsible className="rounded-lg border">
                     <CollapsibleTrigger
                       type="button"
-                      className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-foreground hover:bg-muted/50"
+                      className="flex w-full items-center justify-between px-3 py-2 text-start text-xs font-medium text-foreground hover:bg-muted/50"
                     >
                       API key format for this platform
                       <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -512,9 +512,9 @@ export function ConnectorDrawer({
                   disabled={test.status === "running"}
                 >
                   {test.status === "running" ? (
-                    <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                    <Loader2 className="me-1 h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <Zap className="mr-1 h-3.5 w-3.5" />
+                    <Zap className="me-1 h-3.5 w-3.5" />
                   )}
                   Test Connection
                 </Button>
@@ -531,11 +531,11 @@ export function ConnectorDrawer({
                 </Button>
                 <Button
                   size="sm"
-                  className="ml-auto"
+                  className="ms-auto"
                   onClick={onSave}
                   disabled={saving || Object.keys(errors).length > 0}
                 >
-                  {saving ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : null}
+                  {saving ? <Loader2 className="me-1 h-3.5 w-3.5 animate-spin" /> : null}
                   Save
                 </Button>
               </div>

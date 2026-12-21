@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Activity, RefreshCw, Server, ShieldAlert, Wifi } from "lucide-react";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { BarSeries } from "@/components/platform/charts";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -162,7 +163,7 @@ export function BridgeClusterTelemetryPage() {
               });
             }}
           >
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+            <RefreshCw className="me-1.5 h-3.5 w-3.5" />
             Poll Bridge Probes
           </Button>
         }
@@ -198,6 +199,41 @@ export function BridgeClusterTelemetryPage() {
           />
         </div>
 
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Active Trading Logins by Bridge Cluster</CardTitle>
+              <CardDescription>Real-time manager seat load across connected broker venues</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={clusters.map((c) => ({ cluster: c.platform.split(" ")[0], logins: c.activeLogins }))}
+                xKey="cluster"
+                yKey="logins"
+                color="#0284c7"
+                height={200}
+                formatValue={(v) => v.toLocaleString()}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Webhook &amp; Bridge Latency (ms)</CardTitle>
+              <CardDescription>End-to-end execution feed lag per regional liquidity cluster</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={clusters.map((c) => ({ cluster: c.platform.split(" ")[0], lagMs: c.webhookLagMs }))}
+                xKey="cluster"
+                yKey="lagMs"
+                color="#d97706"
+                height={200}
+                formatValue={(v) => `${v}ms`}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
         <Card>
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
@@ -219,12 +255,12 @@ export function BridgeClusterTelemetryPage() {
                 <TableRow>
                   <TableHead>Tenant & Platform</TableHead>
                   <TableHead>Region</TableHead>
-                  <TableHead className="text-right">Active Seats / Quota</TableHead>
-                  <TableHead className="text-right">API Rate Limit</TableHead>
-                  <TableHead className="text-right">Webhook Lag</TableHead>
-                  <TableHead className="text-right">Reconnects (15m)</TableHead>
+                  <TableHead className="text-end">Active Seats / Quota</TableHead>
+                  <TableHead className="text-end">API Rate Limit</TableHead>
+                  <TableHead className="text-end">Webhook Lag</TableHead>
+                  <TableHead className="text-end">Reconnects (15m)</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-end">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -235,16 +271,16 @@ export function BridgeClusterTelemetryPage() {
                       <div className="text-xs text-muted-foreground">{node.platform}</div>
                     </TableCell>
                     <TableCell className="font-mono text-xs">{node.region}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {node.activeLogins.toLocaleString()} / {node.seatQuota.toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {node.rateLimitPct}%
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {node.webhookLagMs} ms
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {node.reconnects15m}
                     </TableCell>
                     <TableCell>
@@ -252,7 +288,7 @@ export function BridgeClusterTelemetryPage() {
                         {node.status}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button size="sm" variant="outline" onClick={() => recyclePool(node.id)}>
                         Recycle Pool
                       </Button>

@@ -127,7 +127,7 @@ export function StrFilingRegisterPage() {
       cell: (f) => (
         <button
           type="button"
-          className="text-left text-primary hover:underline"
+          className="text-start text-primary hover:underline"
           onClick={(e) => {
             e.stopPropagation();
             navigate("aml-case", { id: f.caseId });
@@ -493,7 +493,7 @@ function FilingSheet({
               <div key={i} className="flex gap-2">
                 <span className="w-24 shrink-0 text-muted-foreground">{new Date(it.at).toLocaleDateString()}</span>
                 <span>
-                  <Badge variant={it.kind === "rfi" || it.kind === "escalation" ? "destructive" : "outline"} className="mr-1 text-[9px]">
+                  <Badge variant={it.kind === "rfi" || it.kind === "escalation" ? "destructive" : "outline"} className="me-1 text-[9px]">
                     {it.kind}
                   </Badge>
                   <strong>{it.actor}</strong>: {it.detail}

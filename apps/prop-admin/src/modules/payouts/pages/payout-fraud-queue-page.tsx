@@ -279,7 +279,7 @@ export function PayoutFraudQueuePage() {
           <button
             type="button"
             onClick={() => navigate("payouts-pending")}
-            className="ml-auto text-sm font-medium text-primary hover:underline"
+            className="ms-auto text-sm font-medium text-primary hover:underline"
           >
             Pending payouts →
           </button>

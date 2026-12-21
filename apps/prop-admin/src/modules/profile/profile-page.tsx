@@ -389,7 +389,7 @@ export function ProfilePage() {
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-110"
+                  className="absolute -bottom-1 -end-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-110"
                   aria-label="Upload avatar"
                   title="Upload avatar"
                 >
@@ -462,7 +462,7 @@ export function ProfilePage() {
                   variant="outline"
                   onClick={() => navigate("settings", { tab: "general" })}
                 >
-                  <Settings className="mr-1.5 h-3.5 w-3.5" /> Firm Settings
+                  <Settings className="me-1.5 h-3.5 w-3.5" /> Firm Settings
                 </Button>
               ) : (
                 <Button
@@ -471,12 +471,12 @@ export function ProfilePage() {
                   variant="outline"
                   onClick={() => openPropRoleGuide()}
                 >
-                  <BookOpen className="mr-1.5 h-3.5 w-3.5" /> Role Guide
+                  <BookOpen className="me-1.5 h-3.5 w-3.5" /> Role Guide
                 </Button>
               )}
               <Button size="sm" variant="outline" asChild>
                 <Link href="/forgot-password">
-                  <KeyRound className="mr-1.5 h-3.5 w-3.5" /> Reset Password
+                  <KeyRound className="me-1.5 h-3.5 w-3.5" /> Reset Password
                 </Link>
               </Button>
             </div>
@@ -809,7 +809,7 @@ export function ProfilePage() {
                     className="h-7 text-xs"
                     onClick={handleRestoreSessions}
                   >
-                    <RotateCcw className="mr-1 h-3 w-3" /> Restore Sessions
+                    <RotateCcw className="me-1 h-3 w-3" /> Restore Sessions
                   </Button>
                 ) : null}
                 <span className="font-mono text-xs tabular-nums text-muted-foreground">

@@ -282,12 +282,12 @@ export function DataTable<T>({
 
   const searchBox = searchableText ? (
     <div className="relative w-full md:max-w-xs">
-      <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={view.search}
         onChange={(e) => update({ search: e.target.value, page: 1 })}
         placeholder={searchPlaceholder}
-        className="pl-8"
+        className="ps-8"
         aria-label={searchPlaceholder}
       />
     </div>
@@ -369,12 +369,12 @@ export function DataTable<T>({
                   <TableHead
                     key={c.key}
                     aria-sort={c.sortValue ? (view.sortKey === c.key ? (view.sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
-                    className={`${c.className ?? ""} ${c.numeric ? "text-right tabular-nums" : ""} h-9 px-3 text-xs font-medium text-muted-foreground`}
+                    className={`${c.className ?? ""} ${c.numeric ? "text-end tabular-nums" : ""} h-9 px-3 text-xs font-medium text-muted-foreground`}
                     style={c.width ? { width: c.width } : undefined}
                   >
                     {c.sortValue ? (
                       <button
-                        className={`inline-flex items-center gap-1 ${c.numeric ? "justify-end" : "text-left"} font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm`}
+                        className={`inline-flex items-center gap-1 ${c.numeric ? "justify-end" : "text-start"} font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm`}
                         onClick={() => toggleSort(c.key)}
                         aria-label={`Sort by ${label}${view.sortKey === c.key ? ` (currently ${view.sortDir === "asc" ? "ascending" : "descending"})` : ""}`}
                       >
@@ -398,7 +398,7 @@ export function DataTable<T>({
               Array.from({ length: 5 }).map((_, i) => (
                 <TableRow key={i}>
                   {tableColumns.map((c) => (
-                    <TableCell key={c.key} className={`${c.className ?? ""} ${c.numeric ? "text-right tabular-nums" : ""} px-3 py-2.5 text-sm`}>
+                    <TableCell key={c.key} className={`${c.className ?? ""} ${c.numeric ? "text-end tabular-nums" : ""} px-3 py-2.5 text-sm`}>
                       <Skeleton className="h-4 w-full" />
                     </TableCell>
                   ))}
@@ -443,7 +443,7 @@ export function DataTable<T>({
                   }
                 >
                   {tableColumns.map((c) => (
-                    <TableCell key={c.key} className={`${c.className ?? ""} ${c.numeric ? "text-right tabular-nums" : ""} px-3 py-2.5 text-sm`}>
+                    <TableCell key={c.key} className={`${c.className ?? ""} ${c.numeric ? "text-end tabular-nums" : ""} px-3 py-2.5 text-sm`}>
                       {c.cell(row)}
                     </TableCell>
                   ))}
@@ -574,7 +574,7 @@ export function DataTable<T>({
                               <dt className="text-[11px] font-medium text-muted-foreground">
                                 {label}
                               </dt>
-                              <dd className="min-w-0 text-right sm:text-left">
+                              <dd className="min-w-0 text-end sm:text-start">
                                 {c.cell(row)}
                               </dd>
                             </div>

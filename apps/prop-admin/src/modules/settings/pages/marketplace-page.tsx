@@ -45,8 +45,8 @@ export function MarketplacePage() {
       <PageContent>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search apps, publishers, categories…" className="pl-8" aria-label="Search marketplace" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search apps, publishers, categories…" className="ps-8" aria-label="Search marketplace" />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -124,7 +124,7 @@ export function MarketplacePage() {
                 </div>
                 <div className="space-y-1.5">
                   <p className="font-semibold text-foreground">3. Publisher Review Checklist</p>
-                  <ul className="list-disc pl-4 space-y-1 text-muted-foreground">
+                  <ul className="list-disc ps-4 space-y-1 text-muted-foreground">
                     <li>Least-privilege OAuth scopes declared with human-readable consent descriptions.</li>
                     <li>Idempotency keys honored on all write and webhook callbacks.</li>
                     <li>Sandbox test suite passing against tenant webhook replay endpoint.</li>
@@ -184,7 +184,7 @@ function InstallDrawer({ app, onClose, onInstalled, onOpenDocs }: { app: Marketp
               {[1,2,3].map((n) => <span key={n} className={`rounded-full px-2 py-0.5 ${step === n ? "bg-primary text-primary-foreground" : step > n ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground"}`}>{n === 1 ? "Permissions" : n === 2 ? "Configure" : "Checklist"}</span>)}
             </div>
 
-            {fail && <div className="mt-3 rounded-lg border border-destructive/50 bg-destructive/5 p-2 text-xs text-destructive">{fail} <button type="button" className="ml-1 underline" onClick={() => { setFail(""); }}>Retry</button></div>}
+            {fail && <div className="mt-3 rounded-lg border border-destructive/50 bg-destructive/5 p-2 text-xs text-destructive">{fail} <button type="button" className="ms-1 underline" onClick={() => { setFail(""); }}>Retry</button></div>}
 
             {step === 1 && (
               <div className="mt-4 space-y-3">
@@ -192,7 +192,7 @@ function InstallDrawer({ app, onClose, onInstalled, onOpenDocs }: { app: Marketp
                 {app.scopes.map((s) => (
                   <label key={s.id} className="flex items-start gap-2 rounded-md border p-2 text-xs">
                     <Checkbox checked={!!consented[s.id]} disabled={s.required} onCheckedChange={(v) => setConsented({ ...consented, [s.id]: !!v })} aria-label={s.label} />
-                    <span><span className="block">{s.label}</span><span className="font-mono text-[10px] text-muted-foreground">{s.id}</span>{s.required && <Badge variant="secondary" className="ml-1 text-[9px]">required</Badge>}</span>
+                    <span><span className="block">{s.label}</span><span className="font-mono text-[10px] text-muted-foreground">{s.id}</span>{s.required && <Badge variant="secondary" className="ms-1 text-[9px]">required</Badge>}</span>
                   </label>
                 ))}
                 <label className="flex items-center gap-2 text-xs"><Checkbox checked={allRequiredConsented} onCheckedChange={() => { const all: Record<string, boolean> = {}; app.scopes.forEach((s) => (all[s.id] = true)); setConsented(all); }} />Consent to the scopes above to continue</label>
@@ -211,12 +211,12 @@ function InstallDrawer({ app, onClose, onInstalled, onOpenDocs }: { app: Marketp
 
             {step === 3 && (
               <div className="mt-4 space-y-3">
-                <div className="rounded-lg border bg-emerald-50 p-3 text-sm dark:bg-emerald-950/30"><CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-600" />{app.name} installed and scopes granted.</div>
+                <div className="rounded-lg border bg-emerald-50 p-3 text-sm dark:bg-emerald-950/30"><CheckCircle2 className="me-1 inline h-4 w-4 text-emerald-600" />{app.name} installed and scopes granted.</div>
                 <p className="text-xs font-semibold">Post-install checklist</p>
                 <ul className="space-y-1.5 text-xs">
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />First sync queued</li>
                   <li className="flex items-center gap-2"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />Test event ready</li>
-                  <li className="flex items-center gap-2"><ExternalLink className="h-3.5 w-3.5 text-muted-foreground" /><button type="button" className="underline text-left" onClick={() => onOpenDocs(app)}>Read the {app.name} docs</button></li>
+                  <li className="flex items-center gap-2"><ExternalLink className="h-3.5 w-3.5 text-muted-foreground" /><button type="button" className="underline text-start" onClick={() => onOpenDocs(app)}>Read the {app.name} docs</button></li>
                 </ul>
                 <Button className="w-full" onClick={() => onInstalled(app.name)}>Done</Button>
               </div>

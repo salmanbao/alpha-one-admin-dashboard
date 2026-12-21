@@ -145,7 +145,7 @@ export function ComplianceWorkspacePage() {
               <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => {
                 if (!canOperate) { toast({ title: "Permission required", description: "Requires Compliance Workspace access", variant: "destructive" }); return; }
                 toast({ title: "Escalation run", description: "Checked overdue deadlines." });
-              }}><Clock className="h-3 w-3 mr-1" />Re-check overdue</Button>
+              }}><Clock className="h-3 w-3 me-1" />Re-check overdue</Button>
             )}
             {canOperate && (
               <Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={() => {
@@ -165,7 +165,7 @@ export function ComplianceWorkspacePage() {
                 document.body.removeChild(a);
                 URL.revokeObjectURL(url);
                 toast({ title: "Digest exported", description: `Compliance workspace digest exported at ${exportData.timestamp}` });
-              }}><Download className="h-3 w-3 mr-1" />Export digest</Button>
+              }}><Download className="h-3 w-3 me-1" />Export digest</Button>
             )}
           </div>
         }
@@ -261,7 +261,7 @@ export function ComplianceWorkspacePage() {
                   }
                 }}
               >
-                <Download className="mr-1.5 h-3.5 w-3.5" /> Export DSAR Pack (ZIP)
+                <Download className="me-1.5 h-3.5 w-3.5" /> Export DSAR Pack (ZIP)
               </Button>
               <Button
                 size="sm"
@@ -294,7 +294,7 @@ export function ComplianceWorkspacePage() {
                   });
                 }}
               >
-                <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Art. 17 Erasure Receipt
+                <ShieldAlert className="me-1.5 h-3.5 w-3.5" /> Art. 17 Erasure Receipt
               </Button>
             </div>
           </CardContent>

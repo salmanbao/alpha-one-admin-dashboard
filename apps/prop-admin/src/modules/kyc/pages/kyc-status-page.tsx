@@ -50,8 +50,8 @@ export function KycStatusPage() {
           </CardContent>
         </Card>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate("account-provisioning")}>Continue to provisioning <ArrowRight className="ml-1 h-3 w-3" /></Button>
-          <Button variant="ghost" onClick={() => navigate("support-tickets")}><LifeBuoy className="mr-1 h-4 w-4" /> Contact support</Button>
+          <Button variant="outline" onClick={() => navigate("account-provisioning")}>Continue to provisioning <ArrowRight className="ms-1 h-3 w-3" /></Button>
+          <Button variant="ghost" onClick={() => navigate("support-tickets")}><LifeBuoy className="me-1 h-4 w-4" /> Contact support</Button>
         </div>
       </PageContent>
     </Page>

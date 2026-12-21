@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/audit";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -511,7 +511,7 @@ export function SupportCsatStitchPage() {
       <div className="flex flex-col w-full">
         <div className="p-6 lg:p-8 space-y-6 max-w-[1600px] mx-auto w-full">
           <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-container-low px-4 py-2.5 rounded-xl">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-tsc uppercase">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
               <button
                 className="hover:text-primary transition-colors uppercase cursor-pointer"
                 type="button"
@@ -519,7 +519,7 @@ export function SupportCsatStitchPage() {
               >
                 Operations
               </button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <button
                 className="hover:text-primary transition-colors uppercase cursor-pointer"
                 type="button"
@@ -527,7 +527,7 @@ export function SupportCsatStitchPage() {
               >
                 Support &amp; Helpdesk
               </button>
-              <span className="text-outline-variant">/</span>
+              <span className="text-muted-foreground/60">/</span>
               <span className="text-on-surface">CSAT &amp; Feedback</span>
             </div>
             <div className="flex items-center gap-2 text-[11px] font-mono bg-surface-container px-3 py-1 rounded-full text-on-surface-variant">
@@ -542,19 +542,19 @@ export function SupportCsatStitchPage() {
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5 bg-surface-container-lowest p-6 lg:p-8 rounded-xl shadow-sm">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-xl bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
-                <MsIcon name="hotel_class" className="text-[32px]" fill />
+                <PortalIcon name="hotel_class" className="text-[32px]" fill />
               </div>
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="font-headline text-2xl lg:text-3xl font-bold text-on-surface tracking-tight leading-none">
                     CSAT &amp; Feedback
                   </h1>
-                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed flex items-center gap-1.5">
-                    <MsIcon name="verified_user" className="text-[14px]" />
+                  <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-primary-foreground-fixed flex items-center gap-1.5">
+                    <PortalIcon name="verified_user" className="text-[14px]" />
                     v2.6 Quality Assurance
                   </span>
                 </div>
-                <p className="text-sm text-tsc font-body max-w-3xl leading-relaxed">
+                <p className="text-sm text-muted-foreground font-body max-w-3xl leading-relaxed">
                   Centralized review and sentiment telemetry for trader support tickets — track customer satisfaction
                   velocity, triage low-rating escalations, and audit agent resolution quality across global prop desks.
                 </p>
@@ -567,15 +567,15 @@ export function SupportCsatStitchPage() {
                 onClick={() => navigate("reports")}
               >
                 <span>Analytics Deep Dive</span>
-                <MsIcon name="arrow_outward" className="text-[16px]" />
+                <PortalIcon name="arrow_outward" className="text-[16px]" />
               </button>
               <button
-                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary/90 transition-all shadow-sm text-xs font-semibold"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-all shadow-sm text-xs font-semibold"
                 id="exportCsvBtn"
                 type="button"
                 onClick={handleExportCsv}
               >
-                <MsIcon name="file_download" className="text-[16px]" />
+                <PortalIcon name="file_download" className="text-[16px]" />
                 <span>Export CSV</span>
               </button>
             </div>
@@ -584,19 +584,19 @@ export function SupportCsatStitchPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Avg CSAT (Sample)</span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-on-primary-fixed flex items-center gap-1">
-                  <MsIcon name="trending_up" className="text-[13px]" />
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg CSAT (Sample)</span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary-fixed text-primary-foreground-fixed flex items-center gap-1">
+                  <PortalIcon name="trending_up" className="text-[13px]" />
                   +0.14 vs last mo
                 </span>
               </div>
               <div className="mt-3">
                 <div className="font-headline text-3xl font-bold text-on-surface flex items-baseline gap-1.5">
                   {avgScore}
-                  <span className="text-base font-normal text-tsc font-body">/ 5.0</span>
+                  <span className="text-base font-normal text-muted-foreground font-body">/ 5.0</span>
                 </div>
-                <p className="text-xs text-tsc mt-1 flex items-center gap-1.5">
-                  <MsIcon name="gavel" className="text-[15px] text-primary" />
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
+                  <PortalIcon name="gavel" className="text-[15px] text-primary" />
                   Institutional benchmark: ≥ 4.70
                 </p>
               </div>
@@ -604,15 +604,15 @@ export function SupportCsatStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Total Responses (30d)</span>
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Responses (30d)</span>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-surface-container-high text-on-surface-variant flex items-center gap-1">
                   94.2% response rate
                 </span>
               </div>
               <div className="mt-3">
                 <div className="font-headline text-3xl font-bold text-on-surface">1,428</div>
-                <p className="text-xs text-tsc mt-1 flex items-center gap-1.5">
-                  <MsIcon name="analytics" className="text-[15px] text-tertiary" />
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
+                  <PortalIcon name="analytics" className="text-[15px] text-tertiary" />
                   {reviews.length} active ledger entries inspected
                 </p>
               </div>
@@ -620,15 +620,15 @@ export function SupportCsatStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Low Ratings (1–2★)</span>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-error-container text-on-error-container flex items-center gap-1">
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Low Ratings (1–2★)</span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-error-container text-destructive-foreground-container flex items-center gap-1">
                   {lowRatingsCount} flagged
                 </span>
               </div>
               <div className="mt-3">
                 <div className="font-headline text-3xl font-bold text-error">{lowRatingsCount}</div>
-                <p className="text-xs text-tsc mt-1 flex items-center gap-1.5">
-                  <MsIcon name="verified" className="text-[15px] text-primary" />
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
+                  <PortalIcon name="verified" className="text-[15px] text-primary" />
                   Target threshold: &lt; 2.50% · Within bounds
                 </p>
               </div>
@@ -636,7 +636,7 @@ export function SupportCsatStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-semibold text-tsc uppercase tracking-wider">Follow-ups Needed</span>
+                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Follow-ups Needed</span>
                 <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-tertiary-fixed text-on-tertiary-fixed flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping"></span>
                   {pendingFollowupsCount} urgent
@@ -644,8 +644,8 @@ export function SupportCsatStitchPage() {
               </div>
               <div className="mt-3">
                 <div className="font-headline text-3xl font-bold text-tertiary">{pendingFollowupsCount} Pending</div>
-                <p className="text-xs text-tsc mt-1 flex items-center gap-1.5">
-                  <MsIcon name="schedule" className="text-[15px] text-tsc" />
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1.5">
+                  <PortalIcon name="schedule" className="text-[15px] text-muted-foreground" />
                   Avg TAT: 38m (SLA Target: &lt; 2h)
                 </p>
               </div>
@@ -658,7 +658,7 @@ export function SupportCsatStitchPage() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="font-headline text-base font-bold text-on-surface">14-Day CSAT Trend Velocity</h2>
-                    <p className="text-xs text-tsc font-body mt-0.5">
+                    <p className="text-xs text-muted-foreground font-body mt-0.5">
                       Daily mean satisfaction score vs. 4.70 institutional benchmark line
                     </p>
                   </div>
@@ -721,7 +721,7 @@ export function SupportCsatStitchPage() {
                     </g>
                   </svg>
                 </div>
-                <div className="flex justify-between items-center text-[10px] font-mono text-tsc px-2 mt-2">
+                <div className="flex justify-between items-center text-[10px] font-mono text-muted-foreground px-2 mt-2">
                   <span>May 05</span>
                   <span>May 07</span>
                   <span>May 09</span>
@@ -736,12 +736,12 @@ export function SupportCsatStitchPage() {
                   <span className="font-bold text-primary">Period High:</span>
                   <span className="font-mono font-semibold">4.94</span>
                 </div>
-                <span className="text-outline-variant">•</span>
+                <span className="text-muted-foreground/60">•</span>
                 <div className="flex items-center gap-1.5 text-xs text-on-surface">
-                  <span className="font-bold text-tsc">Period Low:</span>
+                  <span className="font-bold text-muted-foreground">Period Low:</span>
                   <span className="font-mono font-semibold">4.81</span>
                 </div>
-                <span className="text-outline-variant">•</span>
+                <span className="text-muted-foreground/60">•</span>
                 <div className="flex items-center gap-1.5 text-xs text-on-surface">
                   <span className="font-bold text-tertiary">Consistency Index:</span>
                   <span className="font-mono font-semibold">99.4%</span>
@@ -754,11 +754,11 @@ export function SupportCsatStitchPage() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h2 className="font-headline text-base font-bold text-on-surface">Rating Distribution Breakdown</h2>
-                    <p className="text-xs text-tsc font-body mt-0.5">
+                    <p className="text-xs text-muted-foreground font-body mt-0.5">
                       Breakdown across 1,428 verified trader survey submissions
                     </p>
                   </div>
-                  <div className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-on-primary-fixed">
+                  <div className="px-2.5 py-1 rounded-full text-xs font-semibold bg-primary-fixed text-primary-foreground-fixed">
                     94.8% Satisfied (4–5★)
                   </div>
                 </div>
@@ -786,7 +786,7 @@ export function SupportCsatStitchPage() {
                       <div className="flex justify-between text-xs font-semibold text-on-surface">
                         <span className="flex items-center gap-1.5">
                           <span className={`${row.text} font-bold`}>{row.star}</span>
-                          <span className="text-[11px] text-tsc font-normal">({row.count})</span>
+                          <span className="text-[11px] text-muted-foreground font-normal">({row.count})</span>
                         </span>
                         <span className={`font-mono ${row.text} font-bold`}>{row.pct}</span>
                       </div>
@@ -799,10 +799,10 @@ export function SupportCsatStitchPage() {
               </div>
               <div className="flex items-center justify-between bg-surface-container-low p-3.5 rounded-xl mt-4">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="thumb_up" className="text-primary text-[20px]" />
+                  <PortalIcon name="thumb_up" className="text-primary text-[20px]" />
                   <span className="text-xs font-bold text-on-surface">Net Delight Index: +82 NDI</span>
                 </div>
-                <span className="text-xs font-mono text-tsc">Cohort: Apr 19 – May 18</span>
+                <span className="text-xs font-mono text-muted-foreground">Cohort: Apr 19 – May 18</span>
               </div>
             </div>
           </div>
@@ -810,9 +810,9 @@ export function SupportCsatStitchPage() {
           <div className="bg-surface-container-low p-5 rounded-xl space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
               <div className="lg:col-span-4 relative">
-                <MsIcon name="search" className="absolute left-3 top-2.5 text-outline text-[18px]" />
+                <PortalIcon name="search" className="absolute start-3 top-2.5 text-outline text-[18px]" />
                 <input
-                  className="w-full pl-9 pr-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface placeholder:text-outline outline-none focus:ring-1 focus:ring-primary transition-all"
+                  className="w-full ps-9 pe-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface placeholder:text-outline outline-none focus:ring-1 focus:ring-primary transition-all"
                   id="feedbackSearch"
                   placeholder="Search feedback by keyword, trader name, ticket ID..."
                   type="text"
@@ -871,7 +871,7 @@ export function SupportCsatStitchPage() {
                   <option>Year to Date</option>
                 </select>
               </div>
-              <div className="lg:col-span-1 text-right">
+              <div className="lg:col-span-1 text-end">
                 <button
                   className="text-xs font-semibold text-primary hover:underline px-2 py-1"
                   id="resetFiltersBtn"
@@ -884,7 +884,7 @@ export function SupportCsatStitchPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-semibold text-tsc mr-1">Rating:</span>
+              <span className="text-xs font-semibold text-muted-foreground me-1">Rating:</span>
               {[
                 { key: "all", label: "All Ratings" },
                 { key: "5", label: "5★" },
@@ -899,7 +899,7 @@ export function SupportCsatStitchPage() {
                     key={chip.key}
                     className={`rating-filter-chip px-3 py-1 rounded-full text-xs font-semibold transition-all ${
                       active
-                        ? "bg-primary text-on-primary"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-surface-container-lowest text-on-surface hover:bg-surface-container-high"
                     }`}
                     type="button"
@@ -927,7 +927,7 @@ export function SupportCsatStitchPage() {
                       setPage(1);
                     }}
                   />
-                  <div className="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:border-outline-variant after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative"></div>
+                  <div className="w-9 h-5 bg-surface-container-highest peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface-container-lowest after:border-border after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary relative"></div>
                   <span className="text-xs font-semibold text-on-surface">Only Follow-up Needed</span>
                 </label>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-tertiary-fixed text-on-tertiary-fixed">
@@ -936,14 +936,14 @@ export function SupportCsatStitchPage() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
-                  className="quick-preset-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-container-lowest text-tsc hover:text-on-surface hover:bg-surface-container-high transition-colors"
+                  className="quick-preset-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-container-lowest text-muted-foreground hover:text-on-surface hover:bg-surface-container-high transition-colors"
                   type="button"
                   onClick={handleOpenOutreachForFirstNeeded}
                 >
                   Unassigned Follow-ups ({pendingFollowupsCount})
                 </button>
                 <button
-                  className="quick-preset-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-container-lowest text-tsc hover:text-on-surface hover:bg-surface-container-high transition-colors"
+                  className="quick-preset-chip px-2.5 py-1 rounded-lg text-xs font-semibold bg-surface-container-lowest text-muted-foreground hover:text-on-surface hover:bg-surface-container-high transition-colors"
                   type="button"
                   onClick={() => {
                     const low = reviews.find((r) => r.rating <= 2) ?? reviews[0];
@@ -956,8 +956,8 @@ export function SupportCsatStitchPage() {
                 <button
                   className={`quick-preset-chip px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
                     vipOnly
-                      ? "bg-primary text-on-primary"
-                      : "bg-surface-container-lowest text-tsc hover:text-on-surface hover:bg-surface-container-high"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-surface-container-lowest text-muted-foreground hover:text-on-surface hover:bg-surface-container-high"
                   }`}
                   type="button"
                   onClick={() => {
@@ -975,12 +975,12 @@ export function SupportCsatStitchPage() {
             <div className="p-5 flex flex-wrap items-center justify-between gap-3 bg-surface-container-low/50">
               <div>
                 <h3 className="font-headline text-base font-bold text-on-surface">Feedback &amp; Trader Sentiments</h3>
-                <p className="text-xs text-tsc font-body">
+                <p className="text-xs text-muted-foreground font-body">
                   Showing {filteredReviews.length} of {reviews.length} ledger reviews ({periodFilter})
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-tsc">Sort:</span>
+                <span className="text-xs font-semibold text-muted-foreground">Sort:</span>
                 <button
                   className="px-3 py-1 rounded-lg text-xs font-semibold bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors"
                   type="button"
@@ -992,9 +992,9 @@ export function SupportCsatStitchPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+              <table className="w-full text-start text-xs border-collapse">
                 <thead>
-                  <tr className="bg-surface-container text-tsc text-[11px] font-bold uppercase tracking-wider">
+                  <tr className="bg-surface-container text-muted-foreground text-[11px] font-bold uppercase tracking-wider">
                     <th className="py-3 px-4">Ticket &amp; Trader</th>
                     <th className="py-3 px-3">Rating</th>
                     <th className="py-3 px-4 max-w-sm">Sentiment &amp; Verbatim Comment</th>
@@ -1002,13 +1002,13 @@ export function SupportCsatStitchPage() {
                     <th className="py-3 px-3">Category</th>
                     <th className="py-3 px-3">Submitted</th>
                     <th className="py-3 px-3">Follow-up Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-on-surface" id="feedbackTableBody">
                   {paginatedReviews.length === 0 ? (
                     <tr>
-                      <td className="py-10 px-4 text-center text-tsc" colSpan={8}>
+                      <td className="py-10 px-4 text-center text-muted-foreground" colSpan={8}>
                         No CSAT survey entries match your filters.{" "}
                         <button className="text-primary font-bold underline" type="button" onClick={resetFilters}>
                           Reset filters
@@ -1021,7 +1021,7 @@ export function SupportCsatStitchPage() {
                         <td className="py-3.5 px-4 align-top">
                           <div className="font-mono font-bold text-primary">{review.id}</div>
                           <div className="font-semibold text-on-surface mt-0.5">{review.trader}</div>
-                          <div className="text-[11px] text-tsc">{review.subject}</div>
+                          <div className="text-[11px] text-muted-foreground">{review.subject}</div>
                         </td>
                         <td className="py-3.5 px-3 align-top whitespace-nowrap">
                           <div
@@ -1033,7 +1033,7 @@ export function SupportCsatStitchPage() {
                                   : "text-primary"
                             }`}
                           >
-                            <MsIcon name="star" className="text-[16px]" fill />
+                            <PortalIcon name="star" className="text-[16px]" fill />
                             <span>{review.rating}.0</span>
                           </div>
                           {review.tag && (
@@ -1060,7 +1060,7 @@ export function SupportCsatStitchPage() {
                             </div>
                             <div>
                               <div className="font-semibold text-on-surface">{review.agent}</div>
-                              <div className="text-[10px] text-tsc">{review.agentRole}</div>
+                              <div className="text-[10px] text-muted-foreground">{review.agentRole}</div>
                             </div>
                           </div>
                         </td>
@@ -1069,37 +1069,37 @@ export function SupportCsatStitchPage() {
                             {review.category}
                           </span>
                         </td>
-                        <td className="py-3.5 px-3 align-top whitespace-nowrap text-tsc font-mono text-[11px]">
+                        <td className="py-3.5 px-3 align-top whitespace-nowrap text-muted-foreground font-mono text-[11px]">
                           {review.submitted}
                         </td>
                         <td className="py-3.5 px-3 align-top whitespace-nowrap">
                           {review.followup === "needed" && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-on-error-container flex items-center gap-1 w-fit">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-error-container text-destructive-foreground-container flex items-center gap-1 w-fit">
                               <span className="w-1.5 h-1.5 rounded-full bg-error animate-pulse"></span>
                               {review.followupLabel}
                             </span>
                           )}
                           {review.followup === "done" && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed flex items-center gap-1 w-fit">
-                              <MsIcon name="check" className="text-[12px]" />
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed flex items-center gap-1 w-fit">
+                              <PortalIcon name="check" className="text-[12px]" />
                               {review.followupLabel}
                             </span>
                           )}
                           {review.followup === "na" && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-tsc flex items-center gap-1 w-fit">
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-container text-muted-foreground flex items-center gap-1 w-fit">
                               {review.followupLabel}
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 align-top text-right whitespace-nowrap">
+                        <td className="py-3.5 px-4 align-top text-end whitespace-nowrap">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
-                              className="p-1.5 hover:bg-surface-container rounded-lg text-tsc hover:text-on-surface"
+                              className="p-1.5 hover:bg-surface-container rounded-lg text-muted-foreground hover:text-on-surface"
                               title="Open Ticket"
                               type="button"
                               onClick={() => setTicketModalTarget(review)}
                             >
-                              <MsIcon name="visibility" className="text-[17px]" />
+                              <PortalIcon name="visibility" className="text-[17px]" />
                             </button>
                             {review.followup === "needed" && (
                               <button
@@ -1108,16 +1108,16 @@ export function SupportCsatStitchPage() {
                                 type="button"
                                 onClick={() => handleMarkFollowupDone(review)}
                               >
-                                <MsIcon name="check_circle" className="text-[17px]" />
+                                <PortalIcon name="check_circle" className="text-[17px]" />
                               </button>
                             )}
                             <button
-                              className="p-1.5 hover:bg-surface-container rounded-lg text-tsc hover:text-on-surface"
+                              className="p-1.5 hover:bg-surface-container rounded-lg text-muted-foreground hover:text-on-surface"
                               title="Reply to Trader"
                               type="button"
                               onClick={() => handleOpenReply(review)}
                             >
-                              <MsIcon name="reply" className="text-[17px]" />
+                              <PortalIcon name="reply" className="text-[17px]" />
                             </button>
                             {review.rating <= 2 && (
                               <button
@@ -1129,7 +1129,7 @@ export function SupportCsatStitchPage() {
                                   setSo0(true);
                                 }}
                               >
-                                <MsIcon name="gavel" className="text-[16px]" />
+                                <PortalIcon name="gavel" className="text-[16px]" />
                               </button>
                             )}
                           </div>
@@ -1141,15 +1141,15 @@ export function SupportCsatStitchPage() {
               </table>
             </div>
 
-            <div className="p-4 bg-surface-container-low/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-tsc">
+            <div className="p-4 bg-surface-container-low/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
               <div className="flex items-center gap-1.5">
                 <span>
                   Showing <strong className="text-on-surface font-semibold">{paginatedReviews.length}</strong> of{" "}
                   <strong className="text-on-surface font-semibold">{filteredReviews.length}</strong> reviews
                 </span>
-                <span className="text-outline-variant">•</span>
+                <span className="text-muted-foreground/60">•</span>
                 <span className="text-tertiary font-bold">{pendingFollowupsCount} Pending Follow-ups</span>
-                <span className="text-outline-variant">•</span>
+                <span className="text-muted-foreground/60">•</span>
                 <span>Filtered by {agentFilter === "all" ? "All Agents" : agentFilter}</span>
               </div>
               <div className="flex items-center gap-1">
@@ -1159,14 +1159,14 @@ export function SupportCsatStitchPage() {
                   type="button"
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  <MsIcon name="chevron_left" className="text-[16px]" />
+                  <PortalIcon name="chevron_left" className="text-[16px]" />
                 </button>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
                   <button
                     key={n}
                     className={`px-3 py-1.5 rounded-lg font-bold transition-colors ${
                       n === safePage
-                        ? "bg-primary text-on-primary"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-surface-container hover:bg-surface-container-high text-on-surface"
                     }`}
                     type="button"
@@ -1181,14 +1181,14 @@ export function SupportCsatStitchPage() {
                   type="button"
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 >
-                  <MsIcon name="chevron_right" className="text-[16px]" />
+                  <PortalIcon name="chevron_right" className="text-[16px]" />
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="bg-surface-container-low p-4 rounded-xl flex items-start gap-3 text-[11px] leading-relaxed text-tsc font-mono">
-            <MsIcon name="shield" className="text-primary text-[18px] flex-shrink-0 mt-0.5" />
+          <div className="bg-surface-container-low p-4 rounded-xl flex items-start gap-3 text-[11px] leading-relaxed text-muted-foreground font-mono">
+            <PortalIcon name="shield" className="text-primary text-[18px] flex-shrink-0 mt-0.5" />
             <div>
               <span className="font-bold text-on-surface">
                 SEC Rule 17a-4 &amp; FINRA Rule 4511 Trader Feedback &amp; Sentiment Governance:
@@ -1213,34 +1213,34 @@ export function SupportCsatStitchPage() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <MsIcon name="confirmation_number" className="text-primary" />
+                <PortalIcon name="confirmation_number" className="text-primary" />
                 <h4 className="font-headline font-bold text-base text-on-surface" id="modalTicketTitle">
                   Ticket {ticketModalTarget.id} — {ticketModalTarget.trader}
                 </h4>
               </div>
               <button
-                className="p-1 rounded-lg text-tsc hover:bg-surface-container"
+                className="p-1 rounded-lg text-muted-foreground hover:bg-surface-container"
                 type="button"
                 onClick={() => setTicketModalTarget(null)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="p-4 bg-surface-container-low rounded-xl text-xs space-y-2">
               <div className="flex justify-between">
-                <span className="text-tsc">Subject:</span>
+                <span className="text-muted-foreground">Subject:</span>
                 <span className="font-semibold text-on-surface">{ticketModalTarget.subject}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Assigned Agent:</span>
+                <span className="text-muted-foreground">Assigned Agent:</span>
                 <span className="font-semibold text-on-surface">{ticketModalTarget.agent}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Account Login:</span>
+                <span className="text-muted-foreground">Account Login:</span>
                 <span className="font-mono text-primary">{ticketModalTarget.accountLogin}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-tsc">Latency Trace:</span>
+                <span className="text-muted-foreground">Latency Trace:</span>
                 <span className="font-mono text-primary">12.4ms (FIX Protocol Bridge)</span>
               </div>
             </div>
@@ -1256,7 +1256,7 @@ export function SupportCsatStitchPage() {
                 Close
               </button>
               <button
-                className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-on-primary"
+                className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-primary-foreground"
                 type="button"
                 onClick={() => {
                   setTicketModalTarget(null);
@@ -1282,21 +1282,21 @@ export function SupportCsatStitchPage() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <MsIcon name="forum" className="text-primary" />
+                <PortalIcon name="forum" className="text-primary" />
                 <h4 className="font-headline font-bold text-base text-on-surface" id="replyModalTitle">
                   Reply to {replyModalTarget.trader} ({replyModalTarget.id})
                 </h4>
               </div>
               <button
-                className="p-1 rounded-lg text-tsc hover:bg-surface-container"
+                className="p-1 rounded-lg text-muted-foreground hover:bg-surface-container"
                 type="button"
                 onClick={() => setReplyModalTarget(null)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-tsc">Manager Follow-up Resolution Note</label>
+              <label className="text-xs font-semibold text-muted-foreground">Manager Follow-up Resolution Note</label>
               <textarea
                 className="w-full p-3 bg-surface-container-low rounded-xl text-xs text-on-surface outline-none focus:ring-1 focus:ring-primary font-body placeholder:text-outline"
                 id="replyNoteText"
@@ -1307,7 +1307,7 @@ export function SupportCsatStitchPage() {
               ></textarea>
             </div>
             <div className="flex items-center justify-between pt-2">
-              <label className="flex items-center gap-2 text-xs text-tsc cursor-pointer">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
                 <input
                   checked={replyMarkResolved}
                   className="rounded border-outline text-primary focus:ring-primary"
@@ -1325,11 +1325,11 @@ export function SupportCsatStitchPage() {
                   Cancel
                 </button>
                 <button
-                  className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-on-primary flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-primary text-xs font-semibold text-primary-foreground flex items-center gap-1.5"
                   type="button"
                   onClick={handleSendReply}
                 >
-                  <MsIcon name="send" className="text-[15px]" />
+                  <PortalIcon name="send" className="text-[15px]" />
                   <span>Send Follow-up</span>
                 </button>
               </div>
@@ -1350,20 +1350,20 @@ export function SupportCsatStitchPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <button
-              className="absolute top-5 right-5 p-1.5 rounded-xl text-outline hover:text-on-surface hover:bg-surface-container transition-colors"
+              className="absolute top-5 end-5 p-1.5 rounded-xl text-outline hover:text-on-surface hover:bg-surface-container transition-colors"
               title="Close Dialog"
               type="button"
               onClick={() => setSo0(false)}
             >
-              <MsIcon name="close" className="text-[22px]" />
+              <PortalIcon name="close" className="text-[22px]" />
             </button>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-secondary-container flex items-center justify-center text-tertiary flex-shrink-0 shadow-sm">
-                <MsIcon name="gavel" className="text-[28px]" fill />
+                <PortalIcon name="gavel" className="text-[28px]" fill />
               </div>
-              <div className="pr-6">
+              <div className="pe-6">
                 <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-tertiary">
-                  <MsIcon name="verified_user" className="text-[14px]" />
+                  <PortalIcon name="verified_user" className="text-[14px]" />
                   <span>{"Quality Assurance // Dispute Review Protocol"}</span>
                 </div>
                 <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight mt-0.5">
@@ -1378,11 +1378,11 @@ export function SupportCsatStitchPage() {
               <div className="flex items-center justify-between text-xs font-semibold">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-on-surface">Ticket {disputeTarget.id}</span>
-                  <span className="text-outline-variant">•</span>
-                  <span className="text-tsc">Submitted {disputeTarget.submitted}</span>
+                  <span className="text-muted-foreground/60">•</span>
+                  <span className="text-muted-foreground">Submitted {disputeTarget.submitted}</span>
                 </div>
-                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold">
-                  <MsIcon name="star" className="text-[13px]" fill />
+                <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[11px] font-bold">
+                  <PortalIcon name="star" className="text-[13px]" fill />
                   <span>{disputeTarget.rating}.0 ★</span>
                 </div>
               </div>
@@ -1409,14 +1409,14 @@ export function SupportCsatStitchPage() {
             </div>
             <div className="flex flex-col gap-4">
               <div className="p-3.5 bg-secondary-container rounded-xl flex items-start gap-3">
-                <MsIcon name="warning" className="text-tertiary text-[20px] flex-shrink-0 mt-0.5" />
+                <PortalIcon name="warning" className="text-tertiary text-[20px] flex-shrink-0 mt-0.5" />
                 <p className="text-xs text-on-secondary-container leading-relaxed font-medium">
                   Disputing a rating temporarily excludes it from the agent&apos;s rolling 30-day CSAT score and Net
                   Delight Index while an independent QA supervisor reviews telemetry and chat transcripts.
                 </p>
               </div>
               <div className="flex flex-col gap-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-tsc">Formal Grounds for Dispute</label>
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Formal Grounds for Dispute</label>
                 <div className="flex flex-col gap-2">
                   {[
                     {
@@ -1457,7 +1457,7 @@ export function SupportCsatStitchPage() {
               </div>
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-tsc">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Justification &amp; Evidence Narrative
                     <span className="text-error font-semibold">*</span>
                   </label>
@@ -1472,11 +1472,11 @@ export function SupportCsatStitchPage() {
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-surface-container-low">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="attachment" className="text-[18px] text-primary" />
+                  <PortalIcon name="attachment" className="text-[18px] text-primary" />
                   <div className="text-[11px]">
                     <span className="font-mono font-semibold text-on-surface">FIX_engine_telemetry_NY_open.log</span>
-                    <span className="text-outline ml-1">(128 KB)</span>
-                    <span className="text-primary font-bold ml-1.5">✓ Attached</span>
+                    <span className="text-outline ms-1">(128 KB)</span>
+                    <span className="text-primary font-bold ms-1.5">✓ Attached</span>
                   </div>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -1499,12 +1499,12 @@ export function SupportCsatStitchPage() {
                 Cancel &amp; Retain Rating
               </button>
               <button
-                className="px-5 py-2.5 rounded-xl bg-[#b83230] hover:bg-[#a02b29] text-on-error text-xs font-bold shadow-sm transition-all flex items-center gap-2"
+                className="px-5 py-2.5 rounded-xl bg-[#b83230] hover:bg-[#a02b29] text-destructive-foreground text-xs font-bold shadow-sm transition-all flex items-center gap-2"
                 type="button"
                 onClick={handleSubmitDispute}
               >
                 <span>Submit Dispute for QA Adjudication</span>
-                <MsIcon name="balance" className="text-[16px]" />
+                <PortalIcon name="balance" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -1518,7 +1518,7 @@ export function SupportCsatStitchPage() {
             onClick={() => setSo1(false)}
           ></div>
           <div
-            className="fixed top-0 right-0 bottom-0 w-[640px] max-w-[95vw] bg-surface-container-lowest shadow-2xl z-50 flex flex-col overflow-hidden"
+            className="fixed top-0 end-0 bottom-0 w-[640px] max-w-[95vw] bg-surface-container-lowest shadow-2xl z-50 flex flex-col overflow-hidden"
             id="drawer-container"
           >
             <div className="px-7 pt-6 pb-5 bg-surface-container-lowest flex flex-col gap-2 shrink-0">
@@ -1532,14 +1532,14 @@ export function SupportCsatStitchPage() {
                   type="button"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="flex items-start justify-between gap-4 mt-1">
                 <div>
                   <h2 className="font-headline text-2xl font-bold text-on-surface flex items-center gap-2">
                     <span>Follow-up with {outreachTarget.trader}</span>
-                    <MsIcon name="star" className="text-tertiary text-[22px]" fill />
+                    <PortalIcon name="star" className="text-tertiary text-[22px]" fill />
                   </h2>
                   <p className="text-xs text-on-surface-variant mt-1 font-medium">
                     Ticket <span className="font-mono font-bold text-on-surface">{outreachTarget.id}</span> •{" "}
@@ -1554,11 +1554,11 @@ export function SupportCsatStitchPage() {
               <div className="bg-surface-container-low rounded-2xl p-5 flex flex-col gap-4">
                 <div className="flex items-center justify-between pb-3">
                   <div className="flex items-center gap-3">
-                    <div className="px-2.5 py-1 bg-error rounded-lg text-on-error font-headline font-bold text-sm tracking-wide">
+                    <div className="px-2.5 py-1 bg-error rounded-lg text-destructive-foreground font-headline font-bold text-sm tracking-wide">
                       {outreachTarget.rating}.0 / 5.0 ★
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-xs text-tsc font-medium">
+                      <span className="text-xs text-muted-foreground font-medium">
                         Submitted {outreachTarget.submitted} by{" "}
                         <span className="font-bold text-on-surface">{outreachTarget.trader}</span>
                       </span>
@@ -1567,14 +1567,14 @@ export function SupportCsatStitchPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-end">
                     <span className="px-2.5 py-1 bg-surface-container-highest text-on-surface text-[11px] font-semibold rounded-md">
                       {outreachTarget.category}
                     </span>
                   </div>
                 </div>
                 <div className="p-4 bg-surface-container-lowest rounded-xl flex gap-3.5">
-                  <MsIcon name="format_quote" className="text-tsc text-[24px] shrink-0 mt-0.5" />
+                  <PortalIcon name="format_quote" className="text-muted-foreground text-[24px] shrink-0 mt-0.5" />
                   <div className="flex flex-col gap-1">
                     <p className="text-sm text-on-surface italic leading-relaxed">&ldquo;{outreachTarget.comment}&rdquo;</p>
                     <span className="text-[11px] font-mono text-outline">
@@ -1619,7 +1619,7 @@ export function SupportCsatStitchPage() {
                   ))}
                 </div>
                 <div className="flex flex-col gap-1.5 mt-1">
-                  <label className="text-xs font-bold uppercase tracking-wider text-tsc">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Internal Desk Notes (WORM Audited)
                   </label>
                   <textarea
@@ -1644,7 +1644,7 @@ export function SupportCsatStitchPage() {
                       />
                       <div className="flex flex-col">
                         <span className="text-xs font-bold text-on-surface">Credit Slippage Compensation</span>
-                        <span className="text-[11px] text-tsc">
+                        <span className="text-[11px] text-muted-foreground">
                           Instant balance restoral to funded account {outreachTarget.accountLogin}
                         </span>
                       </div>
@@ -1652,12 +1652,12 @@ export function SupportCsatStitchPage() {
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-primary">$</span>
                       <input
-                        className="w-24 px-2 py-1 text-right text-xs font-mono font-bold bg-surface-container-lowest text-on-surface rounded-lg shadow-sm focus:outline-none"
+                        className="w-24 px-2 py-1 text-end text-xs font-mono font-bold bg-surface-container-lowest text-on-surface rounded-lg shadow-sm focus:outline-none"
                         type="text"
                         value={creditAmount}
                         onChange={(e) => setCreditAmount(e.target.value)}
                       />
-                      <span className="text-[11px] font-bold text-tsc">USD</span>
+                      <span className="text-[11px] font-bold text-muted-foreground">USD</span>
                     </div>
                   </div>
                   <div className="p-3.5 bg-surface-container rounded-xl flex items-center justify-between">
@@ -1670,10 +1670,10 @@ export function SupportCsatStitchPage() {
                       />
                       <div className="flex flex-col">
                         <span className="text-xs font-bold text-on-surface">Reset Daily High-Water Mark Timestamp</span>
-                        <span className="text-[11px] text-tsc">Nullify breach flags registered during spike window</span>
+                        <span className="text-[11px] text-muted-foreground">Nullify breach flags registered during spike window</span>
                       </div>
                     </label>
-                    <span className="px-2 py-0.5 bg-primary-fixed text-on-primary-fixed text-[10px] font-bold rounded">
+                    <span className="px-2 py-0.5 bg-primary-fixed text-primary-foreground-fixed text-[10px] font-bold rounded">
                       Immediate
                     </span>
                   </div>
@@ -1687,10 +1687,10 @@ export function SupportCsatStitchPage() {
                       />
                       <div className="flex flex-col">
                         <span className="text-xs font-bold text-on-surface">Issue 15% VIP Challenge Retry Voucher</span>
-                        <span className="text-[11px] text-tsc">Compensatory goodwill promotion token (#RET-VIP-882)</span>
+                        <span className="text-[11px] text-muted-foreground">Compensatory goodwill promotion token (#RET-VIP-882)</span>
                       </div>
                     </label>
-                    <MsIcon name="verified" className="text-primary text-[18px]" />
+                    <PortalIcon name="verified" className="text-primary text-[18px]" />
                   </div>
                   <div className="p-3.5 bg-surface-container-low rounded-xl flex items-center justify-between">
                     <label className="flex items-center gap-3 cursor-pointer">
@@ -1704,7 +1704,7 @@ export function SupportCsatStitchPage() {
                         <span className="text-xs font-medium text-on-surface">
                           Re-queue for Senior Desk Supervisory Audit
                         </span>
-                        <span className="text-[11px] text-tsc">Escalates ticket to Head of Global Clearing</span>
+                        <span className="text-[11px] text-muted-foreground">Escalates ticket to Head of Global Clearing</span>
                       </div>
                     </label>
                     <span className="text-[10px] text-outline uppercase font-semibold">Optional</span>
@@ -1715,11 +1715,11 @@ export function SupportCsatStitchPage() {
               <div className="flex flex-col gap-3.5">
                 <div className="flex items-center justify-between">
                   <h3 className="font-headline text-base font-bold text-on-surface">Institutional Outreach Composer</h3>
-                  <span className="text-[11px] font-semibold text-tsc">Delivery: Direct Email + Dashboard Notice</span>
+                  <span className="text-[11px] font-semibold text-muted-foreground">Delivery: Direct Email + Dashboard Notice</span>
                 </div>
                 <div className="flex flex-col gap-2.5">
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Macro Template</label>
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Macro Template</label>
                     <select
                       className="w-full p-2.5 bg-surface-container rounded-xl text-xs text-on-surface font-medium focus:outline-none focus:bg-surface-container-high"
                       value={outreachTemplate}
@@ -1731,7 +1731,7 @@ export function SupportCsatStitchPage() {
                     </select>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Subject</label>
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Subject</label>
                     <input
                       className="w-full p-2.5 bg-surface-container rounded-xl text-xs font-semibold text-on-surface focus:outline-none focus:bg-surface-container-high"
                       type="text"
@@ -1740,7 +1740,7 @@ export function SupportCsatStitchPage() {
                     />
                   </div>
                   <div className="flex flex-col gap-1">
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">Message Content</label>
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Message Content</label>
                     <textarea
                       className="w-full p-3.5 bg-surface-container rounded-xl text-xs text-on-surface leading-relaxed focus:outline-none focus:bg-surface-container-high transition-all resize-none font-body"
                       rows={5}
@@ -1765,7 +1765,7 @@ export function SupportCsatStitchPage() {
 
             <div className="px-7 py-4 bg-surface-container-lowest shadow-[0_-4px_16px_rgba(46,50,48,0.05)] flex items-center justify-between shrink-0">
               <div className="flex flex-col">
-                <span className="text-[10px] uppercase font-bold text-tsc tracking-wider">Approved Remedy Total</span>
+                <span className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Approved Remedy Total</span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="font-headline text-lg font-bold text-on-surface">
                     ${creditCompEnabled ? creditAmount : "0.00"} USD
@@ -1782,12 +1782,12 @@ export function SupportCsatStitchPage() {
                   Save as Draft
                 </button>
                 <button
-                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d6849] text-on-primary text-xs font-bold shadow-md transition-all flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-primary hover:bg-[#3d6849] text-primary-foreground text-xs font-bold shadow-md transition-all flex items-center gap-2"
                   type="button"
                   onClick={() => handleSendOutreach(false)}
                 >
                   <span>Send Outreach &amp; Mark Resolved</span>
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                 </button>
               </div>
             </div>

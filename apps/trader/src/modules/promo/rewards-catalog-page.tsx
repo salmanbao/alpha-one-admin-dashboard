@@ -191,7 +191,7 @@ export function RewardsCatalogPage() {
             </Button>
             <Button size="sm" asChild>
               <Link href="/promos">
-                <Ticket className="mr-1.5 h-3.5 w-3.5" />
+                <Ticket className="me-1.5 h-3.5 w-3.5" />
                 Promo Wallet
               </Link>
             </Button>
@@ -321,18 +321,18 @@ export function RewardsCatalogPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-muted/30">
-                  <TableHead className="pl-6 text-[11px]">Date</TableHead>
+                  <TableHead className="ps-6 text-[11px]">Date</TableHead>
                   <TableHead className="text-[11px]">Reward</TableHead>
                   <TableHead className="text-[11px]">Unique Code</TableHead>
                   <TableHead className="text-[11px]">Cost</TableHead>
                   <TableHead className="text-[11px]">Status</TableHead>
-                  <TableHead className="pr-6 text-right text-[11px]">Action</TableHead>
+                  <TableHead className="pe-6 text-end text-[11px]">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {redemptions.map((r) => (
                   <TableRow key={r.id}>
-                    <TableCell className="pl-6 font-mono text-xs text-muted-foreground">
+                    <TableCell className="ps-6 font-mono text-xs text-muted-foreground">
                       {r.redeemedAt}
                     </TableCell>
                     <TableCell className="text-xs font-medium text-foreground">
@@ -356,11 +356,11 @@ export function RewardsCatalogPage() {
                         {r.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="pr-6 text-right">
+                    <TableCell className="pe-6 text-end">
                       <Button size="sm" variant="ghost" className="h-7 text-xs" asChild>
                         <Link href={`/checkout?promo=${encodeURIComponent(r.code)}`}>
                           Apply
-                          <ArrowRight className="ml-1 h-3 w-3" />
+                          <ArrowRight className="ms-1 h-3 w-3" />
                         </Link>
                       </Button>
                     </TableCell>

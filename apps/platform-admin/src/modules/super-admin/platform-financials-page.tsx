@@ -103,7 +103,7 @@ export function PlatformFinancialsPage() {
                   navigate("invoice-detail", { id: r.id });
                 }}
               >
-                <FileText className="mr-1 h-3 w-3" /> View
+                <FileText className="me-1 h-3 w-3" /> View
               </Button>
             ),
           },
@@ -138,7 +138,7 @@ export function PlatformFinancialsPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExport} disabled={filteredInvoiceRows.length === 0}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
             {canManageBilling ? (
               <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>

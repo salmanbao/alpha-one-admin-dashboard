@@ -218,7 +218,7 @@ export function PropRoleEditorDialog({
               className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2.5 text-xs text-destructive"
             >
               <p className="font-semibold">Fix the following before saving:</p>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              <ul className="mt-1 list-disc space-y-0.5 ps-4">
                 {validationErrors.map((err) => (
                   <li key={err}>{err}</li>
                 ))}
@@ -343,7 +343,7 @@ export function PropRoleEditorDialog({
                 <p className="font-semibold">
                   Separation-of-Duties (SoD) Conflict Detected ({sodWarnings.length})
                 </p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px]">
+                <ul className="mt-1 list-disc space-y-0.5 ps-4 text-[11px]">
                   {sodWarnings.map((w) => (
                     <li key={w}>{w}</li>
                   ))}

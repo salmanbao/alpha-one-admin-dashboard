@@ -424,7 +424,7 @@ export function FirmExposure() {
       header: "B-Book Retained",
       numeric: true,
       cell: (row) => (
-        <div className="text-right">
+        <div className="text-end">
           <span className="tabular-nums font-semibold">
             {formatCurrency(row.retainedBBookNet, currency)}
           </span>
@@ -547,7 +547,7 @@ export function FirmExposure() {
               size="sm"
               onClick={() => navigate("economics-cockpit")}
             >
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Economics Cockpit
             </Button>
             <Button
@@ -555,7 +555,7 @@ export function FirmExposure() {
               size="sm"
               onClick={() => navigate("add-on-entitlements")}
             >
-              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              <Sparkles className="me-1.5 h-3.5 w-3.5" />
               Add-On Entitlements
             </Button>
             <Button
@@ -712,15 +712,15 @@ export function FirmExposure() {
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
-                  <thead className="border-b bg-muted/40 text-left text-muted-foreground">
+                  <thead className="border-b bg-muted/40 text-start text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 font-medium">Trader</th>
-                      <th className="px-3 py-2 font-medium text-right">Sharpe</th>
-                      <th className="px-3 py-2 font-medium text-right">30d PnL</th>
-                      <th className="px-3 py-2 font-medium text-right">Toxicity</th>
+                      <th className="px-3 py-2 font-medium text-end">Sharpe</th>
+                      <th className="px-3 py-2 font-medium text-end">30d PnL</th>
+                      <th className="px-3 py-2 font-medium text-end">Toxicity</th>
                       <th className="px-3 py-2 font-medium">Source</th>
                       <th className="px-3 py-2 font-medium">LP Venue</th>
-                      <th className="px-3 py-2 font-medium text-right">Live Book Routing</th>
+                      <th className="px-3 py-2 font-medium text-end">Live Book Routing</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -730,11 +730,11 @@ export function FirmExposure() {
                           <p className="font-semibold text-foreground">{tr.name}</p>
                           <p className="text-[10px] text-muted-foreground">{tr.country}</p>
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono font-semibold">{tr.sharpe.toFixed(2)}</td>
-                        <td className={`px-3 py-2.5 text-right font-mono font-semibold ${tr.pnl30d >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+                        <td className="px-3 py-2.5 text-end font-mono font-semibold">{tr.sharpe.toFixed(2)}</td>
+                        <td className={`px-3 py-2.5 text-end font-mono font-semibold ${tr.pnl30d >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                           {formatCurrency(tr.pnl30d, currency)}
                         </td>
-                        <td className="px-3 py-2.5 text-right">
+                        <td className="px-3 py-2.5 text-end">
                           <span
                             className={`font-mono text-xs font-semibold tabular-nums ${
                               tr.toxicity >= 70
@@ -771,7 +771,7 @@ export function FirmExposure() {
                             </SelectContent>
                           </Select>
                         </td>
-                        <td className="px-3 py-2.5 text-right">
+                        <td className="px-3 py-2.5 text-end">
                           <div className="inline-flex items-center gap-1">
                             {(
                               [

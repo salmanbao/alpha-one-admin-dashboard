@@ -177,7 +177,7 @@ export function AccountProvisioningPage() {
                   <span className={`text-sm ${s.status === "completed" ? "text-foreground font-medium" : s.status === "current" ? "font-medium text-foreground" : "text-muted-foreground"}`}>{s.label}</span>
                   {s.status === "completed" && <StatusBadge tone="success">Done</StatusBadge>}
                   {s.status === "current" && <StatusBadge tone="warning">In progress</StatusBadge>}
-                  {i < steps.length - 1 && <div className={`ml-3.5 h-4 w-px ${s.status === "completed" ? "bg-emerald-500/30" : "bg-border"}`} />}
+                  {i < steps.length - 1 && <div className={`ms-3.5 h-4 w-px ${s.status === "completed" ? "bg-emerald-500/30" : "bg-border"}`} />}
                 </div>
               );
             })}
@@ -185,13 +185,13 @@ export function AccountProvisioningPage() {
         </Card>
         <div className="flex flex-wrap gap-2">
           <Button variant="default" onClick={() => setCredentialsOpen(true)}>
-            <Key className="mr-1.5 h-4 w-4" /> View Credentials
+            <Key className="me-1.5 h-4 w-4" /> View Credentials
           </Button>
           <Button variant="outline" onClick={() => navigate("account-workspace", { id: credentials.accountId })}>
-            <Server className="mr-1.5 h-4 w-4" /> Open Account Workspace
+            <Server className="me-1.5 h-4 w-4" /> Open Account Workspace
           </Button>
           <Button variant="ghost" onClick={() => navigate("support-tickets")}>
-            <LifeBuoy className="mr-1.5 h-4 w-4" /> Contact Support
+            <LifeBuoy className="me-1.5 h-4 w-4" /> Contact Support
           </Button>
         </div>
 
@@ -270,7 +270,7 @@ export function AccountProvisioningPage() {
                   });
                 }}
               >
-                <Mail className="mr-1.5 h-3.5 w-3.5" /> Resend Credentials Email
+                <Mail className="me-1.5 h-3.5 w-3.5" /> Resend Credentials Email
               </Button>
               <Button size="sm" onClick={() => setCredentialsOpen(false)}>Done</Button>
             </DialogFooter>

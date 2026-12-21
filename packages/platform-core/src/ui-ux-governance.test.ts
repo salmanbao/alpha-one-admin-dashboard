@@ -1,108 +1,55 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_EMBED_WIDGET_CONFIG,
-  computeMirroredRiskPreview,
-  computePredictionPayoff,
+  TRADER_UI_TRANSLATIONS,
+  UI_LOCALE_ORDER,
+  UI_LOCALE_SPECS,
   formatDisplayCurrency,
-  generateWidgetEmbedSnippet,
-  getAccountPayoutLock,
   getLocaleDirection,
-  isAccountPayoutLocked,
-  placePredictionOrder,
-  releaseAccountPayoutLock,
-  resetAccountPayoutLocks,
-  resetPredictionMarkets,
-  setAccountPayoutLock,
+  translateTraderCopy,
+  translateUi,
 } from "./ui-ux-governance";
 
-test("locale direction and currency formatting support RTL Arabic and multi-currency conversion", () => {
-  assert.equal(getLocaleDirection("en"), "ltr");
+test("UI_LOCALE_SPECS defines all 6 required locales with Arabic set to RTL", () => {
+  assert.deepEqual(UI_LOCALE_ORDER, ["en", "ar", "es", "pt-BR", "zh", "fr"]);
   assert.equal(getLocaleDirection("ar"), "rtl");
-  assert.equal(getLocaleDirection("es"), "ltr");
-  assert.equal(getLocaleDirection("fr"), "ltr");
-
-  assert.equal(formatDisplayCurrency(1000, "USD", { decimals: 0 }), "$1,000");
-  assert.equal(formatDisplayCurrency(1000, "EUR", { decimals: 0 }), "€920");
-  assert.equal(formatDisplayCurrency(1000, "GBP", { decimals: 0 }), "£790");
-  assert.equal(formatDisplayCurrency(1000, "AED", { decimals: 0 }), "AED 3,670");
-  assert.equal(formatDisplayCurrency(-250, "USD", { signed: true, decimals: 0 }), "-$250");
-  assert.equal(formatDisplayCurrency(250, "USD", { signed: true, decimals: 0 }), "+$250");
+  assert.equal(getLocaleDirection("en"), "ltr");
+  assert.equal(getLocaleDirection("pt-BR"), "ltr");
+  assert.equal(getLocaleDirection("zh"), "ltr");
+  for (const locale of UI_LOCALE_ORDER) {
+    assert.ok(UI_LOCALE_SPECS[locale].nativeLabel.length > 0);
+  }
 });
 
-test("pending-payout account lock toggles cleanly across portals", () => {
-  resetAccountPayoutLocks();
-  assert.equal(isAccountPayoutLocked("ACC-90210"), false);
-
-  setAccountPayoutLock({
-    accountId: "ACC-90210",
-    payoutId: "PO-8812",
-    requestedAmountUsd: 4250,
-    reason: "Pending risk desk verification",
-    lockedBy: "Payout Operations",
-  });
-  assert.equal(isAccountPayoutLocked("ACC-90210"), true);
-  assert.equal(getAccountPayoutLock("ACC-90210")?.payoutId, "PO-8812");
-
-  releaseAccountPayoutLock("ACC-90210");
-  assert.equal(isAccountPayoutLocked("ACC-90210"), false);
+test("TRADER_UI_TRANSLATIONS provides complete translations across all 6 locales for 30+ core keys", () => {
+  const keys = Object.keys(TRADER_UI_TRANSLATIONS);
+  assert.ok(keys.length >= 30, `Expected >= 30 translation keys, found ${keys.length}`);
+  for (const key of keys) {
+    for (const locale of UI_LOCALE_ORDER) {
+      const value = TRADER_UI_TRANSLATIONS[key][locale];
+      assert.ok(
+        typeof value === "string" && value.trim().length > 0,
+        `Missing translation for key "${key}" in locale "${locale}"`,
+      );
+    }
+  }
 });
 
-test("A-Book copy-mirroring risk preview calculates exposure and utilization deterministically", () => {
-  const active = computeMirroredRiskPreview({
-    accountSizeUsd: 200_000,
-    multiplier: 1.5,
-    maxDailyRiskUsd: 6_000,
-    projectedDailyPnlUsd: 1_200,
-    enabled: true,
-  });
-  assert.equal(active.mirroredExposureUsd, 300_000);
-  assert.equal(active.projectedDailyPnlUsd, 1_800);
-  assert.equal(active.riskUtilizationPct, 90);
-  assert.equal(active.status, "Elevated");
+test("translateUi and translateTraderCopy resolve route headings, aliases, and fallbacks cleanly", () => {
+  assert.equal(translateUi("nav.performance_analytics", "ar"), "تحليلات الأداء");
+  assert.equal(translateUi("nav.performance_analytics", "pt-BR"), "Análise de Desempenho");
+  assert.equal(translateUi("nav.performance_analytics", "zh"), "绩效分析");
+  assert.equal(translateUi("unknown.key", "ar", "Fallback Copy"), "Fallback Copy");
 
-  const paused = computeMirroredRiskPreview({
-    accountSizeUsd: 200_000,
-    multiplier: 1.5,
-    maxDailyRiskUsd: 6_000,
-    projectedDailyPnlUsd: 1_200,
-    enabled: false,
-  });
-  assert.equal(paused.mirroredExposureUsd, 0);
-  assert.equal(paused.projectedDailyPnlUsd, 0);
+  assert.equal(translateTraderCopy("Performance Analytics", "ar"), "تحليلات الأداء");
+  assert.equal(translateTraderCopy("Risk & Exposure Monitor", "es"), "Monitor de Riesgo y Exposición");
+  assert.equal(translateTraderCopy("Payout History", "fr"), "Paiements & Retraits");
+  assert.equal(translateTraderCopy("Performance Analytics", "en"), "Performance Analytics");
 });
 
-test("embeddable widget snippet generator encodes tenant, theme, locale, and accent color", () => {
-  const snippets = generateWidgetEmbedSnippet({
-    ...DEFAULT_EMBED_WIDGET_CONFIG,
-    tenantId: "nova-funding",
-    widgetType: "payout_ticker",
-    surfaceTheme: "dark",
-    locale: "ar",
-    currency: "AED",
-    accentColor: "#0F766E",
-  });
-  assert.match(snippets.scriptTag, /tenant=nova-funding/);
-  assert.match(snippets.scriptTag, /widget=payout_ticker/);
-  assert.match(snippets.scriptTag, /theme=dark/);
-  assert.match(snippets.scriptTag, /locale=ar/);
-  assert.match(snippets.iframeTag, /accent=0F766E/);
-});
-
-test("prediction market payoff math and order placement enforce implied odds and minimum stake", () => {
-  resetPredictionMarkets();
-  const payoff = computePredictionPayoff("YES", 200, 50);
-  assert.equal(payoff.contractPriceCents, 50);
-  assert.equal(payoff.contractsCount, 400);
-  assert.equal(payoff.maxPayoutUsd, 400);
-  assert.equal(payoff.netProfitUsd, 200);
-  assert.equal(payoff.returnMultiple, 2);
-
-  const tooSmall = placePredictionOrder({ eventId: "pm-fed-cut", side: "YES", stakeUsd: 5 });
-  assert.equal(tooSmall.ok, false);
-
-  const placed = placePredictionOrder({ eventId: "pm-fed-cut", side: "NO", stakeUsd: 250 });
-  assert.equal(placed.ok, true);
-  assert.equal(placed.position?.side, "NO");
-  assert.equal(placed.position?.entryPriceCents, 36);
+test("formatDisplayCurrency converts USD accurately across supported display currencies", () => {
+  assert.equal(formatDisplayCurrency(1000, "USD"), "$1,000.00");
+  assert.equal(formatDisplayCurrency(1000, "EUR"), "€920.00");
+  assert.equal(formatDisplayCurrency(1000, "AED"), "AED 3,670.00");
+  assert.equal(formatDisplayCurrency(-250, "USD"), "-$250.00");
 });

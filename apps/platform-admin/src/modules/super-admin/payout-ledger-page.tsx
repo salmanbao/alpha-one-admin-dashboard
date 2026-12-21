@@ -219,7 +219,7 @@ export function PayoutLedgerPage() {
         icon={ArrowRight}
         actions={
           <Button variant="outline" size="sm" onClick={exportCsv} disabled={filtered.length === 0}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -283,12 +283,12 @@ export function PayoutLedgerPage() {
         {/* Filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center mb-4">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search reference, trader, tenant, reason…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <Select value={tenantFilter} onValueChange={setTenantFilter}>
@@ -341,7 +341,7 @@ export function PayoutLedgerPage() {
           <div className="mb-3 flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Filters active</span>
             <Button variant="ghost" size="sm" onClick={() => { setTenantFilter("all"); setTypeFilter("all"); setSearch(""); setDateFrom(""); setDateTo(""); }}>
-              <X className="mr-1 h-3 w-3" /> Clear
+              <X className="me-1 h-3 w-3" /> Clear
             </Button>
           </div>
         )}

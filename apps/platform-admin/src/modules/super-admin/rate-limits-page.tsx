@@ -208,13 +208,13 @@ export function RateLimitsPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("api-keys")}>
-              <Key className="mr-1 h-4 w-4" /> API Keys
+              <Key className="me-1 h-4 w-4" /> API Keys
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate("api-analytics")}>
-              <Activity className="mr-1 h-4 w-4" /> API Analytics
+              <Activity className="me-1 h-4 w-4" /> API Analytics
             </Button>
             <Button size="sm" onClick={openCreateTier}>
-              <Zap className="mr-1 h-4 w-4" /> Create Tier
+              <Zap className="me-1 h-4 w-4" /> Create Tier
             </Button>
           </>
         }
@@ -251,12 +251,12 @@ export function RateLimitsPage() {
                       <>
                         <Button size="sm" variant="ghost" onClick={cancelEdit}>Cancel</Button>
                         <Button size="sm" onClick={() => saveEdit(tier.id)}>
-                          <Save className="mr-1 h-3 w-3" /> Save
+                          <Save className="me-1 h-3 w-3" /> Save
                         </Button>
                       </>
                     ) : (
                       <Button size="sm" variant="outline" onClick={() => startEdit(tier.id, tier)}>
-                        <Settings2 className="mr-1 h-3 w-3" /> Edit
+                        <Settings2 className="me-1 h-3 w-3" /> Edit
                       </Button>
                     )}
                   </div>
@@ -346,7 +346,7 @@ export function RateLimitsPage() {
                       variant="ghost"
                       onClick={() => openPolicyDialog(tier)}
                     >
-                      <Settings2 className="mr-1 h-3 w-3" /> Change Policy
+                      <Settings2 className="me-1 h-3 w-3" /> Change Policy
                     </Button>
                   )}
                 </div>

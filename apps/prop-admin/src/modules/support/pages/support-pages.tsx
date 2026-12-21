@@ -327,7 +327,7 @@ export function SupportOverviewPage() {
         actions={
           caps.canCreateTicket ? (
             <Button size="sm" className="whitespace-nowrap" onClick={() => setNewOpen(true)}>
-              <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
+              <Inbox className="me-1.5 h-4 w-4" /> New Ticket
             </Button>
           ) : undefined
         }
@@ -349,7 +349,7 @@ export function SupportOverviewPage() {
                 className="h-7 whitespace-nowrap px-2 text-xs"
                 onClick={() => navigate("support-tickets")}
               >
-                View all tickets <ArrowRight className="ml-1 h-3 w-3" />
+                View all tickets <ArrowRight className="ms-1 h-3 w-3" />
               </Button>
             </div>
             <DataTable
@@ -641,7 +641,7 @@ export function SupportTicketsPage() {
         actions={
           caps.canCreateTicket ? (
             <Button size="sm" className="whitespace-nowrap" onClick={() => setNewOpen(true)}>
-              <Inbox className="mr-1.5 h-4 w-4" /> New Ticket
+              <Inbox className="me-1.5 h-4 w-4" /> New Ticket
             </Button>
           ) : undefined
         }
@@ -874,7 +874,7 @@ export function SupportTicketsPage() {
                                 setCannedOpen(false);
                                 toast({ title: `Inserted "${macro.title}"` });
                               }}
-                              className="rounded border bg-background p-2 text-left hover:bg-muted/50 transition"
+                              className="rounded border bg-background p-2 text-start hover:bg-muted/50 transition"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-semibold text-foreground">{macro.title}</span>
@@ -919,7 +919,7 @@ export function SupportTicketsPage() {
                               type="button"
                               aria-label={`Remove ${fileName}`}
                               onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}
-                              className="ml-1 text-muted-foreground hover:text-foreground"
+                              className="ms-1 text-muted-foreground hover:text-foreground"
                             >
                               ×
                             </button>
@@ -1412,7 +1412,7 @@ export function SupportKnowledgePage() {
         actions={
           caps.canManageKnowledgeBase ? (
             <Button size="sm" className="whitespace-nowrap" onClick={openCreateModal}>
-              <Plus className="mr-1.5 h-4 w-4" /> New Article
+              <Plus className="me-1.5 h-4 w-4" /> New Article
             </Button>
           ) : undefined
         }
@@ -1421,13 +1421,13 @@ export function SupportKnowledgePage() {
         {/* Search & Category Filter Toolbar */}
         <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 max-w-md">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search guides, drawdown rules, payout timelines…"
               aria-label="Search knowledge base"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter articles by category">

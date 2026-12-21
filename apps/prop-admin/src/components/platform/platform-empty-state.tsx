@@ -29,7 +29,7 @@ export function PlatformEmptyState({
           <p className="mt-1 text-sm text-muted-foreground">{description}</p>
         </div>
         {steps.length > 0 && (
-          <ol className="space-y-3 text-left">
+          <ol className="space-y-3 text-start">
             {steps.map((s, i) => (
               <li key={s} className="flex items-start gap-3 rounded-xl bg-muted/50 px-4 py-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-bold">{i + 1}</span>

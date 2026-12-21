@@ -329,14 +329,14 @@ export function ComplianceReportsPage() {
               </Badge>
             ) : null}
             <Button variant="outline" size="sm" onClick={() => setSanctionsSheetOpen(true)}>
-              <ShieldBan className="mr-1 h-4 w-4" /> Fleet Sanctions ({restrictedCountries.length + governance.sanctionedIdentities.length})
+              <ShieldBan className="me-1 h-4 w-4" /> Fleet Sanctions ({restrictedCountries.length + governance.sanctionedIdentities.length})
             </Button>
             <Button variant="outline" size="sm" onClick={() => setShowSchedules(!showSchedules)}>
-              <Calendar className="mr-1 h-4 w-4" /> {showSchedules ? "Hide" : "Show"} Schedules
+              <Calendar className="me-1 h-4 w-4" /> {showSchedules ? "Hide" : "Show"} Schedules
             </Button>
             {canManageCompliance ? (
               <Button size="sm" onClick={() => setGenOpen(true)}>
-                <Plus className="mr-1 h-4 w-4" /> Generate Report
+                <Plus className="me-1 h-4 w-4" /> Generate Report
               </Button>
             ) : null}
           </>
@@ -396,12 +396,12 @@ export function ComplianceReportsPage() {
               </p>
             </div>
             <Button size="sm" variant="outline" onClick={() => setSanctionsSheetOpen(true)}>
-              <ShieldBan className="mr-1.5 h-3.5 w-3.5" /> {canManageCompliance ? "Manage Blacklist" : "Inspect Blacklist"}
+              <ShieldBan className="me-1.5 h-3.5 w-3.5" /> {canManageCompliance ? "Manage Blacklist" : "Inspect Blacklist"}
             </Button>
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground mr-1">Restricted Countries:</span>
+              <span className="text-xs font-medium text-muted-foreground me-1">Restricted Countries:</span>
               {restrictedCountries.length === 0 ? (
                 <span className="text-xs text-muted-foreground">None restricted</span>
               ) : (
@@ -413,7 +413,7 @@ export function ComplianceReportsPage() {
               )}
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground mr-1">
+              <span className="text-xs font-medium text-muted-foreground me-1">
                 Fleet-Banned Identities ({governance.sanctionedIdentities.length}):
               </span>
               {governance.sanctionedIdentities.slice(0, 5).map((s) => (
@@ -428,12 +428,12 @@ export function ComplianceReportsPage() {
         {/* Filter & Search Bar */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search report name, period, or section…"
-              className="pl-8"
+              className="ps-8"
               aria-label="Search compliance reports"
             />
           </div>
@@ -456,14 +456,14 @@ export function ComplianceReportsPage() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Period</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Sections</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Generated</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Size</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Name</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Type</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Period</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Sections</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Generated</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Size</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -532,7 +532,7 @@ export function ComplianceReportsPage() {
                 <h2 className="text-base font-semibold">Scheduled Reports</h2>
                 {canManageCompliance ? (
                   <Button size="sm" onClick={() => setSchedOpen(true)}>
-                    <Plus className="mr-1 h-3 w-3" /> Add Schedule
+                    <Plus className="me-1 h-3 w-3" /> Add Schedule
                   </Button>
                 ) : null}
               </div>
@@ -542,14 +542,14 @@ export function ComplianceReportsPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Type</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Frequency</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Next Run</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Delivery</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Status</th>
+                      <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Name</th>
+                      <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Type</th>
+                      <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Frequency</th>
+                      <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Next Run</th>
+                      <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Delivery</th>
+                      <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Status</th>
                       {canManageCompliance ? (
-                        <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Actions</th>
+                        <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Actions</th>
                       ) : null}
                     </tr>
                   </thead>
@@ -641,12 +641,12 @@ export function ComplianceReportsPage() {
                 <Button variant="outline" onClick={() => setSelectedReport(null)}>Close</Button>
                 {selectedRpt.status === "completed" && (
                   <Button onClick={() => { downloadReport(selectedRpt.id); toast({ title: "Download started", description: `${selectedRpt.name} PDF download initiated.` }); }}>
-                    <Download className="mr-1 h-4 w-4" /> Download PDF
+                    <Download className="me-1 h-4 w-4" /> Download PDF
                   </Button>
                 )}
                 {selectedRpt.status !== "completed" && canManageCompliance && (
                   <Button onClick={() => { runReport(selectedRpt.id); toast({ title: "Report queued", description: `Triggering regeneration of ${selectedRpt.name}.` }); }}>
-                    <RefreshCw className="mr-1 h-4 w-4" /> Regenerate
+                    <RefreshCw className="me-1 h-4 w-4" /> Regenerate
                   </Button>
                 )}
               </div>
@@ -712,7 +712,7 @@ export function ComplianceReportsPage() {
             <DialogFooter>
               <Button variant="outline" onClick={() => setGenOpen(false)}>Cancel</Button>
               <Button onClick={generateReport} disabled={genSections.length === 0}>
-                <Play className="mr-1 h-4 w-4" /> Generate
+                <Play className="me-1 h-4 w-4" /> Generate
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -780,7 +780,7 @@ export function ComplianceReportsPage() {
             <DialogFooter>
               <Button variant="outline" onClick={() => setSchedOpen(false)}>Cancel</Button>
               <Button onClick={addSchedule}>
-                <Calendar className="mr-1 h-4 w-4" /> Create Schedule
+                <Calendar className="me-1 h-4 w-4" /> Create Schedule
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -883,7 +883,7 @@ export function ComplianceReportsPage() {
                         disabled={!newIdentityValue.trim()}
                         onClick={addSanctionedIdentity}
                       >
-                        <Plus className="mr-1 h-3.5 w-3.5" /> Block
+                        <Plus className="me-1 h-3.5 w-3.5" /> Block
                       </Button>
                     </div>
                   </>

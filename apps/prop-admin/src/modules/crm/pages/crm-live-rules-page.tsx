@@ -567,7 +567,7 @@ export function CrmLiveRulesPage() {
               title={invalid}
               className="border-destructive/60 bg-destructive/10 text-destructive"
             >
-              <AlertTriangle className="mr-1 h-3 w-3" /> Invalid
+              <AlertTriangle className="me-1 h-3 w-3" /> Invalid
             </Badge>
           );
         }
@@ -576,7 +576,7 @@ export function CrmLiveRulesPage() {
             variant="outline"
             className="border-amber-500/60 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
           >
-            <AlertTriangle className="mr-1 h-3 w-3" /> Unsaved
+            <AlertTriangle className="me-1 h-3 w-3" /> Unsaved
           </Badge>
         ) : applied[a.id] ? (
           <StatusBadge tone="info">Override</StatusBadge>
@@ -600,7 +600,7 @@ export function CrmLiveRulesPage() {
               onClick={() => requestRevert(a)}
               title="Revert this account to its baseline rules"
             >
-              <Undo2 className="mr-1 h-3.5 w-3.5" /> Revert
+              <Undo2 className="me-1 h-3.5 w-3.5" /> Revert
             </Button>
           )}
           {isDirty(a) && (
@@ -612,14 +612,14 @@ export function CrmLiveRulesPage() {
                 onClick={() => discard(a)}
                 aria-label={`Discard unsaved rule edits for ${a.traderName}`}
               >
-                <RotateCcw className="mr-1 h-3.5 w-3.5" /> Discard
+                <RotateCcw className="me-1 h-3.5 w-3.5" /> Discard
               </Button>
               <Button
                 size="sm"
                 className="h-8 px-2.5 text-xs"
                 onClick={() => requestApply(a)}
               >
-                <Save className="mr-1 h-3.5 w-3.5" /> Apply
+                <Save className="me-1 h-3.5 w-3.5" /> Apply
               </Button>
             </>
           )}
@@ -744,7 +744,7 @@ export function CrmLiveRulesPage() {
                       ))}
                     </p>
                   </div>
-                  <div className="shrink-0 text-right text-xs text-muted-foreground">
+                  <div className="shrink-0 text-end text-xs text-muted-foreground">
                     <p className="font-medium text-foreground">{entry.actor}</p>
                     <p className="font-mono">{entry.at}</p>
                   </div>

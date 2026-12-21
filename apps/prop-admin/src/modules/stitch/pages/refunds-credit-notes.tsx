@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -90,7 +90,7 @@ const INITIAL_RECORDS: RefundRecord[] = [
     traderName: "Matteo Rossi",
     traderEmail: "m.rossi@milano.it",
     traderInitials: "MR",
-    avatarBg: "bg-primary-fixed text-on-primary-fixed-variant",
+    avatarBg: "bg-primary-fixed text-primary-foreground-fixed-variant",
     originalAmount: 3000,
     amount: 1500,
     type: "Partial Refund",
@@ -138,7 +138,7 @@ const INITIAL_RECORDS: RefundRecord[] = [
     traderName: "Amara Okafor",
     traderEmail: "okafor.a@lagostrade.ng",
     traderInitials: "AO",
-    avatarBg: "bg-primary-container text-on-primary-container",
+    avatarBg: "bg-primary-container text-primary-foreground-container",
     originalAmount: 2400,
     amount: 2400,
     type: "Credit Note",
@@ -186,7 +186,7 @@ const INITIAL_RECORDS: RefundRecord[] = [
     traderName: "Liam Gallagher",
     traderEmail: "lgallagher@uktraders.co.uk",
     traderInitials: "LG",
-    avatarBg: "bg-error-container text-on-error-container",
+    avatarBg: "bg-error-container text-destructive-foreground-container",
     originalAmount: 4800,
     amount: 4800,
     type: "Full Refund",
@@ -234,7 +234,7 @@ const INITIAL_RECORDS: RefundRecord[] = [
     traderName: "Hana Takahashi",
     traderEmail: "h.takahashi@tokyoprop.jp",
     traderInitials: "HT",
-    avatarBg: "bg-primary-fixed text-on-primary-fixed-variant",
+    avatarBg: "bg-primary-fixed text-primary-foreground-fixed-variant",
     originalAmount: 2500,
     amount: 2500,
     type: "Full Refund",
@@ -418,7 +418,7 @@ export function RefundsCreditNotesStitchPage() {
       traderName: selectedInvoice.traderName,
       traderEmail: selectedInvoice.traderEmail,
       traderInitials: selectedInvoice.initials,
-      avatarBg: isCredit ? "bg-primary-fixed text-on-primary-fixed-variant" : "bg-secondary-container text-on-secondary-container",
+      avatarBg: isCredit ? "bg-primary-fixed text-primary-foreground-fixed-variant" : "bg-secondary-container text-on-secondary-container",
       originalAmount: selectedInvoice.total,
       amount: parsedAmt,
       type: formType,
@@ -491,24 +491,24 @@ export function RefundsCreditNotesStitchPage() {
       <div className="flex flex-col w-full space-y-6 pb-12">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-surface-container-low p-5 rounded-xl shadow-sm">
           <div className="space-y-2">
-            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-tsc uppercase font-label">
+            <div className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase font-label">
               <span>Financial Ledger</span>
-              <MsIcon name="chevron_right" className="text-[13px] text-outline" />
+              <PortalIcon name="chevron_right" className="text-[13px] text-outline" />
               <span>Accounting &amp; Reconciliation</span>
-              <MsIcon name="chevron_right" className="text-[13px] text-outline" />
+              <PortalIcon name="chevron_right" className="text-[13px] text-outline" />
               <span className="text-primary font-bold">Refunds &amp; Credit Notes</span>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase bg-surface-container-highest text-on-surface-variant">
-                <MsIcon name="verified_user" className="text-[13px] text-tertiary" />
+                <PortalIcon name="verified_user" className="text-[13px] text-tertiary" />
                 SOX 404 / ASC 606 Revenue Contra
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase bg-surface-container-highest text-on-surface-variant">
-                <MsIcon name="data_object" className="text-[13px] text-primary" />
+                <PortalIcon name="data_object" className="text-[13px] text-primary" />
                 SEC Rule 17a-4 WORM Ledger
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold tracking-wider uppercase bg-secondary-container text-on-secondary-container">
-                <MsIcon name="policy" className="text-[13px]" />
+                <PortalIcon name="policy" className="text-[13px]" />
                 Dual-Control Threshold ($5,000)
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-semibold bg-surface-bright text-on-surface-variant">
@@ -538,16 +538,16 @@ export function RefundsCreditNotesStitchPage() {
                 toast({ title: "Ledger CSV exported", description: `Exported ${filteredRecords.length} reversal records.` });
               }}
             >
-              <MsIcon name="download" className="text-[16px] text-tsc" />
+              <PortalIcon name="download" className="text-[16px] text-muted-foreground" />
               Export CSV
             </button>
             <button
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl bg-primary hover:bg-primary/90 text-on-primary shadow-sm transition-all hover:shadow"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm transition-all hover:shadow"
               id="btn-new-refund"
               type="button"
               onClick={() => setCreateOpen(true)}
             >
-              <MsIcon name="add_circle" className="text-[16px]" />
+              <PortalIcon name="add_circle" className="text-[16px]" />
               + New Refund
             </button>
           </div>
@@ -556,13 +556,13 @@ export function RefundsCreditNotesStitchPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
           <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-tsc uppercase tracking-wider">Pending Refunds</span>
-              <MsIcon name="hourglass_top" className="p-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant text-[16px]" />
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Pending Refunds</span>
+              <PortalIcon name="hourglass_top" className="p-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant text-[16px]" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-on-surface">{pendingApprovals.length}</span>
-                <span className="text-xs text-tsc font-semibold">Requests</span>
+                <span className="text-xs text-muted-foreground font-semibold">Requests</span>
               </div>
               <div className="text-xs font-bold text-tertiary mt-0.5">
                 ${pendingVolume.toLocaleString("en-US", { minimumFractionDigits: 2 })} Total
@@ -570,7 +570,7 @@ export function RefundsCreditNotesStitchPage() {
             </div>
             <div className="pt-2">
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-tertiary-fixed text-on-tertiary-fixed">
-                <MsIcon name="security" className="text-[12px]" />
+                <PortalIcon name="security" className="text-[12px]" />
                 {pendingApprovals.filter((r) => r.amount >= 5000).length} Above Dual-Sign Threshold
               </span>
             </div>
@@ -578,21 +578,21 @@ export function RefundsCreditNotesStitchPage() {
 
           <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-tsc uppercase tracking-wider">Completed (30d)</span>
-              <MsIcon name="task_alt" className="p-1.5 rounded-lg bg-primary-fixed text-on-primary-fixed-variant text-[16px]" />
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Completed (30d)</span>
+              <PortalIcon name="task_alt" className="p-1.5 rounded-lg bg-primary-fixed text-primary-foreground-fixed-variant text-[16px]" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-on-surface">{34 + completedCount}</span>
-                <span className="text-xs text-tsc font-semibold">Processed</span>
+                <span className="text-xs text-muted-foreground font-semibold">Processed</span>
               </div>
               <div className="text-xs font-bold text-primary mt-0.5">
                 ${(68450 + completedVolume).toLocaleString("en-US", { minimumFractionDigits: 2 })} Settled
               </div>
             </div>
             <div className="pt-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-primary-fixed text-on-primary-fixed-variant">
-                <MsIcon name="check_circle" className="text-[12px]" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-primary-fixed text-primary-foreground-fixed-variant">
+                <PortalIcon name="check_circle" className="text-[12px]" />
                 100% Settled &amp; Reconciled
               </span>
             </div>
@@ -600,13 +600,13 @@ export function RefundsCreditNotesStitchPage() {
 
           <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-tsc uppercase tracking-wider">Credit Notes (30d)</span>
-              <MsIcon name="receipt_long" className="p-1.5 rounded-lg bg-surface-container-highest text-on-surface-variant text-[16px]" />
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Credit Notes (30d)</span>
+              <PortalIcon name="receipt_long" className="p-1.5 rounded-lg bg-surface-container-highest text-on-surface-variant text-[16px]" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-on-surface">{10 + creditNotesCount}</span>
-                <span className="text-xs text-tsc font-semibold">Issued</span>
+                <span className="text-xs text-muted-foreground font-semibold">Issued</span>
               </div>
               <div className="text-xs font-bold text-on-surface mt-0.5">
                 ${(17100 + creditNotesVolume).toLocaleString("en-US", { minimumFractionDigits: 2 })} Stored
@@ -621,21 +621,21 @@ export function RefundsCreditNotesStitchPage() {
 
           <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-tsc uppercase tracking-wider">Disputed Refunds</span>
-              <MsIcon name="gavel" className="p-1.5 rounded-lg bg-error-container text-on-error-container text-[16px]" />
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Disputed Refunds</span>
+              <PortalIcon name="gavel" className="p-1.5 rounded-lg bg-error-container text-destructive-foreground-container text-[16px]" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-error">{disputedRecords.length}</span>
-                <span className="text-xs text-tsc font-semibold">Inquiries</span>
+                <span className="text-xs text-muted-foreground font-semibold">Inquiries</span>
               </div>
               <div className="text-xs font-bold text-error mt-0.5">
                 ${disputedVolume.toLocaleString("en-US", { minimumFractionDigits: 2 })} Exposure
               </div>
             </div>
             <div className="pt-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-error-container text-on-error-container">
-                <MsIcon name="warning" className="text-[12px]" />
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-error-container text-destructive-foreground-container">
+                <PortalIcon name="warning" className="text-[12px]" />
                 Chargeback Defense Active
               </span>
             </div>
@@ -643,18 +643,18 @@ export function RefundsCreditNotesStitchPage() {
 
           <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between space-y-3 relative overflow-hidden">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-tsc uppercase tracking-wider">Avg Processing SLA</span>
-              <MsIcon name="speed" className="p-1.5 rounded-lg bg-primary-fixed text-on-primary-fixed-variant text-[16px]" />
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Avg Processing SLA</span>
+              <PortalIcon name="speed" className="p-1.5 rounded-lg bg-primary-fixed text-primary-foreground-fixed-variant text-[16px]" />
             </div>
             <div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-2xl font-bold text-primary">1.8h</span>
-                <span className="text-xs text-tsc font-semibold">SLA: &lt; 4.0h</span>
+                <span className="text-xs text-muted-foreground font-semibold">SLA: &lt; 4.0h</span>
               </div>
-              <div className="text-xs font-bold text-tsc mt-0.5">Desk Efficiency 94.2%</div>
+              <div className="text-xs font-bold text-muted-foreground mt-0.5">Desk Efficiency 94.2%</div>
             </div>
             <div className="pt-2">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-primary-fixed text-on-primary-fixed-variant">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-primary-fixed text-primary-foreground-fixed-variant">
                 Median: 42 mins
               </span>
             </div>
@@ -665,7 +665,7 @@ export function RefundsCreditNotesStitchPage() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-container p-4 rounded-lg">
             <div className="flex items-start sm:items-center gap-3">
               <div className="p-2.5 rounded-lg bg-tertiary text-on-tertiary shadow-sm">
-                <MsIcon name="shield_person" className="text-[22px]" />
+                <PortalIcon name="shield_person" className="text-[22px]" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -674,13 +674,13 @@ export function RefundsCreditNotesStitchPage() {
                     {pendingApprovals.length} Pending Sign-Off{pendingApprovals.length === 1 ? "" : "s"}
                   </span>
                 </div>
-                <p className="text-xs text-tsc mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Under SOX 404 &amp; FINRA Rule 4511, customer reversals and credit notes exceeding $5,000.00 require secondary desk controller sign-off.
                 </p>
               </div>
             </div>
-            <div className="text-right sm:border-l border-outline-variant/30 pl-4">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-tsc">Awaiting Disbursement</div>
+            <div className="text-end sm:border-s border-border/30 ps-4">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Awaiting Disbursement</div>
               <div className="font-headline font-bold text-xl text-primary">
                 ${pendingVolume.toLocaleString("en-US", { minimumFractionDigits: 2 })}
               </div>
@@ -688,7 +688,7 @@ export function RefundsCreditNotesStitchPage() {
           </div>
 
           {pendingApprovals.length === 0 ? (
-            <div className="bg-surface-bright rounded-xl p-6 text-center text-xs text-tsc">
+            <div className="bg-surface-bright rounded-xl p-6 text-center text-xs text-muted-foreground">
               All dual-control approval requests have been processed.
             </div>
           ) : (
@@ -714,9 +714,9 @@ export function RefundsCreditNotesStitchPage() {
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                             item.type === "Full Refund"
-                              ? "bg-error-container text-on-error-container"
+                              ? "bg-error-container text-destructive-foreground-container"
                               : item.type === "Credit Note"
-                              ? "bg-primary-fixed text-on-primary-fixed-variant"
+                              ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                               : "bg-secondary-container text-on-secondary-container"
                           }`}
                         >
@@ -726,26 +726,26 @@ export function RefundsCreditNotesStitchPage() {
                       <div className="flex items-center justify-between">
                         <div>
                           <div className="text-sm font-bold text-on-surface">{item.traderName}</div>
-                          <div className="text-xs text-tsc font-mono">
+                          <div className="text-xs text-muted-foreground font-mono">
                             {item.invoiceId} · {item.accountLabel.split(" · ")[0]}
                           </div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-end">
                           <span className={`font-headline text-lg font-bold ${isCredit ? "text-primary" : "text-error"}`}>
                             {isCredit ? "+" : "-"}${item.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                           </span>
-                          <div className="text-[10px] text-tsc">{item.settlementRail.split(" (")[0]}</div>
+                          <div className="text-[10px] text-muted-foreground">{item.settlementRail.split(" (")[0]}</div>
                         </div>
                       </div>
                       <div className="text-xs text-on-surface-variant bg-surface-container p-2.5 rounded-lg">
-                        <span className="font-bold text-tsc">Reason:</span> {item.reasonDetail}
+                        <span className="font-bold text-muted-foreground">Reason:</span> {item.reasonDetail}
                       </div>
-                      <div className="text-[11px] text-tsc flex items-center gap-1.5">
-                        <MsIcon name="person" className="text-[14px]" />
+                      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                        <PortalIcon name="person" className="text-[14px]" />
                         Maker: <span className="font-semibold text-on-surface">{item.makerRole}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 pt-2 border-t border-outline-variant/20">
+                    <div className="flex items-center gap-2 pt-2 border-t border-border/20">
                       <button
                         className="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors"
                         type="button"
@@ -754,14 +754,14 @@ export function RefundsCreditNotesStitchPage() {
                         Review
                       </button>
                       <button
-                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-error-container text-on-error-container hover:bg-error-container/80 transition-colors"
+                        className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-error-container text-destructive-foreground-container hover:bg-error-container/80 transition-colors"
                         type="button"
                         onClick={() => handleTransitionRecord(item, "Rejected", "Reversal rejected")}
                       >
                         Reject
                       </button>
                       <button
-                        className="flex-1 py-1.5 text-xs font-bold rounded-lg bg-primary hover:bg-primary/90 text-on-primary transition-colors shadow-sm"
+                        className="flex-1 py-1.5 text-xs font-bold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors shadow-sm"
                         type="button"
                         onClick={() =>
                           handleTransitionRecord(
@@ -784,9 +784,9 @@ export function RefundsCreditNotesStitchPage() {
         <div className="bg-surface-container-low p-4 rounded-xl shadow-sm space-y-3">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-3">
             <div className="lg:col-span-2 relative">
-              <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[18px]" />
+              <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-outline text-[18px]" />
               <input
-                className="w-full bg-surface pl-9 pr-3 py-2 text-xs rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                className="w-full bg-surface ps-9 pe-3 py-2 text-xs rounded-lg text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                 placeholder="Search refund reference, invoice ID, trader..."
                 type="text"
                 value={searchQuery}
@@ -853,22 +853,22 @@ export function RefundsCreditNotesStitchPage() {
                 onClick={() => setDateRangeIdx((i) => (i + 1) % DATE_RANGES.length)}
               >
                 <div className="flex items-center gap-1.5 truncate">
-                  <MsIcon name="date_range" className="text-[16px] text-tsc" />
+                  <PortalIcon name="date_range" className="text-[16px] text-muted-foreground" />
                   <span className="truncate">{DATE_RANGES[dateRangeIdx]}</span>
                 </div>
-                <MsIcon name="expand_more" className="text-[14px] text-outline" />
+                <PortalIcon name="expand_more" className="text-[14px] text-outline" />
               </button>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-outline-variant/20 text-xs">
-            <div className="flex items-center gap-2 text-tsc">
-              <MsIcon name="tune" className="text-[14px]" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-border/20 text-xs">
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <PortalIcon name="tune" className="text-[14px]" />
               <span>
                 Showing <strong className="text-on-surface">{filteredRecords.length}</strong> of{" "}
                 <strong className="text-on-surface">{records.length}</strong> records
               </span>
-              <span className="text-outline-variant">|</span>
+              <span className="text-muted-foreground/60">|</span>
               <span>
                 Filtered Volume:{" "}
                 <strong className="text-primary font-mono font-bold">
@@ -889,7 +889,7 @@ export function RefundsCreditNotesStitchPage() {
                   setCurrentPage(1);
                 }}
               >
-                <MsIcon name="filter_alt_off" className="text-[14px]" />
+                <PortalIcon name="filter_alt_off" className="text-[14px]" />
                 Reset Filters
               </button>
             </div>
@@ -898,14 +898,14 @@ export function RefundsCreditNotesStitchPage() {
 
         <div className="bg-surface-container-low rounded-xl shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs whitespace-nowrap">
-              <thead className="bg-surface-container text-tsc font-bold uppercase tracking-wider text-[11px]">
+            <table className="w-full text-start text-xs whitespace-nowrap">
+              <thead className="bg-surface-container text-muted-foreground font-bold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3.5 px-4">Reference</th>
                   <th className="py-3.5 px-3">Original Invoice</th>
                   <th className="py-3.5 px-4">Trader</th>
-                  <th className="py-3.5 px-3 text-right">Original Amt</th>
-                  <th className="py-3.5 px-4 text-right">Reversal / Credit</th>
+                  <th className="py-3.5 px-3 text-end">Original Amt</th>
+                  <th className="py-3.5 px-4 text-end">Reversal / Credit</th>
                   <th className="py-3.5 px-3">Type</th>
                   <th className="py-3.5 px-3">Reason</th>
                   <th className="py-3.5 px-3">Status</th>
@@ -914,10 +914,10 @@ export function RefundsCreditNotesStitchPage() {
                   <th className="py-3.5 px-4 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-outline-variant/20 font-body">
+              <tbody className="divide-y divide-border/20 font-body">
                 {pagedRecords.length === 0 ? (
                   <tr>
-                    <td colSpan={11} className="py-10 text-center text-tsc">
+                    <td colSpan={11} className="py-10 text-center text-muted-foreground">
                       No refunds or credit notes match your filters.
                     </td>
                   </tr>
@@ -941,7 +941,7 @@ export function RefundsCreditNotesStitchPage() {
                               type="button"
                               onClick={() => handleCopyText(rec.id, "Reference")}
                             >
-                              <MsIcon name="content_copy" className="text-[14px]" />
+                              <PortalIcon name="content_copy" className="text-[14px]" />
                             </button>
                           </div>
                         </td>
@@ -959,23 +959,23 @@ export function RefundsCreditNotesStitchPage() {
                             </div>
                             <div>
                               <div className="font-bold text-on-surface">{rec.traderName}</div>
-                              <div className="text-[11px] text-tsc">{rec.traderEmail}</div>
+                              <div className="text-[11px] text-muted-foreground">{rec.traderEmail}</div>
                             </div>
                           </div>
                         </td>
-                        <td className="py-3 px-3 text-right font-mono text-tsc">
+                        <td className="py-3 px-3 text-end font-mono text-muted-foreground">
                           ${rec.originalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </td>
-                        <td className={`py-3 px-4 text-right font-mono font-bold ${isCredit ? "text-primary" : "text-error"}`}>
+                        <td className={`py-3 px-4 text-end font-mono font-bold ${isCredit ? "text-primary" : "text-error"}`}>
                           {isCredit ? "+" : "-"}${rec.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </td>
                         <td className="py-3 px-3">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                               rec.type === "Full Refund"
-                                ? "bg-error-container text-on-error-container"
+                                ? "bg-error-container text-destructive-foreground-container"
                                 : rec.type === "Credit Note"
-                                ? "bg-primary-fixed text-on-primary-fixed-variant"
+                                ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                                 : "bg-secondary-container text-on-secondary-container"
                             }`}
                           >
@@ -1002,18 +1002,18 @@ export function RefundsCreditNotesStitchPage() {
                               rec.status === "Pending Approval"
                                 ? "bg-tertiary-fixed text-on-tertiary-fixed-variant"
                                 : rec.status === "Approved"
-                                ? "bg-primary-fixed text-on-primary-fixed-variant"
+                                ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                                 : rec.status === "Completed"
-                                ? "bg-primary text-on-primary"
+                                ? "bg-primary text-primary-foreground"
                                 : rec.status === "Disputed"
-                                ? "bg-error-container text-on-error-container"
+                                ? "bg-error-container text-destructive-foreground-container"
                                 : "bg-surface-container-highest text-outline"
                             }`}
                           >
                             {rec.status}
                           </span>
                         </td>
-                        <td className="py-3 px-3 font-mono text-tsc">
+                        <td className="py-3 px-3 font-mono text-muted-foreground">
                           <div>{rec.initiatedDate}</div>
                           <div className="text-[10px] text-outline">{rec.initiatedTime}</div>
                         </td>
@@ -1022,21 +1022,21 @@ export function RefundsCreditNotesStitchPage() {
                             <span className="w-5 h-5 rounded-full bg-primary/20 text-primary text-[10px] font-bold flex items-center justify-center">
                               {rec.initiatorInitials}
                             </span>
-                            <span className="text-tsc text-[11px]">{rec.initiator}</span>
+                            <span className="text-muted-foreground text-[11px]">{rec.initiator}</span>
                           </div>
                         </td>
                         <td className="py-3 px-4 text-center">
                           {rec.status === "Pending Approval" ? (
                             <div className="flex items-center justify-center gap-1">
                               <button
-                                className="px-2 py-1 bg-primary text-on-primary font-bold rounded text-[11px] hover:bg-primary/90 shadow-sm"
+                                className="px-2 py-1 bg-primary text-primary-foreground font-bold rounded text-[11px] hover:bg-primary/90 shadow-sm"
                                 type="button"
                                 onClick={() => handleTransitionRecord(rec, "Approved", "Reversal approved")}
                               >
                                 Approve
                               </button>
                               <button
-                                className="px-2 py-1 bg-error-container text-on-error-container hover:bg-error/20 rounded text-[11px] font-semibold"
+                                className="px-2 py-1 bg-error-container text-destructive-foreground-container hover:bg-error/20 rounded text-[11px] font-semibold"
                                 type="button"
                                 onClick={() => handleTransitionRecord(rec, "Rejected", "Reversal rejected")}
                               >
@@ -1053,7 +1053,7 @@ export function RefundsCreditNotesStitchPage() {
                                 View
                               </button>
                               <button
-                                className="px-2 py-1 bg-primary text-on-primary font-bold rounded text-[11px]"
+                                className="px-2 py-1 bg-primary text-primary-foreground font-bold rounded text-[11px]"
                                 type="button"
                                 onClick={() => handleTransitionRecord(rec, "Completed", "Settlement completed")}
                               >
@@ -1078,8 +1078,8 @@ export function RefundsCreditNotesStitchPage() {
             </table>
           </div>
 
-          <div className="p-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-outline-variant/20">
-            <div className="text-xs text-tsc">
+          <div className="p-4 bg-surface-container-low flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-border/20">
+            <div className="text-xs text-muted-foreground">
               Showing records{" "}
               <span className="font-bold text-on-surface">
                 {filteredRecords.length === 0 ? 0 : (safePage - 1) * pageSize + 1} -{" "}
@@ -1094,7 +1094,7 @@ export function RefundsCreditNotesStitchPage() {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               >
-                <MsIcon name="chevron_left" className="text-[16px]" />
+                <PortalIcon name="chevron_left" className="text-[16px]" />
               </button>
               {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
                 <button
@@ -1102,7 +1102,7 @@ export function RefundsCreditNotesStitchPage() {
                   type="button"
                   className={`w-8 h-8 rounded-lg text-xs ${
                     pageNum === safePage
-                      ? "bg-primary text-on-primary font-bold shadow-sm"
+                      ? "bg-primary text-primary-foreground font-bold shadow-sm"
                       : "bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold"
                   }`}
                   onClick={() => setCurrentPage(pageNum)}
@@ -1116,19 +1116,19 @@ export function RefundsCreditNotesStitchPage() {
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               >
-                <MsIcon name="chevron_right" className="text-[16px]" />
+                <PortalIcon name="chevron_right" className="text-[16px]" />
               </button>
             </div>
           </div>
         </div>
 
-        <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col lg:flex-row items-center justify-between gap-3 text-xs text-tsc">
+        <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col lg:flex-row items-center justify-between gap-3 text-xs text-muted-foreground">
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 text-on-surface font-semibold">
-              <MsIcon name="verified" className="text-primary text-[18px]" />
+              <PortalIcon name="verified" className="text-primary text-[18px]" />
               <span>SEC Rule 17a-4 Electronic Records Attestation</span>
             </div>
-            <div className="font-mono text-[11px] bg-surface-container px-2.5 py-1 rounded text-outline-variant select-all">
+            <div className="font-mono text-[11px] bg-surface-container px-2.5 py-1 rounded text-muted-foreground/60 select-all">
               SHA-256 Merkle Root: 0x9f4a88e1bb42f1a6603a98c772e0d35511bcf01a42c0
             </div>
           </div>
@@ -1138,7 +1138,7 @@ export function RefundsCreditNotesStitchPage() {
               <span className="font-semibold text-on-surface">Double-Entry Reconciled</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <MsIcon name="done_all" className="text-primary text-[14px]" />
+              <PortalIcon name="done_all" className="text-primary text-[14px]" />
               <span>
                 Daily Contra Checksum: <strong className="text-primary uppercase">Pass</strong>
               </span>
@@ -1155,7 +1155,7 @@ export function RefundsCreditNotesStitchPage() {
           >
             <section
               aria-labelledby="slideover-title"
-              className="w-full max-w-[680px] h-full bg-surface-bright shadow-2xl flex flex-col justify-between overflow-hidden rounded-l-2xl animate-in slide-in-from-right duration-300"
+              className="w-full max-w-[680px] h-full bg-surface-bright shadow-2xl flex flex-col justify-between overflow-hidden rounded-s-2xl animate-in slide-in-from-right duration-300"
               role="dialog"
               onClick={(e) => e.stopPropagation()}
             >
@@ -1180,20 +1180,20 @@ export function RefundsCreditNotesStitchPage() {
                     type="button"
                     onClick={() => setCreateOpen(false)}
                   >
-                    <MsIcon name="close" className="text-[18px]" />
+                    <PortalIcon name="close" className="text-[18px]" />
                   </button>
                 </div>
                 <h1 className="font-headline text-2xl font-bold text-on-surface tracking-tight leading-snug" id="slideover-title">
                   Issue Refund or Credit Note
                 </h1>
-                <p className="text-xs text-tsc mt-1 max-w-xl leading-relaxed">
+                <p className="text-xs text-muted-foreground mt-1 max-w-xl leading-relaxed">
                   Reverse customer receipts or allocate credit balances against historical invoices with automated double-entry GL offset.
                 </p>
               </div>
 
               <div className="flex-1 overflow-y-auto px-8 py-6 space-y-7 text-on-surface">
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Reversal Instrument Type</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Reversal Instrument Type</label>
                   <div className="grid grid-cols-3 gap-1.5 p-1 bg-surface-container rounded-xl">
                     {(
                       [
@@ -1209,7 +1209,7 @@ export function RefundsCreditNotesStitchPage() {
                           type="button"
                           className={`py-2.5 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition-all ${
                             active
-                              ? "font-bold bg-primary text-on-primary shadow-sm"
+                              ? "font-bold bg-primary text-primary-foreground shadow-sm"
                               : "font-semibold text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
                           }`}
                           onClick={() => {
@@ -1221,21 +1221,21 @@ export function RefundsCreditNotesStitchPage() {
                             }
                           }}
                         >
-                          <MsIcon name={tab.icon} className="text-[16px]" />
+                          <PortalIcon name={tab.icon} className="text-[16px]" />
                           <span>{tab.label}</span>
                         </button>
                       );
                     })}
                   </div>
                   <div className="flex items-center gap-2 px-3 py-2 bg-secondary-container/60 rounded-lg text-[11px] text-on-secondary-container">
-                    <MsIcon name="info" className="text-[15px] text-tertiary" />
+                    <PortalIcon name="info" className="text-[15px] text-tertiary" />
                     <span>Credit Note offsets future evaluation fees without triggering gateway chargeback risks.</span>
                   </div>
                 </div>
 
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                       <span>Select Original Invoice</span>
                       <span className="text-primary font-bold">(Required)</span>
                     </label>
@@ -1260,44 +1260,44 @@ export function RefundsCreditNotesStitchPage() {
                   <div className="bg-surface-container-low p-4 rounded-xl space-y-3 shadow-sm">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant font-bold text-xs">
+                        <div className="w-10 h-10 rounded-full bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant font-bold text-xs">
                           {selectedInvoice.initials}
                         </div>
                         <div>
                           <div className="text-xs font-bold text-on-surface flex items-center gap-2">
                             <span>{selectedInvoice.traderName}</span>
-                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-container-highest text-tsc font-semibold">
+                            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-surface-container-highest text-muted-foreground font-semibold">
                               {selectedInvoice.traderEmail}
                             </span>
                           </div>
-                          <div className="text-[11px] text-tsc mt-0.5 flex items-center gap-1">
-                            <MsIcon name="workspace_premium" className="text-[13px] text-tertiary" />
+                          <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1">
+                            <PortalIcon name="workspace_premium" className="text-[13px] text-tertiary" />
                             <span>{selectedInvoice.tier}</span>
                           </div>
                         </div>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant flex items-center gap-1">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                         Paid &amp; Reconciled
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-3 pt-2 text-[11px] bg-surface-container-high/60 p-3 rounded-lg">
                       <div>
-                        <span className="text-tsc block text-[10px] uppercase font-bold tracking-wider">Original Invoice Date</span>
+                        <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Original Invoice Date</span>
                         <span className="font-semibold text-on-surface mt-0.5 block">{selectedInvoice.date}</span>
                       </div>
                       <div>
-                        <span className="text-tsc block text-[10px] uppercase font-bold tracking-wider">Payment Settlement Rail</span>
+                        <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Payment Settlement Rail</span>
                         <span className="font-semibold text-on-surface mt-0.5 block">{selectedInvoice.rail}</span>
                       </div>
                       <div>
-                        <span className="text-tsc block text-[10px] uppercase font-bold tracking-wider">Original Invoice Total</span>
+                        <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Original Invoice Total</span>
                         <span className="font-mono font-bold text-on-surface text-xs mt-0.5 block">
                           ${selectedInvoice.total.toLocaleString("en-US", { minimumFractionDigits: 2 })} USD
                         </span>
                       </div>
                       <div>
-                        <span className="text-tsc block text-[10px] uppercase font-bold tracking-wider">Gateway Trace Token</span>
+                        <span className="text-muted-foreground block text-[10px] uppercase font-bold tracking-wider">Gateway Trace Token</span>
                         <span className="font-mono text-tertiary text-xs mt-0.5 block">{selectedInvoice.trace}</span>
                       </div>
                     </div>
@@ -1307,33 +1307,33 @@ export function RefundsCreditNotesStitchPage() {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center justify-between">
+                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                         <span>Refund / Contra Amount</span>
                         <span className="text-[10px] text-primary font-bold uppercase">{formType}</span>
                       </label>
                       <div className="relative">
-                        <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-on-surface-variant font-mono">
+                        <span className="absolute start-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-on-surface-variant font-mono">
                           $
                         </span>
                         <input
-                          className="w-full bg-surface-container-low pl-8 pr-16 py-2.5 text-sm font-bold font-mono text-on-surface rounded-xl shadow-sm focus:outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary"
+                          className="w-full bg-surface-container-low ps-8 pe-16 py-2.5 text-sm font-bold font-mono text-on-surface rounded-xl shadow-sm focus:outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary"
                           type="text"
                           value={formAmount}
                           onChange={(e) => setFormAmount(e.target.value)}
                         />
-                        <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-tsc uppercase tracking-wider">
+                        <span className="absolute end-3.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
                           USD
                         </span>
                       </div>
                     </div>
                     <div className="space-y-1.5">
-                      <label className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1">
+                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                         <span>Reason Category</span>
                         <span className="text-primary font-bold">(Required)</span>
                       </label>
                       <div className="relative">
                         <select
-                          className="w-full bg-surface-container-low px-3.5 py-2.5 text-xs font-semibold text-on-surface rounded-xl shadow-sm focus:outline-none appearance-none pr-8 cursor-pointer"
+                          className="w-full bg-surface-container-low px-3.5 py-2.5 text-xs font-semibold text-on-surface rounded-xl shadow-sm focus:outline-none appearance-none pe-8 cursor-pointer"
                           value={formReason}
                           onChange={(e) => setFormReason(e.target.value)}
                         >
@@ -1343,9 +1343,9 @@ export function RefundsCreditNotesStitchPage() {
                           <option>Bank / Wire Rejection Remediation</option>
                           <option>Trader Revocation Request (Uncommenced Test)</option>
                         </select>
-                        <MsIcon
+                        <PortalIcon
                           name="expand_more"
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-tsc text-[18px] pointer-events-none"
+                          className="absolute end-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[18px] pointer-events-none"
                         />
                       </div>
                     </div>
@@ -1353,11 +1353,11 @@ export function RefundsCreditNotesStitchPage() {
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <label className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center gap-1.5">
+                      <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                         <span>Regulatory &amp; Audit Justification Memo</span>
                         <span className="text-primary font-bold">(Rule 17a-4 Mandatory)</span>
                       </label>
-                      <span className="text-[10px] font-mono text-tsc">{formMemo.length} / 500 chars</span>
+                      <span className="text-[10px] font-mono text-muted-foreground">{formMemo.length} / 500 chars</span>
                     </div>
                     <textarea
                       className="w-full bg-surface-container-low p-3.5 text-xs leading-relaxed text-on-surface rounded-xl shadow-sm focus:outline-none focus:bg-surface-container-lowest focus:ring-1 focus:ring-primary resize-none"
@@ -1370,22 +1370,22 @@ export function RefundsCreditNotesStitchPage() {
                 </div>
 
                 <div className="space-y-3 bg-surface-container-low p-4 rounded-xl shadow-sm">
-                  <div className="text-xs font-bold uppercase tracking-wider text-tsc flex items-center justify-between pb-1">
+                  <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between pb-1">
                     <span>Governance &amp; Ledger Automation</span>
                     <span className="text-[10px] font-mono text-primary uppercase font-bold">Policy Profile #US-PROP-88</span>
                   </div>
                   <div className="flex items-center justify-between p-3 bg-tertiary-fixed/30 rounded-lg">
                     <div className="space-y-0.5 max-w-[420px]">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-on-surface">
-                        <MsIcon name="enhanced_encryption" className="text-[16px] text-tertiary" />
+                        <PortalIcon name="enhanced_encryption" className="text-[16px] text-tertiary" />
                         <span>Requires Secondary Dual-Control Sign-Off</span>
                       </div>
-                      <p className="text-[11px] text-tsc">
+                      <p className="text-[11px] text-muted-foreground">
                         Mandatory for contra amounts exceeding the $5,000.00 desk policy threshold.
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <MsIcon name="lock" className="text-tertiary text-[18px]" />
+                      <PortalIcon name="lock" className="text-tertiary text-[18px]" />
                       <div className="w-10 h-6 bg-tertiary rounded-full relative flex items-center px-0.5 cursor-not-allowed">
                         <div className="w-5 h-5 bg-on-tertiary rounded-full shadow translate-x-4 transition-transform"></div>
                       </div>
@@ -1394,10 +1394,10 @@ export function RefundsCreditNotesStitchPage() {
                   <div className="flex items-center justify-between p-3 bg-surface-container rounded-lg">
                     <div className="space-y-0.5 max-w-[420px]">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-on-surface">
-                        <MsIcon name="mark_email_read" className="text-[16px] text-tsc" />
+                        <PortalIcon name="mark_email_read" className="text-[16px] text-muted-foreground" />
                         <span>Notify Trader via Encrypted Email</span>
                       </div>
-                      <p className="text-[11px] text-tsc">
+                      <p className="text-[11px] text-muted-foreground">
                         Transmits signed contra-receipt (PDF) and settlement transaction identifier to {selectedInvoice.traderName}.
                       </p>
                     </div>
@@ -1416,10 +1416,10 @@ export function RefundsCreditNotesStitchPage() {
                   <div className="flex items-center justify-between p-3 bg-surface-container rounded-lg">
                     <div className="space-y-0.5 max-w-[420px]">
                       <div className="flex items-center gap-1.5 text-xs font-bold text-on-surface">
-                        <MsIcon name="account_balance" className="text-[16px] text-primary" />
+                        <PortalIcon name="account_balance" className="text-[16px] text-primary" />
                         <span>Issue Offsetting General Ledger Journal Entry</span>
                       </div>
-                      <p className="text-[11px] text-tsc">
+                      <p className="text-[11px] text-muted-foreground">
                         Mapped to debit <span className="font-mono font-semibold text-on-surface">GL #4200 (Contra Revenue)</span> &amp; credit{" "}
                         <span className="font-mono font-semibold text-on-surface">GL #1010 (JPMC Cash Ops)</span>.
                       </p>
@@ -1441,7 +1441,7 @@ export function RefundsCreditNotesStitchPage() {
 
               <div className="px-8 py-4 bg-surface-container-low shadow-[0_-2px_12px_rgba(46,50,48,0.06)] shrink-0 flex items-center justify-between gap-3">
                 <button
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                   type="button"
                   onClick={() => setCreateOpen(false)}
                 >
@@ -1456,12 +1456,12 @@ export function RefundsCreditNotesStitchPage() {
                     Save as Draft
                   </button>
                   <button
-                    className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-on-primary shadow-[0_3px_10px_rgba(74,124,89,0.25)] flex items-center gap-2 transition-all"
+                    className="px-5 py-2.5 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-primary-foreground shadow-[0_3px_10px_rgba(74,124,89,0.25)] flex items-center gap-2 transition-all"
                     type="button"
                     onClick={() => handleSubmitCreate(false)}
                   >
                     <span>Submit for Dual-Sign Approval (${formAmount || "0.00"})</span>
-                    <MsIcon name="arrow_forward" className="text-[16px]" />
+                    <PortalIcon name="arrow_forward" className="text-[16px]" />
                   </button>
                 </div>
               </div>
@@ -1477,7 +1477,7 @@ export function RefundsCreditNotesStitchPage() {
             onClick={() => setInspectId(null)}
           ></div>
           <div
-            className="fixed top-16 right-0 bottom-0 w-full max-w-[720px] bg-surface-bright shadow-2xl z-50 flex flex-col rounded-l-2xl overflow-hidden transition-transform duration-300 ease-out transform translate-x-0"
+            className="fixed top-16 end-0 bottom-0 w-full max-w-[720px] bg-surface-bright shadow-2xl z-50 flex flex-col rounded-s-2xl overflow-hidden transition-transform duration-300 ease-out transform translate-x-0"
             id="audit-drawer"
           >
             <div className="h-1.5 w-full bg-surface-container-high relative overflow-hidden">
@@ -1506,24 +1506,24 @@ export function RefundsCreditNotesStitchPage() {
                   type="button"
                   onClick={() => setInspectId(null)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-surface-container-low text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <MsIcon name="verified_user" className="text-tertiary text-[16px] flex-shrink-0" />
-                  <span className="text-tsc font-medium flex-shrink-0">Merkle Root:</span>
+                  <PortalIcon name="verified_user" className="text-tertiary text-[16px] flex-shrink-0" />
+                  <span className="text-muted-foreground font-medium flex-shrink-0">Merkle Root:</span>
                   <span className="font-mono text-[11px] text-on-surface truncate select-all">
                     {inspectedRecord.merkleRoot}...
                   </span>
                 </div>
                 <button
-                  className="px-2 py-1 rounded bg-surface-container-lowest text-[11px] font-bold text-primary hover:bg-primary hover:text-on-primary transition-all flex items-center gap-1 flex-shrink-0 shadow-sm"
+                  className="px-2 py-1 rounded bg-surface-container-lowest text-[11px] font-bold text-primary hover:bg-primary hover:text-primary-foreground transition-all flex items-center gap-1 flex-shrink-0 shadow-sm"
                   id="copy-hash-btn"
                   type="button"
                   onClick={() => handleCopyText(inspectedRecord.merkleRoot, "Merkle hash", inspectedRecord.id)}
                 >
-                  <MsIcon name="content_copy" className="text-[13px]" />
+                  <PortalIcon name="content_copy" className="text-[13px]" />
                   <span>{copiedHashId === inspectedRecord.id ? "Copied" : "Copy Hash"}</span>
                 </button>
               </div>
@@ -1532,7 +1532,7 @@ export function RefundsCreditNotesStitchPage() {
             <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-                  <span className="text-[10px] font-bold tracking-wider uppercase text-tsc">Reversal Amount</span>
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground">Reversal Amount</span>
                   <div className="mt-1.5 text-lg font-headline font-bold text-error">
                     {inspectedRecord.type === "Credit Note" ? "+" : "-"}$
                     {inspectedRecord.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
@@ -1540,10 +1540,10 @@ export function RefundsCreditNotesStitchPage() {
                   <span className="text-[10px] font-medium text-on-surface-variant mt-0.5">{inspectedRecord.type}</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-                  <span className="text-[10px] font-bold tracking-wider uppercase text-tsc">Original Invoice</span>
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground">Original Invoice</span>
                   <button
                     type="button"
-                    className="mt-1.5 text-lg font-headline font-bold text-primary flex items-center gap-1 hover:underline text-left"
+                    className="mt-1.5 text-lg font-headline font-bold text-primary flex items-center gap-1 hover:underline text-start"
                     onClick={() =>
                       toast({
                         title: `Invoice ${inspectedRecord.invoiceId}`,
@@ -1552,20 +1552,20 @@ export function RefundsCreditNotesStitchPage() {
                     }
                   >
                     <span>{inspectedRecord.invoiceId}</span>
-                    <MsIcon name="arrow_outward" className="text-[14px]" />
+                    <PortalIcon name="arrow_outward" className="text-[14px]" />
                   </button>
-                  <span className="text-[10px] font-medium text-tsc mt-0.5">Settled {inspectedRecord.initiatedDate}</span>
+                  <span className="text-[10px] font-medium text-muted-foreground mt-0.5">Settled {inspectedRecord.initiatedDate}</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-                  <span className="text-[10px] font-bold tracking-wider uppercase text-tsc">Settlement Rail</span>
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground">Settlement Rail</span>
                   <div className="mt-1.5 text-sm font-bold text-on-surface flex items-center gap-1.5">
                     <span className="w-2 h-2 rounded-full bg-primary"></span>
                     {inspectedRecord.settlementRail}
                   </div>
-                  <span className="text-[10px] font-medium text-tsc mt-0.5">JPMC / PSP Core</span>
+                  <span className="text-[10px] font-medium text-muted-foreground mt-0.5">JPMC / PSP Core</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low flex flex-col justify-between shadow-sm">
-                  <span className="text-[10px] font-bold tracking-wider uppercase text-tsc">Desk Policy</span>
+                  <span className="text-[10px] font-bold tracking-wider uppercase text-muted-foreground">Desk Policy</span>
                   <div className="mt-1.5 text-xs font-bold text-tertiary">
                     {inspectedRecord.amount >= 5000 ? "Dual-Control SOX" : "Standard Control"}
                   </div>
@@ -1578,12 +1578,12 @@ export function RefundsCreditNotesStitchPage() {
               <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="account_circle" className="text-primary text-[18px]" />
+                    <PortalIcon name="account_circle" className="text-primary text-[18px]" />
                     <span className="text-xs font-bold tracking-wider uppercase text-on-surface">
                       Trader Context &amp; Root Origin
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-surface-container text-tsc">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-surface-container text-muted-foreground">
                     KYC Level 3 Verified
                   </span>
                 </div>
@@ -1594,12 +1594,12 @@ export function RefundsCreditNotesStitchPage() {
                     </div>
                     <div className="flex flex-col min-w-0">
                       <span className="text-sm font-bold text-on-surface truncate">{inspectedRecord.traderName}</span>
-                      <span className="text-xs text-tsc truncate">{inspectedRecord.traderEmail}</span>
+                      <span className="text-xs text-muted-foreground truncate">{inspectedRecord.traderEmail}</span>
                       <span className="text-[11px] font-mono text-outline">{inspectedRecord.accountLabel}</span>
                     </div>
                   </div>
                   <div className="p-3 rounded-lg bg-error-container/30 flex items-start gap-2.5">
-                    <MsIcon name="warning" className="text-error text-[16px] mt-0.5 flex-shrink-0" />
+                    <PortalIcon name="warning" className="text-error text-[16px] mt-0.5 flex-shrink-0" />
                     <div className="flex flex-col gap-0.5">
                       <span className="text-xs font-bold text-error">{inspectedRecord.reasonCategory}</span>
                       <span className="text-[11px] text-on-surface-variant">{inspectedRecord.reasonDetail}</span>
@@ -1611,39 +1611,39 @@ export function RefundsCreditNotesStitchPage() {
               <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="receipt_long" className="text-primary text-[18px]" />
+                    <PortalIcon name="receipt_long" className="text-primary text-[18px]" />
                     <span className="text-xs font-bold tracking-wider uppercase text-on-surface">
                       Double-Entry Contra Ledger Preview
                     </span>
                   </div>
-                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                     ZERO DRIFT · $0.00 NET
                   </span>
                 </div>
                 <div className="overflow-x-auto rounded-lg bg-surface-container-low p-1">
-                  <table className="w-full text-xs text-left">
-                    <thead className="text-[10px] uppercase font-bold text-tsc tracking-wider">
+                  <table className="w-full text-xs text-start">
+                    <thead className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">
                       <tr>
                         <th className="px-3 py-2">General Ledger Code</th>
                         <th className="px-3 py-2">Ledger Account Description</th>
-                        <th className="px-3 py-2 text-right">Debit (USD)</th>
-                        <th className="px-3 py-2 text-right">Credit (USD)</th>
+                        <th className="px-3 py-2 text-end">Debit (USD)</th>
+                        <th className="px-3 py-2 text-end">Credit (USD)</th>
                       </tr>
                     </thead>
                     <tbody className="font-mono text-[11px]">
                       <tr className="bg-surface-container-lowest rounded">
                         <td className="px-3 py-2.5 font-bold text-primary">GL #4100</td>
                         <td className="px-3 py-2.5 font-sans text-on-surface font-bold">Challenge Revenue Contra</td>
-                        <td className="px-3 py-2.5 text-right font-bold text-error">
+                        <td className="px-3 py-2.5 text-end font-bold text-error">
                           -${inspectedRecord.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </td>
-                        <td className="px-3 py-2.5 text-right text-tsc">—</td>
+                        <td className="px-3 py-2.5 text-end text-muted-foreground">—</td>
                       </tr>
                       <tr className="bg-surface-container-lowest rounded">
-                        <td className="px-3 py-2.5 font-bold text-tsc">GL #1020</td>
+                        <td className="px-3 py-2.5 font-bold text-muted-foreground">GL #1020</td>
                         <td className="px-3 py-2.5 font-sans text-on-surface font-bold">JPMC Operating Wire Clearing</td>
-                        <td className="px-3 py-2.5 text-right text-tsc">—</td>
-                        <td className="px-3 py-2.5 text-right font-bold text-primary">
+                        <td className="px-3 py-2.5 text-end text-muted-foreground">—</td>
+                        <td className="px-3 py-2.5 text-end font-bold text-primary">
                           +${inspectedRecord.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </td>
                       </tr>
@@ -1655,12 +1655,12 @@ export function RefundsCreditNotesStitchPage() {
               <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm flex flex-col gap-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="history_edu" className="text-tsc text-[18px]" />
+                    <PortalIcon name="history_edu" className="text-muted-foreground text-[18px]" />
                     <span className="text-xs font-bold tracking-wider uppercase text-on-surface">
                       Audit Investigation Log
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono text-tsc">Maker: {inspectedRecord.makerRole}</span>
+                  <span className="text-[10px] font-mono text-muted-foreground">Maker: {inspectedRecord.makerRole}</span>
                 </div>
                 <div className="p-3 rounded-lg bg-surface-container-low text-xs text-on-surface-variant leading-relaxed">
                   <span className="font-bold text-on-surface">Operations Memo:</span> {inspectedRecord.notes}
@@ -1676,7 +1676,7 @@ export function RefundsCreditNotesStitchPage() {
                       })
                     }
                   >
-                    <MsIcon name="launch" className="text-[14px] text-primary" />
+                    <PortalIcon name="launch" className="text-[14px] text-primary" />
                     <span>View Original Invoice {inspectedRecord.invoiceId}</span>
                   </button>
                   <button
@@ -1689,7 +1689,7 @@ export function RefundsCreditNotesStitchPage() {
                       })
                     }
                   >
-                    <MsIcon name="account_balance" className="text-[14px] text-primary" />
+                    <PortalIcon name="account_balance" className="text-[14px] text-primary" />
                     <span>View Linked Bank Ingress #TX-93881</span>
                   </button>
                 </div>
@@ -1704,7 +1704,7 @@ export function RefundsCreditNotesStitchPage() {
                   type="button"
                   onClick={() => handleTransitionRecord(inspectedRecord, "Rejected", "Reversal rejected")}
                 >
-                  <MsIcon name="cancel" className="text-[16px]" />
+                  <PortalIcon name="cancel" className="text-[16px]" />
                   <span>Reject Reversal</span>
                 </button>
                 <button
@@ -1713,13 +1713,13 @@ export function RefundsCreditNotesStitchPage() {
                   type="button"
                   onClick={() => handleTransitionRecord(inspectedRecord, "Disputed", "Linked to dispute defense")}
                 >
-                  <MsIcon name="flag" className="text-[16px]" />
+                  <PortalIcon name="flag" className="text-[16px]" />
                   <span>Link to Dispute</span>
                 </button>
               </div>
               <div className="w-full sm:w-auto flex items-center gap-3">
                 <button
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold tracking-wide shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold tracking-wide shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
                   id="authorize-btn"
                   type="button"
                   onClick={() =>
@@ -1729,7 +1729,7 @@ export function RefundsCreditNotesStitchPage() {
                   <span>
                     Authorize &amp; Disburse (${inspectedRecord.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })})
                   </span>
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                 </button>
               </div>
             </div>

@@ -155,11 +155,11 @@ export function ResellerPartnersPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export Ledger CSV
             </Button>
             <Button size="sm" onClick={() => setOnboardDialogOpen(true)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               Onboard Partner
             </Button>
           </>
@@ -210,10 +210,10 @@ export function ResellerPartnersPage() {
                   <TableHead>Agency / Partner</TableHead>
                   <TableHead>Tier & Status</TableHead>
                   <TableHead>Wholesale Pricing</TableHead>
-                  <TableHead className="text-right">Sub-Tenants</TableHead>
-                  <TableHead className="text-right">Est. Monthly Comm.</TableHead>
-                  <TableHead className="text-right">Pending Payout</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="text-end">Sub-Tenants</TableHead>
+                  <TableHead className="text-end">Est. Monthly Comm.</TableHead>
+                  <TableHead className="text-end">Pending Payout</TableHead>
+                  <TableHead className="text-end">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -245,26 +245,26 @@ export function ResellerPartnersPage() {
                       <TableCell className="font-mono text-xs tabular-nums">
                         {partner.feeSharePct}% SaaS + {partner.gmvBps} bps GMV
                       </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums">
+                      <TableCell className="text-end font-mono tabular-nums">
                         {partner.subTenantIds.length}
                       </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums">
+                      <TableCell className="text-end font-mono tabular-nums">
                         {formatCurrency(est.totalCommissionUsd)}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-semibold tabular-nums">
+                      <TableCell className="text-end font-mono font-semibold tabular-nums">
                         <div>{formatCurrency(partner.pendingPayoutUsd)}</div>
                         <div className="text-[11px] font-normal text-muted-foreground">
                           Paid YTD: {formatCurrency(partner.lifetimePaidUsd)}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         <div className="flex justify-end gap-1.5">
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={() => handleCopyIntakeLink(partner)}
                           >
-                            <Copy className="mr-1 h-3 w-3" />
+                            <Copy className="me-1 h-3 w-3" />
                             Intake Link
                           </Button>
                           <Button

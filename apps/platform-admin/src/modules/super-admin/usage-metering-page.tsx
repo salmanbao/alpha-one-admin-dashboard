@@ -382,12 +382,12 @@ export function UsageMeteringPage() {
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 max-w-sm">
-            <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search tenant name or plan…"
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
             />
           </div>
           <div className="flex flex-wrap items-center gap-1">
@@ -493,13 +493,13 @@ export function UsageMeteringPage() {
                         ) : null}
                         {canReadTenants ? (
                           <Button size="sm" variant="ghost" onClick={() => navigate("tenant-detail", { id: tenant.id })}>
-                            Tenant detail <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                            Tenant detail <ArrowRight className="ms-1 h-3.5 w-3.5" />
                           </Button>
                         ) : null}
                       </div>
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                      <TrendingUp className="mr-1 inline h-3 w-3 align-[-1px]" />
+                      <TrendingUp className="me-1 inline h-3 w-3 align-[-1px]" />
                       {forecastText}
                     </p>
                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -617,7 +617,7 @@ export function UsageMeteringPage() {
                             navigate("invoice-detail", { id });
                           }}
                         >
-                          Inspect Invoice <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                          Inspect Invoice <ArrowRight className="ms-1 h-3.5 w-3.5" />
                         </Button>
                       </div>
                     ) : null}
@@ -628,7 +628,7 @@ export function UsageMeteringPage() {
                     </Button>
                     {!createdInvoice ? (
                       <Button onClick={handleGenerateInvoice}>
-                        <Receipt className="mr-1.5 h-3.5 w-3.5" /> Create &amp; Send Invoice
+                        <Receipt className="me-1.5 h-3.5 w-3.5" /> Create &amp; Send Invoice
                       </Button>
                     ) : null}
                   </DialogFooter>

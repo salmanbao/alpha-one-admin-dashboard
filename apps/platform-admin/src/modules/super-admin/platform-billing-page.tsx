@@ -233,7 +233,7 @@ export function PlatformBillingPage() {
                 navigate("invoice-detail", { id: r.invoiceId! });
               }}
             >
-              <FileText className="h-3 w-3 mr-0.5" /> View
+              <FileText className="h-3 w-3 me-0.5" /> View
             </Button>
           )}
           {r.invoiceId && (
@@ -246,7 +246,7 @@ export function PlatformBillingPage() {
                 setDisputeInvoiceId(r.invoiceId!);
               }}
             >
-              <Scale className="h-3 w-3 mr-0.5" /> Dispute
+              <Scale className="h-3 w-3 me-0.5" /> Dispute
             </Button>
           )}
           <Button
@@ -258,7 +258,7 @@ export function PlatformBillingPage() {
               downloadStatement(r);
             }}
           >
-            <Download className="h-3 w-3 mr-0.5" /> Statement
+            <Download className="h-3 w-3 me-0.5" /> Statement
           </Button>
         </div>
       ),
@@ -274,18 +274,18 @@ export function PlatformBillingPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={() => navigate("plans")}>
-              <Layers className="mr-1.5 h-3.5 w-3.5" /> Plans
+              <Layers className="me-1.5 h-3.5 w-3.5" /> Plans
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate("platform-financials")}>
-              <TrendingUp className="mr-1.5 h-3.5 w-3.5" /> Financials
+              <TrendingUp className="me-1.5 h-3.5 w-3.5" /> Financials
             </Button>
             {canOpenPayouts ? (
               <Button variant="outline" size="sm" onClick={() => navigate("payout-operations")}>
-                <Wallet className="mr-1.5 h-3.5 w-3.5" /> Payouts
+                <Wallet className="me-1.5 h-3.5 w-3.5" /> Payouts
               </Button>
             ) : null}
             <Button size="sm" onClick={() => navigate("send-billing")}>
-              <Send className="mr-1.5 h-3.5 w-3.5" /> Send Billing Notice
+              <Send className="me-1.5 h-3.5 w-3.5" /> Send Billing Notice
             </Button>
           </div>
         }
@@ -349,7 +349,7 @@ export function PlatformBillingPage() {
                         <span className="mx-1.5 text-muted-foreground">·</span>
                         <span className="font-medium text-foreground">{r.tenantName}</span>
                         {r.plan ? (
-                          <span className="ml-1.5 text-muted-foreground">({r.plan})</span>
+                          <span className="ms-1.5 text-muted-foreground">({r.plan})</span>
                         ) : null}
                       </div>
                       <div className="flex flex-wrap items-center gap-3">
@@ -368,7 +368,7 @@ export function PlatformBillingPage() {
                                 className="h-7 px-2 text-xs"
                                 onClick={() => setDisputeInvoiceId(r.invoiceId!)}
                               >
-                                <Scale className="mr-1 h-3 w-3" /> Dispute
+                                <Scale className="me-1 h-3 w-3" /> Dispute
                               </Button>
                             )}
                             {dunningActions(dunningRecord)}

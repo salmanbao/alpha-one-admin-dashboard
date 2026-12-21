@@ -182,7 +182,7 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
           icon={ArrowRight}
           actions={
             <Button size="sm" variant="outline" onClick={() => navigate("payout-ledger")}>
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Ledger
             </Button>
           }
@@ -200,7 +200,7 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
                     key={p.id}
                     type="button"
                     onClick={() => navigate("payout-detail", { payoutId: p.id })}
-                    className="flex w-full items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/50"
+                    className="flex w-full items-center justify-between gap-3 rounded-md border bg-card px-3 py-2.5 text-start transition-colors hover:bg-muted/50"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -291,11 +291,11 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge tone={payoutStatusTone(payout.status)}>{payout.status}</StatusBadge>
             <Button size="sm" variant="outline" onClick={() => navigate("tenant-detail", { id: tenantId })}>
-              <Building2 className="mr-1.5 h-3.5 w-3.5" />
+              <Building2 className="me-1.5 h-3.5 w-3.5" />
               {tenantName}
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("payout-ledger")}>
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Ledger
             </Button>
           </div>
@@ -315,35 +315,35 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
               {payout.status === "pending" && (
                 <>
                   <Button size="sm" onClick={() => setPendingAction("approve")}>
-                    <CheckCircle className="mr-1.5 h-3.5 w-3.5" /> Approve
+                    <CheckCircle className="me-1.5 h-3.5 w-3.5" /> Approve
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => setPendingAction("hold")}>
-                    <PauseCircle className="mr-1.5 h-3.5 w-3.5" /> Hold
+                    <PauseCircle className="me-1.5 h-3.5 w-3.5" /> Hold
                   </Button>
                 </>
               )}
               {payout.status === "on-hold" && (
                 <Button size="sm" variant="outline" onClick={() => setPendingAction("release")}>
-                  <PlayCircle className="mr-1.5 h-3.5 w-3.5" /> Release
+                  <PlayCircle className="me-1.5 h-3.5 w-3.5" /> Release
                 </Button>
               )}
               {payout.status === "failed" && (
                 <Button size="sm" variant="outline" onClick={() => setPendingAction("retry")}>
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Retry
+                  <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Retry
                 </Button>
               )}
               {["pending", "approved", "on-hold"].includes(payout.status) && (
                 <Button size="sm" variant="destructive" onClick={() => setPendingAction("cancel")}>
-                  <XCircle className="mr-1.5 h-3.5 w-3.5" /> Cancel
+                  <XCircle className="me-1.5 h-3.5 w-3.5" /> Cancel
                 </Button>
               )}
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => setEvidenceOpen(true)}>
-                <FilePlus2 className="mr-1.5 h-3.5 w-3.5" /> Attach Evidence
+                <FilePlus2 className="me-1.5 h-3.5 w-3.5" /> Attach Evidence
               </Button>
               <Button size="sm" variant="outline" onClick={() => setNoteOpen(true)}>
-                <MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" /> Add Note
+                <MessageSquarePlus className="me-1.5 h-3.5 w-3.5" /> Add Note
               </Button>
             </div>
           </CardContent>

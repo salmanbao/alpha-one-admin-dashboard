@@ -541,14 +541,14 @@ export function PlatformKybStatusPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/apply">
-                <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Preview Founder Intake (/apply)
+                <ExternalLink className="me-1.5 h-3.5 w-3.5" /> Preview Founder Intake (/apply)
               </Link>
             </Button>
             <Button variant="outline" size="sm" onClick={handleExportStatusFeed}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export Status JSON
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export Status JSON
             </Button>
             <Button size="sm" onClick={() => setIncidentOpen(true)}>
-              <Radio className="mr-1.5 h-3.5 w-3.5" /> Publish Incident
+              <Radio className="me-1.5 h-3.5 w-3.5" /> Publish Incident
             </Button>
           </div>
         }
@@ -702,7 +702,7 @@ export function PlatformKybStatusPage() {
                                 })
                               }
                             >
-                              <Rocket className="mr-1.5 h-3.5 w-3.5" /> Launch Go-Live Wizard
+                              <Rocket className="me-1.5 h-3.5 w-3.5" /> Launch Go-Live Wizard
                             </Button>
                             <Button
                               size="sm"
@@ -713,7 +713,7 @@ export function PlatformKybStatusPage() {
                                 })
                               }
                             >
-                              <Building2 className="mr-1.5 h-3.5 w-3.5" /> Open Tenant Detail
+                              <Building2 className="me-1.5 h-3.5 w-3.5" /> Open Tenant Detail
                             </Button>
                           </>
                         ) : (
@@ -723,7 +723,7 @@ export function PlatformKybStatusPage() {
                               variant="default"
                               onClick={() => openKybDecision(item, "approved")}
                             >
-                              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Approve KYB
+                              <CheckCircle2 className="me-1.5 h-3.5 w-3.5" /> Approve KYB
                             </Button>
                             <Button
                               size="sm"

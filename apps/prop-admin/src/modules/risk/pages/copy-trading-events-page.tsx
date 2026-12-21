@@ -157,7 +157,7 @@ function DirectionBadge({ side }: { side: "buy" | "sell" }) {
     <Badge
       variant="outline"
       className={cn(
-        "mr-1.5 text-[10px] font-semibold",
+        "me-1.5 text-[10px] font-semibold",
         isLong
           ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
           : "border-rose-500/40 text-rose-700 dark:text-rose-400",
@@ -596,18 +596,18 @@ export function CopyTradingEventsPage() {
           <Filter className="h-3.5 w-3.5" />
           <span>Filters</span>
           {activeFilters > 0 ? (
-            <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+            <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
               {activeFilters}
             </Badge>
           ) : null}
         </div>
         <div className="relative w-full md:w-56">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search symbol or account…"
-            className="h-8 pl-8 text-xs"
+            className="h-8 ps-8 text-xs"
             aria-label="Search events"
           />
         </div>
@@ -641,7 +641,7 @@ export function CopyTradingEventsPage() {
             <X className="h-3 w-3" /> Clear
           </Button>
         ) : null}
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ms-auto text-xs text-muted-foreground">
           {filtered.length} of {allEvents.length} events
         </span>
       </div>

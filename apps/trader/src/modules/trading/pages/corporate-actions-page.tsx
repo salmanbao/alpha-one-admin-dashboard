@@ -31,7 +31,7 @@ export function CorporateActionsPage() {
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/equities-margin">
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Buying-Power
             </Link>
           </Button>

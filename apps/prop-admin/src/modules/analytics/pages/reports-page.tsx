@@ -442,7 +442,7 @@ export function ReportsPage() {
         icon={FileText}
         actions={
           <Button size="sm" onClick={() => setShowForm(!showForm)}>
-            <Plus className="mr-1 h-4 w-4" /> Generate report
+            <Plus className="me-1 h-4 w-4" /> Generate report
           </Button>
         }
       />
@@ -519,9 +519,9 @@ export function ReportsPage() {
                     </Button>
                     <Button size="sm" disabled={requesting} onClick={requestReport}>
                       {requesting ? (
-                        <><Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> Compiling…</>
+                        <><Loader2 className="me-1 h-3.5 w-3.5 animate-spin" /> Compiling…</>
                       ) : (
-                        <><FileText className="mr-1 h-3.5 w-3.5" /> Compile {format} report</>
+                        <><FileText className="me-1 h-3.5 w-3.5" /> Compile {format} report</>
                       )}
                     </Button>
                   </div>
@@ -559,20 +559,20 @@ export function ReportsPage() {
                             variant="outline"
                             onClick={() => downloadReport(r, "CSV")}
                           >
-                            <Download className="mr-1 h-3.5 w-3.5" /> CSV
+                            <Download className="me-1 h-3.5 w-3.5" /> CSV
                           </Button>
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => downloadReport(r, "JSON")}
                           >
-                            <Download className="mr-1 h-3.5 w-3.5" /> JSON
+                            <Download className="me-1 h-3.5 w-3.5" /> JSON
                           </Button>
                         </>
                       )}
                       {r.status === "processing" && (
                         <Badge variant="outline" className="text-[10px] text-amber-700 dark:text-amber-400">
-                          <Clock className="mr-1 h-3 w-3" /> Processing…
+                          <Clock className="me-1 h-3 w-3" /> Processing…
                         </Badge>
                       )}
                     </div>

@@ -159,14 +159,14 @@ export function VerifyEmailPage() {
                   notifications — unverified operators miss critical account mail.
                 </p>
                 <Button className="w-full" onClick={send}>
-                  <Send className="mr-1.5 h-4 w-4" /> Send verification email
+                  <Send className="me-1.5 h-4 w-4" /> Send verification email
                 </Button>
               </>
             )}
 
             {status === "sending" && (
               <Button type="button" className="w-full" disabled={true}>
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Sending…
+                <Loader2 className="me-1.5 h-4 w-4 animate-spin" /> Sending…
               </Button>
             )}
 
@@ -200,7 +200,7 @@ export function VerifyEmailPage() {
                   inside to finish.
                 </div>
                 <Button className="w-full" onClick={confirmVerified}>
-                  <ShieldCheck className="mr-1.5 h-4 w-4" /> I&apos;ve opened the link
+                  <ShieldCheck className="me-1.5 h-4 w-4" /> I&apos;ve opened the link
                 </Button>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Demo: the confirmation link opens instantly.</span>

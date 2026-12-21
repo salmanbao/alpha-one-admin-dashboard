@@ -55,17 +55,17 @@ function DiffRows({ changes }: { changes: { field: string; from: string; to: str
   return (
     <table className="w-full text-xs">
       <thead>
-        <tr className="text-left text-muted-foreground">
-          <th className="py-1 pr-3 font-medium">What changed</th>
-          <th className="py-1 pr-3 font-medium">Before</th>
+        <tr className="text-start text-muted-foreground">
+          <th className="py-1 pe-3 font-medium">What changed</th>
+          <th className="py-1 pe-3 font-medium">Before</th>
           <th className="py-1 font-medium">After</th>
         </tr>
       </thead>
       <tbody>
         {changes.map((c, i) => (
           <tr key={`${c.field}-${i}`} className="border-t border-border/60">
-            <td className="py-1 pr-3">{c.field}</td>
-            <td className="py-1 pr-3 text-muted-foreground line-through">{c.from}</td>
+            <td className="py-1 pe-3">{c.field}</td>
+            <td className="py-1 pe-3 text-muted-foreground line-through">{c.from}</td>
             <td className="py-1 font-medium">{c.to}</td>
           </tr>
         ))}

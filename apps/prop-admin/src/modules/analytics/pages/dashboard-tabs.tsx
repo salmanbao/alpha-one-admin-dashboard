@@ -441,11 +441,11 @@ export function DashboardAccountsTab({ params }: { params: Record<string, string
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full text-sm">
               <thead className="bg-muted/40">
-                <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">
+                <tr className="text-start text-[10px] uppercase tracking-wide text-muted-foreground">
                   <th className="px-3 py-2">Cohort month</th>
-                  <th className="px-3 py-2 text-right">+30d</th>
-                  <th className="px-3 py-2 text-right">+60d</th>
-                  <th className="px-3 py-2 text-right">+90d</th>
+                  <th className="px-3 py-2 text-end">+30d</th>
+                  <th className="px-3 py-2 text-end">+60d</th>
+                  <th className="px-3 py-2 text-end">+90d</th>
                 </tr>
               </thead>
               <tbody>
@@ -455,7 +455,7 @@ export function DashboardAccountsTab({ params }: { params: Record<string, string
                     {(["d30", "d60", "d90"] as const).map((k) => (
                       <td
                         key={k}
-                        className="px-3 py-2 text-right font-semibold tabular-nums"
+                        className="px-3 py-2 text-end font-semibold tabular-nums"
                         style={{
                           background: retentionBg(row[k]),
                           color: retentionText(row[k]),
@@ -713,11 +713,11 @@ export function DashboardPayoutsTab({ params }: { params: Record<string, string>
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full text-sm">
               <thead className="bg-muted/40">
-                <tr className="text-left text-[10px] uppercase tracking-wide text-muted-foreground">
+                <tr className="text-start text-[10px] uppercase tracking-wide text-muted-foreground">
                   <th className="px-3 py-2">Cohort month</th>
-                  <th className="px-3 py-2 text-right">+30d</th>
-                  <th className="px-3 py-2 text-right">+60d</th>
-                  <th className="px-3 py-2 text-right">+90d</th>
+                  <th className="px-3 py-2 text-end">+30d</th>
+                  <th className="px-3 py-2 text-end">+60d</th>
+                  <th className="px-3 py-2 text-end">+90d</th>
                 </tr>
               </thead>
               <tbody>
@@ -727,7 +727,7 @@ export function DashboardPayoutsTab({ params }: { params: Record<string, string>
                     {(["d30", "d60", "d90"] as const).map((k) => (
                       <td
                         key={k}
-                        className="px-3 py-2 text-right font-semibold tabular-nums"
+                        className="px-3 py-2 text-end font-semibold tabular-nums"
                         style={{
                           background: retentionBg(row[k]),
                           color: retentionText(row[k]),

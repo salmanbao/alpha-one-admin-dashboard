@@ -307,7 +307,7 @@ function EditorDrawer({
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-        <SheetHeader className="p-0 pr-8">
+        <SheetHeader className="p-0 pe-8">
           <SheetTitle className="flex items-center gap-2">
             {template.name}
             <StatusBadge tone={statusTone[template.status]}>{template.status}</StatusBadge>
@@ -356,9 +356,9 @@ function EditorDrawer({
               <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Variable</th>
-                    <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Description</th>
-                    <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Example</th>
+                    <th className="px-3 py-2 text-start text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Variable</th>
+                    <th className="px-3 py-2 text-start text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Description</th>
+                    <th className="px-3 py-2 text-start text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Example</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -407,7 +407,7 @@ function EditorDrawer({
             </Button>
             {template.status !== "Deprecated" ? (
               <Button size="sm" onClick={() => { onSaved(draft); onPublish(); }}>
-                <UploadCloud className="mr-1 h-4 w-4" /> Publish…
+                <UploadCloud className="me-1 h-4 w-4" /> Publish…
               </Button>
             ) : null}
             <Button size="sm" variant="ghost" onClick={onClose}>Close</Button>
@@ -471,7 +471,7 @@ function PublishDialog({
               <span className="flex items-center gap-1 font-semibold">
                 <AlertTriangle className="h-3.5 w-3.5" /> Publish blocked — offending variables are missing from the dictionary:
               </span>
-              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              <ul className="mt-1 list-disc space-y-0.5 ps-5">
                 {offending.map((v) => <li key={v}><code>{v}</code></li>)}
               </ul>
             </div>
@@ -506,7 +506,7 @@ function PublishDialog({
               if (noteOk && varsOk) onConfirm(note.trim());
             }}
           >
-            <UploadCloud className="mr-1 h-4 w-4" /> Publish v{template.version + 1}
+            <UploadCloud className="me-1 h-4 w-4" /> Publish v{template.version + 1}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -801,10 +801,10 @@ export function TemplateLibraryAdminPage() {
         actions={
           <>
             <Button size="sm" onClick={() => setNewOpen(true)}>
-              <Plus className="mr-1 h-4 w-4" /> New Template
+              <Plus className="me-1 h-4 w-4" /> New Template
             </Button>
             <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
-              <FileUp className="mr-1 h-4 w-4" /> Import from tenant
+              <FileUp className="me-1 h-4 w-4" /> Import from tenant
             </Button>
           </>
         }
@@ -825,7 +825,7 @@ export function TemplateLibraryAdminPage() {
                 type="button"
                 onClick={() => setStatusFilter((cur) => (cur === s ? "all" : s))}
                 className={cn(
-                  "rounded-lg border bg-card p-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "rounded-lg border bg-card p-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   statusFilter === s && "ring-2 ring-primary/60",
                 )}
               >
@@ -842,7 +842,7 @@ export function TemplateLibraryAdminPage() {
               description="The shared library is the source of truth every tenant builds campaigns from. Seed it with the M4.5 preset set (welcome series, payout receipt, campaign starter) to get going."
               action={
                 <Button size="sm" onClick={() => { setTemplates(seedTemplates); toast({ title: "Preset library seeded", description: `${seedTemplates.length} M4.5 preset templates installed as shared templates.` }); }}>
-                  <Sparkles className="mr-1 h-4 w-4" /> Seed preset library
+                  <Sparkles className="me-1 h-4 w-4" /> Seed preset library
                 </Button>
               }
             />
@@ -928,7 +928,7 @@ export function TemplateLibraryAdminPage() {
             <AlertDialogFooter>
               <Button variant="outline" onClick={() => setDeprecateId(null)}>Cancel</Button>
               <Button variant="destructive" onClick={confirmDeprecate}>
-                <Ban className="mr-1 h-4 w-4" /> Deprecate template
+                <Ban className="me-1 h-4 w-4" /> Deprecate template
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>

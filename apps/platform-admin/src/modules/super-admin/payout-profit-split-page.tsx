@@ -122,7 +122,7 @@ export function PayoutProfitSplitPage() {
         icon={DollarSign}
         actions={
           <Button variant="outline" size="sm" onClick={handleExport} disabled={tenantStats.length === 0}>
-            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+            <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
           </Button>
         }
       />
@@ -235,7 +235,7 @@ export function PayoutProfitSplitPage() {
                               navigate("payout-detail", { payoutId: p.id });
                             }}
                           >
-                            <ExternalLink className="mr-1 h-3 w-3" />
+                            <ExternalLink className="me-1 h-3 w-3" />
                             Inspect
                           </Button>
                         </div>
@@ -250,7 +250,7 @@ export function PayoutProfitSplitPage() {
                       navigate("tenant-detail", { id: tenant.tenantId });
                     }}
                   >
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+                    <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                     View Tenant Profile
                   </Button>
                 </div>

@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { toast } from "@/hooks/use-toast";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -100,16 +100,16 @@ export function ChangePasswordDialogStitchPage() {
         >
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 pt-4">
             <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-tsc uppercase tracking-widest mb-1.5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-1.5">
                 <span>Institutional Identity</span>
-                <span className="text-outline-variant">•</span>
+                <span className="text-muted-foreground/60">•</span>
                 <span>Security Level 4</span>
               </div>
               <h1 className="text-3xl font-headline font-semibold text-on-surface tracking-tight">Staff Account Settings</h1>
               <p className="text-sm text-on-surface-variant mt-1">Manage global enclave keys, credentials, and institutional delegation.</p>
             </div>
             <div className="flex items-center gap-3">
-              <span className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-primary-fixed text-on-primary-fixed flex items-center gap-1.5">
+              <span className="px-3.5 py-1.5 rounded-full text-xs font-medium bg-primary-fixed text-primary-foreground-fixed flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
                 FIPS 140-3 Hardware Bound
               </span>
@@ -125,7 +125,7 @@ export function ChangePasswordDialogStitchPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="bg-surface-container-low rounded-2xl p-6 shadow-sm flex flex-col gap-6">
               <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center text-on-primary text-2xl font-headline font-medium shadow-sm">MV</div>
+                <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center text-primary-foreground text-2xl font-headline font-medium shadow-sm">MV</div>
                 <div>
                   <h2 className="text-lg font-headline font-semibold text-on-surface">Marcus Vance</h2>
                   <p className="text-xs text-on-surface-variant font-mono">marcus.vance@terradesk.internal</p>
@@ -144,7 +144,7 @@ export function ChangePasswordDialogStitchPage() {
                 <div className="flex justify-between items-center text-xs py-2">
                   <span className="text-on-surface-variant">Dual-Control Status</span>
                   <span className="text-primary font-medium flex items-center gap-1">
-                    <MsIcon name="verified" className="text-[15px]" />
+                    <PortalIcon name="verified" className="text-[15px]" />
                     Active Quorum
                   </span>
                 </div>
@@ -154,17 +154,17 @@ export function ChangePasswordDialogStitchPage() {
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="font-headline text-base font-semibold text-on-surface flex items-center gap-2">
-                    <MsIcon name="shield" className="text-primary text-[20px]" />
+                    <PortalIcon name="shield" className="text-primary text-[20px]" />
                     Authentication Credentials &amp; Rotations
                   </h3>
                   {rotatedAt ? (
                     <span className="text-xs text-primary font-medium flex items-center gap-1 bg-primary-fixed px-2.5 py-1 rounded-lg">
-                      <MsIcon name="verified" className="text-[14px]" />
+                      <PortalIcon name="verified" className="text-[14px]" />
                       Rotated just now ({rotatedAt})
                     </span>
                   ) : (
                     <span className="text-xs text-error font-medium flex items-center gap-1 bg-error-container/60 px-2.5 py-1 rounded-lg">
-                      <MsIcon name="history" className="text-[14px]" />
+                      <PortalIcon name="history" className="text-[14px]" />
                       Expires in 4 days
                     </span>
                   )}
@@ -198,13 +198,13 @@ export function ChangePasswordDialogStitchPage() {
                     </div>
                     <div className="mt-4 pt-3 flex items-center justify-between">
                       <span className="text-xs text-primary font-medium flex items-center gap-1">
-                        <MsIcon name="check_circle" className="text-[14px]" />
+                        <PortalIcon name="check_circle" className="text-[14px]" />
                         Verified
                       </span>
                       <button
                         type="button"
                         onClick={() => navigate("operator-security")}
-                        className="text-xs text-tsc font-medium hover:text-on-surface hover:underline"
+                        className="text-xs text-muted-foreground font-medium hover:text-on-surface hover:underline"
                       >
                         Manage Keys
                       </button>
@@ -227,7 +227,7 @@ export function ChangePasswordDialogStitchPage() {
               <div className="overflow-y-auto px-6 pt-6 pb-4 sm:px-8 space-y-6">
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex items-start gap-3.5">
-                    <div className="w-11 h-11 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shrink-0 shadow-sm"><MsIcon name="lock_reset" className="text-2xl" /></div>
+                    <div className="w-11 h-11 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shrink-0 shadow-sm"><PortalIcon name="lock_reset" className="text-2xl" /></div>
                     <div>
                       <div className="flex items-center gap-2 flex-wrap mb-1">
                         <h2 className="text-xl font-headline font-semibold text-on-surface tracking-tight">Change Password</h2>
@@ -242,13 +242,13 @@ export function ChangePasswordDialogStitchPage() {
                     type="button"
                     onClick={() => setModalOpen(false)}
                   >
-                    <MsIcon name="close" className="text-xl leading-none" />
+                    <PortalIcon name="close" className="text-xl leading-none" />
                   </button>
                 </div>
                 <div className="px-3.5 py-2 rounded-xl bg-surface-container flex items-center gap-2.5 text-xs text-on-surface">
-                  <MsIcon name="verified_user" className="text-primary text-[17px] shrink-0" />
+                  <PortalIcon name="verified_user" className="text-primary text-[17px] shrink-0" />
                   <span className="font-medium text-[11px] sm:text-xs">Enclave Policy: FINRA / SEC 17a-4 Compliant</span>
-                  <span className="ml-auto text-[10px] font-mono text-on-surface-variant uppercase">SHA-384</span>
+                  <span className="ms-auto text-[10px] font-mono text-on-surface-variant uppercase">SHA-384</span>
                 </div>
                 <div className="space-y-4">
                   <div className="space-y-1.5">
@@ -257,11 +257,11 @@ export function ChangePasswordDialogStitchPage() {
                         <span>Current Password</span>
                         <span className="text-error font-bold">*</span>
                       </label>
-                      <span className="text-[11px] text-tsc font-medium">Required</span>
+                      <span className="text-[11px] text-muted-foreground font-medium">Required</span>
                     </div>
                     <div className="relative flex items-center">
                       <input
-                        className="w-full bg-surface-container-low text-on-surface rounded-xl px-4 py-2.5 pr-11 text-xs font-mono placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container transition-all"
+                        className="w-full bg-surface-container-low text-on-surface rounded-xl px-4 py-2.5 pe-11 text-xs font-mono placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container transition-all"
                         id="current-pwd-input"
                         placeholder="Enter current password"
                         type={showCurrent ? "text" : "password"}
@@ -269,12 +269,12 @@ export function ChangePasswordDialogStitchPage() {
                         onChange={(e) => setCurrentPwd(e.target.value)}
                       />
                       <button
-                        className="absolute right-3 p-1 text-on-surface-variant hover:text-on-surface transition-colors"
+                        className="absolute end-3 p-1 text-on-surface-variant hover:text-on-surface transition-colors"
                         title="Toggle password visibility"
                         type="button"
                         onClick={() => setShowCurrent((v) => !v)}
                       >
-                        <MsIcon name={showCurrent ? "visibility_off" : "visibility"} className="text-[18px]" />
+                        <PortalIcon name={showCurrent ? "visibility_off" : "visibility"} className="text-[18px]" />
                       </button>
                     </div>
                     <div className="flex justify-end pt-0.5">
@@ -295,7 +295,7 @@ export function ChangePasswordDialogStitchPage() {
                         }}
                         className="text-[11px] font-medium text-primary hover:text-primary-container transition-colors flex items-center gap-1"
                       >
-                        <MsIcon name="help_outline" className="text-[13px]" />
+                        <PortalIcon name="help_outline" className="text-[13px]" />
                         <span>{resetRequested ? "Custodian reset request queued (#REQ-9842)" : "Forgot current password? Request reset via Key Custodian"}</span>
                       </button>
                     </div>
@@ -307,7 +307,7 @@ export function ChangePasswordDialogStitchPage() {
                     </div>
                     <div className="relative flex items-center">
                       <input
-                        className="w-full bg-surface-container-low text-on-surface rounded-xl px-4 py-2.5 pr-11 text-xs font-mono focus:outline-none focus:bg-surface-container transition-all"
+                        className="w-full bg-surface-container-low text-on-surface rounded-xl px-4 py-2.5 pe-11 text-xs font-mono focus:outline-none focus:bg-surface-container transition-all"
                         id="new-pwd-input"
                         placeholder="Enter new password"
                         type={showNew ? "text" : "password"}
@@ -315,18 +315,18 @@ export function ChangePasswordDialogStitchPage() {
                         onChange={(e) => setNewPwd(e.target.value)}
                       />
                       <button
-                        className="absolute right-3 p-1 text-on-surface-variant hover:text-on-surface transition-colors"
+                        className="absolute end-3 p-1 text-on-surface-variant hover:text-on-surface transition-colors"
                         title="Toggle password visibility"
                         type="button"
                         onClick={() => setShowNew((v) => !v)}
                       >
-                        <MsIcon name={showNew ? "visibility_off" : "visibility"} className="text-[18px]" />
+                        <PortalIcon name={showNew ? "visibility_off" : "visibility"} className="text-[18px]" />
                       </button>
                     </div>
                     <div className="pt-1.5 space-y-1.5">
                       <div className="flex items-center justify-between text-[11px]">
                         <span className={`font-semibold flex items-center gap-1 ${checksPassed >= 5 ? "text-primary" : "text-tertiary"}`}>
-                          <MsIcon name="shield" className="text-[14px]" />
+                          <PortalIcon name="shield" className="text-[14px]" />
                           Strength: {checksPassed >= 6 ? "Strong" : checksPassed >= 4 ? "Moderate" : "Weak"} (Entropy: {entropyBits} bits)
                         </span>
                         <span className="font-mono text-on-surface-variant text-[10px]">Tier {Math.min(5, checksPassed)} Cryptographic</span>
@@ -374,13 +374,13 @@ export function ChangePasswordDialogStitchPage() {
                     <div className="flex items-center justify-between text-xs">
                       <label className="font-semibold text-on-surface" htmlFor="confirm-pwd-input">Confirm New Password</label>
                       <span className={`text-[11px] font-medium flex items-center gap-1 ${passwordsMatch ? "text-primary" : "text-error"}`}>
-                        <MsIcon name={passwordsMatch ? "check_circle" : "error"} className="text-[13px]" />
+                        <PortalIcon name={passwordsMatch ? "check_circle" : "error"} className="text-[13px]" />
                         {passwordsMatch ? "Passwords match" : "Passwords do not match"}
                       </span>
                     </div>
                     <div className="relative flex items-center">
                       <input
-                        className="w-full bg-surface-container-low text-on-surface rounded-xl px-4 py-2.5 pr-11 text-xs font-mono focus:outline-none focus:bg-surface-container transition-all"
+                        className="w-full bg-surface-container-low text-on-surface rounded-xl px-4 py-2.5 pe-11 text-xs font-mono focus:outline-none focus:bg-surface-container transition-all"
                         id="confirm-pwd-input"
                         placeholder="Re-enter new password"
                         type={showConfirm ? "text" : "password"}
@@ -388,12 +388,12 @@ export function ChangePasswordDialogStitchPage() {
                         onChange={(e) => setConfirmPwd(e.target.value)}
                       />
                       <button
-                        className="absolute right-3 p-1 text-on-surface-variant hover:text-on-surface transition-colors"
+                        className="absolute end-3 p-1 text-on-surface-variant hover:text-on-surface transition-colors"
                         title="Toggle password visibility"
                         type="button"
                         onClick={() => setShowConfirm((v) => !v)}
                       >
-                        <MsIcon name={showConfirm ? "visibility_off" : "visibility"} className="text-[18px]" />
+                        <PortalIcon name={showConfirm ? "visibility_off" : "visibility"} className="text-[18px]" />
                       </button>
                     </div>
                   </div>
@@ -413,7 +413,7 @@ export function ChangePasswordDialogStitchPage() {
                     </button>
                   </div>
                   <div className="px-3.5 py-2.5 rounded-xl bg-surface-container-high/60 flex items-start gap-2.5">
-                    <MsIcon name="lock_clock" className="text-tsc text-[16px] shrink-0 mt-0.5" />
+                    <PortalIcon name="lock_clock" className="text-muted-foreground text-[16px] shrink-0 mt-0.5" />
                     <p className="text-[11px] text-on-surface-variant leading-relaxed">Password rotation is logged to the immutable WORM audit trail. Hardware passkeys and 2FA tokens will remain bound.</p>
                   </div>
                 </div>
@@ -427,11 +427,11 @@ export function ChangePasswordDialogStitchPage() {
                   Cancel
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6849] text-on-primary text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d6849] text-primary-foreground text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
                   type="button"
                   onClick={handleChangePassword}
                 >
-                  <MsIcon name="sync_lock" className="text-[16px]" />
+                  <PortalIcon name="sync_lock" className="text-[16px]" />
                   <span>Change Password</span>
                 </button>
               </div>

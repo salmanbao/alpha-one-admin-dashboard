@@ -116,7 +116,7 @@ export function AutomationFlowDetailPage() {
                 key={f.id}
                 type="button"
                 onClick={() => navigate("automation-flow-detail", { flow: f.id })}
-                className="rounded-lg border bg-card p-4 text-left hover:shadow-sm"
+                className="rounded-lg border bg-card p-4 text-start hover:shadow-sm"
               >
                 <span className="text-sm font-semibold">{f.name}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">
@@ -198,7 +198,7 @@ export function AutomationFlowDetailPage() {
                 refresh();
               }}
             >
-              <Pause className="mr-1 h-3 w-3" /> Pause
+              <Pause className="me-1 h-3 w-3" /> Pause
             </Button>
           ) : (
             <Button
@@ -211,7 +211,7 @@ export function AutomationFlowDetailPage() {
                 refresh();
               }}
             >
-              <Play className="mr-1 h-3 w-3" /> Resume
+              <Play className="me-1 h-3 w-3" /> Resume
             </Button>
           )}
           <Button
@@ -246,7 +246,7 @@ export function AutomationFlowDetailPage() {
               <Switch checked={active} onCheckedChange={toggleStatus} aria-label="Flow status" />
             </div>
             <Button variant="outline" size="sm" onClick={() => navigate("automation-flows", { flow: flow.id })}>
-              <Pencil className="mr-1 h-4 w-4" /> Edit flow
+              <Pencil className="me-1 h-4 w-4" /> Edit flow
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -264,11 +264,11 @@ export function AutomationFlowDetailPage() {
                     }
                   }}
                 >
-                  <Copy className="mr-2 h-4 w-4" /> Duplicate
+                  <Copy className="me-2 h-4 w-4" /> Duplicate
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-destructive" onClick={() => setConfirmDelete(true)}>
-                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                  <Trash2 className="me-2 h-4 w-4" /> Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -394,7 +394,7 @@ export function AutomationFlowDetailPage() {
                           refresh();
                         }}
                       >
-                        <Pause className="mr-1 h-3 w-3" /> Bulk pause
+                        <Pause className="me-1 h-3 w-3" /> Bulk pause
                       </Button>
                       <Button
                         size="sm"
@@ -407,7 +407,7 @@ export function AutomationFlowDetailPage() {
                           refresh();
                         }}
                       >
-                        <Play className="mr-1 h-3 w-3" /> Bulk resume
+                        <Play className="me-1 h-3 w-3" /> Bulk resume
                       </Button>
                     </>
                   )}

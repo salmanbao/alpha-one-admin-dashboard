@@ -253,7 +253,7 @@ export function MobileNav() {
       </SheetTrigger>
       <SheetContent side="left" className="flex w-72 flex-col p-0" data-readonly-allow>
         <SheetHeader className="border-b p-4">
-          <SheetTitle className="flex items-center gap-2.5 text-left">
+          <SheetTitle className="flex items-center gap-2.5 text-start">
             <span
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
               style={{ background: tenant.branding.primaryColor }}
@@ -270,21 +270,21 @@ export function MobileNav() {
         </SheetHeader>
         <div className="space-y-2 border-b px-3 py-2.5">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               value={navFilter}
               onChange={(e) => setNavFilter(e.target.value)}
               placeholder="Filter menu…"
               aria-label="Filter mobile navigation menu"
-              className="h-8 w-full rounded-md border border-border/70 bg-background pl-8 pr-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+              className="h-8 w-full rounded-md border border-border/70 bg-background ps-8 pe-7 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
             />
             {isFiltering ? (
               <button
                 type="button"
                 onClick={() => setNavFilter("")}
                 aria-label="Clear mobile menu filter"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -350,11 +350,11 @@ export function MobileNav() {
                     )}
                   >
                     {Icon ? <Icon className="h-4 w-4 shrink-0" /> : null}
-                    <span className="flex-1 truncate text-left">
+                    <span className="flex-1 truncate text-start">
                       {resolveTermsInString(item.label, tenant)}
                     </span>
                     {item.badge ? (
-                      <Badge variant="secondary" className="ml-auto text-[9px]">
+                      <Badge variant="secondary" className="ms-auto text-[9px]">
                         {item.badge}
                       </Badge>
                     ) : null}
@@ -383,7 +383,7 @@ export function MobileNav() {
                         )}
                       >
                         <GroupIcon className="h-4 w-4 shrink-0 opacity-80" />
-                        <span className="flex-1 truncate text-left">{group.label}</span>
+                        <span className="flex-1 truncate text-start">{group.label}</span>
                         <span className="text-[10px] tabular-nums text-muted-foreground">
                           {group.items.length}
                         </span>
@@ -396,7 +396,7 @@ export function MobileNav() {
                       </button>
                     </CollapsibleTrigger>
                     <CollapsibleContent>
-                      <ul className="ml-4 mt-0.5 space-y-0.5 border-l pl-2">
+                      <ul className="ms-4 mt-0.5 space-y-0.5 border-s ps-2">
                         {group.items.map((c, idx) => {
                           const ChildIcon = c.icon;
                           const cActive = isActive(c.href);
@@ -418,7 +418,7 @@ export function MobileNav() {
                                 ) : (
                                   <span className="h-1 w-1 rounded-full bg-current opacity-60" />
                                 )}
-                                <span className="flex-1 truncate text-left">
+                                <span className="flex-1 truncate text-start">
                                   {resolveTermsInString(c.label, tenant)}
                                 </span>
                                 {c.badge ? (

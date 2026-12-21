@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -566,11 +566,11 @@ export function AuditComplianceReportStitchPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
               SEC 17a-4 &amp; FINRA 4511
             </span>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span className="font-medium text-on-surface">WORM Cryptographic Seal Active</span>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span>IEEE 1588v2 Clock (±38ns)</span>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span>
               HSM Enclave: <span className="font-semibold text-on-surface">#VAULT-REP-09</span>
             </span>
@@ -581,7 +581,7 @@ export function AuditComplianceReportStitchPage() {
               0x9f4a...4182c
             </span>
             <span className="inline-flex items-center gap-1 text-primary font-semibold">
-              <MsIcon name="verified" className="text-[14px]" />
+              <PortalIcon name="verified" className="text-[14px]" />
               SYNCHRONIZED
             </span>
           </div>
@@ -591,21 +591,21 @@ export function AuditComplianceReportStitchPage() {
           <section className="flex flex-col xl:flex-row xl:items-center justify-between gap-6">
             <div className="space-y-2 max-w-3xl">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center text-on-primary shadow-sm">
-                  <MsIcon name="verified_user" className="text-[24px]" />
+                <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm">
+                  <PortalIcon name="verified_user" className="text-[24px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <h1 className="font-headline font-bold text-2xl tracking-tight text-on-surface">
                       Compliance Reports
                     </h1>
-                    <span className="px-2.5 py-0.5 rounded-full bg-surface-container-highest text-tsc text-[11px] font-bold tracking-wide uppercase">
+                    <span className="px-2.5 py-0.5 rounded-full bg-surface-container-highest text-muted-foreground text-[11px] font-bold tracking-wide uppercase">
                       Regulatory Audit Suite v4.20
                     </span>
                   </div>
-                  <p className="text-xs text-tsc mt-0.5">
-                    Operations <span className="text-outline-variant mx-1">›</span> Settings &amp; Audit{" "}
-                    <span className="text-outline-variant mx-1">›</span>{" "}
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Operations <span className="text-muted-foreground/60 mx-1">›</span> Settings &amp; Audit{" "}
+                    <span className="text-muted-foreground/60 mx-1">›</span>{" "}
                     <span className="text-primary font-medium">Compliance Reports</span>
                   </p>
                 </div>
@@ -622,15 +622,15 @@ export function AuditComplianceReportStitchPage() {
                 onClick={() => navigate("audit-retention")}
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface text-sm font-semibold transition-all"
               >
-                <MsIcon name="calendar_clock" className="text-[18px] text-tsc" />
+                <PortalIcon name="calendar_clock" className="text-[18px] text-muted-foreground" />
                 <span>Audit Schedule Rules</span>
               </button>
               <button
                 type="button"
                 onClick={() => setGenerateOpen(true)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-sm font-semibold shadow-sm transition-all transform active:scale-[0.98]"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold shadow-sm transition-all transform active:scale-[0.98]"
               >
-                <MsIcon name="post_add" className="text-[20px]" />
+                <PortalIcon name="post_add" className="text-[20px]" />
                 <span>+ Generate Report</span>
               </button>
             </div>
@@ -639,19 +639,19 @@ export function AuditComplianceReportStitchPage() {
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Generated (30d)</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Generated (30d)</span>
                 <span className="p-1.5 rounded-lg bg-primary/10 text-primary">
-                  <MsIcon name="inventory_2" className="text-[18px]" />
+                  <PortalIcon name="inventory_2" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
                 <div className="flex items-baseline gap-2">
                   <span className="font-headline font-bold text-3xl text-on-surface">{totalBundleCount}</span>
-                  <span className="text-xs font-semibold text-tsc">Bundles</span>
+                  <span className="text-xs font-semibold text-muted-foreground">Bundles</span>
                 </div>
                 <div className="flex items-center justify-between mt-3 text-xs">
                   <span className="inline-flex items-center gap-1 text-primary font-semibold">
-                    <MsIcon name="trending_up" className="text-[14px]" />
+                    <PortalIcon name="trending_up" className="text-[14px]" />
                     +12.4% vs prev
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary font-bold text-[10px]">
@@ -663,15 +663,15 @@ export function AuditComplianceReportStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Pending / In-Flight</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Pending / In-Flight</span>
                 <span className="p-1.5 rounded-lg bg-tertiary-container/30 text-tertiary">
-                  <MsIcon name="sync" className={`text-[18px] ${pendingCount > 0 ? "animate-spin" : ""}`} />
+                  <PortalIcon name="sync" className={`text-[18px] ${pendingCount > 0 ? "animate-spin" : ""}`} />
                 </span>
               </div>
               <div className="mt-4">
                 <div className="flex items-baseline gap-2">
                   <span className="font-headline font-bold text-3xl text-on-surface">{pendingCount}</span>
-                  <span className="text-xs font-semibold text-tsc">Processing</span>
+                  <span className="text-xs font-semibold text-muted-foreground">Processing</span>
                 </div>
                 <div className="flex items-center justify-between mt-3 text-xs">
                   <span className="text-on-surface-variant text-[11px]">
@@ -686,9 +686,9 @@ export function AuditComplianceReportStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Last Generated</span>
-                <span className="p-1.5 rounded-lg bg-surface-container text-tsc">
-                  <MsIcon name="history" className="text-[18px]" />
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Last Generated</span>
+                <span className="p-1.5 rounded-lg bg-surface-container text-muted-foreground">
+                  <PortalIcon name="history" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
@@ -701,7 +701,7 @@ export function AuditComplianceReportStitchPage() {
                   <span className="text-on-surface-variant truncate max-w-[140px] text-[11px]">
                     {latestReady?.id ?? "REP-2025-SOC2-Q2"}
                   </span>
-                  <span className="font-mono text-[10px] text-tsc font-semibold bg-surface-container px-1.5 py-0.5 rounded">
+                  <span className="font-mono text-[10px] text-muted-foreground font-semibold bg-surface-container px-1.5 py-0.5 rounded">
                     {latestReady ? `${latestReady.merkleRoot.slice(0, 6)}...${latestReady.merkleRoot.slice(-4)}` : "0x8fa4...119c"}
                   </span>
                 </div>
@@ -710,19 +710,19 @@ export function AuditComplianceReportStitchPage() {
 
             <div className="bg-surface-container-lowest p-5 rounded-2xl shadow-sm flex flex-col justify-between">
               <div className="flex items-start justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Avg Generation Time</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Avg Generation Time</span>
                 <span className="p-1.5 rounded-lg bg-primary/10 text-primary">
-                  <MsIcon name="bolt" className="text-[18px]" />
+                  <PortalIcon name="bolt" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
                 <div className="flex items-baseline gap-2">
                   <span className="font-headline font-bold text-3xl text-on-surface">18.4s</span>
-                  <span className="text-xs font-semibold text-tsc">p95 &lt; 24s</span>
+                  <span className="text-xs font-semibold text-muted-foreground">p95 &lt; 24s</span>
                 </div>
                 <div className="flex items-center justify-between mt-3 text-xs">
                   <span className="text-on-surface-variant text-[11px]">1.2M rows/sec stream</span>
-                  <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-bold text-[10px]">
+                  <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed font-bold text-[10px]">
                     Parquet FastPath
                   </span>
                 </div>
@@ -733,14 +733,14 @@ export function AuditComplianceReportStitchPage() {
           <section className="bg-surface-container-low p-4 rounded-2xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3 flex-1">
               <div className="relative min-w-[240px] flex-1 sm:flex-initial">
-                <MsIcon name="search" className="absolute left-3 top-2.5 text-tsc text-[18px]" />
+                <PortalIcon name="search" className="absolute start-3 top-2.5 text-muted-foreground text-[18px]" />
                 <input
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
                     setCurrentPage(1);
                   }}
-                  className="w-full pl-9 pr-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                  className="w-full ps-9 pe-3 py-2 bg-surface-container-lowest rounded-xl text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                   placeholder="Search report ID, title, auditor..."
                   type="text"
                 />
@@ -784,7 +784,7 @@ export function AuditComplianceReportStitchPage() {
                 }
                 className="flex items-center gap-2 px-3 py-2 bg-surface-container-lowest hover:bg-surface-container rounded-xl text-xs text-on-surface shadow-sm font-medium transition-colors"
               >
-                <MsIcon name="date_range" className="text-[16px] text-tsc" />
+                <PortalIcon name="date_range" className="text-[16px] text-muted-foreground" />
                 <span>
                   {dateRangeLabel === "90d"
                     ? "Last 90 Days (Feb 18 – May 18, 2025)"
@@ -818,13 +818,13 @@ export function AuditComplianceReportStitchPage() {
                   setDateRangeLabel("90d");
                   setCurrentPage(1);
                 }}
-                className="px-3 py-2 text-xs font-semibold text-tsc hover:text-on-surface flex items-center gap-1 rounded-lg hover:bg-surface-container transition-colors"
+                className="px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-on-surface flex items-center gap-1 rounded-lg hover:bg-surface-container transition-colors"
               >
-                <MsIcon name="restart_alt" className="text-[16px]" />
+                <PortalIcon name="restart_alt" className="text-[16px]" />
                 Reset
               </button>
             </div>
-            <div className="flex items-center justify-between lg:justify-end gap-3 text-xs text-tsc pt-2 lg:pt-0">
+            <div className="flex items-center justify-between lg:justify-end gap-3 text-xs text-muted-foreground pt-2 lg:pt-0">
               <span className="px-2.5 py-1 rounded-full bg-surface-container font-semibold text-on-surface">
                 Showing {filteredReports.length} of {reports.length} Active Reports
               </span>
@@ -845,27 +845,27 @@ export function AuditComplianceReportStitchPage() {
                 <button
                   type="button"
                   onClick={handleRefreshTable}
-                  className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-all"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all"
                   title="Refresh Table"
                   aria-label="Refresh Table"
                 >
-                  <MsIcon name="refresh" className="text-[18px]" />
+                  <PortalIcon name="refresh" className="text-[18px]" />
                 </button>
                 <button
                   type="button"
                   onClick={handleBulkManifestExport}
-                  className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-all"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-all"
                   title="Download Bulk Manifest"
                   aria-label="Download Bulk Manifest"
                 >
-                  <MsIcon name="download_for_offline" className="text-[18px]" />
+                  <PortalIcon name="download_for_offline" className="text-[18px]" />
                 </button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-on-surface">
-                <thead className="bg-surface-container-high/50 text-tsc uppercase font-bold text-[10px] tracking-wider select-none">
+              <table className="w-full text-start text-xs text-on-surface">
+                <thead className="bg-surface-container-high/50 text-muted-foreground uppercase font-bold text-[10px] tracking-wider select-none">
                   <tr>
                     <th className="py-3.5 px-6">Report ID</th>
                     <th className="py-3.5 px-4">Standard / Type</th>
@@ -875,13 +875,13 @@ export function AuditComplianceReportStitchPage() {
                     <th className="py-3.5 px-4">Requester</th>
                     <th className="py-3.5 px-4">Status &amp; Verification</th>
                     <th className="py-3.5 px-4">Generated</th>
-                    <th className="py-3.5 px-6 text-right">Actions</th>
+                    <th className="py-3.5 px-6 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container">
                   {pagedReports.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-10 text-center text-xs text-tsc">
+                      <td colSpan={9} className="py-10 text-center text-xs text-muted-foreground">
                         No compliance bundles match your current filter criteria. Click Reset to view all bundles.
                       </td>
                     </tr>
@@ -890,7 +890,7 @@ export function AuditComplianceReportStitchPage() {
                       <tr key={report.id} className="hover:bg-surface-container-low/50 transition-colors group">
                         <td className="py-4 px-6 font-mono font-semibold text-primary">{report.id}</td>
                         <td className="py-4 px-4">
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-fixed text-on-primary-fixed font-bold text-[11px]">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-primary-fixed text-primary-foreground-fixed font-bold text-[11px]">
                             <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                             {report.standard}
                           </span>
@@ -901,13 +901,13 @@ export function AuditComplianceReportStitchPage() {
                             {report.modules.slice(0, 3).map((mod) => (
                               <span
                                 key={mod}
-                                className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-semibold text-tsc"
+                                className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-semibold text-muted-foreground"
                               >
                                 {mod}
                               </span>
                             ))}
                             {report.modules.length > 3 && (
-                              <span className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-semibold text-tsc">
+                              <span className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-semibold text-muted-foreground">
                                 +{report.modules.length - 3} more
                               </span>
                             )}
@@ -915,21 +915,21 @@ export function AuditComplianceReportStitchPage() {
                         </td>
                         <td className="py-4 px-4">
                           <div className="flex items-center gap-1.5">
-                            <MsIcon name={report.icon} className={`text-[16px] ${report.iconColorClass}`} />
+                            <PortalIcon name={report.icon} className={`text-[16px] ${report.iconColorClass}`} />
                             <span className="font-semibold text-on-surface">{report.artifactLabel}</span>
-                            <span className="text-tsc text-[11px]">({report.sizeMb})</span>
+                            <span className="text-muted-foreground text-[11px]">({report.sizeMb})</span>
                           </div>
                         </td>
                         <td className="py-4 px-4">
                           <div className="flex items-center gap-2">
-                            <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-[10px] font-bold text-on-primary">
+                            <div className="w-6 h-6 rounded-full bg-primary flex items-center justify-center text-[10px] font-bold text-primary-foreground">
                               {report.requesterInitials}
                             </div>
                             <div>
                               <span className="font-semibold block text-on-surface leading-tight">
                                 {report.requesterName}
                               </span>
-                              <span className="text-[10px] text-tsc">{report.requesterRole}</span>
+                              <span className="text-[10px] text-muted-foreground">{report.requesterRole}</span>
                             </div>
                           </div>
                         </td>
@@ -940,7 +940,7 @@ export function AuditComplianceReportStitchPage() {
                               Generating {report.progress ?? 82}%
                             </div>
                           ) : report.status === "Archived" ? (
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-highest text-tsc font-bold text-[11px]">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-surface-container-highest text-muted-foreground font-bold text-[11px]">
                               Archived
                             </div>
                           ) : (
@@ -952,9 +952,9 @@ export function AuditComplianceReportStitchPage() {
                         </td>
                         <td className="py-4 px-4">
                           <span className="font-medium text-on-surface block">{report.generatedAgo}</span>
-                          <span className="text-[10px] text-tsc font-mono">{report.generatedUtc}</span>
+                          <span className="text-[10px] text-muted-foreground font-mono">{report.generatedUtc}</span>
                         </td>
-                        <td className="py-4 px-6 text-right">
+                        <td className="py-4 px-6 text-end">
                           {report.status === "Generating" ? (
                             <div className="flex items-center justify-end gap-1.5">
                               <button
@@ -967,11 +967,11 @@ export function AuditComplianceReportStitchPage() {
                               <button
                                 type="button"
                                 onClick={() => handleAbortTask(report)}
-                                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-error transition-colors"
+                                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-error transition-colors"
                                 title="Abort Task"
                                 aria-label={`Abort ${report.id}`}
                               >
-                                <MsIcon name="cancel" className="text-[18px]" />
+                                <PortalIcon name="cancel" className="text-[18px]" />
                               </button>
                             </div>
                           ) : (
@@ -979,28 +979,28 @@ export function AuditComplianceReportStitchPage() {
                               <button
                                 type="button"
                                 onClick={() => handleFetchBundle(report)}
-                                className="px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-on-primary font-semibold flex items-center gap-1 text-[11px] transition-all"
+                                className="px-2.5 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground font-semibold flex items-center gap-1 text-[11px] transition-all"
                               >
-                                <MsIcon name="download" className="text-[14px]" />
+                                <PortalIcon name="download" className="text-[14px]" />
                                 Fetch
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setProofReport(report)}
-                                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-on-surface transition-colors"
+                                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-on-surface transition-colors"
                                 title="Inspect Hash Proof"
                                 aria-label={`Inspect hash proof for ${report.id}`}
                               >
-                                <MsIcon name="verified" className="text-[18px]" />
+                                <PortalIcon name="verified" className="text-[18px]" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRegenerate(report)}
-                                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc hover:text-on-surface transition-colors"
+                                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground hover:text-on-surface transition-colors"
                                 title="Regenerate"
                                 aria-label={`Regenerate ${report.id}`}
                               >
-                                <MsIcon name="refresh" className="text-[18px]" />
+                                <PortalIcon name="refresh" className="text-[18px]" />
                               </button>
                             </div>
                           )}
@@ -1012,7 +1012,7 @@ export function AuditComplianceReportStitchPage() {
               </table>
             </div>
 
-            <div className="px-6 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-tsc">
+            <div className="px-6 py-4 bg-surface-container-low flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-muted-foreground">
               <div className="flex items-center gap-2">
                 <span>Rows per page:</span>
                 <select
@@ -1029,7 +1029,7 @@ export function AuditComplianceReportStitchPage() {
                   <option value={25}>25</option>
                   <option value={50}>50</option>
                 </select>
-                <span className="ml-2">
+                <span className="ms-2">
                   {filteredReports.length === 0
                     ? "0 items"
                     : `${(safePage - 1) * pageSize + 1}–${Math.min(safePage * pageSize, filteredReports.length)} of ${filteredReports.length} items`}
@@ -1043,7 +1043,7 @@ export function AuditComplianceReportStitchPage() {
                   className="p-1.5 rounded-lg bg-surface-container-lowest text-on-surface hover:bg-surface-container disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label="Previous page"
                 >
-                  <MsIcon name="chevron_left" className="text-[16px]" />
+                  <PortalIcon name="chevron_left" className="text-[16px]" />
                 </button>
                 {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => (
                   <button
@@ -1052,7 +1052,7 @@ export function AuditComplianceReportStitchPage() {
                     onClick={() => setCurrentPage(pageNum)}
                     className={`w-7 h-7 rounded-lg font-semibold flex items-center justify-center ${
                       pageNum === safePage
-                        ? "bg-primary text-on-primary font-bold"
+                        ? "bg-primary text-primary-foreground font-bold"
                         : "hover:bg-surface-container text-on-surface"
                     }`}
                   >
@@ -1066,7 +1066,7 @@ export function AuditComplianceReportStitchPage() {
                   className="p-1.5 rounded-lg bg-surface-container-lowest hover:bg-surface-container text-on-surface disabled:opacity-40 disabled:cursor-not-allowed"
                   aria-label="Next page"
                 >
-                  <MsIcon name="chevron_right" className="text-[16px]" />
+                  <PortalIcon name="chevron_right" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1078,45 +1078,45 @@ export function AuditComplianceReportStitchPage() {
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2.5">
                     <span className="p-2 rounded-xl bg-primary/10 text-primary">
-                      <MsIcon name="account_balance" className="text-[20px]" />
+                      <PortalIcon name="account_balance" className="text-[20px]" />
                     </span>
                     <div>
                       <h3 className="font-headline font-bold text-base text-on-surface">
                         SEC Rule 17a-4 &amp; FINRA 4511 Archival Seal
                       </h3>
-                      <p className="text-xs text-tsc">
+                      <p className="text-xs text-muted-foreground">
                         Append-only WORM Merkle DAG tree verified across 3 distributed hardware enclaves
                       </p>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed font-bold text-[11px]">
+                  <span className="px-2.5 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed font-bold text-[11px]">
                     Audit Grade: AAA
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
                   <div className="bg-surface-container-lowest p-4 rounded-xl">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Merkle Epoch</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Merkle Epoch</span>
                     <div className="font-mono text-sm font-bold text-on-surface mt-1">#EPOCH-2025-05-18</div>
                     <p className="text-[11px] text-primary mt-1 flex items-center gap-1 font-semibold">
-                      <MsIcon name="check_circle" className="text-[12px]" />
+                      <PortalIcon name="check_circle" className="text-[12px]" />
                       All blocks validated
                     </p>
                   </div>
                   <div className="bg-surface-container-lowest p-4 rounded-xl">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Retention Mandate</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Retention Mandate</span>
                     <div className="font-mono text-sm font-bold text-on-surface mt-1">7 Years (Immutable)</div>
-                    <p className="text-[11px] text-tsc mt-1">Expiry earliest: May 2032</p>
+                    <p className="text-[11px] text-muted-foreground mt-1">Expiry earliest: May 2032</p>
                   </div>
                   <div className="bg-surface-container-lowest p-4 rounded-xl">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-tsc">Root Enclave Node</span>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Root Enclave Node</span>
                     <div className="font-mono text-sm font-bold text-on-surface mt-1">LD4-VAULT-REP-01</div>
-                    <p className="text-[11px] text-tsc mt-1">Equinix Slough HSM Enclave</p>
+                    <p className="text-[11px] text-muted-foreground mt-1">Equinix Slough HSM Enclave</p>
                   </div>
                 </div>
               </div>
               <div className="mt-6 pt-4 flex flex-wrap items-center justify-between text-xs text-on-surface-variant gap-3">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="lock_clock" className="text-[18px] text-primary" />
+                  <PortalIcon name="lock_clock" className="text-[18px] text-primary" />
                   <span>
                     Ed25519 Hardware Signature Root:{" "}
                     <span className="font-mono text-[11px] font-bold text-on-surface">e9d2...03fb2</span>
@@ -1128,7 +1128,7 @@ export function AuditComplianceReportStitchPage() {
                   className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
                 >
                   Download Cryptographic Root Proof
-                  <MsIcon name="arrow_forward" className="text-[14px]" />
+                  <PortalIcon name="arrow_forward" className="text-[14px]" />
                 </button>
               </div>
             </div>
@@ -1137,55 +1137,55 @@ export function AuditComplianceReportStitchPage() {
               <div>
                 <div className="flex items-center gap-2.5 mb-4">
                   <span className="p-2 rounded-xl bg-tertiary-container/30 text-tertiary">
-                    <MsIcon name="assignment_turned_in" className="text-[20px]" />
+                    <PortalIcon name="assignment_turned_in" className="text-[20px]" />
                   </span>
                   <div>
                     <h3 className="font-headline font-bold text-base text-on-surface">Auditor Quick Bundles</h3>
-                    <p className="text-xs text-tsc">Pre-calibrated regulatory export packs</p>
+                    <p className="text-xs text-muted-foreground">Pre-calibrated regulatory export packs</p>
                   </div>
                 </div>
                 <div className="space-y-2.5 mt-3">
                   <button
                     type="button"
                     onClick={() => openPresetGenerator("soc2")}
-                    className="w-full text-left p-3 bg-surface-container-lowest rounded-xl flex items-center justify-between hover:bg-surface-variant/40 transition-colors cursor-pointer group"
+                    className="w-full text-start p-3 bg-surface-container-lowest rounded-xl flex items-center justify-between hover:bg-surface-variant/40 transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center gap-3">
-                      <MsIcon name="folder_zip" className="text-[20px] text-primary group-hover:scale-110 transition-transform" />
+                      <PortalIcon name="folder_zip" className="text-[20px] text-primary group-hover:scale-110 transition-transform" />
                       <div>
                         <div className="text-xs font-bold text-on-surface">SOC 2 Annual Certification Pack</div>
-                        <div className="text-[11px] text-tsc">Pre-fills 7 modules &amp; signed hashes</div>
+                        <div className="text-[11px] text-muted-foreground">Pre-fills 7 modules &amp; signed hashes</div>
                       </div>
                     </div>
-                    <MsIcon name="play_circle" className="text-[18px] text-tsc group-hover:text-primary transition-colors" />
+                    <PortalIcon name="play_circle" className="text-[18px] text-muted-foreground group-hover:text-primary transition-colors" />
                   </button>
                   <button
                     type="button"
                     onClick={() => openPresetGenerator("fincen")}
-                    className="w-full text-left p-3 bg-surface-container-lowest rounded-xl flex items-center justify-between hover:bg-surface-variant/40 transition-colors cursor-pointer group"
+                    className="w-full text-start p-3 bg-surface-container-lowest rounded-xl flex items-center justify-between hover:bg-surface-variant/40 transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center gap-3">
-                      <MsIcon name="policy" className="text-[20px] text-tertiary group-hover:scale-110 transition-transform" />
+                      <PortalIcon name="policy" className="text-[20px] text-tertiary group-hover:scale-110 transition-transform" />
                       <div>
                         <div className="text-xs font-bold text-on-surface">FinCEN / BSA Sanction Package</div>
-                        <div className="text-[11px] text-tsc">KYC audit log + risk rule triggers</div>
+                        <div className="text-[11px] text-muted-foreground">KYC audit log + risk rule triggers</div>
                       </div>
                     </div>
-                    <MsIcon name="play_circle" className="text-[18px] text-tsc group-hover:text-tertiary transition-colors" />
+                    <PortalIcon name="play_circle" className="text-[18px] text-muted-foreground group-hover:text-tertiary transition-colors" />
                   </button>
                   <button
                     type="button"
                     onClick={() => openPresetGenerator("mifid")}
-                    className="w-full text-left p-3 bg-surface-container-lowest rounded-xl flex items-center justify-between hover:bg-surface-variant/40 transition-colors cursor-pointer group"
+                    className="w-full text-start p-3 bg-surface-container-lowest rounded-xl flex items-center justify-between hover:bg-surface-variant/40 transition-colors cursor-pointer group"
                   >
                     <div className="flex items-center gap-3">
-                      <MsIcon name="schedule" className="text-[20px] text-tsc group-hover:scale-110 transition-transform" />
+                      <PortalIcon name="schedule" className="text-[20px] text-muted-foreground group-hover:scale-110 transition-transform" />
                       <div>
                         <div className="text-xs font-bold text-on-surface">MiFID II Clock Synchronization</div>
-                        <div className="text-[11px] text-tsc">Sub-millisecond FIX &amp; drop-copy logs</div>
+                        <div className="text-[11px] text-muted-foreground">Sub-millisecond FIX &amp; drop-copy logs</div>
                       </div>
                     </div>
-                    <MsIcon name="play_circle" className="text-[18px] text-tsc group-hover:text-primary transition-colors" />
+                    <PortalIcon name="play_circle" className="text-[18px] text-muted-foreground group-hover:text-primary transition-colors" />
                   </button>
                 </div>
               </div>
@@ -1204,17 +1204,17 @@ export function AuditComplianceReportStitchPage() {
           <footer className="p-6 rounded-2xl bg-surface-container text-xs text-on-surface-variant space-y-2">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <MsIcon name="verified" className="text-[18px] text-primary" />
+                <PortalIcon name="verified" className="text-[18px] text-primary" />
                 <span className="font-bold text-on-surface">
                   Institutional Audit Attestation (SEC Rule 17a-4(f) &amp; SOC 2 Type II)
                 </span>
               </div>
-              <div className="font-mono text-[11px] text-tsc">
+              <div className="font-mono text-[11px] text-muted-foreground">
                 Node ID: <span className="text-on-surface font-semibold">ALPHA-CAPITAL-PROD-01</span> · Cluster:{" "}
                 <span className="text-on-surface font-semibold">WORM-EU-CENTRAL</span>
               </div>
             </div>
-            <p className="leading-relaxed text-tsc text-[11px]">
+            <p className="leading-relaxed text-muted-foreground text-[11px]">
               All generated compliance bundles are cryptographically signed with institutional root keys inside
               dedicated FIPS 140-2 Level 3 hardware security modules (HSMs). Documents are sealed using tamper-evident
               Write Once Read Many (WORM) storage with guaranteed retention periods of seven (7) years in compliance with
@@ -1235,18 +1235,18 @@ export function AuditComplianceReportStitchPage() {
             className="absolute inset-0 bg-inverse-surface/40 backdrop-blur-sm transition-opacity"
             onClick={() => setGenerateOpen(false)}
           />
-          <div className="pointer-events-none fixed inset-y-0 right-0 flex max-w-full pl-10">
+          <div className="pointer-events-none fixed inset-y-0 end-0 flex max-w-full ps-10">
             <div className="pointer-events-auto w-screen max-w-2xl bg-surface-container-lowest shadow-2xl flex flex-col justify-between">
               <div className="px-8 py-6 bg-surface-container-low flex items-start justify-between">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary">
-                    <MsIcon name="post_add" className="text-[22px]" />
+                  <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
+                    <PortalIcon name="post_add" className="text-[22px]" />
                   </div>
                   <div>
                     <h2 className="font-headline font-bold text-lg text-on-surface" id="slide-over-title">
                       Generate Compliance Report
                     </h2>
-                    <p className="text-xs text-tsc mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       Configure date range, audit modules, and cryptographic sealing options.
                     </p>
                   </div>
@@ -1255,15 +1255,15 @@ export function AuditComplianceReportStitchPage() {
                   type="button"
                   onClick={() => setGenerateOpen(false)}
                   aria-label="Close report generator"
-                  className="p-2 rounded-xl text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="p-2 rounded-xl text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
 
               <div className="flex-1 overflow-y-auto px-8 py-6 space-y-6">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Regulatory Framework / Standard
                   </label>
                   <select
@@ -1281,7 +1281,7 @@ export function AuditComplianceReportStitchPage() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold uppercase tracking-wider text-tsc">Audit Date Horizon</label>
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Audit Date Horizon</label>
                     <div className="flex items-center gap-1.5">
                       {(["MTD", "Q1 2025", "Q2 2025", "YTD"] as const).map((preset) => (
                         <button
@@ -1290,8 +1290,8 @@ export function AuditComplianceReportStitchPage() {
                           onClick={() => applyHorizonPreset(preset)}
                           className={`px-2 py-0.5 rounded text-[11px] transition-colors ${
                             horizonPreset === preset
-                              ? "bg-primary-fixed font-bold text-on-primary-fixed"
-                              : "bg-surface-container font-semibold text-tsc hover:bg-surface-container-high"
+                              ? "bg-primary-fixed font-bold text-primary-foreground-fixed"
+                              : "bg-surface-container font-semibold text-muted-foreground hover:bg-surface-container-high"
                           }`}
                         >
                           {preset}
@@ -1301,7 +1301,7 @@ export function AuditComplianceReportStitchPage() {
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <span className="text-[11px] text-tsc font-medium block mb-1">Start Date</span>
+                      <span className="text-[11px] text-muted-foreground font-medium block mb-1">Start Date</span>
                       <input
                         value={startDate}
                         onChange={(e) => setStartDate(e.target.value)}
@@ -1310,7 +1310,7 @@ export function AuditComplianceReportStitchPage() {
                       />
                     </div>
                     <div>
-                      <span className="text-[11px] text-tsc font-medium block mb-1">End Date</span>
+                      <span className="text-[11px] text-muted-foreground font-medium block mb-1">End Date</span>
                       <input
                         value={endDate}
                         onChange={(e) => setEndDate(e.target.value)}
@@ -1323,7 +1323,7 @@ export function AuditComplianceReportStitchPage() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold uppercase tracking-wider text-tsc">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Operational Modules Included
                     </label>
                     <span className="text-[11px] text-primary font-semibold">
@@ -1348,7 +1348,7 @@ export function AuditComplianceReportStitchPage() {
                           />
                           <div className="text-xs">
                             <span className="font-bold block text-on-surface">{mod.label}</span>
-                            <span className="text-tsc text-[11px]">{mod.desc}</span>
+                            <span className="text-muted-foreground text-[11px]">{mod.desc}</span>
                           </div>
                         </label>
                       );
@@ -1357,7 +1357,7 @@ export function AuditComplianceReportStitchPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Export Format &amp; Compression
                   </label>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -1386,7 +1386,7 @@ export function AuditComplianceReportStitchPage() {
                             name="format"
                             type="radio"
                           />
-                          <MsIcon name={fmt.icon} className="text-[20px]" />
+                          <PortalIcon name={fmt.icon} className="text-[20px]" />
                           <span>{fmt.id}</span>
                         </label>
                       );
@@ -1395,7 +1395,7 @@ export function AuditComplianceReportStitchPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Authorized Auditor Notification
                   </label>
                   <input
@@ -1404,7 +1404,7 @@ export function AuditComplianceReportStitchPage() {
                     className="w-full px-4 py-2.5 bg-surface-container-low rounded-xl text-xs font-medium text-on-surface focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                     type="text"
                   />
-                  <p className="text-[11px] text-tsc">
+                  <p className="text-[11px] text-muted-foreground">
                     A cryptographically signed download challenge token will be dispatched to authorized auditor keys.
                   </p>
                 </div>
@@ -1424,7 +1424,7 @@ export function AuditComplianceReportStitchPage() {
                       <span className="font-semibold text-on-surface">
                         Sign with Platform HSM Private Key (Ed25519 WORM Proof)
                       </span>
-                      <span className="block text-tsc text-[11px]">
+                      <span className="block text-muted-foreground text-[11px]">
                         Guarantees tamper-evidence and legal admissibility
                       </span>
                     </div>
@@ -1440,7 +1440,7 @@ export function AuditComplianceReportStitchPage() {
                       <span className="font-semibold text-on-surface">
                         Include raw wire JSON payloads and FIX drop-copy logs
                       </span>
-                      <span className="block text-tsc text-[11px]">
+                      <span className="block text-muted-foreground text-[11px]">
                         Appends binary packet captures for complete trade reconstruction
                       </span>
                     </div>
@@ -1456,7 +1456,7 @@ export function AuditComplianceReportStitchPage() {
                       <span className="font-semibold text-on-surface">
                         Redact PII (Trader tax IDs &amp; raw ID card images)
                       </span>
-                      <span className="block text-tsc text-[11px]">
+                      <span className="block text-muted-foreground text-[11px]">
                         Recommended when dispatching to external third-party reviewers
                       </span>
                     </div>
@@ -1465,7 +1465,7 @@ export function AuditComplianceReportStitchPage() {
 
                 <div className="p-3.5 rounded-xl bg-primary/10 flex items-center justify-between text-xs text-primary font-medium">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="query_stats" className="text-[18px]" />
+                    <PortalIcon name="query_stats" className="text-[18px]" />
                     <span>
                       Estimated size: ~{(selectedModules.length * 3.1 + (includeWireLogs ? 4.2 : 0)).toFixed(1)} MB · ~
                       {(selectedModules.length * 23800).toLocaleString()} events
@@ -1479,7 +1479,7 @@ export function AuditComplianceReportStitchPage() {
                 <button
                   type="button"
                   onClick={() => setGenerateOpen(false)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                 >
                   Cancel
                 </button>
@@ -1503,9 +1503,9 @@ export function AuditComplianceReportStitchPage() {
                   <button
                     type="button"
                     onClick={handleGenerateAndSeal}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-xs font-bold shadow-sm transition-all"
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold shadow-sm transition-all"
                   >
-                    <MsIcon name="bolt" className="text-[16px]" />
+                    <PortalIcon name="bolt" className="text-[16px]" />
                     Generate &amp; Seal Report
                   </button>
                 </div>
@@ -1525,43 +1525,43 @@ export function AuditComplianceReportStitchPage() {
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                  <MsIcon name="verified" className="text-[22px]" />
+                  <PortalIcon name="verified" className="text-[22px]" />
                 </div>
                 <div>
                   <h3 className="font-headline font-bold text-base text-on-surface">
                     Cryptographic Proof · {proofReport.id}
                   </h3>
-                  <p className="text-xs text-tsc">{proofReport.title}</p>
+                  <p className="text-xs text-muted-foreground">{proofReport.title}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setProofReport(null)}
                 aria-label="Close hash proof modal"
-                className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container"
+                className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
             <div className="p-4 rounded-xl bg-surface-container-low space-y-2.5 text-xs">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc block">Merkle Root Leaf</span>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Merkle Root Leaf</span>
                 <code className="font-mono font-bold text-primary break-all">{proofReport.merkleRoot}</code>
               </div>
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-tsc block">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
                   Ed25519 Hardware Enclave Signature
                 </span>
                 <code className="font-mono text-on-surface break-all">{proofReport.enclaveSig}</code>
               </div>
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-tsc block">Timestamp</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">Timestamp</span>
                   <span className="font-mono text-on-surface">{proofReport.generatedUtc}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-tsc block">HSM Node</span>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">HSM Node</span>
                   <span className="font-mono text-on-surface">LD4-VAULT-REP-01</span>
                 </div>
               </div>
@@ -1576,14 +1576,14 @@ export function AuditComplianceReportStitchPage() {
                 }}
                 className="px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center gap-1.5"
               >
-                <MsIcon name="content_copy" className="text-[15px]" />
+                <PortalIcon name="content_copy" className="text-[15px]" />
                 Copy Proof
               </button>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setProofReport(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold text-tsc hover:bg-surface-container"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:bg-surface-container"
                 >
                   Close
                 </button>
@@ -1605,9 +1605,9 @@ export function AuditComplianceReportStitchPage() {
                     );
                     toast({ title: "Signature Exported", description: `${proofReport.id.toLowerCase()}.sig.json downloaded.` });
                   }}
-                  className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5"
                 >
-                  <MsIcon name="download" className="text-[15px]" />
+                  <PortalIcon name="download" className="text-[15px]" />
                   Download .sig
                 </button>
               </div>

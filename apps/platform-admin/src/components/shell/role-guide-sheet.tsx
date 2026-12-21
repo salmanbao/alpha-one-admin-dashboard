@@ -81,7 +81,7 @@ export function RoleGuideSheetHost() {
         className="flex w-full flex-col p-0 sm:max-w-lg"
         data-readonly-allow
       >
-        <SheetHeader className="border-b px-5 py-4 text-left">
+        <SheetHeader className="border-b px-5 py-4 text-start">
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Compass className="h-3.5 w-3.5 text-primary" />
             <span>Role &amp; Access Guide</span>
@@ -109,7 +109,7 @@ export function RoleGuideSheetHost() {
                   key={sc.viewId}
                   type="button"
                   onClick={() => handleJump(sc.viewId)}
-                  className="group flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-card px-3.5 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/40"
+                  className="group flex items-center justify-between gap-3 rounded-lg border border-border/80 bg-card px-3.5 py-2.5 text-start transition-colors hover:border-primary/40 hover:bg-muted/40"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-foreground group-hover:text-primary">
@@ -179,7 +179,7 @@ export function RoleGuideSheetHost() {
                     type="button"
                     onClick={() => handleSwitchPersona(persona)}
                     className={cn(
-                      "flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-left transition-colors",
+                      "flex w-full items-center gap-3 rounded-lg border px-3 py-2 text-start transition-colors",
                       isCurrent
                         ? "border-primary/40 bg-primary/5"
                         : "border-border/70 bg-card hover:bg-muted/50",

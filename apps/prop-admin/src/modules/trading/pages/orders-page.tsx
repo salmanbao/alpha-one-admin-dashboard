@@ -260,7 +260,7 @@ export function OrdersPage() {
           {(o.status === "pending" || o.status === "failed") ? (
             <>
               <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => handleReconcilePsp(o)}>
-                <RefreshCw className="mr-1 h-3 w-3" /> Reconcile PSP
+                <RefreshCw className="me-1 h-3 w-3" /> Reconcile PSP
               </Button>
               <Button size="sm" variant="secondary" className="h-7 px-2 text-[11px]" onClick={() => setMarkPaidTarget(o)}>
                 Mark Paid
@@ -271,11 +271,11 @@ export function OrdersPage() {
             <>
               {!o.provisioned ? (
                 <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => handleTriggerProvisioning(o)}>
-                  <Server className="mr-1 h-3 w-3" /> Provision
+                  <Server className="me-1 h-3 w-3" /> Provision
                 </Button>
               ) : null}
               <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-rose-600 hover:text-rose-700" onClick={() => setRefundTarget(o)}>
-                <RotateCcw className="mr-1 h-3 w-3" /> Refund
+                <RotateCcw className="me-1 h-3 w-3" /> Refund
               </Button>
             </>
           ) : null}
@@ -304,10 +304,10 @@ export function OrdersPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExportCsv}>
-              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
-              <Clock className="mr-1.5 h-3.5 w-3.5 text-amber-600" />
+              <Clock className="me-1.5 h-3.5 w-3.5 text-amber-600" />
               Abandoned Checkouts &amp; Pending Invoices
             </Button>
           </div>

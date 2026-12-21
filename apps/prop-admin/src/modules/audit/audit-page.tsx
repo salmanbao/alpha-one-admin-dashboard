@@ -531,7 +531,7 @@ export function AuditPage() {
               Clear
             </Button>
           ) : null}
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+          <span className="ms-auto text-xs text-muted-foreground tabular-nums">
             {filtered.length} of {chainedEntries.length} events
           </span>
         </div>

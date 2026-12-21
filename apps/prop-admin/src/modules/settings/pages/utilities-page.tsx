@@ -330,7 +330,7 @@ function UtilityFormDialog({
                   className="h-7 px-2 text-xs"
                   onClick={() => setField("iconUrl", "")}
                 >
-                  <X className="mr-1 h-3 w-3" /> Remove
+                  <X className="me-1 h-3 w-3" /> Remove
                 </Button>
               </div>
             ) : null}
@@ -405,11 +405,11 @@ function UtilityFormDialog({
                 size="sm"
                 onClick={() => onSaveAndAdd(values)}
               >
-                <Plus className="mr-1 h-3.5 w-3.5" /> Save and add another
+                <Plus className="me-1 h-3.5 w-3.5" /> Save and add another
               </Button>
             ) : null}
             <Button size="sm" onClick={() => onSave(values)}>
-              <Save className="mr-1 h-3.5 w-3.5" /> Save
+              <Save className="me-1 h-3.5 w-3.5" /> Save
             </Button>
           </div>
         </DialogFooter>
@@ -554,7 +554,7 @@ export function UtilitiesPage() {
         const Icon = sectionIcon(u.section);
         return (
           <Badge variant="outline" className={cn("text-[10px]", sectionBadgeClass(u.section))}>
-            <Icon className="mr-1 h-3 w-3" />
+            <Icon className="me-1 h-3 w-3" />
             {u.section}
           </Badge>
         );
@@ -684,7 +684,7 @@ export function UtilitiesPage() {
           <div className="mb-3 flex items-center justify-between">
             <p className="text-sm font-medium text-foreground">
               All Utilities
-              <Badge variant="outline" className="ml-2 text-[10px]">
+              <Badge variant="outline" className="ms-2 text-[10px]">
                 {filtered.length}
               </Badge>
             </p>
@@ -701,7 +701,7 @@ export function UtilitiesPage() {
               hint="Tip: keep titles short — the dashboard renders utilities in a compact grid."
               action={
                 <Button size="sm" onClick={onOpenAdd}>
-                  <Plus className="mr-1 h-4 w-4" /> Add Utility
+                  <Plus className="me-1 h-4 w-4" /> Add Utility
                 </Button>
               }
             />

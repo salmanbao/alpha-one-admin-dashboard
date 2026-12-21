@@ -279,12 +279,12 @@ export function FuturesHubPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/exchange-data-onboarding">
-                CME Data Onboarding <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                CME Data Onboarding <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
               </Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/futures-flatten-log">
-                Flatten &amp; HWM Log <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                Flatten &amp; HWM Log <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
               </Link>
             </Button>
           </div>
@@ -471,8 +471,8 @@ export function FuturesHubPage() {
                   <TableHeader>
                     <TableRow>
                       <TableHead className="text-xs">Profit Buffer</TableHead>
-                      <TableHead className="text-right text-xs">E-Mini</TableHead>
-                      <TableHead className="text-right text-xs">Micro</TableHead>
+                      <TableHead className="text-end text-xs">E-Mini</TableHead>
+                      <TableHead className="text-end text-xs">Micro</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -496,10 +496,10 @@ export function FuturesHubPage() {
                               ) : null}
                             </div>
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs font-semibold tabular-nums">
+                          <TableCell className="text-end font-mono text-xs font-semibold tabular-nums">
                             {step.maxMiniContracts} cts
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs tabular-nums text-muted-foreground">
+                          <TableCell className="text-end font-mono text-xs tabular-nums text-muted-foreground">
                             {step.maxMicroContracts} cts
                           </TableCell>
                         </TableRow>

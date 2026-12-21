@@ -249,10 +249,10 @@ export function PayoutExceptionsPage() {
       cell: (p) => (
         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
           <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setRetryTarget(p)}>
-            <RotateCcw className="mr-1 h-3 w-3" /> Retry
+            <RotateCcw className="me-1 h-3 w-3" /> Retry
           </Button>
           <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => setEscalateTarget(p)}>
-            <BellRing className="mr-1 h-3 w-3" /> Escalate
+            <BellRing className="me-1 h-3 w-3" /> Escalate
           </Button>
         </div>
       ),
@@ -314,15 +314,15 @@ export function PayoutExceptionsPage() {
             className="h-7 px-2 text-[10px]"
             onClick={() => setCasePayoutId(p.id)}
           >
-            <Gavel className="mr-1 h-3 w-3" /> {p.status === "on-hold" ? "Resolve Hold" : "Case Drawer"}
+            <Gavel className="me-1 h-3 w-3" /> {p.status === "on-hold" ? "Resolve Hold" : "Case Drawer"}
           </Button>
           {p.status !== "on-hold" && (
             <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setHoldTarget(p)}>
-              <PauseCircle className="mr-1 h-3 w-3" /> Hold
+              <PauseCircle className="me-1 h-3 w-3" /> Hold
             </Button>
           )}
           <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => navigate("payout-detail", { payoutId: p.id })}>
-            <ExternalLink className="mr-1 h-3 w-3" /> Inspect
+            <ExternalLink className="me-1 h-3 w-3" /> Inspect
           </Button>
         </div>
       ),
@@ -387,7 +387,7 @@ export function PayoutExceptionsPage() {
                       className="mt-2 h-7 w-full text-[10px]"
                       onClick={() => setBulkRetryReason(reason)}
                     >
-                      <RotateCcw className="mr-1 h-3 w-3" /> Retry all ({data.count})
+                      <RotateCcw className="me-1 h-3 w-3" /> Retry all ({data.count})
                     </Button>
                   </div>
                 ))}

@@ -1127,7 +1127,7 @@ export function TenantsPage() {
   const emptyAction = rosterEmpty ? (
     canManageTenants ? (
       <Button size="sm" onClick={() => navigate("create-tenant")}>
-        <Plus className="mr-1 h-4 w-4" /> Create tenant
+        <Plus className="me-1 h-4 w-4" /> Create tenant
       </Button>
     ) : undefined
   ) : (
@@ -1332,7 +1332,7 @@ export function TenantsPage() {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="sm" variant="outline" className="h-8 gap-1 text-xs" aria-label="Saved segments">
-            <Bookmark className="mr-1 h-3 w-3" /> Segments
+            <Bookmark className="me-1 h-3 w-3" /> Segments
             <ChevronDown className="h-3 w-3" />
           </Button>
         </DropdownMenuTrigger>
@@ -1439,19 +1439,19 @@ export function TenantsPage() {
           canManageTenants ? (
             <>
               <Button size="sm" variant="outline" onClick={() => navigate("tenant-lifecycle")}>
-                <Activity className="mr-1.5 h-4 w-4" /> Lifecycle
+                <Activity className="me-1.5 h-4 w-4" /> Lifecycle
               </Button>
               <Button size="sm" onClick={() => navigate("create-tenant")}>
-                <Plus className="mr-1.5 h-4 w-4" /> Create Tenant
+                <Plus className="me-1.5 h-4 w-4" /> Create Tenant
               </Button>
             </>
           ) : canBilling ? (
             <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>
-              <DollarSign className="mr-1.5 h-4 w-4" /> Billing &amp; Invoices
+              <DollarSign className="me-1.5 h-4 w-4" /> Billing &amp; Invoices
             </Button>
           ) : canSupportAssist ? (
             <Button size="sm" variant="outline" onClick={() => navigate("support-assist")}>
-              <Activity className="mr-1.5 h-4 w-4" /> Support Assist
+              <Activity className="me-1.5 h-4 w-4" /> Support Assist
             </Button>
           ) : undefined
         }
@@ -1465,7 +1465,7 @@ export function TenantsPage() {
               className="rounded-lg border border-amber-300/60 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="mr-1 flex items-center gap-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+                <span className="me-1 flex items-center gap-2 text-sm font-medium text-amber-800 dark:text-amber-300">
                   <AlertTriangle className="h-4 w-4" /> Needs attention
                 </span>
                 {attention.map((item) => (
@@ -1490,7 +1490,7 @@ export function TenantsPage() {
                 type="button"
                 onClick={k.onClick}
                 aria-label={`Filter tenants by ${k.label}`}
-                className="rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <MetricCard label={k.label} value={k.value} deltaLabel={k.deltaLabel} icon={k.icon} tone={k.tone} />
               </button>

@@ -91,7 +91,7 @@ export function AccountBalanceWidget() {
               aria-label={`${b.label} bucket: ${b.value} accounts`}
             />
           </div>
-          <span className="w-8 text-right text-xs font-medium tabular-nums">{b.value}</span>
+          <span className="w-8 text-end text-xs font-medium tabular-nums">{b.value}</span>
         </div>
       ))}
     </div>
@@ -111,7 +111,7 @@ export function TraderPerformanceWidget() {
           key={t.id}
           onClick={() => navigate("trader-detail", { id: t.id })}
           aria-label={`View ${t.name}'s trader detail`}
-          className="flex w-full items-center gap-3 rounded-md border bg-card px-3 py-2 text-left transition-colors hover:bg-muted/40"
+          className="flex w-full items-center gap-3 rounded-md border bg-card px-3 py-2 text-start transition-colors hover:bg-muted/40"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-semibold">
             {i + 1}
@@ -120,7 +120,7 @@ export function TraderPerformanceWidget() {
             <p className="truncate text-sm font-medium text-foreground">{t.name}</p>
             <p className="text-[10px] text-muted-foreground">{t.trades} trades · {t.winRate}% win rate</p>
           </div>
-          <div className="text-right">
+          <div className="text-end">
             <p className={`text-sm font-semibold ${t.totalPnl >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
               {t.totalPnl >= 0 ? "+" : ""}{formatCurrency(t.totalPnl, currency)}
             </p>
@@ -143,13 +143,13 @@ export function OpenPositionsWidget() {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b text-left text-xs text-muted-foreground">
+          <tr className="border-b text-start text-xs text-muted-foreground">
             <th className="py-2 font-medium">Symbol</th>
             <th className="font-medium">Side</th>
             <th className="font-medium">Volume</th>
             <th className="font-medium">Entry</th>
             <th className="font-medium">Current</th>
-            <th className="text-right font-medium">P&L</th>
+            <th className="text-end font-medium">P&L</th>
           </tr>
         </thead>
         <tbody>
@@ -168,7 +168,7 @@ export function OpenPositionsWidget() {
               <td className="text-xs tabular-nums">{p.volume.toFixed(2)}</td>
               <td className="text-xs tabular-nums">{fmtPrice(p.entryPrice, p.symbol)}</td>
               <td className="text-xs tabular-nums">{fmtPrice(p.currentPrice, p.symbol)}</td>
-              <td className={`text-right text-xs font-semibold tabular-nums ${p.pnl >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
+              <td className={`text-end text-xs font-semibold tabular-nums ${p.pnl >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
                 {p.pnl >= 0 ? "+" : ""}{formatCurrency(p.pnl, currency)}
               </td>
             </tr>
@@ -195,10 +195,10 @@ export function RecentActivityWidget() {
     );
   }
   return (
-    <ol className="relative space-y-2.5 border-l pl-4">
+    <ol className="relative space-y-2.5 border-s ps-4">
       {events.map((e) => (
         <li key={e.id} className="relative">
-          <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full border-2 border-background" style={{ background: "var(--brand-primary)" }} />
+          <span className="absolute -start-[21px] top-1 h-2 w-2 rounded-full border-2 border-background" style={{ background: "var(--brand-primary)" }} />
           <p className="truncate text-sm text-foreground">
             <span className="font-medium">{e.actor}</span>{" "}
             <span className="text-muted-foreground">{e.action}</span>

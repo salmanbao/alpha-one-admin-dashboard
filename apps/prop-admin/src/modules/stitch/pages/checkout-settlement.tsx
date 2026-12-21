@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -447,27 +447,27 @@ export function CheckoutSettlementStitchPage() {
                 <button type="button" onClick={() => navigate("overview")} className="hover:text-primary uppercase">
                   SUPER-ADMIN
                 </button>
-                <span className="text-outline-variant">/</span>
+                <span className="text-muted-foreground/60">/</span>
                 <button type="button" onClick={() => navigate("orders")} className="hover:text-primary uppercase">
                   CHECKOUT &amp; REVENUE
                 </button>
-                <span className="text-outline-variant">/</span>
+                <span className="text-muted-foreground/60">/</span>
                 <span className="text-primary">SETTLEMENT &amp; RECONCILIATION</span>
               </div>
-              <span className="hidden md:inline-block h-3.5 w-[1px] bg-outline-variant/60"></span>
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold tracking-wide">
+              <span className="hidden md:inline-block h-3.5 w-[1px] bg-border/60"></span>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[10px] font-bold tracking-wide">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                 <span>MERKLE AUDIT #SETTLE-8812 · SEC 17a-4 COMPLIANT</span>
               </div>
             </div>
-            <div className="flex items-center gap-4 text-[11px] font-medium text-tsc">
+            <div className="flex items-center gap-4 text-[11px] font-medium text-muted-foreground">
               <span className="flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>LD4 Node:{" "}
                 <strong className="text-on-surface font-semibold">Optimal (1.1ms)</strong>
               </span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span>Clearing Cycle: <strong className="text-on-surface font-semibold">T+1</strong></span>
-              <span className="text-outline-variant">·</span>
+              <span className="text-muted-foreground/60">·</span>
               <span>Cutoff: <strong className="text-on-surface font-semibold">00:00 UTC</strong></span>
             </div>
           </div>
@@ -477,7 +477,7 @@ export function CheckoutSettlementStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-surface-container-lowest p-6 rounded-xl shadow-[0_4px_20px_rgba(46,50,48,0.04)]">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
-                <MsIcon name="description" className="text-[28px]" />
+                <PortalIcon name="description" className="text-[28px]" />
               </div>
               <div>
                 <div className="flex items-center gap-3">
@@ -497,15 +497,15 @@ export function CheckoutSettlementStitchPage() {
                 onClick={() => navigate("payout-rules")}
                 className="px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold flex items-center gap-2 transition-all"
               >
-                <MsIcon name="tune" className="text-[16px]" />
+                <PortalIcon name="tune" className="text-[16px]" />
                 Reconciliation Rules
               </button>
               <button
                 type="button"
                 onClick={() => setShowReportModal(true)}
-                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold tracking-wide flex items-center gap-2 shadow-[0_2px_10px_rgba(74,124,89,0.25)] transition-all"
+                className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground text-xs font-bold tracking-wide flex items-center gap-2 shadow-[0_2px_10px_rgba(74,124,89,0.25)] transition-all"
               >
-                <MsIcon name="add_circle" className="text-[18px]" />
+                <PortalIcon name="add_circle" className="text-[18px]" />
                 + Generate Report
               </button>
             </div>
@@ -516,33 +516,33 @@ export function CheckoutSettlementStitchPage() {
               <div>
                 <div className="flex items-center justify-between text-outline text-[11px] font-bold uppercase tracking-wider">
                   <span>Settled (30d)</span>
-                  <MsIcon name="verified" className="text-[18px] text-primary" />
+                  <PortalIcon name="verified" className="text-[18px] text-primary" />
                 </div>
                 <div className="mt-2 font-headline text-2xl font-bold text-on-surface tracking-tight">
-                  $1,428,950.00 <span className="text-xs font-normal text-tsc">USD</span>
+                  $1,428,950.00 <span className="text-xs font-normal text-muted-foreground">USD</span>
                 </div>
               </div>
               <div className="mt-4 pt-3 flex items-center justify-between text-[11px] bg-surface-container-low/60 -mx-5 -mb-5 px-5 py-2.5">
                 <span className="text-primary font-bold flex items-center gap-0.5">
-                  <MsIcon name="trending_up" className="text-[14px]" />
+                  <PortalIcon name="trending_up" className="text-[14px]" />
                   +8.4%
                 </span>
-                <span className="text-tsc font-medium">1,842 Batches Settled</span>
+                <span className="text-muted-foreground font-medium">1,842 Batches Settled</span>
               </div>
             </div>
             <div className="bg-surface-container-lowest p-5 rounded-xl shadow-[0_4px_20px_rgba(46,50,48,0.03)] flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between text-outline text-[11px] font-bold uppercase tracking-wider">
                   <span>Outstanding Clearing</span>
-                  <MsIcon name="hourglass_top" className="text-[18px] text-tertiary" />
+                  <PortalIcon name="hourglass_top" className="text-[18px] text-tertiary" />
                 </div>
                 <div className="mt-2 font-headline text-2xl font-bold text-on-surface tracking-tight">
-                  $118,420.00 <span className="text-xs font-normal text-tsc">USD</span>
+                  $118,420.00 <span className="text-xs font-normal text-muted-foreground">USD</span>
                 </div>
               </div>
               <div className="mt-4 pt-3 flex items-center justify-between text-[11px] bg-surface-container-low/60 -mx-5 -mb-5 px-5 py-2.5">
                 <span className="text-tertiary font-bold">In Transit (T+1)</span>
-                <span className="text-tsc font-medium">
+                <span className="text-muted-foreground font-medium">
                   {batches.filter((b) => b.status === "In Transit").length} PSPs Pending
                 </span>
               </div>
@@ -551,7 +551,7 @@ export function CheckoutSettlementStitchPage() {
               <div>
                 <div className="flex items-center justify-between text-outline text-[11px] font-bold uppercase tracking-wider">
                   <span>Reconciliation Discrepancies</span>
-                  <MsIcon name="warning" className={`text-[18px] ${discrepancyBatches.length > 0 ? "text-error" : "text-primary"}`} />
+                  <PortalIcon name="warning" className={`text-[18px] ${discrepancyBatches.length > 0 ? "text-error" : "text-primary"}`} />
                 </div>
                 <div className={`mt-2 font-headline text-2xl font-bold tracking-tight ${discrepancyBatches.length > 0 ? "text-error" : "text-primary"}`}>
                   {discrepancyBatches.length} Discrepancies
@@ -561,7 +561,7 @@ export function CheckoutSettlementStitchPage() {
                 <span className={`font-bold ${discrepancyBatches.length > 0 ? "text-error" : "text-primary"}`}>
                   {fmtUsd(netDelta)} Net Variance
                 </span>
-                <span className="text-tsc font-medium">
+                <span className="text-muted-foreground font-medium">
                   {discrepancyBatches.length > 0 ? "Action Required" : "All Balanced"}
                 </span>
               </div>
@@ -570,14 +570,14 @@ export function CheckoutSettlementStitchPage() {
               <div>
                 <div className="flex items-center justify-between text-outline text-[11px] font-bold uppercase tracking-wider">
                   <span>Avg Settlement Lag</span>
-                  <MsIcon name="speed" className="text-[18px] text-tsc" />
+                  <PortalIcon name="speed" className="text-[18px] text-muted-foreground" />
                 </div>
                 <div className="mt-2 font-headline text-2xl font-bold text-on-surface tracking-tight">
-                  1.4 Days <span className="text-xs font-normal text-tsc tracking-normal">vs ≤ 2.0d SLA</span>
+                  1.4 Days <span className="text-xs font-normal text-muted-foreground tracking-normal">vs ≤ 2.0d SLA</span>
                 </div>
               </div>
               <div className="mt-4 pt-3 flex items-center justify-between text-[11px] bg-surface-container-low/60 -mx-5 -mb-5 px-5 py-2.5">
-                <span className="text-tsc font-medium">Stripe 1.1d · Adyen 1.2d</span>
+                <span className="text-muted-foreground font-medium">Stripe 1.1d · Adyen 1.2d</span>
                 <span className="text-primary font-bold">In Compliance</span>
               </div>
             </div>
@@ -586,7 +586,7 @@ export function CheckoutSettlementStitchPage() {
           <div className="bg-surface-container-lowest p-4 rounded-xl shadow-[0_4px_20px_rgba(46,50,48,0.02)] flex flex-wrap items-center justify-between gap-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2 px-3 py-2 bg-surface-container-low rounded-xl">
-                <MsIcon name="account_balance" className="text-outline text-[16px]" />
+                <PortalIcon name="account_balance" className="text-outline text-[16px]" />
                 <select
                   aria-label="Filter by payment gateway"
                   value={gatewayFilter}
@@ -604,7 +604,7 @@ export function CheckoutSettlementStitchPage() {
                 </select>
               </div>
               <div className="flex items-center gap-2 px-3 py-2 bg-surface-container-low rounded-xl">
-                <MsIcon name="calendar_view_day" className="text-outline text-[16px]" />
+                <PortalIcon name="calendar_view_day" className="text-outline text-[16px]" />
                 <select
                   aria-label="Clearing cycle"
                   value={cycleFilter}
@@ -618,11 +618,11 @@ export function CheckoutSettlementStitchPage() {
                 </select>
               </div>
               <div className="flex items-center gap-2 px-3 py-2 bg-surface-container-low rounded-xl text-xs font-semibold text-on-surface">
-                <MsIcon name="date_range" className="text-outline text-[16px]" />
+                <PortalIcon name="date_range" className="text-outline text-[16px]" />
                 <span>Apr 15, 2026 – Apr 30, 2026 (UTC)</span>
               </div>
               <div className="flex items-center gap-2 px-3 py-2 bg-surface-container-low rounded-xl">
-                <MsIcon name="filter_list" className="text-outline text-[16px]" />
+                <PortalIcon name="filter_list" className="text-outline text-[16px]" />
                 <select
                   aria-label="Filter by status"
                   value={statusFilter}
@@ -653,7 +653,7 @@ export function CheckoutSettlementStitchPage() {
                 }}
                 className="text-xs font-semibold text-outline hover:text-on-surface flex items-center gap-1 transition-colors"
               >
-                <MsIcon name="restart_alt" className="text-[16px]" />
+                <PortalIcon name="restart_alt" className="text-[16px]" />
                 Reset Filters
               </button>
             </div>
@@ -666,13 +666,13 @@ export function CheckoutSettlementStitchPage() {
                 <h2 className="font-headline font-bold text-base text-on-surface">
                   Reconciliation Summary ({cycleFilter})
                 </h2>
-                <span className="px-2 py-0.5 rounded-md bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">
+                <span className="px-2 py-0.5 rounded-md bg-primary-fixed text-primary-foreground-fixed text-[10px] font-bold">
                   {platformSummaryTotal > 0
                     ? `${((pspSummaryTotal / platformSummaryTotal) * 100).toFixed(2)}% Parity`
                     : "100% Parity"}
                 </span>
               </div>
-              <div className="text-[11px] font-medium text-tsc">
+              <div className="text-[11px] font-medium text-muted-foreground">
                 Dual-Entry Audit Reference:{" "}
                 <code className="font-mono text-on-surface bg-surface-container-low px-1.5 py-0.5 rounded">AUD-2026-Q2-SEM2</code>
               </div>
@@ -681,20 +681,20 @@ export function CheckoutSettlementStitchPage() {
               <div className="bg-surface-container-low p-4 rounded-xl">
                 <div className="flex items-center justify-between text-outline text-xs font-semibold">
                   <span>Platform-Side Internal Total</span>
-                  <MsIcon name="database" className="text-[16px]" />
+                  <PortalIcon name="database" className="text-[16px]" />
                 </div>
                 <div className="mt-2 font-headline text-xl font-bold text-on-surface">
-                  {fmtUsd(platformSummaryTotal)} <span className="text-xs font-normal text-tsc">USD</span>
+                  {fmtUsd(platformSummaryTotal)} <span className="text-xs font-normal text-muted-foreground">USD</span>
                 </div>
                 <p className="text-[11px] text-on-surface-variant mt-1">Gross volume across {filteredBatches.length} filtered clearing batches</p>
               </div>
               <div className="bg-surface-container-low p-4 rounded-xl">
                 <div className="flex items-center justify-between text-outline text-xs font-semibold">
                   <span>PSP-Side Received Total</span>
-                  <MsIcon name="account_balance_wallet" className="text-[16px]" />
+                  <PortalIcon name="account_balance_wallet" className="text-[16px]" />
                 </div>
                 <div className="mt-2 font-headline text-xl font-bold text-on-surface">
-                  {fmtUsd(pspSummaryTotal)} <span className="text-xs font-normal text-tsc">USD</span>
+                  {fmtUsd(pspSummaryTotal)} <span className="text-xs font-normal text-muted-foreground">USD</span>
                 </div>
                 <p className="text-[11px] text-on-surface-variant mt-1">Confirmed bank wires + recognized gateway processor balance</p>
               </div>
@@ -702,7 +702,7 @@ export function CheckoutSettlementStitchPage() {
                 <div>
                   <div className={`flex items-center justify-between text-xs font-bold ${summaryVariance !== 0 ? "text-tertiary" : "text-primary"}`}>
                     <span>Net Reconciliation Delta</span>
-                    <MsIcon name="balance" className="text-[16px]" />
+                    <PortalIcon name="balance" className="text-[16px]" />
                   </div>
                   <div className={`mt-2 font-headline text-xl font-bold ${summaryVariance !== 0 ? "text-tertiary" : "text-primary"}`}>
                     {fmtUsd(summaryVariance)} <span className="text-xs font-medium">USD</span>
@@ -727,14 +727,14 @@ export function CheckoutSettlementStitchPage() {
               </div>
               <div className="flex items-center gap-3">
                 <div className="relative">
-                  <MsIcon name="search" className="absolute left-3 top-1/2 -translate-y-1/2 text-outline text-[16px]" />
+                  <PortalIcon name="search" className="absolute start-3 top-1/2 -translate-y-1/2 text-outline text-[16px]" />
                   <input
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
                       setPage(1);
                     }}
-                    className="pl-8 pr-4 py-1.5 rounded-xl bg-surface-container-low text-xs text-on-surface placeholder-outline focus:outline-none focus:bg-surface-container-high w-64 transition-all"
+                    className="ps-8 pe-4 py-1.5 rounded-xl bg-surface-container-low text-xs text-on-surface placeholder-outline focus:outline-none focus:bg-surface-container-high w-64 transition-all"
                     placeholder="Search batch, PSP, file ID..."
                     type="text"
                   />
@@ -744,31 +744,31 @@ export function CheckoutSettlementStitchPage() {
                   onClick={handleExportMasterCsv}
                   className="px-3.5 py-1.5 rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-bold flex items-center gap-1.5 transition-all"
                 >
-                  <MsIcon name="download" className="text-[16px]" />
+                  <PortalIcon name="download" className="text-[16px]" />
                   Export Master CSV
                 </button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-start border-collapse">
                 <thead>
                   <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-outline">
                     <th className="py-3 px-5">PSP &amp; Rail ID</th>
                     <th className="py-3 px-4">Period</th>
-                    <th className="py-3 px-4 text-right">Platform Total</th>
-                    <th className="py-3 px-4 text-right">PSP Total</th>
-                    <th className="py-3 px-4 text-right">Variance</th>
+                    <th className="py-3 px-4 text-end">Platform Total</th>
+                    <th className="py-3 px-4 text-end">PSP Total</th>
+                    <th className="py-3 px-4 text-end">Variance</th>
                     <th className="py-3 px-4 text-center">Status</th>
                     <th className="py-3 px-4">Settled</th>
                     <th className="py-3 px-4">Settlement File</th>
-                    <th className="py-3 px-5 text-right">Actions</th>
+                    <th className="py-3 px-5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-xs divide-y divide-surface-container/60">
                   {paginatedBatches.length === 0 ? (
                     <tr>
-                      <td colSpan={9} className="py-10 px-6 text-center text-xs text-tsc">
+                      <td colSpan={9} className="py-10 px-6 text-center text-xs text-muted-foreground">
                         No settlement batches match your current filters.
                       </td>
                     </tr>
@@ -798,8 +798,8 @@ export function CheckoutSettlementStitchPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4 font-mono text-[11px] text-on-surface">{batch.period}</td>
-                        <td className="py-3.5 px-4 text-right font-medium text-on-surface">{fmtUsd(batch.platformTotal)}</td>
-                        <td className="py-3.5 px-4 text-right font-medium text-on-surface">{fmtUsd(batch.pspTotal)}</td>
+                        <td className="py-3.5 px-4 text-end font-medium text-on-surface">{fmtUsd(batch.platformTotal)}</td>
+                        <td className="py-3.5 px-4 text-end font-medium text-on-surface">{fmtUsd(batch.pspTotal)}</td>
                         <td
                           className={`py-3.5 px-4 text-right font-mono font-bold ${
                             batch.variance !== 0 ? "text-error" : "text-primary"
@@ -809,36 +809,36 @@ export function CheckoutSettlementStitchPage() {
                         </td>
                         <td className="py-3.5 px-4 text-center">
                           {batch.status === "Matched" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold">
-                              <MsIcon name="check_circle" className="text-[12px]" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[10px] font-bold">
+                              <PortalIcon name="check_circle" className="text-[12px]" />
                               Matched
                             </span>
                           )}
                           {batch.status === "Variance" && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[10px] font-bold">
-                              <MsIcon name="warning" className="text-[12px]" />
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-error-container text-destructive-foreground-container text-[10px] font-bold">
+                              <PortalIcon name="warning" className="text-[12px]" />
                               Variance
                             </span>
                           )}
                           {batch.status === "In Transit" && (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-[10px] font-bold">
-                              <MsIcon name="hourglass_top" className="text-[12px]" />
+                              <PortalIcon name="hourglass_top" className="text-[12px]" />
                               In Transit
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-tsc">{batch.settledAgo}</td>
+                        <td className="py-3.5 px-4 text-muted-foreground">{batch.settledAgo}</td>
                         <td className="py-3.5 px-4">
                           <button
                             type="button"
                             onClick={() => handleDownloadBatchFile(batch)}
                             className="font-mono text-[10px] text-outline hover:text-primary flex items-center gap-1 bg-surface-container-low px-2 py-0.5 rounded transition-colors"
                           >
-                            <MsIcon name="attachment" className="text-[12px]" />
+                            <PortalIcon name="attachment" className="text-[12px]" />
                             {batch.filename}
                           </button>
                         </td>
-                        <td className="py-3.5 px-5 text-right">
+                        <td className="py-3.5 px-5 text-end">
                           <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
@@ -857,7 +857,7 @@ export function CheckoutSettlementStitchPage() {
                               className="p-1 rounded-lg hover:bg-surface-container-high text-outline hover:text-on-surface"
                               title="Download Settlement File"
                             >
-                              <MsIcon name="file_download" className="text-[16px]" />
+                              <PortalIcon name="file_download" className="text-[16px]" />
                             </button>
                           </div>
                         </td>
@@ -868,7 +868,7 @@ export function CheckoutSettlementStitchPage() {
               </table>
             </div>
 
-            <div className="p-4 bg-surface-container-low/50 flex flex-wrap items-center justify-between gap-4 text-xs text-tsc">
+            <div className="p-4 bg-surface-container-low/50 flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
               <div>
                 Showing <span className="font-bold text-on-surface">{filteredBatches.length === 0 ? 0 : (safePage - 1) * pageSize + 1}</span> to{" "}
                 <span className="font-bold text-on-surface">{Math.min(safePage * pageSize, filteredBatches.length)}</span> of{" "}
@@ -890,7 +890,7 @@ export function CheckoutSettlementStitchPage() {
                     onClick={() => setPage(pNum)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
                       pNum === safePage
-                        ? "bg-primary text-on-primary shadow-sm"
+                        ? "bg-primary text-primary-foreground shadow-sm"
                         : "bg-surface-container-high text-on-surface hover:bg-surface-variant font-semibold"
                     }`}
                   >
@@ -910,8 +910,8 @@ export function CheckoutSettlementStitchPage() {
           </div>
 
           <div className="bg-surface-container-low p-4 rounded-xl flex items-start gap-3 shadow-[0_2px_8px_rgba(46,50,48,0.02)]">
-            <MsIcon name="lock" className="text-primary text-[20px] mt-0.5 flex-shrink-0" />
-            <div className="text-[11px] leading-relaxed text-tsc">
+            <PortalIcon name="lock" className="text-primary text-[20px] mt-0.5 flex-shrink-0" />
+            <div className="text-[11px] leading-relaxed text-muted-foreground">
               <strong className="text-on-surface font-semibold">SEC Rule 17a-4 &amp; SOX 404 Immutable Financial Ledger Attestation</strong> — All platform-to-PSP clearing schedules, fee schedules, and discrepancy adjustments are cryptographically anchored into WORM storage. Merkle Root:{" "}
               <code className="font-mono text-on-surface bg-surface-container px-1 py-0.5 rounded">0x9f4a218d...8812c3f</code> · Clearing Engine Node{" "}
               <code className="font-mono text-on-surface bg-surface-container px-1 py-0.5 rounded">LD4-SETTLE-01</code>.
@@ -927,7 +927,7 @@ export function CheckoutSettlementStitchPage() {
             onClick={() => setSelectedBatch(null)}
             className="fixed inset-0 bg-on-surface/20 backdrop-blur-sm z-40 transition-opacity duration-300"
           />
-          <aside className="fixed top-0 right-0 h-full w-full max-w-2xl bg-surface-container-lowest z-50 shadow-2xl flex flex-col justify-between">
+          <aside className="fixed top-0 end-0 h-full w-full max-w-2xl bg-surface-container-lowest z-50 shadow-2xl flex flex-col justify-between">
             <div className="p-6 bg-surface-container-low/70 flex items-start justify-between">
               <div className="flex items-start gap-3.5">
                 <div className="w-10 h-10 rounded-xl bg-tertiary/20 flex items-center justify-center text-tertiary font-bold text-lg flex-shrink-0">
@@ -941,16 +941,16 @@ export function CheckoutSettlementStitchPage() {
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         selectedBatch.status === "Variance"
-                          ? "bg-error-container text-on-error-container"
+                          ? "bg-error-container text-destructive-foreground-container"
                           : selectedBatch.status === "Matched"
-                            ? "bg-primary-fixed text-on-primary-fixed"
+                            ? "bg-primary-fixed text-primary-foreground-fixed"
                             : "bg-tertiary-fixed text-on-tertiary-fixed"
                       }`}
                     >
                       {selectedBatch.status}
                     </span>
                   </div>
-                  <p className="text-xs text-tsc mt-0.5 font-mono">
+                  <p className="text-xs text-muted-foreground mt-0.5 font-mono">
                     Period: {selectedBatch.period} ({selectedBatch.railId})
                   </p>
                 </div>
@@ -961,7 +961,7 @@ export function CheckoutSettlementStitchPage() {
                 onClick={() => setSelectedBatch(null)}
                 className="w-8 h-8 rounded-full bg-surface-container-high hover:bg-surface-variant flex items-center justify-center text-outline hover:text-on-surface transition-colors"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
 
@@ -970,12 +970,12 @@ export function CheckoutSettlementStitchPage() {
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-outline block">Platform Side</span>
                   <span className="font-headline font-bold text-base text-on-surface mt-1 block">{fmtUsd(selectedBatch.platformTotal)}</span>
-                  <span className="text-[10px] text-tsc">{selectedBatch.txCount} Transactions</span>
+                  <span className="text-[10px] text-muted-foreground">{selectedBatch.txCount} Transactions</span>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-outline block">PSP Bank Settle</span>
                   <span className="font-headline font-bold text-base text-on-surface mt-1 block">{fmtUsd(selectedBatch.pspTotal)}</span>
-                  <span className="text-[10px] text-tsc">Gross Wire Confirmed</span>
+                  <span className="text-[10px] text-muted-foreground">Gross Wire Confirmed</span>
                 </div>
                 <div>
                   <span className={`text-[10px] font-bold uppercase tracking-wider block ${selectedBatch.variance !== 0 ? "text-error" : "text-primary"}`}>
@@ -984,7 +984,7 @@ export function CheckoutSettlementStitchPage() {
                   <span className={`font-headline font-bold text-base mt-1 block ${selectedBatch.variance !== 0 ? "text-error" : "text-primary"}`}>
                     {fmtUsd(selectedBatch.variance)}
                   </span>
-                  <span className="text-[10px] text-tsc font-medium">
+                  <span className="text-[10px] text-muted-foreground font-medium">
                     {selectedBatch.platformTotal > 0
                       ? `${((Math.abs(selectedBatch.variance) / selectedBatch.platformTotal) * 100).toFixed(2)}% Deviation`
                       : "0.00%"}
@@ -994,11 +994,11 @@ export function CheckoutSettlementStitchPage() {
 
               <div className="px-4 py-3 bg-surface-container rounded-xl flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2 text-on-surface font-mono text-[11px]">
-                  <MsIcon name="sim_card_download" className="text-primary text-[18px]" />
+                  <PortalIcon name="sim_card_download" className="text-primary text-[18px]" />
                   <span>{selectedBatch.filename}</span>
                   <span className="text-outline text-[10px]">(SHA256: {selectedBatch.shaShort})</span>
                 </div>
-                <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed text-[10px] font-bold uppercase">
+                <span className="px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed text-[10px] font-bold uppercase">
                   Verified SHA256
                 </span>
               </div>
@@ -1013,7 +1013,7 @@ export function CheckoutSettlementStitchPage() {
                       : "text-outline border-transparent hover:text-on-surface"
                   }`}
                 >
-                  <MsIcon name="analytics" className="text-[16px]" />
+                  <PortalIcon name="analytics" className="text-[16px]" />
                   Summary &amp; Breakdown
                 </button>
                 <button
@@ -1025,7 +1025,7 @@ export function CheckoutSettlementStitchPage() {
                       : "text-outline border-transparent hover:text-on-surface"
                   }`}
                 >
-                  <MsIcon name="receipt_long" className="text-[16px]" />
+                  <PortalIcon name="receipt_long" className="text-[16px]" />
                   Flagged Entries ({selectedBatch.flaggedEntries.length})
                 </button>
               </div>
@@ -1039,19 +1039,19 @@ export function CheckoutSettlementStitchPage() {
                         <span className="text-on-surface">Gross Captured Order Volume</span>
                         <span className="font-mono font-bold text-on-surface">{fmtUsd(selectedBatch.platformTotal)}</span>
                       </div>
-                      <div className="flex items-center justify-between text-tsc">
+                      <div className="flex items-center justify-between text-muted-foreground">
                         <span>Interchange &amp; Scheme Assessment</span>
                         <span className="font-mono text-error">{fmtUsd(selectedBatch.interchangeFee)}</span>
                       </div>
-                      <div className="flex items-center justify-between text-tsc">
+                      <div className="flex items-center justify-between text-muted-foreground">
                         <span>Rolling Reserve Retention</span>
                         <span className="font-mono text-tertiary">{fmtUsd(selectedBatch.rollingReserve)}</span>
                       </div>
-                      <div className="flex items-center justify-between text-tsc">
+                      <div className="flex items-center justify-between text-muted-foreground">
                         <span>FX Multi-Rail Settlement Spread</span>
-                        <span className="font-mono text-tsc">{fmtUsd(selectedBatch.fxSpread)}</span>
+                        <span className="font-mono text-muted-foreground">{fmtUsd(selectedBatch.fxSpread)}</span>
                       </div>
-                      <div className="pt-2 border-t border-outline-variant/30 flex items-center justify-between font-bold text-on-surface">
+                      <div className="pt-2 border-t border-border/30 flex items-center justify-between font-bold text-on-surface">
                         <span>Expected Net Bank Remittance</span>
                         <span className="font-mono">{fmtUsd(selectedBatch.expectedNet)}</span>
                       </div>
@@ -1063,7 +1063,7 @@ export function CheckoutSettlementStitchPage() {
                   </div>
                   <div className={`p-4 rounded-xl space-y-2 ${selectedBatch.variance !== 0 ? "bg-error-container/30" : "bg-primary-fixed/30"}`}>
                     <div className={`flex items-center gap-2 font-bold text-xs ${selectedBatch.variance !== 0 ? "text-error" : "text-primary"}`}>
-                      <MsIcon name="troubleshoot" className="text-[16px]" />
+                      <PortalIcon name="troubleshoot" className="text-[16px]" />
                       <span>Root Cause Diagnostics — Automated Matching Engine</span>
                     </div>
                     <p className="text-[11px] leading-relaxed text-on-surface-variant">{selectedBatch.diagnostic}</p>
@@ -1073,7 +1073,7 @@ export function CheckoutSettlementStitchPage() {
                 <div className="space-y-3">
                   <h4 className="font-headline font-bold text-xs uppercase tracking-wider text-outline">Unmapped Surcharge Records</h4>
                   {selectedBatch.flaggedEntries.length === 0 ? (
-                    <div className="p-6 rounded-xl bg-surface-container-low text-center text-xs text-tsc">
+                    <div className="p-6 rounded-xl bg-surface-container-low text-center text-xs text-muted-foreground">
                       No unmapped or flagged surcharge records remain on this batch.
                     </div>
                   ) : (
@@ -1082,7 +1082,7 @@ export function CheckoutSettlementStitchPage() {
                         <div key={entry.id} className="p-3 bg-surface-container-low rounded-xl flex items-center justify-between text-xs">
                           <div>
                             <span className="font-mono font-bold text-on-surface block">{entry.id}</span>
-                            <span className="text-[11px] text-tsc">{entry.description}</span>
+                            <span className="text-[11px] text-muted-foreground">{entry.description}</span>
                           </div>
                           <span className="font-mono font-bold text-error">{fmtUsd(entry.amount)}</span>
                         </div>
@@ -1098,9 +1098,9 @@ export function CheckoutSettlementStitchPage() {
                 <button
                   type="button"
                   onClick={() => openAdjustModal(selectedBatch)}
-                  className="flex-1 py-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-[0_2px_10px_rgba(74,124,89,0.25)] transition-all"
+                  className="flex-1 py-3 rounded-xl bg-primary hover:bg-primary-container text-primary-foreground text-xs font-bold tracking-wide flex items-center justify-center gap-2 shadow-[0_2px_10px_rgba(74,124,89,0.25)] transition-all"
                 >
-                  <MsIcon name="published_with_changes" className="text-[18px]" />
+                  <PortalIcon name="published_with_changes" className="text-[18px]" />
                   Adjust Ledger &amp; Reconcile
                 </button>
                 <button
@@ -1108,7 +1108,7 @@ export function CheckoutSettlementStitchPage() {
                   onClick={() => handleDownloadAuditZipBundle(selectedBatch)}
                   className="px-4 py-3 rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-semibold flex items-center gap-2 transition-all"
                 >
-                  <MsIcon name="archive" className="text-[16px]" />
+                  <PortalIcon name="archive" className="text-[16px]" />
                   Audit ZIP
                 </button>
               </div>
@@ -1152,7 +1152,7 @@ export function CheckoutSettlementStitchPage() {
                 onClick={() => setAdjustBatch(null)}
                 className="p-2 rounded-xl text-outline hover:text-on-surface hover:bg-surface-container transition-colors shrink-0"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
@@ -1229,7 +1229,7 @@ export function CheckoutSettlementStitchPage() {
                 <button
                   type="button"
                   onClick={() => setAdjustBatch(null)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="px-4 py-2.5 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                 >
                   Cancel &amp; Keep Flagged
                 </button>
@@ -1246,9 +1246,9 @@ export function CheckoutSettlementStitchPage() {
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2.5 rounded-xl text-xs font-bold text-on-primary bg-primary hover:bg-primary/90 shadow-md flex items-center justify-center gap-2"
+                    className="px-5 py-2.5 rounded-xl text-xs font-bold text-primary-foreground bg-primary hover:bg-primary/90 shadow-md flex items-center justify-center gap-2"
                   >
-                    <MsIcon name="done_all" className="text-[16px]" />
+                    <PortalIcon name="done_all" className="text-[16px]" />
                     <span>Authorize &amp; Post Adjustment ({fmtUsd(Math.abs(adjustBatch.variance))})</span>
                   </button>
                 </div>
@@ -1264,13 +1264,13 @@ export function CheckoutSettlementStitchPage() {
           <div className="w-full max-w-md bg-surface-bright rounded-2xl shadow-2xl overflow-hidden">
             <div className="p-5 bg-surface-container-low border-b border-surface-container flex items-center justify-between">
               <h3 className="text-base font-headline font-bold text-on-surface">Generate Settlement Clearing Report</h3>
-              <button type="button" onClick={() => setShowReportModal(false)} className="p-1 text-tsc hover:text-on-surface">
-                <MsIcon name="close" />
+              <button type="button" onClick={() => setShowReportModal(false)} className="p-1 text-muted-foreground hover:text-on-surface">
+                <PortalIcon name="close" />
               </button>
             </div>
             <form onSubmit={handleGenerateReport} className="p-6 space-y-4 text-xs">
               <div>
-                <label className="block font-bold uppercase text-tsc mb-1">Gateway Scope</label>
+                <label className="block font-bold uppercase text-muted-foreground mb-1">Gateway Scope</label>
                 <select
                   value={reportPsp}
                   onChange={(e) => setReportPsp(e.target.value)}
@@ -1284,7 +1284,7 @@ export function CheckoutSettlementStitchPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-bold uppercase text-tsc mb-1">Clearing Cycle</label>
+                <label className="block font-bold uppercase text-muted-foreground mb-1">Clearing Cycle</label>
                 <select
                   value={reportCycle}
                   onChange={(e) => setReportCycle(e.target.value)}
@@ -1297,7 +1297,7 @@ export function CheckoutSettlementStitchPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-bold uppercase text-tsc mb-1">Period Window</label>
+                <label className="block font-bold uppercase text-muted-foreground mb-1">Period Window</label>
                 <input
                   value={reportRange}
                   onChange={(e) => setReportRange(e.target.value)}
@@ -1309,13 +1309,13 @@ export function CheckoutSettlementStitchPage() {
                 <button
                   type="button"
                   onClick={() => setShowReportModal(false)}
-                  className="px-4 py-2 rounded-xl font-semibold text-tsc hover:text-on-surface"
+                  className="px-4 py-2 rounded-xl font-semibold text-muted-foreground hover:text-on-surface"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-primary text-on-primary font-bold shadow-md"
+                  className="px-5 py-2 rounded-xl bg-primary text-primary-foreground font-bold shadow-md"
                 >
                   Generate &amp; Export CSV
                 </button>

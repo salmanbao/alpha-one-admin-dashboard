@@ -269,7 +269,7 @@ export function MarketplacePage() {
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-muted-foreground mr-1">Model:</span>
+          <span className="text-xs font-semibold text-muted-foreground me-1">Model:</span>
           {["ALL", "2-Step Evaluation", "1-Step Express", "Instant Funded"].map((m) => (
             <Button
               key={m}
@@ -283,7 +283,7 @@ export function MarketplacePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-semibold text-muted-foreground mr-1">Account Size:</span>
+          <span className="text-xs font-semibold text-muted-foreground me-1">Account Size:</span>
           {SIZE_FILTERS.map((sf) => (
             <button
               key={sf.id}
@@ -315,7 +315,7 @@ export function MarketplacePage() {
                 setSizeFilter(0);
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" />
               Reset Filters
             </Button>
           </CardContent>
@@ -353,7 +353,7 @@ export function MarketplacePage() {
                         )}
                         {plan.popular ? (
                           <Badge className="bg-primary text-primary-foreground text-[10px]">
-                            <Sparkles className="mr-1 h-3 w-3" />
+                            <Sparkles className="me-1 h-3 w-3" />
                             Popular
                           </Badge>
                         ) : null}
@@ -372,7 +372,7 @@ export function MarketplacePage() {
                           {formatUsd(plan.accountSizeUsd)}
                         </div>
                       </div>
-                      <div className="text-right">
+                      <div className="text-end">
                         <div className="text-xs text-muted-foreground">
                           {refundable ? "Refundable Fee" : "One-time Fee"}
                         </div>
@@ -803,32 +803,32 @@ export function ChallengeDetailPage() {
               <TableBody className="text-xs">
                 <TableRow>
                   <TableCell className="font-medium">High-Impact News Trading</TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-end">
                     Eval: <strong className="text-foreground">{policies.newsEval}</strong> · Funded:{" "}
                     <strong className="text-foreground">{policies.newsFunded}</strong>
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">Weekend Holding</TableCell>
-                  <TableCell className="text-right font-medium text-foreground">
+                  <TableCell className="text-end font-medium text-foreground">
                     {policies.weekend}
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">Expert Advisors (EAs) / Bots</TableCell>
-                  <TableCell className="text-right font-medium text-foreground">
+                  <TableCell className="text-end font-medium text-foreground">
                     {policies.eaAllowed}
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">Copy Trading</TableCell>
-                  <TableCell className="text-right font-medium text-foreground">
+                  <TableCell className="text-end font-medium text-foreground">
                     {policies.copyTrading}
                   </TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-medium">Prohibited Strategies</TableCell>
-                  <TableCell className="text-right text-destructive">
+                  <TableCell className="text-end text-destructive">
                     Latency arb, tick scalping, reverse/group hedging, account sharing
                   </TableCell>
                 </TableRow>
@@ -851,7 +851,7 @@ export function ChallengeDetailPage() {
                   <TableHead className="text-xs">Asset Class</TableHead>
                   <TableHead className="text-xs">Raw ECN Spread</TableHead>
                   <TableHead className="text-xs">Commission (RT)</TableHead>
-                  <TableHead className="text-right text-xs">Leverage</TableHead>
+                  <TableHead className="text-end text-xs">Leverage</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="font-mono text-xs">
@@ -859,25 +859,25 @@ export function ChallengeDetailPage() {
                   <TableCell className="font-sans font-medium">FX Majors &amp; Minors</TableCell>
                   <TableCell>From 0.0 pips</TableCell>
                   <TableCell>$3.50 / lot</TableCell>
-                  <TableCell className="text-right">1:{plan.leverage}</TableCell>
+                  <TableCell className="text-end">1:{plan.leverage}</TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-sans font-medium">Metals (XAU / XAG)</TableCell>
                   <TableCell>From 0.12 pts</TableCell>
                   <TableCell>$3.50 / lot</TableCell>
-                  <TableCell className="text-right">1:{Math.min(30, plan.leverage)}</TableCell>
+                  <TableCell className="text-end">1:{Math.min(30, plan.leverage)}</TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-sans font-medium">Indices (NAS100 / US30)</TableCell>
                   <TableCell>From 0.6 pts</TableCell>
                   <TableCell>$0.00 / lot</TableCell>
-                  <TableCell className="text-right">1:{Math.min(20, plan.leverage)}</TableCell>
+                  <TableCell className="text-end">1:{Math.min(20, plan.leverage)}</TableCell>
                 </TableRow>
                 <TableRow>
                   <TableCell className="font-sans font-medium">Crypto (BTC / ETH)</TableCell>
                   <TableCell>Market Raw</TableCell>
                   <TableCell>0.04% notional</TableCell>
-                  <TableCell className="text-right">1:2</TableCell>
+                  <TableCell className="text-end">1:2</TableCell>
                 </TableRow>
               </TableBody>
             </Table>
@@ -947,7 +947,7 @@ export function ChallengeComparisonPage() {
                 <TableHead>News / Weekend</TableHead>
                 <TableHead>Split</TableHead>
                 <TableHead>Fee</TableHead>
-                <TableHead className="text-right">Action</TableHead>
+                <TableHead className="text-end">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -1018,7 +1018,7 @@ export function ChallengeComparisonPage() {
                     <TableCell className="font-mono font-semibold tabular-nums">
                       ${p.priceUsd}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button size="sm" asChild>
                         <Link href={`/checkout?plan=${p.id}`}>Select</Link>
                       </Button>
@@ -2116,7 +2116,7 @@ export function CheckoutPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="text-right font-mono text-xs text-muted-foreground">
+                      <div className="text-end font-mono text-xs text-muted-foreground">
                         {m.passFeeToTrader ? `+${m.traderFeeSurchargePct}% fee` : "0% fee"}
                       </div>
                     </label>
@@ -2326,7 +2326,7 @@ export function CheckoutPage() {
                             variant="outline"
                             onClick={() => copyInline("Wire Reference", wireReference)}
                           >
-                            <Copy className="mr-1.5 h-3.5 w-3.5" />
+                            <Copy className="me-1.5 h-3.5 w-3.5" />
                             Copy Ref
                           </Button>
                         </div>
@@ -2337,7 +2337,7 @@ export function CheckoutPage() {
                           onCheckedChange={(v) => setWireConfirmed(Boolean(v))}
                         />
                         <span className="text-foreground">
-                          <Landmark className="mr-1 inline h-3.5 w-3.5 text-primary" />
+                          <Landmark className="me-1 inline h-3.5 w-3.5 text-primary" />
                           I have initiated the wire transfer with reference{" "}
                           <strong className="font-mono">{wireReference}</strong>.
                         </span>
@@ -2438,7 +2438,7 @@ export function CheckoutPage() {
                   className="shrink-0"
                   onClick={() => handleApplyPromo()}
                 >
-                  <Tag className="mr-1 h-3.5 w-3.5" />
+                  <Tag className="me-1 h-3.5 w-3.5" />
                   Apply
                 </Button>
               </div>
@@ -2457,7 +2457,7 @@ export function CheckoutPage() {
                       className="mt-1 inline-flex items-center font-semibold underline"
                     >
                       View eligibility details &amp; valid codes
-                      <ArrowRight className="ml-1 h-3 w-3" />
+                      <ArrowRight className="ms-1 h-3 w-3" />
                     </Link>
                   ) : null}
                 </div>
@@ -2582,7 +2582,7 @@ export function CheckoutPage() {
                 !paymentStepValid
               }
             >
-              <ShieldCheck className="mr-1.5 h-4 w-4" />
+              <ShieldCheck className="me-1.5 h-4 w-4" />
               {isResetMode && resetAccount
                 ? `Complete Account Reset (${formatCurrencyDisplay(finalTotalUsd, currency)})`
                 : `Complete Purchase (${formatCurrencyDisplay(finalTotalUsd, currency)})`}
@@ -2695,7 +2695,7 @@ export function CheckoutValidationPage() {
             <Button asChild disabled={!ready}>
               <Link href={completedHref}>
                 Continue to Credentials &amp; Receipt
-                <ArrowRight className="ml-1.5 h-4 w-4" />
+                <ArrowRight className="ms-1.5 h-4 w-4" />
               </Link>
             </Button>
           </div>
@@ -2792,7 +2792,7 @@ export function CheckoutFailurePage() {
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <Link href={buildRetryHref(true)}>
-                <Wallet className="mr-1.5 h-4 w-4" />
+                <Wallet className="me-1.5 h-4 w-4" />
                 Pay with Crypto (USDT/USDC) Instead
               </Link>
             </Button>
@@ -2921,7 +2921,7 @@ export function PurchaseCompletedPage() {
           purchase ? (
             <Button variant="outline" size="sm" asChild>
               <Link href={`/invoice-detail?order=${encodeURIComponent(purchase.orderNumber)}`}>
-                <FileText className="mr-1.5 h-4 w-4" />
+                <FileText className="me-1.5 h-4 w-4" />
                 Download Invoice
               </Link>
             </Button>
@@ -2953,7 +2953,7 @@ export function PurchaseCompletedPage() {
               </Button>
               <Button variant="outline" asChild>
                 <Link href={`/invoice-detail?order=${encodeURIComponent(purchase.orderNumber)}`}>
-                  <Download className="mr-1.5 h-4 w-4" />
+                  <Download className="me-1.5 h-4 w-4" />
                   Download Invoice
                 </Link>
               </Button>
@@ -2984,7 +2984,7 @@ export function PurchaseCompletedPage() {
                   size="sm"
                   onClick={handleCopyAllCredentials}
                 >
-                  <Copy className="mr-1.5 h-3.5 w-3.5" />
+                  <Copy className="me-1.5 h-3.5 w-3.5" />
                   Copy All Credentials
                 </Button>
                 <Button
@@ -2995,12 +2995,12 @@ export function PurchaseCompletedPage() {
                 >
                   {showPasswords ? (
                     <>
-                      <EyeOff className="mr-1.5 h-3.5 w-3.5" />
+                      <EyeOff className="me-1.5 h-3.5 w-3.5" />
                       Hide Passwords
                     </>
                   ) : (
                     <>
-                      <Eye className="mr-1.5 h-3.5 w-3.5" />
+                      <Eye className="me-1.5 h-3.5 w-3.5" />
                       Reveal Passwords
                     </>
                   )}
@@ -3051,14 +3051,14 @@ export function PurchaseCompletedPage() {
                   dl.href.startsWith("/") ? (
                     <Button key={dl.label} variant="outline" size="sm" className="h-7 text-xs" asChild>
                       <Link href={dl.href}>
-                        <Terminal className="mr-1 h-3 w-3" />
+                        <Terminal className="me-1 h-3 w-3" />
                         {dl.label}
                       </Link>
                     </Button>
                   ) : (
                     <Button key={dl.label} variant="outline" size="sm" className="h-7 text-xs" asChild>
                       <a href={dl.href} target="_blank" rel="noreferrer">
-                        <ExternalLink className="mr-1 h-3 w-3" />
+                        <ExternalLink className="me-1 h-3 w-3" />
                         {dl.label}
                       </a>
                     </Button>
@@ -3079,7 +3079,7 @@ export function PurchaseCompletedPage() {
               <CardContent className="space-y-2.5 text-xs">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Program &amp; Add-ons</span>
-                  <span className="font-medium text-foreground text-right">{purchase.planName}</span>
+                  <span className="font-medium text-foreground text-end">{purchase.planName}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Capital Allocation</span>
@@ -3297,12 +3297,12 @@ export function PurchaseHistoryPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={exportCsv}>
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Export CSV
             </Button>
             <Button size="sm" asChild>
               <Link href="/marketplace">
-                <ShoppingBag className="mr-1.5 h-4 w-4" />
+                <ShoppingBag className="me-1.5 h-4 w-4" />
                 Buy Challenge
               </Link>
             </Button>
@@ -3363,13 +3363,13 @@ export function PurchaseHistoryPage() {
               ))}
             </div>
             <div className="relative w-full sm:w-56">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 aria-label="Search purchases"
                 placeholder="Order, plan, promo, account..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="h-9 pl-8 text-xs"
+                className="h-9 ps-8 text-xs"
               />
             </div>
           </div>
@@ -3388,7 +3388,7 @@ export function PurchaseHistoryPage() {
                   setStatusFilter("ALL");
                 }}
               >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Reset Filters
               </Button>
             </div>
@@ -3404,8 +3404,8 @@ export function PurchaseHistoryPage() {
                       <TableHead>Payment Rail</TableHead>
                       <TableHead>Account</TableHead>
                       <TableHead>Fee Refund</TableHead>
-                      <TableHead className="text-right">Paid</TableHead>
-                      <TableHead className="text-right">Invoice</TableHead>
+                      <TableHead className="text-end">Paid</TableHead>
+                      <TableHead className="text-end">Invoice</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -3462,10 +3462,10 @@ export function PurchaseHistoryPage() {
                               {meta.feeRefundStatus}
                             </span>
                           </TableCell>
-                          <TableCell className="text-right font-mono font-semibold tabular-nums">
+                          <TableCell className="text-end font-mono font-semibold tabular-nums">
                             ${p.amountPaidUsd.toFixed(2)}
                           </TableCell>
-                          <TableCell className="text-right">
+                          <TableCell className="text-end">
                             <Button variant="ghost" size="sm" asChild>
                               <Link href={`/invoice-detail?order=${p.orderNumber}`}>View</Link>
                             </Button>
@@ -3495,7 +3495,7 @@ export function PurchaseHistoryPage() {
                             {p.purchasedAt.slice(0, 10)} · {p.platform}
                           </div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-end">
                           <div className="font-mono text-sm font-bold tabular-nums">
                             ${p.amountPaidUsd.toFixed(2)}
                           </div>
@@ -3823,7 +3823,7 @@ export function MyChallengesPage() {
                           <Link
                             href={`/checkout?mode=reset&accountId=${encodeURIComponent(acc.id)}&promo=RESET20`}
                           >
-                            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                            <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                             Reset Account (20% Off)
                           </Link>
                         </Button>
@@ -3833,7 +3833,7 @@ export function MyChallengesPage() {
                       </div>
                     ) : promoCheck.eligible ? (
                       <Button size="sm" onClick={() => handlePromote(acc.id)}>
-                        <Award className="mr-1.5 h-3.5 w-3.5" />
+                        <Award className="me-1.5 h-3.5 w-3.5" />
                         Promote Account
                       </Button>
                     ) : (
@@ -3846,7 +3846,7 @@ export function MyChallengesPage() {
                           router.push("/web-terminal");
                         }}
                       >
-                        <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                        <Terminal className="me-1.5 h-3.5 w-3.5" />
                         Set Active &amp; Trade
                       </Button>
                     )}
@@ -3860,7 +3860,7 @@ export function MyChallengesPage() {
                           router.push("/objectives");
                         }}
                       >
-                        <Target className="mr-1.5 h-3.5 w-3.5" />
+                        <Target className="me-1.5 h-3.5 w-3.5" />
                         Objectives
                       </Button>
                       <Button size="sm" variant="secondary" asChild>

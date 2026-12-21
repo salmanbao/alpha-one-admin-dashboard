@@ -267,8 +267,8 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
                   className={cn(
                     "rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors",
                     templateId === t.id
-                      ? "bg-tp text-on-primary shadow-sm"
-                      : "bg-sfc-low text-ink-variant hover:bg-sfc hover:text-ink",
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "bg-muted/40 text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                   )}
                 >
                   {t.label}
@@ -276,15 +276,15 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
               ))}
             </div>
 
-            <div className="rounded-lg bg-sfc-low p-3">
-              <p className="text-xs font-bold text-ink">{template.title}</p>
-              <p className="mt-1 text-[11px] text-ink-variant">
-                Recommended lesson: <span className="font-semibold text-ink">{template.lesson}</span>
+            <div className="rounded-lg bg-muted/40 p-3">
+              <p className="text-xs font-bold text-foreground">{template.title}</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Recommended lesson: <span className="font-semibold text-foreground">{template.lesson}</span>
               </p>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="coaching-message" className="text-xs font-semibold text-ink">
+              <Label htmlFor="coaching-message" className="text-xs font-semibold text-foreground">
                 Message to {traderName}
               </Label>
               <Textarea
@@ -295,7 +295,7 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
                 className="text-xs"
                 aria-describedby="coaching-message-hint"
               />
-              <p id="coaching-message-hint" className="text-[10px] text-ink-variant">
+              <p id="coaching-message-hint" className="text-[10px] text-muted-foreground">
                 {message.trim().length} characters · editable before sending · logged with your name
               </p>
             </div>
@@ -318,10 +318,10 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
             title="Coaching history"
             description={`${history.length} interaction${history.length === 1 ? "" : "s"} recorded · outcomes tracked for improvement`}
           />
-          <div className="mb-3 rounded-lg bg-sfc-low p-3">
+          <div className="mb-3 rounded-lg bg-muted/40 p-3">
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-bold text-ink">Improvement trend</p>
-              <p className="text-[11px] tabular-nums text-ink-variant">
+              <p className="text-xs font-bold text-foreground">Improvement trend</p>
+              <p className="text-[11px] tabular-nums text-muted-foreground">
                 {improved} of {decided.length} follow-ups improved
               </p>
             </div>
@@ -339,11 +339,11 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
 
           <ul className="space-y-2" aria-label="Coaching interactions, most recent first">
             {history.map((h) => (
-              <li key={h.id} className="rounded-lg bg-sfc-low px-3 py-2.5">
+              <li key={h.id} className="rounded-lg bg-muted/40 px-3 py-2.5">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-ink">{h.subject}</p>
-                    <p className="mt-0.5 text-[10px] text-ink-variant">
+                    <p className="truncate text-xs font-bold text-foreground">{h.subject}</p>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">
                       {dateLabel(h.days)} · {CHANNEL_LABEL[h.channel]} · {h.kind} · by {h.by}
                     </p>
                   </div>
@@ -371,13 +371,13 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
                 <button
                   type="button"
                   onClick={() => navigate(l.view)}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg bg-sfc-low px-3 py-2.5 text-left transition-colors hover:bg-sfc"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5 text-start transition-colors hover:bg-muted/60"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold text-ink">{l.label}</span>
-                    <span className="block truncate text-[10px] text-ink-variant">{l.detail}</span>
+                    <span className="block truncate text-xs font-bold text-foreground">{l.label}</span>
+                    <span className="block truncate text-[10px] text-muted-foreground">{l.detail}</span>
                   </span>
-                  <span aria-hidden className="text-xs font-bold text-tp">
+                  <span aria-hidden className="text-xs font-bold text-primary">
                     Open →
                   </span>
                 </button>
@@ -395,7 +395,7 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
           <div className="space-y-3">
             <div className="grid gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="follow-up-date" className="text-xs font-semibold text-ink">
+                <Label htmlFor="follow-up-date" className="text-xs font-semibold text-foreground">
                   Follow-up date
                 </Label>
                 <input
@@ -403,18 +403,18 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
                   type="date"
                   value={followUpDate}
                   onChange={(e) => setFollowUpDate(e.target.value)}
-                  className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="follow-up-channel" className="text-xs font-semibold text-ink">
+                <Label htmlFor="follow-up-channel" className="text-xs font-semibold text-foreground">
                   Channel
                 </Label>
                 <select
                   id="follow-up-channel"
                   value={followUpChannel}
                   onChange={(e) => setFollowUpChannel(e.target.value as Channel)}
-                  className="w-full rounded-lg border border-outline-variant bg-background px-3 py-2 text-xs text-ink"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
                 >
                   {channels.map((c) => (
                     <option key={c} value={c}>
@@ -425,7 +425,7 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="follow-up-note" className="text-xs font-semibold text-ink">
+              <Label htmlFor="follow-up-note" className="text-xs font-semibold text-foreground">
                 Agenda note
               </Label>
               <Textarea
@@ -444,10 +444,10 @@ export function TraderCoachingTab({ traderId, traderName }: { traderId: string; 
             {followUps.length > 0 && (
               <ul className="space-y-2 pt-1" aria-label="Scheduled follow-ups">
                 {followUps.map((f) => (
-                  <li key={f.id} className="flex items-start justify-between gap-3 rounded-lg border border-outline-variant px-3 py-2">
+                  <li key={f.id} className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2">
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-ink">{f.date}</p>
-                      <p className="truncate text-[10px] text-ink-variant">
+                      <p className="text-xs font-bold text-foreground">{f.date}</p>
+                      <p className="truncate text-[10px] text-muted-foreground">
                         {CHANNEL_LABEL[f.channel]} · {f.note}
                       </p>
                     </div>

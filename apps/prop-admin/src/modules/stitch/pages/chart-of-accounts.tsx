@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { recordAudit } from "@/lib/audit";
@@ -435,7 +435,7 @@ const GROUP_META: Array<{
     normalLabel: "Normal: Debit",
     totalNote: 22,
     accentText: "text-primary",
-    badgeBg: "bg-primary-container/40 text-on-primary-fixed-variant",
+    badgeBg: "bg-primary-container/40 text-primary-foreground-fixed-variant",
   },
   {
     category: "liability",
@@ -450,8 +450,8 @@ const GROUP_META: Array<{
     title: "3000 - 3999 : EQUITY",
     normalLabel: "Normal: Credit",
     totalNote: 8,
-    accentText: "text-tsc",
-    badgeBg: "bg-primary-container/30 text-on-primary-fixed-variant",
+    accentText: "text-muted-foreground",
+    badgeBg: "bg-primary-container/30 text-primary-foreground-fixed-variant",
   },
   {
     category: "revenue",
@@ -459,7 +459,7 @@ const GROUP_META: Array<{
     normalLabel: "Normal: Credit",
     totalNote: 12,
     accentText: "text-primary",
-    badgeBg: "bg-primary-fixed/60 text-on-primary-fixed-variant",
+    badgeBg: "bg-primary-fixed/60 text-primary-foreground-fixed-variant",
   },
   {
     category: "expense",
@@ -467,7 +467,7 @@ const GROUP_META: Array<{
     normalLabel: "Normal: Debit",
     totalNote: 12,
     accentText: "text-error",
-    badgeBg: "bg-error-container text-on-error-container",
+    badgeBg: "bg-error-container text-destructive-foreground-container",
   },
 ];
 
@@ -825,7 +825,7 @@ export function ChartOfAccountsStitchPage() {
       <div className="flex flex-col w-full">
         <div className="px-8 py-7 flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2 text-[11px] font-label font-bold tracking-widest text-tsc uppercase">
+            <div className="flex items-center gap-2 text-[11px] font-label font-bold tracking-widest text-muted-foreground uppercase">
               <button
                 type="button"
                 onClick={() => navigate("accounting")}
@@ -833,7 +833,7 @@ export function ChartOfAccountsStitchPage() {
               >
                 Financial Ledger
               </button>
-              <span className="text-outline-variant font-normal">/</span>
+              <span className="text-muted-foreground/60 font-normal">/</span>
               <button
                 type="button"
                 onClick={() => navigate("journal-entries")}
@@ -841,7 +841,7 @@ export function ChartOfAccountsStitchPage() {
               >
                 General Ledger
               </button>
-              <span className="text-outline-variant font-normal">/</span>
+              <span className="text-muted-foreground/60 font-normal">/</span>
               <span className="text-primary font-bold">Chart of Accounts</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -850,11 +850,11 @@ export function ChartOfAccountsStitchPage() {
                 US GAAP / ASC 210 COMPLIANT
               </span>
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-surface-container-high text-on-surface-variant shadow-sm">
-                <MsIcon name="lock" className="text-[13px] text-tertiary" />
+                <PortalIcon name="lock" className="text-[13px] text-tertiary" />
                 SEC RULE 17A-4 IMMUTABLE RECORD
               </span>
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-primary-fixed text-on-primary-fixed-variant shadow-sm">
-                <MsIcon name="balance" className="text-[13px] text-primary" />
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wider uppercase bg-primary-fixed text-primary-foreground-fixed-variant shadow-sm">
+                <PortalIcon name="balance" className="text-[13px] text-primary" />
                 {balanceCheckBalanced ? "DOUBLE-ENTRY BALANCED" : "RECONCILING"}
               </span>
             </div>
@@ -865,7 +865,7 @@ export function ChartOfAccountsStitchPage() {
               <h1 className="text-3xl lg:text-4xl font-headline font-bold text-on-surface tracking-tight">
                 Chart of Accounts
               </h1>
-              <p className="text-sm text-tsc font-body mt-1.5">
+              <p className="text-sm text-muted-foreground font-body mt-1.5">
                 The sovereign general ledger account structure and capital classification matrix for the firm.
               </p>
             </div>
@@ -876,16 +876,16 @@ export function ChartOfAccountsStitchPage() {
                 onClick={handleExportChartCsv}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container-low text-on-surface text-xs font-label font-bold hover:bg-surface-container-high transition-all shadow-sm"
               >
-                <MsIcon name="download" className="text-[17px] text-tsc" />
+                <PortalIcon name="download" className="text-[17px] text-muted-foreground" />
                 Export CSV
               </button>
               <button
                 type="button"
                 id="btn-new-account"
                 onClick={openCreateDrawer}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-label font-bold hover:opacity-95 active:scale-[0.98] transition-all shadow-md"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-label font-bold hover:opacity-95 active:scale-[0.98] transition-all shadow-md"
               >
-                <MsIcon name="add_circle" className="text-[18px]" />
+                <PortalIcon name="add_circle" className="text-[18px]" />
                 + New Account
               </button>
             </div>
@@ -893,25 +893,25 @@ export function ChartOfAccountsStitchPage() {
 
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5 pt-2">
             <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between hover:bg-surface-container transition-all">
-              <div className="flex items-center justify-between text-tsc">
+              <div className="flex items-center justify-between text-muted-foreground">
                 <span className="text-[11px] font-label font-bold uppercase tracking-wider">Total Accounts</span>
-                <MsIcon name="account_balance_wallet" className="text-[18px] text-tsc" />
+                <PortalIcon name="account_balance_wallet" className="text-[18px] text-muted-foreground" />
               </div>
               <div className="my-2.5">
                 <div className="text-2xl font-headline font-bold text-on-surface">{accounts.length}</div>
-                <div className="text-[11px] font-mono text-tsc mt-0.5">
+                <div className="text-[11px] font-mono text-muted-foreground mt-0.5">
                   {totals.activeCount} Active · {totals.inactiveCount} Inactive
                 </div>
               </div>
               <div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
-                <div className="bg-tsc h-full rounded-full" style={{ width: "85%" }}></div>
+                <div className="bg-muted-foreground h-full rounded-full" style={{ width: "85%" }}></div>
               </div>
             </div>
 
             <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between hover:bg-surface-container transition-all relative overflow-hidden">
               <div className="flex items-center justify-between text-primary">
                 <span className="text-[11px] font-label font-bold uppercase tracking-wider">Asset Accounts</span>
-                <MsIcon name="account_balance" className="text-[18px]" />
+                <PortalIcon name="account_balance" className="text-[18px]" />
               </div>
               <div className="my-2.5">
                 <div className="text-lg lg:text-xl font-mono font-bold text-on-surface tracking-tight">
@@ -929,13 +929,13 @@ export function ChartOfAccountsStitchPage() {
             <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between hover:bg-surface-container transition-all relative overflow-hidden">
               <div className="flex items-center justify-between text-tertiary">
                 <span className="text-[11px] font-label font-bold uppercase tracking-wider">Liabilities</span>
-                <MsIcon name="gavel" className="text-[18px]" />
+                <PortalIcon name="gavel" className="text-[18px]" />
               </div>
               <div className="my-2.5">
                 <div className="text-lg lg:text-xl font-mono font-bold text-on-surface tracking-tight">
                   {formatMoney(totals.liability)}
                 </div>
-                <div className="text-[11px] font-body text-tsc mt-0.5">2000-2999 Series · Current &amp; LT</div>
+                <div className="text-[11px] font-body text-muted-foreground mt-0.5">2000-2999 Series · Current &amp; LT</div>
               </div>
               <div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
                 <div className="bg-tertiary h-full rounded-full" style={{ width: "25%" }}></div>
@@ -945,13 +945,13 @@ export function ChartOfAccountsStitchPage() {
             <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between hover:bg-surface-container transition-all relative overflow-hidden">
               <div className="flex items-center justify-between text-primary">
                 <span className="text-[11px] font-label font-bold uppercase tracking-wider">Equity</span>
-                <MsIcon name="domain_verification" className="text-[18px]" />
+                <PortalIcon name="domain_verification" className="text-[18px]" />
               </div>
               <div className="my-2.5">
                 <div className="text-lg lg:text-xl font-mono font-bold text-on-surface tracking-tight">
                   {formatMoney(totals.equity)}
                 </div>
-                <div className="text-[11px] font-body text-tsc mt-0.5">3000-3999 Series · Retained &amp; Cap</div>
+                <div className="text-[11px] font-body text-muted-foreground mt-0.5">3000-3999 Series · Retained &amp; Cap</div>
               </div>
               <div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
                 <div className="bg-primary-container h-full rounded-full" style={{ width: "64%" }}></div>
@@ -961,7 +961,7 @@ export function ChartOfAccountsStitchPage() {
             <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between hover:bg-surface-container transition-all relative overflow-hidden">
               <div className="flex items-center justify-between text-primary">
                 <span className="text-[11px] font-label font-bold uppercase tracking-wider">Revenue</span>
-                <MsIcon name="trending_up" className="text-[18px]" />
+                <PortalIcon name="trending_up" className="text-[18px]" />
               </div>
               <div className="my-2.5">
                 <div className="text-lg lg:text-xl font-mono font-bold text-on-surface tracking-tight">
@@ -979,13 +979,13 @@ export function ChartOfAccountsStitchPage() {
             <div className="bg-surface-container-low p-4 rounded-xl shadow-sm flex flex-col justify-between hover:bg-surface-container transition-all relative overflow-hidden">
               <div className="flex items-center justify-between text-error">
                 <span className="text-[11px] font-label font-bold uppercase tracking-wider">Expenses</span>
-                <MsIcon name="payments" className="text-[18px]" />
+                <PortalIcon name="payments" className="text-[18px]" />
               </div>
               <div className="my-2.5">
                 <div className="text-lg lg:text-xl font-mono font-bold text-on-surface tracking-tight">
                   {formatMoney(totals.expense)}
                 </div>
-                <div className="text-[11px] font-body text-tsc mt-0.5">5000-6999 Series · MTD $840k</div>
+                <div className="text-[11px] font-body text-muted-foreground mt-0.5">5000-6999 Series · MTD $840k</div>
               </div>
               <div className="w-full bg-surface-container-high h-1.5 rounded-full overflow-hidden">
                 <div className="bg-error h-full rounded-full" style={{ width: "32%" }}></div>
@@ -1018,12 +1018,12 @@ export function ChartOfAccountsStitchPage() {
                     }}
                     className={`filter-tab px-3.5 py-1.5 rounded-lg text-xs transition-all ${
                       active
-                        ? "font-bold bg-primary text-on-primary shadow-sm"
+                        ? "font-bold bg-primary text-primary-foreground shadow-sm"
                         : "font-semibold text-on-surface-variant hover:bg-surface-container-high"
                     }`}
                   >
                     {tab.label}
-                    <span className={`ml-1 text-[11px] ${active ? "opacity-80" : "text-tsc"}`}>{tab.count}</span>
+                    <span className={`ms-1 text-[11px] ${active ? "opacity-80" : "text-muted-foreground"}`}>{tab.count}</span>
                   </button>
                 );
               })}
@@ -1031,9 +1031,9 @@ export function ChartOfAccountsStitchPage() {
 
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="relative min-w-[240px]">
-                <MsIcon
+                <PortalIcon
                   name="filter_alt"
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]"
+                  className="absolute start-3 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]"
                 />
                 <input
                   id="search-account"
@@ -1041,7 +1041,7 @@ export function ChartOfAccountsStitchPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search account code, name, sub-type..."
-                  className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-surface text-on-surface placeholder:text-tsc focus:outline-none focus:ring-1 focus:ring-primary shadow-sm font-body"
+                  className="w-full ps-9 pe-3 py-1.5 text-xs rounded-xl bg-surface text-on-surface placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary shadow-sm font-body"
                 />
               </div>
               <select
@@ -1075,10 +1075,10 @@ export function ChartOfAccountsStitchPage() {
                   onClick={() => toggleAllGroups(true)}
                   className="px-2.5 py-1 text-xs font-label text-on-surface-variant hover:text-primary transition-colors flex items-center gap-1 font-semibold"
                 >
-                  <MsIcon name="unfold_more" className="text-[15px]" />
+                  <PortalIcon name="unfold_more" className="text-[15px]" />
                   <span className="hidden sm:inline">Expand</span>
                 </button>
-                <span className="text-outline-variant text-xs">|</span>
+                <span className="text-muted-foreground/60 text-xs">|</span>
                 <button
                   type="button"
                   id="btn-collapse-all"
@@ -1086,7 +1086,7 @@ export function ChartOfAccountsStitchPage() {
                   onClick={() => toggleAllGroups(false)}
                   className="px-2.5 py-1 text-xs font-label text-on-surface-variant hover:text-primary transition-colors flex items-center gap-1 font-semibold"
                 >
-                  <MsIcon name="unfold_less" className="text-[15px]" />
+                  <PortalIcon name="unfold_less" className="text-[15px]" />
                   <span className="hidden sm:inline">Collapse</span>
                 </button>
               </div>
@@ -1094,20 +1094,20 @@ export function ChartOfAccountsStitchPage() {
           </div>
 
           <div className="bg-surface-container-low rounded-2xl shadow-sm overflow-hidden flex flex-col">
-            <div className="grid grid-cols-12 gap-3 px-6 py-3.5 bg-surface-container text-[11px] font-label font-bold text-tsc uppercase tracking-wider">
+            <div className="grid grid-cols-12 gap-3 px-6 py-3.5 bg-surface-container text-[11px] font-label font-bold text-muted-foreground uppercase tracking-wider">
               <div className="col-span-2">Account Number</div>
               <div className="col-span-4">Account Name &amp; Sub-Ledger</div>
               <div className="col-span-1">Type</div>
               <div className="col-span-2">Sub-Type Category</div>
               <div className="col-span-1 text-center">Currency</div>
-              <div className="col-span-1 text-right">Current Balance</div>
-              <div className="col-span-1 text-right pr-2">Actions</div>
+              <div className="col-span-1 text-end">Current Balance</div>
+              <div className="col-span-1 text-end pe-2">Actions</div>
             </div>
 
             {filteredAccounts.length === 0 ? (
               <div className="px-6 py-12 text-center space-y-2">
                 <p className="text-sm font-semibold text-on-surface">No matching general ledger accounts</p>
-                <p className="text-xs text-tsc">Adjust your category, currency, status, or search filter.</p>
+                <p className="text-xs text-muted-foreground">Adjust your category, currency, status, or search filter.</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -1116,7 +1116,7 @@ export function ChartOfAccountsStitchPage() {
                     setStatusFilter("all");
                     setSearchQuery("");
                   }}
-                  className="mt-2 px-3.5 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                  className="mt-2 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                 >
                   Reset Filters
                 </button>
@@ -1135,10 +1135,10 @@ export function ChartOfAccountsStitchPage() {
                       onClick={() =>
                         setExpandedGroups((prev) => ({ ...prev, [group.category]: !prev[group.category] }))
                       }
-                      className="w-full text-left flex items-center justify-between px-6 py-3.5 bg-surface-container-high/60 hover:bg-surface-container-high cursor-pointer transition-colors"
+                      className="w-full text-start flex items-center justify-between px-6 py-3.5 bg-surface-container-high/60 hover:bg-surface-container-high cursor-pointer transition-colors"
                     >
                       <div className="flex items-center gap-3">
-                        <MsIcon
+                        <PortalIcon
                           name="expand_circle_down"
                           className={`text-[20px] ${group.accentText} transition-transform duration-200 ${
                             isExpanded ? "" : "-rotate-90"
@@ -1150,7 +1150,7 @@ export function ChartOfAccountsStitchPage() {
                             {group.normalLabel}
                           </span>
                         </div>
-                        <span className="text-xs text-tsc font-label">
+                        <span className="text-xs text-muted-foreground font-label">
                           · {groupAccounts.length} Accounts Shown ({group.totalNote} Total)
                         </span>
                       </div>
@@ -1158,7 +1158,7 @@ export function ChartOfAccountsStitchPage() {
                         <span className={`font-mono font-bold text-sm tracking-tight ${group.accentText}`}>
                           {formatMoney(groupSum)} USD
                         </span>
-                        <span className="text-[11px] font-label px-2.5 py-0.5 rounded-full bg-surface text-tsc font-semibold">
+                        <span className="text-[11px] font-label px-2.5 py-0.5 rounded-full bg-surface text-muted-foreground font-semibold">
                           Group Balance
                         </span>
                       </div>
@@ -1173,17 +1173,17 @@ export function ChartOfAccountsStitchPage() {
                               idx % 2 === 1 ? "bg-surface-container-low/40" : ""
                             }`}
                           >
-                            <div className={`col-span-2 font-mono font-bold pl-6 ${group.accentText}`}>
+                            <div className={`col-span-2 font-mono font-bold ps-6 ${group.accentText}`}>
                               {acc.code}
                             </div>
                             <div className="col-span-4 font-body font-medium text-on-surface flex items-center gap-2">
-                              <span className="text-outline-variant font-mono">└─</span>
+                              <span className="text-muted-foreground/60 font-mono">└─</span>
                               <span>{acc.name}</span>
                               {acc.badge && (
                                 <span
                                   className={`text-[10px] px-1.5 py-0.2 rounded font-label font-bold ${
                                     acc.badge === "SETTLEMENT QUEUE"
-                                      ? "bg-error-container text-on-error-container"
+                                      ? "bg-error-container text-destructive-foreground-container"
                                       : "bg-tertiary-fixed text-on-tertiary-fixed"
                                   }`}
                                 >
@@ -1192,18 +1192,18 @@ export function ChartOfAccountsStitchPage() {
                               )}
                             </div>
                             <div className="col-span-1">
-                              <span className="px-2 py-0.5 rounded-full bg-primary-fixed/60 text-on-primary-fixed-variant text-[10px] font-bold uppercase font-label">
+                              <span className="px-2 py-0.5 rounded-full bg-primary-fixed/60 text-primary-foreground-fixed-variant text-[10px] font-bold uppercase font-label">
                                 {acc.category}
                               </span>
                             </div>
-                            <div className="col-span-2 text-tsc text-xs">{acc.subType}</div>
+                            <div className="col-span-2 text-muted-foreground text-xs">{acc.subType}</div>
                             <div className="col-span-1 text-center font-mono text-xs font-semibold">
                               {acc.currency}
                             </div>
-                            <div className={`col-span-1 text-right font-mono font-bold ${group.accentText}`}>
+                            <div className={`col-span-1 text-end font-mono font-bold ${group.accentText}`}>
                               {formatMoney(acc.balance)}
                             </div>
-                            <div className="col-span-1 flex items-center justify-end gap-1 pr-1">
+                            <div className="col-span-1 flex items-center justify-end gap-1 pe-1">
                               <span
                                 className={`inline-flex w-2 h-2 rounded-full mr-1 ${
                                   acc.status === "active" ? "bg-primary" : "bg-outline"
@@ -1215,18 +1215,18 @@ export function ChartOfAccountsStitchPage() {
                                 aria-label={`Inspect ${acc.code}`}
                                 title="Inspect Ledger"
                                 onClick={() => setInspectCode(acc.code)}
-                                className="p-1 text-tsc hover:text-on-surface rounded hover:bg-surface-container"
+                                className="p-1 text-muted-foreground hover:text-on-surface rounded hover:bg-surface-container"
                               >
-                                <MsIcon name="visibility" className="text-[16px]" />
+                                <PortalIcon name="visibility" className="text-[16px]" />
                               </button>
                               <button
                                 type="button"
                                 aria-label={`Edit ${acc.code}`}
                                 title="Edit Account"
                                 onClick={() => openEditDrawer(acc)}
-                                className="p-1 text-tsc hover:text-on-surface rounded hover:bg-surface-container"
+                                className="p-1 text-muted-foreground hover:text-on-surface rounded hover:bg-surface-container"
                               >
-                                <MsIcon name="edit" className="text-[16px]" />
+                                <PortalIcon name="edit" className="text-[16px]" />
                               </button>
                             </div>
                           </div>
@@ -1241,20 +1241,20 @@ export function ChartOfAccountsStitchPage() {
 
           <div className="bg-surface-container p-5 rounded-2xl shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-5 text-xs">
             <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-on-primary shrink-0 shadow-sm">
-                <MsIcon name="verified" className="text-[22px]" />
+              <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shrink-0 shadow-sm">
+                <PortalIcon name="verified" className="text-[22px]" />
               </div>
               <div>
                 <div className="flex items-center gap-2.5">
                   <span className="font-headline font-bold text-sm text-on-surface">
                     SEC Rule 17a-4 &amp; SOX 404 Ledger Verification
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label text-[10px] font-bold uppercase">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed-variant font-label text-[10px] font-bold uppercase">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                     Ledger Equation Validated
                   </span>
                 </div>
-                <p className="text-tsc text-[11px] mt-1 leading-relaxed">
+                <p className="text-muted-foreground text-[11px] mt-1 leading-relaxed">
                   Assets ({formatMoney(totals.asset)}) = Liabilities ({formatMoney(totals.liability)}) + Equity (
                   {formatMoney(totals.equity)}) · Zero delta variance across all {accounts.length} GL code mappings.
                 </p>
@@ -1262,11 +1262,11 @@ export function ChartOfAccountsStitchPage() {
                   <span>
                     Merkle Root: <strong className="text-on-surface">0x9f1a28e4c019d...e8812</strong>
                   </span>
-                  <span className="text-outline-variant">·</span>
+                  <span className="text-muted-foreground/60">·</span>
                   <span>
                     Sync: <strong className="text-on-surface">Continuous (12:44:18 UTC)</strong>
                   </span>
-                  <span className="text-outline-variant">·</span>
+                  <span className="text-muted-foreground/60">·</span>
                   <span>
                     Primary Node: <strong className="text-on-surface">LDN-01A</strong>
                   </span>
@@ -1274,16 +1274,16 @@ export function ChartOfAccountsStitchPage() {
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0 self-end xl:self-center">
-              <div className="flex flex-col text-right">
+              <div className="flex flex-col text-end">
                 <span className="font-mono font-bold text-primary text-sm">0.42 ms</span>
-                <span className="text-[10px] font-label uppercase text-tsc">Ingestion Latency</span>
+                <span className="text-[10px] font-label uppercase text-muted-foreground">Ingestion Latency</span>
               </div>
               <button
                 type="button"
                 onClick={() => handleDownloadAuditCertificate()}
                 className="px-3.5 py-2 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-label font-bold transition-colors shadow-sm flex items-center gap-1.5"
               >
-                <MsIcon name="history_edu" className="text-[16px]" />
+                <PortalIcon name="history_edu" className="text-[16px]" />
                 Audit Certificate
               </button>
             </div>
@@ -1298,7 +1298,7 @@ export function ChartOfAccountsStitchPage() {
             onClick={() => setInspectCode(null)}
           />
           <aside
-            className="fixed right-0 top-16 bottom-0 w-full max-w-[720px] bg-surface-container-lowest z-50 shadow-2xl flex flex-col overflow-hidden"
+            className="fixed end-0 top-16 bottom-0 w-full max-w-[720px] bg-surface-container-lowest z-50 shadow-2xl flex flex-col overflow-hidden"
             id="account-detail-drawer"
           >
             <div className="p-6 md:p-8 bg-surface-container-low shrink-0 space-y-4">
@@ -1307,8 +1307,8 @@ export function ChartOfAccountsStitchPage() {
                   <span className="px-2.5 py-1 rounded bg-secondary-container text-on-secondary-container font-mono text-[11px] font-bold tracking-wider">
                     GL CODE #{inspectedAccount.code} // AUDIT INSPECTION
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-label font-bold bg-primary-fixed text-on-primary-fixed-variant">
-                    <MsIcon name="verified" className="text-[13px]" />
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-label font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
+                    <PortalIcon name="verified" className="text-[13px]" />
                     GAAP ASC 210 VERIFIED
                   </span>
                 </div>
@@ -1319,7 +1319,7 @@ export function ChartOfAccountsStitchPage() {
                   type="button"
                   onClick={() => setInspectCode(null)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <div className="space-y-1">
@@ -1327,11 +1327,11 @@ export function ChartOfAccountsStitchPage() {
                   <h2 className="font-headline text-2xl md:text-3xl font-bold text-on-surface tracking-tight">
                     {inspectedAccount.name}
                   </h2>
-                  <span className="px-2.5 py-0.5 rounded text-[11px] font-label font-bold bg-primary text-on-primary uppercase">
+                  <span className="px-2.5 py-0.5 rounded text-[11px] font-label font-bold bg-primary text-primary-foreground uppercase">
                     {inspectedAccount.status}
                   </span>
                 </div>
-                <p className="text-xs text-tsc leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   Parent GL:{" "}
                   <span className="font-mono font-semibold text-on-surface">
                     {inspectedAccount.parentCode} {inspectedAccount.parentName}
@@ -1345,7 +1345,7 @@ export function ChartOfAccountsStitchPage() {
                   onClick={() => openEditDrawer(inspectedAccount)}
                   className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-dim text-xs font-semibold text-on-surface flex items-center gap-1.5 transition-all shadow-sm"
                 >
-                  <MsIcon name="edit" className="text-[16px] text-tsc" />
+                  <PortalIcon name="edit" className="text-[16px] text-muted-foreground" />
                   Edit Account
                 </button>
                 <button
@@ -1353,7 +1353,7 @@ export function ChartOfAccountsStitchPage() {
                   onClick={() => handleReconcileAccount(inspectedAccount)}
                   className="px-3.5 py-1.5 rounded-lg bg-surface-container-highest hover:bg-surface-dim text-xs font-semibold text-on-surface flex items-center gap-1.5 transition-all shadow-sm"
                 >
-                  <MsIcon name="sync" className="text-[16px] text-primary" />
+                  <PortalIcon name="sync" className="text-[16px] text-primary" />
                   Reconcile Ledger
                 </button>
                 <button
@@ -1361,10 +1361,10 @@ export function ChartOfAccountsStitchPage() {
                   onClick={() => handleToggleAccountStatus(inspectedAccount)}
                   className="px-3.5 py-1.5 rounded-lg bg-error-container/60 hover:bg-error-container text-xs font-semibold text-error flex items-center gap-1.5 transition-all"
                 >
-                  <MsIcon name="block" className="text-[16px]" />
+                  <PortalIcon name="block" className="text-[16px]" />
                   {inspectedAccount.status === "active" ? "Deactivate" : "Reactivate"}
                 </button>
-                <div className="ml-auto text-[11px] font-mono text-tsc flex items-center gap-1.5 bg-surface-container px-2.5 py-1 rounded">
+                <div className="ms-auto text-[11px] font-mono text-muted-foreground flex items-center gap-1.5 bg-surface-container px-2.5 py-1 rounded">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                   <span>Feed Latency: 0.38ms</span>
                 </div>
@@ -1374,14 +1374,14 @@ export function ChartOfAccountsStitchPage() {
             <div className="flex-1 overflow-y-auto p-6 md:p-8 space-y-6">
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="font-label text-xs font-bold text-tsc uppercase tracking-wider">
+                  <h3 className="font-label text-xs font-bold text-muted-foreground uppercase tracking-wider">
                     Settlement &amp; Liquidity Posture
                   </h3>
-                  <span className="text-[11px] font-label text-tsc">{inspectedAccount.lastReconciled}</span>
+                  <span className="text-[11px] font-label text-muted-foreground">{inspectedAccount.lastReconciled}</span>
                 </div>
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                   <div className="p-3.5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
-                    <span className="text-[11px] font-label font-medium text-tsc">Current Balance</span>
+                    <span className="text-[11px] font-label font-medium text-muted-foreground">Current Balance</span>
                     <div className="my-1.5">
                       <span className="font-mono text-base md:text-lg font-bold text-on-surface tracking-tight">
                         {formatMoney(inspectedAccount.balance)}
@@ -1392,18 +1392,18 @@ export function ChartOfAccountsStitchPage() {
                     </span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
-                    <span className="text-[11px] font-label font-medium text-tsc">Available Cleared</span>
+                    <span className="text-[11px] font-label font-medium text-muted-foreground">Available Cleared</span>
                     <div className="my-1.5">
                       <span className="font-mono text-base md:text-lg font-bold text-on-surface tracking-tight">
                         {formatMoney(inspectedAccount.clearedBalance)}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-tsc">
+                    <span className="text-[10px] font-mono text-muted-foreground">
                       Buffer: {formatMoney(Math.max(0, inspectedAccount.balance - inspectedAccount.clearedBalance))}
                     </span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
-                    <span className="text-[11px] font-label font-medium text-tsc">MTD Net Flow</span>
+                    <span className="text-[11px] font-label font-medium text-muted-foreground">MTD Net Flow</span>
                     <div className="my-1.5">
                       <span className="font-mono text-base md:text-lg font-bold text-primary tracking-tight">
                         {inspectedAccount.mtdNet >= 0 ? "+" : ""}
@@ -1411,12 +1411,12 @@ export function ChartOfAccountsStitchPage() {
                       </span>
                     </div>
                     <span className="inline-flex items-center gap-1 text-[10px] font-label font-bold text-primary">
-                      <MsIcon name="trending_up" className="text-[12px]" />
+                      <PortalIcon name="trending_up" className="text-[12px]" />
                       MTD Verified
                     </span>
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-container-low shadow-sm flex flex-col justify-between">
-                    <span className="text-[11px] font-label font-medium text-tsc">Last Reconciled</span>
+                    <span className="text-[11px] font-label font-medium text-muted-foreground">Last Reconciled</span>
                     <div className="my-1.5">
                       <span className="font-label text-xs md:text-sm font-bold text-on-surface">
                         {inspectedAccount.lastReconciled}
@@ -1433,24 +1433,24 @@ export function ChartOfAccountsStitchPage() {
               <section className="p-5 rounded-2xl bg-surface-container-low shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-2">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="account_balance" className="text-primary text-[20px]" />
+                    <PortalIcon name="account_balance" className="text-primary text-[20px]" />
                     <h3 className="font-headline text-sm font-bold text-on-surface">Routing &amp; Custody Configuration</h3>
                   </div>
-                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-container-high text-tsc">
+                  <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-surface-container-high text-muted-foreground">
                     ISO 20022 Compliant
                   </span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-y-3.5 gap-x-6 text-xs">
                   <div className="flex flex-col gap-0.5">
-                    <span className="text-[11px] font-label text-tsc">Denomination Currency</span>
+                    <span className="text-[11px] font-label text-muted-foreground">Denomination Currency</span>
                     <span className="font-semibold text-on-surface">{inspectedAccount.currency}</span>
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <span className="text-[11px] font-label text-tsc">Sub-Type Category</span>
+                    <span className="text-[11px] font-label text-muted-foreground">Sub-Type Category</span>
                     <span className="font-semibold text-on-surface">{inspectedAccount.subType}</span>
                   </div>
                   <div className="flex flex-col gap-0.5 md:col-span-2">
-                    <span className="text-[11px] font-label text-tsc">External Custody Identifier</span>
+                    <span className="text-[11px] font-label text-muted-foreground">External Custody Identifier</span>
                     <div className="font-mono text-[11px] text-on-surface font-medium">{inspectedAccount.routingRef}</div>
                   </div>
                 </div>
@@ -1459,54 +1459,54 @@ export function ChartOfAccountsStitchPage() {
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <MsIcon name="receipt_long" className="text-tsc text-[18px]" />
+                    <PortalIcon name="receipt_long" className="text-muted-foreground text-[18px]" />
                     <h3 className="font-headline text-sm font-bold text-on-surface">Recent Operating Ledger Transactions</h3>
                   </div>
-                  <span className="text-[11px] font-label text-tsc">Showing 5 of 1,482 entries</span>
+                  <span className="text-[11px] font-label text-muted-foreground">Showing 5 of 1,482 entries</span>
                 </div>
                 <div className="rounded-xl overflow-hidden shadow-sm bg-surface-container-lowest">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-surface-container-high text-tsc text-[10px] uppercase font-bold tracking-wider font-label">
+                    <table className="w-full text-start text-xs">
+                      <thead className="bg-surface-container-high text-muted-foreground text-[10px] uppercase font-bold tracking-wider font-label">
                         <tr>
                           <th className="py-2.5 px-3">Date / Time (UTC)</th>
                           <th className="py-2.5 px-3">TX / Ref #</th>
                           <th className="py-2.5 px-3">Description</th>
-                          <th className="py-2.5 px-3 text-right">Debit (+)</th>
-                          <th className="py-2.5 px-3 text-right">Credit (-)</th>
-                          <th className="py-2.5 px-3 text-right font-mono">Running Balance</th>
+                          <th className="py-2.5 px-3 text-end">Debit (+)</th>
+                          <th className="py-2.5 px-3 text-end">Credit (-)</th>
+                          <th className="py-2.5 px-3 text-end font-mono">Running Balance</th>
                         </tr>
                       </thead>
                       <tbody className="text-[11px] font-medium">
                         {RECENT_LEDGER_ENTRIES.map((row) => (
                           <tr key={row.ref} className="hover:bg-surface-container-low transition-colors">
-                            <td className="py-2.5 px-3 whitespace-nowrap text-tsc font-mono">{row.date}</td>
+                            <td className="py-2.5 px-3 whitespace-nowrap text-muted-foreground font-mono">{row.date}</td>
                             <td className="py-2.5 px-3 whitespace-nowrap font-mono font-semibold text-primary">
                               {row.ref}
                             </td>
                             <td className="py-2.5 px-3 text-on-surface max-w-[190px] truncate" title={row.desc}>
                               {row.desc}
                             </td>
-                            <td className="py-2.5 px-3 text-right font-mono font-bold text-primary">{row.debit}</td>
-                            <td className="py-2.5 px-3 text-right font-mono font-semibold text-error">{row.credit}</td>
-                            <td className="py-2.5 px-3 text-right font-mono font-bold text-on-surface">{row.running}</td>
+                            <td className="py-2.5 px-3 text-end font-mono font-bold text-primary">{row.debit}</td>
+                            <td className="py-2.5 px-3 text-end font-mono font-semibold text-error">{row.credit}</td>
+                            <td className="py-2.5 px-3 text-end font-mono font-bold text-on-surface">{row.running}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                   <div className="p-3 bg-surface-container-low flex items-center justify-between text-xs">
-                    <span className="text-tsc text-[11px]">Ledger hash anchored to block #1,842,910</span>
+                    <span className="text-muted-foreground text-[11px]">Ledger hash anchored to block #1,842,910</span>
                     <button
                       type="button"
                       onClick={() => {
                         setInspectCode(null);
                         navigate("transactions");
                       }}
-                      className="font-label font-bold text-primary hover:text-on-primary-fixed-variant flex items-center gap-1 transition-colors"
+                      className="font-label font-bold text-primary hover:text-primary-foreground-fixed-variant flex items-center gap-1 transition-colors"
                     >
                       <span>View all 1,482 transactions in Transactions Ledger</span>
-                      <MsIcon name="arrow_outward" className="text-[14px]" />
+                      <PortalIcon name="arrow_outward" className="text-[14px]" />
                     </button>
                   </div>
                 </div>
@@ -1516,8 +1516,8 @@ export function ChartOfAccountsStitchPage() {
             <div className="p-5 md:p-6 bg-surface-container-low shrink-0 space-y-3.5 shadow-[0_-4px_20px_rgba(46,50,48,0.05)]">
               <div className="p-2.5 rounded-lg bg-surface-container flex flex-col md:flex-row md:items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 overflow-hidden">
-                  <MsIcon name="fingerprint" className="text-tsc text-[16px] shrink-0" />
-                  <span className="font-label font-bold text-tsc text-[11px] uppercase tracking-wider shrink-0">
+                  <PortalIcon name="fingerprint" className="text-muted-foreground text-[16px] shrink-0" />
+                  <span className="font-label font-bold text-muted-foreground text-[11px] uppercase tracking-wider shrink-0">
                     WORM Merkle Hash:
                   </span>
                   <span className="font-mono text-[11px] text-on-surface truncate">{MERKLE_ROOT}</span>
@@ -1529,10 +1529,10 @@ export function ChartOfAccountsStitchPage() {
                     onClick={handleCopyMerkleHash}
                     className="px-2 py-1 rounded text-[11px] font-semibold bg-surface-container-high hover:bg-surface-dim text-on-surface flex items-center gap-1 transition-colors"
                   >
-                    <MsIcon name="content_copy" className="text-[13px]" />
+                    <PortalIcon name="content_copy" className="text-[13px]" />
                     <span>Copy Hash</span>
                   </button>
-                  <span className="text-[10px] font-mono text-tsc">Node: LDN-01A</span>
+                  <span className="text-[10px] font-mono text-muted-foreground">Node: LDN-01A</span>
                 </div>
               </div>
               <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
@@ -1556,7 +1556,7 @@ export function ChartOfAccountsStitchPage() {
                     }}
                     className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-surface-container-highest hover:bg-surface-dim text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 transition-all shadow-sm"
                   >
-                    <MsIcon name="csv" className="text-[16px]" />
+                    <PortalIcon name="csv" className="text-[16px]" />
                     Export Ledger (CSV)
                   </button>
                   <button
@@ -1564,7 +1564,7 @@ export function ChartOfAccountsStitchPage() {
                     onClick={() => handleDownloadAuditCertificate(inspectedAccount.code)}
                     className="flex-1 sm:flex-none px-3.5 py-2.5 rounded-xl bg-surface-container-highest hover:bg-surface-dim text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 transition-all shadow-sm"
                   >
-                    <MsIcon name="picture_as_pdf" className="text-[16px]" />
+                    <PortalIcon name="picture_as_pdf" className="text-[16px]" />
                     Audit Certificate (JSON)
                   </button>
                 </div>
@@ -1572,10 +1572,10 @@ export function ChartOfAccountsStitchPage() {
                   id="close-drawer-action"
                   type="button"
                   onClick={() => setInspectCode(null)}
-                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-bold tracking-wide transition-all shadow-md flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-bold tracking-wide transition-all shadow-md flex items-center justify-center gap-2"
                 >
                   <span>Close Inspection</span>
-                  <MsIcon name="done" className="text-[16px]" />
+                  <PortalIcon name="done" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1590,7 +1590,7 @@ export function ChartOfAccountsStitchPage() {
             onClick={() => setEditorOpen(false)}
           />
           <aside
-            className="fixed top-16 right-0 bottom-0 w-full sm:w-[640px] z-50 bg-[#faf7f2] shadow-2xl flex flex-col justify-between overflow-hidden"
+            className="fixed top-16 end-0 bottom-0 w-full sm:w-[640px] z-50 bg-[#faf7f2] shadow-2xl flex flex-col justify-between overflow-hidden"
             id="gl-provision-drawer"
           >
             <div className="px-8 pt-7 pb-6 bg-[#fdfbf7] shadow-sm relative">
@@ -1602,7 +1602,7 @@ export function ChartOfAccountsStitchPage() {
                       Double-Entry Validation Active
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono text-tsc tracking-tight">ASC 210 / US GAAP</span>
+                  <span className="text-[10px] font-mono text-muted-foreground tracking-tight">ASC 210 / US GAAP</span>
                 </div>
                 <button
                   aria-label="Close sheet"
@@ -1610,7 +1610,7 @@ export function ChartOfAccountsStitchPage() {
                   type="button"
                   onClick={() => setEditorOpen(false)}
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
               <h2 className="text-2xl font-headline font-bold text-[#192b1e] tracking-tight leading-snug">
@@ -1624,7 +1624,7 @@ export function ChartOfAccountsStitchPage() {
             <div className="flex-1 overflow-y-auto px-8 py-6 space-y-7">
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                     1. Account Classification &amp; Hierarchy
                   </span>
                   <span className="text-[11px] font-mono text-primary font-semibold">STEP 01/03</span>
@@ -1648,7 +1648,7 @@ export function ChartOfAccountsStitchPage() {
                         className={`py-2 text-center rounded-lg transition-all flex flex-col items-center justify-center gap-0.5 ${
                           formCategory === cat.id
                             ? "font-bold bg-[#4a7c59] text-white shadow-sm"
-                            : "font-medium text-tsc hover:text-on-surface hover:bg-surface-container"
+                            : "font-medium text-muted-foreground hover:text-on-surface hover:bg-surface-container"
                         }`}
                       >
                         <span>{cat.label}</span>
@@ -1692,10 +1692,10 @@ export function ChartOfAccountsStitchPage() {
 
               <section className="space-y-4 pt-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                     2. Account Identity &amp; Routing
                   </span>
-                  <span className="text-[11px] font-mono text-tsc">LEDGER TIER-2</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">LEDGER TIER-2</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="space-y-1.5 sm:col-span-1">
@@ -1743,7 +1743,7 @@ export function ChartOfAccountsStitchPage() {
               </section>
 
               <section className="space-y-4 pt-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc font-label">
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-label">
                   3. Balance &amp; Governance
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1805,7 +1805,7 @@ export function ChartOfAccountsStitchPage() {
                 <button
                   type="button"
                   onClick={() => setEditorOpen(false)}
-                  className="px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-tsc hover:text-on-surface transition-all"
+                  className="px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-muted-foreground hover:text-on-surface transition-all"
                 >
                   Cancel
                 </button>
@@ -1823,7 +1823,7 @@ export function ChartOfAccountsStitchPage() {
                 className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#4a7c59] hover:bg-[#3f6b4c] text-white text-xs font-semibold shadow-md flex items-center justify-center gap-2 transition-all"
               >
                 <span>{editingCode ? "Save Changes" : "Provision & Activate Account"}</span>
-                <MsIcon name="arrow_forward" className="text-[16px]" />
+                <PortalIcon name="arrow_forward" className="text-[16px]" />
               </button>
             </div>
           </aside>

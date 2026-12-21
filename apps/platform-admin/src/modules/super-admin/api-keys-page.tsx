@@ -175,13 +175,13 @@ export function ApiKeysPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("rate-limits")}>
-              <Lock className="mr-1 h-4 w-4" /> Rate Limits
+              <Lock className="me-1 h-4 w-4" /> Rate Limits
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate("api-analytics")}>
-              <Activity className="mr-1 h-4 w-4" /> API Analytics
+              <Activity className="me-1 h-4 w-4" /> API Analytics
             </Button>
             <Button size="sm" onClick={openCreate}>
-              <Plus className="mr-1 h-4 w-4" /> Create Key
+              <Plus className="me-1 h-4 w-4" /> Create Key
             </Button>
           </>
         }
@@ -205,12 +205,12 @@ export function ApiKeysPage() {
         {/* Search + filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search by key name, tenant, or ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -250,14 +250,14 @@ export function ApiKeysPage() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Scopes</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rate Tier</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Used</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Scopes</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rate Tier</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Used</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -485,7 +485,7 @@ export function ApiKeysPage() {
                 setCreateOpen(false);
               }}
             >
-              <Plus className="mr-1 h-4 w-4" /> Continue to 2FA
+              <Plus className="me-1 h-4 w-4" /> Continue to 2FA
             </Button>
           </DialogFooter>
         </DialogContent>

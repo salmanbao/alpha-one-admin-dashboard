@@ -463,11 +463,11 @@ export function AiPredictivePage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleExportChurn}>
-              <Download className="mr-1 h-4 w-4" />
+              <Download className="me-1 h-4 w-4" />
               Export churn
             </Button>
             <Button variant="outline" size="sm" onClick={handleExportPayouts}>
-              <Download className="mr-1 h-4 w-4" />
+              <Download className="me-1 h-4 w-4" />
               Export payouts
             </Button>
           </>
@@ -982,7 +982,7 @@ export function AiPredictivePage() {
               })
             }
           >
-            <Sparkles className="mr-1 h-4 w-4" />
+            <Sparkles className="me-1 h-4 w-4" />
             Model status
           </Button>
         </div>

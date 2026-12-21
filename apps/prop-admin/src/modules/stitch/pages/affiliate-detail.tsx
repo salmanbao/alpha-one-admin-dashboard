@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -189,18 +189,18 @@ export function AffiliateDetailStitchPage() {
       <div className="flex flex-col w-full">
         <div className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl mb-6 shadow-sm flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-on-surface-variant font-medium">
-            <button type="button" onClick={() => navigate("overview")} className="text-[10px] tracking-wider uppercase font-semibold text-tsc hover:text-primary cursor-pointer">
+            <button type="button" onClick={() => navigate("overview")} className="text-[10px] tracking-wider uppercase font-semibold text-muted-foreground hover:text-primary cursor-pointer">
               OPERATIONS CORE
             </button>
-            <span className="text-outline-variant">/</span>
-            <button type="button" onClick={() => navigate("affiliates")} className="text-tsc hover:text-primary cursor-pointer uppercase">
+            <span className="text-muted-foreground/60">/</span>
+            <button type="button" onClick={() => navigate("affiliates")} className="text-muted-foreground hover:text-primary cursor-pointer uppercase">
               GROWTH &amp; ECOSYSTEM
             </button>
-            <span className="text-outline-variant">/</span>
-            <button type="button" onClick={() => navigate("affiliates-list")} className="text-tsc hover:text-primary cursor-pointer uppercase">
+            <span className="text-muted-foreground/60">/</span>
+            <button type="button" onClick={() => navigate("affiliates-list")} className="text-muted-foreground hover:text-primary cursor-pointer uppercase">
               AFFILIATES &amp; PARTNERS
             </button>
-            <span className="text-outline-variant">/</span>
+            <span className="text-muted-foreground/60">/</span>
             <span className="text-primary font-semibold font-mono">AFFILIATE DETAIL (ACM-8921)</span>
           </div>
           <div className="flex items-center gap-4 flex-wrap text-[11px] font-mono">
@@ -210,11 +210,11 @@ export function AffiliateDetailStitchPage() {
                 {suspended ? "SUSPENDED BY COMPLIANCE" : "ACTIVE TIER-1 MASTER"}
               </span>
             </div>
-            <div className="flex items-center gap-1 text-tsc">
+            <div className="flex items-center gap-1 text-muted-foreground">
               <span>Attribution Latency:</span>
               <span className="text-on-surface font-semibold text-primary">0.42ms</span>
             </div>
-            <div className="flex items-center gap-1 text-tsc">
+            <div className="flex items-center gap-1 text-muted-foreground">
               <span>WORM Ledger:</span>
               <span className="text-on-surface bg-surface-container px-1.5 py-0.5 rounded">0x9f2a4b88</span>
             </div>
@@ -222,15 +222,15 @@ export function AffiliateDetailStitchPage() {
         </div>
 
         <div className="bg-surface-container-lowest rounded-2xl p-6 mb-8 shadow-sm relative overflow-hidden">
-          <div className="absolute -right-16 -top-16 w-64 h-64 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
+          <div className="absolute -end-16 -top-16 w-64 h-64 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
           <div className="relative z-10 flex flex-col gap-5">
             <div className="flex items-center justify-between flex-wrap gap-4">
               <button
                 type="button"
                 onClick={() => navigate("affiliates-list")}
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-tsc hover:text-primary transition-colors group cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground hover:text-primary transition-colors group cursor-pointer"
               >
-                <MsIcon name="arrow_back" className="text-[18px] group-hover:-translate-x-0.5 transition-transform" />
+                <PortalIcon name="arrow_back" className="text-[18px] group-hover:-translate-x-0.5 transition-transform" />
                 <span>Back to Affiliates Directory</span>
               </button>
               <div className="flex items-center gap-3">
@@ -239,15 +239,15 @@ export function AffiliateDetailStitchPage() {
                   onClick={() => setInviteOpen(true)}
                   className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer"
                 >
-                  <MsIcon name="person_add" className="text-[16px] text-tertiary" />
+                  <PortalIcon name="person_add" className="text-[16px] text-tertiary" />
                   <span>Send Invite to Refer Partner</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExportDossier}
-                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-on-primary hover:bg-primary/90 transition-all shadow-sm cursor-pointer"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-all shadow-sm cursor-pointer"
                 >
-                  <MsIcon name="download" className="text-[16px]" />
+                  <PortalIcon name="download" className="text-[16px]" />
                   <span>Export Affiliate Dossier</span>
                 </button>
               </div>
@@ -258,39 +258,39 @@ export function AffiliateDetailStitchPage() {
                 <div className="flex items-center gap-3 flex-wrap">
                   <h1 className="text-2xl lg:text-3xl font-headline font-bold text-on-surface tracking-tight">{brandName}</h1>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary/15 text-primary">
-                    <MsIcon name="verified" className="text-[14px]" />
+                    <PortalIcon name="verified" className="text-[14px]" />
                     <span>VERIFIED INSTITUTIONAL</span>
                   </span>
                   <span
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                      suspended ? "bg-error text-on-error" : "bg-primary text-on-primary"
+                      suspended ? "bg-error text-destructive-foreground" : "bg-primary text-primary-foreground"
                     }`}
                   >
                     <span className="h-1.5 w-1.5 rounded-full bg-current"></span>
                     <span>{suspended ? "SUSPENDED" : "ACTIVE PARTNER"}</span>
                   </span>
                 </div>
-                <div className="flex items-center gap-2.5 flex-wrap text-xs text-tsc pt-1">
+                <div className="flex items-center gap-2.5 flex-wrap text-xs text-muted-foreground pt-1">
                   <span className="font-medium text-on-surface flex items-center gap-1">
-                    <MsIcon name="workspace_premium" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="workspace_premium" className="text-[16px] text-tertiary" />
                     <span>{tierLevel}</span>
                   </span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span>Ref Code: <span className="font-mono font-bold text-on-surface">{refCode}</span></span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span><strong className="text-on-surface font-semibold">48,200</strong> Clicks (30d)</span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span><strong className="text-on-surface font-semibold">1,480</strong> Conversions</span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span><strong className="text-primary font-semibold">$284,500</strong> Attributed Vol</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 self-start md:self-auto bg-surface-container-low px-3 py-2 rounded-xl">
-                <div className="text-right">
-                  <div className="text-[10px] uppercase font-bold text-tsc tracking-wider">Health Index</div>
+                <div className="text-end">
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">Health Index</div>
                   <div className="text-sm font-bold font-mono text-primary">{suspended ? "HOLD (COMPLIANCE)" : "99.8% ROUTE INTEGRITY"}</div>
                 </div>
-                <MsIcon name="speed" className="text-primary text-[28px]" />
+                <PortalIcon name="speed" className="text-primary text-[28px]" />
               </div>
             </div>
           </div>
@@ -314,11 +314,11 @@ export function AffiliateDetailStitchPage() {
                     onClick={() => setActiveTab(t.id)}
                     className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                       isActive
-                        ? "bg-primary text-on-primary shadow-sm"
-                        : "text-tsc hover:text-on-surface hover:bg-surface-container"
+                        ? "bg-primary text-primary-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-on-surface hover:bg-surface-container"
                     }`}
                   >
-                    <MsIcon name={t.icon} className="text-[16px]" />
+                    <PortalIcon name={t.icon} className="text-[16px]" />
                     <span>{t.label}</span>
                   </button>
                 );
@@ -330,52 +330,52 @@ export function AffiliateDetailStitchPage() {
                 <div className="flex flex-col gap-6" id="tab-panel-overview">
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-tsc mb-2">
+                      <div className="flex items-center justify-between text-muted-foreground mb-2">
                         <span className="text-xs font-semibold uppercase tracking-wider">Lifetime Commission</span>
-                        <MsIcon name="account_balance_wallet" className="text-[20px] text-primary" />
+                        <PortalIcon name="account_balance_wallet" className="text-[20px] text-primary" />
                       </div>
                       <div>
                         <div className="text-2xl font-bold font-mono text-primary tracking-tight">$342,850.00</div>
                         <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mt-1">
-                          <MsIcon name="trending_up" className="text-[14px]" />
+                          <PortalIcon name="trending_up" className="text-[14px]" />
                           <span>+18.2% YoY growth</span>
                         </div>
                       </div>
                     </div>
                     <div className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-tsc mb-2">
+                      <div className="flex items-center justify-between text-muted-foreground mb-2">
                         <span className="text-xs font-semibold uppercase tracking-wider">Pending Payout</span>
-                        <MsIcon name="schedule" className="text-[20px] text-tertiary" />
+                        <PortalIcon name="schedule" className="text-[20px] text-tertiary" />
                       </div>
                       <div>
                         <div className="text-2xl font-bold font-mono text-tertiary tracking-tight">
                           ${pendingPayout.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                         </div>
-                        <div className="text-[11px] text-tsc mt-1 flex items-center gap-1">
+                        <div className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
                           <span className="h-1.5 w-1.5 rounded-full bg-tertiary"></span>
                           <span>{pendingPayout > 0 ? paymentTerms : "Settled in latest batch"}</span>
                         </div>
                       </div>
                     </div>
                     <div className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-tsc mb-2">
+                      <div className="flex items-center justify-between text-muted-foreground mb-2">
                         <span className="text-xs font-semibold uppercase tracking-wider">Avg Conversion Rate</span>
-                        <MsIcon name="pie_chart" className="text-[20px] text-primary" />
+                        <PortalIcon name="pie_chart" className="text-[20px] text-primary" />
                       </div>
                       <div>
                         <div className="text-2xl font-bold font-mono text-on-surface tracking-tight">3.07%</div>
-                        <div className="text-[11px] text-tsc mt-1">Benchmark: 2.0% – 4.0%</div>
+                        <div className="text-[11px] text-muted-foreground mt-1">Benchmark: 2.0% – 4.0%</div>
                       </div>
                     </div>
                     <div className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-tsc mb-2">
+                      <div className="flex items-center justify-between text-muted-foreground mb-2">
                         <span className="text-xs font-semibold uppercase tracking-wider">Active Tracking Links</span>
-                        <MsIcon name="link" className="text-[20px] text-primary" />
+                        <PortalIcon name="link" className="text-[20px] text-primary" />
                       </div>
                       <div>
                         <div className="text-2xl font-bold font-mono text-on-surface tracking-tight">6 URLs</div>
                         <div className="flex items-center gap-1 text-[11px] font-semibold text-primary mt-1">
-                          <MsIcon name="check_circle" className="text-[14px]" />
+                          <PortalIcon name="check_circle" className="text-[14px]" />
                           <span>{suspended ? "Halted" : "100% healthy ingress"}</span>
                         </div>
                       </div>
@@ -386,7 +386,7 @@ export function AffiliateDetailStitchPage() {
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <div>
                         <h2 className="text-base font-headline font-bold text-on-surface">Recent Disbursements &amp; Settlements</h2>
-                        <p className="text-xs text-tsc">Verified payouts with cryptographic receipt hashes</p>
+                        <p className="text-xs text-muted-foreground">Verified payouts with cryptographic receipt hashes</p>
                       </div>
                       <button
                         type="button"
@@ -397,15 +397,15 @@ export function AffiliateDetailStitchPage() {
                       </button>
                     </div>
                     <div className="overflow-x-auto -mx-6 px-6">
-                      <table className="w-full text-left text-xs whitespace-nowrap">
+                      <table className="w-full text-start text-xs whitespace-nowrap">
                         <thead>
-                          <tr className="bg-surface-container-low text-tsc uppercase text-[10px] tracking-wider font-bold">
-                            <th className="py-3 px-4 rounded-l-lg">DATE</th>
+                          <tr className="bg-surface-container-low text-muted-foreground uppercase text-[10px] tracking-wider font-bold">
+                            <th className="py-3 px-4 rounded-s-lg">DATE</th>
                             <th className="py-3 px-4">AMOUNT</th>
                             <th className="py-3 px-4">SETTLEMENT RAIL</th>
                             <th className="py-3 px-4">STATUS</th>
                             <th className="py-3 px-4">PAYMENT REFERENCE</th>
-                            <th className="py-3 px-4 text-right rounded-r-lg">AUDIT RECEIPT</th>
+                            <th className="py-3 px-4 text-end rounded-e-lg">AUDIT RECEIPT</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-surface-container">
@@ -414,7 +414,7 @@ export function AffiliateDetailStitchPage() {
                               <td className="py-3.5 px-4 font-medium text-on-surface">{row.date}</td>
                               <td className="py-3.5 px-4 font-mono font-bold text-primary">{row.amount}</td>
                               <td className="py-3.5 px-4 text-on-surface-variant flex items-center gap-1.5">
-                                <MsIcon name={row.icon} className="text-[16px] text-tsc" />
+                                <PortalIcon name={row.icon} className="text-[16px] text-muted-foreground" />
                                 <span>{row.rail}</span>
                               </td>
                               <td className="py-3.5 px-4">
@@ -423,15 +423,15 @@ export function AffiliateDetailStitchPage() {
                                   {row.status}
                                 </span>
                               </td>
-                              <td className="py-3.5 px-4 font-mono text-tsc">{row.reference}</td>
-                              <td className="py-3.5 px-4 text-right">
+                              <td className="py-3.5 px-4 font-mono text-muted-foreground">{row.reference}</td>
+                              <td className="py-3.5 px-4 text-end">
                                 <button
                                   type="button"
                                   onClick={() => setSelectedReceipt(row)}
                                   className="inline-flex items-center gap-1 font-semibold text-primary hover:underline text-xs cursor-pointer"
                                 >
                                   <span>Receipt</span>
-                                  <MsIcon name="north_east" className="text-[14px]" />
+                                  <PortalIcon name="north_east" className="text-[14px]" />
                                 </button>
                               </td>
                             </tr>
@@ -468,7 +468,7 @@ export function AffiliateDetailStitchPage() {
                             <span className="font-bold text-on-surface text-sm">{c.title}</span>
                             <span className="px-2 py-0.5 rounded bg-primary/15 text-primary text-[10px] font-bold">{c.badge}</span>
                           </div>
-                          <p className="text-xs text-tsc">{c.desc}</p>
+                          <p className="text-xs text-muted-foreground">{c.desc}</p>
                           <div className="flex items-center justify-between pt-2 text-xs font-mono text-on-surface">
                             <span>Clicks: <strong>{c.clicks}</strong></span>
                             <span className="text-primary font-bold">Conv: {c.conv}</span>
@@ -485,7 +485,7 @@ export function AffiliateDetailStitchPage() {
                   <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm">
                     <div className="flex items-center justify-between mb-4">
                       <h2 className="text-base font-headline font-bold text-on-surface">Commission Attributed Log (1,480 Records)</h2>
-                      <span className="text-xs text-tsc font-mono">RevShare Rate: {revShareRate}</span>
+                      <span className="text-xs text-muted-foreground font-mono">RevShare Rate: {revShareRate}</span>
                     </div>
                     <div className="bg-surface-container-low p-4 rounded-xl text-xs space-y-3 font-mono">
                       <div className="flex items-center justify-between py-2 border-b border-surface-container-high">
@@ -522,26 +522,26 @@ export function AffiliateDetailStitchPage() {
                         Full Platform Audit →
                       </button>
                     </div>
-                    <p className="text-xs text-tsc mb-4">Immutable audit hash verified under SEC Rule 17a-4 and MiFID II RTS 25 compliance specifications.</p>
+                    <p className="text-xs text-muted-foreground mb-4">Immutable audit hash verified under SEC Rule 17a-4 and MiFID II RTS 25 compliance specifications.</p>
                     <div className="space-y-3 font-mono text-xs">
                       <div className="bg-surface-container-low p-3.5 rounded-xl flex items-start gap-3">
-                        <MsIcon name="lock" className="text-primary text-[18px] mt-0.5" />
+                        <PortalIcon name="lock" className="text-primary text-[18px] mt-0.5" />
                         <div className="flex-1">
                           <div className="flex items-center justify-between text-on-surface font-semibold">
                             <span>AFFILIATE_PAYOUT_BATCH_DISPATCH</span>
-                            <span className="text-tsc text-[11px]">2025-05-01 08:30:12 UTC</span>
+                            <span className="text-muted-foreground text-[11px]">2025-05-01 08:30:12 UTC</span>
                           </div>
-                          <div className="text-[11px] text-tsc mt-1">Hash: 0x9f2a4b88d3f1092a83c79124401824efbca92837482a9d82e1c</div>
+                          <div className="text-[11px] text-muted-foreground mt-1">Hash: 0x9f2a4b88d3f1092a83c79124401824efbca92837482a9d82e1c</div>
                         </div>
                       </div>
                       <div className="bg-surface-container-low p-3.5 rounded-xl flex items-start gap-3">
-                        <MsIcon name="verified" className="text-primary text-[18px] mt-0.5" />
+                        <PortalIcon name="verified" className="text-primary text-[18px] mt-0.5" />
                         <div className="flex-1">
                           <div className="flex items-center justify-between text-on-surface font-semibold">
                             <span>RATE_RENEWAL_TIER_PLATINUM</span>
-                            <span className="text-tsc text-[11px]">2025-04-14 12:00:00 UTC</span>
+                            <span className="text-muted-foreground text-[11px]">2025-04-14 12:00:00 UTC</span>
                           </div>
-                          <div className="text-[11px] text-tsc mt-1">Hash: 0x82b9410940dcf92a188f40192a01948ba932400192aef1920ac</div>
+                          <div className="text-[11px] text-muted-foreground mt-1">Hash: 0x82b9410940dcf92a188f40192a01948ba932400192aef1920ac</div>
                         </div>
                       </div>
                     </div>
@@ -557,16 +557,16 @@ export function AffiliateDetailStitchPage() {
                   onClick={() => setSo0(true)}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer"
                 >
-                  <MsIcon name="edit" className="text-[16px]" />
+                  <PortalIcon name="edit" className="text-[16px]" />
                   <span>Edit Profile</span>
                 </button>
                 <button
                   type="button"
                   disabled={suspended || pendingPayout === 0}
                   onClick={handlePayCommission}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 disabled:opacity-50 text-on-primary shadow-sm transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground shadow-sm transition-all cursor-pointer"
                 >
-                  <MsIcon name="payments" className="text-[16px]" />
+                  <PortalIcon name="payments" className="text-[16px]" />
                   <span>
                     {pendingPayout > 0
                       ? `Pay Outstanding Commission ($${(pendingPayout / 1000).toFixed(1)}k)`
@@ -578,7 +578,7 @@ export function AffiliateDetailStitchPage() {
                   onClick={() => setMessageOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer"
                 >
-                  <MsIcon name="mail" className="text-[16px]" />
+                  <PortalIcon name="mail" className="text-[16px]" />
                   <span>Send Message</span>
                 </button>
               </div>
@@ -588,7 +588,7 @@ export function AffiliateDetailStitchPage() {
                   onClick={handleResetReferralCode}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-surface-container-low text-tertiary hover:bg-tertiary-container/30 transition-colors cursor-pointer"
                 >
-                  <MsIcon name="lock_reset" className="text-[16px]" />
+                  <PortalIcon name="lock_reset" className="text-[16px]" />
                   <span>Reset Referral Code</span>
                 </button>
                 {suspended ? (
@@ -597,7 +597,7 @@ export function AffiliateDetailStitchPage() {
                     onClick={handleReactivatePartner}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary/15 text-primary hover:bg-primary/25 transition-colors cursor-pointer"
                   >
-                    <MsIcon name="check_circle" className="text-[16px]" />
+                    <PortalIcon name="check_circle" className="text-[16px]" />
                     <span>Lift Suspension</span>
                   </button>
                 ) : (
@@ -606,7 +606,7 @@ export function AffiliateDetailStitchPage() {
                     onClick={() => setSo1(true)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-error-container text-error hover:bg-error/15 transition-colors cursor-pointer"
                   >
-                    <MsIcon name="block" className="text-[16px]" />
+                    <PortalIcon name="block" className="text-[16px]" />
                     <span>Suspend Affiliate</span>
                   </button>
                 )}
@@ -621,37 +621,37 @@ export function AffiliateDetailStitchPage() {
                 <div className="flex flex-col min-w-0">
                   <div className="flex items-center gap-1.5">
                     <span className="font-headline font-bold text-on-surface truncate">{brandName}</span>
-                    <MsIcon name="verified" className="text-[16px] text-primary" />
+                    <PortalIcon name="verified" className="text-[16px] text-primary" />
                   </div>
-                  <span className="text-xs text-tsc font-mono">@{refCode.toLowerCase()}</span>
+                  <span className="text-xs text-muted-foreground font-mono">@{refCode.toLowerCase()}</span>
                 </div>
               </div>
               <div className="space-y-3 pt-2 text-xs">
                 <div className="flex items-center justify-between py-1.5 border-b border-surface-container">
-                  <span className="text-tsc font-medium">Partner ID</span>
+                  <span className="text-muted-foreground font-medium">Partner ID</span>
                   <span className="font-mono font-bold text-on-surface">ACM-8921</span>
                 </div>
                 <div className="flex items-center justify-between py-1.5 border-b border-surface-container">
-                  <span className="text-tsc font-medium">Primary Email</span>
+                  <span className="text-muted-foreground font-medium">Primary Email</span>
                   <a className="font-medium text-primary hover:underline truncate max-w-[170px]" href={`mailto:${businessEmail}`}>{businessEmail}</a>
                 </div>
                 <div className="flex items-center justify-between py-1.5 border-b border-surface-container">
-                  <span className="text-tsc font-medium">Phone</span>
+                  <span className="text-muted-foreground font-medium">Phone</span>
                   <span className="text-on-surface font-mono">{contactPhone}</span>
                 </div>
                 <div className="flex items-center justify-between py-1.5 border-b border-surface-container">
-                  <span className="text-tsc font-medium">Jurisdiction</span>
+                  <span className="text-muted-foreground font-medium">Jurisdiction</span>
                   <span className="font-semibold text-on-surface">{jurisdiction}</span>
                 </div>
                 <div className="flex flex-col gap-1 py-1.5 border-b border-surface-container">
-                  <span className="text-tsc font-medium">Tier Level</span>
+                  <span className="text-muted-foreground font-medium">Tier Level</span>
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-on-surface">{tierLevel}</span>
                     <span className="text-[11px] font-medium text-primary bg-primary/10 px-2 py-0.5 rounded">{revShareRate} Override</span>
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5 py-1.5 border-b border-surface-container">
-                  <span className="text-tsc font-medium">Default Referral Ingress</span>
+                  <span className="text-muted-foreground font-medium">Default Referral Ingress</span>
                   <div className="flex items-center gap-1.5 bg-surface-container-low p-2 rounded-xl">
                     <span className="font-mono text-[11px] text-on-surface truncate flex-1">{referralIngressUrl}</span>
                     <button
@@ -664,10 +664,10 @@ export function AffiliateDetailStitchPage() {
                         }
                         toast({ title: "Referral ingress copied", description: referralIngressUrl });
                       }}
-                      className="p-1 rounded text-tsc hover:text-primary transition-colors cursor-pointer"
+                      className="p-1 rounded text-muted-foreground hover:text-primary transition-colors cursor-pointer"
                       title="Copy URL"
                     >
-                      <MsIcon name="content_copy" className="text-[16px]" />
+                      <PortalIcon name="content_copy" className="text-[16px]" />
                     </button>
                   </div>
                 </div>
@@ -676,31 +676,31 @@ export function AffiliateDetailStitchPage() {
 
             <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm flex flex-col gap-4">
               <div className="flex items-center gap-2">
-                <MsIcon name="badge" className="text-primary text-[20px]" />
+                <PortalIcon name="badge" className="text-primary text-[20px]" />
                 <h2 className="text-base font-headline font-bold text-on-surface">Primary Contact</h2>
               </div>
               <div className="bg-surface-container-low p-4 rounded-xl flex flex-col gap-3">
                 <div>
                   <div className="text-sm font-bold text-on-surface">{repName}</div>
-                  <div className="text-xs text-tsc font-medium">{repTitle}</div>
+                  <div className="text-xs text-muted-foreground font-medium">{repTitle}</div>
                 </div>
                 <div className="space-y-1.5 text-xs pt-1">
-                  <div className="flex items-center gap-2 text-tsc">
-                    <MsIcon name="mail" className="text-[16px] text-outline" />
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <PortalIcon name="mail" className="text-[16px] text-outline" />
                     <a className="text-primary hover:underline truncate" href={`mailto:${repEmail}`}>{repEmail}</a>
                   </div>
-                  <div className="flex items-center gap-2 text-tsc">
-                    <MsIcon name="send" className="text-[16px] text-outline" />
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <PortalIcon name="send" className="text-[16px] text-outline" />
                     <span className="text-on-surface">Telegram: <strong className="text-primary">{repTelegram}</strong></span>
                   </div>
-                  <div className="flex items-center gap-2 text-tsc">
-                    <MsIcon name="schedule" className="text-[16px] text-outline" />
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <PortalIcon name="schedule" className="text-[16px] text-outline" />
                     <span className="text-on-surface">{timezone}</span>
                   </div>
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-tsc">Operational Notes</span>
+                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Operational Notes</span>
                 <div className="bg-surface-container-low p-3.5 rounded-xl text-xs text-on-surface-variant leading-relaxed">
                   {complianceNotes}
                 </div>
@@ -709,7 +709,7 @@ export function AffiliateDetailStitchPage() {
 
             <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm flex flex-col gap-4">
               <div className="flex items-center gap-2">
-                <MsIcon name="hub" className="text-primary text-[20px]" />
+                <PortalIcon name="hub" className="text-primary text-[20px]" />
                 <h2 className="text-base font-headline font-bold text-on-surface">Linked Ecosystem Resources</h2>
               </div>
               <div className="space-y-3 text-xs">
@@ -719,7 +719,7 @@ export function AffiliateDetailStitchPage() {
                   className="w-full bg-surface-container-low hover:bg-surface-container p-3 rounded-xl flex items-center justify-between cursor-pointer"
                 >
                   <div className="flex items-center gap-2">
-                    <MsIcon name="campaign" className="text-[18px] text-primary" />
+                    <PortalIcon name="campaign" className="text-[18px] text-primary" />
                     <span className="font-semibold text-on-surface">Linked Campaigns</span>
                   </div>
                   <span className="font-mono font-bold text-primary bg-primary/10 px-2 py-0.5 rounded">4 Live</span>
@@ -727,14 +727,14 @@ export function AffiliateDetailStitchPage() {
                 <button
                   type="button"
                   onClick={() => navigate("affiliate-coupons")}
-                  className="w-full bg-surface-container-low hover:bg-surface-container p-3 rounded-xl flex flex-col gap-2 text-left cursor-pointer"
+                  className="w-full bg-surface-container-low hover:bg-surface-container p-3 rounded-xl flex flex-col gap-2 text-start cursor-pointer"
                 >
                   <div className="flex items-center justify-between w-full">
                     <div className="flex items-center gap-2">
-                      <MsIcon name="loyalty" className="text-[18px] text-tertiary" />
+                      <PortalIcon name="loyalty" className="text-[18px] text-tertiary" />
                       <span className="font-semibold text-on-surface">Linked Coupon Codes</span>
                     </div>
-                    <span className="font-mono text-tsc">2 Codes</span>
+                    <span className="font-mono text-muted-foreground">2 Codes</span>
                   </div>
                   <div className="flex items-center gap-2 pt-1 font-mono">
                     <span className="px-2 py-1 rounded bg-surface-container text-[11px] font-bold text-on-surface">SUMMER20 (-20%)</span>
@@ -753,15 +753,15 @@ export function AffiliateDetailStitchPage() {
             <div className="flex items-center justify-between">
               <h3 className="font-headline text-lg font-bold text-on-surface">Settlement Receipt · {selectedReceipt.reference}</h3>
               <button type="button" onClick={() => setSelectedReceipt(null)} className="p-1.5 rounded-lg hover:bg-surface-container cursor-pointer">
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="bg-surface-container-low rounded-xl p-4 space-y-2 text-xs">
-              <div className="flex justify-between"><span className="text-tsc">Partner</span><span className="font-bold text-on-surface">{brandName}</span></div>
-              <div className="flex justify-between"><span className="text-tsc">Date</span><span className="text-on-surface">{selectedReceipt.date}</span></div>
-              <div className="flex justify-between"><span className="text-tsc">Amount</span><span className="font-mono font-bold text-primary">{selectedReceipt.amount}</span></div>
-              <div className="flex justify-between"><span className="text-tsc">Rail</span><span className="text-on-surface">{selectedReceipt.rail}</span></div>
-              <div className="flex justify-between"><span className="text-tsc">WORM Proof</span><span className="font-mono text-on-surface">{selectedReceipt.hash}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Partner</span><span className="font-bold text-on-surface">{brandName}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Date</span><span className="text-on-surface">{selectedReceipt.date}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-mono font-bold text-primary">{selectedReceipt.amount}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">Rail</span><span className="text-on-surface">{selectedReceipt.rail}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">WORM Proof</span><span className="font-mono text-on-surface">{selectedReceipt.hash}</span></div>
             </div>
             <div className="flex justify-end gap-2">
               <button
@@ -776,7 +776,7 @@ export function AffiliateDetailStitchPage() {
                   URL.revokeObjectURL(url);
                   toast({ title: "Receipt downloaded", description: `receipt-${selectedReceipt.reference}.json` });
                 }}
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer"
               >
                 Download Receipt (.json)
               </button>
@@ -814,7 +814,7 @@ export function AffiliateDetailStitchPage() {
             />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setInviteOpen(false)} className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold cursor-pointer">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer">Send Invite</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer">Send Invite</button>
             </div>
           </form>
         </div>
@@ -849,7 +849,7 @@ export function AffiliateDetailStitchPage() {
             />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setMessageOpen(false)} className="px-4 py-2 rounded-xl bg-surface-container text-xs font-semibold cursor-pointer">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-semibold cursor-pointer">Send Message</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-semibold cursor-pointer">Send Message</button>
             </div>
           </form>
         </div>
@@ -872,7 +872,7 @@ export function AffiliateDetailStitchPage() {
                   <span className="w-2 h-2 rounded-full bg-primary"></span>
                   <h2 className="font-headline text-lg font-bold text-on-surface tracking-tight">Edit Affiliate Profile — {brandName}</h2>
                 </div>
-                <p className="text-xs text-tsc font-mono">UID: #ACM-8921 · <span className="text-tertiary font-semibold">Tier 1 Master Partner</span></p>
+                <p className="text-xs text-muted-foreground font-mono">UID: #ACM-8921 · <span className="text-tertiary font-semibold">Tier 1 Master Partner</span></p>
               </div>
               <button
                 type="button"
@@ -880,18 +880,18 @@ export function AffiliateDetailStitchPage() {
                 className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-highest flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </header>
             <div className="flex-1 overflow-y-auto px-7 py-6 space-y-7">
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="corporate_fare" className="text-primary text-[18px]" />
+                  <PortalIcon name="corporate_fare" className="text-primary text-[18px]" />
                   <h3 className="font-headline text-sm font-bold text-on-surface">1. Organization &amp; Identity</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5 md:col-span-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Partner Public Brand Name</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Partner Public Brand Name</label>
                     <input
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-sm font-semibold text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                       type="text"
@@ -900,7 +900,7 @@ export function AffiliateDetailStitchPage() {
                     />
                   </div>
                   <div className="space-y-1.5 md:col-span-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Partner Legal Entity</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Partner Legal Entity</label>
                     <input
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                       type="text"
@@ -909,7 +909,7 @@ export function AffiliateDetailStitchPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Primary Business Email</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Primary Business Email</label>
                     <input
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                       type="email"
@@ -918,7 +918,7 @@ export function AffiliateDetailStitchPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Contact Phone</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Contact Phone</label>
                     <input
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                       type="tel"
@@ -927,7 +927,7 @@ export function AffiliateDetailStitchPage() {
                     />
                   </div>
                   <div className="space-y-1.5 md:col-span-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Jurisdiction / Country</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Jurisdiction / Country</label>
                     <select
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
                       value={jurisdiction}
@@ -945,12 +945,12 @@ export function AffiliateDetailStitchPage() {
               <div className="h-px bg-surface-container-highest"></div>
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="payments" className="text-tertiary text-[18px]" />
+                  <PortalIcon name="payments" className="text-tertiary text-[18px]" />
                   <h3 className="font-headline text-sm font-bold text-on-surface">2. Tier &amp; Compensation Terms</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Tier Level Classification</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Tier Level Classification</label>
                     <select
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-semibold text-tertiary focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
                       value={tierLevel}
@@ -963,7 +963,7 @@ export function AffiliateDetailStitchPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">RevShare Override Rate</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">RevShare Override Rate</label>
                     <input
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-bold text-primary focus:outline-none focus:ring-2 focus:ring-primary"
                       type="text"
@@ -972,7 +972,7 @@ export function AffiliateDetailStitchPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Payment Terms</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Payment Terms</label>
                     <select
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
                       value={paymentTerms}
@@ -985,7 +985,7 @@ export function AffiliateDetailStitchPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Preferred Settlement Method</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Preferred Settlement Method</label>
                     <select
                       className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-medium text-on-surface focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
                       value={settlementMethod}
@@ -1001,28 +1001,28 @@ export function AffiliateDetailStitchPage() {
               <div className="h-px bg-surface-container-highest"></div>
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="contact_page" className="text-primary text-[18px]" />
+                  <PortalIcon name="contact_page" className="text-primary text-[18px]" />
                   <h3 className="font-headline text-sm font-bold text-on-surface">3. Primary Contact Rep</h3>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Contact Name</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Contact Name</label>
                     <input className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-semibold text-on-surface" type="text" value={repName} onChange={(e) => setRepName(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Job Title</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Job Title</label>
                     <input className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs text-on-surface" type="text" value={repTitle} onChange={(e) => setRepTitle(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Direct Email</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Direct Email</label>
                     <input className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-mono text-on-surface" type="email" value={repEmail} onChange={(e) => setRepEmail(e.target.value)} />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Telegram / Signal Handle</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Telegram / Signal Handle</label>
                     <input className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-mono text-on-surface" type="text" value={repTelegram} onChange={(e) => setRepTelegram(e.target.value)} />
                   </div>
                   <div className="space-y-1.5 md:col-span-2">
-                    <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Timezone Affinity</label>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Timezone Affinity</label>
                     <select className="w-full bg-surface-container-low px-4 py-2.5 rounded-xl text-xs font-medium text-on-surface" value={timezone} onChange={(e) => setTimezone(e.target.value)}>
                       <option>America/Chicago (UTC-5 · Central Time)</option>
                       <option>America/New_York (UTC-4 · Eastern Time)</option>
@@ -1035,7 +1035,7 @@ export function AffiliateDetailStitchPage() {
               <div className="h-px bg-surface-container-highest"></div>
               <section className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc">Compliance &amp; Execution Notes</label>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">Compliance &amp; Execution Notes</label>
                   <textarea
                     className="w-full bg-surface-container-low p-3 rounded-xl text-xs leading-relaxed text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                     rows={3}
@@ -1045,9 +1045,9 @@ export function AffiliateDetailStitchPage() {
                 </div>
                 <div className="space-y-3 pt-1">
                   <label className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
-                    <div className="space-y-0.5 pr-4">
+                    <div className="space-y-0.5 pe-4">
                       <div className="text-xs font-bold text-on-surface">Auto-approve referral link creation</div>
-                      <div className="text-[11px] text-tsc">Allows partner sub-affiliates to generate custom UTM tags without pre-screening.</div>
+                      <div className="text-[11px] text-muted-foreground">Allows partner sub-affiliates to generate custom UTM tags without pre-screening.</div>
                     </div>
                     <input
                       checked={autoLinkCreation}
@@ -1058,9 +1058,9 @@ export function AffiliateDetailStitchPage() {
                     />
                   </label>
                   <label className="flex items-center justify-between p-3.5 rounded-xl bg-surface-container-low cursor-pointer hover:bg-surface-container transition-colors">
-                    <div className="space-y-0.5 pr-4">
+                    <div className="space-y-0.5 pe-4">
                       <div className="text-xs font-bold text-on-surface">Exempt from minimum payout threshold ($500)</div>
-                      <div className="text-[11px] text-tsc">Bypasses reserve constraints to disperse ad-hoc tranches upon demand.</div>
+                      <div className="text-[11px] text-muted-foreground">Bypasses reserve constraints to disperse ad-hoc tranches upon demand.</div>
                     </div>
                     <input
                       checked={exemptMinThreshold}
@@ -1076,17 +1076,17 @@ export function AffiliateDetailStitchPage() {
             <footer className="px-7 py-4 bg-surface-container-low shrink-0 shadow-lg flex items-center justify-between gap-4">
               <button
                 type="button"
-                className="px-5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-highest text-tsc hover:text-on-surface text-xs font-bold transition-all cursor-pointer"
+                className="px-5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-highest text-muted-foreground hover:text-on-surface text-xs font-bold transition-all cursor-pointer"
                 onClick={() => setSo0(false)}
               >
                 Cancel
               </button>
               <button
                 type="button"
-                className="px-6 py-2.5 rounded-xl bg-primary hover:opacity-90 text-on-primary text-xs font-bold shadow-md flex items-center gap-2 transition-all cursor-pointer"
+                className="px-6 py-2.5 rounded-xl bg-primary hover:opacity-90 text-primary-foreground text-xs font-bold shadow-md flex items-center gap-2 transition-all cursor-pointer"
                 onClick={handleSaveProfile}
               >
-                <MsIcon name="check" className="text-[16px]" />
+                <PortalIcon name="check" className="text-[16px]" />
                 Save Profile Changes
               </button>
             </footer>
@@ -1108,14 +1108,14 @@ export function AffiliateDetailStitchPage() {
             <div className="p-6 sm:p-7 space-y-6">
               <div className="flex items-start gap-4">
                 <div className="w-11 h-11 rounded-full bg-error-container text-error flex items-center justify-center shrink-0 shadow-sm">
-                  <MsIcon name="gavel" className="text-[24px]" />
+                  <PortalIcon name="gavel" className="text-[24px]" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[10px] tracking-widest uppercase font-bold text-error">PARTNER PROGRAM SURVEILLANCE // REGULATORY SUSPENSION</div>
                   <h2 className="text-xl font-headline font-bold text-on-surface tracking-tight mt-1 leading-snug">
                     Suspend Affiliate Partner {brandName}?
                   </h2>
-                  <div className="text-xs text-tsc mt-1 font-mono flex flex-wrap items-center gap-1.5">
+                  <div className="text-xs text-muted-foreground mt-1 font-mono flex flex-wrap items-center gap-1.5">
                     <span>UID: #ACM-8921</span>
                     <span>·</span>
                     <span>Ref Code: {refCode}</span>
@@ -1123,16 +1123,16 @@ export function AffiliateDetailStitchPage() {
                 </div>
                 <button
                   type="button"
-                  className="text-tsc hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors cursor-pointer"
+                  className="text-muted-foreground hover:text-on-surface p-1 rounded-lg hover:bg-surface-container transition-colors cursor-pointer"
                   title="Close dialog"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc" htmlFor="regulatory-reason">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="regulatory-reason">
                     Regulatory Suspension Reason <span className="text-error">*</span>
                   </label>
                   <select
@@ -1149,7 +1149,7 @@ export function AffiliateDetailStitchPage() {
                   </select>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc" htmlFor="compliance-note">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="compliance-note">
                     Internal Compliance Note <span className="text-error">*</span>
                   </label>
                   <textarea
@@ -1175,7 +1175,7 @@ export function AffiliateDetailStitchPage() {
               </div>
               <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-3 pt-2">
                 <button
-                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container-high rounded-lg transition-colors text-center cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container-high rounded-lg transition-colors text-center cursor-pointer"
                   type="button"
                   onClick={() => setSo1(false)}
                 >
@@ -1183,13 +1183,13 @@ export function AffiliateDetailStitchPage() {
                 </button>
                 <button
                   disabled={!suspendConfirmed}
-                  className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-error hover:opacity-90 disabled:opacity-40 text-on-error font-medium text-xs shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="w-full sm:w-auto px-5 py-2.5 rounded-lg bg-error hover:opacity-90 disabled:opacity-40 text-destructive-foreground font-medium text-xs shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                   id="confirm-suspend-btn"
                   type="button"
                   onClick={handleSuspendConfirm}
                 >
                   <span>Confirm &amp; Suspend Partner</span>
-                  <MsIcon name="block" className="text-[15px]" />
+                  <PortalIcon name="block" className="text-[15px]" />
                 </button>
               </div>
             </div>

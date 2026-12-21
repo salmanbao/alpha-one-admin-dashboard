@@ -564,11 +564,11 @@ export function SegmentBuilderPage() {
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => doSave(false)}>
-              <Save className="mr-1 h-4 w-4" />
+              <Save className="me-1 h-4 w-4" />
               Save
             </Button>
             <Button size="sm" onClick={() => doSave(true)}>
-              <Rocket className="mr-1 h-4 w-4" />
+              <Rocket className="me-1 h-4 w-4" />
               Save &amp; Create Campaign
             </Button>
           </div>
@@ -652,7 +652,7 @@ export function SegmentBuilderPage() {
                       className="mt-2"
                       onClick={() => mutate((g) => ({ ...g, children: [emptyCondition()] }))}
                     >
-                      <Plus className="mr-1 h-3 w-3" />
+                      <Plus className="me-1 h-3 w-3" />
                       Add condition
                     </Button>
                   </div>
@@ -881,7 +881,7 @@ function GroupEditor({
               <Button
                 size="sm"
                 variant="ghost"
-                className="absolute -right-1 -top-1 h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
+                className="absolute -end-1 -top-1 h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
                 onClick={() => onMutate((r) => removeNode(r, child.id))}
                 aria-label="Remove group"
               >
@@ -897,7 +897,7 @@ function GroupEditor({
             />
           )}
           {i < group.children.length - 1 && (
-            <p className="py-0.5 pl-3 text-[10px] font-semibold text-muted-foreground">
+            <p className="py-0.5 ps-3 text-[10px] font-semibold text-muted-foreground">
               {group.op}
             </p>
           )}
@@ -912,7 +912,7 @@ function GroupEditor({
             onUpdate({ ...group, children: [...group.children, emptyCondition()] })
           }
         >
-          <Plus className="mr-1 h-3 w-3" />
+          <Plus className="me-1 h-3 w-3" />
           Condition
         </Button>
         {canNest && (
@@ -924,7 +924,7 @@ function GroupEditor({
               onUpdate({ ...group, children: [...group.children, emptyGroup()] })
             }
           >
-            <Plus className="mr-1 h-3 w-3" />
+            <Plus className="me-1 h-3 w-3" />
             Group
           </Button>
         )}
@@ -1022,7 +1022,7 @@ function ConditionRow({
         value={node.value}
         onChange={(v) => onChange({ ...node, value: v })}
       />
-      <span className="ml-auto flex gap-0.5 opacity-60 group-hover/row:opacity-100">
+      <span className="ms-auto flex gap-0.5 opacity-60 group-hover/row:opacity-100">
         <Button
           size="sm"
           variant="ghost"

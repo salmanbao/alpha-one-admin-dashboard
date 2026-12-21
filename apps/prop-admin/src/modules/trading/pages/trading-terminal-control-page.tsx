@@ -432,7 +432,7 @@ export function TradingTerminalControlPage() {
                       );
                     }}
                   >
-                    <PlusCircle className="mr-1.5 h-4 w-4" />
+                    <PlusCircle className="me-1.5 h-4 w-4" />
                     Request Web Terminal Activation
                   </Button>
                 )}
@@ -583,7 +583,7 @@ export function TradingTerminalControlPage() {
                   <PlusCircle className="h-3.5 w-3.5" />
                   Unprovisioned &amp; Requests ({unprovisionedCatalog.length})
                   {pendingCount > 0 ? (
-                    <Badge variant="secondary" className="ml-1 h-4 px-1.5 font-mono text-[10px]">
+                    <Badge variant="secondary" className="ms-1 h-4 px-1.5 font-mono text-[10px]">
                       {pendingCount}
                     </Badge>
                   ) : null}
@@ -609,12 +609,12 @@ export function TradingTerminalControlPage() {
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <div className="relative w-48">
-                          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                          <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
                           <Input
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Filter features..."
-                            className="h-8 pl-8 text-xs"
+                            className="h-8 ps-8 text-xs"
                           />
                         </div>
                         <Select
@@ -663,13 +663,13 @@ export function TradingTerminalControlPage() {
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
+                        <table className="w-full text-start text-xs">
                           <thead>
                             <tr className="border-y border-border bg-muted/40 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                               <th className="px-4 py-2.5">Feature</th>
                               <th className="px-3 py-2.5">Category</th>
                               <th className="px-3 py-2.5">Trader Status</th>
-                              <th className="px-4 py-2.5 text-right">Enable for Traders</th>
+                              <th className="px-4 py-2.5 text-end">Enable for Traders</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-border">
@@ -709,7 +709,7 @@ export function TradingTerminalControlPage() {
                                       <StatusBadge tone="muted">Hidden from Traders</StatusBadge>
                                     )}
                                   </td>
-                                  <td className="px-4 py-3 align-top text-right">
+                                  <td className="px-4 py-3 align-top text-end">
                                     <div className="inline-flex items-center gap-2">
                                       {state.platformLocked ? (
                                         <span className="text-[11px] text-muted-foreground">
@@ -798,7 +798,7 @@ export function TradingTerminalControlPage() {
                                       setJustification("");
                                     }}
                                   >
-                                    <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+                                    <PlusCircle className="me-1.5 h-3.5 w-3.5" />
                                     Request Access
                                   </Button>
                                 )}

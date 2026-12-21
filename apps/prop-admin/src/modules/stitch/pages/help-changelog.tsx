@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -422,7 +422,7 @@ export function HelpChangelogStitchPage() {
                 >
                   Platform Governance
                 </button>
-                <span className="text-outline-variant">/</span>
+                <span className="text-muted-foreground/60">/</span>
                 <button
                   type="button"
                   onClick={() => navigate("help")}
@@ -430,7 +430,7 @@ export function HelpChangelogStitchPage() {
                 >
                   Documentation &amp; Help
                 </button>
-                <span className="text-outline-variant">/</span>
+                <span className="text-muted-foreground/60">/</span>
                 <span className="text-on-surface font-semibold">What's New &amp; Changelog</span>
               </nav>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-semibold tracking-wide">
@@ -453,7 +453,7 @@ export function HelpChangelogStitchPage() {
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold shadow-sm transition-all"
                   onClick={() => setSo0(true)}
                 >
-                  <MsIcon name="notifications_active" className="text-[18px] text-primary" />
+                  <PortalIcon name="notifications_active" className="text-[18px] text-primary" />
                   <span>Subscribe to Updates</span>
                 </button>
                 <button
@@ -461,7 +461,7 @@ export function HelpChangelogStitchPage() {
                   onClick={handleDownloadRss}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold shadow-sm transition-all"
                 >
-                  <MsIcon name="rss_feed" className="text-[17px] text-tertiary" />
+                  <PortalIcon name="rss_feed" className="text-[17px] text-tertiary" />
                   <span>RSS Feed ↗</span>
                 </button>
                 <button
@@ -469,7 +469,7 @@ export function HelpChangelogStitchPage() {
                   onClick={handleDownloadArchive}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface text-xs font-semibold shadow-sm transition-all"
                 >
-                  <MsIcon name="data_object" className="text-[17px]" />
+                  <PortalIcon name="data_object" className="text-[17px]" />
                   <span>Archive (.json)</span>
                 </button>
               </div>
@@ -481,7 +481,7 @@ export function HelpChangelogStitchPage() {
               <div className="flex items-start justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Releases (Last 30 Days)</span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary">
-                  <MsIcon name="trending_up" className="text-[14px]" />
+                  <PortalIcon name="trending_up" className="text-[14px]" />
                   +2 vs prev period
                 </span>
               </div>
@@ -501,7 +501,7 @@ export function HelpChangelogStitchPage() {
               <div className="flex items-start justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Features Deployed</span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/10 text-primary">
-                  <MsIcon name="speed" className="text-[14px]" />
+                  <PortalIcon name="speed" className="text-[14px]" />
                   +12% velocity
                 </span>
               </div>
@@ -518,7 +518,7 @@ export function HelpChangelogStitchPage() {
               <div className="flex items-start justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Fixes &amp; Stability</span>
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-primary/15 text-primary">
-                  <MsIcon name="verified" className="text-[14px]" />
+                  <PortalIcon name="verified" className="text-[14px]" />
                   99.99% Deploy Success
                 </span>
               </div>
@@ -535,9 +535,9 @@ export function HelpChangelogStitchPage() {
           <section className="sticky top-16 z-30 p-4 rounded-xl bg-surface-container-low shadow-md backdrop-blur-md">
             <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
               <div className="relative flex-1 min-w-[260px]">
-                <MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant" />
+                <PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant" />
                 <input
-                  className="w-full bg-surface-container pl-10 pr-4 py-2.5 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-inner"
+                  className="w-full bg-surface-container ps-10 pe-4 py-2.5 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:ring-1 focus:ring-primary shadow-inner"
                   id="changelog-search"
                   placeholder="Search release notes, PR references, commit hashes..."
                   type="text"
@@ -550,20 +550,20 @@ export function HelpChangelogStitchPage() {
                   <select
                     value={versionFamily}
                     onChange={(e) => setVersionFamily(e.target.value)}
-                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface pl-3 pr-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
+                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface ps-3 pe-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
                   >
                     <option value="all">All Versions (v2.0 – v2.4.2)</option>
                     <option value="v2.4.x">v2.4.x Family</option>
                     <option value="v2.3.x">v2.3.x Family</option>
                     <option value="v2.2.x">v2.2.x Family</option>
                   </select>
-                  <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
+                  <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
                 </div>
                 <div className="relative">
                   <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface pl-3 pr-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
+                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface ps-3 pe-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
                   >
                     <option value="all">All Categories</option>
                     <option value="features">Features Only</option>
@@ -571,32 +571,32 @@ export function HelpChangelogStitchPage() {
                     <option value="security">Security &amp; Compliance</option>
                     <option value="breaking">Breaking Changes</option>
                   </select>
-                  <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
+                  <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
                 </div>
                 <div className="relative">
                   <select
                     value={toneFilter}
                     onChange={(e) => setToneFilter(e.target.value)}
-                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface pl-3 pr-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
+                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface ps-3 pe-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
                   >
                     <option value="all">All Tones</option>
                     <option value="major">Major Releases</option>
                     <option value="minor">Minor Releases</option>
                     <option value="patch">Patches</option>
                   </select>
-                  <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
+                  <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
                 </div>
                 <div className="relative">
                   <select
                     value={timeframeFilter}
                     onChange={(e) => setTimeframeFilter(e.target.value)}
-                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface pl-3 pr-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
+                    className="appearance-none bg-surface-container hover:bg-surface-container-high text-on-surface ps-3 pe-8 py-2.5 rounded-xl font-medium focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer shadow-sm"
                   >
                     <option value="90d">Past 90 Days</option>
                     <option value="30d">Past 30 Days</option>
                     <option value="all">All-Time Archive</option>
                   </select>
-                  <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
+                  <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-on-surface-variant pointer-events-none" />
                 </div>
                 <button
                   type="button"
@@ -624,10 +624,10 @@ export function HelpChangelogStitchPage() {
             </div>
           </section>
 
-          <section className="relative space-y-10 pl-4 sm:pl-8">
-            <div className="absolute left-4 sm:left-8 top-6 bottom-6 w-0.5 bg-surface-container-highest -translate-x-1/2"></div>
+          <section className="relative space-y-10 ps-4 sm:ps-8">
+            <div className="absolute start-4 sm:start-8 top-6 bottom-6 w-0.5 bg-surface-container-highest -translate-x-1/2"></div>
             {filteredReleases.length === 0 ? (
-              <div className="p-8 rounded-xl bg-surface-container text-center space-y-2 ml-8">
+              <div className="p-8 rounded-xl bg-surface-container text-center space-y-2 ms-8">
                 <p className="text-sm font-semibold text-on-surface">No changelog entries match your filter criteria</p>
                 <p className="text-xs text-on-surface-variant">Clear or broaden version, category, or search keywords.</p>
               </div>
@@ -643,10 +643,10 @@ export function HelpChangelogStitchPage() {
                       key={rel.id}
                       className="relative flex items-center justify-between p-4 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors"
                     >
-                      <div className="absolute -left-3.5 sm:-left-3.5 w-7 h-7 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center text-[12px] font-bold ring-4 ring-surface">
+                      <div className="absolute -start-3.5 sm:-start-3.5 w-7 h-7 rounded-full bg-surface-container-highest text-on-surface-variant flex items-center justify-center text-[12px] font-bold ring-4 ring-surface">
                         ·
                       </div>
-                      <div className="flex flex-wrap items-center gap-3 pl-8 sm:pl-10 text-xs">
+                      <div className="flex flex-wrap items-center gap-3 ps-8 sm:ps-10 text-xs">
                         <span className="font-bold text-on-surface bg-surface-container-highest px-2 py-0.5 rounded">{rel.version}</span>
                         <span className="text-on-surface font-medium">{rel.summary}</span>
                         <span className="text-on-surface-variant text-[11px]">· {rel.dateLabel}</span>
@@ -661,7 +661,7 @@ export function HelpChangelogStitchPage() {
                           className="text-primary hover:underline font-semibold flex items-center gap-1"
                         >
                           <span>Notes</span>
-                          <MsIcon name="arrow_forward" className="text-[14px]" />
+                          <PortalIcon name="arrow_forward" className="text-[14px]" />
                         </button>
                       </div>
                     </article>
@@ -669,17 +669,17 @@ export function HelpChangelogStitchPage() {
                 }
 
                 return (
-                  <article key={rel.id} className="relative flex flex-col gap-6 pl-8 sm:pl-10">
+                  <article key={rel.id} className="relative flex flex-col gap-6 ps-8 sm:ps-10">
                     <div
                       className={`absolute -left-3.5 sm:-left-3.5 top-5 w-7 h-7 rounded-full flex items-center justify-center shadow-md ring-4 ring-surface ${
                         rel.tone === "Major"
                           ? "bg-tertiary text-on-tertiary"
                           : rel.version === "v2.4.2"
-                            ? "bg-primary text-on-primary"
+                            ? "bg-primary text-primary-foreground"
                             : "bg-surface-container-high text-on-surface-variant"
                       }`}
                     >
-                      <MsIcon
+                      <PortalIcon
                         name={rel.tone === "Major" ? "stars" : rel.version === "v2.4.2" ? "check" : "build"}
                         className="text-[16px]"
                       />
@@ -696,13 +696,13 @@ export function HelpChangelogStitchPage() {
                               rel.tone === "Major"
                                 ? "bg-tertiary text-on-tertiary"
                                 : rel.version === "v2.4.2"
-                                  ? "bg-primary text-on-primary"
+                                  ? "bg-primary text-primary-foreground"
                                   : "bg-surface-container-highest text-on-surface"
                             }`}
                           >
                             {rel.version}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[11px] font-bold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed text-[11px] font-bold">
                             {rel.badge}
                           </span>
                           <span className="px-2.5 py-0.5 rounded-full bg-surface-container-highest text-on-surface-variant text-[11px] font-semibold">
@@ -710,7 +710,7 @@ export function HelpChangelogStitchPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-xs text-on-surface-variant">
-                          <MsIcon name="calendar_today" className="text-[16px]" />
+                          <PortalIcon name="calendar_today" className="text-[16px]" />
                           <time className="font-medium" dateTime={rel.dateTime}>
                             {rel.dateLabel}
                           </time>
@@ -756,7 +756,7 @@ export function HelpChangelogStitchPage() {
                           <ul className="space-y-2.5">
                             {rel.fixes.map((fx) => (
                               <li key={fx.title} className="p-3 rounded-lg bg-surface-container-lowest/80 flex items-start gap-3 text-xs leading-relaxed">
-                                <MsIcon name="check_circle" className="text-[16px] text-on-surface-variant mt-0.5" />
+                                <PortalIcon name="check_circle" className="text-[16px] text-on-surface-variant mt-0.5" />
                                 <div className="flex-1">
                                   <span className="font-semibold text-on-surface">{fx.title}</span>
                                   <p className="text-on-surface-variant mt-0.5">{fx.detail}</p>
@@ -771,7 +771,7 @@ export function HelpChangelogStitchPage() {
                         <div className="space-y-3">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold tracking-wider uppercase text-error">Breaking Changes &amp; Deprecations</span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-error-container text-on-error-container">
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-error-container text-destructive-foreground-container">
                               {rel.breaking.length} actions required
                             </span>
                           </div>
@@ -779,7 +779,7 @@ export function HelpChangelogStitchPage() {
                             {rel.breaking.map((b) => (
                               <div key={b.title} className="p-3.5 rounded-xl bg-error-container/30 text-on-surface space-y-1">
                                 <div className="flex items-center gap-2 font-bold text-error">
-                                  <MsIcon name="warning" className="text-[16px]" />
+                                  <PortalIcon name="warning" className="text-[16px]" />
                                   <span>{b.title}</span>
                                 </div>
                                 <p className="text-on-surface-variant leading-relaxed">{b.detail}</p>
@@ -800,7 +800,7 @@ export function HelpChangelogStitchPage() {
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {rel.security.map((s) => (
                               <div key={s.title} className="p-3.5 rounded-xl bg-surface-container-low flex items-start gap-3 text-xs">
-                                <MsIcon name="shield" className="text-[20px] text-primary shrink-0 mt-0.5" />
+                                <PortalIcon name="shield" className="text-[20px] text-primary shrink-0 mt-0.5" />
                                 <div>
                                   <span className="font-bold text-on-surface">{s.title}</span>
                                   <p className="text-on-surface-variant mt-1 leading-relaxed">{s.detail}</p>
@@ -814,7 +814,7 @@ export function HelpChangelogStitchPage() {
                       {isExpanded && (
                         <div className="p-4 rounded-xl bg-surface-container-lowest space-y-2 border border-primary/20">
                           <div className="text-[11px] font-bold uppercase tracking-wider text-primary">Expanded Verification Notes</div>
-                          <ul className="space-y-1.5 text-xs text-on-surface-variant list-disc pl-4">
+                          <ul className="space-y-1.5 text-xs text-on-surface-variant list-disc ps-4">
                             {rel.fullNotes.map((line) => (
                               <li key={line}>{line}</li>
                             ))}
@@ -844,7 +844,7 @@ export function HelpChangelogStitchPage() {
                               }}
                               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-tertiary text-on-tertiary font-bold hover:bg-tertiary/90 transition-colors"
                             >
-                              <MsIcon name="article" className="text-[16px]" />
+                              <PortalIcon name="article" className="text-[16px]" />
                               <span>Migration Guide (.md)</span>
                             </button>
                           )}
@@ -862,7 +862,7 @@ export function HelpChangelogStitchPage() {
                               isRead ? "text-on-surface-variant" : "text-primary"
                             }`}
                           >
-                            <MsIcon name={isRead ? "done" : "check_circle"} className="text-[16px]" />
+                            <PortalIcon name={isRead ? "done" : "check_circle"} className="text-[16px]" />
                             <span>{isRead ? "Marked as Read" : "Mark as Read"}</span>
                           </button>
                         </div>
@@ -885,7 +885,7 @@ export function HelpChangelogStitchPage() {
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
               <div className="space-y-2 max-w-xl">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="mark_email_read" className="text-primary text-[22px]" />
+                  <PortalIcon name="mark_email_read" className="text-primary text-[22px]" />
                   <h2 className="font-headline text-xl font-bold text-on-surface">Stay synchronized with platform releases</h2>
                 </div>
                 <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
@@ -896,9 +896,9 @@ export function HelpChangelogStitchPage() {
                 <button
                   type="button"
                   onClick={() => setSo0(true)}
-                  className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
+                  className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-semibold shadow-sm transition-all flex items-center gap-2"
                 >
-                  <MsIcon name="add_alert" className="text-[18px]" />
+                  <PortalIcon name="add_alert" className="text-[18px]" />
                   <span>Configure Webhook Channel</span>
                 </button>
                 <button
@@ -912,24 +912,24 @@ export function HelpChangelogStitchPage() {
             </div>
             <div className="mt-6 pt-6 grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs text-on-surface-variant">
               <div className="flex items-center gap-2">
-                <MsIcon name="code" className="text-primary text-[18px]" />
+                <PortalIcon name="code" className="text-primary text-[18px]" />
                 <button
                   type="button"
                   onClick={() => setInspectRelease(RELEASES[0])}
-                  className="hover:text-primary transition-colors text-left"
+                  className="hover:text-primary transition-colors text-start"
                 >
                   Release Manifest &amp; Signatures
                 </button>
               </div>
               <div className="flex items-center gap-2">
-                <MsIcon name="rss_feed" className="text-tertiary text-[18px]" />
-                <button type="button" onClick={handleDownloadRss} className="hover:text-tertiary transition-colors text-left">
+                <PortalIcon name="rss_feed" className="text-tertiary text-[18px]" />
+                <button type="button" onClick={handleDownloadRss} className="hover:text-tertiary transition-colors text-start">
                   API Changelog RSS Feed
                 </button>
               </div>
               <div className="flex items-center gap-2">
-                <MsIcon name="account_tree" className="text-on-surface-variant text-[18px]" />
-                <button type="button" onClick={() => navigate("help")} className="hover:text-primary transition-colors text-left">
+                <PortalIcon name="account_tree" className="text-on-surface-variant text-[18px]" />
+                <button type="button" onClick={() => navigate("help")} className="hover:text-primary transition-colors text-start">
                   Platform Architecture &amp; Help Center
                 </button>
               </div>
@@ -957,7 +957,7 @@ export function HelpChangelogStitchPage() {
                 onClick={() => setInspectRelease(null)}
                 className="p-1.5 rounded-lg hover:bg-surface-container text-on-surface-variant"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <p className="text-xs text-on-surface leading-relaxed bg-surface-container-low p-3 rounded-xl">
@@ -965,7 +965,7 @@ export function HelpChangelogStitchPage() {
             </p>
             <div className="space-y-1.5">
               <div className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">Verified Release Checkpoints</div>
-              <ul className="space-y-1.5 text-xs text-on-surface list-disc pl-4">
+              <ul className="space-y-1.5 text-xs text-on-surface list-disc ps-4">
                 {inspectRelease.fullNotes.map((n) => (
                   <li key={n}>{n}</li>
                 ))}
@@ -985,7 +985,7 @@ export function HelpChangelogStitchPage() {
               <button
                 type="button"
                 onClick={() => setInspectRelease(null)}
-                className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
               >
                 Done
               </button>
@@ -997,7 +997,7 @@ export function HelpChangelogStitchPage() {
       {so0 && (
         <div className="fixed inset-0 z-50 flex justify-end overflow-hidden">
           <div className="fixed inset-0 bg-stone-900/40 backdrop-blur-sm transition-opacity" onClick={() => setSo0(false)}></div>
-          <div className="relative w-full max-w-xl bg-[#faf8f5] shadow-2xl border-l border-stone-200 z-50 h-full flex flex-col justify-between">
+          <div className="relative w-full max-w-xl bg-[#faf8f5] shadow-2xl border-s border-stone-200 z-50 h-full flex flex-col justify-between">
             <div className="px-6 py-5 border-b border-stone-200/80 bg-[#f5f1ea] shrink-0">
               <div className="flex items-start justify-between gap-4">
                 <div>
@@ -1015,7 +1015,7 @@ export function HelpChangelogStitchPage() {
                   className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
             </div>
@@ -1028,7 +1028,7 @@ export function HelpChangelogStitchPage() {
                 <div className="p-4 rounded-xl bg-surface-container border border-stone-200/60 space-y-3.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <MsIcon name="mail" className="text-[20px] text-primary" />
+                      <PortalIcon name="mail" className="text-[20px] text-primary" />
                       <div>
                         <span className="text-xs font-bold text-on-surface block">Email Digest</span>
                         <span className="text-[11px] text-on-surface-variant">Formatted HTML summary to platform engineers</span>
@@ -1056,7 +1056,7 @@ export function HelpChangelogStitchPage() {
                             onClick={() => setEmails((prev) => prev.filter((x) => x !== email))}
                             className="hover:text-error"
                           >
-                            <MsIcon name="close" className="text-[13px]" />
+                            <PortalIcon name="close" className="text-[13px]" />
                           </button>
                         </span>
                       ))}
@@ -1100,7 +1100,7 @@ export function HelpChangelogStitchPage() {
                 <div className="p-4 rounded-xl bg-surface-container border border-stone-200/60 space-y-3.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <MsIcon name="forum" className="text-[20px] text-tertiary" />
+                      <PortalIcon name="forum" className="text-[20px] text-tertiary" />
                       <div>
                         <span className="text-xs font-bold text-on-surface block">Slack Webhook</span>
                         <span className="text-[11px] text-on-surface-variant">Post interactive deployment cards in channel</span>
@@ -1153,7 +1153,7 @@ export function HelpChangelogStitchPage() {
                 <div className="p-4 rounded-xl bg-surface-container/70 border border-stone-200/60 space-y-3.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <MsIcon name="webhook" className="text-[20px] text-on-surface-variant" />
+                      <PortalIcon name="webhook" className="text-[20px] text-on-surface-variant" />
                       <div>
                         <span className="text-xs font-bold text-on-surface block">Discord / Custom JSON Webhook</span>
                         <span className="text-[11px] text-on-surface-variant">HMAC SHA256 authenticated raw payloads</span>
@@ -1188,7 +1188,7 @@ export function HelpChangelogStitchPage() {
 
                 <div className="p-4 rounded-xl bg-surface-container border border-stone-200/60 space-y-2">
                   <div className="flex items-center gap-2.5">
-                    <MsIcon name="rss_feed" className="text-[20px] text-primary" />
+                    <PortalIcon name="rss_feed" className="text-[20px] text-primary" />
                     <div>
                       <span className="text-xs font-bold text-on-surface block">Public &amp; Private RSS Feed</span>
                       <span className="text-[11px] text-on-surface-variant">Signed token XML stream for aggregators &amp; CI triggers</span>
@@ -1206,7 +1206,7 @@ export function HelpChangelogStitchPage() {
                       onClick={handleCopyRssUrl}
                       className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-[11px] font-bold transition-colors"
                     >
-                      <MsIcon name={rssCopied ? "check" : "content_copy"} className="text-[14px]" />
+                      <PortalIcon name={rssCopied ? "check" : "content_copy"} className="text-[14px]" />
                       {rssCopied ? "Copied!" : "Copy URL"}
                     </button>
                   </div>
@@ -1233,10 +1233,10 @@ export function HelpChangelogStitchPage() {
                           type="button"
                           onClick={() => toggleSubCategory(cat.id)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-medium text-[11px] cursor-pointer shadow-sm transition-colors ${
-                            active ? "bg-primary text-on-primary" : "bg-surface-container text-on-surface-variant"
+                            active ? "bg-primary text-primary-foreground" : "bg-surface-container text-on-surface-variant"
                           }`}
                         >
-                          <MsIcon name={active ? "check" : "add"} className="text-[13px]" />
+                          <PortalIcon name={active ? "check" : "add"} className="text-[13px]" />
                           {cat.label}
                         </button>
                       );
@@ -1330,7 +1330,7 @@ export function HelpChangelogStitchPage() {
                     });
                   }}
                 >
-                  <MsIcon name="check_circle" className="text-[15px]" />
+                  <PortalIcon name="check_circle" className="text-[15px]" />
                   Save &amp; Activate Subscription ✓
                 </button>
               </div>

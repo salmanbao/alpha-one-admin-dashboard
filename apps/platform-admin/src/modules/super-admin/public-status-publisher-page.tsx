@@ -207,11 +207,11 @@ export function PublicStatusPublisherPage() {
               Incident Control Center
             </Button>
             <Button variant="outline" size="sm" onClick={() => setMaintDialogOpen(true)}>
-              <CalendarPlus className="mr-1.5 h-3.5 w-3.5" />
+              <CalendarPlus className="me-1.5 h-3.5 w-3.5" />
               Schedule Maintenance
             </Button>
             <Button size="sm" onClick={() => setRcaDialogOpen(true)}>
-              <FileText className="mr-1.5 h-3.5 w-3.5" />
+              <FileText className="me-1.5 h-3.5 w-3.5" />
               Publish RCA
             </Button>
           </>
@@ -261,9 +261,9 @@ export function PublicStatusPublisherPage() {
                 <TableRow>
                   <TableHead>Component</TableHead>
                   <TableHead>Group</TableHead>
-                  <TableHead className="text-right">30d Uptime</TableHead>
+                  <TableHead className="text-end">30d Uptime</TableHead>
                   <TableHead>Current Status</TableHead>
-                  <TableHead className="text-right">Set Public State</TableHead>
+                  <TableHead className="text-end">Set Public State</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -278,7 +278,7 @@ export function PublicStatusPublisherPage() {
                       ) : null}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{comp.group}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {comp.uptime30dPct.toFixed(2)}%
                     </TableCell>
                     <TableCell>
@@ -286,7 +286,7 @@ export function PublicStatusPublisherPage() {
                         {comp.status.replace(/_/g, " ")}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="inline-block w-44">
                         <Select
                           value={comp.status}
@@ -351,7 +351,7 @@ export function PublicStatusPublisherPage() {
                       });
                     }}
                   >
-                    <Megaphone className="mr-1.5 h-3.5 w-3.5" />
+                    <Megaphone className="me-1.5 h-3.5 w-3.5" />
                     Publish
                   </Button>
                 </div>
@@ -386,7 +386,7 @@ export function PublicStatusPublisherPage() {
                     <p className="mt-1 text-xs text-muted-foreground">{rca.rootCause}</p>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => handleDownloadRca(rca)}>
-                    <Download className="mr-1 h-3.5 w-3.5" />
+                    <Download className="me-1 h-3.5 w-3.5" />
                     RCA
                   </Button>
                 </div>

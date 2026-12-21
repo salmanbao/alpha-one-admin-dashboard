@@ -363,7 +363,7 @@ export function PlatformAuditPage() {
               </Button>
             ) : null}
             <Button size="sm" variant="outline" onClick={handleExport}>
-              <Download className="mr-1.5 h-4 w-4" /> Export CSV
+              <Download className="me-1.5 h-4 w-4" /> Export CSV
             </Button>
           </>
         }
@@ -438,7 +438,7 @@ export function PlatformAuditPage() {
             ))}
           </div>
 
-          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
+          <span className="ms-auto text-xs text-muted-foreground tabular-nums">
             Showing {filtered.length} of {allEvents.length} events
           </span>
         </div>
@@ -509,7 +509,7 @@ export function PlatformAuditPage() {
                           navigate("tenant-detail", { id: tid });
                         }}
                       >
-                        <Building2 className="mr-1.5 h-3.5 w-3.5" /> Open Firm Detail
+                        <Building2 className="me-1.5 h-3.5 w-3.5" /> Open Firm Detail
                       </Button>
                     ) : null}
                     <Button

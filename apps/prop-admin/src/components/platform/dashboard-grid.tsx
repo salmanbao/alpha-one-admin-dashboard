@@ -178,7 +178,7 @@ export function CustomizeDashboardDialog() {
                     {Icon ? <Icon className="h-3.5 w-3.5" /> : null}
                   </div>
                   <span className="text-sm font-medium">{mod.manifest.name}</span>
-                  <Badge variant="outline" className="ml-auto text-[10px] tabular-nums">
+                  <Badge variant="outline" className="ms-auto text-[10px] tabular-nums">
                     {visibleInModule}/{widgets.length} visible
                   </Badge>
                 </div>
@@ -206,7 +206,7 @@ export function CustomizeDashboardDialog() {
                             </span>
                           </div>
                           {w.description ? (
-                            <p className="ml-6 truncate text-xs text-muted-foreground">{w.description}</p>
+                            <p className="ms-6 truncate text-xs text-muted-foreground">{w.description}</p>
                           ) : null}
                         </div>
                         <Switch

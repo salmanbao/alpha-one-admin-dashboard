@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -274,16 +274,16 @@ export function MyTasksStitchPage() {
       <div className="flex flex-col w-full pb-16 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 py-2">
           <div className="flex flex-wrap items-center gap-3">
-            <nav className="flex items-center gap-1.5 text-xs text-tsc font-medium">
+            <nav className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
               <button
                 type="button"
                 onClick={() => navigate("overview")}
                 className="hover:text-primary transition-colors flex items-center gap-1"
               >
-                <MsIcon name="home" className="text-[15px]" />
+                <PortalIcon name="home" className="text-[15px]" />
                 <span>Home</span>
               </button>
-              <span className="text-outline-variant text-[11px]">/</span>
+              <span className="text-muted-foreground/60 text-[11px]">/</span>
               <button
                 type="button"
                 onClick={() => navigate("overview")}
@@ -291,7 +291,7 @@ export function MyTasksStitchPage() {
               >
                 Platform Operations
               </button>
-              <span className="text-outline-variant text-[11px]">/</span>
+              <span className="text-muted-foreground/60 text-[11px]">/</span>
               <button
                 type="button"
                 onClick={() => navigate("pending-tasks")}
@@ -299,10 +299,10 @@ export function MyTasksStitchPage() {
               >
                 Operational Hub
               </button>
-              <span className="text-outline-variant text-[11px]">/</span>
+              <span className="text-muted-foreground/60 text-[11px]">/</span>
               <span className="text-on-surface font-semibold">My Tasks</span>
             </nav>
-            <span className="inline-block w-1 h-1 rounded-full bg-outline-variant"></span>
+            <span className="inline-block w-1 h-1 rounded-full bg-border"></span>
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-high text-xs text-on-surface">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
@@ -312,7 +312,7 @@ export function MyTasksStitchPage() {
               <span className="font-semibold text-[11px] text-primary">Marcus Vance (CRO · L5)</span>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-tsc">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-muted-foreground">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface">
               <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
               <span>
@@ -320,11 +320,11 @@ export function MyTasksStitchPage() {
               </span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface">
-              <MsIcon name="verified" className="text-[13px] text-tertiary" />
+              <PortalIcon name="verified" className="text-[13px] text-tertiary" />
               <span>FINRA 4511 &amp; SEC 17a-4</span>
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary-container text-on-secondary-container">
-              <MsIcon name="key" className="text-[13px] text-primary" />
+              <PortalIcon name="key" className="text-[13px] text-primary" />
               <span className="font-semibold">HSM Signed</span>
             </div>
           </div>
@@ -334,11 +334,11 @@ export function MyTasksStitchPage() {
           <div className="space-y-1.5 max-w-3xl">
             <div className="flex items-center gap-3">
               <h1 className="font-headline text-3xl md:text-4xl font-bold tracking-tight text-on-surface">My Tasks</h1>
-              <span className="px-2.5 py-0.5 rounded-full bg-primary text-on-primary text-xs font-bold tracking-wider uppercase">
+              <span className="px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground text-xs font-bold tracking-wider uppercase">
                 Active Dispatch
               </span>
             </div>
-            <p className="text-sm md:text-base text-tsc font-body leading-relaxed">
+            <p className="text-sm md:text-base text-muted-foreground font-body leading-relaxed">
               Personal operational dispatch — {activeCount} active tasks assigned to you requiring administrative authorization, risk sign-off, or compliance review.
             </p>
           </div>
@@ -349,12 +349,12 @@ export function MyTasksStitchPage() {
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-semibold shadow-sm transition-all hover:shadow"
             >
               <span>Switch to all pending (47)</span>
-              <MsIcon name="arrow_outward" className="text-[15px] text-primary" />
+              <PortalIcon name="arrow_outward" className="text-[15px] text-primary" />
             </button>
             <button
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all ${
                 groupByStatus
-                  ? "bg-primary-fixed text-on-primary-fixed"
+                  ? "bg-primary-fixed text-primary-foreground-fixed"
                   : "bg-surface-container hover:bg-surface-container-high text-on-surface"
               }`}
               id="toggleGroupingBtn"
@@ -367,15 +367,15 @@ export function MyTasksStitchPage() {
                 });
               }}
             >
-              <MsIcon name="view_agenda" className="text-[16px] text-tsc" />
+              <PortalIcon name="view_agenda" className="text-[16px] text-muted-foreground" />
               <span id="groupToggleText">{groupByStatus ? "Grouped by Status ✓" : "Group by Status"}</span>
             </button>
             <button
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary text-on-primary hover:bg-on-primary-fixed-variant text-xs font-semibold shadow-sm transition-all hover:shadow-md"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-on-primary-fixed-variant text-xs font-semibold shadow-sm transition-all hover:shadow-md"
               type="button"
               onClick={handleExportCsv}
             >
-              <MsIcon name="download" className="text-[16px]" />
+              <PortalIcon name="download" className="text-[16px]" />
               <span>Export CSV</span>
             </button>
           </div>
@@ -383,17 +383,17 @@ export function MyTasksStitchPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between">
-            <div className="absolute -right-4 -bottom-4 w-24 h-24 rounded-full bg-primary/5 pointer-events-none"></div>
+            <div className="absolute -end-4 -bottom-4 w-24 h-24 rounded-full bg-primary/5 pointer-events-none"></div>
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-xs uppercase font-bold tracking-wider text-tsc">Assigned to Me</span>
+                <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground">Assigned to Me</span>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-3xl font-headline font-bold text-on-surface">{activeCount}</span>
-                  <span className="text-xs font-medium text-tsc">Active Tasks</span>
+                  <span className="text-xs font-medium text-muted-foreground">Active Tasks</span>
                 </div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-surface-container-low flex items-center justify-center text-primary">
-                <MsIcon name="assignment_ind" className="text-[20px]" />
+                <PortalIcon name="assignment_ind" className="text-[20px]" />
               </div>
             </div>
             <div className="mt-4 pt-3 flex items-center justify-between">
@@ -401,31 +401,31 @@ export function MyTasksStitchPage() {
                 <span className="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
                 <span>{tasks.filter((t) => (t.priority === "Critical" || t.priority === "High") && t.status !== "Resolved").length} High/Critical</span>
               </div>
-              <span className="text-[11px] text-tsc font-mono">Capacity 58%</span>
+              <span className="text-[11px] text-muted-foreground font-mono">Capacity 58%</span>
             </div>
           </div>
 
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between">
-            <div className="absolute -right-4 -bottom-4 w-24 h-24 rounded-full bg-tertiary/5 pointer-events-none"></div>
+            <div className="absolute -end-4 -bottom-4 w-24 h-24 rounded-full bg-tertiary/5 pointer-events-none"></div>
             <div className="flex items-start justify-between">
               <div>
-                <span className="text-xs uppercase font-bold tracking-wider text-tsc">Due Today</span>
+                <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground">Due Today</span>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-3xl font-headline font-bold text-on-surface">{dueTodayCount}</span>
-                  <span className="text-xs font-medium text-tsc">Target Sign-offs</span>
+                  <span className="text-xs font-medium text-muted-foreground">Target Sign-offs</span>
                 </div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-surface-container-low flex items-center justify-center text-tertiary">
-                <MsIcon name="schedule" className="text-[20px]" />
+                <PortalIcon name="schedule" className="text-[20px]" />
               </div>
             </div>
             <div className="mt-4 pt-3 flex items-center gap-2">
-              <span className="text-xs text-tsc truncate">Payout authorizations &amp; KYC PEP reviews</span>
+              <span className="text-xs text-muted-foreground truncate">Payout authorizations &amp; KYC PEP reviews</span>
             </div>
           </div>
 
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between">
-            <div className="absolute -right-4 -bottom-4 w-24 h-24 rounded-full bg-error/10 pointer-events-none"></div>
+            <div className="absolute -end-4 -bottom-4 w-24 h-24 rounded-full bg-error/10 pointer-events-none"></div>
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-xs uppercase font-bold tracking-wider text-error">Overdue</span>
@@ -435,40 +435,40 @@ export function MyTasksStitchPage() {
                 </div>
               </div>
               <div className="w-10 h-10 rounded-xl bg-error-container text-error flex items-center justify-center">
-                <MsIcon name="warning" className="text-[20px]" />
+                <PortalIcon name="warning" className="text-[20px]" />
               </div>
             </div>
             <div className="mt-4 pt-3 flex items-center justify-between">
-              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-error text-on-error text-xs font-semibold">
-                <MsIcon name="alarm" className="text-[12px]" />
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-error text-destructive-foreground text-xs font-semibold">
+                <PortalIcon name="alarm" className="text-[12px]" />
                 <span>{overdueCount > 0 ? "SLA Breached by 34m" : "SLA Compliant"}</span>
               </div>
-              <span className="text-[11px] text-tsc truncate max-w-[110px]" title="High-watermark drawdown dispute">
+              <span className="text-[11px] text-muted-foreground truncate max-w-[110px]" title="High-watermark drawdown dispute">
                 Drawdown dispute
               </span>
             </div>
           </div>
 
           <div className="p-5 rounded-xl bg-surface-container-lowest shadow-sm hover:shadow-md transition-shadow relative overflow-hidden flex flex-col justify-between">
-            <div className="absolute -right-4 -bottom-4 w-24 h-24 rounded-full bg-primary/10 pointer-events-none"></div>
+            <div className="absolute -end-4 -bottom-4 w-24 h-24 rounded-full bg-primary/10 pointer-events-none"></div>
             <div className="flex items-start justify-between">
               <div>
                 <span className="text-xs uppercase font-bold tracking-wider text-primary">Resolved This Week</span>
                 <div className="flex items-baseline gap-2 mt-1">
                   <span className="text-3xl font-headline font-bold text-primary">{resolvedCount}</span>
-                  <span className="text-xs font-medium text-tsc">Dispatched</span>
+                  <span className="text-xs font-medium text-muted-foreground">Dispatched</span>
                 </div>
               </div>
-              <div className="w-10 h-10 rounded-xl bg-primary-fixed text-on-primary-fixed flex items-center justify-center">
-                <MsIcon name="task_alt" className="text-[20px]" />
+              <div className="w-10 h-10 rounded-xl bg-primary-fixed text-primary-foreground-fixed flex items-center justify-center">
+                <PortalIcon name="task_alt" className="text-[20px]" />
               </div>
             </div>
             <div className="mt-4 pt-3 flex items-center justify-between">
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-primary">
-                <MsIcon name="trending_up" className="text-[14px]" />
+                <PortalIcon name="trending_up" className="text-[14px]" />
                 <span>+4 vs last week</span>
               </span>
-              <span className="text-[11px] font-mono text-tsc">Avg speed: 18m</span>
+              <span className="text-[11px] font-mono text-muted-foreground">Avg speed: 18m</span>
             </div>
           </div>
         </div>
@@ -476,9 +476,9 @@ export function MyTasksStitchPage() {
         <div className="p-4 rounded-xl bg-surface-container-high shadow-sm space-y-3">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[260px]">
-              <MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-tsc" />
+              <PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[18px] text-muted-foreground" />
               <input
-                className="w-full bg-surface-container-lowest pl-10 pr-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-tsc focus:outline-none focus:bg-surface-container-lowest shadow-sm transition-all"
+                className="w-full bg-surface-container-lowest ps-10 pe-4 py-2 rounded-xl text-xs text-on-surface placeholder:text-muted-foreground focus:outline-none focus:bg-surface-container-lowest shadow-sm transition-all"
                 id="taskSearchInput"
                 placeholder="Filter my tasks by title, account ID, or trader..."
                 type="text"
@@ -490,7 +490,7 @@ export function MyTasksStitchPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as "all" | TaskStatus)}
-                className="appearance-none bg-surface-container-lowest pl-3.5 pr-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
+                className="appearance-none bg-surface-container-lowest ps-3.5 pe-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
                 id="filterStatus"
               >
                 <option value="all">Status: All</option>
@@ -499,13 +499,13 @@ export function MyTasksStitchPage() {
                 <option value="Snoozed">Status: Snoozed</option>
                 <option value="Resolved">Status: Resolved</option>
               </select>
-              <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-tsc pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground pointer-events-none" />
             </div>
             <div className="relative">
               <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value as "all" | TaskPriority)}
-                className="appearance-none bg-surface-container-lowest pl-3.5 pr-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
+                className="appearance-none bg-surface-container-lowest ps-3.5 pe-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
                 id="filterPriority"
               >
                 <option value="all">Priority: All</option>
@@ -514,13 +514,13 @@ export function MyTasksStitchPage() {
                 <option value="Medium">Priority: Medium</option>
                 <option value="Low">Priority: Low</option>
               </select>
-              <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-tsc pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground pointer-events-none" />
             </div>
             <div className="relative">
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value as "all" | TaskCategory)}
-                className="appearance-none bg-surface-container-lowest pl-3.5 pr-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
+                className="appearance-none bg-surface-container-lowest ps-3.5 pe-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
                 id="filterCategory"
               >
                 <option value="all">Category: All Categories</option>
@@ -531,13 +531,13 @@ export function MyTasksStitchPage() {
                 <option value="Platform Tech">Platform Tech</option>
                 <option value="Marketing">Marketing &amp; VIP</option>
               </select>
-              <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-tsc pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground pointer-events-none" />
             </div>
             <div className="relative">
               <select
                 value={dueFilter}
                 onChange={(e) => setDueFilter(e.target.value as "all" | DueBucket)}
-                className="appearance-none bg-surface-container-lowest pl-3.5 pr-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
+                className="appearance-none bg-surface-container-lowest ps-3.5 pe-8 py-2 rounded-xl text-xs font-medium text-on-surface focus:outline-none shadow-sm cursor-pointer hover:bg-surface"
                 id="filterDue"
               >
                 <option value="all">Due Date: All Timelines</option>
@@ -545,10 +545,10 @@ export function MyTasksStitchPage() {
                 <option value="today">Due Today</option>
                 <option value="this-week">This Week</option>
               </select>
-              <MsIcon name="expand_more" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-tsc pointer-events-none" />
+              <PortalIcon name="expand_more" className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-muted-foreground pointer-events-none" />
             </div>
             <button
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
               id="clearFiltersBtn"
               type="button"
               onClick={() => {
@@ -559,13 +559,13 @@ export function MyTasksStitchPage() {
                 setDueFilter("all");
               }}
             >
-              <MsIcon name="filter_alt_off" className="text-[15px]" />
+              <PortalIcon name="filter_alt_off" className="text-[15px]" />
               <span>Clear Filters</span>
             </button>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-tsc">Active Query:</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Active Query:</span>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-surface-container-lowest text-on-surface text-[11px] shadow-sm">
                 Scope: Marcus Vance (Me)
               </span>
@@ -581,7 +581,7 @@ export function MyTasksStitchPage() {
                 <button
                   type="button"
                   onClick={handleBulkResolve}
-                  className="px-3 py-1 rounded-lg bg-primary text-on-primary text-xs font-semibold shadow-sm"
+                  className="px-3 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-semibold shadow-sm"
                 >
                   Resolve Selected ({selectedIds.length})
                 </button>
@@ -599,10 +599,10 @@ export function MyTasksStitchPage() {
 
         <div className="rounded-xl bg-surface-container-lowest shadow-sm overflow-hidden flex flex-col">
           <div className="overflow-x-auto w-full">
-            <table className="w-full text-left border-collapse" id="tasksTable">
+            <table className="w-full text-start border-collapse" id="tasksTable">
               <thead>
-                <tr className="bg-surface-container-low text-tsc text-[11px] font-bold uppercase tracking-wider">
-                  <th className="py-3.5 pl-6 pr-3 w-10">
+                <tr className="bg-surface-container-low text-muted-foreground text-[11px] font-bold uppercase tracking-wider">
+                  <th className="py-3.5 ps-6 pe-3 w-10">
                     <input
                       checked={allSelected}
                       onChange={toggleSelectAll}
@@ -617,13 +617,13 @@ export function MyTasksStitchPage() {
                   <th className="py-3.5 px-4 font-semibold">Status</th>
                   <th className="py-3.5 px-4 font-semibold">Assigned At</th>
                   <th className="py-3.5 px-4 font-semibold">Due / SLA Target</th>
-                  <th className="py-3.5 pl-4 pr-6 text-right font-semibold">Actions</th>
+                  <th className="py-3.5 ps-4 pe-6 text-end font-semibold">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container text-xs text-on-surface" id="tasksTableBody">
                 {filteredTasks.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-xs text-tsc">
+                    <td colSpan={8} className="py-10 text-center text-xs text-muted-foreground">
                       No tasks match your filters. Click Clear Filters to view all assigned tasks.
                     </td>
                   </tr>
@@ -646,7 +646,7 @@ export function MyTasksStitchPage() {
                               : ""
                         }`}
                       >
-                        <td className="py-4 pl-6 pr-3 align-top">
+                        <td className="py-4 ps-6 pe-3 align-top">
                           <input
                             checked={checked}
                             onChange={() => toggleRow(task.id)}
@@ -660,15 +660,15 @@ export function MyTasksStitchPage() {
                               <button
                                 type="button"
                                 onClick={() => setInspectTask(task)}
-                                className="font-headline font-semibold text-sm text-on-surface hover:text-primary cursor-pointer leading-tight text-left"
+                                className="font-headline font-semibold text-sm text-on-surface hover:text-primary cursor-pointer leading-tight text-start"
                               >
                                 {task.title}
                               </button>
-                              <span className="font-mono text-[11px] text-tsc font-medium">{task.id}</span>
+                              <span className="font-mono text-[11px] text-muted-foreground font-medium">{task.id}</span>
                             </div>
-                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-tsc font-body">
+                            <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground font-body">
                               <span className="inline-flex items-center gap-1 font-semibold text-on-surface">
-                                <MsIcon name={task.actorIcon} className="text-[13px] text-primary" />
+                                <PortalIcon name={task.actorIcon} className="text-[13px] text-primary" />
                                 <span>{task.actorName}</span>
                               </span>
                               {task.metaChips.map((chip) => (
@@ -682,7 +682,7 @@ export function MyTasksStitchPage() {
                         </td>
                         <td className="py-4 px-4 align-top">
                           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container font-medium text-on-surface text-[11px]">
-                            <MsIcon name={task.categoryIcon} className="text-[13px] text-primary" />
+                            <PortalIcon name={task.categoryIcon} className="text-[13px] text-primary" />
                             <span>{task.category}</span>
                           </span>
                         </td>
@@ -702,7 +702,7 @@ export function MyTasksStitchPage() {
                                   ? "bg-error"
                                   : task.priority === "High"
                                     ? "bg-tertiary"
-                                    : "bg-tsc"
+                                    : "bg-muted-foreground"
                               }`}
                             ></span>
                             <span>{task.priority}</span>
@@ -712,7 +712,7 @@ export function MyTasksStitchPage() {
                           <span
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold text-[11px] ${
                               task.status === "Resolved"
-                                ? "bg-primary-fixed text-on-primary-fixed"
+                                ? "bg-primary-fixed text-primary-foreground-fixed"
                                 : task.status === "Snoozed"
                                   ? "bg-secondary-container text-on-secondary-container"
                                   : task.status === "In Progress"
@@ -732,28 +732,28 @@ export function MyTasksStitchPage() {
                             <span>{task.status}</span>
                           </span>
                         </td>
-                        <td className="py-4 px-4 align-top font-mono text-tsc text-[11px]">{task.assignedAt}</td>
+                        <td className="py-4 px-4 align-top font-mono text-muted-foreground text-[11px]">{task.assignedAt}</td>
                         <td className="py-4 px-4 align-top">
                           <div
                             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold text-[11px] ${
                               task.dueBucket === "overdue" && task.status !== "Resolved"
-                                ? "bg-error text-on-error shadow-sm"
+                                ? "bg-error text-destructive-foreground shadow-sm"
                                 : "bg-surface-container text-on-surface"
                             }`}
                           >
-                            <MsIcon name={task.dueIcon} className="text-[13px]" />
+                            <PortalIcon name={task.dueIcon} className="text-[13px]" />
                             <span>{task.status === "Resolved" ? "Completed" : task.dueLabel}</span>
                           </div>
                         </td>
-                        <td className="py-4 pl-4 pr-6 align-top text-right">
+                        <td className="py-4 ps-4 pe-6 align-top text-end">
                           <div className="flex items-center justify-end gap-1.5 relative">
                             <button
                               type="button"
                               onClick={() => navigate("pending-task-detail")}
-                              className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                               title="Open Full Task Detail Page"
                             >
-                              <MsIcon name="visibility" className="text-[17px]" />
+                              <PortalIcon name="visibility" className="text-[17px]" />
                             </button>
                             <button
                               type="button"
@@ -762,8 +762,8 @@ export function MyTasksStitchPage() {
                                 task.status === "Resolved"
                                   ? "bg-surface-container text-on-surface hover:bg-surface-container-high"
                                   : task.dueBucket === "overdue"
-                                    ? "bg-error text-on-error hover:opacity-90"
-                                    : "bg-primary text-on-primary hover:bg-on-primary-fixed-variant"
+                                    ? "bg-error text-destructive-foreground hover:opacity-90"
+                                    : "bg-primary text-primary-foreground hover:bg-on-primary-fixed-variant"
                               }`}
                             >
                               {actionLabel}
@@ -772,12 +772,12 @@ export function MyTasksStitchPage() {
                               type="button"
                               aria-label={`More actions for ${task.id}`}
                               onClick={() => setMenuTaskId(menuTaskId === task.id ? null : task.id)}
-                              className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container transition-colors"
+                              className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors"
                             >
-                              <MsIcon name="more_vert" className="text-[17px]" />
+                              <PortalIcon name="more_vert" className="text-[17px]" />
                             </button>
                             {menuTaskId === task.id && (
-                              <div className="absolute right-0 top-9 z-30 w-44 rounded-xl bg-surface-container-lowest shadow-lg border border-outline-variant/20 py-1.5 text-left">
+                              <div className="absolute end-0 top-9 z-30 w-44 rounded-xl bg-surface-container-lowest shadow-lg border border-border/20 py-1.5 text-start">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -786,7 +786,7 @@ export function MyTasksStitchPage() {
                                   }}
                                   className="w-full px-3 py-1.5 text-xs hover:bg-surface-container text-on-surface flex items-center gap-2"
                                 >
-                                  <MsIcon name="info" className="text-[14px]" />
+                                  <PortalIcon name="info" className="text-[14px]" />
                                   Inspect Dispatch
                                 </button>
                                 <button
@@ -797,7 +797,7 @@ export function MyTasksStitchPage() {
                                   }}
                                   className="w-full px-3 py-1.5 text-xs hover:bg-surface-container text-on-surface flex items-center gap-2"
                                 >
-                                  <MsIcon name="open_in_new" className="text-[14px]" />
+                                  <PortalIcon name="open_in_new" className="text-[14px]" />
                                   Full Detail View
                                 </button>
                                 <button
@@ -805,7 +805,7 @@ export function MyTasksStitchPage() {
                                   onClick={() => handleTransitionTask(task, "Snoozed", "Snoozed 4h")}
                                   className="w-full px-3 py-1.5 text-xs hover:bg-surface-container text-on-surface flex items-center gap-2"
                                 >
-                                  <MsIcon name="snooze" className="text-[14px]" />
+                                  <PortalIcon name="snooze" className="text-[14px]" />
                                   Snooze 4 Hours
                                 </button>
                                 <button
@@ -813,7 +813,7 @@ export function MyTasksStitchPage() {
                                   onClick={() => handleTransitionTask(task, "Resolved", "Signed Off")}
                                   className="w-full px-3 py-1.5 text-xs hover:bg-surface-container text-primary font-semibold flex items-center gap-2"
                                 >
-                                  <MsIcon name="check_circle" className="text-[14px]" />
+                                  <PortalIcon name="check_circle" className="text-[14px]" />
                                   Mark Resolved
                                 </button>
                               </div>
@@ -828,35 +828,35 @@ export function MyTasksStitchPage() {
             </table>
           </div>
           <div className="px-6 py-4 bg-surface-container-low flex flex-col md:flex-row items-center justify-between gap-4">
-            <div className="flex items-center gap-3 text-xs text-tsc">
+            <div className="flex items-center gap-3 text-xs text-muted-foreground">
               <span className="font-medium">
                 Showing <strong className="text-on-surface">1–{filteredTasks.length}</strong> of{" "}
                 <strong className="text-on-surface">{tasks.length}</strong> tasks assigned to Marcus Vance
               </span>
-              <span className="inline-block w-1 h-1 rounded-full bg-outline-variant"></span>
+              <span className="inline-block w-1 h-1 rounded-full bg-border"></span>
               <span className={`text-primary font-semibold ${selectedIds.length === 0 ? "hidden" : ""}`} id="selectedCount">
                 {selectedIds.length} selected
               </span>
             </div>
             <div className="flex items-center gap-2">
               <button
-                className="p-2 rounded-xl text-outline-variant bg-surface-container-lowest cursor-not-allowed"
+                className="p-2 rounded-xl text-muted-foreground/60 bg-surface-container-lowest cursor-not-allowed"
                 disabled
                 type="button"
                 aria-label="Previous page"
                 onClick={() => toast({ title: "First page", description: "Already viewing page 1 of tasks." })}
               >
-                <MsIcon name="chevron_left" className="text-[16px]" />
+                <PortalIcon name="chevron_left" className="text-[16px]" />
               </button>
-              <span className="px-3 py-1 rounded-xl bg-primary text-on-primary text-xs font-bold">1</span>
+              <span className="px-3 py-1 rounded-xl bg-primary text-primary-foreground text-xs font-bold">1</span>
               <button
-                className="p-2 rounded-xl text-outline-variant bg-surface-container-lowest cursor-not-allowed"
+                className="p-2 rounded-xl text-muted-foreground/60 bg-surface-container-lowest cursor-not-allowed"
                 disabled
                 type="button"
                 aria-label="Next page"
                 onClick={() => toast({ title: "End of queue", description: "All matching tasks fit on page 1." })}
               >
-                <MsIcon name="chevron_right" className="text-[16px]" />
+                <PortalIcon name="chevron_right" className="text-[16px]" />
               </button>
             </div>
           </div>
@@ -865,20 +865,20 @@ export function MyTasksStitchPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="p-4 rounded-xl bg-surface-container shadow-sm flex items-center gap-4">
             <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <MsIcon name="balance" className="text-[22px]" />
+              <PortalIcon name="balance" className="text-[22px]" />
             </div>
             <div className="space-y-0.5 text-xs">
               <div className="font-bold text-on-surface">Operator Workload Balancing</div>
-              <p className="text-tsc leading-snug">
+              <p className="text-muted-foreground leading-snug">
                 {activeCount} Assigned • <strong>14.8m</strong> Mean Time to First Action • Next Auto-Rebalance in <strong>45m</strong>
               </p>
             </div>
           </div>
           <div className="lg:col-span-2 p-4 rounded-xl bg-surface-container-low shadow-sm flex items-center gap-3.5">
             <div className="w-10 h-10 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center shrink-0">
-              <MsIcon name="verified_user" className="text-[20px]" />
+              <PortalIcon name="verified_user" className="text-[20px]" />
             </div>
-            <div className="space-y-0.5 text-[11px] text-tsc leading-relaxed">
+            <div className="space-y-0.5 text-[11px] text-muted-foreground leading-relaxed">
               <span className="font-bold uppercase tracking-wider text-on-surface">Institutional Compliance Safeguard</span>
               <p>
                 All operations performed in this queue adhere to FINRA Rule 4511 &amp; SEC 17a-4 record retention standards. Critical risk decisions and fund authorizations require dual-custody delegation and write-once, read-many (WORM) cryptographic audit logging.
@@ -895,7 +895,7 @@ export function MyTasksStitchPage() {
               <div>
                 <span className="text-[11px] font-mono font-bold text-primary">{inspectTask.id} · {inspectTask.category}</span>
                 <h3 className="text-lg font-headline font-bold text-on-surface mt-0.5">{inspectTask.title}</h3>
-                <p className="text-xs text-tsc mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Entity: <strong className="text-on-surface">{inspectTask.actorName}</strong> · Priority: {inspectTask.priority}
                 </p>
               </div>
@@ -903,9 +903,9 @@ export function MyTasksStitchPage() {
                 type="button"
                 aria-label="Close task inspector"
                 onClick={() => setInspectTask(null)}
-                className="p-1.5 rounded-lg hover:bg-surface-container text-tsc"
+                className="p-1.5 rounded-lg hover:bg-surface-container text-muted-foreground"
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -940,7 +940,7 @@ export function MyTasksStitchPage() {
                 <button
                   type="button"
                   onClick={() => setInspectTask(null)}
-                  className="px-3.5 py-2 rounded-lg text-xs font-semibold text-tsc hover:bg-surface-container"
+                  className="px-3.5 py-2 rounded-lg text-xs font-semibold text-muted-foreground hover:bg-surface-container"
                 >
                   Cancel
                 </button>
@@ -951,7 +951,7 @@ export function MyTasksStitchPage() {
                     setResolutionNote("");
                     setInspectTask(null);
                   }}
-                  className="px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold shadow-sm"
+                  className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-semibold shadow-sm"
                 >
                   {inspectTask.primaryAction} &amp; Seal Task
                 </button>

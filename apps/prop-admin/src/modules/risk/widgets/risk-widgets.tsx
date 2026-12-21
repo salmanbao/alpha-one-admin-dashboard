@@ -76,7 +76,7 @@ export function OpenBreachesWidget() {
             type="button"
             onClick={() => navigate("breaches", { focus: b.id })}
             aria-label={`Investigate breach for ${b.traderName}`}
-            className="flex w-full items-center gap-2.5 rounded-md border bg-card p-2 text-left transition hover:bg-accent/40"
+            className="flex w-full items-center gap-2.5 rounded-md border bg-card p-2 text-start transition hover:bg-accent/40"
           >
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
               <ShieldAlert className="h-3.5 w-3.5" />

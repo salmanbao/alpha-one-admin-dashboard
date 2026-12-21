@@ -624,14 +624,14 @@ export function AnnouncementsPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" onClick={handleExport}>
-              <Download className="mr-1 h-3.5 w-3.5" /> Export
+              <Download className="me-1 h-3.5 w-3.5" /> Export
             </Button>
             {/* PRD §4.17 POST /bulk/email — operator email broadcast */}
             <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}>
-              <Mail className="mr-1 h-3.5 w-3.5" /> Bulk Email
+              <Mail className="me-1 h-3.5 w-3.5" /> Bulk Email
             </Button>
             <Button size="sm" onClick={openCreate}>
-              <Plus className="mr-1 h-3.5 w-3.5" /> New Announcement
+              <Plus className="me-1 h-3.5 w-3.5" /> New Announcement
             </Button>
           </div>
         }
@@ -727,7 +727,7 @@ export function AnnouncementsPage() {
                 onClick={sendBulkEmail}
                 disabled={bulkSending || !bulkSubject.trim() || !bulkBody.trim()}
               >
-                <Mail className="mr-1 h-3.5 w-3.5" />
+                <Mail className="me-1 h-3.5 w-3.5" />
                 {bulkSending ? "Queuing…" : "Send Broadcast"}
               </Button>
             </DialogFooter>

@@ -171,10 +171,10 @@ export function NotificationTemplatesPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => navigate("notifications")}>
-              <Bell className="mr-1 h-4 w-4" /> Notification Center
+              <Bell className="me-1 h-4 w-4" /> Notification Center
             </Button>
             <Button size="sm" onClick={() => setShowNew(true)}>
-              <Plus className="mr-1 h-4 w-4" /> New Template
+              <Plus className="me-1 h-4 w-4" /> New Template
             </Button>
           </>
         }
@@ -237,12 +237,12 @@ export function NotificationTemplatesPage() {
         {/* Search + channel filter */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search templates..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -271,7 +271,7 @@ export function NotificationTemplatesPage() {
                       type="button"
                       key={tpl.id}
                       onClick={() => openEditor(tpl.id)}
-                      className={`w-full text-left px-4 py-3 hover:bg-muted/30 transition-colors ${selectedId === tpl.id ? "bg-muted/50" : ""}`}
+                      className={`w-full text-start px-4 py-3 hover:bg-muted/30 transition-colors ${selectedId === tpl.id ? "bg-muted/50" : ""}`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-start gap-3 min-w-0">
@@ -364,13 +364,13 @@ export function NotificationTemplatesPage() {
                   </div>
                   <div className="flex gap-2">
                     <Button size="sm" variant="outline" onClick={handleTest}>
-                      <Send className="mr-1 h-3 w-3" /> Test Send
+                      <Send className="me-1 h-3 w-3" /> Test Send
                     </Button>
                     <Button size="sm" variant="outline" onClick={handleDuplicate}>
-                      <Copy className="mr-1 h-3 w-3" /> Duplicate
+                      <Copy className="me-1 h-3 w-3" /> Duplicate
                     </Button>
                     <Button size="sm" onClick={handleSave}>
-                      <Save className="mr-1 h-3 w-3" /> Save
+                      <Save className="me-1 h-3 w-3" /> Save
                     </Button>
                   </div>
                 </div>

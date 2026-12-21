@@ -117,13 +117,13 @@ export function WebhookDlqInspector() {
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+              <tr className="border-y bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
                 <th className="px-4 py-2.5">Event &amp; Vendor</th>
                 <th className="px-4 py-2.5">Failure Contract</th>
                 <th className="px-4 py-2.5">HMAC</th>
                 <th className="px-4 py-2.5">HTTP / Latency</th>
                 <th className="px-4 py-2.5">Status</th>
-                <th className="px-4 py-2.5 text-right">Actions</th>
+                <th className="px-4 py-2.5 text-end">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y">
@@ -161,7 +161,7 @@ export function WebhookDlqInspector() {
                       {ev.status.replace(/_/g, " ")}
                     </StatusBadge>
                   </td>
-                  <td className="px-4 py-2.5 text-right">
+                  <td className="px-4 py-2.5 text-end">
                     <div className="inline-flex items-center gap-1.5">
                       <Button
                         size="sm"
@@ -169,7 +169,7 @@ export function WebhookDlqInspector() {
                         className="h-7 text-[11px]"
                         onClick={() => setInspected(ev)}
                       >
-                        <Terminal className="mr-1 h-3 w-3" />
+                        <Terminal className="me-1 h-3 w-3" />
                         Inspect
                       </Button>
                       {ev.status === "quarantined_dlq" && (

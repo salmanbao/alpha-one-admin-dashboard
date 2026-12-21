@@ -82,7 +82,7 @@ export function PurchaseCompletedPage() {
               <div className="flex items-center gap-3 rounded-md border p-3">
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-600 dark:bg-emerald-950">1</div>
                 <div className="flex-1"><p className="text-sm font-medium">Complete KYC verification</p><p className="text-xs text-muted-foreground">Required before account activation</p></div>
-                <Button size="sm" onClick={() => navigate("kyc-onboarding")}>Complete <ArrowRight className="ml-1 h-3 w-3" /></Button>
+                <Button size="sm" onClick={() => navigate("kyc-onboarding")}>Complete <ArrowRight className="ms-1 h-3 w-3" /></Button>
               </div>
               <div className="flex items-center gap-3 rounded-md border p-3">
                 <div className="flex h-7 w-7 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground">2</div>
@@ -99,8 +99,8 @@ export function PurchaseCompletedPage() {
         </Card>
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={handleDownloadReceipt}><Download className="mr-1 h-4 w-4" /> Download receipt</Button>
-          <Button variant="outline" onClick={handleResendEmail}><Mail className="mr-1 h-4 w-4" /> {resentCount > 0 ? `Email confirmation resent (${resentCount})` : "Resend email confirmation"}</Button>
+          <Button variant="outline" onClick={handleDownloadReceipt}><Download className="me-1 h-4 w-4" /> Download receipt</Button>
+          <Button variant="outline" onClick={handleResendEmail}><Mail className="me-1 h-4 w-4" /> {resentCount > 0 ? `Email confirmation resent (${resentCount})` : "Resend email confirmation"}</Button>
         </div>
       </PageContent>
     </Page>

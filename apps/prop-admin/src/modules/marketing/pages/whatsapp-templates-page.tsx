@@ -46,7 +46,7 @@ export function WhatsAppTemplatesPage() {
     { key:"status", header:"Status", cell:r=><StatusBadge tone={tone(r.status)}>{r.status}</StatusBadge> },
     { key:"vars", header:"Variables", cell:r=><span className="font-mono text-[10px]">{r.variables.map(v=>`{{${v}}}`).join(", ")||"—"}</span> },
     { key:"sync", header:"Last sync", sortValue:r=>r.lastSync, cell:r=><span className="text-xs">{relativeTime(r.lastSync)}</span> },
-    { key:"a", header:"", cell:r=><Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={()=>setDetail(r)}><Eye className="mr-1 h-3 w-3" />View</Button> },
+    { key:"a", header:"", cell:r=><Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={()=>setDetail(r)}><Eye className="me-1 h-3 w-3" />View</Button> },
   ];
 
   function doSync() {
@@ -67,7 +67,7 @@ export function WhatsAppTemplatesPage() {
   return (
     <Page>
       <PageHeader title="WhatsApp Template Manager" description="Create, submit and track WhatsApp templates through Meta approval. Required before WhatsApp sends." icon={MessageSquareText}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={doSync}><RefreshCw className="mr-1 h-4 w-4" />Sync from Meta</Button><Button size="sm" onClick={()=>setCreate(true)}><Plus className="mr-1 h-4 w-4" />New template</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={doSync}><RefreshCw className="me-1 h-4 w-4" />Sync from Meta</Button><Button size="sm" onClick={()=>setCreate(true)}><Plus className="me-1 h-4 w-4" />New template</Button></div>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-3">
           <MetricCard label="Approved" value={String(approved)} tone="positive" />
@@ -100,7 +100,7 @@ export function WhatsAppTemplatesPage() {
             <div><Label className="text-xs">Body</Label><Textarea value={form.body} onChange={e=>setForm({...form,body:e.target.value})} rows={3} className="mt-1 font-mono text-xs" /></div>
             <div><Label className="text-xs">Variable names (comma-separated)</Label><Input value={form.vars} onChange={e=>setForm({...form,vars:e.target.value})} className="mt-1 font-mono text-xs" /></div>
           </div>
-          <DialogFooter><Button variant="outline" onClick={()=>setCreate(false)}>Cancel</Button><Button disabled={!form.name.trim()} onClick={submit}><Send className="mr-1 h-4 w-4" />Submit to Meta</Button></DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={()=>setCreate(false)}>Cancel</Button><Button disabled={!form.name.trim()} onClick={submit}><Send className="me-1 h-4 w-4" />Submit to Meta</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </Page>

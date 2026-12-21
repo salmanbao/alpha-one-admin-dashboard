@@ -91,7 +91,7 @@ export function AdAccountsPage() {
     {key:"ingest",header:"Last ingest",sortValue:a=>a.lastIngest,cell:a=><span className="text-xs">{relativeTime(a.lastIngest)}</span>},
     {key:"act",header:"",cell:a=>(
       <div className="flex justify-end gap-1">
-        <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={()=>refreshToken(a)}><RefreshCw className="mr-1 h-3 w-3" />Refresh token</Button>
+        <Button size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={()=>refreshToken(a)}><RefreshCw className="me-1 h-3 w-3" />Refresh token</Button>
         <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={()=>syncNow(a)}>Sync now</Button>
         <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-destructive" onClick={()=>{setRevoke(a);setRevokeText("");}}>Revoke</Button>
       </div>
@@ -142,7 +142,7 @@ export function AdAccountsPage() {
               <label key={x.id} className="flex items-center justify-between rounded border p-2 text-xs"><span className="flex items-center gap-2"><Checkbox checked={picked.includes(x.id)} onCheckedChange={v=>setPicked(v?[...picked,x.id]:picked.filter(i=>i!==x.id))} />{x.name}<span className="font-mono text-[10px] text-muted-foreground">{x.id}</span></span><span className="text-muted-foreground">{x.currency} · {x.role}</span></label>
             ))}</div>
           )}
-          {oauthResult && <div className={`rounded-lg border p-3 text-sm ${oauthResult.kind==="ok"?"border-emerald-400/50":"border-destructive/50"}`}>{oauthResult.kind==="ok"?<CheckCircle2 className="mr-1 inline h-4 w-4 text-emerald-600" />:<XCircle className="mr-1 inline h-4 w-4 text-destructive" />}{oauthResult.msg}</div>}
+          {oauthResult && <div className={`rounded-lg border p-3 text-sm ${oauthResult.kind==="ok"?"border-emerald-400/50":"border-destructive/50"}`}>{oauthResult.kind==="ok"?<CheckCircle2 className="me-1 inline h-4 w-4 text-emerald-600" />:<XCircle className="me-1 inline h-4 w-4 text-destructive" />}{oauthResult.msg}</div>}
 
           <DialogFooter>
             {consentStep==="consent" && <><Button variant="outline" onClick={()=>{ setOauthResult({kind:"cancel",msg:"OAuth canceled by user. No account added, no partial state persisted."}); setConsentStep("result"); }}>Cancel</Button><Button onClick={consentContinue}>Continue</Button></>}

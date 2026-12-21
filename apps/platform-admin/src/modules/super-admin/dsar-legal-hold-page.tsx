@@ -194,7 +194,7 @@ export function DsarLegalHoldPage() {
         actions={
           canManageDsar ? (
             <Button size="sm" onClick={() => setNewDialogOpen(true)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               Log DSAR Request
             </Button>
           ) : (
@@ -246,12 +246,12 @@ export function DsarLegalHoldPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search request ID, trader name, email, or regulation…"
-              className="pl-8"
+              className="ps-8"
               aria-label="Search DSAR requests"
             />
           </div>
@@ -284,7 +284,7 @@ export function DsarLegalHoldPage() {
                   <TableHead>AML / Tax Hold Policy</TableHead>
                   <TableHead>Downstream Orchestration</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Execution</TableHead>
+                  <TableHead className="text-end">Execution</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -356,19 +356,19 @@ export function DsarLegalHoldPage() {
                           </div>
                         ) : null}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-end">
                         {isDone ? (
                           <Button
                             size="sm"
                             variant="outline"
                             onClick={() => handleDownloadCertificate(req)}
                           >
-                            <Download className="mr-1.5 h-3.5 w-3.5" />
+                            <Download className="me-1.5 h-3.5 w-3.5" />
                             Proof Cert
                           </Button>
                         ) : canManageDsar ? (
                           <Button size="sm" onClick={() => handleExecute(req)}>
-                            <Play className="mr-1.5 h-3.5 w-3.5" />
+                            <Play className="me-1.5 h-3.5 w-3.5" />
                             Run Erasure
                           </Button>
                         ) : (

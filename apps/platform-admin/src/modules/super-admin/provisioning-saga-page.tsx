@@ -315,7 +315,7 @@ export function ProvisioningSagaPage() {
                     });
                   }}
                 >
-                  <Play className="h-3 w-3 mr-1" /> Retry
+                  <Play className="h-3 w-3 me-1" /> Retry
                 </Button>
               ) : null}
               <Button
@@ -327,7 +327,7 @@ export function ProvisioningSagaPage() {
                   navigate("provisioning-saga", { job: j.id });
                 }}
               >
-                Inspect saga <ArrowRight className="ml-1 h-3 w-3" />
+                Inspect saga <ArrowRight className="ms-1 h-3 w-3" />
               </Button>
             </div>
           );
@@ -347,7 +347,7 @@ export function ProvisioningSagaPage() {
               className="whitespace-nowrap shrink-0"
               onClick={() => navigate("create-tenant")}
             >
-              <Plus className="h-3.5 w-3.5 mr-1" /> Provision tenant
+              <Plus className="h-3.5 w-3.5 me-1" /> Provision tenant
             </Button>
           }
         />
@@ -441,7 +441,7 @@ export function ProvisioningSagaPage() {
                               navigate("provisioning-saga", { job: newJob.id });
                             }}
                           >
-                            <Upload className="h-3 w-3 mr-1" /> Re-attach saga
+                            <Upload className="h-3 w-3 me-1" /> Re-attach saga
                           </Button>
                           <Button
                             size="sm"
@@ -449,7 +449,7 @@ export function ProvisioningSagaPage() {
                             className="h-7 text-xs text-destructive hover:text-destructive whitespace-nowrap"
                             onClick={() => setDeleteDraftTarget({ id: t.id, name: t.name })}
                           >
-                            <Trash2 className="h-3 w-3 mr-1" /> Delete draft
+                            <Trash2 className="h-3 w-3 me-1" /> Delete draft
                           </Button>
                         </div>
                       </div>
@@ -466,7 +466,7 @@ export function ProvisioningSagaPage() {
                 icon={GitBranch}
                 action={
                   <Button size="sm" onClick={() => navigate("create-tenant")}>
-                    <Plus className="h-3.5 w-3.5 mr-1" /> Create Tenant
+                    <Plus className="h-3.5 w-3.5 me-1" /> Create Tenant
                   </Button>
                 }
               />
@@ -592,7 +592,7 @@ export function ProvisioningSagaPage() {
           className="w-fit"
           onClick={() => navigate("provisioning-saga", {}, { replace: true })}
         >
-          <ArrowLeft className="mr-1 h-4 w-4" /> All provisioning jobs
+          <ArrowLeft className="me-1 h-4 w-4" /> All provisioning jobs
         </Button>
         <Button
           variant="ghost"
@@ -615,7 +615,7 @@ export function ProvisioningSagaPage() {
             </StatusBadge>
             {tenant ? (
               <Button size="sm" variant="outline" onClick={() => navigate("tenant-detail", { id: tenant.id })}>
-                Tenant detail <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                Tenant detail <ArrowRight className="ms-1 h-3.5 w-3.5" />
               </Button>
             ) : null}
           </>
@@ -655,10 +655,10 @@ export function ProvisioningSagaPage() {
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" onClick={onRetry}>
-                <Play className="mr-1 h-3.5 w-3.5" /> Retry step {failedStep.num}
+                <Play className="me-1 h-3.5 w-3.5" /> Retry step {failedStep.num}
               </Button>
               <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirmCompensateOpen(true)}>
-                <Undo2 className="mr-1 h-3.5 w-3.5" /> Compensate completed steps
+                <Undo2 className="me-1 h-3.5 w-3.5" /> Compensate completed steps
               </Button>
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
@@ -703,7 +703,7 @@ export function ProvisioningSagaPage() {
                 <div
                   className={cn(
                     "flex items-start gap-3 rounded-md px-2 py-2",
-                    step.subOf && "ml-6 pl-3 border border-border/60",
+                    step.subOf && "ms-6 ps-3 border border-border/60",
                     step.state === "running" && "bg-amber-50/60 dark:bg-amber-950/20",
                     step.state === "failed" && "bg-destructive/5",
                     step.state === "skipped" && "opacity-60",
@@ -758,7 +758,7 @@ export function ProvisioningSagaPage() {
           </p>
           <p className="mt-1 flex items-center gap-1">
             <Server className="h-3 w-3" /> Started by {job.createdBy} ·{" "}
-            <RotateCcw className="ml-2 h-3 w-3" /> step 5 can be retried idempotently on first failure.
+            <RotateCcw className="ms-2 h-3 w-3" /> step 5 can be retried idempotently on first failure.
           </p>
         </div>
         </PageAsyncBoundary>

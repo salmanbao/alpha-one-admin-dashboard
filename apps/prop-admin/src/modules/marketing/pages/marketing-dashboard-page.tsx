@@ -418,7 +418,7 @@ export function MarketingDashboardPage() {
               </>
             ) : null}
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={exportCsv}>
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
           </div>
         }
@@ -458,12 +458,12 @@ export function MarketingDashboardPage() {
             </Select>
           </div>
           <div className="relative w-full md:w-72">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={resolveTermsInString("Search traders or countries…", tenant)}
-              className="pl-8"
+              className="ps-8"
               aria-label="Search dashboard"
             />
           </div>
@@ -474,7 +474,7 @@ export function MarketingDashboardPage() {
           <div className="mb-3 flex items-center gap-2">
             <Trophy className="h-4 w-4 text-amber-600" />
             <p className="text-sm font-medium">Top Traders</p>
-            <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+            <span className="ms-auto text-xs tabular-nums text-muted-foreground">
               Ranked by P&L · {filteredTraders.length} of {topTraders.length} shown
             </span>
           </div>

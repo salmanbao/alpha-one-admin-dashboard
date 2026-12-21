@@ -1160,7 +1160,7 @@ export function SupportTicketsPage() {
             className="h-7 whitespace-nowrap px-2 text-xs"
             onClick={() => setActiveTicketId(row.id)}
           >
-            <MessageSquare className="mr-1 h-3 w-3" /> Open
+            <MessageSquare className="me-1 h-3 w-3" /> Open
           </Button>
           {canManageTickets ? (
             row.status !== "closed" ? (
@@ -1210,7 +1210,7 @@ export function SupportTicketsPage() {
         actions={
           <div className="flex items-center gap-2">
             <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={handleExport}>
-              <Download className="mr-1 h-3.5 w-3.5" /> Export
+              <Download className="me-1 h-3.5 w-3.5" /> Export
             </Button>
             {canManageTickets ? (
               <Button
@@ -1221,7 +1221,7 @@ export function SupportTicketsPage() {
                   setCreateOpen(true);
                 }}
               >
-                <Plus className="mr-1 h-3.5 w-3.5" /> New Ticket
+                <Plus className="me-1 h-3.5 w-3.5" /> New Ticket
               </Button>
             ) : null}
           </div>
@@ -1234,7 +1234,7 @@ export function SupportTicketsPage() {
             type="button"
             onClick={() => toggleKpiFilter("open")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === "open" && "ring-2 ring-sky-500/40",
             )}
           >
@@ -1250,7 +1250,7 @@ export function SupportTicketsPage() {
             type="button"
             onClick={() => toggleKpiFilter("urgent-high")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === "urgent-high" && "ring-2 ring-rose-500/40",
             )}
           >
@@ -1266,7 +1266,7 @@ export function SupportTicketsPage() {
             type="button"
             onClick={() => toggleKpiFilter("sla-breached")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === "sla-breached" && "ring-2 ring-rose-500/40",
             )}
           >
@@ -1282,7 +1282,7 @@ export function SupportTicketsPage() {
             type="button"
             onClick={() => toggleKpiFilter("pending")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === "pending" && "ring-2 ring-amber-500/40",
             )}
           >
@@ -1298,7 +1298,7 @@ export function SupportTicketsPage() {
             type="button"
             onClick={() => toggleKpiFilter("closed")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               statusFilter === "closed" && "ring-2 ring-emerald-500/40",
             )}
           >
@@ -1511,7 +1511,7 @@ export function SupportTicketsPage() {
                   Cancel
                 </Button>
                 <Button onClick={handleConfirmEscalateToAppeal}>
-                  <ArrowUpRight className="mr-1 h-3.5 w-3.5" /> Escalate to Appeal
+                  <ArrowUpRight className="me-1 h-3.5 w-3.5" /> Escalate to Appeal
                 </Button>
               </DialogFooter>
             </>
@@ -1576,7 +1576,7 @@ export function SupportTicketsPage() {
                   Cancel
                 </Button>
                 <Button onClick={handleConfirmCloseTicket}>
-                  <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                  <CheckCircle2 className="me-1 h-3.5 w-3.5" />
                   {closeDialog.withReply ? "Send Reply & Close" : "Confirm Resolution"}
                 </Button>
               </DialogFooter>
@@ -1617,7 +1617,7 @@ export function SupportTicketsPage() {
                   </StatusBadge>
                   {activeSla && (
                     <StatusBadge tone={activeSla.tone} className="font-mono text-[11px] tabular-nums">
-                      <Clock className="mr-1 h-3 w-3" /> {activeSla.label}
+                      <Clock className="me-1 h-3 w-3" /> {activeSla.label}
                     </StatusBadge>
                   )}
                   {escalatedIds.has(activeTicket.id) &&
@@ -1656,7 +1656,7 @@ export function SupportTicketsPage() {
 
               <div className="grid flex-1 grid-cols-1 overflow-y-auto lg:grid-cols-[1fr_300px]">
                 {/* LEFT COLUMN: Controls + Thread + Team Macros CRUD + Attachments */}
-                <div className="flex flex-col gap-3 border-b p-5 lg:border-b-0 lg:border-r">
+                <div className="flex flex-col gap-3 border-b p-5 lg:border-b-0 lg:border-e">
                   {/* Inline Status, Priority, Assignee, Queue Escalation */}
                   <div className="grid gap-2.5 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="space-y-1">
@@ -1783,10 +1783,10 @@ export function SupportTicketsPage() {
                           msg.role === "internal"
                             ? "border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-100"
                             : msg.role === "agent"
-                              ? "ml-6 border-primary/20 bg-primary/5"
+                              ? "ms-6 border-primary/20 bg-primary/5"
                               : msg.role === "system"
                                 ? "border-dashed bg-muted/40 text-muted-foreground"
-                                : "mr-6 bg-card",
+                                : "me-6 bg-card",
                         )}
                       >
                         <div className="mb-1 flex items-center justify-between gap-2">
@@ -1851,7 +1851,7 @@ export function SupportTicketsPage() {
                           className="h-6 px-2 text-[11px]"
                           onClick={() => setMacrosOpen((v) => !v)}
                         >
-                          <FileText className="mr-1 h-3 w-3" /> Team Macros ({allMacros.length})
+                          <FileText className="me-1 h-3 w-3" /> Team Macros ({allMacros.length})
                         </Button>
                         <Button
                           type="button"
@@ -1860,7 +1860,7 @@ export function SupportTicketsPage() {
                           className="h-6 px-2 text-[11px]"
                           onClick={() => fileInputRef.current?.click()}
                         >
-                          <Paperclip className="mr-1 h-3 w-3" /> Attach File
+                          <Paperclip className="me-1 h-3 w-3" /> Attach File
                         </Button>
                       </div>
                       <Button
@@ -1870,7 +1870,7 @@ export function SupportTicketsPage() {
                         className="h-6 px-2 text-[11px]"
                         onClick={() => setIsInternalNote((v) => !v)}
                       >
-                        <StickyNote className="mr-1 h-3 w-3" />
+                        <StickyNote className="me-1 h-3 w-3" />
                         {isInternalNote ? "Internal Note (Private)" : "Public Reply"}
                       </Button>
                     </div>
@@ -1897,7 +1897,7 @@ export function SupportTicketsPage() {
                                 <button
                                   type="button"
                                   onClick={() => handleInsertMacro(macro)}
-                                  className="min-w-0 flex-1 text-left hover:opacity-80"
+                                  className="min-w-0 flex-1 text-start hover:opacity-80"
                                 >
                                   <div className="flex items-center gap-1.5">
                                     <span className="font-semibold text-foreground">{macro.title}</span>
@@ -2023,7 +2023,7 @@ export function SupportTicketsPage() {
                               onClick={() =>
                                 setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))
                               }
-                              className="ml-0.5 text-muted-foreground hover:text-foreground"
+                              className="ms-0.5 text-muted-foreground hover:text-foreground"
                             >
                               ×
                             </button>
@@ -2059,7 +2059,7 @@ export function SupportTicketsPage() {
                           disabled={!replyDraft.trim() && attachedFiles.length === 0}
                           onClick={() => handleSendReply(false)}
                         >
-                          <Send className="mr-1 h-3.5 w-3.5" />
+                          <Send className="me-1 h-3.5 w-3.5" />
                           {isInternalNote ? "Save Internal Note" : "Send Reply"}
                         </Button>
                         {!isInternalNote ? (
@@ -2073,7 +2073,7 @@ export function SupportTicketsPage() {
                               setCloseDialog({ ticket: activeTicket, withReply: true });
                             }}
                           >
-                            <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Send &amp; Resolve
+                            <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Send &amp; Resolve
                           </Button>
                         ) : null}
                       </div>
@@ -2179,7 +2179,7 @@ export function SupportTicketsPage() {
                             setAppealDialogTicket(activeTicket);
                           }}
                         >
-                          <AlertCircle className="mr-1.5 h-3.5 w-3.5" /> Escalate to Risk Desk (Appeal)
+                          <AlertCircle className="me-1.5 h-3.5 w-3.5" /> Escalate to Risk Desk (Appeal)
                         </Button>
                         {canInterveneAccount ? (
                           <Button
@@ -2193,7 +2193,7 @@ export function SupportTicketsPage() {
                               navigate("account-configuration", accId ? { id: accId } : {});
                             }}
                           >
-                            <Sliders className="mr-1.5 h-3.5 w-3.5" /> Open Account Intervention Drawer
+                            <Sliders className="me-1.5 h-3.5 w-3.5" /> Open Account Intervention Drawer
                           </Button>
                         ) : null}
                         {canIssueCoupon ? (
@@ -2223,7 +2223,7 @@ export function SupportTicketsPage() {
                               });
                             }}
                           >
-                            <Gift className="mr-1.5 h-3.5 w-3.5" /> Issue Recovery Coupon (15%)
+                            <Gift className="me-1.5 h-3.5 w-3.5" /> Issue Recovery Coupon (15%)
                           </Button>
                         ) : null}
                         <Button
@@ -2246,7 +2246,7 @@ export function SupportTicketsPage() {
                             });
                           }}
                         >
-                          <UserCheck className="mr-1.5 h-3.5 w-3.5" /> View-As Trader Portal
+                          <UserCheck className="me-1.5 h-3.5 w-3.5" /> View-As Trader Portal
                         </Button>
                         <Button
                           type="button"
@@ -2258,7 +2258,7 @@ export function SupportTicketsPage() {
                             navigate("trader-detail", { id: activeTraderContext.trader.id });
                           }}
                         >
-                          <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> Open Full Trader Profile
+                          <ExternalLink className="me-1.5 h-3.5 w-3.5" /> Open Full Trader Profile
                         </Button>
                       </div>
                     </>

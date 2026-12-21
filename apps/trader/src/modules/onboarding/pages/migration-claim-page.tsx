@@ -226,7 +226,7 @@ export function MigrationClaimPage() {
             <PostMigrationCarryoverCard profile={profile} />
             <Button className="w-full" onClick={() => router.push("/dashboard")}>
               Enter Trader Dashboard
-              <ArrowRight className="ml-1.5 h-4 w-4" />
+              <ArrowRight className="ms-1.5 h-4 w-4" />
             </Button>
           </CardContent>
         </Card>
@@ -313,7 +313,7 @@ export function MigrationClaimPage() {
                     className="h-7 text-xs"
                     onClick={() => setDiscrepancyOpen(true)}
                   >
-                    <AlertTriangle className="mr-1.5 h-3.5 w-3.5 text-amber-600" />
+                    <AlertTriangle className="me-1.5 h-3.5 w-3.5 text-amber-600" />
                     Report Discrepancy
                   </Button>
                 </div>
@@ -416,7 +416,7 @@ export function MigrationClaimPage() {
                       Back
                     </Button>
                     <Button disabled={!newPlatformTerms} onClick={completeClaim}>
-                      <UserRoundCheck className="mr-2 h-4 w-4" /> Link &amp; Enter Dashboard
+                      <UserRoundCheck className="me-2 h-4 w-4" /> Link &amp; Enter Dashboard
                     </Button>
                   </div>
                 </>
@@ -469,7 +469,7 @@ export function MigrationClaimPage() {
                       Back
                     </Button>
                     <Button onClick={completeClaim}>
-                      <LockKeyhole className="mr-2 h-4 w-4" /> Activate &amp; Go to Dashboard
+                      <LockKeyhole className="me-2 h-4 w-4" /> Activate &amp; Go to Dashboard
                     </Button>
                   </div>
                 </>

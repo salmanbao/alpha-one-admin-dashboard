@@ -125,7 +125,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
           actions={
             <Button variant="outline" size="sm" asChild>
               <Link href="/competitions">
-                <ArrowLeft className="mr-1.5 h-4 w-4" />
+                <ArrowLeft className="me-1.5 h-4 w-4" />
                 Back to Competitions
               </Link>
             </Button>
@@ -299,14 +299,14 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleCopyShare} className="whitespace-nowrap">
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
+              <Copy className="me-1.5 h-3.5 w-3.5" />
               Copy Standing
             </Button>
             {comp.joined ? (
               comp.status === "live" ? (
                 <Button size="sm" asChild className="whitespace-nowrap">
                   <Link href={terminalHref}>
-                    <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                    <Terminal className="me-1.5 h-3.5 w-3.5" />
                     Trade Arena
                   </Link>
                 </Button>
@@ -441,13 +441,13 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                   </div>
                   {allStandings.length > 0 ? (
                     <div className="relative w-full sm:w-56">
-                      <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
                         aria-label="Filter tournament standings"
                         value={standingsQuery}
                         onChange={(e) => setStandingsQuery(e.target.value)}
                         placeholder="Filter handle or rank..."
-                        className="pl-8"
+                        className="ps-8"
                       />
                     </div>
                   ) : null}
@@ -491,10 +491,10 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                               <TableHead>Rank</TableHead>
                               <TableHead>Trader</TableHead>
                               <TableHead>Region</TableHead>
-                              <TableHead className="text-right">Win / Profit Factor</TableHead>
-                              <TableHead className="text-right">Max Drawdown</TableHead>
-                              <TableHead className="text-right">Return %</TableHead>
-                              <TableHead className="text-right">Equity</TableHead>
+                              <TableHead className="text-end">Win / Profit Factor</TableHead>
+                              <TableHead className="text-end">Max Drawdown</TableHead>
+                              <TableHead className="text-end">Return %</TableHead>
+                              <TableHead className="text-end">Equity</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -533,12 +533,12 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                                     <TableCell className="font-mono text-xs text-muted-foreground">
                                       {row.country}
                                     </TableCell>
-                                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                                    <TableCell className="text-end font-mono text-xs tabular-nums">
                                       {row.tradesCount > 0
                                         ? `${row.winRatePct}% · ${row.profitFactor.toFixed(2)}`
                                         : "—"}
                                     </TableCell>
-                                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                                    <TableCell className="text-end font-mono text-xs tabular-nums">
                                       {row.maxDrawdownPct.toFixed(2)}%
                                     </TableCell>
                                     <TableCell
@@ -551,7 +551,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                                       {row.returnPct >= 0 ? "+" : ""}
                                       {row.returnPct.toFixed(2)}%
                                     </TableCell>
-                                    <TableCell className="text-right font-mono tabular-nums">
+                                    <TableCell className="text-end font-mono tabular-nums">
                                       {formatUsd(row.equityUsd)}
                                     </TableCell>
                                   </TableRow>
@@ -620,7 +620,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                                   <div>
                                     Max Drawdown: <span className="text-foreground">{row.maxDrawdownPct.toFixed(2)}%</span>
                                   </div>
-                                  <div className="text-right">
+                                  <div className="text-end">
                                     {row.tradesCount > 0 ? `${row.winRatePct}% · PF ${row.profitFactor.toFixed(2)}` : "—"}
                                   </div>
                                 </div>
@@ -654,8 +654,8 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                       <TableRow>
                         <TableHead>Placement</TableHead>
                         <TableHead>Combined Reward</TableHead>
-                        <TableHead className="text-right">Cash Award</TableHead>
-                        <TableHead className="text-right">Account Grant</TableHead>
+                        <TableHead className="text-end">Cash Award</TableHead>
+                        <TableHead className="text-end">Account Grant</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -663,10 +663,10 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                         <TableRow key={p.place}>
                           <TableCell className="font-semibold">{p.place}</TableCell>
                           <TableCell className="text-muted-foreground">{p.reward}</TableCell>
-                          <TableCell className="text-right font-mono tabular-nums">
+                          <TableCell className="text-end font-mono tabular-nums">
                             {p.cashUsd ? formatUsd(p.cashUsd) : "—"}
                           </TableCell>
-                          <TableCell className="text-right font-medium text-foreground">
+                          <TableCell className="text-end font-medium text-foreground">
                             {p.accountGrant ?? "Included"}
                           </TableCell>
                         </TableRow>
@@ -805,7 +805,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                           <div className="text-sm font-medium text-foreground">{rule.label}</div>
                           <div className="text-xs text-muted-foreground">{rule.note}</div>
                         </div>
-                        <div className="font-mono text-sm font-semibold tabular-nums text-foreground sm:text-right">
+                        <div className="font-mono text-sm font-semibold tabular-nums text-foreground sm:text-end">
                           {rule.value}
                         </div>
                       </div>
@@ -918,7 +918,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                     {comp.status === "live" ? (
                       <Button className="w-full" asChild>
                         <Link href={terminalHref}>
-                          <Terminal className="mr-1.5 h-4 w-4" />
+                          <Terminal className="me-1.5 h-4 w-4" />
                           Launch Web Terminal
                         </Link>
                       </Button>
@@ -932,7 +932,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                             disabled={prizeClaimed}
                             onClick={handleClaimPrize}
                           >
-                            <Award className="mr-1.5 h-4 w-4" />
+                            <Award className="me-1.5 h-4 w-4" />
                             {prizeClaimed
                               ? "Prize Claim Submitted"
                               : `Claim Rank #${comp.myRank} Prize`}
@@ -944,7 +944,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                           className="w-full"
                           onClick={handleDownloadCertificate}
                         >
-                          <Download className="mr-1.5 h-3.5 w-3.5" />
+                          <Download className="me-1.5 h-3.5 w-3.5" />
                           Download Competition Certificate
                         </Button>
                       </div>
@@ -954,7 +954,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                       <AlertDialog>
                         <AlertDialogTrigger asChild>
                           <Button variant="outline" size="sm" className="w-full">
-                            <UserMinus className="mr-1.5 h-3.5 w-3.5" />
+                            <UserMinus className="me-1.5 h-3.5 w-3.5" />
                             Withdraw Entry
                           </Button>
                         </AlertDialogTrigger>
@@ -1086,7 +1086,7 @@ export function CompetitionDetailPage({ id }: { id?: string }) {
                 </div>
                 <Button variant="outline" size="sm" asChild className="w-full">
                   <Link href={terminalHref}>
-                    <Terminal className="mr-1.5 h-3.5 w-3.5" />
+                    <Terminal className="me-1.5 h-3.5 w-3.5" />
                     Open in Web Terminal
                   </Link>
                 </Button>

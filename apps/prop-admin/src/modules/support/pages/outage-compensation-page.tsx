@@ -211,15 +211,101 @@ export function OutageCompensationPage() {
             </div>
           </CardHeader>
           <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+            {/* Mobile 44px touch compensation claim cards */}
+            <div className="space-y-3 p-4 md:hidden">
+              {matchSummary.matched.length === 0 ? (
+                <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                  No claims match the selected outage window.
+                </div>
+              ) : (
+                matchSummary.matched.map((claim) => (
+                  <div key={claim.claimId} className="rounded-xl border border-border bg-background p-3.5 shadow-xs space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">{claim.traderName}</p>
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          {claim.claimId} · {claim.accountId}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={claim.status === "pending" ? "secondary" : "default"}
+                        className="shrink-0 text-[10px] capitalize"
+                      >
+                        {claim.status}
+                      </Badge>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {claim.serverCluster} · {claim.fillTimestampIso}
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                        {formatCurrency(claim.claimedLossUsd, tenant.currency)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      {claim.breachTriggered ? (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Breach Triggered
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-[10px]">
+                          SL Slippage Only
+                        </Badge>
+                      )}
+                    </div>
+                    {claim.status === "pending" ? (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          className="min-h-[44px] flex-1 gap-1.5 text-xs"
+                          onClick={() => {
+                            bulkCompensateOutageClaims(
+                              [claim.claimId],
+                              "credited",
+                              `Mobile balance credit for ${claim.claimId} (${serverCluster}).`,
+                            );
+                            toast({
+                              title: `Credited ${claim.traderName}`,
+                              description: `Issued ${formatCurrency(claim.claimedLossUsd, tenant.currency)} balance credit.`,
+                            });
+                          }}
+                        >
+                          <Wallet className="h-4 w-4" /> Credit Loss
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          className="min-h-[44px] flex-1 gap-1.5 text-xs"
+                          onClick={() => {
+                            bulkCompensateOutageClaims(
+                              [claim.claimId],
+                              "reversed",
+                              `Mobile breach reversal for ${claim.claimId} (${serverCluster}).`,
+                            );
+                            toast({
+                              title: `Reversed ${claim.accountId}`,
+                              description: "Outage-triggered breach reversed and account restored.",
+                            });
+                          }}
+                        >
+                          <RotateCcw className="h-4 w-4" /> Reverse Breach
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Claim &amp; Trader</th>
                     <th className="px-4 py-2.5">Server &amp; Fill Time</th>
-                    <th className="px-4 py-2.5 text-right">Claimed Loss</th>
+                    <th className="px-4 py-2.5 text-end">Claimed Loss</th>
                     <th className="px-4 py-2.5">Breach Impact</th>
-                    <th className="px-4 py-2.5 text-right">Status</th>
+                    <th className="px-4 py-2.5 text-end">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -235,7 +321,7 @@ export function OutageCompensationPage() {
                         <div>{claim.serverCluster}</div>
                         <div className="text-muted-foreground">{claim.fillTimestampIso}</div>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                      <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                         {formatCurrency(claim.claimedLossUsd, tenant.currency)}
                       </td>
                       <td className="px-4 py-3">
@@ -249,7 +335,7 @@ export function OutageCompensationPage() {
                           </Badge>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <Badge
                           variant={claim.status === "pending" ? "secondary" : "default"}
                           className="text-[10px] capitalize"

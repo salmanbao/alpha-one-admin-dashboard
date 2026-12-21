@@ -306,10 +306,10 @@ export function ChurnPreventionPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={() => setReportOpen(true)}>
-              <DollarSign className="mr-1 h-4 w-4" /> Retention Report
+              <DollarSign className="me-1 h-4 w-4" /> Retention Report
             </Button>
             <Button size="sm" onClick={() => setNewRuleOpen(true)}>
-              <Play className="mr-1 h-4 w-4" /> New Rule
+              <Play className="me-1 h-4 w-4" /> New Rule
             </Button>
           </>
         }
@@ -333,7 +333,7 @@ export function ChurnPreventionPage() {
           {/* Search & Stage filter */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground mr-1">Stage:</span>
+              <span className="text-xs font-medium text-muted-foreground me-1">Stage:</span>
               {[
                 { key: "all", label: "All" },
                 { key: "at-risk", label: "At-Risk" },
@@ -353,12 +353,12 @@ export function ChurnPreventionPage() {
               ))}
             </div>
             <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search at-risk firms or signals…"
-                className="h-8 pl-8 text-xs"
+                className="h-8 ps-8 text-xs"
               />
             </div>
           </div>
@@ -373,13 +373,13 @@ export function ChurnPreventionPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Account</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">MRR</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Risk</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Signals</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Stage</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Account</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">MRR</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Risk</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Signals</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Stage</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -460,13 +460,13 @@ export function ChurnPreventionPage() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b bg-muted/50">
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rule</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Trigger</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Action</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Triggered (30d)</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Saved (30d)</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                      <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rule</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Trigger</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Action</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Triggered (30d)</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Saved (30d)</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                      <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -759,7 +759,7 @@ export function ChurnPreventionPage() {
                       setInterventionDialogOpen(true);
                     }}
                   >
-                    <Send className="mr-1.5 h-3.5 w-3.5" /> Send Outreach
+                    <Send className="me-1.5 h-3.5 w-3.5" /> Send Outreach
                   </Button>
                   <Button
                     size="sm"
@@ -770,7 +770,7 @@ export function ChurnPreventionPage() {
                       setOfferDialogOpen(true);
                     }}
                   >
-                    <Gift className="mr-1.5 h-3.5 w-3.5" /> Apply Offer
+                    <Gift className="me-1.5 h-3.5 w-3.5" /> Apply Offer
                   </Button>
                   <Button
                     size="sm"
@@ -781,7 +781,7 @@ export function ChurnPreventionPage() {
                       navigate("tenant-detail", { id: tid });
                     }}
                   >
-                    <ExternalLink className="mr-1.5 h-3.5 w-3.5" /> View Tenant
+                    <ExternalLink className="me-1.5 h-3.5 w-3.5" /> View Tenant
                   </Button>
                 </div>
               </div>

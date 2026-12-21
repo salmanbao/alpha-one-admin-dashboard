@@ -454,7 +454,7 @@ export function Topbar() {
             >
               <ShieldAlert className="h-4 w-4" />
               {pendingApprovalCount > 0 ? (
-                <span className="absolute right-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold leading-none text-slate-950">
+                <span className="absolute end-0.5 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-semibold leading-none text-slate-950">
                   {pendingApprovalCount}
                 </span>
               ) : null}
@@ -696,7 +696,7 @@ export function Topbar() {
               data-readonly-allow
             >
               <SheetHeader className="border-b px-4 py-3.5">
-                <div className="flex items-center justify-between gap-2 pr-6">
+                <div className="flex items-center justify-between gap-2 pe-6">
                   <div>
                     <SheetTitle className="flex items-center gap-2 text-base">
                       <Bell className="h-4 w-4 text-primary" />
@@ -787,7 +787,7 @@ export function Topbar() {
                               setNotifOpen(false);
                             }
                           }}
-                          className="flex min-w-0 flex-1 flex-col gap-1 text-left"
+                          className="flex min-w-0 flex-1 flex-col gap-1 text-start"
                         >
                           <div className="flex items-center gap-2">
                             <span

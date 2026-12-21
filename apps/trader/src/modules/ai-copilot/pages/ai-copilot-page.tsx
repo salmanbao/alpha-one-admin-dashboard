@@ -39,7 +39,7 @@ export function TraderAiCopilotPage() {
           <Button variant="outline" size="sm" asChild className="shrink-0">
             <Link href="/account-breach">
               View Breach Report
-              <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+              <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
             </Link>
           </Button>
         </div>
@@ -82,7 +82,7 @@ export function TraderAiCopilotPage() {
             className="inline-flex shrink-0 items-center text-xs font-medium text-primary hover:underline"
           >
             Economic Calendar
-            <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+            <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
           </Link>
         </div>
       ) : null}

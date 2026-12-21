@@ -297,7 +297,7 @@ export function AccountEventsPage() {
               ev.stopPropagation();
               handleRowClick(e);
             }}
-            className="inline-flex items-center gap-1.5 rounded-md text-left hover:underline"
+            className="inline-flex items-center gap-1.5 rounded-md text-start hover:underline"
           >
             <Icon className={cn("h-3.5 w-3.5", toneText(meta.tone))} />
             <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
@@ -312,7 +312,7 @@ export function AccountEventsPage() {
               ev.stopPropagation();
               openEventInNewTab(e);
             }}
-            className="ml-1 inline-flex rounded-md p-0.5 text-muted-foreground hover:text-foreground"
+            className="ms-1 inline-flex rounded-md p-0.5 text-muted-foreground hover:text-foreground"
           >
             <ExternalLink className="h-3 w-3" />
           </button>
@@ -361,7 +361,7 @@ export function AccountEventsPage() {
     return (
       <Page>
         <Button variant="ghost" size="sm" onClick={() => navigate("trading-accounts")} className="w-fit">
-          <ArrowLeft className="mr-1 h-4 w-4" /> Back
+          <ArrowLeft className="me-1 h-4 w-4" /> Back
         </Button>
         <p className="text-muted-foreground">Account not found.</p>
       </Page>
@@ -376,7 +376,7 @@ export function AccountEventsPage() {
         className="w-fit"
         onClick={() => navigate("account-workspace", { id: account.id })}
       >
-        <ArrowLeft className="mr-1 h-4 w-4" /> Back to Account
+        <ArrowLeft className="me-1 h-4 w-4" /> Back to Account
       </Button>
 
       <PageHeader
@@ -438,7 +438,7 @@ export function AccountEventsPage() {
           <Filter className="h-3.5 w-3.5" />
           <span>Filters</span>
           {activeFilters > 0 ? (
-            <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+            <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
               {activeFilters}
             </Badge>
           ) : null}
@@ -480,7 +480,7 @@ export function AccountEventsPage() {
             <X className="h-3 w-3" /> Clear
           </Button>
         ) : null}
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ms-auto text-xs text-muted-foreground">
           {filtered.length} of {events.length} events
         </span>
       </div>

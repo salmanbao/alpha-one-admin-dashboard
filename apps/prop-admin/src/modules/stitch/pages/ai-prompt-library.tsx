@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -96,7 +96,7 @@ const INITIAL_PROMPTS: PromptTemplate[] = [
     tags: ["#ofac", "#finma", "#pep"],
     model: "GPT-4o mini (Fallback)",
     modelBadge: "GPT-4o mini",
-    modelDotClass: "bg-tsc",
+    modelDotClass: "bg-muted-foreground",
     runs30d: 5120,
     runSharePct: 38,
     status: "Published",
@@ -153,7 +153,7 @@ const INITIAL_PROMPTS: PromptTemplate[] = [
     tags: ["#fix44", "#slippage"],
     model: "Llama 3.1 8B",
     modelBadge: "Llama 3.1 8B",
-    modelDotClass: "bg-tsc",
+    modelDotClass: "bg-muted-foreground",
     runs30d: 120,
     runSharePct: 5,
     status: "Draft",
@@ -396,7 +396,7 @@ export function AiPromptLibraryStitchPage() {
       return;
     }
     const badge = draftModel.split(" (")[0];
-    const dot = badge.includes("Claude") ? "bg-primary" : badge.includes("Terra") ? "bg-tertiary" : "bg-tsc";
+    const dot = badge.includes("Claude") ? "bg-primary" : badge.includes("Terra") ? "bg-tertiary" : "bg-muted-foreground";
 
     if (isNewMode) {
       const newId = `#PRM-${8100 + prompts.length}`;
@@ -603,9 +603,9 @@ export function AiPromptLibraryStitchPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 bg-surface-container-low px-4 py-2.5 rounded-xl shadow-sm">
             <div className="flex items-center gap-2.5 text-xs">
               <span className="font-bold tracking-wider uppercase text-on-surface-variant/70 text-[11px]">Operations</span>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <span className="font-bold tracking-wider uppercase text-on-surface-variant/70 text-[11px]">AI &amp; Intelligence</span>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <span className="font-bold tracking-wider uppercase text-primary text-[11px]">Prompt Library</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -615,11 +615,11 @@ export function AiPromptLibraryStitchPage() {
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
                 </span>
                 <span className="font-bold uppercase tracking-wider text-[10px] text-primary">Prompt Registry: Active</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span className="text-on-surface-variant text-[11px]">Synced to Redis Vector Cache</span>
-                <span className="text-outline-variant">·</span>
-                <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] font-mono font-semibold text-tsc">Schema v3.4</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
+                <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-[10px] font-mono font-semibold text-muted-foreground">Schema v3.4</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span className="text-[11px] text-on-surface-variant">Gateways: Bedrock / OpenAI / vLLM</span>
               </div>
               <div className="relative">
@@ -629,12 +629,12 @@ export function AiPromptLibraryStitchPage() {
                   type="button"
                   onClick={() => setTenantMenuOpen((v) => !v)}
                 >
-                  <MsIcon name="apartment" className="text-[15px] text-primary" />
+                  <PortalIcon name="apartment" className="text-[15px] text-primary" />
                   <span>{selectedTenant}</span>
-                  <MsIcon name="expand_more" className="text-[14px] text-on-surface-variant" />
+                  <PortalIcon name="expand_more" className="text-[14px] text-on-surface-variant" />
                 </button>
                 {tenantMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-xl bg-surface-container-lowest shadow-xl border border-outline-variant/20 py-1.5 z-30">
+                  <div className="absolute end-0 mt-2 w-64 rounded-xl bg-surface-container-lowest shadow-xl border border-border/20 py-1.5 z-30">
                     {TENANTS.map((t) => (
                       <button
                         key={t}
@@ -649,7 +649,7 @@ export function AiPromptLibraryStitchPage() {
                         }}
                       >
                         <span>{t}</span>
-                        {selectedTenant === t && <MsIcon name="check" className="text-[15px] text-primary" />}
+                        {selectedTenant === t && <PortalIcon name="check" className="text-[15px] text-primary" />}
                       </button>
                     ))}
                   </div>
@@ -661,7 +661,7 @@ export function AiPromptLibraryStitchPage() {
           <div className="flex flex-wrap items-start justify-between gap-6 pb-1">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-2xl bg-primary-fixed flex items-center justify-center shadow-sm flex-shrink-0">
-                <MsIcon name="menu_book" className="text-primary text-[30px]" fill />
+                <PortalIcon name="menu_book" className="text-primary text-[30px]" fill />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-3 flex-wrap">
@@ -670,7 +670,7 @@ export function AiPromptLibraryStitchPage() {
                     v3.4-Enterprise
                   </span>
                   <span className="flex items-center gap-1 text-[12px] text-primary font-semibold px-2 py-0.5 rounded-md bg-primary-fixed/60">
-                    <MsIcon name="lock" className="text-[14px]" />
+                    <PortalIcon name="lock" className="text-[14px]" />
                     WORM Immutable Store
                   </span>
                 </div>
@@ -685,15 +685,15 @@ export function AiPromptLibraryStitchPage() {
                 type="button"
                 onClick={() => setImportOpen(true)}
               >
-                <MsIcon name="file_upload" className="text-[18px] text-tsc" />
+                <PortalIcon name="file_upload" className="text-[18px] text-muted-foreground" />
                 <span>Import JSON Bundle</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-md hover:bg-surface-tint active:scale-[0.99] transition-all"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm shadow-md hover:bg-surface-tint active:scale-[0.99] transition-all"
                 type="button"
                 onClick={startNewPrompt}
               >
-                <MsIcon name="add" className="text-[18px]" />
+                <PortalIcon name="add" className="text-[18px]" />
                 <span>New Prompt</span>
               </button>
             </div>
@@ -704,14 +704,14 @@ export function AiPromptLibraryStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Total Prompts</span>
                 <span className="w-8 h-8 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                  <MsIcon name="auto_stories" className="text-[18px]" />
+                  <PortalIcon name="auto_stories" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
                 <div className="font-headline text-3xl font-bold text-on-surface">{prompts.length}</div>
                 <div className="flex items-center gap-1.5 mt-1.5 text-xs text-on-surface-variant">
                   <span className="inline-flex items-center text-primary font-bold">
-                    <MsIcon name="arrow_upward" className="text-[14px]" />
+                    <PortalIcon name="arrow_upward" className="text-[14px]" />
                     +6
                   </span>
                   <span>this month · Across 7 operational domains</span>
@@ -721,8 +721,8 @@ export function AiPromptLibraryStitchPage() {
             <div className="bg-surface-container-low p-5 rounded-2xl shadow-sm flex flex-col justify-between hover:bg-surface-container transition-colors">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Published</span>
-                <span className="w-8 h-8 rounded-xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed-variant">
-                  <MsIcon name="check_circle" className="text-[18px]" />
+                <span className="w-8 h-8 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed-variant">
+                  <PortalIcon name="check_circle" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
@@ -737,13 +737,13 @@ export function AiPromptLibraryStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Drafts / In Review</span>
                 <span className="w-8 h-8 rounded-xl bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed-variant">
-                  <MsIcon name="pending" className="text-[18px]" />
+                  <PortalIcon name="pending" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
                 <div className="font-headline text-3xl font-bold text-tertiary">{draftCount}</div>
                 <div className="flex items-center gap-1.5 mt-1.5 text-xs text-on-surface-variant">
-                  <MsIcon name="shield" className="text-[14px] text-tertiary" />
+                  <PortalIcon name="shield" className="text-[14px] text-tertiary" />
                   <span>Awaiting risk officer sign-off</span>
                 </div>
               </div>
@@ -752,7 +752,7 @@ export function AiPromptLibraryStitchPage() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Most Used Template</span>
                 <span className="w-8 h-8 rounded-xl bg-secondary-container flex items-center justify-center text-on-secondary-container">
-                  <MsIcon name="bolt" className="text-[18px]" />
+                  <PortalIcon name="bolt" className="text-[18px]" />
                 </span>
               </div>
               <div className="mt-4">
@@ -762,8 +762,8 @@ export function AiPromptLibraryStitchPage() {
                 <div className="flex items-center gap-2 mt-1.5 text-xs text-on-surface-variant">
                   <span className="font-bold text-primary">{topPrompt.runs30d.toLocaleString()}</span>
                   <span>executions / 30d</span>
-                  <span className="text-outline-variant">·</span>
-                  <span className="text-on-primary-fixed-variant font-semibold">99.4% pass</span>
+                  <span className="text-muted-foreground/60">·</span>
+                  <span className="text-primary-foreground-fixed-variant font-semibold">99.4% pass</span>
                 </div>
               </div>
             </div>
@@ -772,9 +772,9 @@ export function AiPromptLibraryStitchPage() {
           <div className="bg-surface-container-low p-4 rounded-2xl shadow-sm space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
               <div className="md:col-span-4 relative">
-                <MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant" />
+                <PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-[18px] text-on-surface-variant" />
                 <input
-                  className="w-full pl-10 pr-4 py-2 text-xs rounded-xl bg-surface-container text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary shadow-none"
+                  className="w-full ps-10 pe-4 py-2 text-xs rounded-xl bg-surface-container text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:ring-2 focus:ring-primary shadow-none"
                   id="promptSearchInput"
                   placeholder="Search prompt templates by title, variable token, or prompt text..."
                   type="text"
@@ -844,13 +844,13 @@ export function AiPromptLibraryStitchPage() {
                   type="button"
                   onClick={resetFilters}
                 >
-                  <MsIcon name="restart_alt" className="text-[16px]" />
+                  <PortalIcon name="restart_alt" className="text-[16px]" />
                   <span>Reset</span>
                 </button>
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 pt-1 border-none text-xs">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant/70 pr-1">Tag Filters:</span>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant/70 pe-1">Tag Filters:</span>
               {activeTags.length === 0 && (
                 <span className="text-[11px] text-on-surface-variant">None active (showing all tags)</span>
               )}
@@ -869,7 +869,7 @@ export function AiPromptLibraryStitchPage() {
                       setPage(1);
                     }}
                   >
-                    <MsIcon name="close" className="text-[13px]" />
+                    <PortalIcon name="close" className="text-[13px]" />
                   </button>
                 </span>
               ))}
@@ -897,11 +897,11 @@ export function AiPromptLibraryStitchPage() {
                     value={newTagFilterInput}
                     onChange={(e) => setNewTagFilterInput(e.target.value)}
                   />
-                  <button className="px-2 py-1 rounded-full bg-primary text-on-primary text-[11px] font-bold" type="submit">
+                  <button className="px-2 py-1 rounded-full bg-primary text-primary-foreground text-[11px] font-bold" type="submit">
                     Add
                   </button>
                   <button
-                    className="px-2 py-1 rounded-full bg-surface-container text-tsc text-[11px]"
+                    className="px-2 py-1 rounded-full bg-surface-container text-muted-foreground text-[11px]"
                     type="button"
                     onClick={() => {
                       setAddingTagFilter(false);
@@ -917,7 +917,7 @@ export function AiPromptLibraryStitchPage() {
                   type="button"
                   onClick={() => setAddingTagFilter(true)}
                 >
-                  <MsIcon name="add" className="text-[13px]" />
+                  <PortalIcon name="add" className="text-[13px]" />
                   <span>Add Tag</span>
                 </button>
               )}
@@ -932,7 +932,7 @@ export function AiPromptLibraryStitchPage() {
               <div className="px-6 py-4 flex items-center justify-between bg-surface-container-low">
                 <div className="flex items-center gap-3">
                   <h2 className="font-headline text-lg font-bold text-on-surface">Prompts</h2>
-                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-xs font-bold font-mono">
+                  <span className="px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-xs font-bold font-mono">
                     {filtered.length} templates
                   </span>
                 </div>
@@ -944,12 +944,12 @@ export function AiPromptLibraryStitchPage() {
                     onClick={() => setSortAsc((v) => !v)}
                   >
                     <span>Executions (30d)</span>
-                    <MsIcon name={sortAsc ? "arrow_upward" : "arrow_downward"} className="text-[14px]" />
+                    <PortalIcon name={sortAsc ? "arrow_upward" : "arrow_downward"} className="text-[14px]" />
                   </button>
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="bg-surface-container text-on-surface-variant font-bold text-[11px] tracking-wider uppercase">
                       <th className="py-3 px-5">Title &amp; Registry ID</th>
@@ -958,7 +958,7 @@ export function AiPromptLibraryStitchPage() {
                       <th className="py-3 px-4">Model Engine</th>
                       <th className="py-3 px-4">30d Runs</th>
                       <th className="py-3 px-4">Status</th>
-                      <th className="py-3 px-5 text-right">Actions</th>
+                      <th className="py-3 px-5 text-end">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y-0 text-on-surface">
@@ -973,9 +973,9 @@ export function AiPromptLibraryStitchPage() {
                         const isSelected = p.id === selectedId && !isNewMode;
                         const statusPill =
                           p.status === "Published"
-                            ? "bg-primary-fixed text-on-primary-fixed-variant"
+                            ? "bg-primary-fixed text-primary-foreground-fixed-variant"
                             : p.status === "Archived"
-                            ? "bg-error-container text-on-error-container"
+                            ? "bg-error-container text-destructive-foreground-container"
                             : "bg-tertiary-fixed text-on-tertiary-fixed-variant";
                         const statusDot =
                           p.status === "Published" ? "bg-primary" : p.status === "Archived" ? "bg-error" : "bg-tertiary";
@@ -1001,7 +1001,7 @@ export function AiPromptLibraryStitchPage() {
                                     {p.complianceTag && (
                                       <>
                                         <span>·</span>
-                                        <span className="text-tsc font-semibold">{p.complianceTag}</span>
+                                        <span className="text-muted-foreground font-semibold">{p.complianceTag}</span>
                                       </>
                                     )}
                                   </div>
@@ -1016,7 +1016,7 @@ export function AiPromptLibraryStitchPage() {
                             <td className="py-3.5 px-4">
                               <div className="flex flex-wrap gap-1 max-w-[140px]">
                                 {p.tags.slice(0, 3).map((t) => (
-                                  <span key={t} className="px-1.5 py-0.5 rounded bg-surface-container text-tsc text-[10px] font-mono">
+                                  <span key={t} className="px-1.5 py-0.5 rounded bg-surface-container text-muted-foreground text-[10px] font-mono">
                                     {t}
                                   </span>
                                 ))}
@@ -1042,11 +1042,11 @@ export function AiPromptLibraryStitchPage() {
                                 {p.status}
                               </span>
                             </td>
-                            <td className="py-3.5 px-5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                            <td className="py-3.5 px-5 text-end whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                               <div className="flex items-center justify-end gap-1">
                                 <button
                                   aria-label={`Test ${p.id} in Sandbox`}
-                                  className="px-2 py-1 rounded-lg bg-surface-container text-primary font-semibold text-[11px] hover:bg-primary hover:text-on-primary transition-all flex items-center gap-1"
+                                  className="px-2 py-1 rounded-lg bg-surface-container text-primary font-semibold text-[11px] hover:bg-primary hover:text-primary-foreground transition-all flex items-center gap-1"
                                   title="Test in Sandbox"
                                   type="button"
                                   onClick={() => {
@@ -1054,7 +1054,7 @@ export function AiPromptLibraryStitchPage() {
                                     setSo1(true);
                                   }}
                                 >
-                                  <MsIcon name="play_arrow" className="text-[13px]" />
+                                  <PortalIcon name="play_arrow" className="text-[13px]" />
                                   <span>Test</span>
                                 </button>
                                 <button
@@ -1064,7 +1064,7 @@ export function AiPromptLibraryStitchPage() {
                                   type="button"
                                   onClick={() => loadPromptIntoEditor(p)}
                                 >
-                                  <MsIcon name="edit" className="text-[16px]" />
+                                  <PortalIcon name="edit" className="text-[16px]" />
                                 </button>
                                 <button
                                   aria-label={`Clone ${p.id}`}
@@ -1073,7 +1073,7 @@ export function AiPromptLibraryStitchPage() {
                                   type="button"
                                   onClick={() => handleClonePrompt(p)}
                                 >
-                                  <MsIcon name="content_copy" className="text-[16px]" />
+                                  <PortalIcon name="content_copy" className="text-[16px]" />
                                 </button>
                               </div>
                             </td>
@@ -1105,7 +1105,7 @@ export function AiPromptLibraryStitchPage() {
                     <button
                       key={pg}
                       className={`px-2 py-1 rounded-lg text-xs font-bold ${
-                        pg === safePage ? "bg-primary text-on-primary" : "bg-surface-container-high text-on-surface hover:bg-surface-variant"
+                        pg === safePage ? "bg-primary text-primary-foreground" : "bg-surface-container-high text-on-surface hover:bg-surface-variant"
                       }`}
                       type="button"
                       onClick={() => setPage(pg)}
@@ -1129,15 +1129,15 @@ export function AiPromptLibraryStitchPage() {
               <div className="lg:col-span-5 bg-surface-container-low rounded-2xl shadow-md overflow-hidden flex flex-col transition-all" id="promptEditorSheet">
                 <div className="p-5 bg-surface-container flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-on-primary">
-                      <MsIcon name="security" className="text-[18px]" />
+                    <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground">
+                      <PortalIcon name="security" className="text-[18px]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-headline font-bold text-sm text-on-surface leading-tight">
                           {isNewMode ? "Create Prompt Template" : "Edit Prompt Template"}
                         </span>
-                        <span className="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-mono text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded bg-primary-fixed text-primary-foreground-fixed-variant font-mono text-[10px] font-bold">
                           {isNewMode ? "v1.0" : selectedPrompt.version}
                         </span>
                       </div>
@@ -1155,7 +1155,7 @@ export function AiPromptLibraryStitchPage() {
                         type="button"
                         onClick={() => setSo0(true)}
                       >
-                        <MsIcon name="archive" className="text-[16px]" />
+                        <PortalIcon name="archive" className="text-[16px]" />
                       </button>
                     )}
                     <button
@@ -1165,7 +1165,7 @@ export function AiPromptLibraryStitchPage() {
                       type="button"
                       onClick={() => setDiffOpen(true)}
                     >
-                      <MsIcon name="history" className="text-[16px]" />
+                      <PortalIcon name="history" className="text-[16px]" />
                     </button>
                     <button
                       aria-label="Close editor panel"
@@ -1174,7 +1174,7 @@ export function AiPromptLibraryStitchPage() {
                       type="button"
                       onClick={() => setEditorOpen(false)}
                     >
-                      <MsIcon name="close" className="text-[16px]" />
+                      <PortalIcon name="close" className="text-[16px]" />
                     </button>
                   </div>
                 </div>
@@ -1227,7 +1227,7 @@ export function AiPromptLibraryStitchPage() {
                       <span className="text-[10px] text-on-surface-variant font-mono">AWS Bedrock · eu-west-1</span>
                     </label>
                     <div className="flex items-center gap-2 p-2.5 rounded-xl bg-surface-container text-xs text-on-surface">
-                      <MsIcon name="smart_toy" className="text-[18px] text-primary" />
+                      <PortalIcon name="smart_toy" className="text-[18px] text-primary" />
                       <select
                         className="bg-transparent flex-1 focus:outline-none text-xs font-semibold text-on-surface"
                         value={draftModel}
@@ -1246,7 +1246,7 @@ export function AiPromptLibraryStitchPage() {
                       {draftTags.map((tag) => (
                         <span
                           key={tag}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-high text-tsc text-[11px] font-mono"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-high text-muted-foreground text-[11px] font-mono"
                         >
                           {tag}
                           <button
@@ -1255,7 +1255,7 @@ export function AiPromptLibraryStitchPage() {
                             type="button"
                             onClick={() => setDraftTags((prev) => prev.filter((t) => t !== tag))}
                           >
-                            <MsIcon name="close" className="text-[11px]" />
+                            <PortalIcon name="close" className="text-[11px]" />
                           </button>
                         </span>
                       ))}
@@ -1285,7 +1285,7 @@ export function AiPromptLibraryStitchPage() {
                     <div className="flex items-center justify-between">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1">
                         <span>System Prompt Scaffold</span>
-                        <MsIcon name="info" className="text-[14px] text-on-surface-variant" />
+                        <PortalIcon name="info" className="text-[14px] text-on-surface-variant" />
                       </label>
                       <span className="text-[10px] font-mono text-on-surface-variant">
                         ~{Math.max(12, Math.round(draftSystem.length / 4))} tokens
@@ -1302,23 +1302,23 @@ export function AiPromptLibraryStitchPage() {
                     <div className="flex items-center justify-between">
                       <label className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1">
                         <span>User Prompt Template</span>
-                        <MsIcon name="code" className="text-[14px] text-primary" />
+                        <PortalIcon name="code" className="text-[14px] text-primary" />
                       </label>
                       <button
-                        className="text-[11px] text-primary hover:text-on-primary-fixed-variant font-bold flex items-center gap-1"
+                        className="text-[11px] text-primary hover:text-primary-foreground-fixed-variant font-bold flex items-center gap-1"
                         type="button"
                         onClick={() => setMergePickerOpen((v) => !v)}
                       >
-                        <MsIcon name="data_object" className="text-[13px]" />
+                        <PortalIcon name="data_object" className="text-[13px]" />
                         <span>Insert Merge Field</span>
                       </button>
                     </div>
                     {mergePickerOpen && (
-                      <div className="p-2 rounded-xl bg-surface-container-lowest shadow-lg border border-outline-variant/20 flex flex-wrap gap-1.5">
+                      <div className="p-2 rounded-xl bg-surface-container-lowest shadow-lg border border-border/20 flex flex-wrap gap-1.5">
                         {MERGE_FIELDS.map((mf) => (
                           <button
                             key={mf}
-                            className="px-2 py-1 rounded bg-surface-container hover:bg-primary hover:text-on-primary text-primary font-mono text-[11px] font-semibold transition-colors"
+                            className="px-2 py-1 rounded bg-surface-container hover:bg-primary hover:text-primary-foreground text-primary font-mono text-[11px] font-semibold transition-colors"
                             type="button"
                             onClick={() => insertMergeField(mf)}
                           >
@@ -1344,10 +1344,10 @@ export function AiPromptLibraryStitchPage() {
                   <div className="p-3.5 rounded-xl bg-surface-container space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface flex items-center gap-1.5">
-                        <MsIcon name="variable_add" className="text-primary text-[15px]" />
+                        <PortalIcon name="variable_add" className="text-primary text-[15px]" />
                         <span>Detected Dynamic Variables ({detectedVars.length})</span>
                       </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-on-primary-fixed-variant font-mono">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed-variant font-mono">
                         All Resolved in Schema
                       </span>
                     </div>
@@ -1365,7 +1365,7 @@ export function AiPromptLibraryStitchPage() {
                     </div>
                     <p className="text-[11px] text-on-surface-variant leading-tight pt-1">
                       Variables are automatically bound from Kafka event stream{" "}
-                      <code className="font-mono text-tsc">market.fill.equities.ld4</code>.
+                      <code className="font-mono text-muted-foreground">market.fill.equities.ld4</code>.
                     </p>
                   </div>
                 </div>
@@ -1376,7 +1376,7 @@ export function AiPromptLibraryStitchPage() {
                       type="button"
                       onClick={() => setSo1(true)}
                     >
-                      <MsIcon name="bolt" className="text-[16px] text-tertiary" />
+                      <PortalIcon name="bolt" className="text-[16px] text-tertiary" />
                       <span>Run Test in Sandbox</span>
                     </button>
                     <button
@@ -1384,7 +1384,7 @@ export function AiPromptLibraryStitchPage() {
                       type="button"
                       onClick={() => setMergePickerOpen((v) => !v)}
                     >
-                      <MsIcon name="data_object" className="text-[16px]" />
+                      <PortalIcon name="data_object" className="text-[16px]" />
                       <span>Insert Field</span>
                     </button>
                   </div>
@@ -1397,11 +1397,11 @@ export function AiPromptLibraryStitchPage() {
                       Cancel
                     </button>
                     <button
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary font-semibold text-xs shadow-md hover:bg-surface-tint active:scale-[0.99] transition-all"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground font-semibold text-xs shadow-md hover:bg-surface-tint active:scale-[0.99] transition-all"
                       type="button"
                       onClick={handleSaveTemplate}
                     >
-                      <MsIcon name="verified" className="text-[16px]" />
+                      <PortalIcon name="verified" className="text-[16px]" />
                       <span>Save &amp; Publish Template</span>
                     </button>
                   </div>
@@ -1413,7 +1413,7 @@ export function AiPromptLibraryStitchPage() {
           <div className="p-4 rounded-2xl bg-surface-container-low shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-on-surface-variant">
             <div className="flex items-center gap-3">
               <span className="w-8 h-8 rounded-xl bg-tertiary-container flex items-center justify-center text-on-tertiary-container flex-shrink-0">
-                <MsIcon name="verified_user" className="text-[18px]" />
+                <PortalIcon name="verified_user" className="text-[18px]" />
               </span>
               <div>
                 <span className="font-bold text-on-surface">SEC Rule 17a-4, FINRA Rule 4511 &amp; SOX 404 Immutable Prompt Ledger:</span>{" "}
@@ -1421,7 +1421,7 @@ export function AiPromptLibraryStitchPage() {
               </div>
             </div>
             <div className="flex items-center gap-3 flex-shrink-0 font-mono text-[11px]">
-              <span className="px-2 py-1 rounded bg-surface-container text-tsc">Checksum: 0x8a92...b412</span>
+              <span className="px-2 py-1 rounded bg-surface-container text-muted-foreground">Checksum: 0x8a92...b412</span>
               <span className="px-2 py-1 rounded bg-surface-container text-on-surface-variant">Node: LDN-AI-PROMPT-01</span>
             </div>
           </div>
@@ -1444,24 +1444,24 @@ export function AiPromptLibraryStitchPage() {
                   <span className="w-1.5 h-1.5 rounded-full bg-error"></span>
                   PROMPT GOVERNANCE // ARCHIVE &amp; DEPRECATION
                 </span>
-                <span className="bg-surface-container px-2.5 py-1 rounded-md text-[10px] font-mono font-bold text-tsc">
+                <span className="bg-surface-container px-2.5 py-1 rounded-md text-[10px] font-mono font-bold text-muted-foreground">
                   REGISTRY: {selectedPrompt.id}
                 </span>
               </div>
               <button
                 aria-label="Close archive dialog"
-                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-tsc hover:text-on-surface flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-muted-foreground hover:text-on-surface flex items-center justify-center transition-colors"
                 id="modal-close-x"
                 title="Close dialog"
                 type="button"
                 onClick={() => setSo0(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-2xl bg-error/15 text-error flex items-center justify-center flex-shrink-0 shadow-sm mt-0.5">
-                <MsIcon name="warning" className="text-[28px]" fill />
+                <PortalIcon name="warning" className="text-[28px]" fill />
               </div>
               <div className="flex flex-col gap-1 min-w-0">
                 <h2 className="font-headline font-bold text-xl sm:text-2xl text-on-surface tracking-tight leading-snug">
@@ -1478,9 +1478,9 @@ export function AiPromptLibraryStitchPage() {
             </div>
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-tsc flex items-center justify-between">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
                   <span>Deprecation Enforcement Mode</span>
-                  <span className="text-[10px] font-normal text-tsc font-mono">ISO-27001 SEC-RULE-17A</span>
+                  <span className="text-[10px] font-normal text-muted-foreground font-mono">ISO-27001 SEC-RULE-17A</span>
                 </label>
                 <div className="flex flex-col gap-2">
                   <label className="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low hover:bg-surface-container cursor-pointer transition-colors">
@@ -1524,7 +1524,7 @@ export function AiPromptLibraryStitchPage() {
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-tsc">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Operational Justification &amp; Audit Memo <span className="text-error font-bold">*</span>
                 </label>
                 <textarea
@@ -1558,12 +1558,12 @@ export function AiPromptLibraryStitchPage() {
                 Cancel &amp; Retain Active
               </button>
               <button
-                className="bg-error hover:bg-error/90 text-on-error px-5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
+                className="bg-error hover:bg-error/90 text-destructive-foreground px-5 py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition-all"
                 id="confirm-archive-btn"
                 type="button"
                 onClick={handleConfirmArchive}
               >
-                <MsIcon name="pause_circle" className="text-[16px]" />
+                <PortalIcon name="pause_circle" className="text-[16px]" />
                 <span>Confirm &amp; Archive Prompt</span>
               </button>
             </div>
@@ -1582,14 +1582,14 @@ export function AiPromptLibraryStitchPage() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between pb-3">
-              <div className="space-y-1.5 pr-6">
+              <div className="space-y-1.5 pe-6">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary font-bold text-[10px] tracking-wider uppercase">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
                     Interactive Model Test Sandbox
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-secondary-container text-on-secondary-container font-semibold text-[10px] tracking-wide uppercase">
-                    <MsIcon name="dns" className="text-[13px] text-tertiary" />
+                    <PortalIcon name="dns" className="text-[13px] text-tertiary" />
                     Environment: Sandbox-LD4 (Run #{sandboxRunCount})
                   </span>
                 </div>
@@ -1608,15 +1608,15 @@ export function AiPromptLibraryStitchPage() {
                 type="button"
                 onClick={() => setSo1(false)}
               >
-                <MsIcon name="close" className="text-lg" />
+                <PortalIcon name="close" className="text-lg" />
               </button>
             </div>
-            <div className="overflow-y-auto flex-1 pr-1 space-y-4 pt-1">
+            <div className="overflow-y-auto flex-1 pe-1 space-y-4 pt-1">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="flex flex-col bg-surface-container-low p-3.5 rounded-xl space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
-                      <MsIcon name="data_object" className="text-base text-primary" />
+                      <PortalIcon name="data_object" className="text-base text-primary" />
                       <span className="font-bold text-xs text-on-surface">Runtime Variables Injection</span>
                     </div>
                     <select
@@ -1644,7 +1644,7 @@ export function AiPromptLibraryStitchPage() {
                           toast({ title: "Copied JSON payload", description: `${presetData.label} copied to clipboard.` });
                         }}
                       >
-                        <MsIcon name="content_copy" className="text-xs" />
+                        <PortalIcon name="content_copy" className="text-xs" />
                         <span>Copy</span>
                       </button>
                     </div>
@@ -1658,15 +1658,15 @@ export function AiPromptLibraryStitchPage() {
                       <span className="font-bold text-xs text-primary">Execution Succeeded (200 OK)</span>
                     </div>
                     <div className="flex items-center gap-1 text-[11px] font-mono font-semibold bg-surface-container-lowest px-2 py-0.5 rounded text-on-surface shadow-sm">
-                      <MsIcon name="timer" className="text-xs text-tertiary" />
+                      <PortalIcon name="timer" className="text-xs text-tertiary" />
                       <span>Latency: {presetData.latency}</span>
                     </div>
                   </div>
                   <div className="relative rounded-xl overflow-hidden shadow-sm bg-surface-container-lowest text-on-surface font-mono text-[11px] leading-relaxed">
                     <div className="flex items-center justify-between px-3 py-1.5 bg-surface-container text-[10px] text-on-surface-variant font-sans">
-                      <span className="font-semibold text-tsc uppercase tracking-wider text-[9px]">Model Response JSON ({draftModel})</span>
+                      <span className="font-semibold text-muted-foreground uppercase tracking-wider text-[9px]">Model Response JSON ({draftModel})</span>
                       <span className="text-primary font-semibold flex items-center gap-1 text-[10px]">
-                        <MsIcon name="task_alt" className="text-xs" />
+                        <PortalIcon name="task_alt" className="text-xs" />
                         Validated
                       </span>
                     </div>
@@ -1674,15 +1674,15 @@ export function AiPromptLibraryStitchPage() {
                   </div>
                   <div className="grid grid-cols-3 gap-1.5 text-center text-[10px]">
                     <div className="bg-surface-container-lowest p-1.5 rounded shadow-sm">
-                      <div className="text-tsc font-medium">Tokens</div>
+                      <div className="text-muted-foreground font-medium">Tokens</div>
                       <div className="font-mono font-bold text-on-surface">{presetData.tokens}</div>
                     </div>
                     <div className="bg-surface-container-lowest p-1.5 rounded shadow-sm">
-                      <div className="text-tsc font-medium">Inference Cost</div>
+                      <div className="text-muted-foreground font-medium">Inference Cost</div>
                       <div className="font-mono font-bold text-primary">{presetData.cost}</div>
                     </div>
                     <div className="bg-surface-container-lowest p-1.5 rounded shadow-sm">
-                      <div className="text-tsc font-medium">Schema Match</div>
+                      <div className="text-muted-foreground font-medium">Schema Match</div>
                       <div className="font-mono font-bold text-primary">100% Pass</div>
                     </div>
                   </div>
@@ -1691,12 +1691,12 @@ export function AiPromptLibraryStitchPage() {
             </div>
             <div className="pt-4 mt-3 border-t border-surface-container-high flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2 text-on-surface-variant font-mono text-[11px]">
-                <MsIcon name="lock_clock" className="text-xs text-primary" />
+                <PortalIcon name="lock_clock" className="text-xs text-primary" />
                 <span>Sandboxed (Zero Prod Impact)</span>
               </div>
               <div className="flex items-center gap-2.5 justify-end">
                 <button
-                  className="px-3 py-2 text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container rounded-xl transition-colors"
+                  className="px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container rounded-xl transition-colors"
                   id="close-btn"
                   type="button"
                   onClick={() => setSo1(false)}
@@ -1712,11 +1712,11 @@ export function AiPromptLibraryStitchPage() {
                     toast({ title: "Sandbox test re-executed", description: `${presetData.label} completed in ${presetData.latency}.` });
                   }}
                 >
-                  <MsIcon name="bolt" className="text-sm text-tertiary" />
+                  <PortalIcon name="bolt" className="text-sm text-tertiary" />
                   <span>Re-Run Test</span>
                 </button>
                 <button
-                  className="bg-primary hover:bg-[#3d6749] text-on-primary px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-1.5 transition-all shadow-sm"
+                  className="bg-primary hover:bg-[#3d6749] text-primary-foreground px-4 py-2.5 rounded-xl font-semibold text-xs flex items-center gap-1.5 transition-all shadow-sm"
                   id="apply-btn"
                   type="button"
                   onClick={() => {
@@ -1724,7 +1724,7 @@ export function AiPromptLibraryStitchPage() {
                     setSo1(false);
                   }}
                 >
-                  <MsIcon name="done_all" className="text-sm" />
+                  <PortalIcon name="done_all" className="text-sm" />
                   <span>Apply &amp; Return to Editor</span>
                 </button>
               </div>
@@ -1749,11 +1749,11 @@ export function AiPromptLibraryStitchPage() {
               </div>
               <button
                 aria-label="Close diff modal"
-                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-tsc hover:text-on-surface"
+                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-muted-foreground hover:text-on-surface"
                 type="button"
                 onClick={() => setDiffOpen(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="rounded-xl bg-surface-container-low p-4 font-mono text-[11px] space-y-2">
@@ -1763,7 +1763,7 @@ export function AiPromptLibraryStitchPage() {
             </div>
             <div className="flex justify-end">
               <button
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
                 type="button"
                 onClick={() => setDiffOpen(false)}
               >
@@ -1787,11 +1787,11 @@ export function AiPromptLibraryStitchPage() {
               <h2 className="font-headline font-bold text-lg text-on-surface">Import JSON Prompt Bundle</h2>
               <button
                 aria-label="Close import modal"
-                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-tsc hover:text-on-surface"
+                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-muted-foreground hover:text-on-surface"
                 type="button"
                 onClick={() => setImportOpen(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <textarea
@@ -1808,7 +1808,7 @@ export function AiPromptLibraryStitchPage() {
                 Cancel
               </button>
               <button
-                className="px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
                 type="button"
                 onClick={handleImportBundle}
               >

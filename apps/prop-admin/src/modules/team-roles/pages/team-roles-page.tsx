@@ -840,7 +840,7 @@ export function TeamRolesPage() {
             type="button"
             onClick={() => setActiveTab("staff")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeTab === "staff" && "ring-2 ring-primary/30",
             )}
           >
@@ -856,7 +856,7 @@ export function TeamRolesPage() {
             type="button"
             onClick={() => setActiveTab("roles")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeTab === "roles" && "ring-2 ring-primary/30",
             )}
           >
@@ -871,7 +871,7 @@ export function TeamRolesPage() {
             type="button"
             onClick={() => setActiveTab("matrix")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               activeTab === "matrix" && "ring-2 ring-primary/30",
             )}
           >
@@ -886,7 +886,7 @@ export function TeamRolesPage() {
           <button
             type="button"
             onClick={() => navigate("settings", { tab: "modules" })}
-            className="block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <MetricCard
               label="Entitled Firm Modules"
@@ -911,7 +911,7 @@ export function TeamRolesPage() {
             >
               <Users className="h-3.5 w-3.5" />
               <span>Staff & Sub-Admins</span>
-              <span className="ml-0.5 font-mono text-[11px] opacity-80 tabular-nums">
+              <span className="ms-0.5 font-mono text-[11px] opacity-80 tabular-nums">
                 ({store.staff.length})
               </span>
             </Button>
@@ -926,7 +926,7 @@ export function TeamRolesPage() {
             >
               <Shield className="h-3.5 w-3.5" />
               <span>Roles & Resource Access</span>
-              <span className="ml-0.5 font-mono text-[11px] opacity-80 tabular-nums">
+              <span className="ms-0.5 font-mono text-[11px] opacity-80 tabular-nums">
                 ({store.roles.length})
               </span>
             </Button>
@@ -965,13 +965,13 @@ export function TeamRolesPage() {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       placeholder="Search name, email, desk..."
                       aria-label="Search staff members"
                       value={staffSearch}
                       onChange={(e) => setStaffSearch(e.target.value)}
-                      className="h-8 w-[210px] pl-8 text-xs"
+                      className="h-8 w-[210px] ps-8 text-xs"
                     />
                   </div>
                   <Select value={staffRoleFilter} onValueChange={setStaffRoleFilter}>
@@ -1033,7 +1033,7 @@ export function TeamRolesPage() {
 
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-y border-border bg-muted/30 text-muted-foreground">
                       <th className="px-4 py-2.5 font-semibold">Operator</th>
@@ -1042,7 +1042,7 @@ export function TeamRolesPage() {
                       <th className="px-4 py-2.5 font-semibold">Security &amp; Last Active</th>
                       <th className="px-4 py-2.5 font-semibold">Desk / Region</th>
                       <th className="px-4 py-2.5 font-semibold">Status</th>
-                      <th className="px-4 py-2.5 text-right font-semibold">Actions</th>
+                      <th className="px-4 py-2.5 text-end font-semibold">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -1126,7 +1126,7 @@ export function TeamRolesPage() {
                                 {member.status.charAt(0).toUpperCase() + member.status.slice(1)}
                               </StatusBadge>
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-4 py-3 text-end">
                               <div className="inline-flex items-center justify-end gap-1">
                                 <Button
                                   type="button"
@@ -1152,11 +1152,11 @@ export function TeamRolesPage() {
                                   </DropdownMenuTrigger>
                                   <DropdownMenuContent align="end" className="w-52 text-xs">
                                     <DropdownMenuItem onClick={() => setInspectingStaff(member)}>
-                                      <Eye className="mr-2 h-3.5 w-3.5" />
+                                      <Eye className="me-2 h-3.5 w-3.5" />
                                       <span>Inspect Effective Access</span>
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => handleOpenReassign(member)}>
-                                      <Edit3 className="mr-2 h-3.5 w-3.5" />
+                                      <Edit3 className="me-2 h-3.5 w-3.5" />
                                       <span>Change Role & Desk Scope</span>
                                     </DropdownMenuItem>
                                     <DropdownMenuSeparator />
@@ -1165,7 +1165,7 @@ export function TeamRolesPage() {
                                         onClick={() => setPendingSuspendStaff(member)}
                                         className="text-destructive focus:text-destructive"
                                       >
-                                        <Lock className="mr-2 h-3.5 w-3.5" />
+                                        <Lock className="me-2 h-3.5 w-3.5" />
                                         <span>Suspend Access</span>
                                       </DropdownMenuItem>
                                     ) : member.status === "suspended" ? (
@@ -1173,12 +1173,12 @@ export function TeamRolesPage() {
                                         onClick={() => handleToggleSuspend(member)}
                                         className="text-emerald-700 dark:text-emerald-400"
                                       >
-                                        <Unlock className="mr-2 h-3.5 w-3.5" />
+                                        <Unlock className="me-2 h-3.5 w-3.5" />
                                         <span>Reactivate Access</span>
                                       </DropdownMenuItem>
                                     ) : member.status === "invited" ? (
                                       <DropdownMenuItem onClick={() => handleResendInvite(member)}>
-                                        <Mail className="mr-2 h-3.5 w-3.5" />
+                                        <Mail className="me-2 h-3.5 w-3.5" />
                                         <span>Resend Invite Link</span>
                                       </DropdownMenuItem>
                                     ) : null}
@@ -1189,7 +1189,7 @@ export function TeamRolesPage() {
                                           onClick={() => setPendingOffboardStaff(member)}
                                           className="text-destructive focus:text-destructive"
                                         >
-                                          <Trash2 className="mr-2 h-3.5 w-3.5" />
+                                          <Trash2 className="me-2 h-3.5 w-3.5" />
                                           <span>Offboard & Revoke All</span>
                                         </DropdownMenuItem>
                                       </>
@@ -1216,13 +1216,13 @@ export function TeamRolesPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 p-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                  <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     placeholder="Search roles or descriptions..."
                     aria-label="Search roles"
                     value={roleSearch}
                     onChange={(e) => setRoleSearch(e.target.value)}
-                    className="h-8 w-[220px] pl-8 text-xs"
+                    className="h-8 w-[220px] ps-8 text-xs"
                   />
                 </div>
                 <Select value={roleTypeFilter} onValueChange={setRoleTypeFilter}>
@@ -1306,7 +1306,7 @@ export function TeamRolesPage() {
                         type="button"
                         onClick={() => setSelectedRoleId(role.id)}
                         className={cn(
-                          "w-full rounded-lg border bg-card p-3.5 text-left transition-colors",
+                          "w-full rounded-lg border bg-card p-3.5 text-start transition-colors",
                           isSelected
                             ? "border-primary bg-accent/30"
                             : "border-border hover:border-primary/40 hover:bg-muted/30",
@@ -1343,7 +1343,7 @@ export function TeamRolesPage() {
                             <strong className="text-foreground">{role.assignedUsersCount}</strong>{" "}
                             staff
                           </span>
-                          <span className="ml-auto inline-flex items-center gap-1">
+                          <span className="ms-auto inline-flex items-center gap-1">
                             {role.source === "platform" ? (
                               <>
                                 <Globe className="h-3 w-3" />
@@ -1564,7 +1564,7 @@ export function TeamRolesPage() {
                                           {mod.name}
                                         </span>
                                         {!entitled && level !== "None" ? (
-                                          <span className="ml-2 text-[10px] text-amber-700 dark:text-amber-400">
+                                          <span className="ms-2 text-[10px] text-amber-700 dark:text-amber-400">
                                             (not enabled)
                                           </span>
                                         ) : null}
@@ -1650,10 +1650,10 @@ export function TeamRolesPage() {
 
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead>
                     <tr className="border-y border-border bg-muted/30">
-                      <th className="sticky left-0 z-10 min-w-[230px] bg-muted/95 px-4 py-3 font-semibold text-foreground">
+                      <th className="sticky start-0 z-10 min-w-[230px] bg-muted/95 px-4 py-3 font-semibold text-foreground">
                         Module Resource
                       </th>
                       {store.roles.map((role) => {
@@ -1708,7 +1708,7 @@ export function TeamRolesPage() {
                           const entitled = isModuleEnabledForFirm(mod.catalogId);
                           return (
                             <tr key={mod.id} className="transition-colors hover:bg-muted/20">
-                              <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
+                              <td className="sticky start-0 z-10 bg-card px-4 py-2.5">
                                 <div className="font-medium text-foreground">{mod.name}</div>
                                 {!entitled ? (
                                   <span className="text-[10px] text-amber-700 dark:text-amber-400">
@@ -1770,7 +1770,7 @@ export function TeamRolesPage() {
 
                   <tfoot>
                     <tr className="border-t border-border bg-muted/30 font-mono text-[11px] tabular-nums">
-                      <td className="sticky left-0 z-10 bg-muted/95 px-4 py-2.5 font-sans font-semibold text-foreground">
+                      <td className="sticky start-0 z-10 bg-muted/95 px-4 py-2.5 font-sans font-semibold text-foreground">
                         Total Coverage &amp; Cap
                       </td>
                       {store.roles.map((role) => {
@@ -1847,7 +1847,7 @@ export function TeamRolesPage() {
                 role="alert"
                 className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
               >
-                <ul className="list-disc space-y-0.5 pl-4">
+                <ul className="list-disc space-y-0.5 ps-4">
                   {inviteErrors.map((err) => (
                     <li key={err}>{err}</li>
                   ))}

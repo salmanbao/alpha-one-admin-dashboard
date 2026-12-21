@@ -112,7 +112,7 @@ export function TenantBlueprintsPage() {
               if (blueprints[0]) setCloneBlueprintId(blueprints[0].id);
             }}
           >
-            <CopyPlus className="mr-1.5 h-3.5 w-3.5" />
+            <CopyPlus className="me-1.5 h-3.5 w-3.5" />
             Clone Golden Blueprint
           </Button>
         }
@@ -162,7 +162,7 @@ export function TenantBlueprintsPage() {
                 </CardDescription>
               </div>
               <Button size="sm" variant="outline" onClick={() => setCloneBlueprintId(blueprint.id)}>
-                <CopyPlus className="mr-1.5 h-3.5 w-3.5" />
+                <CopyPlus className="me-1.5 h-3.5 w-3.5" />
                 Launch Sister Brand
               </Button>
             </CardHeader>
@@ -193,7 +193,7 @@ export function TenantBlueprintsPage() {
                         disabled={diffs.length === 0}
                         onClick={() => handleReconcile(blueprint.id, sibling.tenantId, sibling.tenantName)}
                       >
-                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                        <RefreshCw className="me-1.5 h-3.5 w-3.5" />
                         Reconcile Drift
                       </Button>
                     </div>

@@ -45,7 +45,7 @@ export function LinkTrackingPage(){
 
   const err = useMemo(()=>{ const e:string[]=[]; if(form.medium&&!mediumValid(form.medium)) e.push(`Medium "${form.medium}" outside taxonomy`); if(form.source&&!sourceValid(form.source)) e.push(`Source "${form.source}" outside taxonomy`); return e; },[form.medium,form.source]);
   const cols: Column<TrackedLink>[] = [
-    {key:"slug",header:"Link",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>setDetail(r)}>{r.slug}<span className="block text-[10px] text-muted-foreground font-normal">{r.destination}</span></button>},
+    {key:"slug",header:"Link",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>setDetail(r)}>{r.slug}<span className="block text-[10px] text-muted-foreground font-normal">{r.destination}</span></button>},
     {key:"tags",header:"Tags",cell:r=><span className="text-[10px]">{r.campaign||"—"} · {r.source} / {r.medium} / {r.content||"—"}</span>},
     {key:"clicks",header:"Clicks",numeric:true,cell:r=>r.clicks.toLocaleString()},
     {key:"conv",header:"Conversions",numeric:true,cell:r=>r.conversions},
@@ -66,7 +66,7 @@ export function LinkTrackingPage(){
   return (
     <Page>
       <PageHeader title="Link Tracking & UTM Manager" description="Governed tracking links with canonical tag taxonomy, QR, expiry/password; clicks + conversions attribute under attribution windows." icon={Link2}
-        actions={<div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>setBulk(true)}>Bulk CSV</Button><Button size="sm" onClick={()=>setOpen(true)}><Plus className="mr-1 h-4 w-4"/>New link</Button></div>} />
+        actions={<div className="flex gap-2"><Button size="sm" variant="outline" onClick={()=>setBulk(true)}>Bulk CSV</Button><Button size="sm" onClick={()=>setOpen(true)}><Plus className="me-1 h-4 w-4"/>New link</Button></div>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-4"><MetricCard label="Tracked links" value={String(rows.length)}/><MetricCard label="Clicks" value={rows.reduce((s,r)=>s+r.clicks,0).toLocaleString()}/><MetricCard label="Conversions" value={String(rows.reduce((s,r)=>s+r.conversions,0))} tone="positive"/><MetricCard label="Expiring (7d)" value={String(rows.filter(r=>r.expiresAt&&new Date(r.expiresAt).getTime()-Date.now()<7*86400000).length)} tone="warning"/></div>
         <p className="text-[11px] text-muted-foreground flex items-center gap-1"><AlertTriangle className="h-3 w-3"/>Taxonomy — mediums: {ALLOWED_MEDIUMS.join(", ")}; sources: {ALLOWED_SOURCES.join(", ")}. Free-text outside the set is blocked (AC-2).</p>
@@ -104,7 +104,7 @@ export function LinkTrackingPage(){
               <DialogFooter>
                 <Button variant="outline" onClick={() => setQrTarget(null)}>Close</Button>
                 <Button onClick={downloadQrPng} disabled={!qrDataUrl}>
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  <Download className="me-1.5 h-3.5 w-3.5" />
                   Download PNG
                 </Button>
               </DialogFooter>

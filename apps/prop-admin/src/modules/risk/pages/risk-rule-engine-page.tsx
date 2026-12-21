@@ -257,7 +257,7 @@ export function RiskRuleEnginePage() {
                 toast({ title: "Alert acknowledged", description: `${a.ruleName} on ${a.accountLogin ?? a.accountId} acknowledged.` });
               }}
             >
-              <CheckCircle2 className="mr-1 h-3 w-3 text-emerald-600" /> Ack
+              <CheckCircle2 className="me-1 h-3 w-3 text-emerald-600" /> Ack
             </Button>
           ) : (
             <Badge variant="secondary" className="text-[10px]">Acked</Badge>
@@ -269,7 +269,7 @@ export function RiskRuleEnginePage() {
             disabled={escalatedAlertIds.has(a.id)}
             onClick={() => handleEscalateAlert(a)}
           >
-            <ShieldAlert className="mr-1 h-3 w-3 text-amber-600" />
+            <ShieldAlert className="me-1 h-3 w-3 text-amber-600" />
             {escalatedAlertIds.has(a.id) ? "Escalated" : "Escalate"}
           </Button>
           <Button
@@ -278,7 +278,7 @@ export function RiskRuleEnginePage() {
             className="h-7 px-2 text-[11px]"
             onClick={() => navigate("account-workspace", { id: a.accountId })}
           >
-            <ExternalLink className="mr-1 h-3 w-3" /> Account
+            <ExternalLink className="me-1 h-3 w-3" /> Account
           </Button>
         </div>
       ),
@@ -304,7 +304,7 @@ export function RiskRuleEnginePage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold">Rules</h2>
           <Button onClick={openCreate} size="sm" disabled={!canConfigure} title={canConfigure ? undefined : "Requires Risk Rule Configuration access"}>
-            <Plus className="mr-1 h-4 w-4" /> New rule
+            <Plus className="me-1 h-4 w-4" /> New rule
           </Button>
         </div>
         <div className="space-y-2">
@@ -562,7 +562,7 @@ function LadderRungPanel() {
                   title={canConfigure ? undefined : "Requires Risk Rule Configuration access"}
                   onClick={() => setResetTarget({ accountId: id, login, rung })}
                 >
-                  <RotateCcw className="mr-1 h-3 w-3" /> Reset
+                  <RotateCcw className="me-1 h-3 w-3" /> Reset
                 </Button>
               )}
             </div>

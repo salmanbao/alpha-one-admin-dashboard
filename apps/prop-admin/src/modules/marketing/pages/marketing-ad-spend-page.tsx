@@ -60,7 +60,7 @@ export function MarketingAdSpendPage() {
   const overlaps = rows.filter(r=>r.status==="overlap");
 
   const cols: Column<SpendRow>[] = [
-    { key:"campaign", header:"Campaign", sortValue:r=>r.campaign, cell:r=> <button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>setDrill(r)}>{r.campaign}</button> },
+    { key:"campaign", header:"Campaign", sortValue:r=>r.campaign, cell:r=> <button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>setDrill(r)}>{r.campaign}</button> },
     { key:"provider", header:"Provider", cell:r=> <span className="text-xs">{r.provider}<span className="block text-[10px] text-muted-foreground">{r.account}</span></span> },
     { key:"source", header:"Source", cell:r=> <Badge variant={r.source==="auto"?"secondary":"outline"} className="text-[10px]">{r.source==="auto"?"Auto":"Manual"}</Badge> },
     { key:"status", header:"Status", cell:r=> <StatusBadge tone={r.status==="synced"?"success":r.status==="pending"?"warning":"danger"}>{r.status==="overlap"?"Overlap flagged":r.status}</StatusBadge> },
@@ -81,7 +81,7 @@ export function MarketingAdSpendPage() {
   return (
     <Page>
       <PageHeader title="Ad Spend" description="Provider-ingested spend with reconciliation — overlaps are surfaced, never double-counted." icon={Megaphone}
-        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>navigate("marketing-ad-accounts")}><Plug className="mr-1 h-4 w-4" />Ad Accounts</Button><Button variant="outline" size="sm" onClick={()=>{ exportToCsv(filtered.map(r=>({campaign:r.campaign,provider:r.provider,source:r.source,status:r.status,spend:r.spend})), [{key:"campaign",header:"Campaign",value:r=>r.campaign},{key:"provider",header:"Provider",value:r=>r.provider},{key:"source",header:"Source",value:r=>r.source},{key:"status",header:"Status",value:r=>r.status},{key:"spend",header:"Spend",value:r=>r.spend}], "ad-spend.csv"); }}><Download className="mr-1 h-4 w-4" />Export</Button></div>} />
+        actions={<div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>navigate("marketing-ad-accounts")}><Plug className="me-1 h-4 w-4" />Ad Accounts</Button><Button variant="outline" size="sm" onClick={()=>{ exportToCsv(filtered.map(r=>({campaign:r.campaign,provider:r.provider,source:r.source,status:r.status,spend:r.spend})), [{key:"campaign",header:"Campaign",value:r=>r.campaign},{key:"provider",header:"Provider",value:r=>r.provider},{key:"source",header:"Source",value:r=>r.source},{key:"status",header:"Status",value:r=>r.status},{key:"spend",header:"Spend",value:r=>r.spend}], "ad-spend.csv"); }}><Download className="me-1 h-4 w-4" />Export</Button></div>} />
       <PageContent>
         {overlaps.length>0 && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
@@ -122,7 +122,7 @@ export function MarketingAdSpendPage() {
                     <p className="truncate text-xs font-medium">{b.campaign}</p>
                     <p className="text-[10px] text-muted-foreground">{b.provider} · <span className="font-mono">{b.adAccountId}</span> · approved by {b.approvedBy} · v{b.version}</p>
                   </div>
-                  <div className="text-right text-xs tabular-nums">
+                  <div className="text-end text-xs tabular-nums">
                     <p>${b.dailyCap}/day · ${b.monthlyCap.toLocaleString()}/mo</p>
                     <p className="text-[10px] text-muted-foreground">approved {new Date(b.approvedAt).toLocaleDateString()}</p>
                   </div>
@@ -157,7 +157,7 @@ export function MarketingAdSpendPage() {
             <div className="mt-4 space-y-3">
               <div className="grid grid-cols-2 gap-2 text-sm">{[["Impressions",drill.impressions.toLocaleString()],["Clicks",drill.clicks.toLocaleString()],["Spend",`$${drill.spend.toLocaleString()}`],["CTR",`${drill.ctr}%`],["CPL",`$${drill.cpl}`],["Source",drill.source],["Status",drill.status]].map(([k,v])=><div key={k as string} className="rounded border p-2"><p className="text-[10px] uppercase text-muted-foreground">{k}</p><p className="font-medium">{v as string}</p></div>)}</div>
               <div className="rounded-lg border p-3"><p className="mb-2 text-xs font-semibold">30-day spend trend</p><AreaSeries data={trend} xKey="name" yKey="spend" height={140} color="hsl(var(--primary))" /></div>
-              {drill.source==="auto" && <Button variant="outline" size="sm" onClick={()=>{ const target = drill.provider; setDrill(null); navigate("marketing-ad-accounts", { provider: target }); }}><ExternalLink className="mr-1 h-3.5 w-3.5" />Open in {drill.provider}</Button>}
+              {drill.source==="auto" && <Button variant="outline" size="sm" onClick={()=>{ const target = drill.provider; setDrill(null); navigate("marketing-ad-accounts", { provider: target }); }}><ExternalLink className="me-1 h-3.5 w-3.5" />Open in {drill.provider}</Button>}
             </div></>}
         </SheetContent>
       </Sheet>

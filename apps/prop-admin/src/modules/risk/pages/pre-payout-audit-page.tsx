@@ -251,13 +251,13 @@ export function PrePayoutAuditPage() {
                 </CardHeader>
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full text-start text-xs">
                       <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                         <tr>
                           <th className="px-4 py-2.5">Deduct</th>
                           <th className="px-4 py-2.5">Ticket &amp; Symbol</th>
-                          <th className="px-4 py-2.5 text-right">Lots / Hold</th>
-                          <th className="px-4 py-2.5 text-right">Trade P&amp;L</th>
+                          <th className="px-4 py-2.5 text-end">Lots / Hold</th>
+                          <th className="px-4 py-2.5 text-end">Trade P&amp;L</th>
                           <th className="px-4 py-2.5">Automated Risk Flags</th>
                         </tr>
                       </thead>
@@ -277,7 +277,7 @@ export function PrePayoutAuditPage() {
                                   className="h-7 px-2 text-[11px]"
                                   onClick={() => togglePrePayoutTicketDeduction(activeCase.id, trade.ticketId)}
                                 >
-                                  <Scissors className="mr-1 h-3 w-3" />
+                                  <Scissors className="me-1 h-3 w-3" />
                                   {isDeducted ? "Deducted" : "Deduct"}
                                 </Button>
                               </td>
@@ -289,13 +289,13 @@ export function PrePayoutAuditPage() {
                                   {trade.tradingDay} · Margin {trade.marginUsedPct}%
                                 </div>
                               </td>
-                              <td className="px-4 py-3 text-right font-mono tabular-nums">
+                              <td className="px-4 py-3 text-end font-mono tabular-nums">
                                 <div>{trade.lots.toFixed(2)}L</div>
                                 <div className="text-[10.5px] text-muted-foreground">
                                   {trade.durationSeconds}s
                                 </div>
                               </td>
-                              <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                              <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                                 <span className={isDeducted ? "line-through text-rose-600" : "text-emerald-600 dark:text-emerald-400"}>
                                   +{formatCurrency(trade.pnlUsd, tenant.currency)}
                                 </span>

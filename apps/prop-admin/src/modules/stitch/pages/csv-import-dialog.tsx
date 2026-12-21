@@ -160,7 +160,7 @@ export function CsvImportDialogStitchPage() {
               Back to Staff Directory
             </Button>
             <Button size="sm" variant="outline" onClick={handleDownloadTemplate}>
-              <Download className="mr-1.5 h-4 w-4" /> Staff CSV Template
+              <Download className="me-1.5 h-4 w-4" /> Staff CSV Template
             </Button>
           </div>
         }
@@ -184,7 +184,7 @@ export function CsvImportDialogStitchPage() {
             className="shrink-0"
             onClick={() => navigate("tenant-migration-center")}
           >
-            Go to Trader Migration Center <ArrowRight className="ml-1.5 h-4 w-4" />
+            Go to Trader Migration Center <ArrowRight className="ms-1.5 h-4 w-4" />
           </Button>
         </div>
 
@@ -251,7 +251,7 @@ export function CsvImportDialogStitchPage() {
                   disabled={validRows.length === 0 || importedCount !== null}
                   onClick={handleCommitStaffImport}
                 >
-                  <ShieldCheck className="mr-1.5 h-4 w-4" />
+                  <ShieldCheck className="me-1.5 h-4 w-4" />
                   {importedCount !== null
                     ? `Provisioned ${importedCount} Seat(s)`
                     : `Provision ${validRows.length} Valid Staff Seat(s)`}
@@ -266,7 +266,7 @@ export function CsvImportDialogStitchPage() {
                 </div>
               )}
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[680px] text-left text-xs">
+                <table className="w-full min-w-[680px] text-start text-xs">
                   <thead className="bg-muted/50 text-muted-foreground">
                     <tr>
                       <th className="p-2.5">Row</th>

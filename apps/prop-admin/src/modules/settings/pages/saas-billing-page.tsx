@@ -222,14 +222,14 @@ export function SaasBillingPage() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
+                  <table className="w-full text-start text-xs">
                     <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                       <tr>
                         <th className="px-4 py-2.5">Invoice</th>
-                        <th className="px-4 py-2.5 text-right">Base + Rev-Share</th>
-                        <th className="px-4 py-2.5 text-right">Pass-Through COGS</th>
-                        <th className="px-4 py-2.5 text-right">Total</th>
-                        <th className="px-4 py-2.5 text-right">Receipt</th>
+                        <th className="px-4 py-2.5 text-end">Base + Rev-Share</th>
+                        <th className="px-4 py-2.5 text-end">Pass-Through COGS</th>
+                        <th className="px-4 py-2.5 text-end">Total</th>
+                        <th className="px-4 py-2.5 text-end">Receipt</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/70">
@@ -241,23 +241,23 @@ export function SaasBillingPage() {
                               <div className="font-mono font-semibold text-foreground">{inv.id}</div>
                               <div className="text-[11px] text-muted-foreground">{inv.period}</div>
                             </td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums">
+                            <td className="px-4 py-3 text-end font-mono tabular-nums">
                               {formatCurrency(inv.baseUsd + inv.revShareUsd)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono tabular-nums">
+                            <td className="px-4 py-3 text-end font-mono tabular-nums">
                               {formatCurrency(inv.passThroughUsd)}
                             </td>
-                            <td className="px-4 py-3 text-right font-mono font-semibold tabular-nums">
+                            <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
                               {formatCurrency(total)}
                             </td>
-                            <td className="px-4 py-3 text-right">
+                            <td className="px-4 py-3 text-end">
                               <Button
                                 size="sm"
                                 variant="ghost"
                                 className="h-7 text-[11px]"
                                 onClick={() => handleDownloadInvoice(inv.id)}
                               >
-                                <Download className="mr-1 h-3 w-3" />
+                                <Download className="me-1 h-3 w-3" />
                                 PDF
                               </Button>
                             </td>

@@ -61,13 +61,13 @@ import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { exportToCsv } from "@/lib/platform/export-utils";
 
-function MsIconSafe({ name = "more_vert" }: { name?: string }) {
+function PortalIconSafe({ name = "more_vert" }: { name?: string }) {
   return <span aria-hidden className="ms-icon text-[18px] leading-none">{name}</span>;
 }
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-semibold text-ink">{label}</Label>
+      <Label className="text-xs font-semibold text-foreground">{label}</Label>
       {children}
     </div>
   );
@@ -131,19 +131,19 @@ export function AddAccountStitchPage() {
       />
 
       {/* Step indicator */}
-      <div className="flex items-center gap-2 rounded-xl bg-sfc-low p-4 shadow-sm">
+      <div className="flex items-center gap-2 rounded-xl bg-muted/40 p-4 shadow-sm">
         {WIZ_STEPS.map((s, i) => (
           <React.Fragment key={s}>
             <div className="flex items-center gap-2">
               <span className={cn(
                 "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                i < step ? "bg-tp text-on-primary" : i === step ? "border-2 border-tp bg-sfc-lowest text-tp" : "bg-sfc text-ink-muted",
+                i < step ? "bg-primary text-primary-foreground" : i === step ? "border-2 border-primary bg-card text-primary" : "bg-muted/60 text-muted-foreground",
               )}>
-                {i < step ? <MsIconSafe name="check" /> : i + 1}
+                {i < step ? <PortalIconSafe name="check" /> : i + 1}
               </span>
-              <span className={cn("hidden text-xs font-semibold sm:block", i === step ? "text-ink" : "text-ink-variant")}>{s}</span>
+              <span className={cn("hidden text-xs font-semibold sm:block", i === step ? "text-foreground" : "text-muted-foreground")}>{s}</span>
             </div>
-            {i < WIZ_STEPS.length - 1 ? <div className={cn("h-0.5 flex-1", i < step ? "bg-tp" : "bg-sfc-high")} /> : null}
+            {i < WIZ_STEPS.length - 1 ? <div className={cn("h-0.5 flex-1", i < step ? "bg-primary" : "bg-muted")} /> : null}
           </React.Fragment>
         ))}
       </div>
@@ -152,31 +152,31 @@ export function AddAccountStitchPage() {
       <StitchCard className="min-h-72 p-6">
         {step === 0 ? (
           <div className="space-y-4">
-            <div><h2 className="font-serif text-lg font-bold text-ink">User Information</h2><p className="text-xs text-ink-variant">The trader identity behind this account</p></div>
+            <div><h2 className="font-serif text-lg font-bold text-foreground">User Information</h2><p className="text-xs text-muted-foreground">The trader identity behind this account</p></div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Email"><Input className="stitch-input" type="email" placeholder="elena@example.com" /></Field>
               <Field label="Full Name"><Input className="stitch-input" placeholder="Elena Althaus" /></Field>
             </div>
-            <label className="flex w-fit items-center justify-between gap-3 rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Send welcome email automatically<Switch checked={welcome} onCheckedChange={setWelcome} /></label>
+            <label className="flex w-fit items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Send welcome email automatically<Switch checked={welcome} onCheckedChange={setWelcome} /></label>
           </div>
         ) : null}
 
         {step === 1 ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <div><h2 className="font-serif text-lg font-bold text-ink">Challenge & Phase</h2><p className="text-xs text-ink-variant">Objectives the trader must complete</p></div>
+              <div><h2 className="font-serif text-lg font-bold text-foreground">Challenge & Phase</h2><p className="text-xs text-muted-foreground">Objectives the trader must complete</p></div>
               <StitchButton variant="ghost" icon="content_paste" onClick={() => setTemplateOpen(true)}>Load from existing template</StitchButton>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Challenge Type">
-                <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>2-Phase Standard (2 phases)</option><option>1-Phase Turbo (1 phase)</option><option>Instant Funded</option></select>
+                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>2-Phase Standard (2 phases)</option><option>1-Phase Turbo (1 phase)</option><option>Instant Funded</option></select>
               </Field>
               <Field label="Phase">
-                <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Phase 1 — Evaluation</option><option>Phase 2 — Verification</option></select>
+                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Phase 1 — Evaluation</option><option>Phase 2 — Verification</option></select>
               </Field>
             </div>
-            <div className="rounded-xl bg-sfc-low p-4">
-              <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-tsc">Phase defaults</p>
+            <div className="rounded-xl bg-muted/40 p-4">
+              <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Phase defaults</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <StitchDetailRow label="Account Size" value="$100,000" />
                 <StitchDetailRow label="Profit Target" value="10%" />
@@ -189,21 +189,21 @@ export function AddAccountStitchPage() {
 
         {step === 2 ? (
           <div className="space-y-4">
-            <div><h2 className="font-serif text-lg font-bold text-ink">Account Configuration</h2><p className="text-xs text-ink-variant">Economics and broker platform</p></div>
+            <div><h2 className="font-serif text-lg font-bold text-foreground">Account Configuration</h2><p className="text-xs text-muted-foreground">Economics and broker platform</p></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Profit Split %"><Input className="stitch-input" type="number" defaultValue={20} /><span className="text-[10px] text-ink-variant">Trader keeps 80%, firm 20%</span></Field>
+              <Field label="Profit Split %"><Input className="stitch-input" type="number" defaultValue={20} /><span className="text-[10px] text-muted-foreground">Trader keeps 80%, firm 20%</span></Field>
               <Field label="Payout Frequency">
-                <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Weekly</option><option>Bi-Weekly</option><option>Monthly</option></select>
+                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Weekly</option><option>Bi-Weekly</option><option>Monthly</option></select>
               </Field>
               <Field label="Initial Balance USD"><Input className="stitch-input" type="number" defaultValue={100000} /></Field>
               <Field label="Broker Type">
-                <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT5</option><option>DXTrade</option></select>
+                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>MT5</option><option>DXTrade</option></select>
               </Field>
             </div>
             {bridgeError ? (
-              <div className="rounded-xl bg-terr-container/50 p-4">
-                <p className="flex items-center gap-2 text-xs font-bold text-terr"><MsIconSafe name="error" /> Bridge provisioning failed</p>
-                <p className="mt-1 text-xs text-ink-variant">The MT5 bridge rejected the provisioning request (timeout after 30s). The account was NOT created — retry or choose a different server group.</p>
+              <div className="rounded-xl bg-destructive/50 p-4">
+                <p className="flex items-center gap-2 text-xs font-bold text-destructive"><PortalIconSafe name="error" /> Bridge provisioning failed</p>
+                <p className="mt-1 text-xs text-muted-foreground">The MT5 bridge rejected the provisioning request (timeout after 30s). The account was NOT created — retry or choose a different server group.</p>
                 <div className="mt-2 flex gap-2">
                   <StitchButton variant="surface" icon="refresh" onClick={() => setBridgeError(false)}>Retry</StitchButton>
                   <StitchButton variant="ghost" onClick={() => setBridgeError(false)}>Dismiss</StitchButton>
@@ -215,24 +215,24 @@ export function AddAccountStitchPage() {
 
         {step === 3 ? (
           <div className="space-y-4">
-            <div><h2 className="font-serif text-lg font-bold text-ink">KYC Status</h2><p className="text-xs text-ink-variant">Initial verification state</p></div>
+            <div><h2 className="font-serif text-lg font-bold text-foreground">KYC Status</h2><p className="text-xs text-muted-foreground">Initial verification state</p></div>
             <Field label="Initial KYC Status">
-              <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Pending verification</option><option>Skip KYC</option></select>
+              <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Pending verification</option><option>Skip KYC</option></select>
             </Field>
             <Field label="Document Type">
-              <select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Passport</option><option>Driver's License</option><option>National ID</option><option>Residence Permit</option></select>
+              <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Passport</option><option>Driver's License</option><option>National ID</option><option>Residence Permit</option></select>
             </Field>
             <label
               className={cn(
                 "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed p-6 text-center transition-colors",
-                uploadName ? "border-tp bg-tp-fixed/30" : "border-outline-variant hover:border-tp/50",
+                uploadName ? "border-primary bg-primary/30" : "border-border hover:border-primary/50",
               )}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => { e.preventDefault(); setUploadName(e.dataTransfer.files?.[0]?.name ?? "document.pdf"); }}
             >
-              <MsIconSafe name="upload_file" />
-              <span className="text-xs font-semibold text-ink">{uploadName ?? "Drag & drop document (PDF / JPG / PNG, max 10 MB)"}</span>
-              <span className="text-[10px] text-ink-variant">or click to browse · camera capture supported</span>
+              <PortalIconSafe name="upload_file" />
+              <span className="text-xs font-semibold text-foreground">{uploadName ?? "Drag & drop document (PDF / JPG / PNG, max 10 MB)"}</span>
+              <span className="text-[10px] text-muted-foreground">or click to browse · camera capture supported</span>
               <input type="file" className="hidden" onChange={(e) => setUploadName(e.target.files?.[0]?.name ?? null)} />
             </label>
           </div>
@@ -240,7 +240,7 @@ export function AddAccountStitchPage() {
 
         {step === 4 ? (
           <div className="space-y-4">
-            <div><h2 className="font-serif text-lg font-bold text-ink">Review & Create</h2><p className="text-xs text-ink-variant">Confirm everything before provisioning</p></div>
+            <div><h2 className="font-serif text-lg font-bold text-foreground">Review & Create</h2><p className="text-xs text-muted-foreground">Confirm everything before provisioning</p></div>
             <div className="grid gap-2 sm:grid-cols-2">
               <StitchDetailRow label="Email" value="elena@example.com" />
               <StitchDetailRow label="Full Name" value="Elena Althaus" />
@@ -254,21 +254,21 @@ export function AddAccountStitchPage() {
               <StitchDetailRow label="KYC Status" value="Pending verification" />
               <StitchDetailRow label="Document Type" value="Passport" />
             </div>
-            <div className="rounded-xl border-l-4 border-tp bg-tp-fixed/40 p-4">
-              <p className="flex items-center gap-2 text-xs font-bold text-tp-fixed-variant"><MsIconSafe name="verified" /> Ready to provision</p>
-              <p className="mt-1 text-xs text-ink-variant">The account, challenge and KYC record will be created. A welcome email {welcome ? "will" : "will not"} be sent.</p>
+            <div className="rounded-xl border-s-4 border-primary bg-primary/40 p-4">
+              <p className="flex items-center gap-2 text-xs font-bold text-primary"><PortalIconSafe name="verified" /> Ready to provision</p>
+              <p className="mt-1 text-xs text-muted-foreground">The account, challenge and KYC record will be created. A welcome email {welcome ? "will" : "will not"} be sent.</p>
             </div>
           </div>
         ) : null}
       </StitchCard>
 
       {/* Footer nav */}
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
+      <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-3 shadow-sm">
         <div className="flex gap-2">
           <StitchButton variant="ghost" icon="arrow_back" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</StitchButton>
           <StitchButton variant="ghost" icon="save" onClick={saveWizardDraft}>Save Draft</StitchButton>
         </div>
-        <span className="text-xs font-semibold text-ink-variant">Step {step + 1} of 5</span>
+        <span className="text-xs font-semibold text-muted-foreground">Step {step + 1} of 5</span>
         {step < 4 ? (
           <StitchButton variant="primary" onClick={() => { if (step === 2 && !bridgeError) setBridgeError(true); else { setBridgeError(false); setStep((s) => Math.min(4, s + 1)); } }}>
             Next
@@ -300,20 +300,20 @@ export function AddAccountStitchPage() {
       >
         <div className="space-y-2">
           {["2-Phase $100K Standard", "1-Phase $50K Turbo", "Instant $25K Funded"].map((t) => (
-            <label key={t} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">
+            <label key={t} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
               <span className="flex items-center gap-2.5">
-                <Checkbox checked={selectedTemplate === t} onCheckedChange={() => setSelectedTemplate(t)} className="border-ink-variant/40" />
+                <Checkbox checked={selectedTemplate === t} onCheckedChange={() => setSelectedTemplate(t)} className="border-border/40" />
                 {t}
               </span>
-              <button type="button" onClick={(e) => { e.preventDefault(); setPreviewTemplate((p) => (p === t ? null : t)); }} className="text-[11px] font-bold text-tp hover:underline">
+              <button type="button" onClick={(e) => { e.preventDefault(); setPreviewTemplate((p) => (p === t ? null : t)); }} className="text-[11px] font-bold text-primary hover:underline">
                 {previewTemplate === t ? "Hide Preview" : "Preview"}
               </button>
             </label>
           ))}
           {previewTemplate ? (
-            <div className="rounded-lg border border-tp/30 bg-tp-fixed/25 p-3 text-xs">
-              <p className="font-bold text-ink">{previewTemplate}</p>
-              <p className="mt-1 text-ink-variant">Target: 10% / 5% · Daily DD: 5% · Max DD: 10% · Split: 80/20 · Leverage 1:100</p>
+            <div className="rounded-lg border border-primary/30 bg-primary/25 p-3 text-xs">
+              <p className="font-bold text-foreground">{previewTemplate}</p>
+              <p className="mt-1 text-muted-foreground">Target: 10% / 5% · Daily DD: 5% · Max DD: 10% · Split: 80/20 · Leverage 1:100</p>
             </div>
           ) : null}
         </div>
@@ -407,15 +407,15 @@ export function ClosedPositionsStitchPage() {
       </section>
 
       {/* Filter bar */}
-      <div className="flex flex-col gap-3 rounded-xl bg-sfc-low p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-8 w-40 rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none placeholder:text-ink-muted focus:ring-1 focus:ring-tp" />
-          <select value={symbolF} onChange={(e) => setSymbolF(e.target.value)} className="h-8 rounded-lg bg-sfc-lowest px-2.5 text-xs font-medium text-ink shadow-sm outline-none"><option value="all">All symbols</option>{Array.from(new Set(CLOSED_ROWS.map((r) => r.symbol))).map((s) => <option key={s}>{s}</option>)}</select>
-          <select value={dirF} onChange={(e) => setDirF(e.target.value)} className="h-8 rounded-lg bg-sfc-lowest px-2.5 text-xs font-medium text-ink shadow-sm outline-none"><option value="all">All directions</option><option value="buy">Buy</option><option value="sell">Sell</option></select>
-          <select value={reasonF} onChange={(e) => setReasonF(e.target.value)} className="h-8 rounded-lg bg-sfc-lowest px-2.5 text-xs font-medium text-ink shadow-sm outline-none"><option value="all">All reasons</option><option>Take Profit</option><option>Stop Loss</option><option>Manual</option></select>
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-8 w-40 rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-primary" />
+          <select value={symbolF} onChange={(e) => setSymbolF(e.target.value)} className="h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none"><option value="all">All symbols</option>{Array.from(new Set(CLOSED_ROWS.map((r) => r.symbol))).map((s) => <option key={s}>{s}</option>)}</select>
+          <select value={dirF} onChange={(e) => setDirF(e.target.value)} className="h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none"><option value="all">All directions</option><option value="buy">Buy</option><option value="sell">Sell</option></select>
+          <select value={reasonF} onChange={(e) => setReasonF(e.target.value)} className="h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none"><option value="all">All reasons</option><option>Take Profit</option><option>Stop Loss</option><option>Manual</option></select>
           {symbolF !== "all" || dirF !== "all" || reasonF !== "all" || query ? <StitchButton variant="ghost" icon="restart_alt" onClick={() => { setSymbolF("all"); setDirF("all"); setReasonF("all"); setQuery(""); }}>Clear</StitchButton> : null}
         </div>
-        <span className="text-xs text-ink-variant" aria-live="polite">{filtered.length} of {CLOSED_ROWS.length} shown</span>
+        <span className="text-xs text-muted-foreground" aria-live="polite">{filtered.length} of {CLOSED_ROWS.length} shown</span>
       </div>
 
       <StitchCard className="p-0">
@@ -433,13 +433,13 @@ export function ClosedPositionsStitchPage() {
             columns={[
               { header: "Login", cell: () => <StitchMonoChip>MT5-882049</StitchMonoChip> },
               { header: "Trader", cell: () => "Elena Althaus" },
-              { header: "Direction", cell: (r) => <span className={cn("font-bold", r.side === "buy" ? "text-tp" : "text-terr")}>{r.side === "buy" ? "Buy" : "Sell"}</span> },
+              { header: "Direction", cell: (r) => <span className={cn("font-bold", r.side === "buy" ? "text-primary" : "text-destructive")}>{r.side === "buy" ? "Buy" : "Sell"}</span> },
               { header: "Symbol", cell: (r) => <StitchMonoChip>{r.symbol}</StitchMonoChip> },
               { header: "Volume", cell: (r) => r.volume, numeric: true },
               { header: "Entry", cell: (r) => r.entry, numeric: true },
               { header: "Close", cell: (r) => r.close, numeric: true },
-              { header: "P&L", cell: (r) => <span className={cn("font-bold", r.pnl >= 0 ? "text-tp" : "text-terr")}>{money(r.pnl, currency)}</span>, numeric: true },
-              { header: "Closed", cell: (r) => <span className="text-ink-variant">{r.closed}</span> },
+              { header: "P&L", cell: (r) => <span className={cn("font-bold", r.pnl >= 0 ? "text-primary" : "text-destructive")}>{money(r.pnl, currency)}</span>, numeric: true },
+              { header: "Closed", cell: (r) => <span className="text-muted-foreground">{r.closed}</span> },
               { header: "Duration", cell: (r) => r.duration },
               { header: "Reason", cell: (r) => <StitchPill tone={r.reason === "Take Profit" ? "positive" : r.reason === "Stop Loss" ? "negative" : "muted"}>{r.reason}</StitchPill> },
               {
@@ -473,7 +473,7 @@ export function ClosedPositionsStitchPage() {
             <StitchDetailRow label="Close Order ID" value="#88439900" />
             <StitchDetailRow label="Open Time" value="May 20 09:14" />
             <StitchDetailRow label="Close Time" value="May 21 15:42" />
-            <StitchDetailRow label="Net Profit" value={<span className="text-tp">{money(5300, currency)}</span>} />
+            <StitchDetailRow label="Net Profit" value={<span className="text-primary">{money(5300, currency)}</span>} />
           </div>
         </StitchCard>
       ) : null}
@@ -488,9 +488,9 @@ export function ClosedPositionsStitchPage() {
       >
         <div className="space-y-3">
           <Field label="Tags (type to add)">
-            <div className="flex flex-wrap gap-1.5 rounded-lg bg-sfc-low p-2">
+            <div className="flex flex-wrap gap-1.5 rounded-lg bg-muted/40 p-2">
               {["breakout", "news", "A-setup"].map((t) => <StitchPill key={t} tone="info">{t} ×</StitchPill>)}
-              <input className="min-w-24 flex-1 bg-transparent text-xs text-ink outline-none" placeholder="add tag…" />
+              <input className="min-w-24 flex-1 bg-transparent text-xs text-foreground outline-none" placeholder="add tag…" />
             </div>
           </Field>
           <Field label="Internal Note (optional)"><Textarea className="stitch-input" /></Field>
@@ -526,12 +526,12 @@ function RowMenu({ items }: { items: { label: string; icon: string; action: () =
   }, []);
   return (
     <div ref={ref} className="relative">
-      <button type="button" aria-label="Row actions" onClick={() => setOpen((o) => !o)} className="rounded-lg p-1.5 text-ink-variant transition-colors hover:bg-sfc hover:text-ink"><MsIconSafe /></button>
+      <button type="button" aria-label="Row actions" onClick={() => setOpen((o) => !o)} className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"><PortalIconSafe /></button>
       {open ? (
-        <div className="absolute right-0 top-9 z-40 w-52 overflow-hidden rounded-xl bg-sfc-lowest py-1 shadow-xl ring-1 ring-sfc-high">
+        <div className="absolute end-0 top-9 z-40 w-52 overflow-hidden rounded-xl bg-card py-1 shadow-xl ring-1 ring-border">
           {items.map((it) => (
-            <button key={it.label} type="button" onClick={() => { setOpen(false); it.action(); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-xs font-medium text-ink-variant transition-colors hover:bg-sfc hover:text-ink">
-              <MsIconSafe name={it.icon} />{it.label}
+            <button key={it.label} type="button" onClick={() => { setOpen(false); it.action(); }} className="flex w-full items-center gap-2.5 px-3 py-2 text-start text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground">
+              <PortalIconSafe name={it.icon} />{it.label}
             </button>
           ))}
         </div>
@@ -608,8 +608,8 @@ export function ClosedPositionDetailStitchPage() {
             <StitchDetailRow label="Direction" value={<StitchPill tone="positive">Buy</StitchPill>} />
             <StitchDetailRow label="State" value="closed" />
             <StitchDetailRow label="Symbol" value="XAUUSD" />
-            <StitchDetailRow label="Position Type" value={editing ? <select className="h-7 rounded bg-sfc-lowest px-2 text-xs"><option>Market</option><option>Pending</option></select> : "Market"} />
-            <StitchDetailRow label="Entry Type" value={editing ? <select className="h-7 rounded bg-sfc-lowest px-2 text-xs"><option>In</option><option>Out</option></select> : "Out"} />
+            <StitchDetailRow label="Position Type" value={editing ? <select className="h-7 rounded bg-card px-2 text-xs"><option>Market</option><option>Pending</option></select> : "Market"} />
+            <StitchDetailRow label="Entry Type" value={editing ? <select className="h-7 rounded bg-card px-2 text-xs"><option>In</option><option>Out</option></select> : "Out"} />
           </div>
         </StitchCard>
 
@@ -643,10 +643,10 @@ export function ClosedPositionDetailStitchPage() {
         <StitchCard>
           <StitchCardHeader icon="payments" title="P&L" />
           <div className="grid gap-2 sm:grid-cols-2">
-            <StitchDetailRow label="Profit" value={<span className="text-tp">{money(5300)}</span>} />
+            <StitchDetailRow label="Profit" value={<span className="text-primary">{money(5300)}</span>} />
             <StitchDetailRow label="Commission" value="-$7.20" />
             <StitchDetailRow label="Swap" value="-$1.10" />
-            <StitchDetailRow label="Net Profit" value={<span className="font-serif text-base font-bold text-tp">{money(5291.7)}</span>} />
+            <StitchDetailRow label="Net Profit" value={<span className="font-serif text-base font-bold text-primary">{money(5291.7)}</span>} />
           </div>
         </StitchCard>
 
@@ -657,7 +657,7 @@ export function ClosedPositionDetailStitchPage() {
             <StitchDetailRow label="Take Profit" value="2338.90" />
             <StitchDetailRow label="RR Ratio" value="1 : 2.8" />
             <StitchDetailRow label="Is Partial" value="No" />
-            <StitchDetailRow label="Close Reason" value={editing ? <select className="h-7 rounded bg-sfc-lowest px-2 text-xs"><option>Take Profit</option><option>Stop Loss</option><option>Manual</option><option>System</option><option>Liquidation</option></select> : <StitchPill tone="positive">Take Profit</StitchPill>} />
+            <StitchDetailRow label="Close Reason" value={editing ? <select className="h-7 rounded bg-card px-2 text-xs"><option>Take Profit</option><option>Stop Loss</option><option>Manual</option><option>System</option><option>Liquidation</option></select> : <StitchPill tone="positive">Take Profit</StitchPill>} />
           </div>
         </StitchCard>
       </div>
@@ -667,9 +667,9 @@ export function ClosedPositionDetailStitchPage() {
         <StitchCardHeader icon="history" title="Audit History" description="Recent entries for this position" right={<StitchButton variant="ghost" onClick={() => setFullHistoryOpen(true)}>View full history</StitchButton>} />
         <StitchTimeline
           items={[
-            { dotClass: "bg-tp", title: "Position closed at Take Profit", time: "May 21 15:42", body: "Bridge confirmed fill at 2338.90." },
-            { dotClass: "bg-tsc", title: "SL modified to breakeven+", time: "May 21 11:20", body: "Trader adjusted stop via mobile terminal." },
-            { dotClass: "bg-tsc", title: "Position opened", time: "May 20 09:14", body: "2.00 lots XAUUSD at 2312.40." },
+            { dotClass: "bg-primary", title: "Position closed at Take Profit", time: "May 21 15:42", body: "Bridge confirmed fill at 2338.90." },
+            { dotClass: "bg-muted-foreground", title: "SL modified to breakeven+", time: "May 21 11:20", body: "Trader adjusted stop via mobile terminal." },
+            { dotClass: "bg-muted-foreground", title: "Position opened", time: "May 20 09:14", body: "2.00 lots XAUUSD at 2312.40." },
           ]}
         />
       </StitchCard>
@@ -694,11 +694,11 @@ export function ClosedPositionDetailStitchPage() {
       >
         <StitchTimeline
           items={[
-            { dotClass: "bg-tp", title: "Take Profit executed (#88439900)", time: "May 21 15:42:08 UTC", body: "Bridge fill @ 2338.90 · Net +$5,291.70 reconciled." },
-            { dotClass: "bg-tp", title: "Drawdown headroom recalculated", time: "May 21 15:42:09 UTC", body: "Risk engine updated equity watermark for MT5-882049." },
-            { dotClass: "bg-tsc", title: "Stop Loss modified (2298.10 → 2315.00)", time: "May 21 11:20:44 UTC", body: "Submitted from MT5 iOS client (IP 84.112.91.18)." },
-            { dotClass: "bg-tsc", title: "Overnight swap applied", time: "May 21 00:00:01 UTC", body: "Rollover swap -$1.10 posted to ledger." },
-            { dotClass: "bg-tsc", title: "Order opened (#88410221)", time: "May 20 09:14:12 UTC", body: "Buy 2.00 XAUUSD @ 2312.40 · Margin required $4,624.80." },
+            { dotClass: "bg-primary", title: "Take Profit executed (#88439900)", time: "May 21 15:42:08 UTC", body: "Bridge fill @ 2338.90 · Net +$5,291.70 reconciled." },
+            { dotClass: "bg-primary", title: "Drawdown headroom recalculated", time: "May 21 15:42:09 UTC", body: "Risk engine updated equity watermark for MT5-882049." },
+            { dotClass: "bg-muted-foreground", title: "Stop Loss modified (2298.10 → 2315.00)", time: "May 21 11:20:44 UTC", body: "Submitted from MT5 iOS client (IP 84.112.91.18)." },
+            { dotClass: "bg-muted-foreground", title: "Overnight swap applied", time: "May 21 00:00:01 UTC", body: "Rollover swap -$1.10 posted to ledger." },
+            { dotClass: "bg-muted-foreground", title: "Order opened (#88410221)", time: "May 20 09:14:12 UTC", body: "Buy 2.00 XAUUSD @ 2312.40 · Margin required $4,624.80." },
           ]}
         />
       </StitchSheet>
@@ -731,7 +731,7 @@ export function ClosedPositionDetailStitchPage() {
         onConfirm={() => toast({ title: "Reverse position opened" })}
       >
         <Field label="Volume"><Input className="stitch-input" defaultValue="2.00" /></Field>
-        <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Use current market price<Switch defaultChecked /></label>
+        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Use current market price<Switch defaultChecked /></label>
       </StitchConfirm>
     </div>
   );
@@ -749,15 +749,15 @@ export function TradingCredentialsStitchPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* Security banner */}
-      <div className="flex items-center justify-between gap-4 rounded-xl bg-sfc-low p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-4 rounded-xl bg-muted/40 p-4 shadow-sm">
         <div className="flex items-start gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-tp/10 text-tp"><MsIconSafe name="lock" /></span>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><PortalIconSafe name="lock" /></span>
           <div>
-            <p className="font-serif text-sm font-bold text-ink">Credential Security Notice</p>
-            <p className="text-xs text-ink-variant">Every reveal, copy and rotation of these credentials is audit-logged with your admin ID, IP and timestamp.</p>
+            <p className="font-serif text-sm font-bold text-foreground">Credential Security Notice</p>
+            <p className="text-xs text-muted-foreground">Every reveal, copy and rotation of these credentials is audit-logged with your admin ID, IP and timestamp.</p>
           </div>
         </div>
-        <span className="flex items-center gap-1.5 rounded-full bg-tp-fixed px-3 py-1 text-[11px] font-bold text-tp-fixed-variant"><span className="h-2 w-2 animate-pulse rounded-full bg-tp" />SSL / TLS 1.3</span>
+        <span className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold text-primary"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />SSL / TLS 1.3</span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -770,41 +770,41 @@ export function TradingCredentialsStitchPage() {
               { l: "Login Account ID", v: "882049" },
               { l: "Server IP", v: "185.193.38.10" },
             ].map((r) => (
-              <div key={r.l} className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5">
-                <span className="text-xs font-medium text-tsc">{r.l}</span>
-                <span className="flex items-center gap-2"><span className="font-mono text-xs font-semibold text-ink">{r.v}</span>
-                  <button type="button" aria-label={`Copy ${r.l}`} className="text-tp hover:text-ink" onClick={() => { void navigator.clipboard?.writeText(r.v); toast({ title: `${r.l} copied`, description: r.v }); }}><MsIconSafe name="content_copy" /></button>
+              <div key={r.l} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
+                <span className="text-xs font-medium text-muted-foreground">{r.l}</span>
+                <span className="flex items-center gap-2"><span className="font-mono text-xs font-semibold text-foreground">{r.v}</span>
+                  <button type="button" aria-label={`Copy ${r.l}`} className="text-primary hover:text-foreground" onClick={() => { void navigator.clipboard?.writeText(r.v); toast({ title: `${r.l} copied`, description: r.v }); }}><PortalIconSafe name="content_copy" /></button>
                 </span>
               </div>
             ))}
           </div>
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5">
-            <span className="flex items-center gap-2 text-xs font-semibold text-ink"><span className="relative flex h-2 w-2"><span className="absolute h-full w-full animate-ping rounded-full bg-tp opacity-75" /><span className="relative h-2 w-2 rounded-full bg-tp" /></span>Server Online</span>
-            <span className="text-xs text-ink-variant">Ping 14ms · London Equinix LD4 · <StitchPill tone="positive">99.98%</StitchPill></span>
+          <div className="mt-4 flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
+            <span className="flex items-center gap-2 text-xs font-semibold text-foreground"><span className="relative flex h-2 w-2"><span className="absolute h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative h-2 w-2 rounded-full bg-primary" /></span>Server Online</span>
+            <span className="text-xs text-muted-foreground">Ping 14ms · London Equinix LD4 · <StitchPill tone="positive">99.98%</StitchPill></span>
           </div>
           <div className="mt-3">
-            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-tsc">Network Hop Distribution</p>
+            <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Network Hop Distribution</p>
             <div className="flex h-2 w-full overflow-hidden rounded-full">
-              <div className="h-full bg-tp" style={{ width: "62%" }} /><div className="h-full bg-tt" style={{ width: "24%" }} /><div className="h-full bg-tsc" style={{ width: "14%" }} />
+              <div className="h-full bg-primary" style={{ width: "62%" }} /><div className="h-full bg-amber-600" style={{ width: "24%" }} /><div className="h-full bg-muted-foreground" style={{ width: "14%" }} />
             </div>
-            <div className="mt-1 flex justify-between text-[10px] text-ink-variant"><span>LD4 62%</span><span>NY4 24%</span><span>FRA 14%</span></div>
+            <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>LD4 62%</span><span>NY4 24%</span><span>FRA 14%</span></div>
           </div>
         </StitchCard>
 
         <StitchCard>
           <StitchCardHeader icon="key" title="Account Access Passwords" description="Master grants trading, investor read-only" right={revealed ? <StitchPill tone="warning">Revealed — audit logged</StitchPill> : null} />
           <div className="space-y-3">
-            <div className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5">
-              <span className="text-xs font-medium text-tsc">Master Password</span>
+            <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
+              <span className="text-xs font-medium text-muted-foreground">Master Password</span>
               <span className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-ink">{revealed ? "Xk9#mQ2$vL7p" : "••••••••••"}</span>
+                <span className="font-mono text-xs font-semibold text-foreground">{revealed ? "Xk9#mQ2$vL7p" : "••••••••••"}</span>
                 <StitchButton variant="surface" className="h-7 px-2" icon="visibility" onClick={() => setRevealOpen(true)}>Reveal</StitchButton>
               </span>
             </div>
-            <div className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5">
-              <span className="text-xs font-medium text-tsc">Investor Password</span>
+            <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
+              <span className="text-xs font-medium text-muted-foreground">Investor Password</span>
               <span className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-ink">••••••••</span>
+                <span className="font-mono text-xs font-semibold text-foreground">••••••••</span>
                 <StitchButton variant="surface" className="h-7 px-2" icon="visibility" onClick={() => { setRevealed(true); toast({ title: "Investor password revealed", description: "This action has been audit-logged." }); }}>Reveal</StitchButton>
               </span>
             </div>
@@ -833,9 +833,9 @@ export function TradingCredentialsStitchPage() {
               a.click();
               URL.revokeObjectURL(url);
               toast({ title: `${d.t} downloaded`, description: d.file });
-            }} className="group flex items-center gap-3 rounded-xl bg-sfc-low p-4 text-left transition-shadow hover:shadow-md">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-tp/10 text-tp"><MsIconSafe name={d.i} /></span>
-              <span className="min-w-0"><span className="block text-xs font-bold text-ink group-hover:text-tp">{d.t}</span><span className="block text-[10px] text-ink-variant">{d.d}</span></span>
+            }} className="group flex items-center gap-3 rounded-xl bg-muted/40 p-4 text-start transition-shadow hover:shadow-md">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><PortalIconSafe name={d.i} /></span>
+              <span className="min-w-0"><span className="block text-xs font-bold text-foreground group-hover:text-primary">{d.t}</span><span className="block text-[10px] text-muted-foreground">{d.d}</span></span>
             </button>
           ))}
         </div>
@@ -873,7 +873,7 @@ function RotateSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
             <StitchButton variant="surface" icon="casino" onClick={() => setPw(`Rt${Math.random().toString(36).slice(2, 7)}!${Math.random().toString(36).slice(2, 5)}`)}>Regen</StitchButton>
           </div>
         </Field>
-        <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Send to trader<Switch checked={send} onCheckedChange={setSend} /></label>
+        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Send to trader<Switch checked={send} onCheckedChange={setSend} /></label>
         <Field label="Audit Reason (required)"><Textarea className="stitch-input" /></Field>
       </div>
     </StitchSheet>
@@ -935,7 +935,7 @@ export function BridgeSyncLogStitchPage() {
           rows={LOG}
           columns={[
             { header: "Run", cell: (r) => <StitchMonoChip>{r.id}</StitchMonoChip> },
-            { header: "Time", cell: (r) => <span className="font-mono text-[11px] text-ink-variant">{r.at}</span> },
+            { header: "Time", cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.at}</span> },
             { header: "Type", cell: (r) => <StitchPill tone="info">{r.type}</StitchPill> },
             { header: "Account", cell: (r) => <span className="font-mono text-xs">{r.account}</span> },
             { header: "Status", cell: (r) => <StitchStateBadge state={r.status} tone={toneFor(r.status)} meaning={`Bridge sync ${r.status}`} /> },
@@ -970,7 +970,7 @@ export function BridgeSyncLogStitchPage() {
             <StitchDetailRow label="Latency" value={detail.latency} />
             <StitchDetailRow label="Rows Synced" value={detail.rows} />
             <div className="sm:col-span-2">
-              <p className="mb-2 mt-2 text-[10px] font-bold uppercase tracking-widest text-tsc">Step timeline</p>
+              <p className="mb-2 mt-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Step timeline</p>
               <StitchStepper steps={[
                 { label: "Connect to bridge", time: "0.2s", state: "done", body: "TLS handshake with LD4 gateway." },
                 { label: "Fetch deltas", time: "0.8s", state: detail.status === "failed" ? "pending" : "done", body: `${detail.rows} rows requested.` },
@@ -989,9 +989,9 @@ export function BridgeSyncLogStitchPage() {
       >
         <StitchTimeline
           items={[
-            { dotClass: "bg-tp", title: "Replay dispatched", time: "0:00", body: "Run sync-8839 re-queued with backoff." },
-            { dotClass: "bg-tp", title: "Bridge acknowledged", time: "0:02", body: "LD4 gateway accepted the replay." },
-            { dotClass: "bg-tt", title: "Applying deltas…", time: "running", body: "HISTORY_SYNC 842 rows in progress." },
+            { dotClass: "bg-primary", title: "Replay dispatched", time: "0:00", body: "Run sync-8839 re-queued with backoff." },
+            { dotClass: "bg-primary", title: "Bridge acknowledged", time: "0:02", body: "LD4 gateway accepted the replay." },
+            { dotClass: "bg-amber-600", title: "Applying deltas…", time: "running", body: "HISTORY_SYNC 842 rows in progress." },
           ]}
         />
       </StitchSheet>
@@ -1030,7 +1030,7 @@ export function ServerCatalogStitchPage() {
           keyOf={(s) => s.name}
           rows={servers}
           columns={[
-            { header: "Server", cell: (s) => <span className="font-mono text-xs font-bold text-ink">{s.name}</span> },
+            { header: "Server", cell: (s) => <span className="font-mono text-xs font-bold text-foreground">{s.name}</span> },
             { header: "Platform", cell: (s) => <StitchPill tone="info">{s.platform}</StitchPill> },
             { header: "Region", cell: (s) => s.region },
             { header: "Status", cell: (s) => <StitchStateBadge state={s.status} tone={toneFor(s.status)} /> },
@@ -1061,7 +1061,7 @@ export function ServerCatalogStitchPage() {
       >
         <div className="space-y-3">
           <Field label="Server Name"><Input className="stitch-input font-mono" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Terra-FRA-03" /></Field>
-          <Field label="Platform"><select value={newPlatform} onChange={(e) => setNewPlatform(e.target.value)} className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>MT4</option><option>DXTrade</option></select></Field>
+          <Field label="Platform"><select value={newPlatform} onChange={(e) => setNewPlatform(e.target.value)} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>MT4</option><option>DXTrade</option></select></Field>
           <Field label="Region"><Input className="stitch-input" value={newRegion} onChange={(e) => setNewRegion(e.target.value)} placeholder="Frankfurt" /></Field>
           <Field label="Endpoint"><Input className="stitch-input font-mono" placeholder="host:443" /></Field>
           <Field label="Max Accounts"><Input className="stitch-input" type="number" defaultValue={500} /></Field>
@@ -1076,10 +1076,10 @@ export function ServerCatalogStitchPage() {
       >
         <StitchTimeline
           items={[
-            { dotClass: "bg-tp", title: "DNS resolution", time: "4ms", body: "Resolved to 185.193.38.10." },
-            { dotClass: "bg-tp", title: "TLS handshake", time: "11ms", body: "TLS 1.3 · X25519 · valid certificate." },
-            { dotClass: "bg-tp", title: "Auth probe", time: "9ms", body: "API key accepted, scopes OK." },
-            { dotClass: "bg-tt", title: "Load probe", time: "in progress", body: "Measuring throughput under 50 concurrent sessions…" },
+            { dotClass: "bg-primary", title: "DNS resolution", time: "4ms", body: "Resolved to 185.193.38.10." },
+            { dotClass: "bg-primary", title: "TLS handshake", time: "11ms", body: "TLS 1.3 · X25519 · valid certificate." },
+            { dotClass: "bg-primary", title: "Auth probe", time: "9ms", body: "API key accepted, scopes OK." },
+            { dotClass: "bg-amber-600", title: "Load probe", time: "in progress", body: "Measuring throughput under 50 concurrent sessions…" },
           ]}
         />
       </StitchSheet>
@@ -1125,14 +1125,14 @@ export function BulkAccountOperationsStitchPage() {
       />
 
       {/* Step indicator */}
-      <div className="flex items-center gap-2 rounded-xl bg-sfc-low p-4 shadow-sm">
+      <div className="flex items-center gap-2 rounded-xl bg-muted/40 p-4 shadow-sm">
         {STEPS.map((s, i) => (
           <React.Fragment key={s}>
             <div className="flex items-center gap-2">
-              <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold", i < step ? "bg-tp text-on-primary" : i === step ? "border-2 border-tp bg-sfc-lowest text-tp" : "bg-sfc text-ink-muted")}>{i < step ? <MsIconSafe name="check" /> : i + 1}</span>
-              <span className={cn("hidden text-xs font-semibold sm:block", i === step ? "text-ink" : "text-ink-variant")}>{s}</span>
+              <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold", i < step ? "bg-primary text-primary-foreground" : i === step ? "border-2 border-primary bg-card text-primary" : "bg-muted/60 text-muted-foreground")}>{i < step ? <PortalIconSafe name="check" /> : i + 1}</span>
+              <span className={cn("hidden text-xs font-semibold sm:block", i === step ? "text-foreground" : "text-muted-foreground")}>{s}</span>
             </div>
-            {i < STEPS.length - 1 ? <div className={cn("h-0.5 flex-1", i < step ? "bg-tp" : "bg-sfc-high")} /> : null}
+            {i < STEPS.length - 1 ? <div className={cn("h-0.5 flex-1", i < step ? "bg-primary" : "bg-muted")} /> : null}
           </React.Fragment>
         ))}
       </div>
@@ -1140,9 +1140,9 @@ export function BulkAccountOperationsStitchPage() {
       {step === 0 ? (
         <div className="grid gap-3 sm:grid-cols-2">
           {OPS.map((o) => (
-            <button key={o.v} type="button" onClick={() => setOp(o.v)} className={cn("rounded-xl p-4 text-left transition-shadow", op === o.v ? "bg-tp-fixed/50 ring-2 ring-tp" : "bg-sfc-lowest shadow-sm hover:shadow-md")}>
-              <span className="flex items-center gap-2.5 text-sm font-bold text-ink"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-tp/10 text-tp"><MsIconSafe name={o.i} /></span>{o.l}</span>
-              <p className="mt-1.5 pl-12 text-xs text-ink-variant">{o.d}</p>
+            <button key={o.v} type="button" onClick={() => setOp(o.v)} className={cn("rounded-xl p-4 text-start transition-shadow", op === o.v ? "bg-primary/50 ring-2 ring-primary" : "bg-card shadow-sm hover:shadow-md")}>
+              <span className="flex items-center gap-2.5 text-sm font-bold text-foreground"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary"><PortalIconSafe name={o.i} /></span>{o.l}</span>
+              <p className="mt-1.5 ps-12 text-xs text-muted-foreground">{o.d}</p>
             </button>
           ))}
         </div>
@@ -1154,14 +1154,14 @@ export function BulkAccountOperationsStitchPage() {
             keyOf={(a) => a.id}
             rows={accounts}
             columns={[
-              { header: "", cell: (a) => <Checkbox checked={selected.has(a.id)} onCheckedChange={() => setSelected((p) => { const n = new Set(p); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })} className="border-ink-variant/40" />, className: "w-10" },
+              { header: "", cell: (a) => <Checkbox checked={selected.has(a.id)} onCheckedChange={() => setSelected((p) => { const n = new Set(p); if (n.has(a.id)) n.delete(a.id); else n.add(a.id); return n; })} className="border-border/40" />, className: "w-10" },
               { header: "Login", cell: (a) => <StitchMonoChip>{a.login}</StitchMonoChip> },
               { header: "Trader", cell: (a) => a.traderName },
               { header: "Status", cell: (a) => <StitchStateBadge state={a.status} tone={toneFor(a.status)} /> },
               { header: "Equity", cell: (a) => money(a.equity), numeric: true },
             ]}
           />
-          <div className="border-t border-sfc-high px-4 py-2.5 text-xs text-ink-variant">{selected.size} accounts selected</div>
+          <div className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">{selected.size} accounts selected</div>
         </StitchCard>
       ) : null}
 
@@ -1170,8 +1170,8 @@ export function BulkAccountOperationsStitchPage() {
           <StitchCardHeader icon="tune" title="Operation options" description={OPS.find((o) => o.v === op)?.d} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Reason (required)"><Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this bulk operation being run?" /></Field>
-            <Field label="Schedule"><select className="h-9 w-full rounded-lg bg-sfc-lowest px-3 text-xs text-ink shadow-sm outline-none"><option>Execute immediately</option><option>Next maintenance window</option></select></Field>
-            <label className="flex items-center justify-between rounded-lg bg-sfc-low px-3 py-2.5 text-xs font-medium text-ink">Notify affected traders<Switch defaultChecked /></label>
+            <Field label="Schedule"><select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Execute immediately</option><option>Next maintenance window</option></select></Field>
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Notify affected traders<Switch defaultChecked /></label>
           </div>
         </StitchCard>
       ) : null}
@@ -1188,7 +1188,7 @@ export function BulkAccountOperationsStitchPage() {
         </StitchCard>
       ) : null}
 
-      <div className="flex items-center justify-between rounded-xl bg-sfc-low px-4 py-3 shadow-sm">
+      <div className="flex items-center justify-between rounded-xl bg-muted/40 px-4 py-3 shadow-sm">
         <StitchButton variant="ghost" icon="arrow_back" disabled={step === 0} onClick={() => setStep((s) => Math.max(0, s - 1))}>Back</StitchButton>
         {step < 3 ? (
           <StitchButton variant="primary" disabled={step === 1 && selected.size === 0} onClick={() => setStep((s) => Math.min(3, s + 1))}>Next</StitchButton>
@@ -1249,7 +1249,7 @@ export function BulkAccountOperationsStitchPage() {
             { header: "Operation", cell: (r) => r.op },
             { header: "Accounts", cell: (r) => r.count, numeric: true },
             { header: "By", cell: (r) => r.by },
-            { header: "When", cell: (r) => <span className="text-ink-variant">{r.at}</span> },
+            { header: "When", cell: (r) => <span className="text-muted-foreground">{r.at}</span> },
             { header: "Status", cell: (r) => <StitchStateBadge state={r.status} tone={toneFor(r.status)} /> },
           ]}
         />

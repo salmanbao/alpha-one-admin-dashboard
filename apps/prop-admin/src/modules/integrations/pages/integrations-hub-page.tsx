@@ -648,15 +648,15 @@ export function IntegrationsHubPage() {
   const headerActions = (
     <>
       <Button size="sm" onClick={() => setWizardOpen(true)}>
-        <Plus className="mr-1 h-4 w-4" /> New Connection
+        <Plus className="me-1 h-4 w-4" /> New Connection
       </Button>
       <Button size="sm" variant="outline" onClick={() => importInputRef.current?.click()}>
-        <Upload className="mr-1 h-4 w-4" /> Import Config
+        <Upload className="me-1 h-4 w-4" /> Import Config
       </Button>
       <Popover open={docsOpen} onOpenChange={setDocsOpen}>
         <PopoverTrigger asChild>
           <Button size="sm" variant="ghost">
-            <BookOpen className="mr-1 h-4 w-4" /> Docs
+            <BookOpen className="me-1 h-4 w-4" /> Docs
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-80 text-sm">
@@ -667,7 +667,7 @@ export function IntegrationsHubPage() {
             that drives its forms. Secrets are stored masked and never
             rendered in list views.
           </p>
-          <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">
+          <ul className="mt-2 list-disc space-y-1 ps-4 text-xs text-muted-foreground">
             <li>Health reflects the last sync and provider responses.</li>
             <li>Event logging keeps a queryable trail per connector.</li>
             <li>Self-hosted tools use the Custom Connector Builder.</li>
@@ -747,7 +747,7 @@ export function IntegrationsHubPage() {
               description={`${error.message} Showing the last loaded inventory.`}
               onRetry={retry}
             >
-              <Badge variant="outline" className="ml-1">
+              <Badge variant="outline" className="ms-1">
                 Data as of {new Date(loadedAt).toLocaleTimeString()}
               </Badge>
             </ErrorAlert>
@@ -777,7 +777,7 @@ export function IntegrationsHubPage() {
               description="Connect an email, ads, analytics or community platform to start syncing events."
               action={
                 <Button size="sm" onClick={() => setWizardOpen(true)}>
-                  <Plus className="mr-1 h-4 w-4" /> Add your first connection
+                  <Plus className="me-1 h-4 w-4" /> Add your first connection
                 </Button>
               }
             />
@@ -785,7 +785,7 @@ export function IntegrationsHubPage() {
             <TooltipProvider>
               {/* Saved views bar */}
               <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-3 py-2">
-                <span className="mr-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="me-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                   Views
                 </span>
                 {(
@@ -807,7 +807,7 @@ export function IntegrationsHubPage() {
                   >
                     {label}
                     {p === "attention" && kpis.needsAttention > 0 ? (
-                      <span className="ml-1 opacity-80">({kpis.needsAttention})</span>
+                      <span className="ms-1 opacity-80">({kpis.needsAttention})</span>
                     ) : null}
                   </button>
                 ))}
@@ -853,11 +853,11 @@ export function IntegrationsHubPage() {
                     </button>
                   </span>
                 ))}
-                <div className="ml-auto">
+                <div className="ms-auto">
                   <Popover open={viewsOpen} onOpenChange={setViewsOpen}>
                     <PopoverTrigger asChild>
                       <Button size="sm" variant="outline" className="h-7 px-2 text-xs">
-                        <Save className="mr-1 h-3 w-3" /> Save view
+                        <Save className="me-1 h-3 w-3" /> Save view
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent align="end" className="w-64">
@@ -885,12 +885,12 @@ export function IntegrationsHubPage() {
               <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative w-full sm:w-56">
-                    <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
                       placeholder="Search connectors…"
-                      className="pl-8"
+                      className="ps-8"
                       aria-label="Search connectors"
                     />
                   </div>
@@ -901,7 +901,7 @@ export function IntegrationsHubPage() {
                       <Button size="sm" variant="outline" className="h-9">
                         Category
                         {categories.length > 0 ? (
-                          <Badge variant="secondary" className="ml-1.5 px-1.5">
+                          <Badge variant="secondary" className="ms-1.5 px-1.5">
                             {categories.length}
                           </Badge>
                         ) : null}
@@ -982,14 +982,14 @@ export function IntegrationsHubPage() {
                     aria-label="Layout"
                   >
                     <ToggleGroupItem value="table">
-                      <Table2 className="mr-1 h-3.5 w-3.5" /> Table
+                      <Table2 className="me-1 h-3.5 w-3.5" /> Table
                     </ToggleGroupItem>
                     <ToggleGroupItem value="cards">
-                      <LayoutGrid className="mr-1 h-3.5 w-3.5" /> Cards
+                      <LayoutGrid className="me-1 h-3.5 w-3.5" /> Cards
                     </ToggleGroupItem>
                   </ToggleGroup>
                   <Button size="sm" variant="outline" onClick={onExport}>
-                    <Download className="mr-1 h-4 w-4" /> Export CSV
+                    <Download className="me-1 h-4 w-4" /> Export CSV
                   </Button>
                 </div>
               </div>
@@ -1107,7 +1107,7 @@ function RowActions({
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={onConfigure}>Configure</DropdownMenuItem>
         <DropdownMenuItem onClick={onTest} disabled={testing}>
-          <Zap className="mr-2 h-3.5 w-3.5" /> Test Connection
+          <Zap className="me-2 h-3.5 w-3.5" /> Test Connection
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onToggleLogging}>
           {record.eventLogging ? "Pause Event Logging" : "Resume Event Logging"}
@@ -1218,7 +1218,7 @@ function ConnectorCards({
 
             <div className="flex items-center justify-between border-t pt-2">
               <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => onTest(r)}>
-                <Zap className="mr-1 h-3 w-3" /> Test
+                <Zap className="me-1 h-3 w-3" /> Test
               </Button>
               <div className="flex items-center gap-1">
                 <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => onConfigure(r)}>

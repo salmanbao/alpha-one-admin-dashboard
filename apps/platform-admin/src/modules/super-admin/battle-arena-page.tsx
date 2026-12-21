@@ -432,7 +432,7 @@ export function BattleArenaModulePage() {
                 </div>
               </CardHeader>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="border-b bg-muted/20 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Prop Firm</th>
@@ -441,7 +441,7 @@ export function BattleArenaModulePage() {
                       <th className="px-4 py-3">Entry Cap &amp; Rev-Share</th>
                       <th className="px-4 py-3">Firm Status</th>
                       <th className="px-4 py-3">Duels</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <th className="px-4 py-3 text-end">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -452,7 +452,7 @@ export function BattleArenaModulePage() {
                             <span className="font-semibold text-foreground">{tenant.name}</span>
                             {config.platformLocked && (
                               <StatusBadge tone="warning">
-                                <Lock className="mr-1 h-3 w-3" />
+                                <Lock className="me-1 h-3 w-3" />
                                 Locked
                               </StatusBadge>
                             )}
@@ -520,7 +520,7 @@ export function BattleArenaModulePage() {
                           <div className="text-muted-foreground">{openCount} open</div>
                         </td>
 
-                        <td className="px-4 py-3 text-right align-top">
+                        <td className="px-4 py-3 text-end align-top">
                           <div className="inline-flex items-center gap-1.5">
                             <Button
                               size="sm"
@@ -533,7 +533,7 @@ export function BattleArenaModulePage() {
                                 })
                               }
                             >
-                              <Settings2 className="mr-1 h-3 w-3" />
+                              <Settings2 className="me-1 h-3 w-3" />
                               Configure
                             </Button>
                             <Button
@@ -803,7 +803,7 @@ export function BattleArenaModulePage() {
                               setDecisionModal({ req, decision: "declined" });
                             }}
                           >
-                            <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                            <XCircle className="me-1.5 h-3.5 w-3.5" />
                             Decline
                           </Button>
                           <Button
@@ -813,7 +813,7 @@ export function BattleArenaModulePage() {
                               setDecisionModal({ req, decision: "approved" });
                             }}
                           >
-                            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                            <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
                             Approve &amp; Unlock
                           </Button>
                         </div>
@@ -837,7 +837,7 @@ export function BattleArenaModulePage() {
                 </p>
               </CardHeader>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="border-b bg-muted/20 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                     <tr>
                       <th className="px-4 py-3">Match</th>
@@ -845,7 +845,7 @@ export function BattleArenaModulePage() {
                       <th className="px-4 py-3">Participants</th>
                       <th className="px-4 py-3">Escrow Pool</th>
                       <th className="px-4 py-3">Status &amp; Signal</th>
-                      <th className="px-4 py-3 text-right">Override</th>
+                      <th className="px-4 py-3 text-end">Override</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -888,7 +888,7 @@ export function BattleArenaModulePage() {
                             </p>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right align-top">
+                        <td className="px-4 py-3 text-end align-top">
                           <Button
                             size="sm"
                             variant={m.status === "flagged" ? "default" : "outline"}
@@ -898,7 +898,7 @@ export function BattleArenaModulePage() {
                               setDisputeModal(m);
                             }}
                           >
-                            <AlertTriangle className="mr-1 h-3 w-3" />
+                            <AlertTriangle className="me-1 h-3 w-3" />
                             Adjudicate
                           </Button>
                         </td>
@@ -1135,7 +1135,7 @@ export function BattleArenaModulePage() {
                     variant="outline"
                     onClick={() => handleResolveDispute("clear_resume")}
                   >
-                    <LockOpen className="mr-1.5 h-3.5 w-3.5" />
+                    <LockOpen className="me-1.5 h-3.5 w-3.5" />
                     Clear &amp; Resume
                   </Button>
                   <Button

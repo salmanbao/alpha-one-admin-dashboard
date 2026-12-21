@@ -90,7 +90,7 @@ export function ChangeHistoryDetailPage() {
               This change record doesn&apos;t exist or belongs to another tenant.
             </p>
             <Button size="sm" variant="outline" onClick={close}>
-              <ArrowRight className="mr-1 h-4 w-4 rotate-180" /> Back to Change History
+              <ArrowRight className="me-1 h-4 w-4 rotate-180" /> Back to Change History
             </Button>
           </div>
         </PageContent>

@@ -539,7 +539,7 @@ export function TerminalProChart({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-muted/30 px-2.5 py-1.5">
         {/* Left: Symbol + Timeframes + Style */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex items-center gap-1.5 pr-1">
+          <div className="flex items-center gap-1.5 pe-1">
             <span className="font-mono text-xs font-bold tracking-tight text-foreground">
               {symbol}
             </span>
@@ -627,23 +627,23 @@ export function TerminalProChart({
                 <DropdownMenuLabel className="text-xs">Overlays &amp; Studies</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuCheckboxItem checked={showEma20} onCheckedChange={(v) => setShowEma20(Boolean(v))}>
-                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-sky-500" />
+                  <span className="me-2 inline-block h-2 w-2 rounded-full bg-sky-500" />
                   EMA 20
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem checked={showEma50} onCheckedChange={(v) => setShowEma50(Boolean(v))}>
-                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-amber-500" />
+                  <span className="me-2 inline-block h-2 w-2 rounded-full bg-amber-500" />
                   EMA 50
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem checked={showVwap} onCheckedChange={(v) => setShowVwap(Boolean(v))}>
-                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-violet-500" />
+                  <span className="me-2 inline-block h-2 w-2 rounded-full bg-violet-500" />
                   Session VWAP
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem checked={showBb} onCheckedChange={(v) => setShowBb(Boolean(v))}>
-                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-cyan-500" />
+                  <span className="me-2 inline-block h-2 w-2 rounded-full bg-cyan-500" />
                   Bollinger Bands (20, 2)
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuCheckboxItem checked={showPdhPdl} onCheckedChange={(v) => setShowPdhPdl(Boolean(v))}>
-                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-slate-400" />
+                  <span className="me-2 inline-block h-2 w-2 rounded-full bg-slate-400" />
                   Prev Day High / Low
                 </DropdownMenuCheckboxItem>
                 <DropdownMenuSeparator />
@@ -717,7 +717,7 @@ export function TerminalProChart({
       <div className="relative flex flex-1 min-h-0">
         {/* Left Vertical Drawing Tools Rail (TradingView-style) */}
         {allowDrawingTools || allowPriceAlerts ? (
-          <div className="flex w-9 shrink-0 flex-col items-center gap-1 border-r border-border/80 bg-muted/20 py-2">
+          <div className="flex w-9 shrink-0 flex-col items-center gap-1 border-e border-border/80 bg-muted/20 py-2">
             {(
               [
                 { id: "crosshair", icon: Crosshair, label: "Crosshair / Pan", enabled: true },
@@ -796,7 +796,7 @@ export function TerminalProChart({
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   {symbolDrawings.length > 0 ? (
-                    <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 font-mono text-[8px] font-bold text-primary-foreground">
+                    <span className="absolute -end-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-0.5 font-mono text-[8px] font-bold text-primary-foreground">
                       {symbolDrawings.length}
                     </span>
                   ) : null}
@@ -809,7 +809,7 @@ export function TerminalProChart({
         {/* Chart Canvas Viewport */}
         <div className="relative flex-1 min-w-0 bg-background/60">
           {/* Top-Left Live OHLCV + Indicator Legend Strip */}
-          <div className="pointer-events-none absolute left-2.5 top-1.5 z-10 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded bg-background/75 px-2 py-0.5 font-mono text-[10px] backdrop-blur-[2px] tabular-nums">
+          <div className="pointer-events-none absolute start-2.5 top-1.5 z-10 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded bg-background/75 px-2 py-0.5 font-mono text-[10px] backdrop-blur-[2px] tabular-nums">
             {activeBar ? (
               <>
                 <span className="text-muted-foreground">
@@ -858,7 +858,7 @@ export function TerminalProChart({
 
           {/* Active Drawing Instruction Pill */}
           {effectiveTool !== "crosshair" ? (
-            <div className="pointer-events-none absolute right-24 top-1.5 z-10 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[10px] font-medium text-primary backdrop-blur-xs">
+            <div className="pointer-events-none absolute end-24 top-1.5 z-10 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-[10px] font-medium text-primary backdrop-blur-xs">
               {effectiveTool === "alert"
                 ? "Click chart price to arm alert · Esc to cancel"
                 : effectiveTool === "hline"
@@ -871,12 +871,12 @@ export function TerminalProChart({
 
           {/* Floating On-Chart Quick-Trade Dealer Overlay (TradingView / TradeLocker Style) */}
           {effectiveShowQuickTrade ? (
-            <div className="absolute left-2.5 top-8 z-10 hidden items-stretch overflow-hidden rounded-lg border border-border/90 bg-card/95 shadow-md backdrop-blur-sm sm:inline-flex">
+            <div className="absolute start-2.5 top-8 z-10 hidden items-stretch overflow-hidden rounded-lg border border-border/90 bg-card/95 shadow-md backdrop-blur-sm sm:inline-flex">
               <button
                 type="button"
                 disabled={accountDisabled}
                 onClick={() => onQuickExecute("SELL")}
-                className="flex flex-col items-start justify-center bg-rose-600/90 px-2.5 py-1 text-left text-white transition hover:bg-rose-600 disabled:opacity-40"
+                className="flex flex-col items-start justify-center bg-rose-600/90 px-2.5 py-1 text-start text-white transition hover:bg-rose-600 disabled:opacity-40"
               >
                 <span className="text-[9px] font-semibold uppercase tracking-wider opacity-85">
                   Sell
@@ -905,7 +905,7 @@ export function TerminalProChart({
                 type="button"
                 disabled={accountDisabled}
                 onClick={() => onQuickExecute("BUY")}
-                className="flex flex-col items-end justify-center bg-emerald-600/90 px-2.5 py-1 text-right text-white transition hover:bg-emerald-600 disabled:opacity-40"
+                className="flex flex-col items-end justify-center bg-emerald-600/90 px-2.5 py-1 text-end text-white transition hover:bg-emerald-600 disabled:opacity-40"
               >
                 <span className="text-[9px] font-semibold uppercase tracking-wider opacity-85">
                   Buy

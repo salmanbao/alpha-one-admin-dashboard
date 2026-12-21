@@ -313,20 +313,20 @@ export function ReferralDashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/referral-rewards" className="whitespace-nowrap">
-                <Gift className="mr-1.5 h-4 w-4" />
+                <Gift className="me-1.5 h-4 w-4" />
                 Milestone Perks
               </Link>
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href="/withdrawal-methods" className="whitespace-nowrap">
-                <Wallet className="mr-1.5 h-4 w-4" />
+                <Wallet className="me-1.5 h-4 w-4" />
                 Payout Rails
               </Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/payout-history" className="whitespace-nowrap">
                 View Payout History
-                <ArrowUpRight className="ml-1.5 h-4 w-4" />
+                <ArrowUpRight className="ms-1.5 h-4 w-4" />
               </Link>
             </Button>
           </div>
@@ -386,7 +386,7 @@ export function ReferralDashboardPage() {
                   Share your attributed link or settle accrued commissions directly to your default wallet.
                 </CardDescription>
               </div>
-              <div className="shrink-0 text-left sm:text-right">
+              <div className="shrink-0 text-start sm:text-end">
                 <div className="text-[11px] text-muted-foreground">Partner Code</div>
                 <div className="font-mono text-sm font-semibold text-foreground">
                   {store.profile.referralCode}
@@ -454,7 +454,7 @@ export function ReferralDashboardPage() {
                     onClick={() => copyText("UTM Partner Link", partnerLink)}
                     className="shrink-0 whitespace-nowrap"
                   >
-                    <Copy className="mr-1.5 h-3.5 w-3.5" />
+                    <Copy className="me-1.5 h-3.5 w-3.5" />
                     Copy UTM Link
                   </Button>
                 </div>
@@ -498,7 +498,7 @@ export function ReferralDashboardPage() {
               disabled={stats.availableCommissionUsd <= 0}
               className="shrink-0 whitespace-nowrap"
             >
-              <Wallet className="mr-1.5 h-4 w-4" />
+              <Wallet className="me-1.5 h-4 w-4" />
               {stats.availableCommissionUsd > 0
                 ? `Claim ${formatUsd(stats.availableCommissionUsd)} to Wallet`
                 : "Commission Claimed"}
@@ -534,7 +534,7 @@ export function ReferralDashboardPage() {
                   {formatUsd(projection.monthlyCommissionUsd)}
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <div className="text-[11px] text-white/70">Annualized Run-Rate</div>
                 <div className="font-mono text-base font-semibold text-white tabular-nums">
                   {formatUsd(projection.annualCommissionUsd)}
@@ -645,7 +645,7 @@ export function ReferralDashboardPage() {
                 <div className="font-serif text-2xl font-semibold text-foreground tabular-nums">
                   {tier.ratePct}%
                 </div>
-                <div className="text-right text-xs text-muted-foreground">
+                <div className="text-end text-xs text-muted-foreground">
                   {tier.payoutSla}
                 </div>
               </CardContent>
@@ -764,7 +764,7 @@ export function ReferralDashboardPage() {
               </div>
               <div className="flex items-end sm:col-span-3">
                 <Button type="submit" size="sm" className="h-9 w-full">
-                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  <Plus className="me-1 h-3.5 w-3.5" />
                   Create Code
                 </Button>
               </div>
@@ -811,7 +811,7 @@ export function ReferralDashboardPage() {
                         className="h-7 px-2 text-xs"
                         onClick={() => copyText("Coupon Code", cpn.code)}
                       >
-                        <Copy className="mr-1 h-3 w-3" />
+                        <Copy className="me-1 h-3 w-3" />
                         Copy
                       </Button>
                       <div className="flex items-center gap-1.5">
@@ -859,18 +859,18 @@ export function ReferralDashboardPage() {
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/30">
-                <TableHead className="pl-6 text-[11px]">Payout ID</TableHead>
+                <TableHead className="ps-6 text-[11px]">Payout ID</TableHead>
                 <TableHead className="text-[11px]">Date</TableHead>
                 <TableHead className="text-[11px]">Settlement Rail</TableHead>
                 <TableHead className="text-[11px]">Reference</TableHead>
                 <TableHead className="text-[11px]">Status</TableHead>
-                <TableHead className="pr-6 text-right text-[11px]">Amount</TableHead>
+                <TableHead className="pe-6 text-end text-[11px]">Amount</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {affiliatePayoutHistory.map((row) => (
                 <TableRow key={row.id}>
-                  <TableCell className="pl-6 font-mono text-xs font-semibold text-foreground">
+                  <TableCell className="ps-6 font-mono text-xs font-semibold text-foreground">
                     {row.id}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
@@ -892,7 +892,7 @@ export function ReferralDashboardPage() {
                       {row.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="pr-6 text-right font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                  <TableCell className="pe-6 text-end font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                     {formatUsd(row.amountUsd)}
                   </TableCell>
                 </TableRow>
@@ -931,12 +931,12 @@ export function ReferralDashboardPage() {
               ))}
             </div>
             <div className="relative w-full sm:w-48">
-              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search trader or plan..."
-                className="h-9 pl-8 text-xs"
+                className="h-9 ps-8 text-xs"
               />
             </div>
           </div>
@@ -961,7 +961,7 @@ export function ReferralDashboardPage() {
                   setQuery("");
                 }}
               >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                 Reset Filters
               </Button>
             </div>
@@ -971,7 +971,7 @@ export function ReferralDashboardPage() {
                 <Table>
                   <TableHeader>
                     <TableRow className="border-b border-border/70 bg-muted/35 hover:bg-muted/35">
-                      <TableHead className="pl-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="ps-6 text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Referral ID
                       </TableHead>
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
@@ -986,10 +986,10 @@ export function ReferralDashboardPage() {
                       <TableHead className="text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Status
                       </TableHead>
-                      <TableHead className="text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Order Value
                       </TableHead>
-                      <TableHead className="pr-6 text-right text-[11px] font-semibold tracking-tight text-muted-foreground">
+                      <TableHead className="pe-6 text-end text-[11px] font-semibold tracking-tight text-muted-foreground">
                         Your Share
                       </TableHead>
                     </TableRow>
@@ -999,7 +999,7 @@ export function ReferralDashboardPage() {
                       const initials = deriveInitials(entry.traderMask);
                       return (
                         <TableRow key={entry.id} className="hover:bg-muted/35">
-                          <TableCell className="pl-6 py-3.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                          <TableCell className="ps-6 py-3.5 font-mono text-xs font-medium text-muted-foreground tabular-nums">
                             <div>{entry.id}</div>
                             <div className="text-[11px] font-normal">{entry.enrolledAt}</div>
                           </TableCell>
@@ -1045,10 +1045,10 @@ export function ReferralDashboardPage() {
                               {entry.payoutStatus}
                             </span>
                           </TableCell>
-                          <TableCell className="py-3.5 text-right font-mono text-xs text-muted-foreground tabular-nums">
+                          <TableCell className="py-3.5 text-end font-mono text-xs text-muted-foreground tabular-nums">
                             {formatUsd(entry.orderUsd)}
                           </TableCell>
-                          <TableCell className="pr-6 py-3.5 text-right font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                          <TableCell className="pe-6 py-3.5 text-end font-mono text-sm font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
                             {formatUsd(entry.commissionUsd, true)}
                           </TableCell>
                         </TableRow>

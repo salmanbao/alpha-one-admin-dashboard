@@ -264,10 +264,10 @@ export function ContentManagementPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleOpenSeoAudit}>
-              <Search className="mr-1 h-4 w-4" /> SEO Audit
+              <Search className="me-1 h-4 w-4" /> SEO Audit
             </Button>
             <Button size="sm" onClick={openCreateDialog}>
-              <Plus className="mr-1 h-4 w-4" /> New Content
+              <Plus className="me-1 h-4 w-4" /> New Content
             </Button>
           </>
         }
@@ -291,12 +291,12 @@ export function ContentManagementPage() {
         {/* Filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search content by title or slug..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
+              className="ps-9"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -322,14 +322,14 @@ export function ContentManagementPage() {
               <table className="w-full">
                 <thead>
                   <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Title</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Type</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Slug</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Author</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">SEO</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Views</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Title</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Type</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Slug</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Author</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">SEO</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Views</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
+                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -361,14 +361,14 @@ export function ContentManagementPage() {
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
                             <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => setPreviewId(item.id)}>
-                              <Eye className="h-3 w-3 mr-1" /> Preview
+                              <Eye className="h-3 w-3 me-1" /> Preview
                             </Button>
                             <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => openEditDialog(item)}>
-                              <Pencil className="h-3 w-3 mr-1" /> Edit
+                              <Pencil className="h-3 w-3 me-1" /> Edit
                             </Button>
                             {item.status !== "published" && (
                               <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => handlePublish(item.id)}>
-                                <Send className="h-3 w-3 mr-1" /> Publish
+                                <Send className="h-3 w-3 me-1" /> Publish
                               </Button>
                             )}
                           </div>
@@ -428,7 +428,7 @@ export function ContentManagementPage() {
               ))}
               <Separator className="my-2" />
               <Button size="sm" variant="outline" className="w-full" onClick={() => setLegalReviewOpen(true)}>
-                <RefreshCw className="mr-1 h-3 w-3" /> Request Legal Review
+                <RefreshCw className="me-1 h-3 w-3" /> Request Legal Review
               </Button>
             </CardContent>
           </Card>
@@ -477,7 +477,7 @@ export function ContentManagementPage() {
                       openEditDialog(target);
                     }}
                   >
-                    <Pencil className="mr-1 h-3 w-3" /> Edit
+                    <Pencil className="me-1 h-3 w-3" /> Edit
                   </Button>
                   {previewItem.status !== "published" && (
                     <Button size="sm" onClick={() => { handlePublish(previewItem.id); setPreviewId(null); }}>Publish</Button>
@@ -635,7 +635,7 @@ export function ContentManagementPage() {
                 {seoFindings.length} of {content.length} items score below 80 and benefit from updated meta titles or structured copy.
               </DialogDescription>
             </DialogHeader>
-            <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
+            <div className="max-h-72 space-y-2 overflow-y-auto pe-1">
               {seoFindings.length === 0 ? (
                 <div className="rounded-md border bg-emerald-500/5 p-4 text-center text-sm text-emerald-700">
                   All content items score 80 or above.

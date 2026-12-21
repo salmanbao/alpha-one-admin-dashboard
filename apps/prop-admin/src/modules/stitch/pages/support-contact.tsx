@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -375,7 +375,7 @@ export function SupportContactStitchPage() {
                 >
                   Platform Governance
                 </button>
-                <MsIcon name="chevron_right" className="text-[14px]" />
+                <PortalIcon name="chevron_right" className="text-[14px]" />
                 <button
                   className="hover:text-primary transition-colors cursor-pointer"
                   type="button"
@@ -383,7 +383,7 @@ export function SupportContactStitchPage() {
                 >
                   Support &amp; Helpdesk
                 </button>
-                <MsIcon name="chevron_right" className="text-[14px]" />
+                <PortalIcon name="chevron_right" className="text-[14px]" />
                 <span className="text-primary font-semibold">Support &amp; Contact</span>
               </nav>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary font-semibold tracking-wide text-[11px]">
@@ -409,10 +409,10 @@ export function SupportContactStitchPage() {
                   onClick={() => navigate("support-tickets")}
                 >
                   <span>View All My Tickets ({tickets.length})</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
                 <button
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-error text-on-error text-xs font-bold hover:opacity-90 transition-all shadow-sm"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-error text-destructive-foreground text-xs font-bold hover:opacity-90 transition-all shadow-sm"
                   type="button"
                   onClick={() => {
                     recordAudit({
@@ -428,7 +428,7 @@ export function SupportContactStitchPage() {
                     });
                   }}
                 >
-                  <MsIcon name="call" className="text-[18px]" />
+                  <PortalIcon name="call" className="text-[18px]" />
                   <span>Emergency Hotline (Voice)</span>
                 </button>
               </div>
@@ -462,8 +462,8 @@ export function SupportContactStitchPage() {
                 <span className="text-xs font-semibold uppercase tracking-wider text-on-surface-variant">
                   Avg First Response Time
                 </span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary text-on-primary">
-                  <MsIcon name="trending_down" className="text-[12px]" />
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary text-primary-foreground">
+                  <PortalIcon name="trending_down" className="text-[12px]" />
                   <span>-2.1m vs target</span>
                 </span>
               </div>
@@ -497,7 +497,7 @@ export function SupportContactStitchPage() {
                 <div className="text-xs text-on-surface-variant mt-1">Last 90 days rolling audit</div>
               </div>
               <div className="flex items-center gap-1.5 text-[11px] text-primary font-semibold">
-                <MsIcon name="verified" className="text-[14px]" />
+                <PortalIcon name="verified" className="text-[14px]" />
                 <span>Zero P1 Violations Recorded</span>
               </div>
             </div>
@@ -507,11 +507,11 @@ export function SupportContactStitchPage() {
                   Operator CSAT Rating
                 </span>
                 <div className="flex items-center text-tertiary">
-                  <MsIcon name="star" className="text-[14px]" fill />
-                  <MsIcon name="star" className="text-[14px]" fill />
-                  <MsIcon name="star" className="text-[14px]" fill />
-                  <MsIcon name="star" className="text-[14px]" fill />
-                  <MsIcon name="star" className="text-[14px]" fill />
+                  <PortalIcon name="star" className="text-[14px]" fill />
+                  <PortalIcon name="star" className="text-[14px]" fill />
+                  <PortalIcon name="star" className="text-[14px]" fill />
+                  <PortalIcon name="star" className="text-[14px]" fill />
+                  <PortalIcon name="star" className="text-[14px]" fill />
                 </div>
               </div>
               <div className="my-3">
@@ -541,7 +541,7 @@ export function SupportContactStitchPage() {
                         Direct access protocols categorized by urgency &amp; telemetry
                       </p>
                     </div>
-                    <MsIcon name="support_agent" className="text-primary text-[24px]" />
+                    <PortalIcon name="support_agent" className="text-primary text-[24px]" />
                   </div>
                   <div className="space-y-4">
                     <div className="p-4 rounded-xl bg-surface-container-low transition-all hover:bg-surface-container flex flex-col gap-3">
@@ -566,12 +566,12 @@ export function SupportContactStitchPage() {
                         </div>
                       </div>
                       <div className="flex items-center justify-between pt-1">
-                        <span className="text-xs text-tsc flex items-center gap-1.5">
+                        <span className="text-xs text-muted-foreground flex items-center gap-1.5">
                           <span className="w-2 h-2 rounded-full bg-primary"></span>4 engineers
                           actively on duty
                         </span>
                         <button
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:opacity-90 transition-all"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-all"
                           type="button"
                           onClick={() => {
                             navigator.clipboard?.writeText("#prop-admin-support");
@@ -582,7 +582,7 @@ export function SupportContactStitchPage() {
                           }}
                         >
                           <span>Join Slack</span>
-                          <MsIcon name="open_in_new" className="text-[14px]" />
+                          <PortalIcon name="open_in_new" className="text-[14px]" />
                         </button>
                       </div>
                     </div>
@@ -591,7 +591,7 @@ export function SupportContactStitchPage() {
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                            <MsIcon name="mail" className="text-[20px]" />
+                            <PortalIcon name="mail" className="text-[20px]" />
                           </div>
                           <div>
                             <span className="text-sm font-bold text-on-surface leading-none">
@@ -622,7 +622,7 @@ export function SupportContactStitchPage() {
                             });
                           }}
                         >
-                          <MsIcon name="content_copy" className="text-[16px]" />
+                          <PortalIcon name="content_copy" className="text-[16px]" />
                         </button>
                       </div>
                     </div>
@@ -631,7 +631,7 @@ export function SupportContactStitchPage() {
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-xl bg-tertiary-container/30 text-tertiary flex items-center justify-center">
-                            <MsIcon name="call" className="text-[20px]" />
+                            <PortalIcon name="call" className="text-[20px]" />
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
@@ -659,9 +659,9 @@ export function SupportContactStitchPage() {
                     <div className="p-4 rounded-xl bg-surface-container-low transition-all hover:bg-surface-container flex flex-col gap-3">
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="relative w-10 h-10 rounded-xl bg-primary-container text-on-primary flex items-center justify-center">
-                            <MsIcon name="chat" className="text-[20px]" />
-                            <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-primary border-2 border-surface-container-lowest"></span>
+                          <div className="relative w-10 h-10 rounded-xl bg-primary-container text-primary-foreground flex items-center justify-center">
+                            <PortalIcon name="chat" className="text-[20px]" />
+                            <span className="absolute -top-1 -end-1 w-3 h-3 rounded-full bg-primary border-2 border-surface-container-lowest"></span>
                           </div>
                           <div>
                             <span className="text-sm font-bold text-on-surface leading-none">
@@ -678,20 +678,20 @@ export function SupportContactStitchPage() {
                           Est. wait: <strong className="text-on-surface font-semibold">45 sec</strong>
                         </span>
                         <button
-                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:opacity-90 transition-all"
+                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:opacity-90 transition-all"
                           id="liveChatTrigger"
                           type="button"
                           onClick={() => setSo0(true)}
                         >
                           <span>Start Live Chat</span>
-                          <MsIcon name="bolt" className="text-[14px]" />
+                          <PortalIcon name="bolt" className="text-[14px]" />
                         </button>
                       </div>
                     </div>
                   </div>
                 </div>
                 <div className="mt-6 p-4 rounded-xl bg-surface-container-high flex items-start gap-3 text-xs leading-relaxed text-on-surface-variant">
-                  <MsIcon name="warning" className="text-tertiary text-[20px] shrink-0" />
+                  <PortalIcon name="warning" className="text-tertiary text-[20px] shrink-0" />
                   <div>
                     <strong className="text-on-surface font-bold">
                       Fix Protocol Disconnection Warning:
@@ -839,7 +839,7 @@ export function SupportContactStitchPage() {
                     </label>
                     <label className="p-4 rounded-xl bg-surface-container-low text-center flex flex-col items-center justify-center gap-1 cursor-pointer hover:bg-surface-container transition-all">
                       <input className="sr-only" type="file" onChange={handleFileUpload} />
-                      <MsIcon name="cloud_upload" className="text-[24px] text-primary" />
+                      <PortalIcon name="cloud_upload" className="text-[24px] text-primary" />
                       <span className="text-xs font-semibold text-on-surface">
                         Click to upload diagnostic files here
                       </span>
@@ -853,7 +853,7 @@ export function SupportContactStitchPage() {
                         className="mt-2 flex items-center justify-between px-3 py-1.5 rounded-xl bg-surface-container text-xs"
                       >
                         <div className="flex items-center gap-2">
-                          <MsIcon name="description" className="text-[16px] text-primary" />
+                          <PortalIcon name="description" className="text-[16px] text-primary" />
                           <span className="font-medium text-on-surface">{att.name}</span>
                           <span className="text-on-surface-variant font-mono text-[11px]">
                             ({att.size})
@@ -869,7 +869,7 @@ export function SupportContactStitchPage() {
                               setAttachments((prev) => prev.filter((a) => a.name !== att.name))
                             }
                           >
-                            <MsIcon name="close" className="text-[16px]" />
+                            <PortalIcon name="close" className="text-[16px]" />
                           </button>
                         </div>
                       </div>
@@ -886,12 +886,12 @@ export function SupportContactStitchPage() {
                   Cancel Draft
                 </button>
                 <button
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:opacity-90 shadow-md transition-all"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 shadow-md transition-all"
                   type="button"
                   onClick={handleSubmitTicket}
                 >
                   <span>Submit Ticket &amp; Start SLA Clock</span>
-                  <MsIcon name="rocket_launch" className="text-[16px]" />
+                  <PortalIcon name="rocket_launch" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -909,12 +909,12 @@ export function SupportContactStitchPage() {
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative">
-                  <MsIcon
+                  <PortalIcon
                     name="search"
-                    className="absolute left-3 top-2.5 text-[16px] text-on-surface-variant"
+                    className="absolute start-3 top-2.5 text-[16px] text-on-surface-variant"
                   />
                   <input
-                    className="bg-surface-container-low pl-9 pr-3 py-1.5 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest transition-all w-52"
+                    className="bg-surface-container-low ps-9 pe-3 py-1.5 rounded-xl text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:bg-surface-container-lowest transition-all w-52"
                     placeholder="Search ticket #, subject..."
                     type="text"
                     value={ticketSearch}
@@ -949,23 +949,23 @@ export function SupportContactStitchPage() {
                   type="button"
                   onClick={handleExportTickets}
                 >
-                  <MsIcon name="download" className="text-[16px]" />
+                  <PortalIcon name="download" className="text-[16px]" />
                   <span>Export CSV</span>
                 </button>
               </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="bg-surface-container-low text-on-surface-variant uppercase text-[10px] tracking-wider font-bold">
-                    <th className="py-3 px-4 rounded-l-xl">Ticket #</th>
+                    <th className="py-3 px-4 rounded-s-xl">Ticket #</th>
                     <th className="py-3 px-4">Subject &amp; Category</th>
                     <th className="py-3 px-4">Status</th>
                     <th className="py-3 px-4">Priority</th>
                     <th className="py-3 px-4">Last Updated</th>
                     <th className="py-3 px-4">Assigned Engineer</th>
-                    <th className="py-3 px-4 text-right rounded-r-xl">Action</th>
+                    <th className="py-3 px-4 text-end rounded-e-xl">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-surface-container-high/40">
@@ -980,9 +980,9 @@ export function SupportContactStitchPage() {
                         <span
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold ${
                             t.status === "In Progress"
-                              ? "bg-primary text-on-primary"
+                              ? "bg-primary text-primary-foreground"
                               : t.status === "Escalated to Tier-3"
-                                ? "bg-error-container text-on-error-container"
+                                ? "bg-error-container text-destructive-foreground-container"
                                 : t.status === "Awaiting Operator"
                                   ? "bg-surface-container-highest text-on-surface"
                                   : "bg-surface-container text-on-surface-variant"
@@ -995,7 +995,7 @@ export function SupportContactStitchPage() {
                         <span
                           className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold ${
                             t.priority === "Critical P1"
-                              ? "bg-error text-on-error"
+                              ? "bg-error text-destructive-foreground"
                               : t.priority === "High"
                                 ? "bg-tertiary-fixed text-on-tertiary-fixed"
                                 : "bg-surface-container text-on-surface"
@@ -1006,7 +1006,7 @@ export function SupportContactStitchPage() {
                       </td>
                       <td className="py-3.5 px-4 text-on-surface-variant font-medium">
                         <div>{t.updatedRelative}</div>
-                        <div className="text-[10px] font-mono text-tsc">{t.updatedUtc}</div>
+                        <div className="text-[10px] font-mono text-muted-foreground">{t.updatedUtc}</div>
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-2">
@@ -1023,14 +1023,14 @@ export function SupportContactStitchPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-end">
                         <button
                           className="p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all"
                           title="Open Ticket Detail Workspace"
                           type="button"
                           onClick={() => navigate("support-tickets")}
                         >
-                          <MsIcon name="open_in_new" className="text-[18px]" />
+                          <PortalIcon name="open_in_new" className="text-[18px]" />
                         </button>
                       </td>
                     </tr>
@@ -1060,35 +1060,35 @@ export function SupportContactStitchPage() {
 
       {so0 && (
         <div
-          className="fixed bottom-6 right-8 z-50 w-[420px] max-w-[92vw] h-[580px] bg-surface-container-lowest rounded-2xl shadow-2xl border border-surface-container-high flex flex-col overflow-hidden"
+          className="fixed bottom-6 end-8 z-50 w-[420px] max-w-[92vw] h-[580px] bg-surface-container-lowest rounded-2xl shadow-2xl border border-surface-container-high flex flex-col overflow-hidden"
           id="live-desk-chat-widget"
         >
-          <div className="bg-primary text-on-primary p-4 shrink-0 shadow-sm">
+          <div className="bg-primary text-primary-foreground p-4 shrink-0 shadow-sm">
             <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/15">
               <div className="flex items-center gap-2">
                 <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
-                  <MsIcon name="support_agent" className="text-[18px] text-on-primary" />
+                  <PortalIcon name="support_agent" className="text-[18px] text-primary-foreground" />
                 </div>
                 <div>
                   <h3 className="text-xs font-bold leading-tight tracking-wide">
                     Platform Operations Desk
                   </h3>
-                  <span className="text-[10px] text-on-primary-container leading-none block mt-0.5">
+                  <span className="text-[10px] text-primary-foreground-container leading-none block mt-0.5">
                     Institutional Live Support
                   </span>
                 </div>
               </div>
               <div className="flex items-center gap-1">
                 <button
-                  className="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-on-primary transition-all"
+                  className="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center text-primary-foreground transition-all"
                   title="Minimize"
                   type="button"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="remove" className="text-[16px]" />
+                  <PortalIcon name="remove" className="text-[16px]" />
                 </button>
                 <button
-                  className="px-2 py-1 rounded-lg bg-error/20 hover:bg-error text-on-primary text-[10px] font-bold border border-white/20 transition-all"
+                  className="px-2 py-1 rounded-lg bg-error/20 hover:bg-error text-primary-foreground text-[10px] font-bold border border-white/20 transition-all"
                   title="End Chat Session"
                   type="button"
                   onClick={() => {
@@ -1113,7 +1113,7 @@ export function SupportContactStitchPage() {
                   <div className="w-8 h-8 rounded-full bg-surface-container-lowest text-primary font-bold flex items-center justify-center text-xs shadow-xs">
                     MV
                   </div>
-                  <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-primary-fixed border-2 border-primary rounded-full animate-pulse"></span>
+                  <span className="absolute bottom-0 end-0 w-2.5 h-2.5 bg-primary-fixed border-2 border-primary rounded-full animate-pulse"></span>
                 </div>
                 <div className="flex flex-col">
                   <div className="flex items-center gap-1.5">
@@ -1122,7 +1122,7 @@ export function SupportContactStitchPage() {
                       L3 Edge
                     </span>
                   </div>
-                  <span className="text-[10px] text-on-primary-container leading-none mt-0.5">
+                  <span className="text-[10px] text-primary-foreground-container leading-none mt-0.5">
                     Principal Bridge Eng · Online
                   </span>
                 </div>
@@ -1136,7 +1136,7 @@ export function SupportContactStitchPage() {
 
           <div className="bg-surface-container-high/60 px-4 py-1.5 border-b border-surface-container-high flex items-center justify-between text-[11px]">
             <div className="flex items-center gap-1.5 text-on-surface-variant font-medium">
-              <MsIcon name="confirmation_number" className="text-[14px] text-primary" />
+              <PortalIcon name="confirmation_number" className="text-[14px] text-primary" />
               <span>Linked:</span>
               <span className="font-mono font-bold text-primary">#TCK-94182</span>
               <span className="text-[10px] text-on-surface-variant truncate max-w-[150px]">
@@ -1154,7 +1154,7 @@ export function SupportContactStitchPage() {
                 return (
                   <div key={m.id} className="flex items-start gap-2 max-w-[90%]">
                     <div className="w-6 h-6 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
-                      <MsIcon name="smart_toy" className="text-[14px]" />
+                      <PortalIcon name="smart_toy" className="text-[14px]" />
                     </div>
                     <div className="bg-surface-container-low p-2.5 rounded-xl rounded-tl-none border border-surface-container-high text-on-surface">
                       <p className="text-[11px] leading-relaxed">
@@ -1168,9 +1168,9 @@ export function SupportContactStitchPage() {
               if (m.sender === "operator") {
                 return (
                   <div key={m.id} className="flex items-start justify-end gap-2">
-                    <div className="bg-primary text-on-primary p-2.5 rounded-xl rounded-tr-none max-w-[85%] shadow-xs">
+                    <div className="bg-primary text-primary-foreground p-2.5 rounded-xl rounded-tr-none max-w-[85%] shadow-xs">
                       <p className="text-[11px] leading-relaxed">{m.text}</p>
-                      <span className="text-[9px] text-on-primary-container text-right block mt-1">
+                      <span className="text-[9px] text-primary-foreground-container text-end block mt-1">
                         {m.time}
                       </span>
                     </div>
@@ -1207,7 +1207,7 @@ export function SupportContactStitchPage() {
                 )
               }
             >
-              <MsIcon name="screen_share" className="text-[12px] text-primary" />
+              <PortalIcon name="screen_share" className="text-[12px] text-primary" />
               Request Screen Share
             </button>
             <button
@@ -1220,11 +1220,11 @@ export function SupportContactStitchPage() {
                 )
               }
             >
-              <MsIcon name="receipt_long" className="text-[12px] text-primary" />
+              <PortalIcon name="receipt_long" className="text-[12px] text-primary" />
               Generate Diag Bundle
             </button>
             <button
-              className="px-2 py-1 rounded-full bg-error-container hover:bg-error hover:text-on-error text-on-error-container text-[10px] font-bold whitespace-nowrap transition-all inline-flex items-center gap-1"
+              className="px-2 py-1 rounded-full bg-error-container hover:bg-error hover:text-destructive-foreground text-destructive-foreground-container text-[10px] font-bold whitespace-nowrap transition-all inline-flex items-center gap-1"
               type="button"
               onClick={() =>
                 handleQuickChatAction(
@@ -1233,7 +1233,7 @@ export function SupportContactStitchPage() {
                 )
               }
             >
-              <MsIcon name="priority_high" className="text-[12px]" />
+              <PortalIcon name="priority_high" className="text-[12px]" />
               Escalate to P1
             </button>
           </div>
@@ -1255,7 +1255,7 @@ export function SupportContactStitchPage() {
                     e.target.value = "";
                   }}
                 />
-                <MsIcon name="attach_file" className="text-[18px]" />
+                <PortalIcon name="attach_file" className="text-[18px]" />
               </label>
               <input
                 className="flex-1 bg-transparent text-xs text-on-surface placeholder:text-on-surface-variant focus:outline-none"
@@ -1271,17 +1271,17 @@ export function SupportContactStitchPage() {
                 }}
               />
               <button
-                className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center hover:opacity-90 shadow-sm shrink-0 transition-all"
+                className="w-8 h-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center hover:opacity-90 shadow-sm shrink-0 transition-all"
                 title="Send Message"
                 type="button"
                 onClick={handleSendChat}
               >
-                <MsIcon name="send" className="text-[16px]" />
+                <PortalIcon name="send" className="text-[16px]" />
               </button>
             </div>
             <div className="flex items-center justify-between px-1 pt-1.5 text-[9px] text-on-surface-variant">
               <span className="flex items-center gap-1">
-                <MsIcon name="verified_user" className="text-[11px] text-primary" />
+                <PortalIcon name="verified_user" className="text-[11px] text-primary" />
                 End-to-end encrypted ledger hook
               </span>
               <span>Press Return ↵ to send</span>
@@ -1298,17 +1298,17 @@ export function SupportContactStitchPage() {
           <div className="max-w-lg w-full bg-surface-container-lowest rounded-2xl shadow-2xl border border-surface-container-high overflow-hidden transition-all">
             <div className="p-6 pb-4 flex flex-col items-center text-center relative">
               <button
-                className="absolute top-4 right-4 p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all"
+                className="absolute top-4 end-4 p-1.5 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-all"
                 title="Close modal"
                 type="button"
                 onClick={() => setSo1(false)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
               <div className="relative flex items-center justify-center mb-3">
                 <span className="absolute w-14 h-14 rounded-full bg-primary/20 animate-ping"></span>
                 <div className="w-12 h-12 rounded-full bg-primary flex items-center justify-center shadow-md relative z-10">
-                  <MsIcon name="check" className="text-on-primary text-[28px]" />
+                  <PortalIcon name="check" className="text-primary-foreground text-[28px]" />
                 </div>
               </div>
               <h3 className="font-headline text-xl font-bold text-on-surface leading-snug">
@@ -1335,19 +1335,19 @@ export function SupportContactStitchPage() {
                 <div className="text-xs flex items-center justify-between text-on-surface-variant pt-1 border-t border-surface-container-high/60">
                   <div>
                     <span className="font-medium">Category:</span>
-                    <span className="text-on-surface font-semibold ml-1">
+                    <span className="text-on-surface font-semibold ms-1">
                       {lastCreatedTicket.category}
                     </span>
                   </div>
-                  <div className="text-[11px] font-mono font-medium text-tsc">LD4 (VLAN 402)</div>
+                  <div className="text-[11px] font-mono font-medium text-muted-foreground">LD4 (VLAN 402)</div>
                 </div>
                 <div className="pt-1 border-t border-surface-container-high/60">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-1.5 text-on-surface font-medium truncate">
-                      <MsIcon name="description" className="text-[16px] text-primary shrink-0" />
+                      <PortalIcon name="description" className="text-[16px] text-primary shrink-0" />
                       <span className="truncate">{lastCreatedTicket.fileLabel}</span>
                     </div>
-                    <span className="text-primary text-[10px] font-bold shrink-0 ml-2">
+                    <span className="text-primary text-[10px] font-bold shrink-0 ms-2">
                       ✓ Verified
                     </span>
                   </div>
@@ -1367,7 +1367,7 @@ export function SupportContactStitchPage() {
                 }}
               >
                 <span>Join Incident Slack</span>
-                <MsIcon name="open_in_new" className="text-[14px]" />
+                <PortalIcon name="open_in_new" className="text-[14px]" />
               </button>
               <div className="w-full sm:w-auto flex items-center gap-2 justify-end">
                 <button
@@ -1378,7 +1378,7 @@ export function SupportContactStitchPage() {
                   Close
                 </button>
                 <button
-                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold hover:opacity-90 shadow-sm transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 shadow-sm transition-all"
                   type="button"
                   onClick={() => {
                     setSo1(false);
@@ -1386,7 +1386,7 @@ export function SupportContactStitchPage() {
                   }}
                 >
                   <span>View Ticket in Queue</span>
-                  <MsIcon name="arrow_forward" className="text-[14px]" />
+                  <PortalIcon name="arrow_forward" className="text-[14px]" />
                 </button>
               </div>
             </div>

@@ -78,7 +78,7 @@ export function TopAffiliatesWidget() {
               <span className="shrink-0 text-[10px] capitalize text-muted-foreground">{a.tier}</span>
             </div>
           </div>
-          <div className="shrink-0 text-right">
+          <div className="shrink-0 text-end">
             <p className="text-sm font-semibold tabular-nums">{formatCurrency(a.commissionEarned, currency)}</p>
             <p className="text-[10px] text-muted-foreground">{a.conversions} conv</p>
           </div>

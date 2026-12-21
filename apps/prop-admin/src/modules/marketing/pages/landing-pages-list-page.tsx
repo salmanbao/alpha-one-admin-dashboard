@@ -22,18 +22,18 @@ export function LandingPagesListPage() {
   const [open,setOpen]=useState(false); const [name,setName]=useState(""); const [tpl,setTpl]=useState("challenge promo");
   const [previewPage, setPreviewPage] = useState<LandingPage | null>(null);
   const cols: Column<LandingPage>[] = [
-    {key:"name",header:"Page",cell:r=><button type="button" className="text-left font-medium text-primary hover:underline" onClick={()=>navigate("landing-page-editor",{id:r.id})}>{r.name}<span className="block text-[10px] text-muted-foreground font-normal">/{r.slug} · {r.template}</span></button>},
+    {key:"name",header:"Page",cell:r=><button type="button" className="text-start font-medium text-primary hover:underline" onClick={()=>navigate("landing-page-editor",{id:r.id})}>{r.name}<span className="block text-[10px] text-muted-foreground font-normal">/{r.slug} · {r.template}</span></button>},
     {key:"st",header:"Status",cell:r=><StatusBadge tone={tone(r.status) as any}>{r.status}</StatusBadge>},
     {key:"f",header:"Funnel step",cell:r=>r.funnelStep??"—"},
     {key:"v",header:"Version",cell:r=>`v${r.version}${r.publishedVersion?` (live v${r.publishedVersion})`:""}`},
     {key:"vis",header:"Visits",numeric:true,cell:r=>r.visits.toLocaleString()},
     {key:"conv",header:"Conversion",numeric:true,cell:r=>r.visits?`${((r.conversions/r.visits)*100).toFixed(1)}%`:"—"},
-    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end"><Button size="sm" variant="ghost" className="h-7 text-[10px]" onClick={()=>setPreviewPage(r)}><Eye className="mr-1 h-3 w-3"/>Preview</Button><Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={()=>navigate("landing-page-editor",{id:r.id})}>Edit</Button></div>},
+    {key:"a",header:"",cell:r=><div className="flex gap-1 justify-end"><Button size="sm" variant="ghost" className="h-7 text-[10px]" onClick={()=>setPreviewPage(r)}><Eye className="me-1 h-3 w-3"/>Preview</Button><Button size="sm" variant="outline" className="h-7 text-[10px]" onClick={()=>navigate("landing-page-editor",{id:r.id})}>Edit</Button></div>},
   ];
   return (
     <Page>
       <PageHeader title="Landing Pages & Funnels" description="Build and version conversion pages per challenge/region/promo. Blocks can target segments." icon={FileEdit}
-        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="mr-1 h-4 w-4"/>New Page</Button>} />
+        actions={<Button size="sm" onClick={()=>setOpen(true)}><Plus className="me-1 h-4 w-4"/>New Page</Button>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-3"><MetricCard label="Pages" value={String(rows.length)} /><MetricCard label="Published" value={String(rows.filter(r=>r.status==="published").length)} tone="positive" /><MetricCard label="Avg conversion" value="6.1%" tone="positive" /></div>
         <DataTable columns={cols} data={rows} rowKey={r=>r.id} pageSize={10} searchableText={r=>`${r.name} ${r.slug} ${r.template}`} />

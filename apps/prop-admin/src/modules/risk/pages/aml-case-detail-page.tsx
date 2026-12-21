@@ -100,7 +100,7 @@ function KycDocuments({ c }: { c: AmlCase }) {
           <div key={doc} className="rounded border">
             <button
               type="button"
-              className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-left text-xs"
+              className="flex w-full items-center justify-between gap-2 px-2 py-1.5 text-start text-xs"
               onClick={() => setOpen(isOpen ? null : doc)}
             >
               <span className="flex items-center gap-1.5 font-medium">
@@ -232,11 +232,11 @@ export function AmlCaseDetailPage() {
             </Button>
             {c.filingId ? (
               <Button variant="outline" size="sm" onClick={() => navigate("str-filings")}>
-                <Lock className="mr-1 h-4 w-4" /> Narrative locked · {c.filingId}
+                <Lock className="me-1 h-4 w-4" /> Narrative locked · {c.filingId}
               </Button>
             ) : (
               <Button variant="outline" size="sm" onClick={() => navigate("str-filings", { caseId: c.id })}>
-                <FileWarning className="mr-1 h-4 w-4" /> Draft STR/SAR filing
+                <FileWarning className="me-1 h-4 w-4" /> Draft STR/SAR filing
               </Button>
             )}
             <Button
@@ -340,7 +340,7 @@ export function AmlCaseDetailPage() {
                 <p className="font-semibold uppercase text-muted-foreground">KYC &amp; documents</p>
                 <p className="text-xs">
                   KYC: <strong>{c.kyc.status}</strong> · {c.kyc.address}
-                  {c.kyc.pep && <span className="ml-1 text-amber-700 dark:text-amber-400">· PEP</span>}
+                  {c.kyc.pep && <span className="ms-1 text-amber-700 dark:text-amber-400">· PEP</span>}
                 </p>
                 <KycDocuments c={c} />
               </CardContent>
@@ -359,7 +359,7 @@ export function AmlCaseDetailPage() {
                     title={canScreen ? "Re-stamp rows against current list versions" : "Requires Sanctions & PEP Screening access"}
                     onClick={doRescan}
                   >
-                    <ScanSearch className="mr-1 h-3.5 w-3.5" /> Rescan case
+                    <ScanSearch className="me-1 h-3.5 w-3.5" /> Rescan case
                   </Button>
                 </div>
                 {c.screening.map((s, i) => (
@@ -384,7 +384,7 @@ export function AmlCaseDetailPage() {
                 <p>
                   Score: <strong>{c.explainability.score}</strong>/100
                 </p>
-                <ul className="list-disc space-y-0.5 pl-4 text-xs">
+                <ul className="list-disc space-y-0.5 ps-4 text-xs">
                   {c.explainability.drivers.map((d) => (
                     <li key={d}>{d}</li>
                   ))}

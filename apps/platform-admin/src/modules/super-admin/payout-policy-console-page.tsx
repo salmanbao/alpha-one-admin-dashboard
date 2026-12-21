@@ -296,7 +296,7 @@ export function PayoutPolicyConsolePage() {
                 variant="default"
                 className="w-full"
               >
-                <CheckCircle2 className="mr-1 h-4 w-4" /> Save Global Defaults
+                <CheckCircle2 className="me-1 h-4 w-4" /> Save Global Defaults
               </Button>
             </div>
           </CardContent>
@@ -337,7 +337,7 @@ export function PayoutPolicyConsolePage() {
                       className="h-7 px-2.5 text-xs"
                       onClick={() => openTenantEditor(tid)}
                     >
-                      <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+                      <Settings2 className="me-1.5 h-3.5 w-3.5" />
                       {hasOverride ? "Configure" : "Override"}
                     </Button>
                     {hasOverride && (
@@ -347,7 +347,7 @@ export function PayoutPolicyConsolePage() {
                         className="h-7 px-2 text-xs text-muted-foreground"
                         onClick={() => setConfirmResetTenant(tid)}
                       >
-                        <RotateCcw className="mr-1 h-3 w-3" /> Reset
+                        <RotateCcw className="me-1 h-3 w-3" /> Reset
                       </Button>
                     )}
                   </div>
@@ -449,7 +449,7 @@ export function PayoutPolicyConsolePage() {
                   className="text-destructive"
                   onClick={() => setConfirmResetTenant(editingTenant)}
                 >
-                  <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset to Global
+                  <RotateCcw className="me-1 h-3.5 w-3.5" /> Reset to Global
                 </Button>
               )}
             </div>
@@ -465,7 +465,7 @@ export function PayoutPolicyConsolePage() {
                 Cancel
               </Button>
               <Button type="button" onClick={onSaveTenant}>
-                <CheckCircle2 className="mr-1 h-4 w-4" /> Save Tenant Policy
+                <CheckCircle2 className="me-1 h-4 w-4" /> Save Tenant Policy
               </Button>
             </div>
           </DialogFooter>

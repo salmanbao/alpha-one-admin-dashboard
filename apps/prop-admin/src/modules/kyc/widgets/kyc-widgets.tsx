@@ -82,7 +82,7 @@ export function KycQueueWidget() {
               type="button"
               onClick={() => navigate("kyc-reviews")}
               aria-label={`Review ${r.traderName}'s KYC submission`}
-              className="flex w-full items-center gap-2.5 rounded-md border bg-card p-2 text-left transition hover:bg-accent/40"
+              className="flex w-full items-center gap-2.5 rounded-md border bg-card p-2 text-start transition hover:bg-accent/40"
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-foreground">{r.traderName}</p>

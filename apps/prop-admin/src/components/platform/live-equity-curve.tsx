@@ -108,7 +108,7 @@ export function LiveEquityCurveWidget() {
           <AreaSeries data={points} xKey="t" yKey="v" color={delta >= 0 ? "#16a34a" : "#dc2626"} height={172} formatValue={(v) => formatCurrency(v, currency)} />
           {/* Event annotations — mark recent activity as colored dots on the chart */}
           <div className="pointer-events-none absolute inset-0 flex items-end">
-            <div className="flex w-full justify-end pr-4 pb-6">
+            <div className="flex w-full justify-end pe-4 pb-6">
               {live.activityFeed.slice(0, 3).map((item, i) => {
                 const dotColor =
                   item.tone === "critical" ? "#dc2626" :
@@ -133,7 +133,7 @@ export function LiveEquityCurveWidget() {
         </div>
       ) : (
         <div className="flex h-[172px] items-center justify-center text-xs text-muted-foreground">
-          <Activity className="mr-2 h-4 w-4" /> Loading equity data…
+          <Activity className="me-2 h-4 w-4" /> Loading equity data…
         </div>
       )}
       {live.activityFeed.length > 0 ? (

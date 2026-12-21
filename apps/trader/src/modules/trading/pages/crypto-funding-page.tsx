@@ -38,7 +38,7 @@ export function CryptoFundingPage() {
         actions={
           <Button variant="outline" size="sm" asChild>
             <Link href="/crypto-risk">
-              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
               Back to Crypto Risk
             </Link>
           </Button>
@@ -90,8 +90,8 @@ export function CryptoFundingPage() {
                 <TableHead className="text-xs">Venue</TableHead>
                 <TableHead className="text-xs">Cadence</TableHead>
                 <TableHead className="text-xs">Timestamp</TableHead>
-                <TableHead className="text-right text-xs">Funding Rate</TableHead>
-                <TableHead className="text-right text-xs">Net Cashflow</TableHead>
+                <TableHead className="text-end text-xs">Funding Rate</TableHead>
+                <TableHead className="text-end text-xs">Net Cashflow</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -103,7 +103,7 @@ export function CryptoFundingPage() {
                     <Badge variant="outline" className="font-mono text-[10px]">{ev.interval}</Badge>
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">{ev.timestamp}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{ev.rateBps}</TableCell>
+                  <TableCell className="text-end font-mono text-xs tabular-nums">{ev.rateBps}</TableCell>
                   <TableCell
                     className={`text-right font-mono text-xs font-semibold tabular-nums ${
                       ev.amountUsd >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"

@@ -248,7 +248,7 @@ export function ExecutionForensicsPage() {
                       <span className="inline-flex items-center gap-1.5">
                         <span className="h-2 w-2 rounded-full bg-emerald-500" /> LP Reference Mid
                       </span>
-                      <span className="ml-auto font-mono text-[10.5px]">Fill at T=0ms</span>
+                      <span className="ms-auto font-mono text-[10.5px]">Fill at T=0ms</span>
                     </div>
                     <svg
                       viewBox="0 0 640 205"
@@ -361,14 +361,14 @@ export function ExecutionForensicsPage() {
                   </div>
 
                   <div className="overflow-x-auto rounded-md border">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full text-start text-xs">
                       <thead className="bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                         <tr>
                           <th className="px-3 py-2">Offset (ms)</th>
-                          <th className="px-3 py-2 text-right">Broker Bid</th>
-                          <th className="px-3 py-2 text-right">Broker Ask</th>
-                          <th className="px-3 py-2 text-right">Spread</th>
-                          <th className="px-3 py-2 text-right">LP Ref Mid</th>
+                          <th className="px-3 py-2 text-end">Broker Bid</th>
+                          <th className="px-3 py-2 text-end">Broker Ask</th>
+                          <th className="px-3 py-2 text-end">Spread</th>
+                          <th className="px-3 py-2 text-end">LP Ref Mid</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60 font-mono tabular-nums">
@@ -377,12 +377,12 @@ export function ExecutionForensicsPage() {
                             <td className="px-3 py-1.5">
                               {t.offsetMs === 0 ? "0ms (EXECUTION)" : `${t.offsetMs > 0 ? "+" : ""}${t.offsetMs}ms`}
                             </td>
-                            <td className="px-3 py-1.5 text-right">{t.bid}</td>
-                            <td className="px-3 py-1.5 text-right">{t.ask}</td>
-                            <td className="px-3 py-1.5 text-right">
+                            <td className="px-3 py-1.5 text-end">{t.bid}</td>
+                            <td className="px-3 py-1.5 text-end">{t.ask}</td>
+                            <td className="px-3 py-1.5 text-end">
                               {((t.ask - t.bid) / active.pipSize).toFixed(1)}p
                             </td>
-                            <td className="px-3 py-1.5 text-right text-emerald-600 dark:text-emerald-400">
+                            <td className="px-3 py-1.5 text-end text-emerald-600 dark:text-emerald-400">
                               {t.lpMid}
                             </td>
                           </tr>

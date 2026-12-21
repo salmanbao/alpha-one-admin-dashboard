@@ -5,7 +5,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -222,11 +222,11 @@ export function CheckoutExternalStitchPage() {
               <button type="button" onClick={() => navigate("overview")} className="hover:text-on-surface transition-colors cursor-pointer uppercase">
                 OPERATIONS
               </button>
-              <span className="text-outline-variant font-bold text-[10px]">/</span>
+              <span className="text-muted-foreground/60 font-bold text-[10px]">/</span>
               <button type="button" onClick={() => navigate("checkout")} className="hover:text-on-surface transition-colors cursor-pointer uppercase">
                 CHECKOUT &amp; PAYMENTS
               </button>
-              <span className="text-outline-variant font-bold text-[10px]">/</span>
+              <span className="text-muted-foreground/60 font-bold text-[10px]">/</span>
               <span className="text-on-surface font-semibold">EXTERNAL CHECKOUT INTEGRATION</span>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -245,14 +245,14 @@ export function CheckoutExternalStitchPage() {
                   onClick={() => setTenantMenuOpen((v) => !v)}
                   className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-container-high text-on-surface text-xs font-medium cursor-pointer hover:bg-surface-container-highest transition-colors"
                 >
-                  <MsIcon name="domain" className="text-[16px] text-primary" />
+                  <PortalIcon name="domain" className="text-[16px] text-primary" />
                   <span>
                     {tenant.name} (<span className="font-mono text-[11px] text-outline">{tenant.tag}</span>)
                   </span>
-                  <MsIcon name="expand_more" className="text-[14px] text-outline" />
+                  <PortalIcon name="expand_more" className="text-[14px] text-outline" />
                 </button>
                 {tenantMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-60 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 border border-outline-variant/20">
+                  <div className="absolute end-0 mt-2 w-60 bg-surface-container-lowest rounded-xl shadow-xl py-1.5 z-30 border border-border/20">
                     {TENANT_OPTIONS.map((t, idx) => (
                       <button
                         key={t.id}
@@ -279,14 +279,14 @@ export function CheckoutExternalStitchPage() {
           <div className="bg-surface-container-lowest rounded-xl p-6 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-6">
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-primary-fixed flex items-center justify-center text-primary shrink-0 shadow-sm">
-                <MsIcon name="open_in_new" className="text-[26px]" />
+                <PortalIcon name="open_in_new" className="text-[26px]" />
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-3">
                   <h1 className="text-2xl font-headline font-bold text-on-surface tracking-tight">External Checkout Integration</h1>
                   <span className="px-2 py-0.5 rounded-md bg-surface-container-high text-[11px] font-mono text-outline font-semibold tracking-wide">VIEW: checkout-external</span>
                 </div>
-                <p className="text-sm text-tsc leading-relaxed max-w-3xl">
+                <p className="text-sm text-muted-foreground leading-relaxed max-w-3xl">
                   Configure headless checkout funnels, cryptographic webhook secrets, trader return ingress endpoints, and real-time subscription signatures.
                 </p>
               </div>
@@ -299,38 +299,38 @@ export function CheckoutExternalStitchPage() {
                   type="button"
                   onClick={() => setDevToolsOpen((v) => !v)}
                 >
-                  <MsIcon name="terminal" className="text-[17px] text-outline" />
+                  <PortalIcon name="terminal" className="text-[17px] text-outline" />
                   <span>Developer Tools</span>
-                  <MsIcon name="arrow_drop_down" className="text-[15px] text-outline" />
+                  <PortalIcon name="arrow_drop_down" className="text-[15px] text-outline" />
                 </button>
                 {devToolsOpen && (
-                  <div className="absolute right-0 mt-2 w-60 bg-surface-container-lowest rounded-xl shadow-xl py-2 z-30 border border-outline-variant/20" id="dev-tools-menu">
+                  <div className="absolute end-0 mt-2 w-60 bg-surface-container-lowest rounded-xl shadow-xl py-2 z-30 border border-border/20" id="dev-tools-menu">
                     <button
-                      className="w-full text-left px-4 py-2.5 text-xs text-on-surface hover:bg-surface-container flex items-center gap-2.5 transition-colors cursor-pointer"
+                      className="w-full text-start px-4 py-2.5 text-xs text-on-surface hover:bg-surface-container flex items-center gap-2.5 transition-colors cursor-pointer"
                       type="button"
                       onClick={handleDownloadPostman}
                     >
-                      <MsIcon name="download" className="text-[16px] text-primary" />
+                      <PortalIcon name="download" className="text-[16px] text-primary" />
                       <span>Download Postman Collection</span>
                     </button>
                     <button
-                      className="w-full text-left px-4 py-2.5 text-xs text-on-surface hover:bg-surface-container flex items-center gap-2.5 transition-colors cursor-pointer"
+                      className="w-full text-start px-4 py-2.5 text-xs text-on-surface hover:bg-surface-container flex items-center gap-2.5 transition-colors cursor-pointer"
                       type="button"
                       onClick={() => {
                         setDevToolsOpen(false);
                         void copyText("cURL ingress spec", curlSpec);
                       }}
                     >
-                      <MsIcon name="content_copy" className="text-[16px] text-primary" />
+                      <PortalIcon name="content_copy" className="text-[16px] text-primary" />
                       <span>Copy cURL Ingress Spec</span>
                     </button>
                     <div className="h-[1px] bg-surface-container my-1"></div>
                     <button
-                      className="w-full text-left px-4 py-2 text-xs text-outline hover:text-on-surface hover:bg-surface-container flex items-center gap-2.5 transition-colors cursor-pointer"
+                      className="w-full text-start px-4 py-2 text-xs text-outline hover:text-on-surface hover:bg-surface-container flex items-center gap-2.5 transition-colors cursor-pointer"
                       type="button"
                       onClick={() => navigate("help-module-detail")}
                     >
-                      <MsIcon name="menu_book" className="text-[16px]" />
+                      <PortalIcon name="menu_book" className="text-[16px]" />
                       <span>API Reference Docs</span>
                     </button>
                   </div>
@@ -342,7 +342,7 @@ export function CheckoutExternalStitchPage() {
                   type="button"
                   onClick={handleReEnableIngress}
                 >
-                  <MsIcon name="power_settings_new" className="text-[17px]" />
+                  <PortalIcon name="power_settings_new" className="text-[17px]" />
                   <span>Re-enable External Ingress</span>
                 </button>
               ) : (
@@ -351,16 +351,16 @@ export function CheckoutExternalStitchPage() {
                   type="button"
                   onClick={() => setSo0(true)}
                 >
-                  <MsIcon name="power_settings_new" className="text-[17px]" />
+                  <PortalIcon name="power_settings_new" className="text-[17px]" />
                   <span>Disable External Ingress...</span>
                 </button>
               )}
               <button
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d694a] text-on-primary text-xs font-bold shadow-md shadow-primary/20 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-[#3d694a] text-primary-foreground text-xs font-bold shadow-md shadow-primary/20 transition-all cursor-pointer"
                 type="button"
                 onClick={handleSaveConfig}
               >
-                <MsIcon name="check_circle" className="text-[18px]" />
+                <PortalIcon name="check_circle" className="text-[18px]" />
                 <span>Save Configuration</span>
               </button>
             </div>
@@ -369,13 +369,13 @@ export function CheckoutExternalStitchPage() {
           <div className="rounded-xl p-4 bg-tertiary-fixed/30 text-on-surface flex items-start sm:items-center justify-between gap-4 shadow-sm">
             <div className="flex items-start sm:items-center gap-3.5">
               <div className="w-9 h-9 rounded-lg bg-tertiary text-on-tertiary flex items-center justify-center shrink-0">
-                <MsIcon name="info" className="text-[20px]" />
+                <PortalIcon name="info" className="text-[20px]" />
               </div>
               <div className="space-y-0.5">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-bold tracking-wide uppercase text-on-tertiary-container">Built-In Platform Checkout Active</span>
                   <span className="inline-block w-1.5 h-1.5 rounded-full bg-tertiary"></span>
-                  <span className="text-xs text-tsc font-medium">Safe Mode Config</span>
+                  <span className="text-xs text-muted-foreground font-medium">Safe Mode Config</span>
                 </div>
                 <p className="text-xs text-on-secondary-container leading-normal">
                   Built-In Platform Checkout is currently <strong>ACTIVE</strong>. Pre-configuration of your external funnel is permitted and will not impact live trader checkouts until mode switch is confirmed in Checkout Overview.
@@ -388,7 +388,7 @@ export function CheckoutExternalStitchPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest/80 hover:bg-surface-container-lowest text-xs font-bold text-on-surface shrink-0 transition-colors shadow-sm cursor-pointer"
             >
               <span>View Active Routing Cascades</span>
-              <MsIcon name="arrow_outward" className="text-[15px]" />
+              <PortalIcon name="arrow_outward" className="text-[15px]" />
             </button>
           </div>
 
@@ -398,11 +398,11 @@ export function CheckoutExternalStitchPage() {
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                      <MsIcon name="call_made" className="text-[20px]" />
+                      <PortalIcon name="call_made" className="text-[20px]" />
                     </div>
                     <div>
                       <h2 className="text-base font-headline font-bold text-on-surface">Outbound — Where Traders Pay</h2>
-                      <p className="text-xs text-tsc">The destination checkout URL hosted on your headless web store, mobile app, or WooCommerce/Shopify funnel.</p>
+                      <p className="text-xs text-muted-foreground">The destination checkout URL hosted on your headless web store, mobile app, or WooCommerce/Shopify funnel.</p>
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-surface-container text-[11px] font-semibold text-outline">OUTBOUND HOOK</span>
@@ -413,16 +413,16 @@ export function CheckoutExternalStitchPage() {
                     Checkout Ingress URL <span className="text-error">*</span>
                   </label>
                   <div className="relative flex items-center">
-                    <MsIcon name="lock" className="absolute left-3.5 text-[17px] text-outline" />
+                    <PortalIcon name="lock" className="absolute start-3.5 text-[17px] text-outline" />
                     <input
-                      className="w-full pl-10 pr-24 py-2.5 rounded-xl bg-surface-container-low text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
+                      className="w-full ps-10 pe-24 py-2.5 rounded-xl bg-surface-container-low text-xs font-mono text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
                       spellCheck={false}
                       type="url"
                       value={ingressUrl}
                       onChange={(e) => setIngressUrl(e.target.value)}
                     />
-                    <span className="absolute right-3 inline-flex items-center gap-1 text-[11px] font-bold text-primary px-2 py-0.5 bg-primary-fixed/50 rounded-md">
-                      <MsIcon name="verified" className="text-[13px]" />
+                    <span className="absolute end-3 inline-flex items-center gap-1 text-[11px] font-bold text-primary px-2 py-0.5 bg-primary-fixed/50 rounded-md">
+                      <PortalIcon name="verified" className="text-[13px]" />
                       HTTPS TLS 1.3
                     </span>
                   </div>
@@ -436,7 +436,7 @@ export function CheckoutExternalStitchPage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold text-on-surface flex items-center gap-1">
-                        <MsIcon name="check_circle" className="text-[14px] text-primary" />
+                        <PortalIcon name="check_circle" className="text-[14px] text-primary" />
                         <span>Success URL</span>
                       </label>
                       <input
@@ -448,7 +448,7 @@ export function CheckoutExternalStitchPage() {
                     </div>
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold text-on-surface flex items-center gap-1">
-                        <MsIcon name="cancel" className="text-[14px] text-tsc" />
+                        <PortalIcon name="cancel" className="text-[14px] text-muted-foreground" />
                         <span>Cancel URL</span>
                       </label>
                       <input
@@ -460,7 +460,7 @@ export function CheckoutExternalStitchPage() {
                     </div>
                     <div className="space-y-1">
                       <label className="text-[11px] font-semibold text-on-surface flex items-center gap-1">
-                        <MsIcon name="schedule" className="text-[14px] text-tertiary" />
+                        <PortalIcon name="schedule" className="text-[14px] text-tertiary" />
                         <span>Processing / Pending URL</span>
                       </label>
                       <input
@@ -485,20 +485,20 @@ export function CheckoutExternalStitchPage() {
                   <div className="flex items-center gap-2">
                     <div className="relative flex-1">
                       <input
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface-container-low text-xs font-mono text-on-surface select-all cursor-text focus:outline-none"
+                        className="w-full ps-3.5 pe-10 py-2.5 rounded-xl bg-surface-container-low text-xs font-mono text-on-surface select-all cursor-text focus:outline-none"
                         id="api-key-input"
                         readOnly
                         type={showApiKey ? "text" : "password"}
                         value={apiKeyValue}
                       />
                       <button
-                        className="absolute right-3 top-2.5 text-outline hover:text-on-surface transition-colors cursor-pointer"
+                        className="absolute end-3 top-2.5 text-outline hover:text-on-surface transition-colors cursor-pointer"
                         id="toggle-api-key"
                         title="Toggle visibility"
                         type="button"
                         onClick={() => setShowApiKey((v) => !v)}
                       >
-                        <MsIcon name={showApiKey ? "visibility_off" : "visibility"} className="text-[18px]" />
+                        <PortalIcon name={showApiKey ? "visibility_off" : "visibility"} className="text-[18px]" />
                       </button>
                     </div>
                     <button
@@ -506,7 +506,7 @@ export function CheckoutExternalStitchPage() {
                       type="button"
                       onClick={() => void copyText("Client API Key", apiKeyValue)}
                     >
-                      <MsIcon name="content_copy" className="text-[16px] text-primary" />
+                      <PortalIcon name="content_copy" className="text-[16px] text-primary" />
                       <span>Copy Key</span>
                     </button>
                   </div>
@@ -517,11 +517,11 @@ export function CheckoutExternalStitchPage() {
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                      <MsIcon name="webhook" className="text-[20px]" />
+                      <PortalIcon name="webhook" className="text-[20px]" />
                     </div>
                     <div>
                       <h2 className="text-base font-headline font-bold text-on-surface">Inbound — What Your System Tells TerraDesk</h2>
-                      <p className="text-xs text-tsc">Ingress webhook endpoint and cryptographic verification parameters for receiving asynchronous settlement events.</p>
+                      <p className="text-xs text-muted-foreground">Ingress webhook endpoint and cryptographic verification parameters for receiving asynchronous settlement events.</p>
                     </div>
                   </div>
                   <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${ingressDisabled ? "bg-error-container text-error" : "bg-primary-fixed/50 text-primary"}`}>
@@ -533,7 +533,7 @@ export function CheckoutExternalStitchPage() {
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-bold text-on-surface uppercase tracking-wider">Platform Webhook Ingress URL (Send Callbacks Here)</label>
                     <div className="flex items-center gap-1.5 text-primary text-[11px] font-semibold">
-                      <MsIcon name="verified_user" className="text-[15px]" />
+                      <PortalIcon name="verified_user" className="text-[15px]" />
                       <span>SSL/TLS 1.3 Verified Gateway</span>
                     </div>
                   </div>
@@ -551,7 +551,7 @@ export function CheckoutExternalStitchPage() {
                       type="button"
                       onClick={() => void copyText("Webhook Ingress URL", webhookIngressUrl)}
                     >
-                      <MsIcon name="content_copy" className="text-[16px] text-primary" />
+                      <PortalIcon name="content_copy" className="text-[16px] text-primary" />
                       <span>Copy Ingress URL</span>
                     </button>
                   </div>
@@ -565,20 +565,20 @@ export function CheckoutExternalStitchPage() {
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
                     <div className="relative flex-1 w-full">
                       <input
-                        className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface-container-low text-xs font-mono text-on-surface select-all cursor-text focus:outline-none"
+                        className="w-full ps-3.5 pe-10 py-2.5 rounded-xl bg-surface-container-low text-xs font-mono text-on-surface select-all cursor-text focus:outline-none"
                         id="secret-key-input"
                         readOnly
                         type={showSecretKey ? "text" : "password"}
                         value={secretKey}
                       />
                       <button
-                        className="absolute right-3 top-2.5 text-outline hover:text-on-surface transition-colors cursor-pointer"
+                        className="absolute end-3 top-2.5 text-outline hover:text-on-surface transition-colors cursor-pointer"
                         id="toggle-secret-key"
                         title="Toggle visibility"
                         type="button"
                         onClick={() => setShowSecretKey((v) => !v)}
                       >
-                        <MsIcon name={showSecretKey ? "visibility_off" : "visibility"} className="text-[18px]" />
+                        <PortalIcon name={showSecretKey ? "visibility_off" : "visibility"} className="text-[18px]" />
                       </button>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -587,22 +587,22 @@ export function CheckoutExternalStitchPage() {
                         type="button"
                         onClick={() => void copyText("HMAC signing secret", secretKey)}
                       >
-                        <MsIcon name="content_copy" className="text-[16px] text-primary" />
+                        <PortalIcon name="content_copy" className="text-[16px] text-primary" />
                         <span>Copy Secret</span>
                       </button>
                       <button
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-tsc hover:text-on-surface transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-muted-foreground hover:text-on-surface transition-colors cursor-pointer"
                         title="Regenerating invalidates in-flight webhooks"
                         type="button"
                         onClick={handleRegenerateSecret}
                       >
-                        <MsIcon name="sync" className="text-[16px]" />
+                        <PortalIcon name="sync" className="text-[16px]" />
                         <span>Regenerate Secret</span>
                       </button>
                     </div>
                   </div>
                   <p className="text-[11px] text-outline flex items-center gap-1">
-                    <MsIcon name="info" className="text-[14px] text-tsc" />
+                    <PortalIcon name="info" className="text-[14px] text-muted-foreground" />
                     TerraDesk expects the header <code className="bg-surface-container px-1 py-0.5 rounded text-on-surface">X-TerraDesk-Signature-256: t=&#123;UNIX_TIMESTAMP&#125;,v1=&#123;HMAC_HASH&#125;</code> on every callback.
                   </p>
                 </div>
@@ -635,7 +635,7 @@ export function CheckoutExternalStitchPage() {
                         <option value="15s">15s (Standard Enterprise)</option>
                         <option value="30s">30s (Extended Grace Period)</option>
                       </select>
-                      <MsIcon name="unfold_more" className="text-[18px] text-outline absolute right-3 top-2.5 pointer-events-none" />
+                      <PortalIcon name="unfold_more" className="text-[18px] text-outline absolute end-3 top-2.5 pointer-events-none" />
                     </div>
                   </div>
                   <div className="p-3.5 rounded-xl bg-surface-container-low flex items-start justify-between gap-3">
@@ -655,7 +655,7 @@ export function CheckoutExternalStitchPage() {
                         className="sr-only peer"
                         type="checkbox"
                       />
-                      <div className="w-9 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-9 h-5 bg-surface-variant peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                 </div>
@@ -665,11 +665,11 @@ export function CheckoutExternalStitchPage() {
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-9 h-9 rounded-xl bg-surface-container-high flex items-center justify-center text-primary">
-                      <MsIcon name="notifications_active" className="text-[20px]" />
+                      <PortalIcon name="notifications_active" className="text-[20px]" />
                     </div>
                     <div>
                       <h2 className="text-base font-headline font-bold text-on-surface">Subscribed Webhook Events</h2>
-                      <p className="text-xs text-tsc">Select the transactional lifecycle events dispatched to your external webhook listeners.</p>
+                      <p className="text-xs text-muted-foreground">Select the transactional lifecycle events dispatched to your external webhook listeners.</p>
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-surface-container text-[11px] font-semibold text-outline">
@@ -698,19 +698,19 @@ export function CheckoutExternalStitchPage() {
                                 {card.badge}
                               </span>
                             </div>
-                            <p className="text-xs text-tsc leading-relaxed">{card.desc}</p>
+                            <p className="text-xs text-muted-foreground leading-relaxed">{card.desc}</p>
                           </div>
                           <div
                             className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${
-                              enabled ? "bg-primary text-on-primary" : "bg-surface-container-highest text-tsc"
+                              enabled ? "bg-primary text-primary-foreground" : "bg-surface-container-highest text-muted-foreground"
                             }`}
                           >
-                            <MsIcon name={enabled ? "check" : "add"} className="text-[16px]" />
+                            <PortalIcon name={enabled ? "check" : "add"} className="text-[16px]" />
                           </div>
                         </div>
                         <div className="flex items-center justify-between text-[11px] text-outline pt-2 w-full">
                           <span>{card.metaLeft}</span>
-                          <span className={`font-semibold ${enabled ? "text-primary" : "text-tsc"}`}>
+                          <span className={`font-semibold ${enabled ? "text-primary" : "text-muted-foreground"}`}>
                             {enabled ? "Subscribed" : "Paused"}
                           </span>
                         </div>
@@ -734,8 +734,8 @@ export function CheckoutExternalStitchPage() {
                 </div>
                 <div className="space-y-3 pt-1">
                   <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-low/70">
-                    <div className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 mt-0.5">
-                      <MsIcon name="check" className="text-[14px]" />
+                    <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5">
+                      <PortalIcon name="check" className="text-[14px]" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
@@ -746,8 +746,8 @@ export function CheckoutExternalStitchPage() {
                     </div>
                   </div>
                   <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-low/70">
-                    <div className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 mt-0.5">
-                      <MsIcon name="check" className="text-[14px]" />
+                    <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5">
+                      <PortalIcon name="check" className="text-[14px]" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
@@ -758,8 +758,8 @@ export function CheckoutExternalStitchPage() {
                     </div>
                   </div>
                   <div className="flex items-start gap-3 p-2.5 rounded-xl bg-surface-container-low/70">
-                    <div className="w-5 h-5 rounded-full bg-primary text-on-primary flex items-center justify-center shrink-0 mt-0.5">
-                      <MsIcon name="check" className="text-[14px]" />
+                    <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 mt-0.5">
+                      <PortalIcon name="check" className="text-[14px]" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
@@ -772,10 +772,10 @@ export function CheckoutExternalStitchPage() {
                   <div className={`flex items-start gap-3 p-2.5 rounded-xl ${testVerified ? "bg-surface-container-low/70" : "bg-tertiary-fixed/20"}`}>
                     <div
                       className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 mt-0.5 ${
-                        testVerified ? "bg-primary text-on-primary" : "bg-tertiary text-on-tertiary"
+                        testVerified ? "bg-primary text-primary-foreground" : "bg-tertiary text-on-tertiary"
                       }`}
                     >
-                      <MsIcon name={testVerified ? "check" : "hourglass_empty"} className="text-[14px]" />
+                      <PortalIcon name={testVerified ? "check" : "hourglass_empty"} className="text-[14px]" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between">
@@ -784,7 +784,7 @@ export function CheckoutExternalStitchPage() {
                           {testVerified ? "Passed" : "Pending"}
                         </span>
                       </div>
-                      <span className="text-[11px] text-tsc truncate block">
+                      <span className="text-[11px] text-muted-foreground truncate block">
                         {testVerified ? `Acknowledged ${simEvent} (HTTP 200)` : "Awaiting test webhook dispatch verification"}
                       </span>
                     </div>
@@ -792,7 +792,7 @@ export function CheckoutExternalStitchPage() {
                 </div>
                 <div className="p-4 rounded-xl bg-surface-container-high/60 space-y-3">
                   <button
-                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-[#3d694a] text-on-primary font-bold text-xs shadow-md shadow-primary/20 transition-all cursor-pointer"
+                    className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-primary hover:bg-[#3d694a] text-primary-foreground font-bold text-xs shadow-md shadow-primary/20 transition-all cursor-pointer"
                     id="send-test-btn"
                     type="button"
                     onClick={() => setSo1(true)}
@@ -803,22 +803,22 @@ export function CheckoutExternalStitchPage() {
                     </span>
                     <span>Send Test Webhook Event ⚡</span>
                   </button>
-                  <p className="text-[11px] text-tsc leading-snug text-center">
+                  <p className="text-[11px] text-muted-foreground leading-snug text-center">
                     Dispatches a synthetic <code className="text-on-surface font-mono text-[10px] bg-surface-container px-1 rounded">{simEvent}</code> event to your ingress server to verify Ed25519 signature.
                   </p>
                 </div>
                 <div className="space-y-2">
                   <button
-                    className="w-full flex items-center justify-between text-xs font-bold text-tsc hover:text-on-surface transition-colors py-1 cursor-pointer"
+                    className="w-full flex items-center justify-between text-xs font-bold text-muted-foreground hover:text-on-surface transition-colors py-1 cursor-pointer"
                     id="toggle-payload-btn"
                     type="button"
                     onClick={() => setPayloadExpanded((v) => !v)}
                   >
                     <span className="flex items-center gap-1.5">
-                      <MsIcon name="data_object" className="text-[16px]" />
+                      <PortalIcon name="data_object" className="text-[16px]" />
                       <span>Payload Preview Schema</span>
                     </span>
-                    <MsIcon name={payloadExpanded ? "expand_less" : "expand_more"} className="text-[16px]" />
+                    <PortalIcon name={payloadExpanded ? "expand_less" : "expand_more"} className="text-[16px]" />
                   </button>
                   {payloadExpanded && (
                     <div className="rounded-xl bg-inverse-surface text-inverse-on-surface p-3.5 font-mono text-[11px] leading-relaxed overflow-x-auto shadow-inner" id="payload-preview">
@@ -839,7 +839,7 @@ export function CheckoutExternalStitchPage() {
               <div className="bg-surface-container-lowest rounded-xl p-6 shadow-sm space-y-4">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-surface-container-high flex items-center justify-center text-primary">
-                    <MsIcon name="shield" className="text-[20px]" />
+                    <PortalIcon name="shield" className="text-[20px]" />
                   </div>
                   <div>
                     <h3 className="text-sm font-headline font-bold text-on-surface">Cryptographic Vault Specs</h3>
@@ -868,10 +868,10 @@ export function CheckoutExternalStitchPage() {
                   <button
                     type="button"
                     onClick={() => navigate("help-module-detail")}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-on-primary-fixed-variant transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary-foreground-fixed-variant transition-colors cursor-pointer"
                   >
                     <span>Read Integration Guide &amp; SDK Docs</span>
-                    <MsIcon name="arrow_outward" className="text-[15px]" />
+                    <PortalIcon name="arrow_outward" className="text-[15px]" />
                   </button>
                 </div>
               </div>
@@ -879,7 +879,7 @@ export function CheckoutExternalStitchPage() {
           </div>
 
           <div className="p-4 rounded-xl bg-surface-container-low text-center">
-            <p className="text-xs text-tsc leading-relaxed max-w-4xl mx-auto">
+            <p className="text-xs text-muted-foreground leading-relaxed max-w-4xl mx-auto">
               <strong>SEC Rule 17a-4, SOC 2 Type II &amp; PCI-DSS SAQ-A Certified:</strong> Headless external checkout ingress maintains strict non-PCI custody while recording every signed webhook payload to tamper-evident WORM audit ledgers.
             </p>
           </div>
@@ -898,11 +898,11 @@ export function CheckoutExternalStitchPage() {
           >
             <div className="flex items-start gap-4">
               <div className="shrink-0 w-12 h-12 rounded-full bg-error-container/60 text-error flex items-center justify-center">
-                <MsIcon name="fmd_bad" className="text-[26px]" />
+                <PortalIcon name="fmd_bad" className="text-[26px]" />
               </div>
               <div className="space-y-1.5 flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2 py-0.5 rounded bg-surface-container-high text-[10px] font-mono font-bold tracking-wider text-tsc uppercase">
+                  <span className="px-2 py-0.5 rounded bg-surface-container-high text-[10px] font-mono font-bold tracking-wider text-muted-foreground uppercase">
                     INGRESS GOVERNANCE // ACCESS SUSPENSION
                   </span>
                   <span className="text-[10px] font-mono font-bold text-tertiary">TENANT: {tenant.name.toUpperCase()} ({tenant.tag})</span>
@@ -917,7 +917,7 @@ export function CheckoutExternalStitchPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider">Ingress Termination Protocol</label>
+              <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider">Ingress Termination Protocol</label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <label className="relative flex items-start gap-3 p-3 rounded-xl bg-surface-container-low hover:bg-surface-container cursor-pointer transition-colors shadow-sm">
                   <input
@@ -957,12 +957,12 @@ export function CheckoutExternalStitchPage() {
 
             <div className="space-y-3">
               <div className="space-y-1.5">
-                <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider" htmlFor="justificationReason">
+                <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider" htmlFor="justificationReason">
                   Mandatory Operational Justification (Audited)
                 </label>
                 <div className="relative">
                   <select
-                    className="w-full bg-surface-container-lowest text-xs font-medium text-on-surface rounded-xl px-3.5 py-2.5 pr-8 appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer"
+                    className="w-full bg-surface-container-lowest text-xs font-medium text-on-surface rounded-xl px-3.5 py-2.5 pe-8 appearance-none focus:outline-none focus:ring-2 focus:ring-primary shadow-sm cursor-pointer"
                     id="justificationReason"
                     value={justification}
                     onChange={(e) => setJustification(e.target.value)}
@@ -973,15 +973,15 @@ export function CheckoutExternalStitchPage() {
                     <option>Payment Gateway Configuration Auditing (Annual Compliance Review)</option>
                     <option>Permanent Migration to Native TerraDesk Embedded Checkout</option>
                   </select>
-                  <MsIcon name="expand_more" className="absolute right-3 top-2.5 text-[18px] text-tsc pointer-events-none" />
+                  <PortalIcon name="expand_more" className="absolute end-3 top-2.5 text-[18px] text-muted-foreground pointer-events-none" />
                 </div>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="block text-[11px] font-bold text-tsc uppercase tracking-wider" htmlFor="operatorNotes">
+                  <label className="block text-[11px] font-bold text-muted-foreground uppercase tracking-wider" htmlFor="operatorNotes">
                     Operator Log Notes
                   </label>
-                  <span className="text-[10px] text-tsc font-mono">SEC Rule 17a-4 Enforced</span>
+                  <span className="text-[10px] text-muted-foreground font-mono">SEC Rule 17a-4 Enforced</span>
                 </div>
                 <textarea
                   className="w-full bg-surface-container-lowest text-xs text-on-surface rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary shadow-sm resize-none font-body leading-relaxed"
@@ -1010,8 +1010,8 @@ export function CheckoutExternalStitchPage() {
 
             <div className="pt-4 border-t border-surface-container-high flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
               <div className="flex items-center gap-2">
-                <MsIcon name="verified_user" className="text-[16px] text-primary" />
-                <div className="text-[11px] text-tsc">
+                <PortalIcon name="verified_user" className="text-[16px] text-primary" />
+                <div className="text-[11px] text-muted-foreground">
                   Operator: <strong className="text-on-surface font-semibold">Marcus Vance</strong> · CRO / Ops Principal (LD4 Node)
                 </div>
               </div>
@@ -1031,7 +1031,7 @@ export function CheckoutExternalStitchPage() {
                   onClick={handleToggleIngressConfirm}
                 >
                   <span>Confirm &amp; Disable Ingress</span>
-                  <MsIcon name="block" className="text-[16px]" />
+                  <PortalIcon name="block" className="text-[16px]" />
                 </button>
               </div>
             </div>
@@ -1057,12 +1057,12 @@ export function CheckoutExternalStitchPage() {
                       Integration Test Harness // Webhook Simulator
                     </span>
                     <span className="bg-secondary-container text-on-secondary-container text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1">
-                      <MsIcon name="lock" className="text-[13px] text-tertiary" />
+                      <PortalIcon name="lock" className="text-[13px] text-tertiary" />
                       ED25519 &amp; HMAC-SHA256 SIGNED
                     </span>
                   </div>
                   <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight">Dispatch Synthetic Webhook Event</h2>
-                  <p className="text-xs text-tsc mt-1.5 leading-relaxed max-w-lg">
+                  <p className="text-xs text-muted-foreground mt-1.5 leading-relaxed max-w-lg">
                     Simulate end-to-end asynchronous order ingestion and instant broker credential provisioning against your external webhook receiver endpoint.
                   </p>
                 </div>
@@ -1072,20 +1072,20 @@ export function CheckoutExternalStitchPage() {
                   id="closeSheetBtn"
                   onClick={() => setSo1(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6">
               <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-sm space-y-3">
-                <div className="flex items-center justify-between text-xs font-medium text-tsc">
+                <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                   <span className="flex items-center gap-1.5 uppercase font-bold tracking-wider text-[10px]">
-                    <MsIcon name="wifi_tethering" className="text-[15px] text-primary" />
+                    <PortalIcon name="wifi_tethering" className="text-[15px] text-primary" />
                     Target Ingress Endpoint
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] bg-[#eef4f0] text-primary px-2.5 py-0.5 rounded-full font-semibold">
-                    <MsIcon name="shield" className="text-[13px]" />
+                    <PortalIcon name="shield" className="text-[13px]" />
                     TLS 1.3 Production Latch
                   </span>
                 </div>
@@ -1094,17 +1094,17 @@ export function CheckoutExternalStitchPage() {
                     <span className="w-2 h-2 rounded-full bg-primary shrink-0 animate-pulse"></span>
                     <div className="font-mono text-xs font-semibold text-on-surface truncate">{ingressUrl}</div>
                   </div>
-                  <span className="text-[11px] font-semibold text-primary shrink-0 ml-2">● Reachable (200 OK · 48ms latency)</span>
+                  <span className="text-[11px] font-semibold text-primary shrink-0 ms-2">● Reachable (200 OK · 48ms latency)</span>
                 </div>
               </div>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5">
-                    <MsIcon name="category" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="category" className="text-[16px] text-tertiary" />
                     Event Type &amp; Trigger Preset
                   </label>
-                  <span className="text-[11px] text-tsc">Select schema model</span>
+                  <span className="text-[11px] text-muted-foreground">Select schema model</span>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5">
                   {EVENT_CARDS.map((card) => {
@@ -1118,9 +1118,9 @@ export function CheckoutExternalStitchPage() {
                           selected ? "bg-[#f1f7f3] shadow-sm" : "bg-surface-container-lowest hover:bg-surface-container-low"
                         }`}
                       >
-                        {selected && <div className="w-2 absolute left-0 top-0 bottom-0 bg-primary"></div>}
-                        <div className={`mt-0.5 ${selected ? "text-primary" : "text-tsc"}`}>
-                          <MsIcon name={selected ? "check_circle" : "radio_button_unchecked"} className="text-[20px]" />
+                        {selected && <div className="w-2 absolute start-0 top-0 bottom-0 bg-primary"></div>}
+                        <div className={`mt-0.5 ${selected ? "text-primary" : "text-muted-foreground"}`}>
+                          <PortalIcon name={selected ? "check_circle" : "radio_button_unchecked"} className="text-[20px]" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">
@@ -1133,7 +1133,7 @@ export function CheckoutExternalStitchPage() {
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-tsc mt-1 leading-relaxed">{card.desc}</p>
+                          <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{card.desc}</p>
                         </div>
                       </button>
                     );
@@ -1144,7 +1144,7 @@ export function CheckoutExternalStitchPage() {
               <div className="bg-surface-container-lowest rounded-2xl p-5 shadow-sm space-y-4">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5">
-                    <MsIcon name="tune" className="text-[16px] text-primary" />
+                    <PortalIcon name="tune" className="text-[16px] text-primary" />
                     Synthetic Payload Attributes
                   </label>
                   <button
@@ -1152,33 +1152,33 @@ export function CheckoutExternalStitchPage() {
                     onClick={() => setSimTraderIdx((i) => (i + 1) % SIM_TRADERS.length)}
                     className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
                   >
-                    <MsIcon name="refresh" className="text-[14px]" />
+                    <PortalIcon name="refresh" className="text-[14px]" />
                     Re-randomize
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-3.5">
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-tsc">Mock Trader Entity</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">Mock Trader Entity</span>
                     <div className="bg-surface-container-low px-3 py-2 rounded-xl text-xs font-medium text-on-surface truncate">{simTrader.name}</div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-tsc">Email Identity</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">Email Identity</span>
                     <div className="bg-surface-container-low px-3 py-2 rounded-xl text-xs font-mono text-on-surface truncate">{simTrader.email}</div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-tsc">Challenge Program SKU</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">Challenge Program SKU</span>
                     <div className="bg-surface-container-low px-3 py-2 rounded-xl text-xs font-semibold text-on-surface truncate">{simTrader.sku}</div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-tsc">Amount &amp; Currency</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">Amount &amp; Currency</span>
                     <div className="bg-surface-container-low px-3 py-2 rounded-xl text-xs font-mono font-bold text-primary truncate">{simTrader.amount}</div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-tsc">Synthetic Tx ID</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">Synthetic Tx ID</span>
                     <div className="bg-surface-container-low px-3 py-2 rounded-xl text-xs font-mono text-on-surface truncate">{simTrader.tx}</div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[11px] font-semibold text-tsc">Target Platform / Cluster</span>
+                    <span className="text-[11px] font-semibold text-muted-foreground">Target Platform / Cluster</span>
                     <div className="bg-surface-container-low px-3 py-2 rounded-xl text-xs font-medium text-on-surface truncate">MetaTrader 5 (EU-Central-LD4)</div>
                   </div>
                 </div>
@@ -1187,15 +1187,15 @@ export function CheckoutExternalStitchPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-on-surface uppercase tracking-wider">
-                    <MsIcon name="data_object" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="data_object" className="text-[16px] text-tertiary" />
                     Cryptographic Ingress Payload Preview
                   </div>
                   <button
                     type="button"
-                    className="text-[11px] text-tsc hover:text-on-surface flex items-center gap-1 font-medium cursor-pointer"
+                    className="text-[11px] text-muted-foreground hover:text-on-surface flex items-center gap-1 font-medium cursor-pointer"
                     onClick={() => void copyText("Raw cURL", curlSpec)}
                   >
-                    <MsIcon name="content_copy" className="text-[14px]" />
+                    <PortalIcon name="content_copy" className="text-[14px]" />
                     Copy Raw cURL
                   </button>
                 </div>
@@ -1240,7 +1240,7 @@ export function CheckoutExternalStitchPage() {
                     />
                     <div>
                       <div className="text-xs font-bold text-on-surface">Live Dispatch &amp; Validate Ingress Response (Default)</div>
-                      <p className="text-xs text-tsc mt-0.5 leading-relaxed">
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                         Sends HTTP POST packet to your configured webhook endpoint and waits up to 5000ms for HTTP 200 response with verification signature token.
                       </p>
                     </div>
@@ -1255,7 +1255,7 @@ export function CheckoutExternalStitchPage() {
                     />
                     <div>
                       <div className="text-xs font-bold text-on-surface">Dry-Run / Local Syntax &amp; Hash Verification Only</div>
-                      <p className="text-xs text-tsc mt-0.5 leading-relaxed">
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                         Verifies cryptographic Ed25519 hash against vault secrets without dispatching external network packet. Ideal for signature schema testing.
                       </p>
                     </div>
@@ -1266,9 +1266,9 @@ export function CheckoutExternalStitchPage() {
 
             <div className="p-5 bg-surface-container-lowest shadow-[0_-1px_0_rgba(231,227,220,0.8)] shrink-0 flex items-center justify-between gap-4">
               <div className="flex items-center gap-2 min-w-0">
-                <MsIcon name="key" className="text-[18px] text-tertiary shrink-0" />
+                <PortalIcon name="key" className="text-[18px] text-tertiary shrink-0" />
                 <div className="truncate">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-tsc">HSM Signing Key</div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">HSM Signing Key</div>
                   <div className="text-xs font-mono font-medium text-on-surface truncate">LDN-HSM-VAULT-04 · HMAC Ready</div>
                 </div>
               </div>
@@ -1283,11 +1283,11 @@ export function CheckoutExternalStitchPage() {
                 </button>
                 <button
                   type="button"
-                  className="bg-primary text-on-primary hover:bg-[#3d6749] font-semibold px-5 py-2.5 rounded-xl shadow-sm flex items-center gap-2 text-xs transition-all cursor-pointer"
+                  className="bg-primary text-primary-foreground hover:bg-[#3d6749] font-semibold px-5 py-2.5 rounded-xl shadow-sm flex items-center gap-2 text-xs transition-all cursor-pointer"
                   id="dispatchBtn"
                   onClick={handleSendTestWebhook}
                 >
-                  <MsIcon name="bolt" className="text-[16px]" />
+                  <PortalIcon name="bolt" className="text-[16px]" />
                   <span>Send Test Webhook Event</span>
                 </button>
               </div>

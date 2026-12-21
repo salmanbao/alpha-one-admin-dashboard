@@ -167,7 +167,7 @@ export function AccountLifecyclePage() {
     {
       key: "action",
       header: "",
-      className: "w-32 text-right",
+      className: "w-32 text-end",
       cell: (row) => (
         <Button size="sm" variant="outline" onClick={() => openDialog(row.id)}>
           Manage
@@ -349,7 +349,7 @@ export function AccountLifecyclePage() {
                 variant={action === "terminate" ? "destructive" : "default"}
                 onClick={apply}
               >
-                <Send className="mr-1.5 h-3.5 w-3.5" />
+                <Send className="me-1.5 h-3.5 w-3.5" />
                 Apply {ACTION_META[action].label.toLowerCase()}
               </Button>
             </DialogFooter>

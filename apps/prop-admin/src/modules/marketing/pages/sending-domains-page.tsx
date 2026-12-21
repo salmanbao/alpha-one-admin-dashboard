@@ -52,7 +52,7 @@ export function SendingDomainsPage() {
     { key:"dmarc", header:"DMARC", cell:r=><StatusBadge tone={tone(r.dmarc.status)}>{r.dmarc.status}</StatusBadge> },
     { key:"status", header:"Aggregate", cell:r=><StatusBadge tone={tone(r.status)}>{r.status}</StatusBadge> },
     { key:"check", header:"Last check", sortValue:r=>r.lastCheck, cell:r=><span className="text-xs">{relativeTime(r.lastCheck)}</span> },
-    { key:"a", header:"", cell:r=><Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={()=>{ const d=verifyDomain(r.id); recordAudit({action:"domain.verify",entity:"sending-domain",entityId:r.id,summary:`Verified ${r.domain}: SPF ${d?.spf.status}, DKIM ${d?.dkim.status}, DMARC ${d?.dmarc.status}.`,module:"marketing"}); toast({title:"Verification run",description:`${r.domain} checked (simulated).`}); setDetail(d??null); tick(n=>n+1); }}><RefreshCw className="mr-1 h-3 w-3" />Verify</Button> },
+    { key:"a", header:"", cell:r=><Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={()=>{ const d=verifyDomain(r.id); recordAudit({action:"domain.verify",entity:"sending-domain",entityId:r.id,summary:`Verified ${r.domain}: SPF ${d?.spf.status}, DKIM ${d?.dkim.status}, DMARC ${d?.dmarc.status}.`,module:"marketing"}); toast({title:"Verification run",description:`${r.domain} checked (simulated).`}); setDetail(d??null); tick(n=>n+1); }}><RefreshCw className="me-1 h-3 w-3" />Verify</Button> },
   ];
 
   const verified = rows.filter(r=>r.status==="verified").length;
@@ -60,7 +60,7 @@ export function SendingDomainsPage() {
   return (
     <Page>
       <PageHeader title="Sending Domains & Authentication" description="Register domains and verify SPF, DKIM, DMARC. Unverified domains block campaign scheduling." icon={Globe2}
-        actions={<Button size="sm" onClick={()=>setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add domain</Button>} />
+        actions={<Button size="sm" onClick={()=>setAddOpen(true)}><Plus className="me-1 h-4 w-4" />Add domain</Button>} />
       <PageContent>
         {blocking && <div className="flex items-start gap-2 rounded-lg border border-amber-400/60 bg-amber-50 p-3 text-sm dark:bg-amber-950/30"><AlertTriangle className="mt-0.5 h-4 w-4 text-amber-600" /><div><p className="font-medium">Campaign scheduling blocked</p><p className="text-xs text-muted-foreground">One or more domains are not fully verified (SPF/DKIM/DMARC). Verify them before scheduling email campaigns.</p></div></div>}
         <div className="grid gap-3 sm:grid-cols-3">
@@ -80,7 +80,7 @@ export function SendingDomainsPage() {
               <RecRow label="DKIM" r={detail.dkim} />
               <RecRow label="DMARC" r={detail.dmarc} />
               <div className="rounded border p-2 text-xs"><p className="font-semibold mb-1">Verification history</p><p className="text-muted-foreground">Created {absoluteTime(detail.createdAt)} · Last checked {absoluteTime(detail.lastCheck)}{detail.spf.verifiedAt?` · SPF ok ${relativeTime(detail.spf.verifiedAt)}`:""}.</p></div>
-              <Button className="w-full" onClick={()=>{ const d=verifyDomain(detail.id); recordAudit({action:"domain.verify",entity:"sending-domain",entityId:detail.id,summary:`Re-verified ${detail.domain}.`,module:"marketing"}); toast({title:"Re-verified"}); setDetail(d??null); tick(n=>n+1); }}><RefreshCw className="mr-1 h-4 w-4" />Re-verify all records</Button>
+              <Button className="w-full" onClick={()=>{ const d=verifyDomain(detail.id); recordAudit({action:"domain.verify",entity:"sending-domain",entityId:detail.id,summary:`Re-verified ${detail.domain}.`,module:"marketing"}); toast({title:"Re-verified"}); setDetail(d??null); tick(n=>n+1); }}><RefreshCw className="me-1 h-4 w-4" />Re-verify all records</Button>
             </div></>}
         </SheetContent>
       </Sheet>

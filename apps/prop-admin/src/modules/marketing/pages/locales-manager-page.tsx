@@ -122,7 +122,7 @@ export function LocalesManagerPage() {
         return (
           <button
             type="button"
-            className="flex flex-col items-start gap-0.5 text-left"
+            className="flex flex-col items-start gap-0.5 text-start"
             onClick={(e) => {
               e.stopPropagation();
               setEditorAsset(a.id);
@@ -380,7 +380,7 @@ function VariantEditor({
         {v.problems.length > 0 && (
           <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-300">
             <p className="mb-0.5 font-medium">Validation (AC-1):</p>
-            <ul className="list-disc pl-4">
+            <ul className="list-disc ps-4">
               {v.problems.map((p) => (
                 <li key={p}>{p}</li>
               ))}

@@ -235,7 +235,7 @@ const STITCH_ICON_MAP: Record<string, LucideIcon> = {
 };
 
 /** Unified icon wrapper — maps legacy Material Symbol names to crisp Lucide icons. */
-export function MsIcon({
+export function PortalIcon({
   name,
   className,
 }: {
@@ -305,7 +305,7 @@ export function StitchCardHeader({
       <div className="flex min-w-0 items-center gap-2.5">
         {icon ? (
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-            <MsIcon name={icon} className="h-4 w-4" />
+            <PortalIcon name={icon} className="h-4 w-4" />
           </span>
         ) : null}
         <div className="min-w-0 text-start">
@@ -340,7 +340,7 @@ export function StitchPageHeader({
     <section className={cn("flex flex-col justify-between gap-5 lg:flex-row lg:items-center", className)}>
       <div className="flex min-w-0 items-start gap-4">
         <div className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/10 text-primary">
-          <MsIcon name={icon} className="h-5 w-5" />
+          <PortalIcon name={icon} className="h-5 w-5" />
         </div>
         <div className="min-w-0 text-start">
           <div className="flex flex-wrap items-center gap-3">
@@ -417,7 +417,7 @@ export function StitchKpi({
               deltaTone,
             )}
           >
-            {icon ? <MsIcon name={icon} className="h-3 w-3" /> : null}
+            {icon ? <PortalIcon name={icon} className="h-3 w-3" /> : null}
             {delta}
           </span>
         ) : null}
@@ -465,7 +465,7 @@ export function StitchStat({
     >
       <div className="mb-2 flex items-center justify-between text-muted-foreground">
         <span className="text-[10px] font-semibold uppercase tracking-wider">{label}</span>
-        {icon ? <MsIcon name={icon} className="h-4 w-4 text-primary/80" /> : null}
+        {icon ? <PortalIcon name={icon} className="h-4 w-4 text-primary/80" /> : null}
       </div>
       <div>
         <p className={cn("text-sm font-bold tabular-nums text-foreground", valueClass)}>{value}</p>
@@ -482,12 +482,12 @@ export function StitchStat({
 export type StitchTone = "default" | "positive" | "negative" | "warning" | "info" | "muted";
 
 const pillTone: Record<StitchTone, string> = {
-  default: "bg-sfc-high text-ink-variant",
-  positive: "bg-tp-fixed text-tp-fixed-variant",
-  negative: "bg-terr-container text-terr",
-  warning: "bg-tt-fixed text-tt-fixed-variant",
-  info: "bg-tsc-container text-tsc",
-  muted: "bg-sfc text-ink-variant",
+  default: "bg-muted text-muted-foreground",
+  positive: "bg-primary/10 text-primary",
+  negative: "bg-destructive/15 text-destructive",
+  warning: "bg-tt-fixed text-amber-700",
+  info: "bg-muted text-muted-foreground",
+  muted: "bg-muted/60 text-muted-foreground",
 };
 
 /** Semantic pill badge — maps UX tones onto stitch container colors. */
@@ -511,7 +511,7 @@ export function StitchPill({
         className,
       )}
     >
-      {icon ? <MsIcon name={icon} className="text-[13px]" /> : null}
+      {icon ? <PortalIcon name={icon} className="text-[13px]" /> : null}
       {children}
     </span>
   );
@@ -522,7 +522,7 @@ export function StitchMonoChip({ children, className }: { children: React.ReactN
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-md bg-sfc-high px-2 py-0.5 font-mono text-xs font-semibold text-ink",
+        "inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 font-mono text-xs font-semibold text-foreground",
         className,
       )}
     >
@@ -555,14 +555,14 @@ export function StitchFilterChips<T extends string>({
             className={cn(
               "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs shadow-sm transition-colors",
               active
-                ? "bg-tp font-semibold text-on-primary"
-                : "bg-sfc font-medium text-ink hover:bg-sfc-high",
+                ? "bg-primary font-semibold text-primary-foreground"
+                : "bg-muted/60 font-medium text-foreground hover:bg-muted",
             )}
           >
             {opt.dotClass ? <span className={cn("h-1.5 w-1.5 rounded-full", opt.dotClass)} /> : null}
             <span>{opt.label}</span>
             {opt.count !== undefined ? (
-              <span className={cn("rounded-full px-1.5 text-[10px]", active ? "bg-black/10" : "text-ink-variant")}>
+              <span className={cn("rounded-full px-1.5 text-[10px]", active ? "bg-black/10" : "text-muted-foreground")}>
                 {opt.count}
               </span>
             ) : null}
@@ -589,14 +589,14 @@ export function StitchButton({
 }) {
   const styles: Record<string, string> = {
     surface:
-      "bg-sfc text-ink-variant hover:bg-sfc-high hover:text-ink",
+      "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
     primary:
-      "bg-tp text-on-primary hover:bg-tp/90 shadow-sm",
-    ghost: "text-tp hover:bg-sfc",
+      "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",
+    ghost: "text-primary hover:bg-muted/60",
     destructive:
-      "bg-terr-container/40 text-terr hover:bg-terr-container",
+      "bg-destructive/40 text-destructive hover:bg-destructive/15",
     outline:
-      "border border-outline-variant bg-sfc-lowest text-ink-variant hover:bg-sfc",
+      "border border-border bg-card text-muted-foreground hover:bg-muted/60",
   };
   return (
     <Button
@@ -607,7 +607,7 @@ export function StitchButton({
       )}
       {...rest}
     >
-      {icon ? <MsIcon name={icon} className="text-[16px]" /> : null}
+      {icon ? <PortalIcon name={icon} className="text-[16px]" /> : null}
       {children}
     </Button>
   );
@@ -633,30 +633,30 @@ export function StitchTimeline({
 }) {
   return (
     <div className={cn("relative flex flex-col", className)}>
-      <div className="absolute bottom-3 left-3 top-3 z-0 w-0.5 bg-sfc-high" />
+      <div className="absolute bottom-3 start-3 top-3 z-0 w-0.5 bg-muted" />
       <div className="z-10 flex flex-col gap-5">
         {items.map((item, i) => (
           <div key={i} className="group flex items-start gap-3">
             <span
               className={cn(
-                "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sfc-lowest",
+                "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-card",
               )}
             >
               {item.icon ?? (
-                <span className={cn("h-2.5 w-2.5 rounded-full", item.dotClass ?? "bg-tp")} />
+                <span className={cn("h-2.5 w-2.5 rounded-full", item.dotClass ?? "bg-primary")} />
               )}
             </span>
             <div className="flex min-w-0 flex-1 flex-col">
               <div className="flex items-center justify-between gap-1">
-                <span className="truncate text-xs font-bold text-ink group-hover:text-tp transition-colors">
+                <span className="truncate text-xs font-bold text-foreground group-hover:text-primary transition-colors">
                   {item.title}
                 </span>
                 {item.time ? (
-                  <span className="shrink-0 text-[11px] font-medium text-ink-variant">{item.time}</span>
+                  <span className="shrink-0 text-[11px] font-medium text-muted-foreground">{item.time}</span>
                 ) : null}
               </div>
               {item.body ? (
-                <p className="mt-0.5 text-xs leading-snug text-ink-variant">{item.body}</p>
+                <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{item.body}</p>
               ) : null}
               {item.meta ? <div className="mt-1.5 flex items-center gap-2">{item.meta}</div> : null}
             </div>
@@ -685,39 +685,39 @@ export function StitchStepper({
   className?: string;
 }) {
   return (
-    <div className={cn("relative space-y-7 pl-6 before:absolute before:bottom-3 before:left-2.5 before:top-2 before:w-0.5 before:bg-tp/40", className)}>
+    <div className={cn("relative space-y-7 ps-6 before:absolute before:bottom-3 before:start-2.5 before:top-2 before:w-0.5 before:bg-primary/40", className)}>
       {steps.map((s, i) => (
         <div key={i} className="group relative">
           <div
             className={cn(
-              "absolute -left-6 top-0 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold shadow-sm",
+              "absolute -start-6 top-0 flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold shadow-sm",
               s.state === "done"
-                ? "bg-tp text-on-primary"
+                ? "bg-primary text-primary-foreground"
                 : s.state === "active"
-                  ? "bg-tt text-white"
-                  : "bg-sfc-high text-ink-variant",
+                  ? "bg-amber-600 text-white"
+                  : "bg-muted text-muted-foreground",
             )}
           >
             {s.state === "done" ? <Check className="h-3 w-3" /> : i + 1}
           </div>
           <div
             className={cn(
-              "ml-2 rounded-xl p-4",
-              s.state === "pending" ? "bg-sfc" : "bg-sfc-low shadow-sm",
+              "ms-2 rounded-xl p-4",
+              s.state === "pending" ? "bg-muted/60" : "bg-muted/40 shadow-sm",
             )}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 className={cn(
                   "text-xs font-bold uppercase tracking-wide",
-                  s.state === "done" ? "text-ink" : s.state === "active" ? "text-tt-fixed-variant" : "text-ink-variant",
+                  s.state === "done" ? "text-foreground" : s.state === "active" ? "text-amber-700" : "text-muted-foreground",
                 )}
               >
                 {i + 1}. {s.label}
               </span>
-              {s.time ? <span className="font-mono text-[11px] text-tsc">{s.time}</span> : null}
+              {s.time ? <span className="font-mono text-[11px] text-muted-foreground">{s.time}</span> : null}
             </div>
-            {s.body ? <p className="mt-1.5 text-xs leading-relaxed text-ink-variant">{s.body}</p> : null}
+            {s.body ? <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{s.body}</p> : null}
             {s.badge ? <div className="mt-2.5 flex flex-wrap gap-2">{s.badge}</div> : null}
           </div>
         </div>
@@ -744,18 +744,18 @@ export function StitchAttentionStrip({
   className?: string;
 }) {
   const toneIcon: Record<StitchTone, string> = {
-    positive: "bg-tp-fixed text-tp-fixed-variant",
-    negative: "bg-terr-container text-terr",
-    warning: "bg-tt-fixed text-tt-fixed-variant",
-    info: "bg-tsc-container text-tsc",
-    default: "bg-sfc-high text-ink-variant",
-    muted: "bg-sfc text-ink-variant",
+    positive: "bg-primary/10 text-primary",
+    negative: "bg-destructive/15 text-destructive",
+    warning: "bg-tt-fixed text-amber-700",
+    info: "bg-muted text-muted-foreground",
+    default: "bg-muted text-muted-foreground",
+    muted: "bg-muted/60 text-muted-foreground",
   };
   return (
-    <div className={cn("flex flex-wrap items-center gap-2 rounded-xl bg-sfc-low p-2.5 shadow-sm", className)}>
-      <span className="px-1 text-[10px] font-bold uppercase tracking-widest text-tsc">Needs attention</span>
+    <div className={cn("flex flex-wrap items-center gap-2 rounded-xl bg-muted/40 p-2.5 shadow-sm", className)}>
+      <span className="px-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Needs attention</span>
       {items.length === 0 ? (
-        <span className="px-1 text-xs text-ink-variant">All clear — nothing requires action.</span>
+        <span className="px-1 text-xs text-muted-foreground">All clear — nothing requires action.</span>
       ) : (
         items.map((it, i) => (
           <button
@@ -767,7 +767,7 @@ export function StitchAttentionStrip({
               toneIcon[it.tone],
             )}
           >
-            <MsIcon name={it.icon} className="text-[14px]" />
+            <PortalIcon name={it.icon} className="text-[14px]" />
             {it.label}
             <span className="font-mono text-[10px] opacity-70">{it.detail}</span>
           </button>
@@ -812,22 +812,22 @@ export function StitchTable<T>({
   const paged = pageSize ? rows.slice((pageSafe - 1) * pageSize, pageSafe * pageSize) : rows;
 
   return (
-    <div className={cn("overflow-x-auto rounded-xl bg-sfc-low/40", className)}>
+    <div className={cn("overflow-x-auto rounded-xl bg-muted/40", className)}>
       {rows.length === 0 && emptyState ? (
         <div className="p-8">{emptyState}</div>
       ) : (
         <>
           {/* Desktop table (>= 768px) */}
           <div className="hidden md:block">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-start text-xs">
               <thead>
-                <tr className="bg-sfc text-[11px] font-semibold uppercase tracking-wider text-ink">
+                <tr className="bg-muted/60 text-[11px] font-semibold uppercase tracking-wider text-foreground">
                   {columns.map((c, i) => (
                     <th
                       key={i}
                       className={cn(
                         "whitespace-nowrap px-3.5 py-3",
-                        c.numeric && "text-right tabular-nums",
+                        c.numeric && "text-end tabular-nums",
                         c.className,
                       )}
                     >
@@ -836,20 +836,20 @@ export function StitchTable<T>({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-sfc-high/60 text-ink-variant">
+              <tbody className="divide-y divide-border/60 text-muted-foreground">
                 {paged.map((row) => (
                   <tr
                     key={keyOf(row)}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     className={cn(
-                      "transition-colors hover:bg-sfc-high/30",
+                      "transition-colors hover:bg-muted/30",
                       onRowClick && "cursor-pointer",
                     )}
                   >
                     {columns.map((c, i) => (
                       <td
                         key={i}
-                        className={cn("px-3.5 py-3", c.numeric && "text-right tabular-nums", c.className)}
+                        className={cn("px-3.5 py-3", c.numeric && "text-end tabular-nums", c.className)}
                       >
                         {c.cell(row)}
                       </td>
@@ -867,11 +867,11 @@ export function StitchTable<T>({
                 key={keyOf(row)}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 className={cn(
-                  "rounded-xl border border-sfc-high/80 bg-sfc-lowest p-3 shadow-xs transition-colors",
-                  onRowClick && "cursor-pointer active:bg-sfc-high/30",
+                  "rounded-xl border border-border/80 bg-card p-3 shadow-xs transition-colors",
+                  onRowClick && "cursor-pointer active:bg-muted/30",
                 )}
               >
-                <dl className="divide-y divide-sfc-high/40 text-xs">
+                <dl className="divide-y divide-border/40 text-xs">
                   {columns.map((c, i) => {
                     const hasLabel =
                       c.header !== null &&
@@ -883,7 +883,7 @@ export function StitchTable<T>({
                         className="flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0"
                       >
                         {hasLabel ? (
-                          <dt className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                          <dt className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                             {c.header}
                           </dt>
                         ) : (
@@ -891,9 +891,9 @@ export function StitchTable<T>({
                         )}
                         <dd
                           className={cn(
-                            "min-w-0 text-right text-ink-variant",
+                            "min-w-0 text-end text-muted-foreground",
                             c.numeric && "tabular-nums font-medium",
-                            !hasLabel && "ml-auto",
+                            !hasLabel && "ms-auto",
                           )}
                         >
                           {c.cell(row)}
@@ -908,7 +908,7 @@ export function StitchTable<T>({
         </>
       )}
       {pageSize && rows.length > 0 && totalPages > 1 ? (
-        <div className="flex items-center justify-between border-t border-sfc-high/60 px-3.5 py-2.5 text-xs text-ink-variant">
+        <div className="flex items-center justify-between border-t border-border/60 px-3.5 py-2.5 text-xs text-muted-foreground">
           <span>
             Showing {(pageSafe - 1) * pageSize + 1}–{Math.min(pageSafe * pageSize, rows.length)} of {rows.length}
           </span>
@@ -917,18 +917,18 @@ export function StitchTable<T>({
               type="button"
               disabled={pageSafe <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="rounded-lg border border-outline-variant px-2.5 py-1 font-semibold text-ink transition-colors hover:bg-sfc disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-border px-2.5 py-1 font-semibold text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Previous
             </button>
-            <span className="font-medium text-ink">
+            <span className="font-medium text-foreground">
               {pageSafe} / {totalPages}
             </span>
             <button
               type="button"
               disabled={pageSafe >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="rounded-lg border border-outline-variant px-2.5 py-1 font-semibold text-ink transition-colors hover:bg-sfc disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-border px-2.5 py-1 font-semibold text-foreground transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>
@@ -966,28 +966,28 @@ export function StitchSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "max-h-[85vh] gap-0 overflow-hidden rounded-2xl bg-sfc-low p-0 sm:max-w-lg",
+          "max-h-[85vh] gap-0 overflow-hidden rounded-2xl bg-muted/40 p-0 sm:max-w-lg",
           wide && "sm:max-w-2xl",
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-sfc-high bg-sfc-low px-6 py-4">
+        <div className="flex items-start justify-between gap-3 border-b border-border bg-muted/40 px-6 py-4">
           <div className="flex items-center gap-3 min-w-0">
             {icon ? (
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-tp/10 text-tp">
-                <MsIcon name={icon} className="text-[18px]" />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <PortalIcon name={icon} className="text-[18px]" />
               </span>
             ) : null}
             <div className="min-w-0">
-              <h3 className="font-serif text-base font-bold text-ink truncate">{title}</h3>
+              <h3 className="font-serif text-base font-bold text-foreground truncate">{title}</h3>
               {description ? (
-                <p className="mt-0.5 truncate text-xs text-ink-variant">{description}</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
               ) : null}
             </div>
           </div>
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="rounded-lg p-1.5 text-ink-variant transition-colors hover:bg-sfc hover:text-ink"
+            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
             aria-label="Close"
           >
             <X className="h-4 w-4" />
@@ -995,7 +995,7 @@ export function StitchSheet({
         </div>
         <div className="max-h-[60vh] overflow-y-auto px-6 py-4">{children}</div>
         {footer ? (
-          <div className="flex items-center justify-end gap-2 border-t border-sfc-high bg-sfc-low px-6 py-3.5">
+          <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-6 py-3.5">
             {footer}
           </div>
         ) : null}
@@ -1067,10 +1067,10 @@ export function StitchConfirm({
       }
     >
       <div className="space-y-3">
-        <p className="text-sm leading-relaxed text-ink-variant">{body}</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
         {requireReason ? (
           <label className="block space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wide text-ink-muted">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
               Reason (required)
             </span>
             <textarea
@@ -1079,14 +1079,14 @@ export function StitchConfirm({
               placeholder={reasonPlaceholder}
               aria-required="true"
               aria-invalid={reason.trim().length > 0 && reason.trim().length < 8}
-              className="min-h-[72px] w-full rounded-xl border border-ink/15 bg-sfc-low px-3 py-2 text-sm text-ink outline-none focus:border-tp"
+              className="min-h-[72px] w-full rounded-xl border border-foreground/15 bg-muted/40 px-3 py-2 text-sm text-foreground outline-none focus:border-primary"
             />
             {reason.trim().length > 0 && reason.trim().length < 8 ? (
-              <span role="alert" className="block text-[11px] font-semibold text-terr">
+              <span role="alert" className="block text-[11px] font-semibold text-destructive">
                 Give a meaningful reason (at least 8 characters).
               </span>
             ) : (
-              <span className="block text-[11px] text-ink-muted">
+              <span className="block text-[11px] text-muted-foreground">
                 {reason.trim().length} characters — flows into the audit detail.
               </span>
             )}
@@ -1117,11 +1117,11 @@ export function StitchEmpty({
 }) {
   return (
     <div className={cn("flex flex-col items-center justify-center gap-2 py-14 text-center", className)}>
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sfc text-ink-muted">
-        <MsIcon name={icon} className="text-[28px]" />
+      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-muted/60 text-muted-foreground">
+        <PortalIcon name={icon} className="text-[28px]" />
       </span>
-      <h3 className="font-serif text-base font-bold text-ink">{title}</h3>
-      <p className="max-w-sm text-xs leading-relaxed text-ink-variant">{body}</p>
+      <h3 className="font-serif text-base font-bold text-foreground">{title}</h3>
+      <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">{body}</p>
       {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
@@ -1141,15 +1141,15 @@ export function StitchProgress({
   className?: string;
 }) {
   const bar: Record<StitchTone, string> = {
-    positive: "bg-tp",
-    negative: "bg-terr",
-    warning: "bg-tt",
-    info: "bg-tsc",
-    default: "bg-tp",
-    muted: "bg-ink-muted",
+    positive: "bg-primary",
+    negative: "bg-destructive",
+    warning: "bg-amber-600",
+    info: "bg-muted-foreground",
+    default: "bg-primary",
+    muted: "bg-muted-foreground",
   };
   return (
-    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-sfc-high", className)}>
+    <div className={cn("h-2 w-full overflow-hidden rounded-full bg-muted", className)}>
       <div
         className={cn("h-full rounded-full transition-all", bar[tone])}
         style={{ width: `${Math.min(100, Math.max(0, value))}%` }}
@@ -1171,7 +1171,7 @@ export function StitchSegmented<T extends string>({
   className?: string;
 }) {
   return (
-    <div className={cn("inline-flex rounded-xl bg-sfc-low p-1 text-xs font-semibold text-ink-variant", className)}>
+    <div className={cn("inline-flex rounded-xl bg-muted/40 p-1 text-xs font-semibold text-muted-foreground", className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -1179,7 +1179,7 @@ export function StitchSegmented<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             "rounded-lg px-3 py-1.5 transition-colors",
-            o.value === value ? "bg-tp text-on-primary shadow-sm" : "hover:text-ink",
+            o.value === value ? "bg-primary text-primary-foreground shadow-sm" : "hover:text-foreground",
           )}
         >
           {o.label}
@@ -1193,8 +1193,8 @@ export function StitchSegmented<T extends string>({
 export function StitchInfoHint({ text, className }: { text: string; className?: string }) {
   return (
     <span className={cn("group relative inline-flex", className)} tabIndex={0}>
-      <Info className="h-3.5 w-3.5 cursor-help text-ink-muted transition-colors hover:text-ink" />
-      <span className="pointer-events-none absolute bottom-full left-1/2 z-50 mb-1.5 w-56 -translate-x-1/2 rounded-lg bg-ink px-3 py-2 text-[11px] font-medium leading-snug text-cream opacity-0 shadow-xl transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <Info className="h-3.5 w-3.5 cursor-help text-muted-foreground transition-colors hover:text-foreground" />
+      <span className="pointer-events-none absolute bottom-full start-1/2 z-50 mb-1.5 w-56 -translate-x-1/2 rounded-lg bg-foreground px-3 py-2 text-[11px] font-medium leading-snug text-cream opacity-0 shadow-xl transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         {text}
       </span>
     </span>
@@ -1214,12 +1214,12 @@ export function StitchDetailRow({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 rounded-lg bg-sfc-low px-3 py-2 text-xs",
+        "flex items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2 text-xs",
         className,
       )}
     >
-      <span className="font-medium text-tsc">{label}</span>
-      <span className="truncate text-right font-semibold text-ink">{value}</span>
+      <span className="font-medium text-muted-foreground">{label}</span>
+      <span className="truncate text-end font-semibold text-foreground">{value}</span>
     </div>
   );
 }
@@ -1246,27 +1246,27 @@ export function StitchSection({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left"
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start"
         aria-expanded={open}
       >
         <span className="flex min-w-0 items-center gap-2.5">
           {icon ? (
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-tp/10 text-tp">
-              <MsIcon name={icon} className="text-[18px]" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <PortalIcon name={icon} className="text-[18px]" />
             </span>
           ) : null}
           <span className="min-w-0">
-            <span className="block font-serif text-sm font-bold text-ink">{title}</span>
+            <span className="block font-serif text-sm font-bold text-foreground">{title}</span>
             {description ? (
-              <span className="block text-xs text-ink-variant">{description}</span>
+              <span className="block text-xs text-muted-foreground">{description}</span>
             ) : null}
           </span>
         </span>
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 text-ink-variant transition-transform", open && "rotate-180")}
+          className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
         />
       </button>
-      {open ? <div className="border-t border-sfc-high px-5 py-4">{children}</div> : null}
+      {open ? <div className="border-t border-border px-5 py-4">{children}</div> : null}
     </StitchCard>
   );
 }
@@ -1282,28 +1282,28 @@ export function StitchSubHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sfc-low px-5 py-3 shadow-sm">
+    <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-muted/40 px-5 py-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-3">
         {back ? (
           <a
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-tp transition-colors hover:bg-sfc"
+            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-primary transition-colors hover:bg-muted/60"
             href={back.href ?? "#"}
             onClick={(e) => {
               if (!back.href) e.preventDefault();
               back.onClick?.();
             }}
           >
-            <MsIcon name="arrow_back" className="text-[16px]" />
+            <PortalIcon name="arrow_back" className="text-[16px]" />
             {back.label}
           </a>
         ) : null}
-        {back && trail ? <div className="h-4 w-px bg-outline-variant/60" /> : null}
+        {back && trail ? <div className="h-4 w-px bg-border/60" /> : null}
         {trail ? (
-          <nav className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-tsc">
+          <nav className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
             {trail.map((t, i) => (
               <React.Fragment key={i}>
-                {i > 0 ? <span className="text-outline-variant">/</span> : null}
-                <span className={i === trail.length - 1 ? "text-ink" : ""}>{t}</span>
+                {i > 0 ? <span className="text-muted-foreground/60">/</span> : null}
+                <span className={i === trail.length - 1 ? "text-foreground" : ""}>{t}</span>
               </React.Fragment>
             ))}
           </nav>
@@ -1327,7 +1327,7 @@ export function StitchActionBar({
   return (
     <div
       className={cn(
-        "sticky bottom-0 z-30 -mx-4 mt-2 flex flex-wrap items-center justify-between gap-4 border-t border-sfc-high bg-sfc-lowest/95 px-4 py-3 backdrop-blur-md md:-mx-6 md:px-6",
+        "sticky bottom-0 z-30 -mx-4 mt-2 flex flex-wrap items-center justify-between gap-4 border-t border-border bg-card/95 px-4 py-3 backdrop-blur-md md:-mx-6 md:px-6",
         className,
       )}
     >

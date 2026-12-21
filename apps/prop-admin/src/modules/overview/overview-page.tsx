@@ -273,7 +273,7 @@ export function OverviewPage() {
                           key={`${s.moduleId}-${idx}`}
                           type="button"
                           onClick={() => s.href && navigate(s.href)}
-                          className="block h-full w-full rounded-xl text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="block h-full w-full rounded-xl text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           title={`Go to ${s.moduleName}`}
                         >
                           <MetricCard
@@ -498,7 +498,7 @@ function RecentPayoutsWidget({
               <button
                 type="button"
                 onClick={() => navigate("payout-detail", { id: p.reference })}
-                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-start transition-colors hover:bg-muted/50"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-medium text-foreground">{p.traderName}</span>
@@ -579,7 +579,7 @@ function RiskAlertsWidget({
               <button
                 type="button"
                 onClick={() => navigate("breach-detail", { id: b.id })}
-                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/50"
+                className="flex min-h-[48px] w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-start transition-colors hover:bg-muted/50"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-medium text-foreground">
@@ -867,7 +867,7 @@ function GoLiveReadinessChecklist({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="flex flex-wrap items-center gap-2.5 text-left text-sm font-semibold text-foreground transition-colors hover:text-primary"
+          className="flex flex-wrap items-center gap-2.5 text-start text-sm font-semibold text-foreground transition-colors hover:text-primary"
         >
           {open ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
           <Rocket className="h-4 w-4 shrink-0 text-primary" />
@@ -930,7 +930,7 @@ function GoLiveReadinessChecklist({
               key={g.id}
               type="button"
               onClick={() => navigate(g.target)}
-              className="flex h-full flex-col justify-between gap-2 rounded-lg border border-border/75 bg-card p-3.5 text-left text-xs transition-colors hover:border-primary/40"
+              className="flex h-full flex-col justify-between gap-2 rounded-lg border border-border/75 bg-card p-3.5 text-start text-xs transition-colors hover:border-primary/40"
             >
               <div className="flex w-full items-start justify-between gap-2">
                 <span className="font-semibold text-foreground">{g.label}</span>
@@ -1137,7 +1137,7 @@ function NetExposureLiquidityStrip({
           type="button"
           onClick={() => canReadAccounts && navigate("trading-positions")}
           disabled={!canReadAccounts}
-          className="py-3 text-left transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:py-3.5 md:pr-5"
+          className="py-3 text-start transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:py-3.5 md:pe-5"
         >
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Top Net Exposure (Lots)
@@ -1176,7 +1176,7 @@ function NetExposureLiquidityStrip({
             else if (canReadAccounts) navigate("trading-positions");
           }}
           disabled={!canReadRisk && !canReadAccounts}
-          className="py-3 text-left transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:px-5 md:py-3.5"
+          className="py-3 text-start transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:px-5 md:py-3.5"
         >
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             A-Book vs B-Book Desk PnL
@@ -1208,7 +1208,7 @@ function NetExposureLiquidityStrip({
             else if (canReadAccounts) navigate("trading-accounts");
           }}
           disabled={!canApprovePayouts && !canReadPayouts && !canReadAccounts}
-          className="py-3 text-left transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:py-3.5 md:pl-5"
+          className="py-3 text-start transition-colors hover:bg-muted/30 disabled:cursor-default disabled:hover:bg-transparent md:py-3.5 md:ps-5"
         >
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Fee Intake vs Payout Liability

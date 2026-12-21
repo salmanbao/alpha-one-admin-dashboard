@@ -11,6 +11,8 @@ import {
   readUiPreferences,
   subscribeAccountPayoutLocks,
   subscribeUiPreferences,
+  translateTraderCopy,
+  translateUi,
   updateUiPreferences,
   type AccountPayoutLockRecord,
   type UiPreferencesState,
@@ -19,6 +21,8 @@ import {
 export function useUiPreferences(): {
   prefs: UiPreferencesState;
   dir: "ltr" | "rtl";
+  t: (key: string, fallback?: string) => string;
+  translateCopy: (text: string) => string;
   update: (patch: Partial<UiPreferencesState>) => UiPreferencesState;
 } {
   const version = useSyncExternalStore(
@@ -38,6 +42,8 @@ export function useUiPreferences(): {
   return {
     prefs,
     dir,
+    t: (key: string, fallback?: string) => translateUi(key, prefs.locale, fallback),
+    translateCopy: (text: string) => translateTraderCopy(text, prefs.locale),
     update: updateUiPreferences,
   };
 }

@@ -204,7 +204,7 @@ export function KillSwitchVerificationPage() {
             <CardTitle>Pre-activation Snapshot</CardTitle>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={handleSnapshot} disabled={!!snapshot}>
-                <Clock className="mr-1 h-3 w-3" /> Snapshot In-Flight
+                <Clock className="me-1 h-3 w-3" /> Snapshot In-Flight
               </Button>
               {snapshot && (
                 <Button variant="destructive" size="sm" onClick={() => setClearConfirmOpen(true)}>
@@ -268,7 +268,7 @@ export function KillSwitchVerificationPage() {
                 onClick={handleVerify}
                 disabled={!snapshot || drainComplete}
               >
-                <RefreshCw className="mr-1 h-3 w-3" /> Verify Drain
+                <RefreshCw className="me-1 h-3 w-3" /> Verify Drain
               </Button>
             </div>
           </CardHeader>
@@ -299,7 +299,7 @@ export function KillSwitchVerificationPage() {
                   </p>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={handleExportDrainReport}>
-                      <Download className="mr-1.5 h-3.5 w-3.5" /> Export Drain Report
+                      <Download className="me-1.5 h-3.5 w-3.5" /> Export Drain Report
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setClearConfirmOpen(true)}>Clear</Button>
                   </div>
@@ -328,7 +328,7 @@ export function KillSwitchVerificationPage() {
           <CardContent>
             {inFlight.length > 0 ? (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-start text-sm">
                   <thead className="bg-muted/50">
                     <tr>
                       <th className="px-4 py-2 text-xs font-medium">Reference</th>

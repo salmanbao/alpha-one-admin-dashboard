@@ -274,7 +274,7 @@ export function EconomicsCockpit() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" className="whitespace-nowrap" onClick={handleExportCsv}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export CSV
             </Button>
             <Button
@@ -283,7 +283,7 @@ export function EconomicsCockpit() {
               className="whitespace-nowrap"
               onClick={() => navigate("add-on-entitlements")}
             >
-              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+              <Sparkles className="me-1.5 h-3.5 w-3.5" />
               Add-On Entitlements
             </Button>
             <Button
@@ -293,7 +293,7 @@ export function EconomicsCockpit() {
               onClick={() => navigate("firm-exposure")}
             >
               Firm Exposure
-              <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+              <ArrowUpRight className="ms-1.5 h-3.5 w-3.5" />
             </Button>
           </div>
         }
@@ -391,7 +391,7 @@ export function EconomicsCockpit() {
                       setReservePct(10);
                     }}
                   >
-                    <RotateCcw className="mr-1 h-3.5 w-3.5" />
+                    <RotateCcw className="me-1 h-3.5 w-3.5" />
                     Reset
                   </Button>
                 ) : null}

@@ -238,7 +238,7 @@ export function RiskAddonRevenuePage() {
         icon={PackagePlus}
         actions={
           <Button size="sm" variant="outline" onClick={exportCsv}>
-            <Download className="mr-1 h-4 w-4" /> Export CSV
+            <Download className="me-1 h-4 w-4" /> Export CSV
           </Button>
         }
       />
@@ -259,12 +259,12 @@ export function RiskAddonRevenuePage() {
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-full md:w-72">
-            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search add-ons…"
-              className="pl-8"
+              className="ps-8"
               aria-label="Search add-ons"
             />
           </div>
@@ -285,7 +285,7 @@ export function RiskAddonRevenuePage() {
             size="sm"
             variant="ghost"
             onClick={() => setShowEmptyState((v) => !v)}
-            className="ml-auto text-xs"
+            className="ms-auto text-xs"
             aria-label="Toggle empty state preview"
             title="Developer preview toggle — show what the empty state looks like when no add-on sales are recorded"
           >

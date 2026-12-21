@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { KpiMetricCard, PageHeader, formatUsd } from "@/components/trader/shared";
+import { TraderDetailDrawer, TraderEmptyState } from "@/components/trader/page-micro-states";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 
 const CRYPTO_POSITIONS = [
@@ -28,6 +29,7 @@ const CRYPTO_POSITIONS = [
 export function CryptoRiskPage() {
   const { ops } = useTenantArchetype();
   const [countdown, setCountdown] = useState("--:--:--");
+  const [inspectedContract, setInspectedContract] = useState<(typeof CRYPTO_POSITIONS)[number] | null>(null);
 
   useEffect(() => {
     const tick = () => {
@@ -62,16 +64,17 @@ export function CryptoRiskPage() {
       <PageHeader
         title="24/7 Crypto UTC Risk & Mark-Price Engine"
         description="Continuous 24/7 crypto perpetuals drawdown tracking with 00:00:00 UTC snapshot resets, mark-price vs. last-price protection, and weekend leverage caps."
+        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "24/7 Crypto Risk" }]}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/crypto-funding">
-                Funding-Rate Ledger <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                Funding-Rate Ledger <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
               </Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/crypto-wallets">
-                Whitelisted Wallets <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                Whitelisted Wallets <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
               </Link>
             </Button>
           </div>
@@ -135,42 +138,86 @@ export function CryptoRiskPage() {
           <CardDescription>Live Mark vs. Last divergence per connected exchange venue.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="text-xs">Contract</TableHead>
-                <TableHead className="text-xs">Venue</TableHead>
-                <TableHead className="text-right text-xs">Size (Units)</TableHead>
-                <TableHead className="text-right text-xs">Mark Price</TableHead>
-                <TableHead className="text-right text-xs">Last Price</TableHead>
-                <TableHead className="text-right text-xs">Unrealized P&amp;L</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {CRYPTO_POSITIONS.map((pos) => (
-                <TableRow key={pos.contract}>
-                  <TableCell className="font-mono text-xs font-semibold">{pos.contract}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground">{pos.venue}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">{pos.units}</TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
-                    ${pos.markPrice.toLocaleString()}
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-xs tabular-nums">
-                    ${pos.lastPrice.toLocaleString()}
-                  </TableCell>
-                  <TableCell
-                    className={`text-right font-mono text-xs font-semibold tabular-nums ${
-                      pos.pnlUsd >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
-                    }`}
-                  >
-                    {pos.pnlUsd >= 0 ? `+${formatUsd(pos.pnlUsd)}` : formatUsd(pos.pnlUsd)}
-                  </TableCell>
+          {CRYPTO_POSITIONS.length === 0 ? (
+            <TraderEmptyState
+              icon={Activity}
+              title="No open crypto perpetuals"
+              description="Open a 24/7 perpetual contract in the Web Terminal to monitor live mark vs. last divergence."
+            />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="text-xs">Contract</TableHead>
+                  <TableHead className="text-xs">Venue</TableHead>
+                  <TableHead className="text-end text-xs">Size (Units)</TableHead>
+                  <TableHead className="text-end text-xs">Mark Price</TableHead>
+                  <TableHead className="text-end text-xs">Last Price</TableHead>
+                  <TableHead className="text-end text-xs">Unrealized P&amp;L</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {CRYPTO_POSITIONS.map((pos) => (
+                  <TableRow
+                    key={pos.contract}
+                    className="cursor-pointer hover:bg-muted/40"
+                    onClick={() => setInspectedContract(pos)}
+                  >
+                    <TableCell className="font-mono text-xs font-semibold">{pos.contract}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{pos.venue}</TableCell>
+                    <TableCell className="text-end font-mono text-xs tabular-nums">{pos.units}</TableCell>
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
+                      ${pos.markPrice.toLocaleString()}
+                    </TableCell>
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
+                      ${pos.lastPrice.toLocaleString()}
+                    </TableCell>
+                    <TableCell
+                      className={`text-end font-mono text-xs font-semibold tabular-nums ${
+                        pos.pnlUsd >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+                      }`}
+                    >
+                      {pos.pnlUsd >= 0 ? `+${formatUsd(pos.pnlUsd)}` : formatUsd(pos.pnlUsd)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
+
+      <TraderDetailDrawer
+        open={Boolean(inspectedContract)}
+        onClose={() => setInspectedContract(null)}
+        title={inspectedContract ? `${inspectedContract.contract} · Mark-Price Audit` : "Contract Audit"}
+        subtitle={inspectedContract ? `Venue: ${inspectedContract.venue}` : undefined}
+      >
+        {inspectedContract ? (
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Index Mark Price</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums">${inspectedContract.markPrice.toLocaleString()}</div>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Last Trade Price</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums">${inspectedContract.lastPrice.toLocaleString()}</div>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Mark/Last Spread</div>
+              <div className="mt-1 font-mono font-semibold tabular-nums">
+                {Math.abs(((inspectedContract.lastPrice - inspectedContract.markPrice) / inspectedContract.markPrice) * 10000).toFixed(1)} bps
+              </div>
+            </div>
+            <div className="rounded-lg border p-3">
+              <div className="text-muted-foreground">Unrealized P&amp;L</div>
+              <div className={`mt-1 font-mono font-semibold tabular-nums ${inspectedContract.pnlUsd >= 0 ? "text-emerald-600" : "text-destructive"}`}>
+                {formatUsd(inspectedContract.pnlUsd, true)}
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </TraderDetailDrawer>
     </div>
   );
 }

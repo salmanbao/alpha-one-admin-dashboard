@@ -411,7 +411,7 @@ export function PayoutReversalPage() {
                   : "text-[10px]"
             }
           >
-            <Clock className="mr-1 h-3 w-3" />
+            <Clock className="me-1 h-3 w-3" />
             {cd.label}
           </Badge>
         );
@@ -467,7 +467,7 @@ export function PayoutReversalPage() {
             title="Download PSP Representment Evidence Packet (KYC + IP + Signed T&Cs + Statement)"
             onClick={() => exportEvidencePacket(r)}
           >
-            <FileDown className="mr-1 h-3 w-3" /> Evidence
+            <FileDown className="me-1 h-3 w-3" /> Evidence
           </Button>
           {r.status !== "recovered" ? (
             <>
@@ -482,7 +482,7 @@ export function PayoutReversalPage() {
                   setPartialRefInput("");
                 }}
               >
-                <Wallet className="mr-1 h-3 w-3" /> Partial
+                <Wallet className="me-1 h-3 w-3" /> Partial
               </Button>
               <Button
                 size="sm"
@@ -530,15 +530,15 @@ export function PayoutReversalPage() {
               variant="outline"
               onClick={() => navigate("payout-compliance")}
             >
-              <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+              <ShieldCheck className="me-1.5 h-3.5 w-3.5" />
               Compliance Audit
             </Button>
             <Button size="sm" variant="outline" onClick={handleExport}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export CSV
             </Button>
             <Button size="sm" variant="destructive" onClick={openCreateModal}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               Initiate Reversal
             </Button>
           </div>

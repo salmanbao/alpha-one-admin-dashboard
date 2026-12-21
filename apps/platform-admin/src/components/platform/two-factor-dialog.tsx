@@ -143,7 +143,7 @@ export function TwoFactorDialog({
             disabled={code.length !== 6 || verifying}
             onClick={submit}
           >
-            {verifying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {verifying ? <Loader2 className="me-2 h-4 w-4 animate-spin" /> : null}
             {verifying ? "Verifying…" : submitLabel}
           </Button>
 

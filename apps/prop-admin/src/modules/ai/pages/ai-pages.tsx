@@ -689,7 +689,7 @@ export function AiConfigurePage() {
         </div>
         <div className="flex justify-end">
           <Button onClick={save}>
-            <Save className="mr-1 h-4 w-4" />
+            <Save className="me-1 h-4 w-4" />
             Save configuration
           </Button>
         </div>

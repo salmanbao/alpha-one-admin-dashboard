@@ -241,7 +241,7 @@ export function DailyHighlightsPage() {
               />
             </div>
             <Button size="sm" variant="outline" onClick={handleExportCsv}>
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
           </div>
         }
@@ -296,8 +296,8 @@ export function DailyHighlightsPage() {
               {h.topCountries.map((c) => (
                 <tr key={c.country}>
                   <td className="px-3 py-2 text-sm text-foreground">{c.country}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{c.orders}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{fmt(c.revenue)}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{c.orders}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{fmt(c.revenue)}</td>
                 </tr>
               ))}
             </SimpleTable>
@@ -306,8 +306,8 @@ export function DailyHighlightsPage() {
               {h.topPSPs.map((p) => (
                 <tr key={p.psp}>
                   <td className="px-3 py-2 text-sm text-foreground">{p.psp}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{p.orders}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{fmt(p.revenue)}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{p.orders}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{fmt(p.revenue)}</td>
                 </tr>
               ))}
             </SimpleTable>
@@ -316,8 +316,8 @@ export function DailyHighlightsPage() {
               {h.topPlatforms.map((p) => (
                 <tr key={p.platform}>
                   <td className="px-3 py-2 text-sm text-foreground">{p.platform}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{p.accounts}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{p.pct}%</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{p.accounts}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{p.pct}%</td>
                 </tr>
               ))}
             </SimpleTable>
@@ -328,8 +328,8 @@ export function DailyHighlightsPage() {
                   <td className="px-3 py-2 text-sm text-foreground">
                     <Badge variant="outline" className="text-[10px]">{c.code}</Badge>
                   </td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{c.redemptions}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-emerald-600">−{fmt(c.savings)}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{c.redemptions}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-emerald-600">−{fmt(c.savings)}</td>
                 </tr>
               ))}
             </SimpleTable>
@@ -338,8 +338,8 @@ export function DailyHighlightsPage() {
               {h.purchasesByAccountSize.map((p) => (
                 <tr key={p.size}>
                   <td className="px-3 py-2 text-sm text-foreground">{p.size}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{p.count}</td>
-                  <td className="px-3 py-2 text-right text-sm tabular-nums text-foreground">{fmt(p.revenue)}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{p.count}</td>
+                  <td className="px-3 py-2 text-end text-sm tabular-nums text-foreground">{fmt(p.revenue)}</td>
                 </tr>
               ))}
             </SimpleTable>
@@ -350,9 +350,9 @@ export function DailyHighlightsPage() {
                   <td className="px-3 py-2 text-xs font-medium text-foreground">{o.id}</td>
                   <td className="px-3 py-2 text-xs text-foreground">{o.customer}</td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{resolveTermsInString(o.challenge, tenant)}</td>
-                  <td className="px-3 py-2 text-right text-xs tabular-nums text-foreground">{fmt(o.amount)}</td>
+                  <td className="px-3 py-2 text-end text-xs tabular-nums text-foreground">{fmt(o.amount)}</td>
                   <td className="px-3 py-2 text-xs text-muted-foreground">{o.psp}</td>
-                  <td className="px-3 py-2 text-right text-xs text-muted-foreground">{o.time}</td>
+                  <td className="px-3 py-2 text-end text-xs text-muted-foreground">{o.time}</td>
                 </tr>
               ))}
             </SimpleTable>

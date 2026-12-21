@@ -104,7 +104,7 @@ export function PayoutQueueWidget() {
               </p>
             )}
           </div>
-          <div className="text-right">
+          <div className="text-end">
             <p className="text-sm font-semibold">{formatCurrency(p.amount, currency)}</p>
             <p className="text-[10px] text-muted-foreground">{p.profitSplit}% split</p>
           </div>

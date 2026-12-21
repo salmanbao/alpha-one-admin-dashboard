@@ -437,8 +437,8 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
         icon={ArrowRightLeft}
         actions={
           <Button variant="outline" size="sm" onClick={() => navigate("plans")}>
-            <CreditCard className="mr-1.5 h-4 w-4" /> Plans &amp; Subscriptions
-            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            <CreditCard className="me-1.5 h-4 w-4" /> Plans &amp; Subscriptions
+            <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
           </Button>
         }
       />
@@ -605,13 +605,13 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b text-muted-foreground">
-                    <th className="py-1.5 pr-3 font-medium">Limit</th>
-                    <th className="py-1.5 pr-3 font-medium">Today&apos;s usage</th>
-                    <th className="py-1.5 pr-3 font-medium">{currentPlan.name} ceiling</th>
-                    <th className="py-1.5 pr-3 font-medium">{targetPlan.name} ceiling</th>
+                    <th className="py-1.5 pe-3 font-medium">Limit</th>
+                    <th className="py-1.5 pe-3 font-medium">Today&apos;s usage</th>
+                    <th className="py-1.5 pe-3 font-medium">{currentPlan.name} ceiling</th>
+                    <th className="py-1.5 pe-3 font-medium">{targetPlan.name} ceiling</th>
                     <th className="py-1.5 font-medium">After transition</th>
                   </tr>
                 </thead>
@@ -622,12 +622,12 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     const near = !over && p >= 80;
                     return (
                       <tr key={c.label} className="border-b border-border/50">
-                        <td className="py-1.5 pr-3 font-medium">{c.label}</td>
-                        <td className="py-1.5 pr-3 tabular-nums">{formatCompact(c.used)}</td>
-                        <td className="py-1.5 pr-3 tabular-nums text-muted-foreground">
+                        <td className="py-1.5 pe-3 font-medium">{c.label}</td>
+                        <td className="py-1.5 pe-3 tabular-nums">{formatCompact(c.used)}</td>
+                        <td className="py-1.5 pe-3 tabular-nums text-muted-foreground">
                           {formatCompact(c.current)}
                         </td>
-                        <td className="py-1.5 pr-3 tabular-nums text-muted-foreground">
+                        <td className="py-1.5 pe-3 tabular-nums text-muted-foreground">
                           {formatCompact(c.target)}
                         </td>
                         <td className="py-1.5">
@@ -945,7 +945,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                         </span>
                       </div>
                       {simulation.addonLineItems.map((item) => (
-                        <div key={item.id} className="flex justify-between gap-3 pl-2 text-[11px] text-muted-foreground">
+                        <div key={item.id} className="flex justify-between gap-3 ps-2 text-[11px] text-muted-foreground">
                           <span className="truncate">{item.label}</span>
                           <span className="tabular-nums">+{formatCurrency(item.proratedUsd)}</span>
                         </div>
@@ -962,7 +962,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                         </span>
                       </div>
                       {simulation.overageLineItems.map((item) => (
-                        <div key={item.id} className="flex justify-between gap-3 pl-2 text-[11px] text-muted-foreground">
+                        <div key={item.id} className="flex justify-between gap-3 ps-2 text-[11px] text-muted-foreground">
                           <span className="truncate">{item.label}</span>
                           <span className="tabular-nums">+{formatCurrency(item.totalUsd)}</span>
                         </div>
@@ -1165,7 +1165,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     {tenant.branding.tagline ?? "Plan notification"}
                   </p>
                 </div>
-                <Badge variant="outline" className="ml-auto gap-1 text-[10px]">
+                <Badge variant="outline" className="ms-auto gap-1 text-[10px]">
                   <Eye className="h-3 w-3" /> Preview
                 </Badge>
               </div>

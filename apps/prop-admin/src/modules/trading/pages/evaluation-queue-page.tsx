@@ -321,7 +321,7 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
               is logged in the audit trail.
             </div>
           </AlertDialogHeader>
-          <div className="space-y-1.5 text-left">
+          <div className="space-y-1.5 text-start">
             <Label htmlFor={`reject-reason-${ev.id}`} className="text-xs text-muted-foreground">
               Reason (required)
             </Label>
@@ -372,7 +372,7 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
             disabled={!canDecide}
             title={canDecide ? undefined : formatPermissionRequirement("challenge.update")}
           >
-            <Scale className="mr-1 h-3 w-3" /> Override
+            <Scale className="me-1 h-3 w-3" /> Override
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
@@ -387,7 +387,7 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
               pass / force fail) and your reason are permanently recorded in the audit trail.
             </div>
           </AlertDialogHeader>
-          <div className="space-y-3 text-left">
+          <div className="space-y-3 text-start">
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground">Outcome</Label>
               <RadioGroup
@@ -436,7 +436,7 @@ export function EvaluationRowActions({ ev }: { ev: Evaluation }) {
                 setOverrideOutcome("pass");
               }}
             >
-              <Scale className="mr-1 h-3 w-3" /> Override
+              <Scale className="me-1 h-3 w-3" /> Override
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -731,7 +731,7 @@ export function EvaluationQueuePage() {
         icon={ClipboardCheck}
         actions={
           <Button size="sm" variant="outline" onClick={handleExport}>
-            <Download className="mr-1 h-3.5 w-3.5" /> Export
+            <Download className="me-1 h-3.5 w-3.5" /> Export
           </Button>
         }
       />
@@ -741,7 +741,7 @@ export function EvaluationQueuePage() {
             type="button"
             onClick={() => setTab("pending")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === "pending" && "ring-2 ring-amber-500/40",
             )}
           >
@@ -751,7 +751,7 @@ export function EvaluationQueuePage() {
             type="button"
             onClick={() => setTab("approved")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === "approved" && "ring-2 ring-emerald-500/40",
             )}
           >
@@ -761,7 +761,7 @@ export function EvaluationQueuePage() {
             type="button"
             onClick={() => setTab("rejected")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === "rejected" && "ring-2 ring-rose-500/40",
             )}
           >
@@ -771,7 +771,7 @@ export function EvaluationQueuePage() {
             type="button"
             onClick={() => setTab("overridden")}
             className={cn(
-              "block w-full rounded-lg text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "block w-full rounded-lg text-start transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               tab === "overridden" && "ring-2 ring-sky-500/40",
             )}
           >
@@ -800,10 +800,10 @@ export function EvaluationQueuePage() {
               canDecide && actionable.length > 0 ? (
                 <>
                   <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={runBulkApprove}>
-                    <CheckCircle2 className="mr-1 h-3 w-3" /> Approve selected ({actionable.length})
+                    <CheckCircle2 className="me-1 h-3 w-3" /> Approve selected ({actionable.length})
                   </Button>
                   <Button size="sm" variant="destructive" className="h-7 text-[11px]" onClick={() => setBulkRejectOpen(true)}>
-                    <XCircle className="mr-1 h-3 w-3" /> Reject selected
+                    <XCircle className="me-1 h-3 w-3" /> Reject selected
                   </Button>
                 </>
               ) : null
@@ -857,7 +857,7 @@ export function EvaluationQueuePage() {
               evaluation(s) move to Rejected status.
             </div>
           </AlertDialogHeader>
-          <div className="space-y-1.5 text-left">
+          <div className="space-y-1.5 text-start">
             <Label htmlFor="bulk-reject-reason" className="text-xs text-muted-foreground">
               Reason (required)
             </Label>

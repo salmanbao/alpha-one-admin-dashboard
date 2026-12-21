@@ -179,11 +179,11 @@ export function HoldingGroupsPage() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={handleExport}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Export Rollup CSV
             </Button>
             <Button size="sm" onClick={() => setCreateDialogOpen(true)}>
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              <Plus className="me-1.5 h-3.5 w-3.5" />
               New Holding Group
             </Button>
           </>
@@ -273,7 +273,7 @@ export function HoldingGroupsPage() {
                       setSelectedTenantToAssign("none");
                     }}
                   >
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />
+                    <Plus className="me-1.5 h-3.5 w-3.5" />
                     Assign Brand
                   </Button>
                 </div>
@@ -319,10 +319,10 @@ export function HoldingGroupsPage() {
                       <TableRow>
                         <TableHead>Child Prop Brand</TableHead>
                         <TableHead>Status</TableHead>
-                        <TableHead className="text-right">Active Traders</TableHead>
-                        <TableHead className="text-right">Monthly GMV</TableHead>
-                        <TableHead className="text-right">Base Platform Fee</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
+                        <TableHead className="text-end">Active Traders</TableHead>
+                        <TableHead className="text-end">Monthly GMV</TableHead>
+                        <TableHead className="text-end">Base Platform Fee</TableHead>
+                        <TableHead className="text-end">Action</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -339,26 +339,26 @@ export function HoldingGroupsPage() {
                                 {t?.status ?? "active"}
                               </StatusBadge>
                             </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums">
+                            <TableCell className="text-end font-mono tabular-nums">
                               <span className="inline-flex items-center gap-1">
                                 <Users className="h-3 w-3 text-muted-foreground" />
                                 {child.activeTraders.toLocaleString()}
                               </span>
                             </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums">
+                            <TableCell className="text-end font-mono tabular-nums">
                               {formatCurrency(child.monthlyGmvUsd)}
                             </TableCell>
-                            <TableCell className="text-right font-mono tabular-nums">
+                            <TableCell className="text-end font-mono tabular-nums">
                               {formatCurrency(child.monthlyFeeUsd)}
                             </TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="text-end">
                               <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={() => navigate("tenants")}
                               >
                                 Inspect
-                                <ExternalLink className="ml-1 h-3 w-3" />
+                                <ExternalLink className="ms-1 h-3 w-3" />
                               </Button>
                             </TableCell>
                           </TableRow>

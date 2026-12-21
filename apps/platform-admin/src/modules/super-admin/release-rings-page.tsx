@@ -142,9 +142,9 @@ export function ReleaseRingsPage() {
                   <TableHead>Tenant</TableHead>
                   <TableHead>Rollout Cohort</TableHead>
                   <TableHead>Pinned Versions</TableHead>
-                  <TableHead className="text-right">Live Telemetry</TableHead>
+                  <TableHead className="text-end">Live Telemetry</TableHead>
                   <TableHead>SLO Gate</TableHead>
-                  <TableHead className="text-right">Release Controls</TableHead>
+                  <TableHead className="text-end">Release Controls</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -189,7 +189,7 @@ export function ReleaseRingsPage() {
                       <div>Portal: {rec.traderPortalVersion}</div>
                       <div className="text-muted-foreground">API: {rec.apiSchemaVersion}</div>
                     </TableCell>
-                    <TableCell className="text-right font-mono text-xs tabular-nums">
+                    <TableCell className="text-end font-mono text-xs tabular-nums">
                       <div className={rec.errorRatePct > 0.5 ? "font-semibold text-rose-600" : "text-emerald-600"}>
                         Err: {rec.errorRatePct.toFixed(2)}%
                       </div>
@@ -198,7 +198,7 @@ export function ReleaseRingsPage() {
                     <TableCell>
                       {gate.canPromote ? (
                         <StatusBadge tone="success">
-                          <CheckCircle2 className="mr-1 h-3 w-3" />
+                          <CheckCircle2 className="me-1 h-3 w-3" />
                           Gate Passing
                         </StatusBadge>
                       ) : (
@@ -210,7 +210,7 @@ export function ReleaseRingsPage() {
                         </div>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <div className="flex justify-end gap-1.5">
                         {NEXT_RING[rec.ring] ? (
                           <Button
@@ -227,7 +227,7 @@ export function ReleaseRingsPage() {
                             variant="outline"
                             onClick={() => handleRollback(rec.id, rec.tenantName)}
                           >
-                            <RotateCcw className="mr-1 h-3 w-3" />
+                            <RotateCcw className="me-1 h-3 w-3" />
                             Rollback LTS
                           </Button>
                         ) : null}

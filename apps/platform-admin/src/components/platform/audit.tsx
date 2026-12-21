@@ -38,11 +38,11 @@ export function ActivityTimeline({ entries, max = 8 }: { entries: AuditEntry[]; 
     );
   }
   return (
-    <ol className="relative space-y-3 border-l border-border pl-4">
+    <ol className="relative space-y-3 border-s border-border ps-4">
       {list.map((e) => (
         <li key={e.id} className="relative">
           <span
-            className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-background"
+            className="absolute -start-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-background"
             style={{
               background:
                 e.severity === "critical"
@@ -166,7 +166,7 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
           <Filter className="h-3.5 w-3.5" />
           <span>Filters</span>
           {activeFilters > 0 ? (
-            <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">{activeFilters}</Badge>
+            <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">{activeFilters}</Badge>
           ) : null}
         </div>
         <select
@@ -258,7 +258,7 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
                   {Object.values(v.filters).filter((x) => x && x !== "all").length} filters
                 </span>
                 <button
-                  className="ml-1 shrink-0 rounded p-0.5 hover:bg-primary/10 hover:text-primary"
+                  className="ms-1 shrink-0 rounded p-0.5 hover:bg-primary/10 hover:text-primary"
                   onClick={(e) => {
                     e.stopPropagation();
                     setPromptState({ kind: "rename", viewId: v.id, defaultValue: v.name });
@@ -278,7 +278,7 @@ export function AuditLogTable({ entries }: { entries: AuditEntry[] }) {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ms-auto text-xs text-muted-foreground">
           {filtered.length} of {entries.length} entries
         </span>
       </div>

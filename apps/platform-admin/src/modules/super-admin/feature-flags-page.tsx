@@ -370,7 +370,7 @@ export function FeatureFlagsPage() {
                         className="h-6 px-2 text-[10px] text-destructive"
                         onClick={() => openConfirm(f, "rollback")}
                       >
-                        <Undo2 className="mr-1 h-3 w-3" />
+                        <Undo2 className="me-1 h-3 w-3" />
                         Roll back
                       </Button>
                     )}
@@ -380,7 +380,7 @@ export function FeatureFlagsPage() {
                       className="h-6 px-2 text-[10px]"
                       onClick={() => openConfirm(f, "criterion")}
                     >
-                      <Pencil className="mr-1 h-3 w-3" />
+                      <Pencil className="me-1 h-3 w-3" />
                       Criterion
                     </Button>
                   </div>
@@ -475,7 +475,7 @@ export function FeatureFlagsPage() {
                           }
                         />
                         <span>{t.name}</span>
-                        <span className="ml-auto text-muted-foreground">{t.plan}</span>
+                        <span className="ms-auto text-muted-foreground">{t.plan}</span>
                       </label>
                     ))}
                   </div>

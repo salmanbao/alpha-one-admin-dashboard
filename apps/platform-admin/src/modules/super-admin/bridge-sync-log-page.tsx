@@ -194,7 +194,7 @@ export function BridgeSyncLogPage() {
               disabled={failed === 0 && entries.every((e) => e.status !== "pending")}
               onClick={() => retryEntries(entries.filter((e) => e.status === "failed" || e.status === "pending"))}
             >
-              <RefreshCw className="mr-1 h-4 w-4" /> Retry Failed
+              <RefreshCw className="me-1 h-4 w-4" /> Retry Failed
             </Button>
           ) : (
             <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
@@ -381,7 +381,7 @@ export function BridgeSyncLogPage() {
                       setSelectedEntry(null);
                     }}
                   >
-                    <RefreshCw className="mr-1 h-3.5 w-3.5" /> Replay Sync
+                    <RefreshCw className="me-1 h-3.5 w-3.5" /> Replay Sync
                   </Button>
                 </SheetFooter>
               ) : null}

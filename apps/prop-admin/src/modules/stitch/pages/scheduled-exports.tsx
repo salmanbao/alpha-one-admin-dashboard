@@ -306,10 +306,10 @@ export function ScheduledExportsStitchPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" onClick={() => navigate("data-jobs")}>
-              <Layers className="mr-1.5 h-4 w-4" /> Data Jobs Queue
+              <Layers className="me-1.5 h-4 w-4" /> Data Jobs Queue
             </Button>
             <Button size="sm" onClick={openNewDrawer}>
-              <Plus className="mr-1.5 h-4 w-4" /> New Cohort Sync
+              <Plus className="me-1.5 h-4 w-4" /> New Cohort Sync
             </Button>
           </div>
         }
@@ -393,9 +393,9 @@ export function ScheduledExportsStitchPage() {
                         onClick={() => void handleRunNow(sched)}
                       >
                         {runningId === sched.id ? (
-                          <RefreshCw className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          <RefreshCw className="me-1.5 h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Play className="mr-1.5 h-3.5 w-3.5" />
+                          <Play className="me-1.5 h-3.5 w-3.5" />
                         )}
                         Run Now
                       </Button>

@@ -304,7 +304,7 @@ export function AccountVersionHistoryPage() {
     return (
       <Page>
         <Button variant="ghost" size="sm" onClick={() => navigate("trading-accounts")} className="w-fit">
-          <ArrowLeft className="mr-1 h-4 w-4" /> Back
+          <ArrowLeft className="me-1 h-4 w-4" /> Back
         </Button>
         <p className="text-muted-foreground">Account not found.</p>
       </Page>
@@ -425,7 +425,7 @@ export function AccountVersionHistoryPage() {
         className="w-fit"
         onClick={() => navigate("account-workspace", { id: account.id })}
       >
-        <ArrowLeft className="mr-1 h-4 w-4" /> Back to Account
+        <ArrowLeft className="me-1 h-4 w-4" /> Back to Account
       </Button>
 
       <PageHeader
@@ -482,7 +482,7 @@ export function AccountVersionHistoryPage() {
           <Filter className="h-3.5 w-3.5" />
           <span>Filters</span>
           {activeFilters > 0 ? (
-            <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">
+            <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
               {activeFilters}
             </Badge>
           ) : null}
@@ -533,7 +533,7 @@ export function AccountVersionHistoryPage() {
             <X className="h-3 w-3" /> Clear
           </Button>
         ) : null}
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ms-auto text-xs text-muted-foreground">
           {filtered.length} of {versions.length} versions
         </span>
       </div>
@@ -624,7 +624,7 @@ function ExpandedVersionDetail({
           </dt>
           <dd className="text-xs font-medium text-foreground">
             {version.changedBy}{" "}
-            <Badge variant="outline" className="ml-1 text-[9px]">
+            <Badge variant="outline" className="ms-1 text-[9px]">
               {version.changedByRole}
             </Badge>
           </dd>

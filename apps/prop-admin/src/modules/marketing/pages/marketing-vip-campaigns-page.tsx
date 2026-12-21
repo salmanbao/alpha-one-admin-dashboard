@@ -486,11 +486,11 @@ export function MarketingVipCampaignsPage() {
             >
               {c.status === "paused" ? (
                 <>
-                  <Play className="mr-1 h-3 w-3" /> Resume
+                  <Play className="me-1 h-3 w-3" /> Resume
                 </>
               ) : (
                 <>
-                  <Pause className="mr-1 h-3 w-3" /> Pause
+                  <Pause className="me-1 h-3 w-3" /> Pause
                 </>
               )}
             </Button>
@@ -503,7 +503,7 @@ export function MarketingVipCampaignsPage() {
               onClick={() => handleCompleteCampaign(c)}
               title="Mark campaign completed and expire unused codes"
             >
-              <CheckCircle2 className="mr-1 h-3 w-3" /> Complete
+              <CheckCircle2 className="me-1 h-3 w-3" /> Complete
             </Button>
           )}
         </div>
@@ -579,7 +579,7 @@ export function MarketingVipCampaignsPage() {
               className="h-7 px-2 text-[11px] text-destructive hover:text-destructive"
               onClick={() => handleRevokeCoupon(c)}
             >
-              <Ban className="mr-1 h-3 w-3" /> Revoke
+              <Ban className="me-1 h-3 w-3" /> Revoke
             </Button>
           )}
         </div>
@@ -704,7 +704,7 @@ export function MarketingVipCampaignsPage() {
               setSheetOpen(true);
             }}
           >
-            <Plus className="mr-1.5 h-4 w-4" /> New VIP Campaign
+            <Plus className="me-1.5 h-4 w-4" /> New VIP Campaign
           </Button>
         }
       />
@@ -758,7 +758,7 @@ export function MarketingVipCampaignsPage() {
                 setSheetOpen(true);
               }}
             >
-              <Plus className="mr-1.5 h-3.5 w-3.5" /> Create
+              <Plus className="me-1.5 h-3.5 w-3.5" /> Create
             </Button>
           </div>
           <DataTable
@@ -844,7 +844,7 @@ export function MarketingVipCampaignsPage() {
                         toast({ title: "Coupon code copied", description: previewCode });
                       }}
                     >
-                      <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy
+                      <Copy className="me-1.5 h-3.5 w-3.5" /> Copy
                     </Button>
                   </div>
                   <p className="mt-3 text-[11px] text-muted-foreground">
@@ -998,7 +998,7 @@ export function MarketingVipCampaignsPage() {
                 Cancel
               </Button>
               <Button onClick={createCampaign}>
-                <Send className="mr-1.5 h-4 w-4" /> Create &amp; mint coupons
+                <Send className="me-1.5 h-4 w-4" /> Create &amp; mint coupons
               </Button>
             </SheetFooter>
           </SheetContent>

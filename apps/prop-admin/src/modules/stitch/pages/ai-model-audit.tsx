@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -47,7 +47,7 @@ const INITIAL_ENTRIES: ModelAuditEntry[] = [
     actor: "Marcus Vance",
     actorInitials: "MV",
     actorRole: "CRO / Ops Principal",
-    actorBadgeClass: "bg-primary text-on-primary",
+    actorBadgeClass: "bg-primary text-primary-foreground",
     changeType: "System Prompt",
     field: "system_prompt_surveillance",
     component: "Prop Suite Real-time Gateway",
@@ -76,7 +76,7 @@ const INITIAL_ENTRIES: ModelAuditEntry[] = [
     actor: "David Kim",
     actorInitials: "DK",
     actorRole: "Lead ML Engineer",
-    actorBadgeClass: "bg-tsc text-on-secondary",
+    actorBadgeClass: "bg-muted-foreground text-on-secondary",
     changeType: "Model Swap",
     field: "foundation_model_primary",
     component: "Support & Risk Routing Mesh",
@@ -128,7 +128,7 @@ const INITIAL_ENTRIES: ModelAuditEntry[] = [
     actor: "Marcus Vance",
     actorInitials: "MV",
     actorRole: "CRO / Ops Principal",
-    actorBadgeClass: "bg-primary text-on-primary",
+    actorBadgeClass: "bg-primary text-primary-foreground",
     changeType: "Budget",
     field: "monthly_budget_cap",
     component: "LLM Gateway Quota Controller",
@@ -154,7 +154,7 @@ const INITIAL_ENTRIES: ModelAuditEntry[] = [
     actor: "David Kim",
     actorInitials: "DK",
     actorRole: "Lead ML Engineer",
-    actorBadgeClass: "bg-tsc text-on-secondary",
+    actorBadgeClass: "bg-muted-foreground text-on-secondary",
     changeType: "Feature Toggle",
     field: "enable_speculative_decoding",
     component: "Copilot Streaming Runtime",
@@ -180,7 +180,7 @@ const INITIAL_ENTRIES: ModelAuditEntry[] = [
     actor: "Elena Rostova",
     actorInitials: "ER",
     actorRole: "Compliance Desk",
-    actorBadgeClass: "bg-primary-container text-on-primary-container",
+    actorBadgeClass: "bg-primary-container text-primary-foreground-container",
     changeType: "System Prompt",
     field: "system_prompt_kyc_escalation",
     component: "KYC Sanctions Triage Pipeline",
@@ -232,7 +232,7 @@ const INITIAL_ENTRIES: ModelAuditEntry[] = [
     actor: "David Kim",
     actorInitials: "DK",
     actorRole: "Lead ML Engineer",
-    actorBadgeClass: "bg-tsc text-on-secondary",
+    actorBadgeClass: "bg-muted-foreground text-on-secondary",
     changeType: "Model Swap",
     field: "embedding_model_rag",
     component: "Compliance Vector Knowledge Store",
@@ -253,7 +253,7 @@ const INITIAL_ENTRIES: ModelAuditEntry[] = [
 ];
 
 const CHANGE_BADGE: Record<ChangeType, string> = {
-  "System Prompt": "bg-primary-fixed text-on-primary-fixed",
+  "System Prompt": "bg-primary-fixed text-primary-foreground-fixed",
   "Model Swap": "bg-secondary-fixed text-on-secondary-fixed",
   "Hyperparameter": "bg-tertiary-fixed text-on-tertiary-fixed",
   "Budget": "bg-secondary-container text-on-secondary-container",
@@ -417,7 +417,7 @@ export function AiModelAuditStitchPage() {
       actor: "Marcus Vance",
       actorInitials: "MV",
       actorRole: "CRO / Ops Principal",
-      actorBadgeClass: "bg-primary text-on-primary",
+      actorBadgeClass: "bg-primary text-primary-foreground",
       changeType: target.changeType,
       field: target.field,
       component: target.component,
@@ -464,15 +464,15 @@ export function AiModelAuditStitchPage() {
               <span className="inline-block w-2 h-2 rounded-full bg-primary animate-pulse"></span>
               IMMUTABLE AUDIT STREAM: SYNCHRONIZED
             </span>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <span>Engine: ClickHouse WORM Ledger</span>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <span>Retention: 7-Year Statutory Lock (SEC 17a-4 / FINRA 4511)</span>
-            <span className="text-outline-variant">•</span>
+            <span className="text-muted-foreground/60">•</span>
             <span className="bg-surface-container-high px-1.5 py-0.5 rounded text-on-surface">Node: LDN-AI-AUDIT-01</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-mono text-[10px] font-bold tracking-wider">PROD-CLUSTER-EU</span>
+            <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed font-mono text-[10px] font-bold tracking-wider">PROD-CLUSTER-EU</span>
             <span className="font-mono text-[11px] text-on-surface-variant">Epoch: 1732803729</span>
           </div>
         </div>
@@ -484,16 +484,16 @@ export function AiModelAuditStitchPage() {
                 <button type="button" onClick={() => navigate("overview")} className="hover:text-primary transition-colors cursor-pointer">
                   Operations
                 </button>
-                <span className="text-outline-variant">/</span>
+                <span className="text-muted-foreground/60">/</span>
                 <button type="button" onClick={() => navigate("ai")} className="hover:text-primary transition-colors cursor-pointer">
                   AI &amp; Intelligence
                 </button>
-                <span className="text-outline-variant">/</span>
+                <span className="text-muted-foreground/60">/</span>
                 <span className="text-primary font-bold">Model Audit Log</span>
               </div>
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
-                  <MsIcon name="history" className="text-[24px]" />
+                <div className="w-10 h-10 rounded-xl bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed">
+                  <PortalIcon name="history" className="text-[24px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
@@ -513,15 +513,15 @@ export function AiModelAuditStitchPage() {
                 type="button"
                 onClick={handleExportCsv}
               >
-                <MsIcon name="download" className="text-[18px] text-primary" />
+                <PortalIcon name="download" className="text-[18px] text-primary" />
                 <span>Export CSV Ledger</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-sm hover:opacity-95 transition-all cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm hover:opacity-95 transition-all cursor-pointer"
                 type="button"
                 onClick={() => setCertModalEntry(selectedEntry ?? entries[0])}
               >
-                <MsIcon name="verified" className="text-[18px]" />
+                <PortalIcon name="verified" className="text-[18px]" />
                 <span>Verify Cryptographic Root</span>
               </button>
             </div>
@@ -538,21 +538,21 @@ export function AiModelAuditStitchPage() {
                 <span className="text-[11px] text-on-surface-variant">events</span>
               </div>
               <p className="text-[11px] text-on-surface-variant mt-2 flex items-center gap-1.5">
-                <MsIcon name="group" className="text-[14px] text-primary" />
+                <PortalIcon name="group" className="text-[14px] text-primary" />
                 Across 6 administrative operators
               </p>
             </div>
             <div className="bg-surface-container-low p-5 rounded-xl shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center justify-between text-on-surface-variant mb-2">
                 <span className="text-xs font-semibold">Model Swaps</span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-on-primary-fixed">2 Staged / 6 Prod</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-fixed text-primary-foreground-fixed">2 Staged / 6 Prod</span>
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="font-headline text-3xl font-bold text-on-surface">{countByType.swaps + 6}</span>
                 <span className="text-[11px] text-on-surface-variant">swaps total</span>
               </div>
               <p className="text-[11px] text-on-surface-variant mt-2 flex items-center gap-1.5 truncate">
-                <MsIcon name="swap_horiz" className="text-[14px] text-primary" />
+                <PortalIcon name="swap_horiz" className="text-[14px] text-primary" />
                 Primary: Terra-LLM-70B &amp; Claude 3.5
               </p>
             </div>
@@ -566,7 +566,7 @@ export function AiModelAuditStitchPage() {
                 <span className="text-[11px] text-on-surface-variant">tunings</span>
               </div>
               <p className="text-[11px] text-on-surface-variant mt-2 flex items-center gap-1.5">
-                <MsIcon name="speed" className="text-[14px] text-tertiary" />
+                <PortalIcon name="speed" className="text-[14px] text-tertiary" />
                 Latency impact: -12.4ms avg
               </p>
             </div>
@@ -580,7 +580,7 @@ export function AiModelAuditStitchPage() {
                 <span className="text-[11px] text-on-surface-variant">revisions</span>
               </div>
               <p className="text-[11px] text-on-surface-variant mt-2 flex items-center gap-1.5">
-                <MsIcon name="lock_clock" className="text-[14px] text-primary" />
+                <PortalIcon name="lock_clock" className="text-[14px] text-primary" />
                 Latest version {entries[0]?.newValue ?? "v4.9.0"} active
               </p>
             </div>
@@ -589,9 +589,9 @@ export function AiModelAuditStitchPage() {
           <div className="bg-surface-container-low p-5 rounded-xl shadow-sm space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3.5">
               <div className="lg:col-span-4 relative">
-                <MsIcon name="search" className="absolute left-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
+                <PortalIcon name="search" className="absolute start-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]" />
                 <input
-                  className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                  className="w-full ps-10 pe-4 py-2 rounded-xl bg-surface text-xs text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                   id="auditSearchInput"
                   placeholder="Search by field, actor, or reason..."
                   type="text"
@@ -643,10 +643,10 @@ export function AiModelAuditStitchPage() {
                 className="lg:col-span-3 flex items-center justify-between px-3.5 py-2 rounded-xl bg-surface text-xs text-on-surface shadow-sm cursor-pointer hover:bg-surface-container transition-colors"
               >
                 <div className="flex items-center gap-2 truncate">
-                  <MsIcon name="calendar_today" className="text-[18px] text-tertiary" />
+                  <PortalIcon name="calendar_today" className="text-[18px] text-tertiary" />
                   <span className="truncate">{activeWindow.label}</span>
                 </div>
-                <span className="text-[10px] uppercase font-bold text-on-surface-variant ml-1">{activeWindow.code}</span>
+                <span className="text-[10px] uppercase font-bold text-on-surface-variant ms-1">{activeWindow.code}</span>
               </button>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
@@ -669,7 +669,7 @@ export function AiModelAuditStitchPage() {
                       }}
                       className={`px-3 py-1 rounded-full text-[11px] transition-colors cursor-pointer ${
                         active
-                          ? "bg-primary text-on-primary font-semibold shadow-sm"
+                          ? "bg-primary text-primary-foreground font-semibold shadow-sm"
                           : "bg-surface hover:bg-surface-container text-on-surface-variant"
                       }`}
                     >
@@ -684,7 +684,7 @@ export function AiModelAuditStitchPage() {
                 type="button"
                 onClick={handleResetFilters}
               >
-                <MsIcon name="restart_alt" className="text-[15px]" />
+                <PortalIcon name="restart_alt" className="text-[15px]" />
                 <span>Reset Filters</span>
               </button>
             </div>
@@ -693,7 +693,7 @@ export function AiModelAuditStitchPage() {
           <div className="bg-surface-container-low rounded-xl shadow-sm overflow-hidden flex flex-col">
             <div className="px-6 py-4 bg-surface-container flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <MsIcon name="database" className="text-primary text-[20px]" />
+                <PortalIcon name="database" className="text-primary text-[20px]" />
                 <span className="font-headline font-bold text-base text-on-surface">Audit Entries</span>
                 <span className="px-2 py-0.5 rounded-full bg-surface text-on-surface-variant font-mono text-[11px] font-bold">
                   {filtered.length} Events Verified
@@ -704,12 +704,12 @@ export function AiModelAuditStitchPage() {
                   <span className="w-2 h-2 rounded-full bg-primary"></span>
                   SHA-256 Merkle Chained
                 </span>
-                <span className="text-outline-variant">•</span>
+                <span className="text-muted-foreground/60">•</span>
                 <span>Auto-refresh: 15s</span>
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="bg-surface-container-high/60 text-on-surface-variant uppercase text-[10px] font-bold tracking-wider">
                   <tr>
                     <th className="py-3.5 px-4 font-label" scope="col">Timestamp (UTC)</th>
@@ -720,7 +720,7 @@ export function AiModelAuditStitchPage() {
                     <th className="py-3.5 px-4 font-label" scope="col">New Value</th>
                     <th className="py-3.5 px-4 font-label" scope="col">Reason / Ticket</th>
                     <th className="py-3.5 px-4 font-label" scope="col">Origin IP</th>
-                    <th className="py-3.5 px-4 font-label text-right" scope="col">Actions</th>
+                    <th className="py-3.5 px-4 font-label text-end" scope="col">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="text-on-surface" id="auditTableBody">
@@ -774,7 +774,7 @@ export function AiModelAuditStitchPage() {
                           <td className="py-3.5 px-4 font-mono text-[10px] text-on-surface-variant whitespace-nowrap">
                             {entry.originIp}
                           </td>
-                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <td className="py-3.5 px-4 text-end whitespace-nowrap">
                             <button
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface hover:bg-surface-container text-primary font-bold text-[11px] shadow-sm cursor-pointer"
                               type="button"
@@ -784,7 +784,7 @@ export function AiModelAuditStitchPage() {
                               }}
                             >
                               <span>{entry.changeType === "System Prompt" ? "View Diff" : "View Detail"}</span>
-                              <MsIcon name="arrow_forward" className="text-[14px]" />
+                              <PortalIcon name="arrow_forward" className="text-[14px]" />
                             </button>
                           </td>
                         </tr>
@@ -815,7 +815,7 @@ export function AiModelAuditStitchPage() {
                     type="button"
                     onClick={() => setPage(p)}
                     className={`w-8 h-8 rounded-lg font-bold transition-colors cursor-pointer ${
-                      p === safePage ? "bg-primary text-on-primary" : "bg-surface hover:bg-surface-container text-on-surface"
+                      p === safePage ? "bg-primary text-primary-foreground" : "bg-surface hover:bg-surface-container text-on-surface"
                     }`}
                   >
                     {p}
@@ -835,7 +835,7 @@ export function AiModelAuditStitchPage() {
 
           <div className="bg-surface-container-high/60 p-5 rounded-xl shadow-sm text-xs space-y-2">
             <div className="flex items-center gap-2 font-bold text-tertiary">
-              <MsIcon name="verified_user" className="text-[18px]" />
+              <PortalIcon name="verified_user" className="text-[18px]" />
               <span>SEC Rule 17a-4(f), FINRA Rule 4511 &amp; MiFID II RTS 25 Compliance Guarantee</span>
             </div>
             <p className="text-on-surface-variant leading-relaxed">
@@ -861,7 +861,7 @@ export function AiModelAuditStitchPage() {
             <div className="p-6 bg-surface-container flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <MsIcon name="history_edu" className="text-primary text-[22px]" />
+                  <PortalIcon name="history_edu" className="text-primary text-[22px]" />
                   <h2 className="font-headline font-bold text-xl text-on-surface tracking-tight">Configuration Change Detail</h2>
                   <span className="font-mono text-xs px-2 py-0.5 rounded bg-surface text-primary font-bold">{selectedEntry.id}</span>
                 </div>
@@ -869,9 +869,9 @@ export function AiModelAuditStitchPage() {
                   <span>
                     Logged by <strong>{selectedEntry.actor}</strong> ({selectedEntry.actorRole})
                   </span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span>{selectedEntry.relative}</span>
-                  <span className="text-outline-variant">•</span>
+                  <span className="text-muted-foreground/60">•</span>
                   <span className="text-primary font-bold flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                     SEC 17a-4 Sealed
@@ -884,7 +884,7 @@ export function AiModelAuditStitchPage() {
                 type="button"
                 onClick={() => setSelectedEntry(null)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
@@ -900,7 +900,7 @@ export function AiModelAuditStitchPage() {
                 <div>
                   <div className="text-[10px] uppercase font-bold text-on-surface-variant/80">Reversibility</div>
                   <div className="mt-1 font-semibold text-primary flex items-center gap-1">
-                    <MsIcon name="check_circle" className="text-[14px]" />
+                    <PortalIcon name="check_circle" className="text-[14px]" />
                     {selectedEntry.rolledBack ? "Already Rolled Back" : "Reversible (State cached)"}
                   </div>
                 </div>
@@ -933,7 +933,7 @@ export function AiModelAuditStitchPage() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <div className="font-bold text-xs text-on-surface flex items-center gap-1.5">
-                    <MsIcon name="difference" className="text-[16px] text-tertiary" />
+                    <PortalIcon name="difference" className="text-[16px] text-tertiary" />
                     <span>Unified Configuration Diff ({selectedEntry.oldValue} → {selectedEntry.newValue})</span>
                   </div>
                   <span className="text-[10px] font-mono text-on-surface-variant">diff format: git unified</span>
@@ -958,7 +958,7 @@ export function AiModelAuditStitchPage() {
               <div className="p-4 rounded-xl bg-surface space-y-2 shadow-sm">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-on-surface flex items-center gap-1.5">
-                    <MsIcon name="fingerprint" className="text-primary text-[16px]" />
+                    <PortalIcon name="fingerprint" className="text-primary text-[16px]" />
                     Cryptographic Attestation
                   </span>
                   <span className="text-[10px] font-bold text-primary bg-primary-fixed px-2 py-0.5 rounded">VALIDATED</span>
@@ -982,7 +982,7 @@ export function AiModelAuditStitchPage() {
                 type="button"
                 onClick={() => setCertModalEntry(selectedEntry)}
               >
-                <MsIcon name="download" className="text-[16px] text-tertiary" />
+                <PortalIcon name="download" className="text-[16px] text-tertiary" />
                 <span>Download Certificate</span>
               </button>
               <div className="flex items-center gap-2">
@@ -999,7 +999,7 @@ export function AiModelAuditStitchPage() {
                   disabled={selectedEntry.rolledBack}
                   onClick={() => setRollbackTarget(selectedEntry)}
                 >
-                  <MsIcon name="undo" className="text-[16px]" />
+                  <PortalIcon name="undo" className="text-[16px]" />
                   <span>{selectedEntry.rolledBack ? "Rolled Back" : `Roll Back to ${selectedEntry.oldValue}`}</span>
                 </button>
               </div>
@@ -1021,15 +1021,15 @@ export function AiModelAuditStitchPage() {
             role="dialog"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary via-primary-container to-tertiary-container rounded-t-2xl"></div>
+            <div className="absolute top-0 start-0 end-0 h-1.5 bg-gradient-to-r from-primary via-primary-container to-tertiary-container rounded-t-2xl"></div>
             <div className="flex items-start justify-between gap-4 mt-1">
               <div className="space-y-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-bold tracking-tight">
-                    <MsIcon name="verified_user" className="text-[15px]" fill />
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-bold tracking-tight">
+                    <PortalIcon name="verified_user" className="text-[15px]" fill />
                     <span>SEC RULE 17A-4 &amp; FINRA RULE 4511</span>
                   </div>
-                  <span className="text-[11px] font-mono uppercase tracking-wider text-tsc font-bold">CHAIN-OF-CUSTODY // PROOF</span>
+                  <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground font-bold">CHAIN-OF-CUSTODY // PROOF</span>
                 </div>
                 <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight leading-tight" id="certificateModalTitle">
                   Cryptographic Proof &amp; Regulatory Audit Certificate
@@ -1046,43 +1046,43 @@ export function AiModelAuditStitchPage() {
                 type="button"
                 onClick={() => setCertModalEntry(null)}
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
             <div className="bg-surface-container-low rounded-xl p-5 my-4 space-y-3.5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <MsIcon name="data_object" className="text-[18px] text-primary" />
+                  <PortalIcon name="data_object" className="text-[18px] text-primary" />
                   <span className="text-xs font-bold uppercase tracking-wider text-on-surface font-label">Transaction Envelope Details</span>
                 </div>
-                <div className="bg-primary-fixed text-on-primary-fixed-variant font-bold text-xs px-2.5 py-1 rounded-full inline-flex items-center gap-1.5">
+                <div className="bg-primary-fixed text-primary-foreground-fixed-variant font-bold text-xs px-2.5 py-1 rounded-full inline-flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                   <span>VALIDATED &amp; IMMUTABLE</span>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-y-3 gap-x-4 pt-1">
                 <div>
-                  <div className="text-[10px] uppercase font-bold text-tsc font-label tracking-wide">Audit Event ID</div>
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground font-label tracking-wide">Audit Event ID</div>
                   <div className="text-xs font-bold font-mono text-on-surface mt-0.5">{certModalEntry.id}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase font-bold text-tsc font-label tracking-wide">Mutation Type</div>
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground font-label tracking-wide">Mutation Type</div>
                   <div className="text-xs font-semibold text-on-surface mt-0.5 truncate">{certModalEntry.changeType}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase font-bold text-tsc font-label tracking-wide">Target Key</div>
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground font-label tracking-wide">Target Key</div>
                   <div className="text-xs font-mono text-tertiary font-semibold mt-0.5 truncate">{certModalEntry.field}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase font-bold text-tsc font-label tracking-wide">Timestamp UTC</div>
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground font-label tracking-wide">Timestamp UTC</div>
                   <div className="text-xs font-mono text-on-surface mt-0.5">{certModalEntry.exactTimestamp}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase font-bold text-tsc font-label tracking-wide">Operator / Signer</div>
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground font-label tracking-wide">Operator / Signer</div>
                   <div className="text-xs font-medium text-on-surface mt-0.5 truncate">{certModalEntry.actor}</div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase font-bold text-tsc font-label tracking-wide">Network Node</div>
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground font-label tracking-wide">Network Node</div>
                   <div className="text-xs font-mono text-on-surface mt-0.5 truncate">{certModalEntry.sessionNode}</div>
                 </div>
               </div>
@@ -1090,7 +1090,7 @@ export function AiModelAuditStitchPage() {
             <div className="space-y-2.5 my-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant font-label flex items-center gap-1.5">
-                  <MsIcon name="key" className="text-[16px] text-tertiary" />
+                  <PortalIcon name="key" className="text-[16px] text-tertiary" />
                   Cryptographic Integrity Receipts
                 </span>
                 <span className="text-[11px] font-mono text-on-surface-variant">FIPS 140-2 Level 3 Hardware Attestation</span>
@@ -1100,12 +1100,12 @@ export function AiModelAuditStitchPage() {
                   <div className="flex items-center justify-between text-[11px] font-bold text-on-surface-variant mb-1">
                     <span>Merkle Leaf SHA-256 Digest</span>
                     <button
-                      className="text-primary hover:text-on-primary-fixed-variant inline-flex items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer"
+                      className="text-primary hover:text-primary-foreground-fixed-variant inline-flex items-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer"
                       id="copyHashBtn"
                       type="button"
                       onClick={() => handleCopyDigest(certModalEntry.digest)}
                     >
-                      <MsIcon name="content_copy" className="text-[13px]" />
+                      <PortalIcon name="content_copy" className="text-[13px]" />
                       <span id="copyHashLabel">Copy SHA-256</span>
                     </button>
                   </div>
@@ -1115,24 +1115,24 @@ export function AiModelAuditStitchPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-3 pt-1 text-xs">
                   <div className="space-y-1">
-                    <span className="text-[10px] font-bold uppercase text-tsc font-label block">HSM Hardware Slot</span>
+                    <span className="text-[10px] font-bold uppercase text-muted-foreground font-label block">HSM Hardware Slot</span>
                     <div className="text-on-surface font-mono text-[11px] leading-snug">{certModalEntry.hsmSlot}</div>
                   </div>
                   <div className="space-y-1">
-                    <span className="text-[10px] font-bold uppercase text-tsc font-label block">Signing Spec &amp; Key ID</span>
+                    <span className="text-[10px] font-bold uppercase text-muted-foreground font-label block">Signing Spec &amp; Key ID</span>
                     <div className="text-on-surface font-mono text-[11px] leading-snug">
                       ECDSA secp256r1 · {certModalEntry.signerKeyId}
                     </div>
                   </div>
                   <div className="col-span-2 flex items-center justify-between pt-1 text-[11px]">
                     <div className="flex items-center gap-1.5 text-on-surface-variant">
-                      <MsIcon name="event_repeat" className="text-[14px] text-primary" />
+                      <PortalIcon name="event_repeat" className="text-[14px] text-primary" />
                       <span>
                         Statutory Retention: <strong>7 Years</strong> (Expires: 2031-11-28 23:59:59 UTC)
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 text-primary font-semibold">
-                      <MsIcon name="shield" className="text-[14px]" />
+                      <PortalIcon name="shield" className="text-[14px]" />
                       <span>0 Alterations Detected</span>
                     </div>
                   </div>
@@ -1179,14 +1179,14 @@ export function AiModelAuditStitchPage() {
                     >
                       <div className="space-y-1.5">
                         <div className="w-8 h-8 rounded-lg bg-surface-container-lowest flex items-center justify-center text-primary">
-                          <MsIcon name={opt.icon} className="text-[20px]" />
+                          <PortalIcon name={opt.icon} className="text-[20px]" />
                         </div>
                         <div className="font-headline font-bold text-xs text-on-surface leading-snug pt-1">{opt.title}</div>
                         <div className="text-[10px] text-on-surface-variant leading-tight">{opt.desc}</div>
                       </div>
                       <div className="mt-3 text-[10px] font-mono font-bold text-primary flex items-center justify-between">
                         <span>{opt.ext}</span>
-                        <MsIcon name="check_circle" className={`text-[14px] ${active ? "text-primary" : "text-outline-variant"}`} />
+                        <PortalIcon name="check_circle" className={`text-[14px] ${active ? "text-primary" : "text-muted-foreground/60"}`} />
                       </div>
                     </button>
                   );
@@ -1197,9 +1197,9 @@ export function AiModelAuditStitchPage() {
               <div className="flex items-center gap-2 text-[11px] text-on-surface-variant">
                 <span className="w-2 h-2 rounded-full bg-primary animate-ping"></span>
                 <span className="font-medium">HSM Cluster Online</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span className="font-mono">Merkle Depth: 24</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span className="text-primary font-bold">Instant PASS</span>
               </div>
               <div className="flex items-center gap-3">
@@ -1212,12 +1212,12 @@ export function AiModelAuditStitchPage() {
                   Close
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-on-primary text-sm font-bold shadow-md flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold shadow-md flex items-center gap-2 transition-all active:scale-[0.98] cursor-pointer"
                   id="downloadCertifiedBundleBtn"
                   type="button"
                   onClick={() => handleDownloadCertificate(certModalEntry, artifactFormat)}
                 >
-                  <MsIcon name="download_for_offline" className="text-[18px]" />
+                  <PortalIcon name="download_for_offline" className="text-[18px]" />
                   <span>Download Certified Bundle</span>
                 </button>
               </div>
@@ -1235,10 +1235,10 @@ export function AiModelAuditStitchPage() {
             className="relative w-full max-w-[620px] bg-surface-container-lowest rounded-2xl shadow-2xl p-7 my-auto text-on-surface"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-error via-tertiary-container to-primary rounded-t-2xl"></div>
+            <div className="absolute top-0 start-0 end-0 h-1.5 bg-gradient-to-r from-error via-tertiary-container to-primary rounded-t-2xl"></div>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-error/10 text-error flex items-center justify-center shrink-0 shadow-sm">
-                <MsIcon name="history_toggle_off" className="text-[26px]" />
+                <PortalIcon name="history_toggle_off" className="text-[26px]" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -1337,9 +1337,9 @@ export function AiModelAuditStitchPage() {
               </label>
             </div>
 
-            <div className="pt-4 border-t border-outline-variant/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="pt-4 border-t border-border/30 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-2 text-[10px]">
-                <MsIcon name="key" className="text-[16px] text-tertiary" />
+                <PortalIcon name="key" className="text-[16px] text-tertiary" />
                 <div>
                   <div className="font-bold text-on-surface">Auth: Marcus Vance (CRO / Ops Principal)</div>
                   <div className="font-mono text-on-surface-variant">HSM Slot: SEC-17A-4-HSM01</div>
@@ -1354,12 +1354,12 @@ export function AiModelAuditStitchPage() {
                   Cancel &amp; Keep {rollbackTarget.newValue}
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-error hover:opacity-90 text-on-error text-xs font-bold shadow-sm flex items-center gap-2 transition-all cursor-pointer"
+                  className="px-5 py-2.5 rounded-xl bg-error hover:opacity-90 text-destructive-foreground text-xs font-bold shadow-sm flex items-center gap-2 transition-all cursor-pointer"
                   type="button"
                   onClick={handleConfirmRollback}
                 >
                   <span>Confirm &amp; Roll Back</span>
-                  <MsIcon name="cached" className="text-[15px]" />
+                  <PortalIcon name="cached" className="text-[15px]" />
                 </button>
               </div>
             </div>

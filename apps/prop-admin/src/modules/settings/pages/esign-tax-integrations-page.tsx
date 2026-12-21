@@ -369,14 +369,14 @@ export function EsignTaxIntegrationsPage() {
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr className="border-y bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
                     <th className="px-4 py-2.5">Envelope &amp; Account</th>
                     <th className="px-4 py-2.5">Trader</th>
                     <th className="px-4 py-2.5">Provider / Template</th>
                     <th className="px-4 py-2.5">Envelope Status</th>
                     <th className="px-4 py-2.5">Tax Form &amp; TIN-Match</th>
                     <th className="px-4 py-2.5">YTD Disbursed</th>
-                    <th className="px-4 py-2.5 text-right">Actions</th>
+                    <th className="px-4 py-2.5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -415,7 +415,7 @@ export function EsignTaxIntegrationsPage() {
                       <td className="px-4 py-2.5 font-mono font-semibold">
                         ${env.ytdPaidUsd.toLocaleString()}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-2.5 text-end">
                         <div className="inline-flex flex-wrap justify-end gap-1.5">
                           <Button
                             size="sm"

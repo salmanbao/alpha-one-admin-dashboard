@@ -487,7 +487,7 @@ export function WebhooksPage() {
             <Pencil className="h-3 w-3" />
           </Button>
           <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[10px]" onClick={() => setNewSecret({ ep: e, val: randSecret() })}>
-            <KeyRound className="mr-1 h-3 w-3" />Rotate
+            <KeyRound className="me-1 h-3 w-3" />Rotate
           </Button>
           <Button
             size="sm"
@@ -563,10 +563,10 @@ export function WebhooksPage() {
         actions={
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => setCatalogOpen(true)}>
-              <BookOpen className="mr-1 h-4 w-4" />Event Catalog
+              <BookOpen className="me-1 h-4 w-4" />Event Catalog
             </Button>
             <Button size="sm" onClick={() => { setForm({ url: "", description: "", events: [] }); setAddOpen(true); }}>
-              <Plus className="mr-1 h-4 w-4" />Add Endpoint
+              <Plus className="me-1 h-4 w-4" />Add Endpoint
             </Button>
           </div>
         }
@@ -624,7 +624,7 @@ export function WebhooksPage() {
             description="Add a webhook endpoint to receive platform events."
             icon={Webhook}
             hint="See the Event Catalog for available events."
-            action={<Button size="sm" onClick={() => setAddOpen(true)}><Plus className="mr-1 h-4 w-4" />Add Endpoint</Button>}
+            action={<Button size="sm" onClick={() => setAddOpen(true)}><Plus className="me-1 h-4 w-4" />Add Endpoint</Button>}
           />
         ) : (
           <DataTable
@@ -719,7 +719,7 @@ export function WebhooksPage() {
                         />
                         {d.domain}
                       </label>
-                      <div className="ml-5">
+                      <div className="ms-5">
                         {names.map((n) => (
                           <label key={n} className="flex items-center gap-2 font-mono text-[10px]">
                             <Checkbox
@@ -780,7 +780,7 @@ export function WebhooksPage() {
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold">Active Signing Secret</p>
                       <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setNewSecret({ ep, val: randSecret() })}>
-                        <RotateCcw className="mr-1 h-3 w-3" />Rotate Secret
+                        <RotateCcw className="me-1 h-3 w-3" />Rotate Secret
                       </Button>
                     </div>
                     <div className="flex items-center gap-2">
@@ -853,7 +853,7 @@ export function WebhooksPage() {
                         </SelectContent>
                       </Select>
                       <Button size="sm" className="h-8 text-xs" onClick={() => handleLiveTestInspect(ep)}>
-                        <Send className="mr-1.5 h-3.5 w-3.5" />
+                        <Send className="me-1.5 h-3.5 w-3.5" />
                         Send Test Event
                       </Button>
                     </div>
@@ -878,7 +878,7 @@ export function WebhooksPage() {
                               toast({ title: "Signature header copied" });
                             }}
                           >
-                            <Copy className="mr-1 h-3 w-3" /> Copy X-Pfaas-Signature-256
+                            <Copy className="me-1 h-3 w-3" /> Copy X-Pfaas-Signature-256
                           </Button>
                         </div>
                         <div className="space-y-0.5 rounded bg-background/80 p-2 font-mono text-[10px]">
@@ -976,9 +976,9 @@ export function WebhooksPage() {
                       }}
                     >
                       {ep.status === "active" ? (
-                        <><Pause className="mr-1 h-3.5 w-3.5" />Pause endpoint</>
+                        <><Pause className="me-1 h-3.5 w-3.5" />Pause endpoint</>
                       ) : (
-                        <><Play className="mr-1 h-3.5 w-3.5" />Resume endpoint</>
+                        <><Play className="me-1 h-3.5 w-3.5" />Resume endpoint</>
                       )}
                     </Button>
                   </div>
@@ -1002,7 +1002,7 @@ export function WebhooksPage() {
             <div className="space-y-2">
               <code className="block rounded bg-muted p-2 text-xs break-all">{newSecret.val}</code>
               <Button variant="outline" size="sm" onClick={() => { void navigator.clipboard?.writeText(newSecret.val); toast({ title: "Copied" }); }}>
-                <Copy className="mr-1 h-3.5 w-3.5" />Copy
+                <Copy className="me-1 h-3.5 w-3.5" />Copy
               </Button>
             </div>
           )}

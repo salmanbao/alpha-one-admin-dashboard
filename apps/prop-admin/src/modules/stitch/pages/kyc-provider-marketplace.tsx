@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { useToast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -396,7 +396,7 @@ export function KycProviderMarketplaceStitchPage() {
         <div className="bg-surface-container-lowest rounded-2xl p-6 sm:p-8 shadow-sm flex flex-col gap-6 relative overflow-hidden">
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-[11px] font-bold tracking-widest text-tsc uppercase font-label">
+              <div className="flex items-center gap-2 text-[11px] font-bold tracking-widest text-muted-foreground uppercase font-label">
                 <button type="button" onClick={() => navigate("kyc")} className="hover:text-primary transition-colors">
                   Compliance &amp; Risk Governance
                 </button>
@@ -413,12 +413,12 @@ export function KycProviderMarketplaceStitchPage() {
               </div>
               <div className="flex flex-wrap items-center gap-3 mt-2">
                 <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
-                  <MsIcon name="verified_user" className="text-[24px]" />
+                  <PortalIcon name="verified_user" className="text-[24px]" />
                 </div>
                 <h1 className="text-2xl sm:text-3xl font-headline font-bold text-on-surface tracking-tight">
                   KYC Provider Marketplace
                 </h1>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-on-primary-fixed text-xs font-bold font-label tracking-wide">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-fixed text-primary-foreground-fixed text-xs font-bold font-label tracking-wide">
                   <span className="w-1.5 h-1.5 rounded-full bg-primary animate-ping" />
                   {providers.length} CERTIFIED ADAPTERS
                 </span>
@@ -431,9 +431,9 @@ export function KycProviderMarketplaceStitchPage() {
 
             <div className="flex items-center gap-3 shrink-0 self-start lg:self-center">
               <div className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-surface-container-low text-xs text-on-surface-variant shadow-sm">
-                <MsIcon name="dns" className="text-primary text-[18px]" />
+                <PortalIcon name="dns" className="text-primary text-[18px]" />
                 <div className="text-[12px] leading-tight">
-                  <span className="text-tsc text-[10px] block uppercase font-bold tracking-wider">Active Routing</span>
+                  <span className="text-muted-foreground text-[10px] block uppercase font-bold tracking-wider">Active Routing</span>
                   <span className="font-semibold text-on-surface font-body">
                     <strong className="text-primary font-bold">{primaryProvider.name}</strong> (Primary) +{" "}
                     <strong className="text-tertiary font-bold">{failoverProvider.name}</strong> (Failover)
@@ -444,20 +444,20 @@ export function KycProviderMarketplaceStitchPage() {
                 type="button"
                 onClick={() => navigate("kyc-providers")}
                 title="Back to KYC Providers"
-                className="w-10 h-10 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex items-center justify-center text-tsc hover:text-on-surface"
+                className="w-10 h-10 rounded-xl bg-surface-container hover:bg-surface-container-high transition-colors flex items-center justify-center text-muted-foreground hover:text-on-surface"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
           </div>
 
           <div className="relative z-10 flex flex-col md:flex-row gap-3 pt-2">
             <div className="relative flex-1">
-              <MsIcon name="manage_search" className="absolute left-4 top-1/2 -translate-y-1/2 text-tsc text-[20px]" />
+              <PortalIcon name="manage_search" className="absolute start-4 top-1/2 -translate-y-1/2 text-muted-foreground text-[20px]" />
               <input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full h-12 pl-12 pr-4 rounded-xl bg-surface-container-low text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:bg-surface-container focus:ring-2 focus:ring-primary/40 transition-all font-body"
+                className="w-full h-12 ps-12 pe-4 rounded-xl bg-surface-container-low text-sm text-on-surface placeholder:text-on-surface-variant/70 focus:outline-none focus:bg-surface-container focus:ring-2 focus:ring-primary/40 transition-all font-body"
                 placeholder="Search providers by name, features, or country coverage (e.g. 'FIDO2', 'Sumsub', 'Biometrics')..."
                 type="text"
               />
@@ -468,11 +468,11 @@ export function KycProviderMarketplaceStitchPage() {
                 onClick={() => setShowAdvancedAttrs((v) => !v)}
                 className={`h-12 px-4 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors ${
                   showAdvancedAttrs || selectedAttrs.length > 0
-                    ? "bg-primary text-on-primary"
+                    ? "bg-primary text-primary-foreground"
                     : "bg-surface-container hover:bg-surface-container-high text-on-surface"
                 }`}
               >
-                <MsIcon name="tune" className="text-[18px]" />
+                <PortalIcon name="tune" className="text-[18px]" />
                 <span>Advanced Attributes {selectedAttrs.length > 0 ? `(${selectedAttrs.length})` : ""}</span>
               </button>
               <button
@@ -482,7 +482,7 @@ export function KycProviderMarketplaceStitchPage() {
                 }
                 className="h-12 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center gap-2 transition-colors"
               >
-                <MsIcon name="swap_vert" className="text-[18px]" />
+                <PortalIcon name="swap_vert" className="text-[18px]" />
                 <span>
                   Sort:{" "}
                   {sortMode === "sla" ? "Enterprise SLA" : sortMode === "latency" ? "Lowest Latency" : "Approval Rate"}
@@ -493,7 +493,7 @@ export function KycProviderMarketplaceStitchPage() {
 
           {showAdvancedAttrs && (
             <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-surface-container-high/60">
-              <span className="text-xs font-bold text-tsc uppercase">Required Compliance Badges:</span>
+              <span className="text-xs font-bold text-muted-foreground uppercase">Required Compliance Badges:</span>
               {["iBeta L2", "FATF Travel Rule", "SOC 2 Type II", "Continuous AML"].map((attr) => {
                 const active = selectedAttrs.includes(attr);
                 return (
@@ -507,7 +507,7 @@ export function KycProviderMarketplaceStitchPage() {
                     }
                     className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                       active
-                        ? "bg-primary text-on-primary"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-surface-container-low text-on-surface hover:bg-surface-container"
                     }`}
                   >
@@ -519,7 +519,7 @@ export function KycProviderMarketplaceStitchPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedAttrs([])}
-                  className="text-xs font-semibold text-error ml-2"
+                  className="text-xs font-semibold text-error ms-2"
                 >
                   Clear Attributes
                 </button>
@@ -548,15 +548,15 @@ export function KycProviderMarketplaceStitchPage() {
                   onClick={() => setActiveCategory(cat.key)}
                   className={`px-3.5 py-2 rounded-xl flex items-center gap-2 whitespace-nowrap transition-all ${
                     active
-                      ? "bg-primary text-on-primary font-bold shadow-sm"
+                      ? "bg-primary text-primary-foreground font-bold shadow-sm"
                       : "bg-surface-container-low text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
                   }`}
                 >
-                  <MsIcon name={cat.icon} className="text-[16px]" />
+                  <PortalIcon name={cat.icon} className="text-[16px]" />
                   <span>{cat.label}</span>
                   <span
                     className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                      active ? "bg-white/20 text-white" : "bg-surface-container text-tsc"
+                      active ? "bg-white/20 text-white" : "bg-surface-container text-muted-foreground"
                     }`}
                   >
                     {cat.count}
@@ -569,7 +569,7 @@ export function KycProviderMarketplaceStitchPage() {
           <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-surface-container-high/60">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface">
-                <span className="text-tsc font-medium">Pricing:</span>
+                <span className="text-muted-foreground font-medium">Pricing:</span>
                 <select
                   value={pricingFilter}
                   onChange={(e) => setPricingFilter(e.target.value)}
@@ -582,7 +582,7 @@ export function KycProviderMarketplaceStitchPage() {
                 </select>
               </div>
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface">
-                <span className="text-tsc font-medium">Coverage:</span>
+                <span className="text-muted-foreground font-medium">Coverage:</span>
                 <select
                   value={coverageFilter}
                   onChange={(e) => setCoverageFilter(e.target.value)}
@@ -596,7 +596,7 @@ export function KycProviderMarketplaceStitchPage() {
                 </select>
               </div>
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surface-container-low text-on-surface">
-                <span className="text-tsc font-medium">Integration:</span>
+                <span className="text-muted-foreground font-medium">Integration:</span>
                 <select
                   value={integrationFilter}
                   onChange={(e) => setIntegrationFilter(e.target.value)}
@@ -612,7 +612,7 @@ export function KycProviderMarketplaceStitchPage() {
 
             <div className="flex items-center gap-3 bg-surface-container-low px-3.5 py-2 rounded-xl">
               <span className="text-xs font-semibold text-on-surface flex items-center gap-2">
-                <MsIcon name="compare_arrows" className="text-primary text-[18px]" />
+                <PortalIcon name="compare_arrows" className="text-primary text-[18px]" />
                 <span>
                   Compare Mode (<strong className="text-primary">{compareIds.length}</strong> selected)
                 </span>
@@ -681,7 +681,7 @@ export function KycProviderMarketplaceStitchPage() {
                             </span>
                           )}
                         </div>
-                        <span className="text-xs text-tsc font-medium block mt-0.5">{p.tagline}</span>
+                        <span className="text-xs text-muted-foreground font-medium block mt-0.5">{p.tagline}</span>
                       </div>
                     </div>
 
@@ -693,22 +693,22 @@ export function KycProviderMarketplaceStitchPage() {
                           onChange={() => toggleCompareProvider(p.id)}
                           className="w-4 h-4 rounded accent-primary cursor-pointer"
                         />
-                        <span className="text-[11px] font-bold text-tsc uppercase font-label">Compare</span>
+                        <span className="text-[11px] font-bold text-muted-foreground uppercase font-label">Compare</span>
                       </label>
                     )}
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 mt-5 p-3 rounded-xl bg-surface-container-low/70 text-center">
                     <div>
-                      <span className="text-[10px] text-tsc uppercase font-label block font-semibold">Approval</span>
+                      <span className="text-[10px] text-muted-foreground uppercase font-label block font-semibold">Approval</span>
                       <span className="text-sm font-bold text-primary font-mono">{p.approvalRate}%</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-tsc uppercase font-label block font-semibold">Latency</span>
+                      <span className="text-[10px] text-muted-foreground uppercase font-label block font-semibold">Latency</span>
                       <span className="text-sm font-bold text-on-surface font-mono">{p.latencySec}s</span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-tsc uppercase font-label block font-semibold">
+                      <span className="text-[10px] text-muted-foreground uppercase font-label block font-semibold">
                         {p.thirdMetricLabel}
                       </span>
                       <span className="text-sm font-bold text-primary font-mono">{p.thirdMetricValue}</span>
@@ -717,11 +717,11 @@ export function KycProviderMarketplaceStitchPage() {
 
                   <div className="mt-4 flex flex-col gap-1.5 text-xs text-on-surface-variant font-medium">
                     <div className="flex items-center gap-2">
-                      <MsIcon name="payments" className="text-[16px] text-tsc" />
+                      <PortalIcon name="payments" className="text-[16px] text-muted-foreground" />
                       <span>{p.priceLabel}</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <MsIcon name="travel_explore" className="text-[16px] text-tsc" />
+                      <PortalIcon name="travel_explore" className="text-[16px] text-muted-foreground" />
                       <span>{p.coverageLabel}</span>
                     </div>
                   </div>
@@ -729,7 +729,7 @@ export function KycProviderMarketplaceStitchPage() {
                   <ul className="mt-4 space-y-2 text-xs text-on-surface-variant">
                     {p.bullets.map((b) => (
                       <li key={b} className="flex items-start gap-2">
-                        <MsIcon name="check_circle" className="text-primary text-[16px] shrink-0 mt-0.5" />
+                        <PortalIcon name="check_circle" className="text-primary text-[16px] shrink-0 mt-0.5" />
                         <span>{b}</span>
                       </li>
                     ))}
@@ -742,7 +742,7 @@ export function KycProviderMarketplaceStitchPage() {
                     onClick={() => setDetailProviderId(p.id)}
                     className="flex-1 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors flex items-center justify-center gap-1.5"
                   >
-                    <MsIcon name="visibility" className="text-[16px]" />
+                    <PortalIcon name="visibility" className="text-[16px]" />
                     <span>View Details</span>
                   </button>
                   <button
@@ -751,10 +751,10 @@ export function KycProviderMarketplaceStitchPage() {
                     className={`flex-1 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5 ${
                       p.role === "failover"
                         ? "bg-tertiary-fixed text-on-tertiary-fixed hover:bg-tertiary-fixed-dim"
-                        : "bg-primary text-on-primary hover:opacity-90"
+                        : "bg-primary text-primary-foreground hover:opacity-90"
                     }`}
                   >
-                    <MsIcon
+                    <PortalIcon
                       name={p.role === "primary" ? "settings_ethernet" : p.role === "failover" ? "alt_route" : "add_link"}
                       className="text-[16px]"
                     />
@@ -774,7 +774,7 @@ export function KycProviderMarketplaceStitchPage() {
 
         <div className="bg-surface-container-lowest rounded-2xl p-6 shadow-sm flex flex-col md:flex-row items-center gap-5">
           <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-            <MsIcon name="gavel" className="text-[28px]" />
+            <PortalIcon name="gavel" className="text-[28px]" />
           </div>
           <div className="flex-1 text-xs text-on-surface-variant leading-relaxed">
             <div className="flex items-center gap-2 mb-1">
@@ -791,20 +791,20 @@ export function KycProviderMarketplaceStitchPage() {
         </div>
 
         {compareMode && !trayDismissed && compareIds.length >= 2 && (
-          <div className="fixed bottom-4 left-4 right-4 md:left-80 md:right-8 z-40">
+          <div className="fixed bottom-4 start-4 end-4 md:start-80 md:end-8 z-40">
             <div className="bg-surface-container-lowest/95 backdrop-blur-xl rounded-2xl shadow-xl p-4 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-primary">
-                  <MsIcon name="compare" className="text-[20px]" />
+                <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground">
+                  <PortalIcon name="compare" className="text-[20px]" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="font-headline font-bold text-sm text-on-surface">Side-by-Side Comparison</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-bold font-mono">
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed font-bold font-mono">
                       {comparedProviders[0].name} vs {comparedProviders[1].name}
                     </span>
                   </div>
-                  <span className="text-[11px] text-tsc">
+                  <span className="text-[11px] text-muted-foreground">
                     2 Certified Providers ready for side-by-side technical evaluation
                   </span>
                 </div>
@@ -815,7 +815,7 @@ export function KycProviderMarketplaceStitchPage() {
                   onClick={() => setSpecModalOpen(true)}
                   className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface flex items-center gap-1.5 transition-colors"
                 >
-                  <MsIcon name="expand_less" className="text-[18px]" />
+                  <PortalIcon name="expand_less" className="text-[18px]" />
                   <span>Show Spec Matrix</span>
                 </button>
                 <button
@@ -823,24 +823,24 @@ export function KycProviderMarketplaceStitchPage() {
                   onClick={handleDownloadSpecDiff}
                   className="px-3.5 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface hidden sm:flex items-center gap-1.5 transition-colors"
                 >
-                  <MsIcon name="picture_as_pdf" className="text-[18px]" />
+                  <PortalIcon name="picture_as_pdf" className="text-[18px]" />
                   <span>Download Spec Diff</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openConnectDrawer(comparedProviders[1])}
-                  className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary hover:opacity-90 text-xs font-bold transition-all flex items-center gap-1.5"
+                  className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-xs font-bold transition-all flex items-center gap-1.5"
                 >
-                  <MsIcon name="add_link" className="text-[18px]" />
+                  <PortalIcon name="add_link" className="text-[18px]" />
                   <span>Connect {comparedProviders[1].name}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setTrayDismissed(true)}
                   title="Dismiss Comparison"
-                  className="w-8 h-8 rounded-lg bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-tsc"
+                  className="w-8 h-8 rounded-lg bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-muted-foreground"
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
             </div>
@@ -873,7 +873,7 @@ export function KycProviderMarketplaceStitchPage() {
                   onClick={() => setConnectProviderId(null)}
                   className="w-8 h-8 rounded-lg bg-surface-container hover:bg-surface-container-high flex items-center justify-center"
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
 
@@ -919,7 +919,7 @@ export function KycProviderMarketplaceStitchPage() {
                     />
                     <div className="text-xs">
                       <span className="font-bold block">Production (Live)</span>
-                      <span className="text-[11px] text-tsc">Direct sovereign routing</span>
+                      <span className="text-[11px] text-muted-foreground">Direct sovereign routing</span>
                     </div>
                   </label>
                   <label
@@ -936,7 +936,7 @@ export function KycProviderMarketplaceStitchPage() {
                     />
                     <div className="text-xs">
                       <span className="font-semibold block">Sandbox / Test Run</span>
-                      <span className="text-[11px] text-tsc">Simulated test personas</span>
+                      <span className="text-[11px] text-muted-foreground">Simulated test personas</span>
                     </div>
                   </label>
                 </div>
@@ -950,12 +950,12 @@ export function KycProviderMarketplaceStitchPage() {
                       type={revealToken ? "text" : "password"}
                       value={apiToken}
                       onChange={(e) => setApiToken(e.target.value)}
-                      className="w-full h-10 pl-3.5 pr-20 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
+                      className="w-full h-10 ps-3.5 pe-20 rounded-xl bg-surface-container-low border border-surface-container-high font-mono text-xs text-on-surface focus:outline-none focus:ring-1 focus:ring-primary"
                     />
                     <button
                       type="button"
                       onClick={() => setRevealToken((r) => !r)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[11px] font-semibold text-tsc hover:bg-surface-container"
+                      className="absolute end-2 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[11px] font-semibold text-muted-foreground hover:bg-surface-container"
                     >
                       {revealToken ? "Hide" : "Reveal"}
                     </button>
@@ -982,7 +982,7 @@ export function KycProviderMarketplaceStitchPage() {
                       }}
                       className="px-3.5 h-10 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold flex items-center gap-1.5"
                     >
-                      <MsIcon name="content_copy" className="text-[16px]" />
+                      <PortalIcon name="content_copy" className="text-[16px]" />
                       <span>Copy</span>
                     </button>
                   </div>
@@ -1034,7 +1034,7 @@ export function KycProviderMarketplaceStitchPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="p-3 rounded-xl bg-surface-container-low">
-                    <label className="text-[11px] font-semibold text-tsc uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-muted-foreground uppercase block mb-1">
                       Latency Threshold
                     </label>
                     <input
@@ -1044,7 +1044,7 @@ export function KycProviderMarketplaceStitchPage() {
                     />
                   </div>
                   <div className="p-3 rounded-xl bg-surface-container-low">
-                    <label className="text-[11px] font-semibold text-tsc uppercase block mb-1">
+                    <label className="text-[11px] font-semibold text-muted-foreground uppercase block mb-1">
                       Daily Volume Throttle
                     </label>
                     <input
@@ -1110,9 +1110,9 @@ export function KycProviderMarketplaceStitchPage() {
                 <button
                   type="button"
                   onClick={handleSaveProvider}
-                  className="px-6 py-2.5 rounded-xl bg-primary text-on-primary font-bold text-xs shadow-sm flex items-center gap-1.5"
+                  className="px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-xs shadow-sm flex items-center gap-1.5"
                 >
-                  <MsIcon name="check" className="text-[18px]" />
+                  <PortalIcon name="check" className="text-[18px]" />
                   <span>Save &amp; Deploy Provider Adapter</span>
                 </button>
               </div>
@@ -1141,7 +1141,7 @@ export function KycProviderMarketplaceStitchPage() {
                   </div>
                   <div>
                     <h2 className="font-headline font-bold text-xl text-on-surface">{detailProvider.name}</h2>
-                    <p className="text-xs text-tsc">{detailProvider.tagline}</p>
+                    <p className="text-xs text-muted-foreground">{detailProvider.tagline}</p>
                   </div>
                 </div>
                 <button
@@ -1149,27 +1149,27 @@ export function KycProviderMarketplaceStitchPage() {
                   onClick={() => setDetailProviderId(null)}
                   className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center"
                 >
-                  <MsIcon name="close" className="text-[18px]" />
+                  <PortalIcon name="close" className="text-[18px]" />
                 </button>
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="p-3 rounded-xl bg-surface-container-low">
-                  <span className="text-[10px] uppercase font-bold text-tsc block">Approval</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">Approval</span>
                   <span className="text-base font-mono font-bold text-primary">{detailProvider.approvalRate}%</span>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-container-low">
-                  <span className="text-[10px] uppercase font-bold text-tsc block">P95 Latency</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">P95 Latency</span>
                   <span className="text-base font-mono font-bold">{detailProvider.latencySec}s</span>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-container-low">
-                  <span className="text-[10px] uppercase font-bold text-tsc block">SDK Version</span>
+                  <span className="text-[10px] uppercase font-bold text-muted-foreground block">SDK Version</span>
                   <span className="text-base font-mono font-bold">{detailProvider.sdkVersion}</span>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <span className="text-xs font-bold uppercase text-tsc block">Certified Capabilities</span>
+                <span className="text-xs font-bold uppercase text-muted-foreground block">Certified Capabilities</span>
                 <div className="flex flex-wrap gap-1.5">
                   {detailProvider.attributes.map((a) => (
                     <span key={a} className="px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold">
@@ -1182,7 +1182,7 @@ export function KycProviderMarketplaceStitchPage() {
               <ul className="space-y-2 text-xs text-on-surface">
                 {detailProvider.bullets.map((b) => (
                   <li key={b} className="p-3 rounded-xl bg-surface-container-low flex items-start gap-2">
-                    <MsIcon name="check_circle" className="text-primary text-[16px] shrink-0 mt-0.5" />
+                    <PortalIcon name="check_circle" className="text-primary text-[16px] shrink-0 mt-0.5" />
                     <span>{b}</span>
                   </li>
                 ))}
@@ -1200,7 +1200,7 @@ export function KycProviderMarketplaceStitchPage() {
               <button
                 type="button"
                 onClick={() => openConnectDrawer(detailProvider)}
-                className="px-5 py-2 rounded-xl bg-primary text-on-primary text-xs font-bold"
+                className="px-5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold"
               >
                 Configure Adapter
               </button>
@@ -1235,14 +1235,14 @@ export function KycProviderMarketplaceStitchPage() {
                 onClick={() => setSpecModalOpen(false)}
                 className="w-9 h-9 rounded-xl bg-surface-container flex items-center justify-center"
               >
-                <MsIcon name="close" className="text-[20px]" />
+                <PortalIcon name="close" className="text-[20px]" />
               </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead>
-                  <tr className="border-b border-[#e7e3dc] text-tsc uppercase text-[10px]">
+                  <tr className="border-b border-[#e7e3dc] text-muted-foreground uppercase text-[10px]">
                     <th className="py-3 px-4 w-1/3">Dimension</th>
                     <th className="py-3 px-4 w-1/3 text-primary font-bold">{comparedProviders[0].name}</th>
                     <th className="py-3 px-4 w-1/3 font-bold">{comparedProviders[1].name}</th>
@@ -1250,29 +1250,29 @@ export function KycProviderMarketplaceStitchPage() {
                 </thead>
                 <tbody className="divide-y divide-[#e7e3dc]">
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-tsc">Approval Rate</td>
+                    <td className="py-3 px-4 font-semibold text-muted-foreground">Approval Rate</td>
                     <td className="py-3 px-4 font-mono font-bold text-primary">
                       {comparedProviders[0].approvalRate}%
                     </td>
                     <td className="py-3 px-4 font-mono font-bold">{comparedProviders[1].approvalRate}%</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-tsc">P95 Verification Latency</td>
+                    <td className="py-3 px-4 font-semibold text-muted-foreground">P95 Verification Latency</td>
                     <td className="py-3 px-4 font-mono">{comparedProviders[0].latencySec}s</td>
                     <td className="py-3 px-4 font-mono">{comparedProviders[1].latencySec}s</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-tsc">Pricing Model</td>
+                    <td className="py-3 px-4 font-semibold text-muted-foreground">Pricing Model</td>
                     <td className="py-3 px-4">{comparedProviders[0].priceLabel}</td>
                     <td className="py-3 px-4">{comparedProviders[1].priceLabel}</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-tsc">Jurisdictional Coverage</td>
+                    <td className="py-3 px-4 font-semibold text-muted-foreground">Jurisdictional Coverage</td>
                     <td className="py-3 px-4">{comparedProviders[0].coverageLabel}</td>
                     <td className="py-3 px-4">{comparedProviders[1].coverageLabel}</td>
                   </tr>
                   <tr>
-                    <td className="py-3 px-4 font-semibold text-tsc">Compliance Attestations</td>
+                    <td className="py-3 px-4 font-semibold text-muted-foreground">Compliance Attestations</td>
                     <td className="py-3 px-4">{comparedProviders[0].attributes.join(", ")}</td>
                     <td className="py-3 px-4">{comparedProviders[1].attributes.join(", ")}</td>
                   </tr>
@@ -1286,7 +1286,7 @@ export function KycProviderMarketplaceStitchPage() {
                 onClick={handleDownloadSpecDiff}
                 className="px-3.5 py-2 rounded-xl bg-surface-container text-xs font-semibold flex items-center gap-1.5 border border-[#e7e3dc]"
               >
-                <MsIcon name="download" className="text-[16px]" />
+                <PortalIcon name="download" className="text-[16px]" />
                 <span>Download Spec Diff</span>
               </button>
               <div className="flex items-center gap-2.5">
@@ -1303,7 +1303,7 @@ export function KycProviderMarketplaceStitchPage() {
                   className="px-5 py-2.5 rounded-xl bg-[#4a7c59] text-white text-xs font-bold flex items-center gap-2"
                 >
                   <span>Switch Primary Provider to {comparedProviders[1].name}</span>
-                  <MsIcon name="arrow_forward" className="text-[16px]" />
+                  <PortalIcon name="arrow_forward" className="text-[16px]" />
                 </button>
               </div>
             </div>

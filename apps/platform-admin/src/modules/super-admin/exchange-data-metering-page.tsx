@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Building2, Download, FileSpreadsheet, Receipt } from "lucide-react";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { BarSeries } from "@/components/platform/charts";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -113,7 +114,7 @@ export function ExchangeDataMeteringPage() {
         icon={FileSpreadsheet}
         actions={
           <Button size="sm" onClick={handleExport}>
-            <Download className="mr-1.5 h-3.5 w-3.5" />
+            <Download className="me-1.5 h-3.5 w-3.5" />
             Export Vendor Ledger
           </Button>
         }
@@ -148,6 +149,41 @@ export function ExchangeDataMeteringPage() {
           />
         </div>
 
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Metered Non-Pro Seats by Data Vendor</CardTitle>
+              <CardDescription>Active monthly CME &amp; multi-venue seat distribution</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={rows.map((r) => ({ vendor: r.vendor, seats: r.nonProSeats + r.proSeats }))}
+                xKey="vendor"
+                yKey="seats"
+                color="#0284c7"
+                height={200}
+                formatValue={(v) => v.toLocaleString()}
+              />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Pass-Through Billed Revenue by Vendor</CardTitle>
+              <CardDescription>Monthly sub-vendor exchange billing totals (USD)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <BarSeries
+                data={rows.map((r) => ({ vendor: r.vendor, billed: r.passThroughBilledUsd }))}
+                xKey="vendor"
+                yKey="billed"
+                color="#16a34a"
+                height={200}
+                formatValue={(v) => `$${Math.round(v / 1000)}k`}
+              />
+            </CardContent>
+          </Card>
+        </div>
+
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Monthly Vendor Seat Counts & Pass-Through Invoices</CardTitle>
@@ -161,12 +197,12 @@ export function ExchangeDataMeteringPage() {
                 <TableRow>
                   <TableHead>Tenant & Vendor</TableHead>
                   <TableHead>Exchange Bundle</TableHead>
-                  <TableHead className="text-right">Non-Pro</TableHead>
-                  <TableHead className="text-right">Pro</TableHead>
-                  <TableHead className="text-right">Wholesale / Seat</TableHead>
-                  <TableHead className="text-right">Billed Total</TableHead>
+                  <TableHead className="text-end">Non-Pro</TableHead>
+                  <TableHead className="text-end">Pro</TableHead>
+                  <TableHead className="text-end">Wholesale / Seat</TableHead>
+                  <TableHead className="text-end">Billed Total</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead className="text-end">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -177,14 +213,14 @@ export function ExchangeDataMeteringPage() {
                       <div className="text-xs text-muted-foreground">{row.vendor}</div>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">{row.exchangeBundle}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">
                       {row.nonProSeats.toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">{row.proSeats}</TableCell>
-                    <TableCell className="text-right font-mono tabular-nums">
+                    <TableCell className="text-end font-mono tabular-nums">{row.proSeats}</TableCell>
+                    <TableCell className="text-end font-mono tabular-nums">
                       {formatCurrency(row.wholesaleRateUsd)}
                     </TableCell>
-                    <TableCell className="text-right font-mono font-medium tabular-nums">
+                    <TableCell className="text-end font-mono font-medium tabular-nums">
                       {formatCurrency(row.passThroughBilledUsd)}
                     </TableCell>
                     <TableCell>
@@ -192,7 +228,7 @@ export function ExchangeDataMeteringPage() {
                         {row.attestationStatus.replace("_", " ")}
                       </StatusBadge>
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="text-end">
                       <Button
                         size="sm"
                         variant={row.attestationStatus === "pending_batch" ? "default" : "outline"}

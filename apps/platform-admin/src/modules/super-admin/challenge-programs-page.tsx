@@ -243,7 +243,7 @@ export function ChallengeProgramsPage() {
         if (r.isFunded) {
           return (
             <Badge variant="outline" className="text-[10px] text-emerald-600">
-              <CheckCircle2 className="mr-1 h-2.5 w-2.5" /> Funded
+              <CheckCircle2 className="me-1 h-2.5 w-2.5" /> Funded
             </Badge>
           );
         }
@@ -381,7 +381,7 @@ export function ChallengeProgramsPage() {
         value={statusFilter}
         onValueChange={(v) => setFilter("status", v)}
       >
-        <SelectTrigger className="ml-auto h-8 w-44 text-xs" aria-label="Filter by status">
+        <SelectTrigger className="ms-auto h-8 w-44 text-xs" aria-label="Filter by status">
           <SelectValue placeholder="Status" />
         </SelectTrigger>
         <SelectContent>
@@ -474,7 +474,7 @@ export function ChallengeProgramsPage() {
               {completeCount} of {coverage.length} types fully configured
             </Badge>
             <Button size="sm" onClick={() => openCloneDialog()}>
-              <Copy className="mr-1.5 h-3.5 w-3.5" /> Clone Template to Tenant
+              <Copy className="me-1.5 h-3.5 w-3.5" /> Clone Template to Tenant
             </Button>
           </div>
         }
@@ -644,7 +644,7 @@ export function ChallengeProgramsPage() {
                     <button
                       key={days}
                       type="button"
-                      className="flex w-full items-center gap-3 rounded-md px-1 py-0.5 text-left hover:bg-muted/50"
+                      className="flex w-full items-center gap-3 rounded-md px-1 py-0.5 text-start hover:bg-muted/50"
                       onClick={() => {
                         setFilter("status", "min-days");
                       }}
@@ -656,7 +656,7 @@ export function ChallengeProgramsPage() {
                       <div className="flex-1 max-w-md">
                         <Progress value={pct} className="h-2" />
                       </div>
-                      <span className="text-sm font-mono tabular-nums text-muted-foreground w-24 text-right">
+                      <span className="text-sm font-mono tabular-nums text-muted-foreground w-24 text-end">
                         {count} phase{count === 1 ? "" : "s"} ({pct}%)
                       </span>
                     </button>
@@ -664,7 +664,7 @@ export function ChallengeProgramsPage() {
                   {zeroMinDaysEval.length > 0 && (
                     <button
                       type="button"
-                      className="flex w-full items-center gap-3 rounded-md px-1 py-0.5 text-left hover:bg-muted/50"
+                      className="flex w-full items-center gap-3 rounded-md px-1 py-0.5 text-start hover:bg-muted/50"
                       onClick={() => setFilter("status", "no-min-days")}
                     >
                       <div className="flex items-center gap-1.5 min-w-[100px]">
@@ -674,7 +674,7 @@ export function ChallengeProgramsPage() {
                       <div className="flex-1 max-w-md">
                         <Progress value={zeroPct} className="h-2" />
                       </div>
-                      <span className="text-sm font-mono tabular-nums text-muted-foreground w-24 text-right">
+                      <span className="text-sm font-mono tabular-nums text-muted-foreground w-24 text-end">
                         {zeroMinDaysEval.length} phase
                         {zeroMinDaysEval.length === 1 ? "" : "s"} ({zeroPct}%)
                       </span>
@@ -865,7 +865,7 @@ export function ChallengeProgramsPage() {
                           </Badge>
                         </div>
                         <Button size="sm" onClick={() => openCloneDialog(selected)}>
-                          <Copy className="mr-1.5 h-3.5 w-3.5" /> Clone to Tenant
+                          <Copy className="me-1.5 h-3.5 w-3.5" /> Clone to Tenant
                         </Button>
                       </div>
                     </div>

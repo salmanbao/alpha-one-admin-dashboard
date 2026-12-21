@@ -540,7 +540,7 @@ export function SystemHealthPage() {
       key: "id",
       header: "Incident",
       cell: (row) => (
-        <button type="button" className="text-left hover:underline" onClick={() => openTimeline(row)}>
+        <button type="button" className="text-start hover:underline" onClick={() => openTimeline(row)}>
           <p className="text-sm font-mono font-semibold">{row.id}</p>
           <p className="text-xs text-muted-foreground">{row.service}</p>
         </button>
@@ -593,11 +593,11 @@ export function SystemHealthPage() {
       cell: (row) => (
         <div className="flex items-center justify-end gap-1">
           <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => openTimeline(row)}>
-            <History className="mr-1 h-3 w-3" /> Timeline
+            <History className="me-1 h-3 w-3" /> Timeline
           </Button>
           {row.status !== "resolved" ? (
             <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => resolveIncident(row)}>
-              <CheckCircle2 className="mr-1 h-3 w-3" /> Resolve
+              <CheckCircle2 className="me-1 h-3 w-3" /> Resolve
             </Button>
           ) : null}
         </div>
@@ -616,14 +616,14 @@ export function SystemHealthPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" size="sm" onClick={refresh} disabled={refreshing}>
-              <RefreshCw className={refreshing ? "mr-1 h-4 w-4 animate-spin" : "mr-1 h-4 w-4"} />
+              <RefreshCw className={refreshing ? "me-1 h-4 w-4 animate-spin" : "me-1 h-4 w-4"} />
               {refreshing ? "Refreshing…" : "Refresh"}
             </Button>
             <Button variant="outline" size="sm" onClick={() => openCreateIncident()}>
-              <Plus className="mr-1 h-4 w-4" /> Log Incident
+              <Plus className="me-1 h-4 w-4" /> Log Incident
             </Button>
             <Button size="sm" onClick={runFullDrill} disabled={fullDrilling}>
-              <Wrench className={fullDrilling ? "mr-1 h-4 w-4 animate-spin" : "mr-1 h-4 w-4"} />
+              <Wrench className={fullDrilling ? "me-1 h-4 w-4 animate-spin" : "me-1 h-4 w-4"} />
               {fullDrilling ? "Running Drill…" : "Run Health Drill"}
             </Button>
           </div>
@@ -657,7 +657,7 @@ export function SystemHealthPage() {
                     <Icon className="h-3.5 w-3.5" />
                   </div>
                   <h2 className="text-base font-semibold">{cat}</h2>
-                  <Badge variant="outline" className="ml-auto text-[10px] text-muted-foreground">
+                  <Badge variant="outline" className="ms-auto text-[10px] text-muted-foreground">
                     {list.length} service{list.length > 1 ? "s" : ""}
                   </Badge>
                 </div>
@@ -703,7 +703,7 @@ export function SystemHealthPage() {
                         disabled={drilling === svc.id}
                         onClick={() => runDrill(svc)}
                       >
-                        <Wrench className={drilling === svc.id ? "mr-1 h-3 w-3 animate-spin" : "mr-1 h-3 w-3"} />
+                        <Wrench className={drilling === svc.id ? "me-1 h-3 w-3 animate-spin" : "me-1 h-3 w-3"} />
                         {drilling === svc.id ? "Drilling…" : "Drill"}
                       </Button>
                       <Button size="sm" variant="ghost" className="h-7 text-[10px]" onClick={() => openCreateIncident(svc.name)}>
@@ -822,7 +822,7 @@ export function SystemHealthPage() {
           <SheetFooter className="mt-6 flex gap-2">
             <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
             <Button onClick={handleCreateIncident}>
-              <AlertTriangle className="mr-1.5 h-3.5 w-3.5" /> Create Incident
+              <AlertTriangle className="me-1.5 h-3.5 w-3.5" /> Create Incident
             </Button>
           </SheetFooter>
         </SheetContent>
@@ -834,7 +834,7 @@ export function SystemHealthPage() {
           {activeIncident ? (
             <>
               <SheetHeader>
-                <div className="flex flex-wrap items-center gap-2 pr-6">
+                <div className="flex flex-wrap items-center gap-2 pe-6">
                   <SheetTitle className="font-mono">{activeIncident.id}</SheetTitle>
                   <StatusBadge tone={SEVERITY_TONES[activeIncident.severity]}>
                     {activeIncident.severity.toUpperCase()}
@@ -855,7 +855,7 @@ export function SystemHealthPage() {
 
                 <div>
                   <p className="mb-2 text-xs font-semibold">Incident Timeline ({activeIncident.timeline.length})</p>
-                  <ol className="space-y-2.5 border-l-2 border-border pl-4">
+                  <ol className="space-y-2.5 border-s-2 border-border ps-4">
                     {activeIncident.timeline.map((entry) => (
                       <li key={entry.id} className="relative rounded-md border bg-card p-2.5 text-xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -889,7 +889,7 @@ export function SystemHealthPage() {
                       placeholder="Document root cause findings, failover actions, or resolution verification…"
                     />
                     <Button size="sm" className="w-full" onClick={handleAppendTimelineUpdate}>
-                      <MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />
+                      <MessageSquarePlus className="me-1.5 h-3.5 w-3.5" />
                       {timelineStatus === "resolved" ? "Post Update & Resolve Incident" : "Post Timeline Update"}
                     </Button>
                   </div>

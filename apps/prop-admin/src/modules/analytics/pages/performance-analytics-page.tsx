@@ -115,7 +115,7 @@ export function TraderPerformancePage() {
               </select>
             ) : null}
             <Button size="sm" variant="outline" onClick={exportCsv}>
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Export CSV
             </Button>
           </div>

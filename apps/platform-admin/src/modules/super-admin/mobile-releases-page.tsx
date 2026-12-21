@@ -183,14 +183,14 @@ export function MobileReleasesPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Tenant &amp; Bundle ID</th>
                     <th className="px-4 py-2.5">Apple Team / Versions</th>
                     <th className="px-4 py-2.5">APNs / FCM Health</th>
                     <th className="px-4 py-2.5">Store Pipeline</th>
-                    <th className="px-4 py-2.5 text-right">Actions</th>
+                    <th className="px-4 py-2.5 text-end">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
@@ -227,7 +227,7 @@ export function MobileReleasesPage() {
                           {row.reviewStage.replace("_", " ").toUpperCase()} · {row.googlePlayTrack}
                         </Badge>
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-end">
                         <div className="flex flex-wrap justify-end gap-1.5">
                           <Button
                             size="sm"
@@ -235,7 +235,7 @@ export function MobileReleasesPage() {
                             className="h-7 text-[11px]"
                             onClick={() => handleRenewPushCert(row)}
                           >
-                            <KeyRound className="mr-1 h-3 w-3" />
+                            <KeyRound className="me-1 h-3 w-3" />
                             Renew Certs
                           </Button>
                           <Button
@@ -243,7 +243,7 @@ export function MobileReleasesPage() {
                             className="h-7 text-[11px]"
                             onClick={() => handleTriggerBuild(row)}
                           >
-                            <Rocket className="mr-1 h-3 w-3" />
+                            <Rocket className="me-1 h-3 w-3" />
                             Advance Build
                           </Button>
                         </div>

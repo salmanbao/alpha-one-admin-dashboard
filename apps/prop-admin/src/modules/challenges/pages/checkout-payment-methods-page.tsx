@@ -311,7 +311,7 @@ export function CheckoutPaymentMethodsPage() {
         icon={CreditCard}
         actions={
           <Button onClick={() => navigate("checkout")}>
-            <ShoppingCart className="mr-1.5 h-4 w-4" />
+            <ShoppingCart className="me-1.5 h-4 w-4" />
             Open Trader Checkout
           </Button>
         }
@@ -405,7 +405,7 @@ export function CheckoutPaymentMethodsPage() {
                 onClick={() => navigate("checkout")}
               >
                 Preview Trader Checkout
-                <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
               </Button>
             </CardContent>
           </Card>
@@ -451,12 +451,12 @@ export function CheckoutPaymentMethodsPage() {
           </div>
 
           <div className="relative w-full sm:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Search method or PSP..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-8 pl-8 text-xs"
+              className="h-8 ps-8 text-xs"
             />
           </div>
         </div>
@@ -599,7 +599,7 @@ export function CheckoutPaymentMethodsPage() {
                           className="h-8 text-xs"
                           onClick={() => openCustomize(cfg)}
                         >
-                          <Pencil className="mr-1.5 h-3 w-3" />
+                          <Pencil className="me-1.5 h-3 w-3" />
                           Customize
                         </Button>
 
@@ -631,7 +631,7 @@ export function CheckoutPaymentMethodsPage() {
                           setRequestTarget(cfg.methodId);
                         }}
                       >
-                        <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+                        <PlusCircle className="me-1.5 h-3.5 w-3.5" />
                         Request Platform Access
                       </Button>
                     )}
@@ -784,13 +784,13 @@ export function CheckoutPaymentMethodsPage() {
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-y bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted-foreground">
+                      <tr className="border-y bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
                         <th className="px-4 py-2.5">Case &amp; Order</th>
                         <th className="px-4 py-2.5">Trader &amp; Plan</th>
                         <th className="px-4 py-2.5">Asset / Issue</th>
-                        <th className="px-4 py-2.5 text-right">Expected vs. Received</th>
+                        <th className="px-4 py-2.5 text-end">Expected vs. Received</th>
                         <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">1-Click Resolution</th>
+                        <th className="px-4 py-2.5 text-end">1-Click Resolution</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y">
@@ -814,7 +814,7 @@ export function CheckoutPaymentMethodsPage() {
                               {c.issueType.replace(/_/g, " ")} · {c.detectedAt}
                             </p>
                           </td>
-                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                          <td className="px-4 py-2.5 text-end font-mono tabular-nums">
                             <div>Expected: ${c.expectedUsd.toFixed(2)}</div>
                             <div
                               className={
@@ -831,7 +831,7 @@ export function CheckoutPaymentMethodsPage() {
                               {c.status}
                             </StatusBadge>
                           </td>
-                          <td className="px-4 py-2.5 text-right">
+                          <td className="px-4 py-2.5 text-end">
                             {c.status === "open" ? (
                               <div className="inline-flex flex-wrap justify-end gap-1.5">
                                 {c.issueType === "underpayment" && (

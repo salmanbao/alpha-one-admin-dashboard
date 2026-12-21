@@ -481,7 +481,7 @@ export function PlatformPropFirmRolesPage() {
               aria-label={`Edit permissions for ${r.name}`}
               onClick={() => handleOpenEdit(r)}
             >
-              <Edit3 className="mr-1 h-3 w-3" />
+              <Edit3 className="me-1 h-3 w-3" />
               Edit
             </Button>
             <Button
@@ -492,7 +492,7 @@ export function PlatformPropFirmRolesPage() {
               aria-label={`Clone ${r.name}`}
               onClick={() => handleCloneRole(r)}
             >
-              <Copy className="mr-1 h-3 w-3" />
+              <Copy className="me-1 h-3 w-3" />
               Clone
             </Button>
             <Button
@@ -590,7 +590,7 @@ export function PlatformPropFirmRolesPage() {
               setReassignRoleIds([...u.roles]);
             }}
           >
-            <Edit3 className="mr-1 h-3 w-3" />
+            <Edit3 className="me-1 h-3 w-3" />
             Roles
           </Button>
           {u.status === "active" ? (
@@ -602,7 +602,7 @@ export function PlatformPropFirmRolesPage() {
               aria-label={`Suspend ${u.name}`}
               onClick={() => setSuspendTarget(u)}
             >
-              <Ban className="mr-1 h-3 w-3" />
+              <Ban className="me-1 h-3 w-3" />
               Suspend
             </Button>
           ) : u.status === "suspended" ? (
@@ -618,7 +618,7 @@ export function PlatformPropFirmRolesPage() {
                 toast({ title: res.title, description: res.description });
               }}
             >
-              <Play className="mr-1 h-3 w-3" />
+              <Play className="me-1 h-3 w-3" />
               Reactivate
             </Button>
           ) : null}
@@ -660,7 +660,7 @@ export function PlatformPropFirmRolesPage() {
               className="whitespace-nowrap shrink-0"
               onClick={handleOpenCreate}
             >
-              <Plus className="mr-1.5 h-4 w-4" />
+              <Plus className="me-1.5 h-4 w-4" />
               Create Prop Firm Role
             </Button>
           </>
@@ -748,7 +748,7 @@ export function PlatformPropFirmRolesPage() {
               emptyDescription="Clear the role-type filter or create a new prop firm role template."
               emptyAction={
                 <Button type="button" size="sm" onClick={handleOpenCreate}>
-                  <Plus className="mr-1.5 h-3.5 w-3.5" />
+                  <Plus className="me-1.5 h-3.5 w-3.5" />
                   Create Prop Firm Role
                 </Button>
               }
@@ -785,7 +785,7 @@ export function PlatformPropFirmRolesPage() {
                         className="whitespace-nowrap shrink-0"
                         onClick={() => handleCloneRole(selectedRole)}
                       >
-                        <Copy className="mr-1.5 h-3.5 w-3.5" />
+                        <Copy className="me-1.5 h-3.5 w-3.5" />
                         Clone as Custom
                       </Button>
                       <Button
@@ -794,7 +794,7 @@ export function PlatformPropFirmRolesPage() {
                         className="whitespace-nowrap shrink-0"
                         onClick={() => handleOpenEdit(selectedRole)}
                       >
-                        <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                        <Edit3 className="me-1.5 h-3.5 w-3.5" />
                         Edit Resource Matrix
                       </Button>
                     </div>
@@ -867,7 +867,7 @@ export function PlatformPropFirmRolesPage() {
                       onClick={() => setActiveTab("tenants")}
                     >
                       Manage Tenant Assignments
-                      <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                      <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </CardContent>
@@ -922,7 +922,7 @@ export function PlatformPropFirmRolesPage() {
                     }
                   >
                     Manage Tenant Modules
-                    <ArrowUpRight className="ml-1 h-3.5 w-3.5" />
+                    <ArrowUpRight className="ms-1 h-3.5 w-3.5" />
                   </Button>
                   <Button
                     type="button"
@@ -930,7 +930,7 @@ export function PlatformPropFirmRolesPage() {
                     className="whitespace-nowrap shrink-0 text-xs"
                     onClick={handleOpenInvite}
                   >
-                    <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                    <UserPlus className="me-1.5 h-3.5 w-3.5" />
                     Invite Tenant Sub-Admin
                   </Button>
                 </div>
@@ -1048,7 +1048,7 @@ export function PlatformPropFirmRolesPage() {
                     emptyDescription="Invite a Super Admin or Sub-Admin operator to manage this prop firm workspace."
                     emptyAction={
                       <Button type="button" size="sm" onClick={handleOpenInvite}>
-                        <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                        <UserPlus className="me-1.5 h-3.5 w-3.5" />
                         Invite Tenant Sub-Admin
                       </Button>
                     }
@@ -1087,10 +1087,10 @@ export function PlatformPropFirmRolesPage() {
               </CardHeader>
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs">
+                  <table className="w-full border-collapse text-start text-xs">
                     <thead>
                       <tr className="border-y border-border bg-muted/40">
-                        <th className="sticky left-0 z-10 min-w-[220px] bg-muted/40 px-4 py-2.5 font-semibold text-foreground">
+                        <th className="sticky start-0 z-10 min-w-[220px] bg-muted/40 px-4 py-2.5 font-semibold text-foreground">
                           Prop Firm Module Resource
                         </th>
                         {roles.map((r) => (
@@ -1115,7 +1115,7 @@ export function PlatformPropFirmRolesPage() {
                     <tbody className="divide-y divide-border/60">
                       {PLATFORM_PROP_MODULES.map((mod) => (
                         <tr key={mod.id} className="hover:bg-muted/30">
-                          <td className="sticky left-0 z-10 bg-card px-4 py-2.5">
+                          <td className="sticky start-0 z-10 bg-card px-4 py-2.5">
                             <div className="font-medium text-foreground">{mod.name}</div>
                             <div className="text-[11px] text-muted-foreground">
                               {PROP_FIRM_MODULE_CATEGORY_LABELS[mod.category]}
@@ -1149,7 +1149,7 @@ export function PlatformPropFirmRolesPage() {
                     </tbody>
                     <tfoot>
                       <tr className="border-t border-border bg-muted/30 font-mono text-[11px] tabular-nums">
-                        <td className="sticky left-0 z-10 bg-muted/30 px-4 py-2.5 font-sans font-semibold text-foreground">
+                        <td className="sticky start-0 z-10 bg-muted/30 px-4 py-2.5 font-sans font-semibold text-foreground">
                           Total Module Coverage
                         </td>
                         {roles.map((r) => {

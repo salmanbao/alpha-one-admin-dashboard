@@ -362,10 +362,10 @@ export function LeaderboardManagementPage() {
         actions={
           <>
             <Button size="sm" variant="outline" onClick={resetBoard} disabled={!canManage} title={lockedTitle}>
-              <RotateCcw className="mr-1 h-3.5 w-3.5" /> Reset positions
+              <RotateCcw className="me-1 h-3.5 w-3.5" /> Reset positions
             </Button>
             <Button size="sm" onClick={publish} disabled={!canManage} title={lockedTitle}>
-              {canManage ? <Save className="mr-1 h-3.5 w-3.5" /> : <Lock className="mr-1 h-3.5 w-3.5" />}
+              {canManage ? <Save className="me-1 h-3.5 w-3.5" /> : <Lock className="me-1 h-3.5 w-3.5" />}
               Publish settings
             </Button>
           </>

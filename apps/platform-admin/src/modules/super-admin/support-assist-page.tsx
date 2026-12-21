@@ -309,7 +309,7 @@ export function SupportAssistPage() {
                   data-readonly-allow
                 >
                   All firms
-                  <span className="ml-1 text-[11px] tabular-nums opacity-75">
+                  <span className="ms-1 text-[11px] tabular-nums opacity-75">
                     {supportTickets.length}
                   </span>
                 </Button>
@@ -322,7 +322,7 @@ export function SupportAssistPage() {
                     data-readonly-allow
                   >
                     {t.name}
-                    <span className="ml-1 text-[11px] capitalize opacity-75">
+                    <span className="ms-1 text-[11px] capitalize opacity-75">
                       · {t.status.replace("_", " ")}
                     </span>
                   </Button>
@@ -444,16 +444,16 @@ export function SupportAssistPage() {
                       }
                       data-readonly-allow
                     >
-                      <ArrowUpDown className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      <ArrowUpDown className="me-1.5 h-3.5 w-3.5" aria-hidden />
                       {sortDirection === "newest" ? "Newest first" : "Priority first"}
                     </Button>
                     {hasFilters && (
                       <Button size="sm" variant="ghost" className="h-9" onClick={handleClearFilters} data-readonly-allow>
-                        <X className="mr-1 h-3.5 w-3.5" aria-hidden />
+                        <X className="me-1 h-3.5 w-3.5" aria-hidden />
                         Clear
                       </Button>
                     )}
-                    <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+                    <div className="ms-auto flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
                       <Clock className="h-3.5 w-3.5" aria-hidden />
                       <span>Updated {new Date(asOf).toLocaleTimeString()}</span>
                       <Button
@@ -464,7 +464,7 @@ export function SupportAssistPage() {
                         disabled={loading}
                         data-readonly-allow
                       >
-                        <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                        <RefreshCw className="me-1.5 h-3.5 w-3.5" aria-hidden />
                         Refresh
                       </Button>
                     </div>
@@ -501,7 +501,7 @@ export function SupportAssistPage() {
                             <button
                               key={t.id}
                               className={cn(
-                                "flex w-full flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/40",
+                                "flex w-full flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-start transition-colors hover:bg-muted/40",
                                 selected?.id === t.id && "border-primary ring-1 ring-primary/30",
                               )}
                               onClick={() => setSelected(t)}
@@ -640,7 +640,7 @@ export function SupportAssistPage() {
                               data-readonly-allow
                             >
                               Open firm detail
-                              <ArrowRight className="ml-1.5 h-3.5 w-3.5" aria-hidden />
+                              <ArrowRight className="ms-1.5 h-3.5 w-3.5" aria-hidden />
                             </Button>
                           ) : null}
                         </CardContent>

@@ -298,7 +298,7 @@ export function CampaignComposerPage() {
                   : "No changes yet"}
             </span>
             <Button variant="outline" size="sm" onClick={saveDraft}>
-              <Save className="mr-1 h-4 w-4" /> Save draft
+              <Save className="me-1 h-4 w-4" /> Save draft
             </Button>
             {dirty && (
               <Button variant="ghost" size="sm" onClick={discard}>
@@ -836,11 +836,11 @@ export function CampaignComposerPage() {
                         })
                       }
                     >
-                      <Send className="mr-1 h-3.5 w-3.5" /> Send test
+                      <Send className="me-1 h-3.5 w-3.5" /> Send test
                     </Button>
                   </div>
                   <Button className="w-full" disabled={blocking.length > 0} onClick={launch}>
-                    <Rocket className="mr-1 h-4 w-4" />
+                    <Rocket className="me-1 h-4 w-4" />
                     {draft.mode === "scheduled" ? "Schedule" : "Launch"}
                   </Button>
                   {blocking.length > 0 && (
@@ -857,11 +857,11 @@ export function CampaignComposerPage() {
         {/* Navigation */}
         <div className="flex items-center justify-between">
           <Button variant="outline" onClick={() => setStep((s) => Math.max(0, s - 1))} disabled={step === 0}>
-            <ChevronLeft className="mr-1 h-4 w-4" /> Back
+            <ChevronLeft className="me-1 h-4 w-4" /> Back
           </Button>
           {step < STEPS.length - 1 ? (
             <Button onClick={goNext}>
-              Next <ChevronRight className="ml-1 h-4 w-4" />
+              Next <ChevronRight className="ms-1 h-4 w-4" />
             </Button>
           ) : (
             <Button variant="outline" onClick={launch} disabled={blocking.length > 0}>
@@ -882,7 +882,7 @@ function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
       <span className="text-muted-foreground text-xs">{label}</span>
-      <span className="text-right text-xs font-medium truncate max-w-[60%]">{value}</span>
+      <span className="text-end text-xs font-medium truncate max-w-[60%]">{value}</span>
     </div>
   );
 }

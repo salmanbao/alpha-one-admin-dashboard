@@ -856,7 +856,7 @@ export function Topbar() {
               className="flex w-full flex-col p-0 sm:max-w-md"
             >
               <SheetHeader className="border-b px-5 py-4">
-                <div className="flex items-center justify-between gap-2 pr-6">
+                <div className="flex items-center justify-between gap-2 pe-6">
                   <div className="flex items-baseline gap-2">
                     <SheetTitle className="text-base">Notification Inbox</SheetTitle>
                     {unread > 0 ? (
@@ -985,7 +985,7 @@ export function Topbar() {
                               >
                                 {n.title}
                                 {n.id.startsWith("xapp-") ? (
-                                  <span className="ml-1.5 text-[10px] font-medium text-primary">
+                                  <span className="ms-1.5 text-[10px] font-medium text-primary">
                                     · Live
                                   </span>
                                 ) : null}
@@ -1212,7 +1212,7 @@ export function Topbar() {
                             <span className="flex-1 truncate text-xs font-medium">{u.name}</span>
                             {u.id === user.id ? <Check className="h-3 w-3 text-primary" /> : null}
                           </span>
-                          <span className="pl-7 text-[10px] text-muted-foreground">
+                          <span className="ps-7 text-[10px] text-muted-foreground">
                             {profile.label} · {profile.accessScope}
                           </span>
                         </DropdownMenuItem>

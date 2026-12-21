@@ -385,7 +385,7 @@ export function SupportPage() {
         badge={
           hasFundedAccount ? (
             <Badge className="bg-emerald-600 text-white">
-              <Sparkles className="mr-1 h-3 w-3" />
+              <Sparkles className="me-1 h-3 w-3" />
               VIP Funded Fast-Track
             </Badge>
           ) : undefined
@@ -429,7 +429,7 @@ export function SupportPage() {
           </div>
           <Button variant="outline" size="sm" asChild className="shrink-0 whitespace-nowrap">
             <Link href="/help-center">
-              <BookOpen className="mr-1.5 h-3.5 w-3.5" />
+              <BookOpen className="me-1.5 h-3.5 w-3.5" />
               Browse 12+ Guides
             </Link>
           </Button>
@@ -463,12 +463,12 @@ export function SupportPage() {
           <Card>
             <CardContent className="flex flex-col gap-3 py-4 sm:flex-row">
               <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Search className="absolute start-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   placeholder="Filter tickets..."
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  className="pl-8"
+                  className="ps-8"
                 />
               </div>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -499,7 +499,7 @@ export function SupportPage() {
                     setStatusFilter("ALL");
                   }}
                 >
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                  <RotateCcw className="me-1.5 h-3.5 w-3.5" />
                   Reset Filters
                 </Button>
               </CardContent>
@@ -518,13 +518,13 @@ export function SupportPage() {
                         </span>
                         {t.linkedEntityId ? (
                           <Badge variant="outline" className="font-mono text-[10px]">
-                            <Link2 className="mr-1 h-2.5 w-2.5" />
+                            <Link2 className="me-1 h-2.5 w-2.5" />
                             {(t.linkedEntityType ?? "account").toUpperCase()}: {t.linkedEntityId}
                           </Badge>
                         ) : null}
                         {t.attachmentName ? (
                           <Badge variant="secondary" className="font-mono text-[10px]">
-                            <Paperclip className="mr-1 h-2.5 w-2.5" />
+                            <Paperclip className="me-1 h-2.5 w-2.5" />
                             {t.attachmentName}
                           </Badge>
                         ) : null}
@@ -532,7 +532,7 @@ export function SupportPage() {
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       <Badge variant="outline" className={`font-mono text-[10px] ${sla.badgeClass}`}>
-                        <Clock className="mr-1 h-2.5 w-2.5" />
+                        <Clock className="me-1 h-2.5 w-2.5" />
                         {sla.target}
                       </Badge>
                       <Badge variant={t.status === "resolved" ? "secondary" : "default"}>
@@ -677,7 +677,7 @@ export function SupportPage() {
                       className="shrink-0 text-xs"
                       onClick={() => setAttachmentName("mt5-execution-screenshot.png")}
                     >
-                      <Paperclip className="mr-1 h-3 w-3" />
+                      <Paperclip className="me-1 h-3 w-3" />
                       Sample
                     </Button>
                   ) : null}
@@ -706,7 +706,7 @@ export function SupportPage() {
                 />
               </div>
               <Button type="submit" className="w-full">
-                <Plus className="mr-1.5 h-4 w-4" />
+                <Plus className="me-1.5 h-4 w-4" />
                 Submit Ticket ({PRIORITY_SLA_MAP[priority].target})
               </Button>
             </form>
@@ -773,7 +773,7 @@ export function TicketDetailPage() {
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
               <Link href="/support">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                <ArrowLeft className="me-1.5 h-3.5 w-3.5" />
                 Back to Tickets
               </Link>
             </Button>
@@ -788,7 +788,7 @@ export function TicketDetailPage() {
                 });
               }}
             >
-              <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+              <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
               {ticket.status === "resolved" ? "Reopen Ticket" : "Mark Resolved"}
             </Button>
           </div>
@@ -799,13 +799,13 @@ export function TicketDetailPage() {
         <div className="flex flex-wrap items-center gap-2">
           {ticket.linkedEntityId ? (
             <Badge variant="outline" className="font-mono text-xs">
-              <Link2 className="mr-1 h-3 w-3 text-primary" />
+              <Link2 className="me-1 h-3 w-3 text-primary" />
               Linked {(ticket.linkedEntityType ?? "account").toUpperCase()}: {ticket.linkedEntityId}
             </Badge>
           ) : null}
           {ticket.attachmentName ? (
             <Badge variant="secondary" className="font-mono text-xs">
-              <Paperclip className="mr-1 h-3 w-3" />
+              <Paperclip className="me-1 h-3 w-3" />
               {ticket.attachmentName}
             </Badge>
           ) : null}
@@ -825,7 +825,7 @@ export function TicketDetailPage() {
               <p className="whitespace-pre-line">{m.body}</p>
               {m.attachmentName ? (
                 <Badge variant="outline" className="font-mono text-[10px]">
-                  <Paperclip className="mr-1 h-2.5 w-2.5" />
+                  <Paperclip className="me-1 h-2.5 w-2.5" />
                   {m.attachmentName}
                 </Badge>
               ) : null}
@@ -911,7 +911,7 @@ export function TicketDetailPage() {
                       {replyAttachment}
                       <button
                         type="button"
-                        className="ml-1.5 text-muted-foreground hover:text-foreground"
+                        className="ms-1.5 text-muted-foreground hover:text-foreground"
                         onClick={() => setReplyAttachment("")}
                       >
                         ×
@@ -920,7 +920,7 @@ export function TicketDetailPage() {
                   ) : null}
                 </div>
                 <Button type="submit">
-                  <Send className="mr-1.5 h-4 w-4" />
+                  <Send className="me-1.5 h-4 w-4" />
                   Send Reply
                 </Button>
               </div>
@@ -954,7 +954,7 @@ export function TicketDetailPage() {
                   });
                 }}
               >
-                <Sparkles className="mr-1.5 h-3 w-3" />
+                <Sparkles className="me-1.5 h-3 w-3" />
                 Simulate Specialist Reply
               </Button>
             </div>
@@ -1040,12 +1040,12 @@ export function HelpCenterPage() {
             ))}
           </div>
           <div className="relative w-full lg:w-64">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search knowledge base..."
-              className="h-9 pl-8 text-xs"
+              className="h-9 ps-8 text-xs"
             />
           </div>
         </CardContent>
@@ -1065,7 +1065,7 @@ export function HelpCenterPage() {
                 setCatFilter("ALL");
               }}
             >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              <RotateCcw className="me-1.5 h-3.5 w-3.5" />
               Reset Search
             </Button>
           </CardContent>
@@ -1160,7 +1160,7 @@ export function HelpCenterPage() {
                       className="h-8 text-xs"
                       onClick={() => submitHelpful(activeArticle.id, "yes")}
                     >
-                      <ThumbsUp className="mr-1.5 h-3.5 w-3.5" />
+                      <ThumbsUp className="me-1.5 h-3.5 w-3.5" />
                       Yes, solved it
                     </Button>
                     <Button
@@ -1170,7 +1170,7 @@ export function HelpCenterPage() {
                       className="h-8 text-xs"
                       onClick={() => submitHelpful(activeArticle.id, "no")}
                     >
-                      <ThumbsDown className="mr-1.5 h-3.5 w-3.5" />
+                      <ThumbsDown className="me-1.5 h-3.5 w-3.5" />
                       Needs more detail
                     </Button>
                   </div>
@@ -1433,7 +1433,7 @@ export function RiskConsultationPage() {
 
               <div className="flex flex-wrap gap-2">
                 <Button type="submit">
-                  <Calendar className="mr-1.5 h-4 w-4" />
+                  <Calendar className="me-1.5 h-4 w-4" />
                   {editingId ? "Save Rescheduled Slot" : "Confirm Session"}
                 </Button>
                 {editingId ? (
@@ -1485,7 +1485,7 @@ export function RiskConsultationPage() {
                         className="h-7 text-xs"
                         onClick={() => downloadIcs(c)}
                       >
-                        <Download className="mr-1 h-3 w-3" />
+                        <Download className="me-1 h-3 w-3" />
                         Download .ics
                       </Button>
                       <Button
@@ -1510,7 +1510,7 @@ export function RiskConsultationPage() {
                           toast({ title: `Cancelled consultation ${c.id}` });
                         }}
                       >
-                        <XCircle className="mr-1 h-3.5 w-3.5" />
+                        <XCircle className="me-1 h-3.5 w-3.5" />
                         Cancel
                       </Button>
                     </div>
@@ -1570,11 +1570,11 @@ export function TermsPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={() => window.print()}>
-              <Printer className="mr-1.5 h-3.5 w-3.5" />
+              <Printer className="me-1.5 h-3.5 w-3.5" />
               Print / Save PDF
             </Button>
             <Button size="sm" onClick={handleDownloadTerms}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
+              <Download className="me-1.5 h-3.5 w-3.5" />
               Download Copy
             </Button>
           </div>

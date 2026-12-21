@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -335,7 +335,7 @@ export function AiFinetuningStitchPage() {
               >
                 OPERATIONS
               </button>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <button
                 type="button"
                 onClick={() => navigate("ai")}
@@ -343,24 +343,24 @@ export function AiFinetuningStitchPage() {
               >
                 AI &amp; INTELLIGENCE
               </button>
-              <span className="text-outline-variant text-[10px]">/</span>
+              <span className="text-muted-foreground/60 text-[10px]">/</span>
               <span className="font-extrabold tracking-wider uppercase text-primary">FINE-TUNING</span>
             </div>
             <div className="flex items-center flex-wrap gap-2.5">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container text-[11px] font-medium text-on-surface-variant">
                 <span className="w-2 h-2 rounded-full bg-primary animate-ping"></span>
                 <span className="font-semibold text-on-surface">H100 CLUSTER: ONLINE</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span>vLLM &amp; PyTorch Engine</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span className="font-mono text-[10px]">LD4 Cl-04</span>
-                <span className="text-outline-variant">·</span>
+                <span className="text-muted-foreground/60">·</span>
                 <span className="text-primary font-bold">WORM Audit: ACTIVE</span>
               </div>
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-xs font-semibold">
-                <MsIcon name="corporate_fare" className="text-[14px]" />
+                <PortalIcon name="corporate_fare" className="text-[14px]" />
                 <span>Alpha Capital Media</span>
-                <span className="font-mono text-[10px] text-tsc font-normal">(#TNT-104)</span>
+                <span className="font-mono text-[10px] text-muted-foreground font-normal">(#TNT-104)</span>
               </div>
             </div>
           </div>
@@ -368,7 +368,7 @@ export function AiFinetuningStitchPage() {
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6 pb-2">
             <div className="flex items-start gap-4">
               <div className="w-14 h-14 rounded-2xl bg-surface-container-high flex items-center justify-center text-primary shadow-sm flex-shrink-0">
-                <MsIcon name="science" className="text-3xl" fill />
+                <PortalIcon name="science" className="text-3xl" fill />
               </div>
               <div className="space-y-1">
                 <h1 className="text-3xl font-headline font-bold text-on-surface tracking-tight leading-none">
@@ -386,18 +386,18 @@ export function AiFinetuningStitchPage() {
                 onClick={() => navigate("ai-training-export")}
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-all shadow-sm"
               >
-                <MsIcon name="folder_data" className="text-[16px]" />
+                <PortalIcon name="folder_data" className="text-[16px]" />
                 <span>Training Datasets (14)</span>
                 <span className="text-[10px] text-outline">↗</span>
               </button>
               <button
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-on-primary text-xs font-semibold transition-all shadow-sm hover:shadow"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-on-primary-fixed-variant text-primary-foreground text-xs font-semibold transition-all shadow-sm hover:shadow"
                 type="button"
                 onClick={() => setSo1(true)}
               >
-                <MsIcon name="add_circle" className="text-[18px]" />
+                <PortalIcon name="add_circle" className="text-[18px]" />
                 <span>+ New Fine-tune</span>
-                <span className="px-1.5 py-0.5 rounded bg-surface-container-lowest/20 text-[9px] font-mono tracking-wider text-on-primary uppercase font-bold">
+                <span className="px-1.5 py-0.5 rounded bg-surface-container-lowest/20 text-[9px] font-mono tracking-wider text-primary-foreground uppercase font-bold">
                   ai.configure
                 </span>
               </button>
@@ -416,14 +416,14 @@ export function AiFinetuningStitchPage() {
                 </span>
               </div>
               <div className="flex items-center gap-1.5 text-xs text-on-surface-variant font-medium">
-                <MsIcon name="hourglass_top" className="text-[15px] text-tertiary" />
+                <PortalIcon name="hourglass_top" className="text-[15px] text-tertiary" />
                 <span>{jobs.filter((j) => j.status === "Queued").length} Queued in pipeline</span>
               </div>
             </div>
             <div className="bg-surface-container rounded-xl p-5 shadow-sm space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-outline">Completed Jobs</span>
-                <MsIcon name="task_alt" className="text-[18px] text-primary" />
+                <PortalIcon name="task_alt" className="text-[18px] text-primary" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl font-headline font-bold text-on-surface">
@@ -438,7 +438,7 @@ export function AiFinetuningStitchPage() {
                 <span className="text-[11px] font-bold uppercase tracking-wider text-outline">
                   Failed / Cancelled
                 </span>
-                <MsIcon name="warning" className="text-[18px] text-error" />
+                <PortalIcon name="warning" className="text-[18px] text-error" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl font-headline font-bold text-on-surface">
@@ -453,7 +453,7 @@ export function AiFinetuningStitchPage() {
             <div className="bg-surface-container rounded-xl p-5 shadow-sm space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-outline">Avg Cost / Job</span>
-                <MsIcon name="payments" className="text-[18px] text-tertiary" />
+                <PortalIcon name="payments" className="text-[18px] text-tertiary" />
               </div>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl font-headline font-bold text-on-surface">$412.50</span>
@@ -470,7 +470,7 @@ export function AiFinetuningStitchPage() {
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2.5">
-                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-bold uppercase tracking-wider">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold uppercase tracking-wider">
                       <span className="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
                       RUNNING · Epoch {runningJob.epochs}
                     </span>
@@ -489,7 +489,7 @@ export function AiFinetuningStitchPage() {
                     }}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-surface-container text-xs font-semibold text-on-surface hover:bg-surface-container-highest transition-colors shadow-sm"
                   >
-                    <MsIcon name="monitoring" className="text-[16px] text-primary" />
+                    <PortalIcon name="monitoring" className="text-[16px] text-primary" />
                     <span>{tensorBoardOpen ? "Hide TensorBoard" : "Live TensorBoard"}</span>
                   </button>
                   <button
@@ -498,9 +498,9 @@ export function AiFinetuningStitchPage() {
                       setCancelTargetId(runningJob.id);
                       setSo0(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error-container text-on-error-container text-xs font-semibold hover:bg-error/20 transition-colors shadow-sm"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-error-container text-destructive-foreground-container text-xs font-semibold hover:bg-error/20 transition-colors shadow-sm"
                   >
-                    <MsIcon name="cancel" className="text-[16px]" />
+                    <PortalIcon name="cancel" className="text-[16px]" />
                     <span>Cancel Job</span>
                   </button>
                 </div>
@@ -532,14 +532,14 @@ export function AiFinetuningStitchPage() {
           <div className="bg-surface-container-low rounded-xl p-4 shadow-sm flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
             <div className="flex-1 flex flex-col md:flex-row items-stretch md:items-center gap-3">
               <div className="relative flex-1">
-                <MsIcon name="search" className="text-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+                <PortalIcon name="search" className="text-[18px] text-outline absolute start-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full bg-surface-container rounded-xl pl-9 pr-3 py-2 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
+                  className="w-full bg-surface-container rounded-xl ps-9 pe-3 py-2 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
                   placeholder="Filter jobs by ID, base model, dataset..."
                   type="text"
                 />
@@ -599,7 +599,7 @@ export function AiFinetuningStitchPage() {
                 setRangeFilter("Last 30 Days");
                 setPage(1);
               }}
-              className="text-xs font-bold text-tsc hover:text-on-surface px-2 py-1 text-center transition-colors"
+              className="text-xs font-bold text-muted-foreground hover:text-on-surface px-2 py-1 text-center transition-colors"
             >
               Reset Filters
             </button>
@@ -623,7 +623,7 @@ export function AiFinetuningStitchPage() {
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="bg-surface-container text-on-surface-variant font-bold text-[10px] uppercase tracking-wider">
                     <tr>
                       <th className="px-4 py-3">Job ID</th>
@@ -633,7 +633,7 @@ export function AiFinetuningStitchPage() {
                       <th className="px-3 py-3">Final Loss</th>
                       <th className="px-3 py-3">Cost</th>
                       <th className="px-3 py-3">Timeline</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <th className="px-4 py-3 text-end">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-surface-container">
@@ -659,11 +659,11 @@ export function AiFinetuningStitchPage() {
                             <span
                               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 job.status === "Running"
-                                  ? "bg-primary text-on-primary"
+                                  ? "bg-primary text-primary-foreground"
                                   : job.status === "Completed"
                                     ? "bg-surface-container-high text-primary"
                                     : job.status === "Failed" || job.status === "Cancelled"
-                                      ? "bg-error-container text-on-error-container"
+                                      ? "bg-error-container text-destructive-foreground-container"
                                       : "bg-secondary-container text-on-secondary-container"
                               }`}
                             >
@@ -675,7 +675,7 @@ export function AiFinetuningStitchPage() {
                           <td className="px-3 py-3.5 font-mono font-medium text-on-surface">{job.cost}</td>
                           <td className="px-3 py-3.5 text-outline text-[11px] whitespace-nowrap">{job.timeline}</td>
                           <td
-                            className="px-4 py-3.5 text-right whitespace-nowrap"
+                            className="px-4 py-3.5 text-end whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
                             {job.status === "Running" ? (
@@ -691,7 +691,7 @@ export function AiFinetuningStitchPage() {
                               </button>
                             ) : job.status === "Failed" ? (
                               <button
-                                className="text-tsc hover:underline font-semibold text-[11px]"
+                                className="text-muted-foreground hover:underline font-semibold text-[11px]"
                                 type="button"
                                 onClick={() => {
                                   setSelectedJobId(job.id);
@@ -758,13 +758,13 @@ export function AiFinetuningStitchPage() {
                 <div className="flex items-start justify-between gap-4 pb-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-bold text-[10px] tracking-wide uppercase">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed font-bold text-[10px] tracking-wide uppercase">
                         <span className="w-1.5 h-1.5 rounded-full bg-primary"></span>
                         {selectedJob.status.toUpperCase()}
                       </span>
                       <span className="font-mono text-xs font-bold text-outline">{selectedJob.id}</span>
                       {selectedJob.deployed && (
-                        <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[10px] font-bold">
                           DEPLOYED
                         </span>
                       )}
@@ -780,7 +780,7 @@ export function AiFinetuningStitchPage() {
                     className="w-8 h-8 rounded-full bg-surface-container-high flex items-center justify-center text-outline hover:text-on-surface transition-colors"
                     type="button"
                   >
-                    <MsIcon name="close" className="text-[18px]" />
+                    <PortalIcon name="close" className="text-[18px]" />
                   </button>
                 </div>
 
@@ -790,7 +790,7 @@ export function AiFinetuningStitchPage() {
                     onClick={() => setDetailTab("metrics")}
                     className={`flex-1 py-1.5 text-xs rounded-lg transition-colors ${
                       detailTab === "metrics"
-                        ? "font-bold text-on-primary bg-primary shadow-sm"
+                        ? "font-bold text-primary-foreground bg-primary shadow-sm"
                         : "font-semibold text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
@@ -801,7 +801,7 @@ export function AiFinetuningStitchPage() {
                     onClick={() => setDetailTab("logs")}
                     className={`flex-1 py-1.5 text-xs rounded-lg transition-colors ${
                       detailTab === "logs"
-                        ? "font-bold text-on-primary bg-primary shadow-sm"
+                        ? "font-bold text-primary-foreground bg-primary shadow-sm"
                         : "font-semibold text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
@@ -812,7 +812,7 @@ export function AiFinetuningStitchPage() {
                     onClick={() => setDetailTab("artifacts")}
                     className={`flex-1 py-1.5 text-xs rounded-lg transition-colors ${
                       detailTab === "artifacts"
-                        ? "font-bold text-on-primary bg-primary shadow-sm"
+                        ? "font-bold text-primary-foreground bg-primary shadow-sm"
                         : "font-semibold text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
@@ -892,16 +892,16 @@ export function AiFinetuningStitchPage() {
                     onClick={() => handleDownloadWeights(selectedJob)}
                     className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-xs font-semibold text-on-surface transition-colors shadow-sm"
                   >
-                    <MsIcon name="download" className="text-[16px] text-primary" />
+                    <PortalIcon name="download" className="text-[16px] text-primary" />
                     <span>Download Weights (.safetensors)</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeployGateway(selectedJob)}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-on-primary-fixed-variant transition-colors shadow-sm"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-on-primary-fixed-variant transition-colors shadow-sm"
                   >
                     <span>{selectedJob.deployed ? "Deployed ✓" : "Deploy to Gateway"}</span>
-                    <MsIcon name="arrow_outward" className="text-[15px]" />
+                    <PortalIcon name="arrow_outward" className="text-[15px]" />
                   </button>
                 </div>
               </div>
@@ -923,7 +923,7 @@ export function AiFinetuningStitchPage() {
           >
             <div className="flex items-start gap-4">
               <div className="w-11 h-11 shrink-0 rounded-2xl bg-error/10 text-error flex items-center justify-center">
-                <MsIcon name="crisis_alert" className="text-[24px]" />
+                <PortalIcon name="crisis_alert" className="text-[24px]" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 mb-1">
@@ -1023,7 +1023,7 @@ export function AiFinetuningStitchPage() {
                 type="button"
                 onClick={handleConfirmAbort}
               >
-                <MsIcon name="stop_circle" className="text-[16px]" />
+                <PortalIcon name="stop_circle" className="text-[16px]" />
                 <span>Confirm &amp; Abort Training Job</span>
               </button>
             </div>
@@ -1033,12 +1033,12 @@ export function AiFinetuningStitchPage() {
 
       {so1 && (
         <aside
-          className="fixed top-16 right-0 bottom-0 w-full max-w-[660px] bg-surface-container-lowest z-50 flex flex-col shadow-2xl"
+          className="fixed top-16 end-0 bottom-0 w-full max-w-[660px] bg-surface-container-lowest z-50 flex flex-col shadow-2xl"
           id="sheetDrawer"
         >
           <div className="px-8 pt-7 pb-5 bg-surface-container-lowest flex flex-col gap-3 shadow-sm">
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed-variant text-[11px] font-semibold tracking-wide uppercase">
+              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-primary-fixed text-primary-foreground-fixed-variant text-[11px] font-semibold tracking-wide uppercase">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
                 Cluster Governance // Training Pipeline
               </span>
@@ -1049,14 +1049,14 @@ export function AiFinetuningStitchPage() {
                 id="closeDrawerBtn"
                 onClick={() => setSo1(false)}
               >
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div>
               <h2 className="font-headline text-2xl font-bold text-on-surface tracking-tight">
                 Configure Custom Model Fine-tune Job
               </h2>
-              <p className="text-xs text-tsc leading-relaxed mt-1">
+              <p className="text-xs text-muted-foreground leading-relaxed mt-1">
                 Tune frontier LLM weights on proprietary orderbook tick logs, dealer desk interventions, and SEC 17a-4
                 compliance histories.
               </p>
@@ -1070,7 +1070,7 @@ export function AiFinetuningStitchPage() {
               </h3>
               <div className="bg-surface-container-low rounded-xl p-5 space-y-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                     Foundation Checkpoint Architecture
                   </label>
                   <select
@@ -1085,7 +1085,7 @@ export function AiFinetuningStitchPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-1.5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
                     Job Execution Alias
                   </label>
                   <input
@@ -1097,7 +1097,7 @@ export function AiFinetuningStitchPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc mb-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">
                     Target Downstream Task Specialization
                   </label>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -1115,12 +1115,12 @@ export function AiFinetuningStitchPage() {
                           onClick={() => setNewTask(task)}
                           className={`px-3 py-2.5 rounded-xl text-xs font-semibold text-left flex items-center justify-between transition-all ${
                             active
-                              ? "bg-primary text-on-primary shadow-sm"
+                              ? "bg-primary text-primary-foreground shadow-sm"
                               : "bg-surface-container-high hover:bg-surface-container-highest text-on-surface"
                           }`}
                         >
                           <span>{task}</span>
-                          <MsIcon name="check_circle" className={`text-[16px] ${active ? "" : "opacity-25"}`} />
+                          <PortalIcon name="check_circle" className={`text-[16px] ${active ? "" : "opacity-25"}`} />
                         </button>
                       );
                     })}
@@ -1135,7 +1135,7 @@ export function AiFinetuningStitchPage() {
               </h3>
               <div className="bg-surface-container-low rounded-xl p-5 space-y-4">
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-tsc">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Tokenized Target Dataset
                   </label>
                   <button
@@ -1147,7 +1147,7 @@ export function AiFinetuningStitchPage() {
                     className="text-[11px] font-semibold text-primary hover:underline flex items-center gap-1"
                   >
                     View in Data Export
-                    <MsIcon name="arrow_outward" className="text-[14px]" />
+                    <PortalIcon name="arrow_outward" className="text-[14px]" />
                   </button>
                 </div>
                 <select
@@ -1161,7 +1161,7 @@ export function AiFinetuningStitchPage() {
                 </select>
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-tsc uppercase tracking-wider">Partition Split Allocation</span>
+                    <span className="font-bold text-muted-foreground uppercase tracking-wider">Partition Split Allocation</span>
                     <span className="font-bold text-on-surface bg-surface-container px-2.5 py-0.5 rounded-md">
                       {splitPct}% Train / {100 - splitPct}% Eval
                     </span>
@@ -1200,7 +1200,7 @@ export function AiFinetuningStitchPage() {
                       <span className="text-xs font-bold text-on-surface block">
                         Dedicated 8x NVIDIA H100 SXM5 (80GB VRAM)
                       </span>
-                      <span className="text-[11px] text-tsc">LD4 EU Central Pod · Est. Execution: ~3h 45m</span>
+                      <span className="text-[11px] text-muted-foreground">LD4 EU Central Pod · Est. Execution: ~3h 45m</span>
                     </div>
                   </div>
                   <span className="text-xs font-bold text-primary font-mono">$124.00/hr</span>
@@ -1221,7 +1221,7 @@ export function AiFinetuningStitchPage() {
                       <span className="text-[11px] text-outline">US East Node · Est. Execution: ~8h 20m</span>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-tsc font-mono">$48.50/hr</span>
+                  <span className="text-xs font-bold text-muted-foreground font-mono">$48.50/hr</span>
                 </label>
 
                 <div className="grid grid-cols-2 p-1 bg-surface-container rounded-xl gap-1">
@@ -1231,7 +1231,7 @@ export function AiFinetuningStitchPage() {
                     className={`py-2 text-xs rounded-lg ${
                       updateStrategy === "lora"
                         ? "font-bold bg-surface-container-lowest text-on-surface shadow-sm"
-                        : "font-semibold text-tsc"
+                        : "font-semibold text-muted-foreground"
                     }`}
                   >
                     LoRA / QLoRA (Rank 64)
@@ -1242,7 +1242,7 @@ export function AiFinetuningStitchPage() {
                     className={`py-2 text-xs rounded-lg ${
                       updateStrategy === "full"
                         ? "font-bold bg-surface-container-lowest text-on-surface shadow-sm"
-                        : "font-semibold text-tsc"
+                        : "font-semibold text-muted-foreground"
                     }`}
                   >
                     Full Parameter Fine-Tune
@@ -1346,7 +1346,7 @@ export function AiFinetuningStitchPage() {
                 onClick={handleDispatchNewJob}
               >
                 <span>Dispatch Training Job</span>
-                <MsIcon name="rocket_launch" className="text-[15px]" />
+                <PortalIcon name="rocket_launch" className="text-[15px]" />
               </button>
             </div>
           </div>

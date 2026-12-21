@@ -7,6 +7,7 @@
 
 import {
   Megaphone,
+  LayoutGrid,
   LayoutList,
   Target,
   Workflow,
@@ -59,7 +60,7 @@ const navigation: NavigationItem[] = [
     label: "Marketing",
     icon: Megaphone,
     order: 65,
-    href: "marketing",
+    href: "marketing-hub",
     // R11 F3 — any-of union of every child's permission gates.
     permission: [
       "marketing.read",
@@ -83,6 +84,7 @@ const navigation: NavigationItem[] = [
     ],
     children: [
       // ───────── Overview & Campaigns ─────────
+      { id: "marketing.hub", label: "Marketing Hub (5 Tabs)", href: "marketing-hub", icon: LayoutGrid, permission: "marketing.read", group: "Overview & Campaigns" },
       { id: "marketing.overview", label: "Overview", href: "marketing", icon: Target, permission: "marketing.read", group: "Overview & Campaigns" },
       { id: "marketing.dashboard", label: "Marketing Dashboard", href: "marketing-dashboard", icon: BarChart3, permission: "marketing.read", group: "Overview & Campaigns" },
       { id: "marketing.campaigns-hub", label: "Campaigns", href: "marketing-campaigns", icon: LayoutList, permission: "marketing.read", group: "Overview & Campaigns" },
@@ -139,6 +141,7 @@ const navigation: NavigationItem[] = [
 ];
 
 const routes: RouteDefinition[] = [
+  { path: "marketing-hub", viewId: "marketing-hub", label: "Marketing Command Hub", permission: "marketing.read", module: "marketing" },
   { path: "marketing", viewId: "marketing", label: "Marketing Overview", permission: "marketing.read", module: "marketing" },
   { path: "marketing-campaigns", viewId: "marketing-campaigns", label: "Campaigns", permission: "marketing.read", module: "marketing" },
   { path: "marketing-email-campaigns", viewId: "marketing-email-campaigns", label: "Email Campaigns", permission: "marketing.read", module: "marketing" },

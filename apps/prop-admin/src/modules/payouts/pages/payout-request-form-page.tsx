@@ -115,7 +115,7 @@ export function PayoutRequestFormPage() {
               </select>
             </div>
             <div className="rounded-md border border-amber-500/20 bg-amber-50/30 p-2 text-xs text-muted-foreground dark:bg-amber-950/10">
-              <Info className="mr-1 inline h-3 w-3" />
+              <Info className="me-1 inline h-3 w-3" />
               Your payout will be reviewed by the firm&apos;s operations team. Processing typically takes 1-3 business days after approval.
             </div>
           </CardContent>
@@ -162,7 +162,7 @@ export function PayoutRequestFormPage() {
               toast({ title: "Payout requested (Demo)", description: `Request for ${formatCurrency(quote.netPayout, currency)} via ${method} submitted. You'll be notified when it's approved.` });
               navigate("payouts-history");
             }}>
-              <Wallet className="mr-1 h-4 w-4" /> Request payout <ArrowRight className="ml-1 h-3 w-3" />
+              <Wallet className="me-1 h-4 w-4" /> Request payout <ArrowRight className="ms-1 h-3 w-3" />
             </Button>
           </CardContent>
         </Card>

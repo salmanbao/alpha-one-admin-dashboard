@@ -52,7 +52,7 @@ export function GlobalConsentLedgerPage(){
   }
 
   const cols: Column<LedgerRow>[] = [
-    {key:"id",header:"Identity (hashed)",cell:r=><button type="button" className="text-left font-mono text-xs text-primary hover:underline" onClick={()=>{setOpenRcpt(null);setDetail(r);}}>{r.identity}</button>},
+    {key:"id",header:"Identity (hashed)",cell:r=><button type="button" className="text-start font-mono text-xs text-primary hover:underline" onClick={()=>{setOpenRcpt(null);setDetail(r);}}>{r.identity}</button>},
     {key:"st",header:"Global state",cell:r=><StatusBadge tone={r.state==="clear"?"success":"danger"}>{r.state.replace("_"," ")}</StatusBadge>},
     {key:"ten",header:"Tenants",cell:r=><span className="text-xs">{r.tenants.join(", ")}</span>},
     {key:"ev",header:"Evidence",numeric:true,cell:r=>r.receipts.length},
@@ -68,7 +68,7 @@ export function GlobalConsentLedgerPage(){
           if(!res.ok){ toast({title:"Nothing to export",variant:"destructive"}); return; }
           downloadText(res.content,res.filename,res.mime);
           toast({title:`Exported ${res.count} identity(ies)`,description:`${res.filename} — ESP-importable CSV with evidence refs (audit-logged).`});
-        }}><Download className="mr-1 h-4 w-4"/>Export (ESP sync)</Button>} />
+        }}><Download className="me-1 h-4 w-4"/>Export (ESP sync)</Button>} />
       <PageContent>
         <div className="grid gap-3 sm:grid-cols-4"><MetricCard label="Suppressed/bounced" value={String(rows.filter(r=>r.state!=="clear").length)} tone="warning"/><MetricCard label="Contributing tenants" value={String(new Set(rows.flatMap(r=>r.tenants)).size)}/><MetricCard label="Global enforcement" value={enforce?"ON":"OFF"} tone={enforce?"positive":"warning"}/><MetricCard label="Evidence links" value={String(rows.reduce((s,r)=>s+r.receipts.length,0))}/></div>
         <Card><CardContent className="p-3 flex items-center justify-between text-sm"><div><p className="font-semibold">Global vs per-tenant suppression</p><p className="text-xs text-muted-foreground">When ON, an address suppressed on tenant A cannot be re-added as sendable on tenant B (logged).</p></div><Switch checked={enforce} onCheckedChange={v=>{setGlobalEnforcement(!!v); recordAudit({action:`suppression.enforcement.${v?"on":"off"}`,target:"global",actor:user?.name??"operator",detail:`Global enforcement ${v?"enabled":"disabled"}`,severity:"warning"});}}/></CardContent></Card>
@@ -97,7 +97,7 @@ export function GlobalConsentLedgerPage(){
                 <p className="font-semibold">Contributing evidence ({detail.receipts.length}) — select to inspect</p>
                 <div className="space-y-1.5">
                   {detail.receipts.map(e=>(
-                    <button key={e.id} type="button" className="flex w-full items-center justify-between gap-2 rounded border px-2 py-1.5 text-left hover:bg-muted"
+                    <button key={e.id} type="button" className="flex w-full items-center justify-between gap-2 rounded border px-2 py-1.5 text-start hover:bg-muted"
                       onClick={()=>setOpenRcpt(e)}>
                       <span className="min-w-0">
                         <span className="block truncate font-medium">{e.summary}</span>

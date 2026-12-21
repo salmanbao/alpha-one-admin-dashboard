@@ -921,4 +921,87 @@ export function filterEmergencyAuditEvents<
   });
 }
 
+/**
+ * The 6 lean top-level Platform Admin sidebar pillars.
+ */
+export const PLATFORM_SIX_PILLARS = [
+  "Command Center",
+  "Tenants & Channels",
+  "Risk & Compliance",
+  "Treasury & Billing",
+  "Trading Infrastructure",
+  "Platform & Analytics",
+] as const;
 
+export type PlatformPillarLabel = (typeof PLATFORM_SIX_PILLARS)[number];
+
+const GROUP_TO_PILLAR: Record<string, PlatformPillarLabel> = {
+  "Command Center": "Command Center",
+  Operations: "Command Center",
+  "Tenants & Channels": "Tenants & Channels",
+  "Tenant Management": "Tenants & Channels",
+  "Risk & Compliance": "Risk & Compliance",
+  "Fleet Risk & Compliance": "Risk & Compliance",
+  Security: "Risk & Compliance",
+  Governance: "Risk & Compliance",
+  "Treasury & Billing": "Treasury & Billing",
+  "Treasury, Billing & Payouts": "Treasury & Billing",
+  Finance: "Treasury & Billing",
+  "Trading Infrastructure": "Trading Infrastructure",
+  "Trading Infra & Releases": "Trading Infrastructure",
+  Infrastructure: "Trading Infrastructure",
+  Observability: "Trading Infrastructure",
+  "Platform & Analytics": "Platform & Analytics",
+  "Platform Config & Ecosystem": "Platform & Analytics",
+  "Analytics, Content & Docs": "Platform & Analytics",
+  "Platform Config": "Platform & Analytics",
+  Developer: "Platform & Analytics",
+  Integrations: "Platform & Analytics",
+  Analytics: "Platform & Analytics",
+  "Content & Marketing": "Platform & Analytics",
+  "Platform Docs": "Platform & Analytics",
+  General: "Platform & Analytics",
+};
+
+/**
+ * Map any raw manifest group label (or legacy alias) onto one of the 6 pillars.
+ */
+export function mapGroupToPillar(rawLabel: string): PlatformPillarLabel {
+  const key = rawLabel.trim();
+  return GROUP_TO_PILLAR[key] ?? "Platform & Analytics";
+}
+
+/**
+ * Collapse 7+ raw manifest navigation groups into at most 6 ordered top-level pillars
+ * without dropping or duplicating any items.
+ */
+export function collapseToSixPillars<T extends NavGroupInput>(
+  groups: ReadonlyArray<T>,
+): Array<NavGroupInput & { label: PlatformPillarLabel }> {
+  const buckets = new Map<PlatformPillarLabel, NavigationItem[]>();
+  const seenKeys = new Map<PlatformPillarLabel, Set<string>>();
+
+  for (const group of groups) {
+    const pillar = mapGroupToPillar(group.label);
+    if (!buckets.has(pillar)) {
+      buckets.set(pillar, []);
+      seenKeys.set(pillar, new Set());
+    }
+    const list = buckets.get(pillar)!;
+    const seen = seenKeys.get(pillar)!;
+    for (const item of group.items) {
+      const dedupeKey = `${item.id}:${item.href ?? ""}`;
+      if (!seen.has(dedupeKey)) {
+        seen.add(dedupeKey);
+        list.push(item);
+      }
+    }
+  }
+
+  return PLATFORM_SIX_PILLARS.filter((pillar) => (buckets.get(pillar)?.length ?? 0) > 0).map(
+    (pillar) => ({
+      label: pillar,
+      items: buckets.get(pillar)!,
+    }),
+  );
+}

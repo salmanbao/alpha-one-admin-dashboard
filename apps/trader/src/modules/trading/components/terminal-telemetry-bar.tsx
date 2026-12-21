@@ -164,15 +164,15 @@ export function TerminalTelemetryBar({
           {/* Core Equity / Margin Telemetry */}
           <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 font-mono text-[11px] tabular-nums">
             <div>
-              <span className="mr-1 text-[10px] text-muted-foreground">Bal</span>
+              <span className="me-1 text-[10px] text-muted-foreground">Bal</span>
               <strong className="text-foreground">{formatUsd(account.balance)}</strong>
             </div>
             <div>
-              <span className="mr-1 text-[10px] text-muted-foreground">Eq</span>
+              <span className="me-1 text-[10px] text-muted-foreground">Eq</span>
               <strong className="text-foreground">{formatUsd(account.equity)}</strong>
             </div>
             <div>
-              <span className="mr-1 text-[10px] text-muted-foreground">P&amp;L</span>
+              <span className="me-1 text-[10px] text-muted-foreground">P&amp;L</span>
               <strong
                 className={
                   floatingPnl >= 0
@@ -184,11 +184,11 @@ export function TerminalTelemetryBar({
               </strong>
             </div>
             <div className="hidden md:block">
-              <span className="mr-1 text-[10px] text-muted-foreground">Free Mgn</span>
+              <span className="me-1 text-[10px] text-muted-foreground">Free Mgn</span>
               <strong className="text-foreground">{formatUsd(freeMargin)}</strong>
             </div>
             <div className="hidden xl:block">
-              <span className="mr-1 text-[10px] text-muted-foreground">Mgn Lvl</span>
+              <span className="me-1 text-[10px] text-muted-foreground">Mgn Lvl</span>
               <strong
                 className={
                   marginLevelPct !== null && marginLevelPct < 150
@@ -198,7 +198,7 @@ export function TerminalTelemetryBar({
               >
                 {marginLevelPct === null ? "∞" : `${marginLevelPct.toFixed(0)}%`}
               </strong>
-              <span className="ml-1 text-[9.5px] text-muted-foreground">
+              <span className="ms-1 text-[9.5px] text-muted-foreground">
                 ({formatUsd(usedMargin)})
               </span>
             </div>
@@ -310,9 +310,9 @@ export function TerminalTelemetryBar({
                   className={feedSpeedMs === opt.ms ? "bg-muted font-semibold" : ""}
                 >
                   {opt.ms > 0 ? (
-                    <Play className="mr-2 h-3 w-3 text-emerald-600" />
+                    <Play className="me-2 h-3 w-3 text-emerald-600" />
                   ) : (
-                    <Pause className="mr-2 h-3 w-3 text-muted-foreground" />
+                    <Pause className="me-2 h-3 w-3 text-muted-foreground" />
                   )}
                   {opt.label}
                 </DropdownMenuItem>
@@ -322,15 +322,15 @@ export function TerminalTelemetryBar({
                 Simulate Price Ticks
               </DropdownMenuLabel>
               <DropdownMenuItem onClick={() => onStepTick("favorable")}>
-                <TrendingUp className="mr-2 h-3 w-3 text-emerald-600" />
+                <TrendingUp className="me-2 h-3 w-3 text-emerald-600" />
                 Simulate up tick
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onStepTick("adverse")}>
-                <TrendingDown className="mr-2 h-3 w-3 text-destructive" />
+                <TrendingDown className="me-2 h-3 w-3 text-destructive" />
                 Simulate down tick
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onStepTick("random")}>
-                <RefreshCw className="mr-2 h-3 w-3" />
+                <RefreshCw className="me-2 h-3 w-3" />
                 Simulate random tick
               </DropdownMenuItem>
             </DropdownMenuContent>

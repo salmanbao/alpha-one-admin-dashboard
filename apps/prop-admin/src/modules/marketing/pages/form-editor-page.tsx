@@ -55,10 +55,10 @@ export function FormEditorPage() {
     <Page>
       <PageHeader title={`Form: ${form.name}`} description={`${form.submissions} submissions · ${form.embedTarget} · ${form.rules.length} rule(s)`} icon={ClipboardList}
         actions={<div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => setEmbed(true)}><Code className="mr-1 h-4 w-4" />Embed</Button>
+          <Button variant="outline" size="sm" onClick={() => setEmbed(true)}><Code className="me-1 h-4 w-4" />Embed</Button>
           <Button variant="outline" size="sm" onClick={() => setRulesOpen(true)}>Rules ({form.rules.length})</Button>
-          <Button variant="outline" size="sm" onClick={() => setEmbed(true)}><Eye className="mr-1 h-4 w-4" />Test</Button>
-          <Button size="sm" onClick={save}><Save className="mr-1 h-4 w-4" />Save</Button>
+          <Button variant="outline" size="sm" onClick={() => setEmbed(true)}><Eye className="me-1 h-4 w-4" />Test</Button>
+          <Button size="sm" onClick={save}><Save className="me-1 h-4 w-4" />Save</Button>
         </div>} />
       <PageContent>
         <Tabs defaultValue="editor">
@@ -69,12 +69,12 @@ export function FormEditorPage() {
 
           <TabsContent value="editor" className="mt-3">
             <div className="grid gap-3 lg:grid-cols-[200px_1fr_280px]">
-              <Card><CardContent className="p-2 space-y-1"><p className="text-[10px] font-semibold uppercase text-muted-foreground">Field palette</p>{PALETTE.map(b => <button key={b} type="button" className="w-full rounded border px-2 py-1 text-left text-xs hover:bg-muted" onClick={() => addField(b)}>+ {b}</button>)}</CardContent></Card>
+              <Card><CardContent className="p-2 space-y-1"><p className="text-[10px] font-semibold uppercase text-muted-foreground">Field palette</p>{PALETTE.map(b => <button key={b} type="button" className="w-full rounded border px-2 py-1 text-start text-xs hover:bg-muted" onClick={() => addField(b)}>+ {b}</button>)}</CardContent></Card>
               <Card><CardContent className="p-3 space-y-2">
                 <p className="text-[10px] text-muted-foreground">Canvas — drag-ordered fields; conditional logic via the Rules builder</p>
                 {form.fields.map((f, i) => (
                   <div key={f.id} className="rounded border p-2 text-xs flex items-center justify-between">
-                    <span><strong>{i + 1}. {f.label}</strong> <span className="text-muted-foreground">({f.type})</span>{f.required && <Badge variant="secondary" className="ml-1 text-[9px]">required</Badge>}</span>
+                    <span><strong>{i + 1}. {f.label}</strong> <span className="text-muted-foreground">({f.type})</span>{f.required && <Badge variant="secondary" className="ms-1 text-[9px]">required</Badge>}</span>
                     <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setRulesOpen(true)}>Rules</Button>
                   </div>
                 ))}

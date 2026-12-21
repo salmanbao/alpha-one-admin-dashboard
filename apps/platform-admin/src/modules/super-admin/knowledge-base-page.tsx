@@ -194,7 +194,7 @@ export function KnowledgeBasePage() {
         icon={BookOpen}
         actions={
           <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)}>
-            <Plus className="mr-1 h-4 w-4" /> {showForm ? "Cancel" : "New Article"}
+            <Plus className="me-1 h-4 w-4" /> {showForm ? "Cancel" : "New Article"}
           </Button>
         }
       />
@@ -292,7 +292,7 @@ export function KnowledgeBasePage() {
                         </div>
                         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                           <Button size="sm" variant="ghost" className="text-xs" onClick={() => openArticle(a)}>
-                            <Edit2 className="mr-1 h-3 w-3" />View / Edit
+                            <Edit2 className="me-1 h-3 w-3" />View / Edit
                           </Button>
                           {a.status === "draft" && (
                             <Button

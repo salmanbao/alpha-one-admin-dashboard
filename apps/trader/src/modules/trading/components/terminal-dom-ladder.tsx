@@ -34,7 +34,7 @@ export function TerminalDomLadder({
         <div className="grid grid-cols-12 border-b border-border/70 bg-muted/40 px-2 py-1 text-[9.5px] font-semibold uppercase text-muted-foreground">
           <span className="col-span-3">Bid L</span>
           <span className="col-span-6 text-center">Price</span>
-          <span className="col-span-3 text-right">Ask L</span>
+          <span className="col-span-3 text-end">Ask L</span>
         </div>
 
         {/* Ask Side (Sell Limit / Buy Stop) */}
@@ -45,7 +45,7 @@ export function TerminalDomLadder({
               className="relative grid grid-cols-12 items-center px-2 py-1 hover:bg-rose-500/10"
             >
               <div
-                className="pointer-events-none absolute inset-y-0 right-0 bg-rose-500/12"
+                className="pointer-events-none absolute inset-y-0 end-0 bg-rose-500/12"
                 style={{ width: `${Math.round(lvl.ratio * 65)}%` }}
               />
               <button
@@ -53,7 +53,7 @@ export function TerminalDomLadder({
                 disabled={disabled}
                 onClick={() => onPlaceLevelOrder("BUY", "STOP", lvl.price)}
                 title={`Place BUY STOP ${lots}L @ ${lvl.price.toFixed(dec)}`}
-                className="relative z-10 col-span-3 text-left text-[10px] text-muted-foreground hover:font-bold hover:text-emerald-600 disabled:opacity-40"
+                className="relative z-10 col-span-3 text-start text-[10px] text-muted-foreground hover:font-bold hover:text-emerald-600 disabled:opacity-40"
               >
                 +B.Stp
               </button>
@@ -65,7 +65,7 @@ export function TerminalDomLadder({
                 disabled={disabled}
                 onClick={() => onPlaceLevelOrder("SELL", "LIMIT", lvl.price)}
                 title={`Place SELL LIMIT ${lots}L @ ${lvl.price.toFixed(dec)}`}
-                className="relative z-10 col-span-3 text-right font-semibold text-rose-700 hover:underline disabled:opacity-40 dark:text-rose-300"
+                className="relative z-10 col-span-3 text-end font-semibold text-rose-700 hover:underline disabled:opacity-40 dark:text-rose-300"
               >
                 {lvl.lots.toFixed(1)}
               </button>
@@ -88,7 +88,7 @@ export function TerminalDomLadder({
               className="relative grid grid-cols-12 items-center px-2 py-1 hover:bg-emerald-500/10"
             >
               <div
-                className="pointer-events-none absolute inset-y-0 left-0 bg-emerald-500/12"
+                className="pointer-events-none absolute inset-y-0 start-0 bg-emerald-500/12"
                 style={{ width: `${Math.round(lvl.ratio * 65)}%` }}
               />
               <button
@@ -96,7 +96,7 @@ export function TerminalDomLadder({
                 disabled={disabled}
                 onClick={() => onPlaceLevelOrder("BUY", "LIMIT", lvl.price)}
                 title={`Place BUY LIMIT ${lots}L @ ${lvl.price.toFixed(dec)}`}
-                className="relative z-10 col-span-3 text-left font-semibold text-emerald-700 hover:underline disabled:opacity-40 dark:text-emerald-300"
+                className="relative z-10 col-span-3 text-start font-semibold text-emerald-700 hover:underline disabled:opacity-40 dark:text-emerald-300"
               >
                 {lvl.lots.toFixed(1)}
               </button>
@@ -108,7 +108,7 @@ export function TerminalDomLadder({
                 disabled={disabled}
                 onClick={() => onPlaceLevelOrder("SELL", "STOP", lvl.price)}
                 title={`Place SELL STOP ${lots}L @ ${lvl.price.toFixed(dec)}`}
-                className="relative z-10 col-span-3 text-right text-[10px] text-muted-foreground hover:font-bold hover:text-rose-600 disabled:opacity-40"
+                className="relative z-10 col-span-3 text-end text-[10px] text-muted-foreground hover:font-bold hover:text-rose-600 disabled:opacity-40"
               >
                 +S.Stp
               </button>

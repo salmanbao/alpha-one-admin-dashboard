@@ -285,7 +285,7 @@ export function EmbeddedKycEsignModal({
                 className="h-6 px-2 text-[11px]"
                 onClick={handleAutofillDemo}
               >
-                <Sparkles className="mr-1 h-3 w-3 text-primary" />
+                <Sparkles className="me-1 h-3 w-3 text-primary" />
                 Autofill Sample Docs (Demo)
               </Button>
             </div>
@@ -334,7 +334,7 @@ export function EmbeddedKycEsignModal({
                 2. Funded Trader Independent Contractor Agreement
               </div>
               <Badge variant="outline" className="font-mono text-[10px]">
-                <FileText className="mr-1 h-3 w-3" />
+                <FileText className="me-1 h-3 w-3" />
                 v2026.4
               </Badge>
             </div>
@@ -396,9 +396,9 @@ export function EmbeddedKycEsignModal({
               Cancel
             </Button>
             <Button type="submit" disabled={!canSubmit}>
-              <ShieldCheck className="mr-1.5 h-4 w-4" />
+              <ShieldCheck className="me-1.5 h-4 w-4" />
               Verify KYC &amp; Unlock Payouts
-              <CheckCircle2 className="ml-1.5 h-3.5 w-3.5" />
+              <CheckCircle2 className="ms-1.5 h-3.5 w-3.5" />
             </Button>
           </DialogFooter>
         </form>

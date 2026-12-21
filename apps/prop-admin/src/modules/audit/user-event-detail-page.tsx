@@ -149,7 +149,7 @@ export function UserEventDetailPage() {
               The event you're looking for no longer exists or has been archived.
             </p>
             <Button size="sm" variant="outline" onClick={close}>
-              <ArrowLeft className="mr-1 h-4 w-4" /> Back to User Events
+              <ArrowLeft className="me-1 h-4 w-4" /> Back to User Events
             </Button>
           </div>
         </PageContent>
@@ -276,7 +276,7 @@ export function UserEventDetailPage() {
             </div>
             <div className="flex items-center gap-2">
               <Button size="sm" variant="outline" onClick={exportEvent}>
-                <Download className="mr-1 h-4 w-4" /> Export
+                <Download className="me-1 h-4 w-4" /> Export
               </Button>
               <Button size="sm" variant="ghost" onClick={close} aria-label="Close detail">
                 <X className="h-4 w-4" /> Close

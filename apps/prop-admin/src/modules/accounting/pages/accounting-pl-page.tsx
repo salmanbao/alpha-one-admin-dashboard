@@ -533,10 +533,10 @@ export function AccountingPlPage() {
               </div>
             )}
             <Button size="sm" variant="outline" onClick={() => typeof window !== "undefined" && window.print()}>
-              <Printer className="mr-1 h-4 w-4" /> Print / PDF
+              <Printer className="me-1 h-4 w-4" /> Print / PDF
             </Button>
             <Button size="sm" variant="outline" onClick={exportPl}>
-              <Download className="mr-1 h-4 w-4" /> Export CSV
+              <Download className="me-1 h-4 w-4" /> Export CSV
             </Button>
           </div>
         }
@@ -583,7 +583,7 @@ export function AccountingPlPage() {
               </h2>
               <p className="text-xs text-muted-foreground">{periodLabel}</p>
             </div>
-            <div className="hidden sm:grid sm:grid-cols-[110px_110px_125px_64px] gap-2 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="hidden sm:grid sm:grid-cols-[110px_110px_125px_64px] gap-2 text-end text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
               <span>Current</span>
               <span>Prior</span>
               <span>Variance (Δ$ / Δ%)</span>
@@ -623,16 +623,16 @@ export function AccountingPlPage() {
                           <span className="flex items-center gap-1 text-muted-foreground">
                             {r.help ? <LabelWithHelp help={r.help}>{r.label}</LabelWithHelp> : r.label}
                           </span>
-                          <span className="text-right tabular-nums text-foreground">
+                          <span className="text-end tabular-nums text-foreground">
                             {formatCurrency(r.amount, currency)}
                           </span>
-                          <span className="hidden sm:block text-right tabular-nums text-xs text-muted-foreground">
+                          <span className="hidden sm:block text-end tabular-nums text-xs text-muted-foreground">
                             {formatCurrency(r.prior, currency)}
                           </span>
-                          <span className={`hidden sm:block text-right font-mono text-xs tabular-nums ${v.colorClass}`}>
+                          <span className={`hidden sm:block text-end font-mono text-xs tabular-nums ${v.colorClass}`}>
                             {v.diffLabel} ({v.pctLabel})
                           </span>
-                          <span className="hidden sm:block text-right text-xs tabular-nums text-muted-foreground">
+                          <span className="hidden sm:block text-end text-xs tabular-nums text-muted-foreground">
                             {pct(r.amount, cur.netRevenue)}
                           </span>
                         </div>
@@ -643,7 +643,7 @@ export function AccountingPlPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_110px_125px_64px] items-center gap-2 border-t pt-2 text-sm font-semibold">
                       <span className="text-foreground">{sec.subtotal.label}</span>
                       <span
-                        className="text-right tabular-nums"
+                        className="text-end tabular-nums"
                         style={{
                           color:
                             sec.subtotal.tone === "rose"
@@ -655,13 +655,13 @@ export function AccountingPlPage() {
                       >
                         {formatCurrency(sec.subtotal.amount, currency)}
                       </span>
-                      <span className="hidden sm:block text-right tabular-nums text-xs text-muted-foreground">
+                      <span className="hidden sm:block text-end tabular-nums text-xs text-muted-foreground">
                         {formatCurrency(sec.subtotal.prior, currency)}
                       </span>
-                      <span className={`hidden sm:block text-right font-mono text-xs tabular-nums ${subVar.colorClass}`}>
+                      <span className={`hidden sm:block text-end font-mono text-xs tabular-nums ${subVar.colorClass}`}>
                         {subVar.diffLabel} ({subVar.pctLabel})
                       </span>
-                      <span className="hidden sm:block text-right text-xs tabular-nums text-muted-foreground">
+                      <span className="hidden sm:block text-end text-xs tabular-nums text-muted-foreground">
                         {pct(sec.subtotal.amount, cur.netRevenue)}
                       </span>
                     </div>
@@ -673,18 +673,18 @@ export function AccountingPlPage() {
                       <div className="grid grid-cols-1 sm:grid-cols-[1fr_110px_110px_125px_64px] items-center gap-2 text-sm font-bold">
                         <span className="text-foreground">{sec.afterBridge.label}</span>
                         <span
-                          className="text-right tabular-nums"
+                          className="text-end tabular-nums"
                           style={{ color: sec.afterBridge.amount >= 0 ? EMERALD : ROSE }}
                         >
                           {formatCurrency(sec.afterBridge.amount, currency)}
                         </span>
-                        <span className="hidden sm:block text-right tabular-nums text-xs text-muted-foreground">
+                        <span className="hidden sm:block text-end tabular-nums text-xs text-muted-foreground">
                           {formatCurrency(sec.afterBridge.prior, currency)}
                         </span>
-                        <span className={`hidden sm:block text-right font-mono text-xs tabular-nums ${bridgeVar.colorClass}`}>
+                        <span className={`hidden sm:block text-end font-mono text-xs tabular-nums ${bridgeVar.colorClass}`}>
                           {bridgeVar.diffLabel} ({bridgeVar.pctLabel})
                         </span>
-                        <span className="hidden sm:block text-right text-xs tabular-nums text-muted-foreground">
+                        <span className="hidden sm:block text-end text-xs tabular-nums text-muted-foreground">
                           {pct(sec.afterBridge.amount, cur.netRevenue)}
                         </span>
                       </div>

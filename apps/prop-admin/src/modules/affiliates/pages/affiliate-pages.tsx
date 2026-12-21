@@ -141,7 +141,7 @@ export function AffiliatesOverviewPage() {
             className="whitespace-nowrap"
             onClick={handleExport}
           >
-            <Download className="mr-1 h-4 w-4" /> Export
+            <Download className="me-1 h-4 w-4" /> Export
           </Button>
         }
       />
@@ -375,7 +375,7 @@ export function AffiliatesListPage() {
             <TabsTrigger value="fraud" className="gap-1.5 text-xs whitespace-nowrap">
               <ShieldAlert className="h-3.5 w-3.5 text-rose-600" /> Self-Referral IP Fraud
               {openFraudCount > 0 ? (
-                <span className="ml-0.5 font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
+                <span className="ms-0.5 font-semibold text-rose-600 dark:text-rose-400 tabular-nums">
                   ({openFraudCount})
                 </span>
               ) : null}
@@ -481,7 +481,7 @@ export function AffiliatesListPage() {
                           onClick={() =>
                             setExpandedMasters((p) => ({ ...p, [master.id]: !isMasterOpen }))
                           }
-                          className="flex items-center gap-2 text-left"
+                          className="flex items-center gap-2 text-start"
                         >
                           {isMasterOpen ? (
                             <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -509,7 +509,7 @@ export function AffiliatesListPage() {
                       </div>
 
                       {isMasterOpen ? (
-                        <div className="mt-3 space-y-2.5 border-l border-border pl-4">
+                        <div className="mt-3 space-y-2.5 border-s border-border ps-4">
                           {master.subIbs.map((sub) => {
                             const isSubOpen = expandedSubs[sub.id] ?? false;
                             return (
@@ -520,7 +520,7 @@ export function AffiliatesListPage() {
                                     onClick={() =>
                                       setExpandedSubs((p) => ({ ...p, [sub.id]: !isSubOpen }))
                                     }
-                                    className="flex items-center gap-2 text-left"
+                                    className="flex items-center gap-2 text-start"
                                   >
                                     {isSubOpen ? (
                                       <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
@@ -543,14 +543,14 @@ export function AffiliatesListPage() {
 
                                 {isSubOpen ? (
                                   <div className="mt-2.5 overflow-x-auto border-t pt-2">
-                                    <table className="w-full text-left text-xs">
+                                    <table className="w-full text-start text-xs">
                                       <thead className="text-[11px] font-medium text-muted-foreground">
                                         <tr>
-                                          <th className="py-1 pr-3 font-medium">Tier 3 Referred Trader</th>
-                                          <th className="py-1 pr-3 font-medium">Challenge</th>
-                                          <th className="py-1 pr-3 font-medium">Signup IP</th>
-                                          <th className="py-1 pr-3 text-right font-medium">Volume</th>
-                                          <th className="py-1 text-right font-medium">Generated Comm.</th>
+                                          <th className="py-1 pe-3 font-medium">Tier 3 Referred Trader</th>
+                                          <th className="py-1 pe-3 font-medium">Challenge</th>
+                                          <th className="py-1 pe-3 font-medium">Signup IP</th>
+                                          <th className="py-1 pe-3 text-end font-medium">Volume</th>
+                                          <th className="py-1 text-end font-medium">Generated Comm.</th>
                                         </tr>
                                       </thead>
                                       <tbody className="divide-y">
@@ -563,22 +563,22 @@ export function AffiliatesListPage() {
                                           );
                                           return (
                                             <tr key={tr.id}>
-                                              <td className="py-1.5 pr-3 font-medium text-foreground">{tr.name}</td>
-                                              <td className="py-1.5 pr-3 text-muted-foreground">{tr.challengeTier}</td>
-                                              <td className="py-1.5 pr-3 font-mono text-[11px]">
+                                              <td className="py-1.5 pe-3 font-medium text-foreground">{tr.name}</td>
+                                              <td className="py-1.5 pe-3 text-muted-foreground">{tr.challengeTier}</td>
+                                              <td className="py-1.5 pe-3 font-mono text-[11px]">
                                                 {tr.signupIp}
                                                 {matchedFraud ? (
                                                   <Badge
                                                     variant="destructive"
-                                                    className="ml-1.5 h-4 px-1 text-[9px]"
+                                                    className="ms-1.5 h-4 px-1 text-[9px]"
                                                     title={`${matchedFraud.id} (${matchedFraud.severity}) · ${matchedFraud.status.replace("_", " ")}`}
                                                   >
                                                     IP Match · {matchedFraud.id}
                                                   </Badge>
                                                 ) : null}
                                               </td>
-                                              <td className="py-1.5 pr-3 text-right font-mono">{formatCurrency(tr.volumeUsd, currency)}</td>
-                                              <td className="py-1.5 text-right font-mono text-emerald-600">{formatCurrency(tr.commissionUsd, currency)}</td>
+                                              <td className="py-1.5 pe-3 text-end font-mono">{formatCurrency(tr.volumeUsd, currency)}</td>
+                                              <td className="py-1.5 text-end font-mono text-emerald-600">{formatCurrency(tr.commissionUsd, currency)}</td>
                                             </tr>
                                           );
                                         })}
@@ -664,7 +664,7 @@ export function AffiliatesListPage() {
                         {alert.referredTraderName} ({alert.referredAccountLogin})
                       </p>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="text-[11px] font-medium text-muted-foreground">Commission at risk</p>
                       <p className="font-mono text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400">
                         {formatCurrency(alert.commissionAtRiskUsd, currency)}
@@ -1226,7 +1226,7 @@ export function AffiliateCommissionsPage() {
             <TabsTrigger value="withdrawals" className="gap-1.5 text-xs">
               <Wallet className="h-3.5 w-3.5" /> Withdrawal Approval Queue
               {pendingWithdrawalsCount > 0 ? (
-                <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px]">
+                <Badge variant="secondary" className="ms-1 h-4 px-1.5 text-[10px]">
                   {pendingWithdrawalsCount}
                 </Badge>
               ) : null}
@@ -1336,7 +1336,7 @@ export function AffiliateCommissionsPage() {
                         </p>
                       </div>
                     </div>
-                    <div className="text-right">
+                    <div className="text-end">
                       <p className="font-mono text-base font-bold tabular-nums text-foreground">
                         {formatCurrency(w.amountUsd, currency)}
                       </p>
@@ -1756,7 +1756,7 @@ export function AffiliatePerformancePage() {
       key: "netMarginUsd",
       header: "Net Margin",
       cell: (q) => (
-        <div className="text-right tabular-nums">
+        <div className="text-end tabular-nums">
           <p className={`font-semibold ${q.netMarginUsd >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
             {formatCurrency(q.netMarginUsd, currency)}
           </p>
@@ -2009,7 +2009,7 @@ export function AffiliatePerformancePage() {
         icon={LineChart}
         actions={
           <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={handleExport} disabled={empty}>
-            <Download className="mr-1 h-4 w-4" /> Export
+            <Download className="me-1 h-4 w-4" /> Export
           </Button>
         }
       />
@@ -2070,7 +2070,7 @@ export function AffiliatePerformancePage() {
                             style={{ width: `${pct}%`, background: "#b45309" }}
                           />
                         </span>
-                        <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                        <span className="w-14 shrink-0 text-end text-xs tabular-nums text-muted-foreground">
                           {count} · {pct.toFixed(0)}%
                         </span>
                       </li>
@@ -2238,7 +2238,7 @@ export function AffiliatePerformancePage() {
                           style={{ width: `${Math.max(2, (t.perConv / maxPerConv) * 100)}%`, background: "#b45309" }}
                         />
                       </span>
-                      <span className="w-40 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                      <span className="w-40 shrink-0 text-end text-xs tabular-nums text-muted-foreground">
                         {formatCurrency(t.perConv, currency)}/conv · {t.conversions} conv
                       </span>
                     </li>
@@ -2420,7 +2420,7 @@ export function AffiliatePerformancePage() {
                   />
                 </div>
                 <Button size="sm" onClick={addKpi}>
-                  <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Add KPI
+                  <Plus className="me-1 h-4 w-4" aria-hidden="true" /> Add KPI
                 </Button>
               </div>
             </div>

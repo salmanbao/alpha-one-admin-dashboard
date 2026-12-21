@@ -332,7 +332,7 @@ export function CampaignABPage() {
                 Two-proportion Z-test (α = 0.05, min n = 30 per arm).
               </span>
 
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ms-auto flex items-center gap-2">
                 <Button
                   size="sm"
                   variant="outline"
@@ -340,7 +340,7 @@ export function CampaignABPage() {
                   disabled={test.status === "completed"}
                   onClick={handleEqualizeSplits}
                 >
-                  <Scale className="mr-1 h-3 w-3" /> Equal Split (100%)
+                  <Scale className="me-1 h-3 w-3" /> Equal Split (100%)
                 </Button>
                 <Button
                   size="sm"
@@ -349,7 +349,7 @@ export function CampaignABPage() {
                   disabled={variants.length >= 4 || test.status === "completed"}
                   onClick={handleAddVariant}
                 >
-                  <Plus className="mr-1 h-3 w-3" /> Add variant (max 4)
+                  <Plus className="me-1 h-3 w-3" /> Add variant (max 4)
                 </Button>
               </div>
             </CardContent>
@@ -378,7 +378,7 @@ export function CampaignABPage() {
                         {v.name}
                         {isWin && (
                           <StatusBadge tone="success">
-                            <Trophy className="mr-1 inline h-3 w-3" />
+                            <Trophy className="me-1 inline h-3 w-3" />
                             leader
                           </StatusBadge>
                         )}
@@ -399,14 +399,14 @@ export function CampaignABPage() {
                         disabled={test.status === "completed"}
                         aria-label={`Traffic split percentage for ${v.name}`}
                         onChange={(e) => handleSplitChange(v.id, e.target.value)}
-                        className="h-7 w-16 text-right font-mono text-xs tabular-nums"
+                        className="h-7 w-16 text-end font-mono text-xs tabular-nums"
                       />
                       <span>%</span>
                       {variants.length > 2 && test.status !== "completed" && (
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="ml-auto h-6 px-1.5 text-[10px] text-destructive"
+                          className="ms-auto h-6 px-1.5 text-[10px] text-destructive"
                           aria-label={`Remove ${v.name}`}
                           onClick={() => handleRemoveVariant(v.id)}
                         >

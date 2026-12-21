@@ -225,7 +225,7 @@ export function ImpersonationAuditPage() {
         actions={
           canReviewImpersonation ? (
             <Button size="sm" variant="outline" onClick={handleAuditNow}>
-              <Shield className="mr-1 h-4 w-4" /> Audit Now
+              <Shield className="me-1 h-4 w-4" /> Audit Now
             </Button>
           ) : (
             <Badge variant="outline" className="text-xs">Read-only review</Badge>
@@ -404,12 +404,12 @@ export function ImpersonationAuditPage() {
                 <SheetFooter className="gap-2 pt-2">
                   {selectedEntry.status !== "flagged" ? (
                     <Button variant="outline" size="sm" onClick={() => updateSessionStatus(selectedEntry, "flagged")}>
-                      <Flag className="mr-1 h-3.5 w-3.5" /> Flag for Review
+                      <Flag className="me-1 h-3.5 w-3.5" /> Flag for Review
                     </Button>
                   ) : null}
                   {selectedEntry.status !== "audited" ? (
                     <Button size="sm" onClick={() => updateSessionStatus(selectedEntry, "audited")}>
-                      <CheckCircle2 className="mr-1 h-3.5 w-3.5" /> Mark Audited
+                      <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Mark Audited
                     </Button>
                   ) : null}
                 </SheetFooter>

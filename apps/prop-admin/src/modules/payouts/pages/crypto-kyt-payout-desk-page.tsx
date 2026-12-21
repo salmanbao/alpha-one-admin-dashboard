@@ -96,14 +96,14 @@ export function CryptoKytPayoutDeskPage() {
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-start text-xs">
                 <thead className="border-y bg-muted/40 text-[11px] uppercase text-muted-foreground">
                   <tr>
                     <th className="px-4 py-2.5">Label &amp; Network</th>
                     <th className="px-4 py-2.5">Address</th>
-                    <th className="px-4 py-2.5 text-right">KYT Risk Score</th>
+                    <th className="px-4 py-2.5 text-end">KYT Risk Score</th>
                     <th className="px-4 py-2.5">Status</th>
-                    <th className="px-4 py-2.5 text-right">Compliance Action</th>
+                    <th className="px-4 py-2.5 text-end">Compliance Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -114,7 +114,7 @@ export function CryptoKytPayoutDeskPage() {
                         <div className="font-mono text-[11px] text-muted-foreground">{w.chain}</div>
                       </td>
                       <td className="px-4 py-2.5 font-mono text-[11px]">{w.address}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">{w.kytScore}/100</td>
+                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">{w.kytScore}/100</td>
                       <td className="px-4 py-2.5">
                         <Badge
                           variant={
@@ -128,7 +128,7 @@ export function CryptoKytPayoutDeskPage() {
                           {w.status}
                         </Badge>
                       </td>
-                      <td className="px-4 py-2.5 text-right space-x-1.5">
+                      <td className="px-4 py-2.5 text-end space-x-1.5">
                         <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => activateWallet(w.id)}>
                           Clear &amp; Activate
                         </Button>

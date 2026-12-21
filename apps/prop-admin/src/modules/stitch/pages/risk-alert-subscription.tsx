@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
@@ -499,8 +499,8 @@ export function RiskAlertSubscriptionStitchPage() {
   const renderChannelBadge = (channel: ChannelType) => {
     if (channel === "Webhook") {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary-fixed text-on-primary-fixed shadow-xs">
-          <MsIcon name="webhook" className="text-[14px]" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-primary-fixed text-primary-foreground-fixed shadow-xs">
+          <PortalIcon name="webhook" className="text-[14px]" />
           <span>Webhook</span>
         </span>
       );
@@ -508,7 +508,7 @@ export function RiskAlertSubscriptionStitchPage() {
     if (channel === "Slack") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ede7f6] text-[#4a148c] shadow-xs">
-          <MsIcon name="forum" className="text-[14px]" />
+          <PortalIcon name="forum" className="text-[14px]" />
           <span>Slack</span>
         </span>
       );
@@ -516,14 +516,14 @@ export function RiskAlertSubscriptionStitchPage() {
     if (channel === "SMS") {
       return (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#fff8e1] text-[#b78103] shadow-xs">
-          <MsIcon name="sms" className="text-[14px]" />
+          <PortalIcon name="sms" className="text-[14px]" />
           <span>SMS</span>
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-secondary-container text-on-secondary-container shadow-xs">
-        <MsIcon name="mail" className="text-[14px]" />
+        <PortalIcon name="mail" className="text-[14px]" />
         <span>Email</span>
       </span>
     );
@@ -568,7 +568,7 @@ export function RiskAlertSubscriptionStitchPage() {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 pb-2">
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 shadow-sm">
-              <MsIcon name="notifications_active" className="text-primary text-[26px]" />
+              <PortalIcon name="notifications_active" className="text-primary text-[26px]" />
             </div>
             <div>
               <h1 className="font-headline font-bold text-2xl lg:text-3xl text-on-surface tracking-tight leading-snug">
@@ -587,7 +587,7 @@ export function RiskAlertSubscriptionStitchPage() {
               type="button"
               onClick={handleTestAllWebhooks}
             >
-              <MsIcon name="send" className="text-[16px] text-tertiary" />
+              <PortalIcon name="send" className="text-[16px] text-tertiary" />
               <span>Test All Webhooks</span>
             </button>
             <div className="inline-flex rounded-xl bg-surface-container p-0.5 shadow-sm">
@@ -597,7 +597,7 @@ export function RiskAlertSubscriptionStitchPage() {
                 type="button"
                 onClick={() => handleBulkToggle(false)}
               >
-                <MsIcon name="pause_circle" className="text-[15px] text-tsc" />
+                <PortalIcon name="pause_circle" className="text-[15px] text-muted-foreground" />
                 <span>Bulk Pause</span>
               </button>
               <button
@@ -606,16 +606,16 @@ export function RiskAlertSubscriptionStitchPage() {
                 type="button"
                 onClick={() => handleBulkToggle(true)}
               >
-                <MsIcon name="play_circle" className="text-[15px] text-primary" />
+                <PortalIcon name="play_circle" className="text-[15px] text-primary" />
                 <span>Bulk Resume</span>
               </button>
             </div>
             <button
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-[#365b41] text-on-primary text-xs font-semibold tracking-wide transition-all shadow-md active:scale-95"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-[#365b41] text-primary-foreground text-xs font-semibold tracking-wide transition-all shadow-md active:scale-95"
               type="button"
               onClick={openAddDrawer}
             >
-              <MsIcon name="add_alert" className="text-[17px]" />
+              <PortalIcon name="add_alert" className="text-[17px]" />
               <span>+ Add Subscription</span>
             </button>
           </div>
@@ -627,7 +627,7 @@ export function RiskAlertSubscriptionStitchPage() {
               <span className="uppercase tracking-wider font-semibold text-[11px]">
                 Total Subscriptions
               </span>
-              <MsIcon name="rss_feed" className="text-[18px] text-tsc" />
+              <PortalIcon name="rss_feed" className="text-[18px] text-muted-foreground" />
             </div>
             <div className="mt-4 flex items-baseline justify-between">
               <div>
@@ -641,7 +641,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   Across 4 routing channels
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <svg className="w-16 h-7 text-primary" fill="none" viewBox="0 0 60 20">
                   <path
                     d="M2 16 L12 14 L22 15 L32 8 L42 10 L52 4 L58 5"
@@ -673,7 +673,7 @@ export function RiskAlertSubscriptionStitchPage() {
               <span className="uppercase tracking-wider font-semibold text-[11px]">
                 Active Dispatch
               </span>
-              <MsIcon name="verified" className="text-[18px] text-primary" />
+              <PortalIcon name="verified" className="text-[18px] text-primary" />
             </div>
             <div className="mt-4 flex items-baseline justify-between">
               <div>
@@ -720,7 +720,7 @@ export function RiskAlertSubscriptionStitchPage() {
               <span className="uppercase tracking-wider font-semibold text-[11px]">
                 Paused / Muted
               </span>
-              <MsIcon name="pause_circle_outline" className="text-[18px] text-tertiary" />
+              <PortalIcon name="pause_circle_outline" className="text-[18px] text-tertiary" />
             </div>
             <div className="mt-4 flex items-baseline justify-between">
               <div>
@@ -732,7 +732,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   Scheduled mute &amp; test drains
                 </div>
               </div>
-              <div className="text-right">
+              <div className="text-end">
                 <span className="inline-block px-2 py-1 rounded bg-secondary-container text-on-secondary-container text-[10px] font-mono font-bold">
                   {mutedPct}% Muted
                 </span>
@@ -748,7 +748,7 @@ export function RiskAlertSubscriptionStitchPage() {
               <span className="uppercase tracking-wider font-semibold text-[11px]">
                 Notifications (24h)
               </span>
-              <MsIcon name="mark_email_read" className="text-[18px] text-tsc" />
+              <PortalIcon name="mark_email_read" className="text-[18px] text-muted-foreground" />
             </div>
             <div className="mt-4 flex items-baseline justify-between">
               <div>
@@ -763,7 +763,7 @@ export function RiskAlertSubscriptionStitchPage() {
                 </div>
               </div>
               <span className="inline-flex items-center text-xs font-bold text-primary">
-                <MsIcon name="arrow_upward" className="text-[14px]" />
+                <PortalIcon name="arrow_upward" className="text-[14px]" />
                 14.2%
               </span>
             </div>
@@ -776,12 +776,12 @@ export function RiskAlertSubscriptionStitchPage() {
         <div className="p-4 rounded-xl bg-surface-container-low shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3 flex-1">
             <div className="relative min-w-[240px] flex-1 max-w-sm">
-              <MsIcon
+              <PortalIcon
                 name="search"
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[17px] text-outline"
+                className="absolute start-3 top-1/2 -translate-y-1/2 text-[17px] text-outline"
               />
               <input
-                className="w-full bg-surface-container rounded-xl pl-9 pr-3 py-2 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 font-body transition-all"
+                className="w-full bg-surface-container rounded-xl ps-9 pe-3 py-2 text-xs text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-primary/40 font-body transition-all"
                 id="filter-search"
                 placeholder="Search by subscription, recipient, webhook URL..."
                 type="text"
@@ -794,7 +794,7 @@ export function RiskAlertSubscriptionStitchPage() {
             </div>
             <div className="relative">
               <select
-                className="appearance-none bg-surface-container text-on-surface text-xs rounded-xl px-3 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer font-medium"
+                className="appearance-none bg-surface-container text-on-surface text-xs rounded-xl px-3 py-2 pe-8 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer font-medium"
                 id="channel-filter"
                 value={channelFilter}
                 onChange={(e) => {
@@ -808,14 +808,14 @@ export function RiskAlertSubscriptionStitchPage() {
                 <option value="Email">Email</option>
                 <option value="SMS">SMS</option>
               </select>
-              <MsIcon
+              <PortalIcon
                 name="expand_more"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline pointer-events-none"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline pointer-events-none"
               />
             </div>
             <div className="relative">
               <select
-                className="appearance-none bg-surface-container text-on-surface text-xs rounded-xl px-3 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer font-medium"
+                className="appearance-none bg-surface-container text-on-surface text-xs rounded-xl px-3 py-2 pe-8 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer font-medium"
                 id="event-filter"
                 value={eventFilter}
                 onChange={(e) => {
@@ -829,14 +829,14 @@ export function RiskAlertSubscriptionStitchPage() {
                 <option value="Score">Risk Score Changes</option>
                 <option value="Trading">News / Algorithmic Violations</option>
               </select>
-              <MsIcon
+              <PortalIcon
                 name="expand_more"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline pointer-events-none"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline pointer-events-none"
               />
             </div>
             <div className="relative">
               <select
-                className="appearance-none bg-surface-container text-on-surface text-xs rounded-xl px-3 py-2 pr-8 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer font-medium"
+                className="appearance-none bg-surface-container text-on-surface text-xs rounded-xl px-3 py-2 pe-8 focus:outline-none focus:ring-2 focus:ring-primary/40 cursor-pointer font-medium"
                 id="status-filter"
                 value={statusFilter}
                 onChange={(e) => {
@@ -848,9 +848,9 @@ export function RiskAlertSubscriptionStitchPage() {
                 <option value="active">Active Only</option>
                 <option value="paused">Paused Only</option>
               </select>
-              <MsIcon
+              <PortalIcon
                 name="expand_more"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline pointer-events-none"
+                className="absolute end-2.5 top-1/2 -translate-y-1/2 text-[16px] text-outline pointer-events-none"
               />
             </div>
             <button
@@ -881,7 +881,7 @@ export function RiskAlertSubscriptionStitchPage() {
               type="button"
               onClick={handleExportRoster}
             >
-              <MsIcon name="file_download" className="text-[16px] text-tsc" />
+              <PortalIcon name="file_download" className="text-[16px] text-muted-foreground" />
               <span>Export Roster</span>
             </button>
           </div>
@@ -889,7 +889,7 @@ export function RiskAlertSubscriptionStitchPage() {
 
         <div className="rounded-xl bg-surface-container-low shadow-sm overflow-hidden flex flex-col">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse" id="subscriptions-table">
+            <table className="w-full text-start border-collapse" id="subscriptions-table">
               <thead>
                 <tr className="bg-surface-container-high/60 text-on-surface-variant text-[11px] font-bold uppercase tracking-wider select-none">
                   <th className="py-3 px-4 w-10 text-center">
@@ -919,7 +919,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   <th className="py-3 px-4 min-w-[200px]">Recipients / Target</th>
                   <th className="py-3 px-4 min-w-[90px] text-center">Active</th>
                   <th className="py-3 px-4 min-w-[140px]">Creator / Timestamp</th>
-                  <th className="py-3 px-4 w-28 text-right">Actions</th>
+                  <th className="py-3 px-4 w-28 text-end">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-surface-container-highest text-xs text-on-surface font-body">
@@ -956,7 +956,7 @@ export function RiskAlertSubscriptionStitchPage() {
                         <div className="font-bold text-on-surface leading-snug group-hover:text-primary transition-colors flex items-center gap-1.5">
                           <span>{sub.name}</span>
                           {sub.sevBadge && (
-                            <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono bg-error-container text-on-error-container font-semibold">
+                            <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono bg-error-container text-destructive-foreground-container font-semibold">
                               {sub.sevBadge}
                             </span>
                           )}
@@ -978,7 +978,7 @@ export function RiskAlertSubscriptionStitchPage() {
                               key={ev}
                               className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold ${
                                 i === 0 && sub.sevBadge
-                                  ? "bg-error-container text-on-error-container"
+                                  ? "bg-error-container text-destructive-foreground-container"
                                   : "bg-surface-container-high text-on-surface"
                               }`}
                             >
@@ -1000,7 +1000,7 @@ export function RiskAlertSubscriptionStitchPage() {
                               }`}
                             ></span>
                           ) : (
-                            <MsIcon name="schedule" className="text-[14px]" />
+                            <PortalIcon name="schedule" className="text-[14px]" />
                           )}
                           <span>{sub.cadence}</span>
                         </span>
@@ -1018,7 +1018,7 @@ export function RiskAlertSubscriptionStitchPage() {
                           aria-checked={sub.active}
                           aria-label={`Toggle ${sub.name}`}
                           className={`toggle-switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
-                            sub.active ? "bg-primary" : "bg-outline-variant"
+                            sub.active ? "bg-primary" : "bg-border"
                           }`}
                           role="switch"
                           type="button"
@@ -1037,7 +1037,7 @@ export function RiskAlertSubscriptionStitchPage() {
                           {sub.creatorMeta}
                         </div>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-end">
                         <div className="inline-flex items-center gap-1">
                           <button
                             className="p-1 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors"
@@ -1045,7 +1045,7 @@ export function RiskAlertSubscriptionStitchPage() {
                             type="button"
                             onClick={() => handleTestSingleDispatch(sub)}
                           >
-                            <MsIcon name="play_arrow" className="text-[18px]" />
+                            <PortalIcon name="play_arrow" className="text-[18px]" />
                           </button>
                           <button
                             className="p-1 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors"
@@ -1053,7 +1053,7 @@ export function RiskAlertSubscriptionStitchPage() {
                             type="button"
                             onClick={() => openEditDrawer(sub)}
                           >
-                            <MsIcon name="tune" className="text-[18px]" />
+                            <PortalIcon name="tune" className="text-[18px]" />
                           </button>
                           <button
                             className="p-1 rounded-lg hover:bg-error-container text-on-surface-variant hover:text-error transition-colors"
@@ -1064,7 +1064,7 @@ export function RiskAlertSubscriptionStitchPage() {
                               setSo1(true);
                             }}
                           >
-                            <MsIcon name="delete" className="text-[18px]" />
+                            <PortalIcon name="delete" className="text-[18px]" />
                           </button>
                         </div>
                       </td>
@@ -1119,7 +1119,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   key={p}
                   className={`w-8 h-8 rounded-lg font-bold text-xs flex items-center justify-center ${
                     p === currentPage
-                      ? "bg-primary text-on-primary"
+                      ? "bg-primary text-primary-foreground"
                       : "hover:bg-surface-container text-on-surface"
                   }`}
                   type="button"
@@ -1143,8 +1143,8 @@ export function RiskAlertSubscriptionStitchPage() {
         <div className="p-4 rounded-xl bg-surface-container-low shadow-sm">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-on-primary-fixed">
-                <MsIcon name="hub" className="text-[18px]" />
+              <div className="w-8 h-8 rounded-lg bg-primary-fixed flex items-center justify-center text-primary-foreground-fixed">
+                <PortalIcon name="hub" className="text-[18px]" />
               </div>
               <div>
                 <div className="text-xs font-bold text-on-surface tracking-wide uppercase">
@@ -1190,7 +1190,7 @@ export function RiskAlertSubscriptionStitchPage() {
 
         <div className="flex flex-col sm:flex-row items-center justify-between text-[11px] text-on-surface-variant pt-2 pb-6 px-1 gap-2 font-mono">
           <div className="flex items-center gap-2">
-            <MsIcon name="verified_user" className="text-[14px] text-tsc" />
+            <PortalIcon name="verified_user" className="text-[14px] text-muted-foreground" />
             <span>
               SEC Rule 17a-4 / MiFID II RTS 25 compliant immutable audit trace enabled for all event
               routes.
@@ -1209,11 +1209,11 @@ export function RiskAlertSubscriptionStitchPage() {
           className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px] transition-opacity"
           id="add-subscription-drawer-wrapper"
         >
-          <div className="relative w-full max-w-[620px] h-full bg-[#faf6f0] border-l border-outline-variant shadow-2xl flex flex-col overflow-hidden">
-            <div className="px-6 py-5 border-b border-outline-variant/60 bg-surface-container-low flex flex-col gap-1.5 shrink-0">
+          <div className="relative w-full max-w-[620px] h-full bg-[#faf6f0] border-s border-border shadow-2xl flex flex-col overflow-hidden">
+            <div className="px-6 py-5 border-b border-border/60 bg-surface-container-low flex flex-col gap-1.5 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[11px] font-bold tracking-wider text-tsc uppercase">
+                  <span className="font-mono text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
                     {"Surveillance Routing // Notification Subscription"}
                   </span>
                   <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-surface-container-highest text-on-surface-variant font-bold">
@@ -1221,12 +1221,12 @@ export function RiskAlertSubscriptionStitchPage() {
                   </span>
                 </div>
                 <button
-                  className="p-1.5 rounded-lg text-tsc hover:text-on-surface hover:bg-surface-container-highest transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg text-muted-foreground hover:text-on-surface hover:bg-surface-container-highest transition-colors cursor-pointer"
                   title="Close Drawer"
                   type="button"
                   onClick={() => setSo0(false)}
                 >
-                  <MsIcon name="close" className="text-[20px]" />
+                  <PortalIcon name="close" className="text-[20px]" />
                 </button>
               </div>
               <div>
@@ -1280,20 +1280,20 @@ export function RiskAlertSubscriptionStitchPage() {
                         className={`p-3 rounded-xl text-left cursor-pointer flex flex-col justify-between transition-all ${
                           selected
                             ? "border-2 border-primary bg-primary-fixed/20"
-                            : "border border-outline-variant bg-surface-container-low hover:bg-surface-container"
+                            : "border border-border bg-surface-container-low hover:bg-surface-container"
                         }`}
                         type="button"
                         onClick={() => setSubChannel(ch.id)}
                       >
                         <div className="flex items-center justify-between w-full">
                           <div className="flex items-center gap-2">
-                            <MsIcon name={ch.icon} className="text-primary text-[18px]" />
+                            <PortalIcon name={ch.icon} className="text-primary text-[18px]" />
                             <span className="text-xs font-bold text-on-surface">{ch.label}</span>
                           </div>
                           {selected ? (
-                            <MsIcon name="check_circle" className="text-primary text-[16px]" />
+                            <PortalIcon name="check_circle" className="text-primary text-[16px]" />
                           ) : (
-                            <span className="w-4 h-4 rounded-full border border-outline-variant"></span>
+                            <span className="w-4 h-4 rounded-full border border-border"></span>
                           )}
                         </div>
                         <div className="mt-2">
@@ -1322,7 +1322,7 @@ export function RiskAlertSubscriptionStitchPage() {
                           })
                         }
                       >
-                        <MsIcon name="bolt" className="text-[13px]" />
+                        <PortalIcon name="bolt" className="text-[13px]" />
                         <span>Test Endpoint</span>
                       </button>
                     </div>
@@ -1333,7 +1333,7 @@ export function RiskAlertSubscriptionStitchPage() {
                       onChange={(e) => setSubTarget(e.target.value)}
                     />
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-outline-variant/40">
+                  <div className="flex items-center justify-between pt-1 border-t border-border/40">
                     <div className="flex flex-col">
                       <span className="text-xs font-semibold text-on-surface">
                         Mutual TLS / Payload HMAC-SHA256
@@ -1345,7 +1345,7 @@ export function RiskAlertSubscriptionStitchPage() {
                     <button
                       aria-checked={subMutualTls}
                       className={`toggle-switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 focus:outline-none ${
-                        subMutualTls ? "bg-primary" : "bg-outline-variant"
+                        subMutualTls ? "bg-primary" : "bg-border"
                       }`}
                       role="switch"
                       type="button"
@@ -1422,7 +1422,7 @@ export function RiskAlertSubscriptionStitchPage() {
                       className={`flex items-start gap-3 p-3 rounded-xl cursor-pointer transition-colors ${
                         subCadence === cad.id
                           ? "border-2 border-primary bg-primary-fixed/20"
-                          : "border border-outline-variant bg-surface-container-low hover:bg-surface-container"
+                          : "border border-border bg-surface-container-low hover:bg-surface-container"
                       }`}
                     >
                       <input
@@ -1452,7 +1452,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   <button
                     aria-checked={subRateLimit}
                     className={`toggle-switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 focus:outline-none ${
-                      subRateLimit ? "bg-primary" : "bg-outline-variant"
+                      subRateLimit ? "bg-primary" : "bg-border"
                     }`}
                     role="switch"
                     type="button"
@@ -1476,7 +1476,7 @@ export function RiskAlertSubscriptionStitchPage() {
                     3 FILTERS ACTIVE
                   </span>
                 </div>
-                <div className="grid grid-cols-1 gap-2.5 p-3 rounded-xl bg-surface-container-low border border-outline-variant/60">
+                <div className="grid grid-cols-1 gap-2.5 p-3 rounded-xl bg-surface-container-low border border-border/60">
                   <div className="space-y-1">
                     <span className="text-[11px] font-semibold text-on-surface-variant">
                       Minimum Severity Level
@@ -1528,7 +1528,7 @@ export function RiskAlertSubscriptionStitchPage() {
                       <span className="text-xs font-bold text-on-surface">
                         Subscription Active &amp; Armed
                       </span>
-                      <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-primary text-on-primary uppercase">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-primary text-primary-foreground uppercase">
                         {subArmed ? "Armed" : "Paused"}
                       </span>
                     </div>
@@ -1539,7 +1539,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   <button
                     aria-checked={subArmed}
                     className={`toggle-switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full transition-colors duration-200 focus:outline-none ${
-                      subArmed ? "bg-primary" : "bg-outline-variant"
+                      subArmed ? "bg-primary" : "bg-border"
                     }`}
                     role="switch"
                     type="button"
@@ -1555,7 +1555,7 @@ export function RiskAlertSubscriptionStitchPage() {
               </div>
             </div>
 
-            <div className="border-t border-outline-variant/60 bg-surface-container-low px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+            <div className="border-t border-border/60 bg-surface-container-low px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
               <div className="text-[11px] font-mono text-on-surface-variant font-semibold self-start sm:self-auto">
                 OPERATOR: MORGAN VANCE · HSM VERIFIED
               </div>
@@ -1577,15 +1577,15 @@ export function RiskAlertSubscriptionStitchPage() {
                     })
                   }
                 >
-                  <MsIcon name="play_arrow" className="text-[15px] text-primary" />
+                  <PortalIcon name="play_arrow" className="text-[15px] text-primary" />
                   <span>Test Dispatch</span>
                 </button>
                 <button
-                  className="px-4 py-2 rounded-xl bg-primary hover:bg-[#365b41] text-on-primary font-semibold text-xs tracking-wide transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-xl bg-primary hover:bg-[#365b41] text-primary-foreground font-semibold text-xs tracking-wide transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
                   type="button"
                   onClick={handleSaveSubscription}
                 >
-                  <MsIcon name="save" className="text-[16px]" />
+                  <PortalIcon name="save" className="text-[16px]" />
                   <span>Save &amp; Arm Subscription</span>
                 </button>
               </div>
@@ -1604,7 +1604,7 @@ export function RiskAlertSubscriptionStitchPage() {
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3.5">
                   <div className="p-3 rounded-xl bg-red-50 text-red-600 border border-red-200/60 inline-flex items-center justify-center shrink-0">
-                    <MsIcon name="delete_forever" className="text-[24px]" />
+                    <PortalIcon name="delete_forever" className="text-[24px]" />
                   </div>
                   <div>
                     <div className="font-mono text-[11px] text-stone-500 uppercase tracking-wider font-semibold">
@@ -1636,7 +1636,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   </span>
                 </div>
                 <div className="font-mono text-[11px] text-stone-700 break-all flex items-start gap-1.5">
-                  <MsIcon name="webhook" className="text-[14px] text-stone-500 mt-0.5 shrink-0" />
+                  <PortalIcon name="webhook" className="text-[14px] text-stone-500 mt-0.5 shrink-0" />
                   <span>{deletingSub.target}</span>
                 </div>
               </div>
@@ -1685,7 +1685,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   type="button"
                   onClick={handleConfirmDelete}
                 >
-                  <MsIcon name="delete" className="text-[16px]" />
+                  <PortalIcon name="delete" className="text-[16px]" />
                   <span>Confirm &amp; Delete Subscription</span>
                 </button>
               </div>
@@ -1698,37 +1698,37 @@ export function RiskAlertSubscriptionStitchPage() {
         <>
           <div className="fixed inset-0 bg-[#2e3230]/60 backdrop-blur-sm z-50 transition-opacity duration-300" />
           <aside
-            className="fixed top-0 right-0 h-screen w-full max-w-[560px] bg-surface-container-lowest z-50 flex flex-col justify-between shadow-2xl"
+            className="fixed top-0 end-0 h-screen w-full max-w-[560px] bg-surface-container-lowest z-50 flex flex-col justify-between shadow-2xl"
             id="slideover-drawer"
           >
             <header className="shrink-0 px-7 pt-6 pb-5 bg-surface-container-lowest shadow-sm relative">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2 mb-2 flex-wrap">
-                    <span className="text-[10px] font-bold tracking-widest uppercase text-tsc">
+                    <span className="text-[10px] font-bold tracking-widest uppercase text-muted-foreground">
                       Module Configuration
                     </span>
-                    <span className="text-tsc/60">/</span>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-fixed text-on-primary-fixed-variant">
-                      <MsIcon name="shield_with_heart" className="text-[13px]" />
+                    <span className="text-muted-foreground/60">/</span>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-primary-fixed text-primary-foreground-fixed-variant">
+                      <PortalIcon name="shield_with_heart" className="text-[13px]" />
                       Risk &amp; Surveillance
                     </span>
                   </div>
                   <h2 className="text-2xl font-headline font-bold text-on-surface tracking-tight">
                     Risk Notification &amp; Ingress Rules
                   </h2>
-                  <p className="text-xs text-on-surface-variant leading-relaxed mt-1 pr-6">
+                  <p className="text-xs text-on-surface-variant leading-relaxed mt-1 pe-6">
                     Configure real-time event tripwires, delivery channels, escalation thresholds,
                     and suppression rules for the Risk &amp; Surveillance kernel.
                   </p>
                 </div>
                 <button
                   aria-label="Close configuration panel"
-                  className="p-2 -mr-1.5 -mt-1 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
+                  className="p-2 -me-1.5 -mt-1 rounded-xl text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors"
                   type="button"
                   onClick={() => setSo2(false)}
                 >
-                  <MsIcon name="close" className="text-xl" />
+                  <PortalIcon name="close" className="text-xl" />
                 </button>
               </div>
             </header>
@@ -1744,7 +1744,7 @@ export function RiskAlertSubscriptionStitchPage() {
                       Event Severity &amp; Ingress Routing
                     </h3>
                   </div>
-                  <span className="text-[11px] text-tsc font-medium">Multi-Channel Matrix</span>
+                  <span className="text-[11px] text-muted-foreground font-medium">Multi-Channel Matrix</span>
                 </div>
 
                 <div className="space-y-3">
@@ -1753,7 +1753,7 @@ export function RiskAlertSubscriptionStitchPage() {
                       <div className="flex items-center gap-2">
                         <span className="w-2.5 h-2.5 rounded-full bg-error shadow-sm"></span>
                         <span className="text-sm font-bold text-on-surface">Critical Breaches</span>
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-error-container text-on-error-container">
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-error-container text-destructive-foreground-container">
                           SEV-1
                         </span>
                       </div>
@@ -1894,13 +1894,13 @@ export function RiskAlertSubscriptionStitchPage() {
                           )
                         }
                       >
-                        <MsIcon name="volume_up" className="text-[16px] text-primary" />
+                        <PortalIcon name="volume_up" className="text-[16px] text-primary" />
                         <span>Test Audio</span>
                       </button>
                     </div>
                     {audioStatusMsg && (
                       <div className="text-[11px] text-primary mt-1.5 flex items-center gap-1">
-                        <MsIcon name="graphic_eq" className="text-[13px]" />
+                        <PortalIcon name="graphic_eq" className="text-[13px]" />
                         <span>{audioStatusMsg}</span>
                       </div>
                     )}
@@ -1911,7 +1911,7 @@ export function RiskAlertSubscriptionStitchPage() {
                         <span className="text-xs font-bold text-on-surface">
                           Auto-Freeze Ingress on Cascades
                         </span>
-                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-primary text-on-primary uppercase">
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-primary text-primary-foreground uppercase">
                           Hard Guard
                         </span>
                       </div>
@@ -1927,7 +1927,7 @@ export function RiskAlertSubscriptionStitchPage() {
                         type="checkbox"
                         onChange={(e) => setAutoFreezeCascades(e.target.checked)}
                       />
-                      <div className="w-11 h-6 bg-surface-dim rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-11 h-6 bg-surface-dim rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
                 </div>
@@ -1961,7 +1961,7 @@ export function RiskAlertSubscriptionStitchPage() {
                         type="checkbox"
                         onChange={(e) => setMuteHeartbeat(e.target.checked)}
                       />
-                      <div className="w-11 h-6 bg-surface-dim rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                      <div className="w-11 h-6 bg-surface-dim rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface-container-lowest after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </div>
 
@@ -1981,7 +1981,7 @@ export function RiskAlertSubscriptionStitchPage() {
                       >
                         <div className="space-y-1 min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-on-primary-fixed-variant">
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-primary-foreground-fixed-variant">
                               {ov.account}
                             </span>
                             <span className="text-xs font-semibold text-on-surface truncate">
@@ -2002,7 +2002,7 @@ export function RiskAlertSubscriptionStitchPage() {
                             });
                           }}
                         >
-                          <MsIcon name="close" className="text-[16px]" />
+                          <PortalIcon name="close" className="text-[16px]" />
                         </button>
                       </div>
                     ))}
@@ -2034,14 +2034,14 @@ export function RiskAlertSubscriptionStitchPage() {
                         />
                         <div className="flex justify-end gap-2">
                           <button
-                            className="px-3 py-1 rounded-lg text-xs text-tsc"
+                            className="px-3 py-1 rounded-lg text-xs text-muted-foreground"
                             type="button"
                             onClick={() => setShowAddOverride(false)}
                           >
                             Cancel
                           </button>
                           <button
-                            className="px-3 py-1 rounded-lg bg-primary text-on-primary text-xs font-semibold"
+                            className="px-3 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-semibold"
                             type="button"
                             onClick={() => {
                               if (!newOverrideAccount.trim() || !newOverrideNote.trim()) return;
@@ -2066,11 +2066,11 @@ export function RiskAlertSubscriptionStitchPage() {
                       </div>
                     ) : (
                       <button
-                        className="w-full py-2.5 rounded-xl border border-dashed border-outline-variant hover:bg-surface-container text-xs font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors mt-2"
+                        className="w-full py-2.5 rounded-xl border border-dashed border-border hover:bg-surface-container text-xs font-semibold text-primary flex items-center justify-center gap-1.5 transition-colors mt-2"
                         type="button"
                         onClick={() => setShowAddOverride(true)}
                       >
-                        <MsIcon name="add_circle" className="text-[16px]" />
+                        <PortalIcon name="add_circle" className="text-[16px]" />
                         Add Temporary Exclusion Rule
                       </button>
                     )}
@@ -2097,7 +2097,7 @@ export function RiskAlertSubscriptionStitchPage() {
                     <span className="text-xs font-mono text-on-surface truncate">
                       https://siem-ingress.terradesk.internal/v2/hooks/risk-surveillance
                     </span>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-on-primary-fixed-variant shrink-0">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-primary-fixed text-primary-foreground-fixed-variant shrink-0">
                       200 OK (0.34ms)
                     </span>
                   </div>
@@ -2107,12 +2107,12 @@ export function RiskAlertSubscriptionStitchPage() {
                       type="button"
                       onClick={() => setWebhookStatusMsg("Handshake ACK 204 received (0.41ms).")}
                     >
-                      <MsIcon name="send" className="text-[16px] text-primary" />
+                      <PortalIcon name="send" className="text-[16px] text-primary" />
                       <span>Test Webhook Ping</span>
                     </button>
                     {webhookStatusMsg && (
                       <span className="text-xs text-primary font-medium flex items-center gap-1">
-                        <MsIcon name="check" className="text-[15px]" />
+                        <PortalIcon name="check" className="text-[15px]" />
                         {webhookStatusMsg}
                       </span>
                     )}
@@ -2123,7 +2123,7 @@ export function RiskAlertSubscriptionStitchPage() {
 
             <footer className="shrink-0 bg-surface-container-low px-7 py-4 flex items-center justify-between shadow-[0_-4px_20px_rgba(46,50,48,0.04)]">
               <button
-                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-tsc hover:text-on-surface hover:bg-surface-container transition-colors flex items-center gap-1.5"
+                className="px-3.5 py-2 rounded-xl text-xs font-semibold text-muted-foreground hover:text-on-surface hover:bg-surface-container transition-colors flex items-center gap-1.5"
                 type="button"
                 onClick={() => {
                   setSev1Channels({ sound: true, push: true, email: true, sms: true });
@@ -2134,7 +2134,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   toast({ title: "Module defaults restored", description: "Baseline risk ingress rules active." });
                 }}
               >
-                <MsIcon name="restart_alt" className="text-[16px]" />
+                <PortalIcon name="restart_alt" className="text-[16px]" />
                 <span>Reset Module Defaults</span>
               </button>
               <div className="flex items-center gap-3">
@@ -2146,7 +2146,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   Cancel
                 </button>
                 <button
-                  className="px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-semibold hover:bg-primary/90 shadow-sm flex items-center gap-2 transition-all"
+                  className="px-5 py-2.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold hover:bg-primary/90 shadow-sm flex items-center gap-2 transition-all"
                   type="button"
                   onClick={() => {
                     recordAudit({
@@ -2163,7 +2163,7 @@ export function RiskAlertSubscriptionStitchPage() {
                   }}
                 >
                   <span>Save &amp; Deploy Preferences</span>
-                  <MsIcon name="check" className="text-[16px]" />
+                  <PortalIcon name="check" className="text-[16px]" />
                 </button>
               </div>
             </footer>

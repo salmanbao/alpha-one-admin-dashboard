@@ -161,7 +161,7 @@ export function NotificationsPage() {
             onClick={markAllRead}
             disabled={unread.length === 0}
           >
-            <CheckCheck className="mr-1 h-4 w-4" /> Mark all read
+            <CheckCheck className="me-1 h-4 w-4" /> Mark all read
           </Button>
         }
       />
@@ -202,7 +202,7 @@ export function NotificationsPage() {
                   className="h-7 px-2 text-xs"
                   onClick={() => setResetConfirmOpen(true)}
                 >
-                  <RotateCcw className="mr-1 h-3 w-3" /> Reset defaults
+                  <RotateCcw className="me-1 h-3 w-3" /> Reset defaults
                 </Button>
               </div>
             </div>
@@ -251,7 +251,7 @@ export function NotificationsPage() {
                         aria-label={`${rule.label} threshold in ${rule.unit}`}
                       />
                       <span className="text-[10px] text-muted-foreground">{rule.unit}</span>
-                      <span className="ml-auto text-[10px] tabular-nums text-muted-foreground">
+                      <span className="ms-auto text-[10px] tabular-nums text-muted-foreground">
                         Current: {rule.currentValue.toLocaleString()} {rule.unit}
                       </span>
                       {breached && (
@@ -305,7 +305,7 @@ export function NotificationsPage() {
               const SevIcon = sevIcon(n.severity);
               const canOpen = Boolean(n.actionHref);
               return (
-                <Card key={n.id} className={n.read ? undefined : "border-l-2 border-l-primary"}>
+                <Card key={n.id} className={n.read ? undefined : "border-s-2 border-s-primary"}>
                   <CardContent className="p-3">
                     <div className="flex items-start gap-3">
                       <SevIcon className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -331,7 +331,7 @@ export function NotificationsPage() {
                             className="h-7 text-xs"
                             onClick={() => markRead(n.id)}
                           >
-                            <Check className="mr-1 h-3 w-3" /> Mark read
+                            <Check className="me-1 h-3 w-3" /> Mark read
                           </Button>
                         ) : null}
                         {canOpen ? (

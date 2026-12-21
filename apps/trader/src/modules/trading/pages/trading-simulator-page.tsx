@@ -504,18 +504,18 @@ export function TradingSimulatorPage() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" onClick={handleLoadAccountStats}>
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="me-1.5 h-4 w-4" />
               Load My Account Stats
             </Button>
             <Button variant="outline" size="sm" asChild>
               <Link href={`/risk-calculator?riskPct=${encodeURIComponent(riskPerTradePct)}`}>
-                <Calculator className="mr-1.5 h-4 w-4" />
+                <Calculator className="me-1.5 h-4 w-4" />
                 Position Size Calc
               </Link>
             </Button>
             <Button size="sm" asChild>
               <Link href="/web-terminal">
-                <Activity className="mr-1.5 h-4 w-4" />
+                <Activity className="me-1.5 h-4 w-4" />
                 Open Web Terminal
               </Link>
             </Button>
@@ -809,9 +809,9 @@ export function TradingSimulatorPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Drawdown Depth</TableHead>
-                  <TableHead className="text-right">Dollar Loss</TableHead>
-                  <TableHead className="text-right">Gain Needed to Recover</TableHead>
-                  <TableHead className="text-right">Est. Recovery Trades</TableHead>
+                  <TableHead className="text-end">Dollar Loss</TableHead>
+                  <TableHead className="text-end">Gain Needed to Recover</TableHead>
+                  <TableHead className="text-end">Est. Recovery Trades</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="text-xs font-mono">
@@ -830,18 +830,18 @@ export function TradingSimulatorPage() {
                       <TableCell className="font-semibold">
                         -{ddPct}%
                         {exceedsMax ? (
-                          <Badge variant="destructive" className="ml-2 text-[10px] font-sans">
+                          <Badge variant="destructive" className="ms-2 text-[10px] font-sans">
                             Breach Zone
                           </Badge>
                         ) : null}
                       </TableCell>
-                      <TableCell className="text-right text-destructive">
+                      <TableCell className="text-end text-destructive">
                         -{formatUsd(lossUsd)}
                       </TableCell>
-                      <TableCell className="text-right font-semibold text-foreground">
+                      <TableCell className="text-end font-semibold text-foreground">
                         +{gainNeededPct.toFixed(2)}%
                       </TableCell>
-                      <TableCell className="text-right text-muted-foreground">
+                      <TableCell className="text-end text-muted-foreground">
                         {tradesToRecover !== null ? `~${tradesToRecover} trades` : "N/A (≤0R)"}
                       </TableCell>
                     </TableRow>

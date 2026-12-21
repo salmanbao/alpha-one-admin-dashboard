@@ -267,7 +267,7 @@ export function AttentionCenter() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setShowResolvedCrossApp((v) => !v)}
-                className="ml-auto h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                className="ms-auto h-7 px-2.5 text-xs text-muted-foreground hover:text-foreground"
               >
                 {showResolvedCrossApp ? "Hide Resolved" : `Show Resolved (${resolvedCrossAppCount})`}
               </Button>
@@ -313,7 +313,7 @@ export function AttentionCenter() {
                     <button
                       type="button"
                       onClick={() => navigate(target.view)}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                      className="flex min-w-0 flex-1 items-center gap-3 text-start"
                     >
                       <div className={cn("shrink-0 rounded-lg p-1.5", iconBg)}>
                         <EvIcon className={cn("h-3.5 w-3.5", iconColor)} />
@@ -380,7 +380,7 @@ export function AttentionCenter() {
                         onClick={() => navigate(target.view)}
                       >
                         {target.label}
-                        <ChevronRight className="ml-1 h-3.5 w-3.5" />
+                        <ChevronRight className="ms-1 h-3.5 w-3.5" />
                       </Button>
                     </div>
                   </div>
@@ -412,7 +412,7 @@ export function AttentionCenter() {
                 >
                   <toneStyles.icon className={cn("h-4 w-4 shrink-0", toneStyles.iconColor)} />
                   <span className="text-sm font-semibold text-foreground">{group.label}</span>
-                  <span className={cn("ml-auto font-mono text-xs font-semibold tabular-nums", toneStyles.countColor)}>
+                  <span className={cn("ms-auto font-mono text-xs font-semibold tabular-nums", toneStyles.countColor)}>
                     {group.items.reduce((s, i) => s + (i.count ?? 1), 0)}
                   </span>
                 </CardHeader>
@@ -424,7 +424,7 @@ export function AttentionCenter() {
                         key={item.id}
                         type="button"
                         onClick={() => navigate(item.navigateTo)}
-                        className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40"
+                        className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/40"
                       >
                         <div className={cn("shrink-0 rounded-lg p-1.5", toneStyles.itemIconBg)}>
                           <Icon className={cn("h-3.5 w-3.5", toneStyles.iconColor)} />

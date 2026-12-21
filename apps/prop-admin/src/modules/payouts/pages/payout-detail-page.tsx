@@ -9,7 +9,7 @@
  */
 
 import * as React from "react";
-import { MsIcon } from "@/components/stitch/stitch";
+import { PortalIcon } from "@/components/stitch/stitch";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { formatPermissionRequirement } from "@/lib/platform/prop-role-workspace";
@@ -376,7 +376,7 @@ export function PayoutDetailPage() {
         {/* Compliance Hold Banners */}
         {bl.matched && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3">
-            <MsIcon name="gpp_bad" className="text-[20px] text-rose-600 dark:text-rose-400" />
+            <PortalIcon name="gpp_bad" className="text-[20px] text-rose-600 dark:text-rose-400" />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold text-rose-700 dark:text-rose-300">SANCTIONS / BLACKLIST MATCH</p>
               <p className="text-xs text-rose-700/80 dark:text-rose-300/80">
@@ -387,7 +387,7 @@ export function PayoutDetailPage() {
         )}
         {aml && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3">
-            <MsIcon name="warning" className="text-[20px] text-rose-600 dark:text-rose-400" />
+            <PortalIcon name="warning" className="text-[20px] text-rose-600 dark:text-rose-400" />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold text-rose-700 dark:text-rose-300">
                 AML HOLD · Case {aml.caseId} — {aml.typology}
@@ -401,14 +401,14 @@ export function PayoutDetailPage() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-700 print:hidden"
               onClick={() => navigate("aml-case", { id: aml.caseId })}
             >
-              <MsIcon name="shield" className="text-[14px]" />
+              <PortalIcon name="shield" className="text-[14px]" />
               Open AML Case
             </button>
           </div>
         )}
         {fraud && (
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
-            <MsIcon name="report" className="text-[20px] text-amber-700 dark:text-amber-400" />
+            <PortalIcon name="report" className="text-[20px] text-amber-700 dark:text-amber-400" />
             <div className="min-w-0 flex-1 text-sm">
               <p className="font-semibold text-amber-800 dark:text-amber-300">
                 FRAUD HOLD · {fraud.flagId}
@@ -457,7 +457,7 @@ export function PayoutDetailPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-primary hover:bg-muted transition-colors"
               onClick={() => navigate("payouts")}
             >
-              <MsIcon name="arrow_back" className="text-[16px]" />
+              <PortalIcon name="arrow_back" className="text-[16px]" />
               <span>Back to Payouts</span>
             </button>
             <div className="h-4 w-px bg-border" />
@@ -488,7 +488,7 @@ export function PayoutDetailPage() {
                 onClick={() => copyText(displayRef, "Reference ID")}
                 className="inline-flex items-center gap-1 text-xs text-primary font-semibold hover:bg-muted px-2 py-1 rounded-lg print:hidden"
               >
-                <MsIcon name="content_copy" className="text-[15px]" /> Copy
+                <PortalIcon name="content_copy" className="text-[15px]" /> Copy
               </button>
               <span
                 className={`text-xs font-semibold ${
@@ -540,7 +540,7 @@ export function PayoutDetailPage() {
                   onClick={handleApproveAction}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-40"
                 >
-                  <MsIcon name="verified" className="text-[15px]" />
+                  <PortalIcon name="verified" className="text-[15px]" />
                   <span>
                     {pendingChecker
                       ? "Sign Stage-2 Approval"
@@ -566,7 +566,7 @@ export function PayoutDetailPage() {
                   }
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600/10 text-rose-700 dark:text-rose-400 hover:bg-rose-600/20 disabled:opacity-40"
                 >
-                  <MsIcon name="cancel" className="text-[15px]" />
+                  <PortalIcon name="cancel" className="text-[15px]" />
                   <span>Reject</span>
                 </button>
               </>
@@ -578,7 +578,7 @@ export function PayoutDetailPage() {
                 onClick={handleProcessAction}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-40"
               >
-                <MsIcon name="send" className="text-[15px]" />
+                <PortalIcon name="send" className="text-[15px]" />
                 <span>Process Disbursement</span>
               </button>
             )}
@@ -601,7 +601,7 @@ export function PayoutDetailPage() {
               onClick={handlePrintReceipt}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border hover:bg-muted"
             >
-              <MsIcon name="print" className="text-[15px]" />
+              <PortalIcon name="print" className="text-[15px]" />
               <span>Print Receipt</span>
             </button>
             <button
@@ -609,7 +609,7 @@ export function PayoutDetailPage() {
               onClick={downloadReceipt}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90"
             >
-              <MsIcon name="download" className="text-[15px]" />
+              <PortalIcon name="download" className="text-[15px]" />
               <span>Download</span>
             </button>
           </div>
@@ -760,7 +760,7 @@ export function PayoutDetailPage() {
                 </div>
               </div>
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-start text-xs">
                   <thead className="bg-muted/50 text-xs font-medium text-muted-foreground">
                     <tr>
                       <th className="px-3 py-2 font-medium">Timestamp</th>
@@ -838,7 +838,7 @@ export function PayoutDetailPage() {
                   <span className="text-[11px] font-medium text-muted-foreground block">Lifetime payouts</span>
                   <span className="font-bold tabular-nums">{approvedLifetime.length} approved/paid</span>
                 </div>
-                <div className="text-right">
+                <div className="text-end">
                   <span className="text-[11px] font-medium text-muted-foreground block">Gross volume</span>
                   <span className="font-mono font-bold tabular-nums text-primary">{formatCurrency(lifetimeVolume, currency)}</span>
                 </div>
@@ -912,7 +912,7 @@ export function PayoutDetailPage() {
         </div>
 
         {/* Sticky Footer Action Bar */}
-        <div className="fixed bottom-0 left-0 lg:left-72 right-0 bg-card/95 backdrop-blur-md border-t z-40 px-6 py-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
+        <div className="fixed bottom-0 start-0 lg:start-72 end-0 bg-card/95 backdrop-blur-md border-t z-40 px-6 py-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <div className="flex items-center gap-3 text-xs">
             <span className="font-mono font-semibold text-foreground">{displayRef}</span>
             <span aria-hidden="true" className="text-muted-foreground">·</span>
@@ -950,7 +950,7 @@ export function PayoutDetailPage() {
       {/* Add Forensic Note Drawer */}
       {noteDrawerOpen && (
         <div className="fixed inset-0 z-50 bg-black/45 flex justify-end">
-          <div className="w-full max-w-md h-full bg-card text-foreground shadow-2xl flex flex-col justify-between border-l">
+          <div className="w-full max-w-md h-full bg-card text-foreground shadow-2xl flex flex-col justify-between border-s">
             <div className="p-5 border-b flex items-start justify-between">
               <div>
                 <h2 className="text-base font-bold">Add Audit Note</h2>
@@ -959,7 +959,7 @@ export function PayoutDetailPage() {
                 </p>
               </div>
               <button type="button" onClick={() => setNoteDrawerOpen(false)} aria-label="Close note drawer" className="text-muted-foreground hover:text-foreground">
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
@@ -986,7 +986,7 @@ export function PayoutDetailPage() {
                   <button
                     type="button"
                     onClick={() => setNoteVisibility("internal")}
-                    className={`rounded-lg border p-2.5 text-left ${noteVisibility === "internal" ? "border-primary bg-primary/5" : ""}`}
+                    className={`rounded-lg border p-2.5 text-start ${noteVisibility === "internal" ? "border-primary bg-primary/5" : ""}`}
                   >
                     <p className="font-semibold">Internal only</p>
                     <p className="text-[11px] text-muted-foreground">Desk &amp; compliance staff</p>
@@ -994,7 +994,7 @@ export function PayoutDetailPage() {
                   <button
                     type="button"
                     onClick={() => setNoteVisibility("public")}
-                    className={`rounded-lg border p-2.5 text-left ${noteVisibility === "public" ? "border-primary bg-primary/5" : ""}`}
+                    className={`rounded-lg border p-2.5 text-start ${noteVisibility === "public" ? "border-primary bg-primary/5" : ""}`}
                   >
                     <p className="font-semibold">Trader visible</p>
                     <p className="text-[11px] text-muted-foreground">Shown on portal receipt</p>
@@ -1070,7 +1070,7 @@ export function PayoutDetailPage() {
                 <p className="text-xs text-muted-foreground">{displayName} · Ref {displayRef}</p>
               </div>
               <button type="button" onClick={() => setInvoiceOpen(false)} className="text-muted-foreground">
-                <MsIcon name="close" className="text-[18px]" />
+                <PortalIcon name="close" className="text-[18px]" />
               </button>
             </div>
             <div className="rounded-xl bg-muted/30 p-4 text-xs space-y-2">

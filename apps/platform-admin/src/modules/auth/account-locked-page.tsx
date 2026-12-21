@@ -182,7 +182,7 @@ export function AccountLockedPage({ onBack }: { onBack?: () => void }) {
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm">
               <a href={supportHref}>
-                <Clock className="mr-1.5 h-3.5 w-3.5" /> Contact security
+                <Clock className="me-1.5 h-3.5 w-3.5" /> Contact security
               </a>
             </Button>
             {onBack ? (

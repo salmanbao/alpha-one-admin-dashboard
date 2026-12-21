@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { useUiPreferences } from "@/lib/use-ui-preferences";
 import {
   getActiveAccount,
   useTraderStore,
@@ -86,18 +87,39 @@ export function PageHeader({
   description,
   actions,
   badge,
+  breadcrumbs,
 }: {
   title: string;
   description: string;
   actions?: React.ReactNode;
   badge?: React.ReactNode;
+  breadcrumbs?: Array<{ label: string; href?: string }>;
 }) {
+  const { translateCopy } = useUiPreferences();
+  const localizedTitle = translateCopy(title);
+
   return (
     <div className="flex flex-col gap-3 pb-1 sm:flex-row sm:items-end sm:justify-between">
       <div className="space-y-1">
+        {breadcrumbs && breadcrumbs.length > 0 ? (
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+            {breadcrumbs.map((crumb, idx) => (
+              <span key={`${crumb.label}-${idx}`} className="inline-flex items-center gap-1.5">
+                {idx > 0 ? <span aria-hidden="true">/</span> : null}
+                {crumb.href ? (
+                  <Link href={crumb.href} className="hover:text-foreground hover:underline">
+                    {translateCopy(crumb.label)}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-foreground">{translateCopy(crumb.label)}</span>
+                )}
+              </span>
+            ))}
+          </nav>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-semibold tracking-tight text-foreground text-balance">
-            {title}
+            {localizedTitle}
           </h1>
           {badge}
         </div>
@@ -118,6 +140,7 @@ export function AccountContextBar({
   showEquity?: boolean;
 }) {
   const store = useTraderStore();
+  const { t } = useUiPreferences();
   const active = getActiveAccount(store);
   const netReturnPct = Number(
     (((active.equity - active.startingBalance) / active.startingBalance) * 100).toFixed(2),
@@ -143,7 +166,7 @@ export function AccountContextBar({
       <div className="flex flex-wrap items-center gap-4">
         {showEquity ? (
           <div className="flex items-baseline gap-1.5">
-            <span className="text-muted-foreground">Equity</span>
+            <span className="text-muted-foreground">{t("kpi.equity", "Equity")}</span>
             <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
               {formatUsd(active.equity)}
             </span>
@@ -164,7 +187,7 @@ export function AccountContextBar({
           href={`/account-detail?id=${active.id}`}
           className="font-medium text-primary whitespace-nowrap hover:underline"
         >
-          Inspect account →
+          {t("action.inspect_account", "Inspect account")} →
         </Link>
       </div>
     </div>
