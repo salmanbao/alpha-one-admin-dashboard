@@ -10,7 +10,7 @@ import {
   isFullWidthWidget,
   packWidgetPlacements,
   shouldAttentionGroupSpanFull,
-} from "./overview-layout.ts";
+} from "./overview-layout";
 
 describe("Prop Firm Admin Overview layout invariants", () => {
   it("gives full width to metrics, tables, alerts, AI panels, and promotes solo charts to full width", () => {

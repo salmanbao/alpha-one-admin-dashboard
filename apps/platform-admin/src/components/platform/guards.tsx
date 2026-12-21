@@ -13,6 +13,7 @@ import { AlertTriangle, Ban, Loader2, PackageX, Lock } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { isModuleEnabledSafe } from "./guard-utils";
+import { PlatformPageSkeleton } from "./page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 

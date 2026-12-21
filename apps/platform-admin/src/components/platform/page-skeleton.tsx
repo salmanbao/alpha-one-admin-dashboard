@@ -9,14 +9,18 @@ import { cn } from "@/lib/utils";
  * Reusable Platform Admin page loading skeleton for consistent loading states across fleet views.
  */
 export function PlatformPageSkeleton({
-  kpiCount = 4,
-  rows = 5,
+  variant = "table",
+  kpiCount,
+  rows,
   className,
 }: {
+  variant?: "overview" | "table" | "cards" | "analytics" | "default";
   kpiCount?: number;
   rows?: number;
   className?: string;
 }) {
+  const resolvedKpis = kpiCount ?? 4;
+  const resolvedRows = rows ?? (variant === "cards" ? 3 : 5);
   return (
     <div aria-busy="true" aria-label="Loading platform console" className={cn("space-y-5 p-1", className)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -26,18 +30,32 @@ export function PlatformPageSkeleton({
         </div>
         <Skeleton className="h-9 w-36" />
       </div>
-      {kpiCount > 0 ? (
+      {resolvedKpis > 0 ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: kpiCount }).map((_, idx) => (
+          {Array.from({ length: resolvedKpis }).map((_, idx) => (
             <Skeleton key={idx} className="h-24 rounded-xl" />
           ))}
         </div>
       ) : null}
-      <div className="space-y-2.5 rounded-xl border border-border/70 bg-card p-4">
-        {Array.from({ length: rows }).map((_, idx) => (
-          <Skeleton key={idx} className="h-10 w-full rounded-lg" />
-        ))}
-      </div>
+      {variant === "analytics" || variant === "overview" ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Skeleton className="h-56 rounded-xl" />
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
+      ) : null}
+      {variant === "cards" ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: resolvedRows }).map((_, idx) => (
+            <Skeleton key={idx} className="h-32 rounded-xl" />
+          ))}
+        </div>
+      ) : (
+        <div className="space-y-2.5 rounded-xl border border-border/70 bg-card p-4">
+          {Array.from({ length: resolvedRows }).map((_, idx) => (
+            <Skeleton key={idx} className="h-10 w-full rounded-lg" />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
