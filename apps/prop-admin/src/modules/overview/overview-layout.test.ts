@@ -2,62 +2,87 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   PRIMARY_KPI_LIMIT,
+  computeWidgetSpanMap,
   getActionGridClasses,
   getAttentionGridClasses,
   getKpiGridClasses,
+  getRecommendedGridHeight,
+  isFullWidthWidget,
   packWidgetPlacements,
   shouldAttentionGroupSpanFull,
 } from "./overview-layout.ts";
 
 describe("Prop Firm Admin Overview layout invariants", () => {
-  it("packs 12-column widgets with zero vertical overlap and equalized row baselines", () => {
-    const packed = packWidgetPlacements([
-      { id: "w1", w: 6, h: 3 },
-      { id: "w2", w: 6, h: 4 },
-      { id: "w3", w: 6, h: 3 },
-      { id: "w4", w: 6, h: 3 },
-      { id: "w5", w: 6, h: 2 },
+  it("gives full width to metrics, tables, alerts, AI panels, and promotes solo charts to full width", () => {
+    assert.equal(isFullWidthWidget("metric", 6), true);
+    assert.equal(isFullWidthWidget("table", 6), true);
+    assert.equal(isFullWidthWidget("alert", 6), true);
+    assert.equal(isFullWidthWidget("ai", 6), true);
+    assert.equal(isFullWidthWidget("chart", 6), false);
+    assert.equal(isFullWidthWidget("chart", 12), true);
+
+    const spans = computeWidgetSpanMap([
+      { id: "overview", category: "metric", defaultW: 12 },
+      { id: "chart-1", category: "chart", defaultW: 6 },
+      { id: "chart-2", category: "chart", defaultW: 6 },
+      { id: "chart-solo", category: "chart", defaultW: 6 },
+      { id: "queue", category: "table", defaultW: 6 },
     ]);
 
-    assert.equal(packed.length, 5);
+    assert.deepEqual(spans, {
+      overview: "full",
+      "chart-1": "half",
+      "chart-2": "half",
+      "chart-solo": "full",
+      queue: "full",
+    });
 
-    // Row 1: w1 + w2 share y=0 and equalized height h=4
-    assert.deepEqual(packed[0], { widgetId: "w1", x: 0, y: 0, w: 6, h: 4 });
-    assert.deepEqual(packed[1], { widgetId: "w2", x: 6, y: 0, w: 6, h: 4 });
-
-    // Row 2: starts at y=4 (previous row maxH), zero overlap with Row 1
-    assert.deepEqual(packed[2], { widgetId: "w3", x: 0, y: 4, w: 6, h: 3 });
-    assert.deepEqual(packed[3], { widgetId: "w4", x: 6, y: 4, w: 6, h: 3 });
-
-    // Row 3: solo trailing widget expands cleanly to full 12 columns
-    assert.deepEqual(packed[4], { widgetId: "w5", x: 0, y: 7, w: 12, h: 2 });
+    const forcedFull = computeWidgetSpanMap(
+      [
+        { id: "chart-1", category: "chart", defaultW: 6 },
+        { id: "chart-2", category: "chart", defaultW: 6 },
+      ],
+      true,
+    );
+    assert.deepEqual(forcedFull, { "chart-1": "full", "chart-2": "full" });
   });
 
-  it("fills trailing unused columns on multi-item rows so every row is flush right", () => {
+  it("enforces generous non-clipped GridStack heights by widget category", () => {
+    assert.equal(getRecommendedGridHeight("metric", 1), 3);
+    assert.equal(getRecommendedGridHeight("chart", 2), 4);
+    assert.equal(getRecommendedGridHeight("table", 2), 5);
+    assert.equal(getRecommendedGridHeight("alert", 2), 5);
+    assert.equal(getRecommendedGridHeight("chart", 6), 6);
+  });
+
+  it("packs 12-column widgets with zero vertical overlap, equalized row baselines, and full-width tables", () => {
     const packed = packWidgetPlacements([
-      { id: "a", w: 4, h: 3 },
-      { id: "b", w: 4, h: 3 },
-      { id: "c", w: 8, h: 3 },
+      { id: "w1", w: 6, h: 2, category: "chart" },
+      { id: "w2", w: 6, h: 5, category: "chart" },
+      { id: "w3", w: 6, h: 2, category: "table" },
+      { id: "w4", w: 6, h: 2, category: "chart" },
     ]);
 
-    // Row 1 has a (w=4) + b (w=4) -> b absorbs 4 remainder cols -> total 12
-    assert.equal(packed[0].x, 0);
-    assert.equal(packed[0].w, 4);
-    assert.equal(packed[1].x, 4);
-    assert.equal(packed[1].w, 8);
-    assert.equal(packed[0].w + packed[1].w, 12);
+    assert.equal(packed.length, 4);
 
-    // Row 2 has solo c -> expands to 12 at y=3
-    assert.deepEqual(packed[2], { widgetId: "c", x: 0, y: 3, w: 12, h: 3 });
+    // Row 1: w1 + w2 share y=0 and equalized height h=5
+    assert.deepEqual(packed[0], { widgetId: "w1", x: 0, y: 0, w: 6, h: 5 });
+    assert.deepEqual(packed[1], { widgetId: "w2", x: 6, y: 0, w: 6, h: 5 });
+
+    // Row 2: table expands to full 12 columns and height 5 at y=5
+    assert.deepEqual(packed[2], { widgetId: "w3", x: 0, y: 5, w: 12, h: 5 });
+
+    // Row 3: solo trailing chart expands cleanly to full 12 columns at y=10
+    assert.deepEqual(packed[3], { widgetId: "w4", x: 0, y: 10, w: 12, h: 4 });
   });
 
   it("never produces overlapping rectangles for mixed widget sizes", () => {
     const packed = packWidgetPlacements([
-      { id: "k1", w: 12, h: 2 },
-      { id: "k2", w: 4, h: 5 },
-      { id: "k3", w: 4, h: 3 },
-      { id: "k4", w: 4, h: 4 },
-      { id: "k5", w: 6, h: 3 },
+      { id: "k1", w: 12, h: 1, category: "metric" },
+      { id: "k2", w: 4, h: 2, category: "chart" },
+      { id: "k3", w: 4, h: 3, category: "chart" },
+      { id: "k4", w: 4, h: 4, category: "chart" },
+      { id: "k5", w: 6, h: 2, category: "table" },
     ]);
 
     for (let i = 0; i < packed.length; i++) {

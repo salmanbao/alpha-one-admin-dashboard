@@ -275,31 +275,33 @@ export function DonutSeries({
   const total = data.reduce((s, d) => s + d.value, 0);
   const chartData = data.map((d) => ({ name: d.label, value: d.value, fill: d.color }));
   return (
-    <div className="flex flex-col items-center gap-2 sm:flex-row" style={{ minHeight: height }}>
-      <ChartFrame
-        height={height}
-        label={
-          label ??
-          `Donut chart — ${data
-            .map((d) => `${d.label}: ${d.value}`)
-            .join(", ")}. Total ${total}`
-        }
-      >
-        <PieChart>
-          <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={50} outerRadius={75} paddingAngle={2} isAnimationActive={false}>
-            {chartData.map((d, i) => (
-              <Cell key={i} fill={d.fill} />
-            ))}
-          </Pie>
-          <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} />
-        </PieChart>
-      </ChartFrame>
-      <div className="flex flex-col gap-1 text-xs">
+    <div className="flex w-full flex-col items-center gap-4 sm:flex-row" style={{ minHeight: height }}>
+      <div className="w-full min-w-0 flex-1">
+        <ChartFrame
+          height={height}
+          label={
+            label ??
+            `Donut chart — ${data
+              .map((d) => `${d.label}: ${d.value}`)
+              .join(", ")}. Total ${total}`
+          }
+        >
+          <PieChart>
+            <Pie data={chartData} dataKey="value" nameKey="name" innerRadius={52} outerRadius={78} paddingAngle={2} isAnimationActive={false}>
+              {chartData.map((d, i) => (
+                <Cell key={i} fill={d.fill} />
+              ))}
+            </Pie>
+            <Tooltip contentStyle={tooltipStyle} formatter={(v: number) => formatValue ? formatValue(v) : v} />
+          </PieChart>
+        </ChartFrame>
+      </div>
+      <div className="flex w-full shrink-0 flex-col gap-2 text-xs sm:w-48">
         {data.map((d) => (
           <div key={d.label} className="flex items-center gap-2">
-            <span className="h-2 w-2 rounded-sm" style={{ background: d.color }} />
-            <span className="text-muted-foreground">{d.label}</span>
-            <span className="ml-auto font-medium text-foreground">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: d.color }} />
+            <span className="truncate text-muted-foreground">{d.label}</span>
+            <span className="ml-auto shrink-0 font-mono font-semibold tabular-nums text-foreground">
               {total ? Math.round((d.value / total) * 100) : 0}%
             </span>
           </div>

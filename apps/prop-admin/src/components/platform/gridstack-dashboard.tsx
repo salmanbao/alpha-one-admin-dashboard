@@ -1,39 +1,46 @@
 "use client";
 
 /**
- * PFaaS Platform — GridStack Dashboard (UX Constitution §23)
+ * PFaaS Platform — Analytics & Module Widgets Dashboard Grid
  *
- * Drag-and-drop, resizable dashboard widgets powered by GridStack.
+ * Default viewing mode renders a spacious, full-natural-height adaptive CSS Grid
+ * organized by module section so every KPI strip, table, approval queue, and
+ * chart renders at its full width and full natural height with zero vertical
+ * clipping or cramped inner scrollbars.
  *
- * Permission model:
- * Super Admin CAN edit layout (drag, resize, add/remove)
- * - Prop Admin, Trader, and all other users CANNOT edit layout — read-only grid
- * - Layouts are persisted per-tenant to localStorage
- *
- * The grid is always rendered as GridStack, but `staticGrid` flag controls
- * whether drag/resize is enabled based on the current user's application.
+ * Operators can switch between:
+ * - Balanced 2-Column Grid (KPI strips, tables, alerts & solo charts span 100%
+ *   width; paired charts sit side-by-side at full breathing room)
+ * - Full-Width Stack (every widget spans 100% edge-to-edge)
+ * - Interactive GridStack Edit Mode (for Firm Admins with `settings.manage`
+ *   to drag/resize custom layouts, persisted under a v2 storage key with
+ *   generous unclipped row heights).
  */
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { resolveDashboardLayout, resolveWidgets, type ResolvedWidget } from "@/lib/platform/dashboard-engine";
-import { packWidgetPlacements } from "@/modules/overview/overview-layout";
+import {
+  computeWidgetSpanMap,
+  packWidgetPlacements,
+} from "@/modules/overview/overview-layout";
 import { moduleRegistry } from "@/lib/platform/module-registry";
-import { ModuleErrorBoundary, WidgetSkeleton, EmptyState } from "@/components/platform/guards";
+import { ModuleErrorBoundary, EmptyState } from "@/components/platform/guards";
 import { Button } from "@pfaas/ui/button";
 import {
+  Columns2,
   LayoutGrid,
-  Settings2,
-  RotateCcw,
   Lock,
+  RotateCcw,
+  Rows3,
+  Settings2,
   Unlock,
 } from "lucide-react";
 import { cn } from "@pfaas/ui/cn";
 import { toast } from "@pfaas/ui/use-toast";
 
-// GridStack types (simplified — we use the JS API directly)
 interface GridStackNode {
   id: string;
   x: number;
@@ -43,7 +50,6 @@ interface GridStackNode {
 }
 
 interface GridStackStatic {
-  // GridStack v11+ signature: options first, element (or selector) second
   init(opts?: Record<string, unknown>, elOrString?: HTMLElement | string): GridStackInstance;
 }
 type GridStackInstance = {
@@ -60,19 +66,19 @@ type GridStackInstance = {
   update(el: HTMLElement, options: Record<string, unknown>): void;
 };
 
-// Layout storage key per tenant (repo-wide `pfaas:demo:` convention)
-const LAYOUT_KEY = (tenantId: string) => `pfaas:demo:grid-layout:${tenantId}`;
-// Dashboard-Manager layout key per tenant+role (takes priority when present)
-const DM_LAYOUT_KEY = (tenantId: string, roleId: string) => `pfaas:dashboardLayout:${tenantId}:${roleId}`;
+// Versioned v2 layout storage key so older cramped h=1/h=2 cached layouts do not clip widgets
+const LAYOUT_KEY = (tenantId: string) => `pfaas:demo:grid-layout:v2:${tenantId}`;
+const DM_LAYOUT_KEY = (tenantId: string, roleId: string) =>
+  `pfaas:dashboardLayout:v2:${tenantId}:${roleId}`;
 
 function loadLayout(tenantId: string): GridStackNode[] | null {
   if (typeof window === "undefined") return null;
   try {
-    const stored =
-      window.localStorage.getItem(LAYOUT_KEY(tenantId)) ??
-      window.localStorage.getItem(`pfaas:gridLayout:${tenantId}`);
+    const stored = window.localStorage.getItem(LAYOUT_KEY(tenantId));
     if (stored) return JSON.parse(stored);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return null;
 }
 
@@ -81,7 +87,9 @@ function loadDmLayout(tenantId: string, roleId: string): GridStackNode[] | null 
   try {
     const stored = window.localStorage.getItem(DM_LAYOUT_KEY(tenantId, roleId));
     if (stored) return JSON.parse(stored);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   return null;
 }
 
@@ -89,7 +97,9 @@ function saveLayoutTo(key: string, layout: GridStackNode[]) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, JSON.stringify(layout));
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }
 
 export function DashboardGrid() {
@@ -97,34 +107,29 @@ export function DashboardGrid() {
   const tenantId = runtime.tenant?.id ?? "platform";
   const roleId = runtime.user.roles[0] ?? "anon";
 
-  // Check if this tenant+role's layout is locked by platform admin
   const isLayoutLocked = (() => {
     if (typeof window === "undefined") return false;
     try {
       return window.localStorage.getItem(`pfaas:dashboardLock:${tenantId}:${roleId}`) === "true";
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   })();
 
-  // Firm Owners / admins with `settings.manage` can toggle Edit Layout
-  // (drag/resize/reset), persisted to `pfaas:demo:grid-layout:${tid}` unless
-  // locked by Platform Admin.
   const canEdit = !isLayoutLocked && hasPermission(runtime.user, "settings.manage");
 
-  // Compute resolved widgets (with hidden filter)
   const layout = resolveDashboardLayout(runtime, hiddenWidgets);
   const widgets = resolveWidgets(runtime, layout);
 
-  // GridStack state
   const gridRef = useRef<HTMLDivElement>(null);
   const gridInstanceRef = useRef<GridStackInstance | null>(null);
   const [editMode, setEditMode] = useState(false);
+  const [layoutDensity, setLayoutDensity] = useState<"balanced" | "full">("balanced");
   const [moduleFilter, setModuleFilter] = useState<string>("all");
   const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
     typeof window !== "undefined" ? window.innerWidth < 768 : false,
   );
 
-  // Track `< 768px` viewport width so mobile renders a clean single-column
-  // vertical flex stack instead of squishing a 12-column GridStack layout.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const mq = window.matchMedia("(max-width: 767px)");
@@ -135,19 +140,25 @@ export function DashboardGrid() {
   }, []);
 
   const enabledModules = moduleRegistry.getEnabledModules(runtime);
-  const byModule = new Map<string, ResolvedWidget[]>();
-  for (const w of widgets) {
-    const arr = byModule.get(w.definition.module) ?? [];
-    arr.push(w);
-    byModule.set(w.definition.module, arr);
-  }
-  const orderedSections = enabledModules
-    .filter((m) => byModule.has(m.manifest.id))
-    .map((m) => ({ module: m, items: byModule.get(m.manifest.id)! }));
+  const { byModule, orderedSections } = useMemo(() => {
+    const map = new Map<string, ResolvedWidget[]>();
+    for (const w of widgets) {
+      const arr = map.get(w.definition.module) ?? [];
+      arr.push(w);
+      map.set(w.definition.module, arr);
+    }
+    const sections = enabledModules
+      .filter((m) => map.has(m.manifest.id))
+      .map((m) => ({ module: m, items: map.get(m.manifest.id)! }));
+    return { byModule: map, orderedSections: sections };
+  }, [widgets, enabledModules]);
 
-  // Reset filter gracefully if the selected module is no longer present (e.g. after role switch)
   const effectiveFilter =
     moduleFilter === "all" || byModule.has(moduleFilter) ? moduleFilter : "all";
+  const visibleSections =
+    effectiveFilter === "all"
+      ? orderedSections
+      : orderedSections.filter((s) => s.module.manifest.id === effectiveFilter);
   const visibleWidgets =
     effectiveFilter === "all"
       ? widgets
@@ -161,13 +172,13 @@ export function DashboardGrid() {
   const buildNodes = useCallback((): GridStackNode[] => {
     const visibleIds = new Set(visibleWidgets.map((w) => w.definition.id));
 
-    // When filtering to a single module, pack cleanly from the top with equalized rows
     if (effectiveFilter !== "all") {
       return packWidgetPlacements(
         visibleWidgets.map((w) => ({
           id: w.definition.id,
-          w: Math.min(12, Math.max(w.placement.w, 6)),
-          h: Math.max(w.placement.h, 3),
+          w: w.placement.w,
+          h: w.placement.h,
+          category: w.definition.category,
         })),
         12,
       ).map((p) => ({
@@ -200,9 +211,13 @@ export function DashboardGrid() {
       }));
   }, [layout, visibleWidgets, tenantId, roleId, effectiveFilter]);
 
-  // Initialize GridStack on mount + when visible widgets or filter change (desktop >= 768px only)
+  // Mount GridStack ONLY when interactive Edit Layout mode is active on desktop.
+  // Normal viewing mode uses the spacious natural-height CSS Grid so widgets render
+  // at their full width and full natural length without clipping or scrollbars.
+  const useGridStackEdit = editMode && canEdit && !isMobileViewport;
+
   useEffect(() => {
-    if (isMobileViewport) {
+    if (!useGridStackEdit) {
       setWidgetMounts([]);
       return;
     }
@@ -216,7 +231,6 @@ export function DashboardGrid() {
       if (!gridRef.current) return;
 
       gridRef.current.innerHTML = "";
-
       const nodes = buildNodes();
 
       for (const node of nodes) {
@@ -237,11 +251,11 @@ export function DashboardGrid() {
       grid = GridStack.init(
         {
           column: 12,
-          cellHeight: 80,
+          cellHeight: 96,
           margin: 12,
-          staticGrid: !(allowMutate && editMode),
-          disableResize: !(allowMutate && editMode),
-          disableDrag: !(allowMutate && editMode),
+          staticGrid: false,
+          disableResize: false,
+          disableDrag: false,
           animate: true,
           float: false,
         },
@@ -255,7 +269,9 @@ export function DashboardGrid() {
           try {
             const currentLayout = grid.save(false, false) as GridStackNode[];
             saveLayoutTo(activeLayoutKeyRef.current, currentLayout);
-          } catch {}
+          } catch {
+            /* ignore */
+          }
         }
       };
 
@@ -283,13 +299,13 @@ export function DashboardGrid() {
         try {
           grid.destroy(true);
         } catch {
-          // Safe to ignore when React already unmounted parent container
+          /* safe to ignore */
         }
       }
       gridInstanceRef.current = null;
       setWidgetMounts([]);
     };
-  }, [tenantId, canEdit, visibleWidgets.length, isMobileViewport, effectiveFilter, editMode]);
+  }, [useGridStackEdit, tenantId, canEdit, visibleWidgets.length, effectiveFilter, buildNodes]);
 
   const toggleEditMode = () => {
     if (!canEdit) return;
@@ -298,14 +314,11 @@ export function DashboardGrid() {
     }
     const next = !editMode;
     setEditMode(next);
-    if (gridInstanceRef.current) {
-      gridInstanceRef.current.setStatic(!next);
-    }
     toast({
       title: next ? "Layout editing enabled" : "Layout locked",
       description: next
-        ? "Drag, resize, and rearrange widgets. Changes save automatically."
-        : "Dashboard layout is now locked.",
+        ? "Drag and resize widgets freely. Changes save automatically."
+        : "Returned to full-height spacious widget view.",
     });
   };
 
@@ -315,11 +328,12 @@ export function DashboardGrid() {
       window.localStorage.removeItem(LAYOUT_KEY(tenantId));
       window.localStorage.removeItem(DM_LAYOUT_KEY(tenantId, roleId));
     }
+    setLayoutDensity("balanced");
+    setEditMode(false);
     toast({
       title: "Layout reset",
-      description: "Dashboard restored to default layout. Reloading…",
+      description: "Analytics widgets restored to default full-width arrangement.",
     });
-    setTimeout(() => window.location.reload(), 500);
   };
 
   if (widgets.length === 0) {
@@ -333,9 +347,9 @@ export function DashboardGrid() {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Compact toolbar: module filter + Firm Admin layout controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-border/80 bg-card px-4 py-3 shadow-xs">
+    <div className="space-y-6">
+      {/* Unified Analytics Toolbar: Module Filters + Width Mode + Edit Layout */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card px-4 py-3 shadow-xs">
         {orderedSections.length > 1 ? (
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter widgets by module">
             <button
@@ -349,7 +363,7 @@ export function DashboardGrid() {
                   : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
-              <span>All</span>
+              <span>All Modules</span>
               <span className="tabular-nums opacity-80">{widgets.length}</span>
             </button>
             {orderedSections.map(({ module, items }) => (
@@ -373,83 +387,87 @@ export function DashboardGrid() {
         ) : (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <LayoutGrid className="h-3.5 w-3.5 text-primary" />
-            <span className="font-medium text-foreground">
-              {orderedSections[0]?.module.manifest.name ?? "Dashboard Widgets"}
+            <span className="font-semibold text-foreground">
+              {orderedSections[0]?.module.manifest.name ?? "Analytics Widgets"}
             </span>
             <span className="tabular-nums">· {visibleWidgets.length} widgets</span>
           </div>
         )}
 
-        {canEdit ? (
-          <div className="flex items-center gap-1.5">
-            {editMode ? (
-              <span className="hidden items-center gap-1 text-xs text-primary sm:inline-flex">
-                <Unlock className="h-3.5 w-3.5" />
-                Drag &amp; resize active
-              </span>
-            ) : null}
-            <Button
-              size="sm"
-              variant={editMode ? "default" : "outline"}
-              onClick={toggleEditMode}
-              className="h-7 gap-1.5 px-2.5 text-xs"
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Density toggle: Balanced 2-col vs Full-Width stack */}
+          {!editMode ? (
+            <div
+              className="hidden items-center gap-0.5 rounded-lg border border-border/70 bg-muted/40 p-0.5 sm:inline-flex"
+              role="group"
+              aria-label="Widget width layout"
             >
-              {editMode ? <Lock className="h-3 w-3" /> : <Settings2 className="h-3 w-3" />}
-              {editMode ? "Lock Layout" : "Edit Layout"}
-            </Button>
-            {editMode ? (
-              <Button size="sm" variant="ghost" onClick={resetLayout} className="h-7 gap-1 px-2 text-xs">
-                <RotateCcw className="h-3 w-3" /> Reset
+              <button
+                type="button"
+                onClick={() => setLayoutDensity("balanced")}
+                aria-pressed={layoutDensity === "balanced"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  layoutDensity === "balanced"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Columns2 className="h-3.5 w-3.5" />
+                <span>Balanced</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLayoutDensity("full")}
+                aria-pressed={layoutDensity === "full"}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  layoutDensity === "full"
+                    ? "bg-card text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Rows3 className="h-3.5 w-3.5" />
+                <span>Full Width</span>
+              </button>
+            </div>
+          ) : null}
+
+          {canEdit && !isMobileViewport ? (
+            <div className="flex items-center gap-1.5">
+              {editMode ? (
+                <span className="hidden items-center gap-1 text-xs text-primary sm:inline-flex">
+                  <Unlock className="h-3.5 w-3.5" />
+                  Drag &amp; resize active
+                </span>
+              ) : null}
+              <Button
+                size="sm"
+                variant={editMode ? "default" : "outline"}
+                onClick={toggleEditMode}
+                className="h-7 gap-1.5 px-2.5 text-xs"
+              >
+                {editMode ? <Lock className="h-3 w-3" /> : <Settings2 className="h-3 w-3" />}
+                {editMode ? "Done Editing" : "Edit Layout"}
               </Button>
-            ) : null}
-          </div>
-        ) : null}
+              {editMode ? (
+                <Button size="sm" variant="ghost" onClick={resetLayout} className="h-7 gap-1 px-2 text-xs">
+                  <RotateCcw className="h-3 w-3" /> Reset
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
       </div>
 
-      {/* Mobile (<768px) single-column vertical flex stack vs Desktop GridStack */}
-      {isMobileViewport ? (
-        <div className="flex flex-col gap-4">
-          {visibleWidgets.map((widgetDef) => {
-            const Comp = widgetDef.definition.component;
-            const modMeta = moduleRegistry.get(widgetDef.definition.module)?.manifest;
-            return (
-              <div
-                key={`mobile-widget-${widgetDef.definition.id}`}
-                className="overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs"
-              >
-                <ModuleErrorBoundary name={widgetDef.definition.title}>
-                  <div className="flex flex-col">
-                    <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-4 py-2.5">
-                      <h3 className="truncate text-[13px] font-semibold text-foreground">
-                        {widgetDef.definition.title}
-                      </h3>
-                      <span className="shrink-0 text-[11px] capitalize text-muted-foreground">
-                        {modMeta?.name ?? widgetDef.definition.module} · {widgetDef.definition.category}
-                      </span>
-                    </div>
-                    <div className="overflow-x-auto p-4">
-                      <Comp
-                        instanceId={`${widgetDef.definition.id}-mobile`}
-                        widgetId={widgetDef.definition.id}
-                      />
-                    </div>
-                  </div>
-                </ModuleErrorBoundary>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
+      {/* Interactive GridStack Edit Mode OR Spacious Full-Width / Full-Natural-Height Module Sections */}
+      {useGridStackEdit ? (
         <>
-          {/* Compensate for GridStack's 12px outer margin so widget edges align flush with the toolbar */}
           <div className="-mx-3 -mt-3">
             <div
               ref={gridRef}
-              className={cn(
-                "grid-stack",
-                editMode && "grid-stack-edit-mode",
-              )}
-              style={{ minHeight: 200 }}
+              className="grid-stack grid-stack-edit-mode"
+              style={{ minHeight: 240 }}
             />
           </div>
 
@@ -461,15 +479,15 @@ export function DashboardGrid() {
             return createPortal(
               <ModuleErrorBoundary name={widgetDef.definition.title}>
                 <div className="flex h-full flex-col overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2.5">
-                    <h3 className="truncate text-[13px] font-medium text-foreground">
+                  <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-5 py-3">
+                    <h3 className="truncate text-sm font-semibold text-foreground">
                       {widgetDef.definition.title}
                     </h3>
-                    <span className="shrink-0 text-[11px] capitalize text-muted-foreground">
+                    <span className="shrink-0 text-xs capitalize text-muted-foreground">
                       {modMeta?.name ?? widgetDef.definition.module} · {widgetDef.definition.category}
                     </span>
                   </div>
-                  <div className="flex-1 overflow-auto p-4">
+                  <div className="flex-1 overflow-auto p-5">
                     <Comp
                       instanceId={`${widgetDef.definition.id}-${widgetDef.placement.x}-${widgetDef.placement.y}`}
                       widgetId={widgetDef.definition.id}
@@ -482,9 +500,105 @@ export function DashboardGrid() {
             );
           })}
         </>
+      ) : (
+        <div className="space-y-8">
+          {visibleSections.map(({ module, items }) => {
+            const ModIcon = module.manifest.icon;
+            const spanMap = computeWidgetSpanMap(
+              items.map((w) => ({
+                id: w.definition.id,
+                category: w.definition.category,
+                defaultW: w.definition.defaultSize?.w,
+              })),
+              layoutDensity === "full",
+            );
+
+            return (
+              <section
+                key={module.manifest.id}
+                aria-label={`${module.manifest.name} analytics widgets`}
+                className="space-y-4"
+              >
+                {/* Clean section divider header so modules never bleed into a congested soup */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
+                  <div className="flex items-center gap-2.5">
+                    {ModIcon ? (
+                      <span
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md"
+                        style={{
+                          background: `${module.manifest.accentColor}1a`,
+                          color: module.manifest.accentColor,
+                        }}
+                      >
+                        <ModIcon className="h-3.5 w-3.5" />
+                      </span>
+                    ) : null}
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {module.manifest.name}
+                    </h3>
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      · {items.length} widget{items.length === 1 ? "" : "s"}
+                    </span>
+                  </div>
+                  {effectiveFilter === "all" && orderedSections.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setModuleFilter(module.manifest.id)}
+                      className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                    >
+                      Focus module
+                    </button>
+                  ) : null}
+                </div>
+
+                {/* Spacious adaptive grid: 100% full width for metrics/tables/alerts/queues/solo charts,
+                    generous 50/50 split for paired charts, full natural height with zero clipping */}
+                <div
+                  className={cn(
+                    "grid grid-cols-1 items-stretch gap-5",
+                    layoutDensity === "balanced" && "lg:grid-cols-2",
+                  )}
+                >
+                  {items.map((widgetDef) => {
+                    const Comp = widgetDef.definition.component;
+                    const isFull = spanMap[widgetDef.definition.id] === "full";
+                    return (
+                      <article
+                        key={widgetDef.definition.id}
+                        className={cn(
+                          "flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-card shadow-xs transition-colors hover:border-primary/25",
+                          isFull && layoutDensity === "balanced" && "lg:col-span-2",
+                        )}
+                      >
+                        <ModuleErrorBoundary name={widgetDef.definition.title}>
+                          <div className="flex h-full flex-col">
+                            <header className="flex items-center justify-between gap-3 border-b border-border/60 bg-muted/20 px-5 py-3">
+                              <h4 className="truncate text-sm font-semibold text-foreground">
+                                {widgetDef.definition.title}
+                              </h4>
+                              <span className="shrink-0 text-xs capitalize text-muted-foreground">
+                                {widgetDef.definition.category}
+                              </span>
+                            </header>
+                            <div className="flex-1 overflow-x-auto p-5">
+                              <Comp
+                                instanceId={`${widgetDef.definition.id}-${layoutDensity}`}
+                                widgetId={widgetDef.definition.id}
+                              />
+                            </div>
+                          </div>
+                        </ModuleErrorBoundary>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
       )}
 
-      {/* Scoped GridStack widget framing */}
+      {/* Scoped GridStack edit-mode framing */}
       <style jsx global>{`
         .grid-stack {
           --grid-stack-columns: 12;
@@ -502,9 +616,6 @@ export function DashboardGrid() {
           box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.04);
           transition: border-color 180ms ease, box-shadow 180ms ease;
         }
-        .grid-stack-item-content:hover {
-          border-color: color-mix(in srgb, var(--primary) 30%, var(--border));
-        }
         .grid-stack-edit-mode .grid-stack-item-content {
           border: 2px dashed var(--primary);
           border-radius: 0.75rem;
@@ -516,7 +627,7 @@ export function DashboardGrid() {
         .grid-stack-placeholder > .placeholder-content {
           background-color: var(--primary) !important;
           opacity: 0.1 !important;
-          border-radius: var(--radius) !important;
+          border-radius: 0.75rem !important;
         }
         .ui-resizable-handle {
           opacity: 0;
@@ -530,10 +641,4 @@ export function DashboardGrid() {
   );
 }
 
-/**
- * Re-export the real Customize Dashboard dialog (presets, per-widget toggles,
- * export/import) so the Overview page's "Customize" button opens it.
- * The dialog itself lives in dashboard-grid.tsx and operates on the
- * hiddenWidgets set from PlatformContext, which the GridStack grid also honors.
- */
 export { CustomizeDashboardDialog } from "@/components/platform/dashboard-grid";

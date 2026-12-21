@@ -75,7 +75,7 @@ export function LiveEquityCurveWidget() {
   const deltaPct = first ? (delta / first) * 100 : 0;
 
   return (
-    <div className="space-y-2">
+    <div className="flex h-full flex-col justify-between gap-3">
       <div className="flex items-center justify-between">
         <div>
           <div className="flex items-baseline gap-2">
@@ -92,7 +92,7 @@ export function LiveEquityCurveWidget() {
               {delta >= 0 ? "▲" : "▼"} {Math.abs(deltaPct).toFixed(2)}%
             </span>
           </div>
-          <p className="text-[10px] text-muted-foreground">{trader ? "My equity · live" : "Total equity · live"}</p>
+          <p className="text-[11px] text-muted-foreground">{trader ? "My equity · live" : "Total equity · live"}</p>
         </div>
         <div className="flex items-center gap-1.5">
           <span
@@ -104,8 +104,8 @@ export function LiveEquityCurveWidget() {
         </div>
       </div>
       {points.length > 1 ? (
-        <div className="relative">
-          <AreaSeries data={points} xKey="t" yKey="v" color={delta >= 0 ? "#16a34a" : "#dc2626"} height={120} formatValue={(v) => formatCurrency(v, currency)} />
+        <div className="relative flex-1">
+          <AreaSeries data={points} xKey="t" yKey="v" color={delta >= 0 ? "#16a34a" : "#dc2626"} height={172} formatValue={(v) => formatCurrency(v, currency)} />
           {/* Event annotations — mark recent activity as colored dots on the chart */}
           <div className="pointer-events-none absolute inset-0 flex items-end">
             <div className="flex w-full justify-end pr-4 pb-6">
@@ -132,7 +132,7 @@ export function LiveEquityCurveWidget() {
           </div>
         </div>
       ) : (
-        <div className="flex h-[120px] items-center justify-center text-xs text-muted-foreground">
+        <div className="flex h-[172px] items-center justify-center text-xs text-muted-foreground">
           <Activity className="mr-2 h-4 w-4" /> Loading equity data…
         </div>
       )}

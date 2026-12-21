@@ -42,7 +42,8 @@ export function resolveDashboardLayout(
     widgets.map((w) => ({
       id: w.id,
       w: w.defaultSize?.w ?? 6,
-      h: w.defaultSize?.h ?? 3,
+      h: w.defaultSize?.h ?? 4,
+      category: w.category,
     })),
     COLS,
   );

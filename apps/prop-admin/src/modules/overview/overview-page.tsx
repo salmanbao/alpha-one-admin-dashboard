@@ -73,6 +73,7 @@ export function OverviewPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [overviewTab, setOverviewTab] = useState<"operations" | "analytics">("operations");
   const [showAllKpis, setShowAllKpis] = useState(false);
+  const [telemetryExpanded, setTelemetryExpanded] = useState(true);
   // This range applies only to the revenue and net-flow KPIs.
   const [range, setRange] = useState<"7" | "30">("30");
   const term = makeTermResolver(tenant);
@@ -338,56 +339,114 @@ export function OverviewPage() {
                 ) : null}
               </div>
             ) : (
-              <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-                <div className="min-w-0">
-                  <DashboardGrid key={refreshKey} />
-                </div>
-                <aside className="space-y-4 xl:sticky xl:top-20 xl:self-start">
-                  <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-                    <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
-                      <div className="flex items-center gap-2">
-                        <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                        <h2 className="text-sm font-semibold text-foreground">Live Activity</h2>
-                      </div>
+              <div className="space-y-6">
+                {/* 1. Full-Width Live Telemetry Deck — spacious 3-column band instead of a narrow sidebar */}
+                <section
+                  aria-label="Live telemetry streams"
+                  className="space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                      <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Live Telemetry
+                      </h2>
                       <span
-                        className={`text-[11px] font-medium ${
+                        className={`text-xs font-medium ${
                           live.isLive ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
                         }`}
                       >
-                        {live.isLive ? "Active" : "Paused"}
+                        · {live.isLive ? "Streaming" : "Paused"}
                       </span>
                     </div>
-                    <LiveActivityFeedWidget />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+                      aria-expanded={telemetryExpanded}
+                      onClick={() => setTelemetryExpanded((v) => !v)}
+                    >
+                      {telemetryExpanded ? (
+                        <>
+                          <ChevronDown className="h-3.5 w-3.5" />
+                          <span>Collapse telemetry</span>
+                        </>
+                      ) : (
+                        <>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                          <span>Expand telemetry</span>
+                        </>
+                      )}
+                    </Button>
                   </div>
-                  {caps.canSeeMarketTelemetry ? (
-                    <>
-                      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
-                          <div className="flex items-center gap-2">
-                            <TrendingUp className="h-4 w-4 text-primary" />
-                            <h2 className="text-sm font-semibold text-foreground">Live Equity</h2>
+
+                  {telemetryExpanded ? (
+                    <div
+                      className={`grid grid-cols-1 items-stretch gap-5 ${
+                        caps.canSeeMarketTelemetry ? "lg:grid-cols-3" : ""
+                      }`}
+                    >
+                      {caps.canSeeMarketTelemetry ? (
+                        <>
+                          <div className="flex h-full flex-col rounded-xl border border-border/80 bg-card p-5 shadow-xs">
+                            <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                              <div className="flex items-center gap-2">
+                                <TrendingUp className="h-4 w-4 text-primary" />
+                                <h3 className="text-sm font-semibold text-foreground">Live Equity</h3>
+                              </div>
+                              <span className="text-[11px] font-medium text-muted-foreground">
+                                Real-time
+                              </span>
+                            </div>
+                            <div className="flex-1">
+                              <LiveEquityCurveWidget />
+                            </div>
                           </div>
-                          <span className="text-[11px] font-medium text-muted-foreground">
-                            Real-time
+
+                          <div className="flex h-full flex-col rounded-xl border border-border/80 bg-card p-5 shadow-xs">
+                            <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                              <div className="flex items-center gap-2">
+                                <Activity className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+                                <h3 className="text-sm font-semibold text-foreground">Market Feed</h3>
+                              </div>
+                              <span className="text-[11px] font-medium text-muted-foreground">
+                                Streaming
+                              </span>
+                            </div>
+                            <div className="flex-1">
+                              <LivePriceFeedWidget />
+                            </div>
+                          </div>
+                        </>
+                      ) : null}
+
+                      <div className="flex h-full flex-col rounded-xl border border-border/80 bg-card p-5 shadow-xs">
+                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-3">
+                          <div className="flex items-center gap-2">
+                            <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            <h3 className="text-sm font-semibold text-foreground">Live Activity</h3>
+                          </div>
+                          <span
+                            className={`text-[11px] font-medium ${
+                              live.isLive ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"
+                            }`}
+                          >
+                            {live.isLive ? "Active" : "Paused"}
                           </span>
                         </div>
-                        <LiveEquityCurveWidget />
-                      </div>
-                      <div className="rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-border/60 pb-2.5">
-                          <div className="flex items-center gap-2">
-                            <Activity className="h-4 w-4 text-teal-600 dark:text-teal-400" />
-                            <h2 className="text-sm font-semibold text-foreground">Market Feed</h2>
-                          </div>
-                          <span className="text-[11px] font-medium text-muted-foreground">
-                            Streaming
-                          </span>
+                        <div className="flex-1">
+                          <LiveActivityFeedWidget />
                         </div>
-                        <LivePriceFeedWidget />
                       </div>
-                    </>
+                    </div>
                   ) : null}
-                </aside>
+                </section>
+
+                {/* 2. Full-Width Analytics & Module Widgets Workspace */}
+                <section aria-label="Analytics and module widgets" className="min-w-0 w-full">
+                  <DashboardGrid key={refreshKey} />
+                </section>
               </div>
             )}
           </>
