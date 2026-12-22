@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/shell/page-skeleton";
-import { BattleArenaPage } from "../../modules/community/pages/battle-arena-page";
+import { BattlesShell } from "@/modules/battles/battles-shell";
 
 export default function Page() {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <BattleArenaPage />
+      <BattlesShell initialView="lobby" />
     </Suspense>
   );
 }

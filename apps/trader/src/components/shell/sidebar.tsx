@@ -60,6 +60,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useTenantArchetype } from "@/lib/use-tenant-archetype";
 import { useTerminalGovernance } from "@/lib/use-terminal-governance";
+import { useTraderBattlesSuite } from "@/lib/battle-arena-hook";
 import { useUiPreferences } from "@/lib/use-ui-preferences";
 import {
   DEFAULT_EXPANDED_NAV_GROUPS,
@@ -89,6 +90,8 @@ const CORE_TRADER_HREFS = new Set<string>([
   "/performance-analytics",
   "/payout-request",
   "/marketplace",
+  "/battles",
+  "/arena",
 ]);
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -159,8 +162,10 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Community",
     items: [
+      { href: "/battles", label: "Bynix Battles", icon: Trophy, keywords: ["battles", "tournaments", "rookie cup", "sprints", "championship"] },
+      { href: "/arena", label: "Trading Arena", icon: Swords, keywords: ["arena", "1v1", "pvp", "squad", "2v2", "4v4", "elo"] },
       { href: "/competitions", label: "Competitions", icon: Trophy, keywords: ["tournaments", "contests"] },
-      { href: "/battle-arena", label: "Battle Arena", icon: Swords, keywords: ["battle", "1v1", "pvp", "arena"] },
+      { href: "/battle-arena", label: "Battle Arena Hub", icon: Swords, keywords: ["battle", "1v1", "pvp", "arena"] },
       { href: "/leaderboard", label: "Leaderboard", icon: BarChart3, keywords: ["rankings", "top traders"] },
       { href: "/referrals", label: "Referrals", icon: Users, keywords: ["affiliate", "refer"] },
       { href: "/partner-portal", label: "Partner Portal (IB)", icon: ExternalLink, keywords: ["partner", "ib", "utm", "postback", "vanity coupon"] },
@@ -222,6 +227,7 @@ export function SidebarContent({
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
   const { config: archetypeConfig } = useTenantArchetype();
   const { policy: terminalPolicy } = useTerminalGovernance();
+  const { policy: battlesPolicy } = useTraderBattlesSuite();
   const { prefs: uiPrefs, update: updateUiPrefs, translateCopy } = useUiPreferences();
 
   const effectiveArchetypes = useMemo(
@@ -237,10 +243,24 @@ export function SidebarContent({
         if (item.href === "/web-terminal" && !terminalPolicy.terminalEnabled) {
           return false;
         }
+        if (
+          (item.href === "/battles" || item.href === "/battle-arena") &&
+          !battlesPolicy.moduleEnabled
+        ) {
+          return false;
+        }
+        if (
+          item.href === "/arena" &&
+          (!battlesPolicy.moduleEnabled ||
+            (!battlesPolicy.subModules.pvp_arena_duels &&
+              !battlesPolicy.subModules.squad_battles))
+        ) {
+          return false;
+        }
         return !item.archetype || allowed.has(item.archetype);
       }),
     })).filter((group) => group.items.length > 0);
-  }, [effectiveArchetypes, terminalPolicy.terminalEnabled]);
+  }, [effectiveArchetypes, terminalPolicy.terminalEnabled, battlesPolicy]);
 
   const totalEntitledCount = useMemo(
     () => entitledGroups.reduce((sum, g) => sum + g.items.length, 0),

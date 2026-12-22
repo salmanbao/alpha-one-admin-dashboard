@@ -1,0 +1,255 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  BATTLE_MARKET_QUOTES,
+  computeEloDelta,
+  computeReturnPct,
+  computeSeasonPointsAward,
+  decideBattlesSubModuleRequest,
+  evaluateBattleIntegrity,
+  finishAndSettleBattleAccount,
+  getBattlesSuiteSnapshot,
+  joinScheduledTournament,
+  launchScheduledTournament,
+  placeBattleTerminalOrder,
+  rankBattleParticipants,
+  resetBattlesSuiteStoreForTests,
+  resolveEffectiveBattlesPolicy,
+  submitFirmBattlesRequest,
+  updateFirmBattlesConfig,
+  updatePlatformTenantBattlesProvisioning,
+  validateBattleOrder,
+  ensureTenantBattlesConfig,
+} from "./battles-suite";
+
+test("3-tier sub-module gating: platform ceiling overrides firm toggles and approved requests unlock", () => {
+  resetBattlesSuiteStoreForTests();
+
+  // Tenant beta starts on 'growth' preset: squad_battles is NOT provisioned by platform admin
+  const initial = getBattlesSuiteSnapshot();
+  const betaCfg = ensureTenantBattlesConfig(initial, "tenant-beta", "Beta Trading");
+  assert.equal(betaCfg.provisionedSubModules.squad_battles, false);
+
+  // Attempting to enable squad_battles from prop firm admin must remain blocked
+  updateFirmBattlesConfig("tenant-beta", "Beta Trading", {
+    firmEnabledSubModules: {
+      ...betaCfg.firmEnabledSubModules,
+      squad_battles: true,
+    },
+  });
+  const afterFirmAttempt = getBattlesSuiteSnapshot();
+  const effectiveBlocked = resolveEffectiveBattlesPolicy(
+    afterFirmAttempt.globalPolicy,
+    ensureTenantBattlesConfig(afterFirmAttempt, "tenant-beta", "Beta Trading"),
+  );
+  assert.equal(effectiveBlocked.subModules.squad_battles, false);
+  assert.equal(effectiveBlocked.enabledArenaModes["2v2_squad"], false);
+
+  // Firm submits request -> Platform Admin approves -> squad_battles unlocks for firm & traders
+  const req = submitFirmBattlesRequest({
+    tenantId: "tenant-beta",
+    tenantName: "Beta Trading",
+    requestedBy: "Firm Ops",
+    requestType: "enable_sub_module",
+    subModuleId: "squad_battles",
+    justification: "Launch weekend 2v2 squad tournaments.",
+  });
+  decideBattlesSubModuleRequest(req.id, "approved", "Super Admin", "Approved for Q1.");
+
+  const afterApprove = getBattlesSuiteSnapshot();
+  const effectiveUnlocked = resolveEffectiveBattlesPolicy(
+    afterApprove.globalPolicy,
+    ensureTenantBattlesConfig(afterApprove, "tenant-beta", "Beta Trading"),
+  );
+  assert.equal(effectiveUnlocked.subModules.squad_battles, true);
+  assert.equal(effectiveUnlocked.enabledArenaModes["2v2_squad"], true);
+
+  // Firm can still disable a provisioned sub-module for its own traders
+  updateFirmBattlesConfig("tenant-beta", "Beta Trading", {
+    firmEnabledSubModules: {
+      ...ensureTenantBattlesConfig(afterApprove, "tenant-beta").firmEnabledSubModules,
+      squad_battles: false,
+    },
+  });
+  const afterFirmDisable = getBattlesSuiteSnapshot();
+  const effectiveFirmDisabled = resolveEffectiveBattlesPolicy(
+    afterFirmDisable.globalPolicy,
+    ensureTenantBattlesConfig(afterFirmDisable, "tenant-beta"),
+  );
+  assert.equal(effectiveFirmDisabled.subModules.squad_battles, false);
+
+  // Platform revoking module closes entire suite immediately
+  updatePlatformTenantBattlesProvisioning("tenant-beta", "Beta Trading", {
+    moduleProvisioned: false,
+  });
+  const afterRevoke = getBattlesSuiteSnapshot();
+  const effectiveRevoked = resolveEffectiveBattlesPolicy(
+    afterRevoke.globalPolicy,
+    ensureTenantBattlesConfig(afterRevoke, "tenant-beta"),
+  );
+  assert.equal(effectiveRevoked.moduleEnabled, false);
+});
+
+test("4-step deterministic tie-breaker ranks min-trades, return %, lowest DD, win rate, and earlier HWM", () => {
+  const ranked = rankBattleParticipants(
+    [
+      {
+        id: "unqualified-high-return",
+        returnPct: 12.0,
+        maxIntradayDrawdownPct: 0.5,
+        winRatePct: 100,
+        tradesCount: 1, // Below minTradesRequired=3
+        hwmTimestampMs: 100,
+        status: "ACTIVE" as const,
+      },
+      {
+        id: "tie-higher-dd",
+        returnPct: 5.0,
+        maxIntradayDrawdownPct: 2.4,
+        winRatePct: 80,
+        tradesCount: 5,
+        hwmTimestampMs: 100,
+        status: "ACTIVE" as const,
+      },
+      {
+        id: "tie-lower-dd-later-hwm",
+        returnPct: 5.0,
+        maxIntradayDrawdownPct: 1.2,
+        winRatePct: 75,
+        tradesCount: 4,
+        hwmTimestampMs: 500,
+        status: "ACTIVE" as const,
+      },
+      {
+        id: "tie-lower-dd-earlier-hwm",
+        returnPct: 5.0,
+        maxIntradayDrawdownPct: 1.2,
+        winRatePct: 75,
+        tradesCount: 4,
+        hwmTimestampMs: 200,
+        status: "ACTIVE" as const,
+      },
+    ],
+    3,
+  );
+
+  assert.deepEqual(
+    ranked.map((r) => r.id),
+    [
+      "tie-lower-dd-earlier-hwm",
+      "tie-lower-dd-later-hwm",
+      "tie-higher-dd",
+      "unqualified-high-return",
+    ],
+  );
+});
+
+test("ELO rating delta and 2x Championship Season Points calculation", () => {
+  const elo = computeEloDelta(1200, 1200, 32);
+  assert.equal(elo.winnerDelta, 16);
+  assert.equal(elo.loserDelta, -16);
+  assert.equal(elo.winnerNew, 1216);
+
+  const rookieFirst = computeSeasonPointsAward(1, "rookie_cup", 2);
+  const champFirst = computeSeasonPointsAward(1, "monthly_championship", 2);
+  assert.equal(rookieFirst, 125);
+  assert.equal(champFirst, 500);
+  assert.equal(computeReturnPct(10425, 10000), 4.25);
+});
+
+test("Battle Web Terminal blocks disallowed instruments in single-market Sprints and auto-flattens at settle", () => {
+  resetBattlesSuiteStoreForTests();
+  const xauQuote = BATTLE_MARKET_QUOTES.find((q) => q.symbol === "XAUUSD");
+  const eurQuote = BATTLE_MARKET_QUOTES.find((q) => q.symbol === "EURUSD");
+
+  const sprintAccount = {
+    status: "ACTIVE" as const,
+    allowedSymbols: ["XAUUSD"],
+    equityUsd: 10000,
+    leverage: 100,
+    remainingSeconds: 1800,
+  };
+
+  // EURUSD must be blocked in an XAUUSD-only Sprint
+  const blockedEur = validateBattleOrder(
+    sprintAccount,
+    { symbol: "EURUSD", side: "BUY", orderType: "MARKET", volumeLots: 0.5 },
+    eurQuote,
+  );
+  assert.equal(blockedEur.valid, false);
+  assert.match(blockedEur.reason ?? "", /blocked in this battle/i);
+
+  // XAUUSD is allowed
+  const allowedXau = validateBattleOrder(
+    sprintAccount,
+    { symbol: "XAUUSD", side: "BUY", orderType: "MARKET", volumeLots: 0.5 },
+    xauQuote,
+  );
+  assert.equal(allowedXau.valid, true);
+
+  // Place live order on seeded XAUUSD sprint account, then auto-flatten & settle
+  const placed = placeBattleTerminalOrder("BTL-849201", {
+    symbol: "XAUUSD",
+    side: "BUY",
+    orderType: "MARKET",
+    volumeLots: 0.25,
+  });
+  assert.equal(placed.ok, true);
+
+  const settled = finishAndSettleBattleAccount("BTL-849201");
+  assert.ok(settled);
+  assert.equal(settled.status, "SETTLED");
+  assert.equal(settled.positions.length, 0);
+  assert.ok((settled.settlementSummary?.autoFlattenedCount ?? 0) >= 1);
+});
+
+test("Tournament join auto-provisions $10,000 BTL demo account & Host a Battle generates invite code", () => {
+  resetBattlesSuiteStoreForTests();
+
+  // Join free Rookie Cup
+  const joinRes = joinScheduledTournament("tr-rookie-01");
+  assert.equal(joinRes.ok, true);
+  assert.ok(joinRes.account);
+  assert.match(joinRes.account.accountCode, /^BTL-\d{6}$/);
+  assert.equal(joinRes.account.startingBalanceUsd, 10000);
+  assert.equal(joinRes.account.status, "ACTIVE");
+
+  // Launch community hosted tournament with invite code
+  const hosted = launchScheduledTournament({
+    tenantId: "tenant-alpha",
+    title: "Influencer Gold Clash",
+    subtitle: "Private community showdown",
+    tier: "sprint",
+    status: "live",
+    entryFeeUsd: 10,
+    prizePoolUsd: 500,
+    startingBalanceUsd: 10000,
+    maxDrawdownPct: 6,
+    leverage: 100,
+    minTradesRequired: 3,
+    allowedSymbols: ["XAUUSD"],
+    durationLabel: "2 Hours",
+    maxCapacity: 50,
+    isCommunityHosted: true,
+    hostHandle: "@alexrivera",
+    isPrivate: true,
+    prizeSplitPreset: "top3_60_30_10",
+  });
+  assert.ok(hosted.inviteCode);
+  assert.equal(hosted.prizeBreakdown.length, 3);
+  assert.equal(hosted.prizeBreakdown[0].pct, 60);
+
+  // Anti-abuse rule evaluation catches hedging, sybil, tick-scalp, min trades, and unflattened expiry
+  const integrity = evaluateBattleIntegrity(
+    {
+      oppositeCorrelationPct: 92,
+      duplicateDeviceOrIp: true,
+      minObservedHoldSeconds: 4,
+      tradesCount: 1,
+      openPositionsAtExpiry: 2,
+    },
+    ensureTenantBattlesConfig(getBattlesSuiteSnapshot(), "tenant-alpha").antiAbuse,
+  );
+  assert.equal(integrity.passed, false);
+  assert.equal(integrity.flags.length, 5);
+});

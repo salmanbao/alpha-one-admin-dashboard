@@ -6,11 +6,15 @@ import {
   getBattleArenaVersion,
   subscribeBattleArena,
   ensureTenantArenaConfig,
+  getBattlesSuiteSnapshot,
+  getBattlesSuiteVersion,
+  subscribeBattlesSuite,
   type ArenaAccessRequest,
   type BattleArenaGlobalPolicy,
   type BattleArenaStoreState,
   type BattleEscrowEntry,
   type BattleMatch,
+  type BattlesSuiteStoreState,
   type TenantBattleArenaConfig,
 } from "@pfaas/platform-core";
 
@@ -51,4 +55,16 @@ export function useAllBattleMatches(): BattleMatch[] {
 
 export function useAllBattleEscrow(): BattleEscrowEntry[] {
   return useBattleArenaState().escrowLedger;
+}
+
+export function useBattlesSuiteState(): BattlesSuiteStoreState {
+  const version = useSyncExternalStore(
+    subscribeBattlesSuite,
+    getBattlesSuiteVersion,
+    getBattlesSuiteVersion,
+  );
+  return useMemo(() => {
+    void version;
+    return getBattlesSuiteSnapshot();
+  }, [version]);
 }

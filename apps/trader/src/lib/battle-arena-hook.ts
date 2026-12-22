@@ -3,15 +3,24 @@
 import { useMemo, useSyncExternalStore } from "react";
 import {
   ensureTenantArenaConfig,
+  ensureTenantBattlesConfig,
   getBattleArenaSnapshot,
   getBattleArenaVersion,
+  getBattlesSuiteSnapshot,
+  getBattlesSuiteVersion,
   resolveEffectiveArenaPolicy,
+  resolveEffectiveBattlesPolicy,
   subscribeBattleArena,
+  subscribeBattlesSuite,
   type BattleArenaGlobalPolicy,
   type BattleArenaStoreState,
   type BattleMatch,
+  type BattlesGlobalPolicy,
+  type BattlesSuiteStoreState,
   type EffectiveArenaPolicy,
+  type EffectiveBattlesPolicy,
   type TenantBattleArenaConfig,
+  type TenantBattlesSuiteConfig,
 } from "@pfaas/platform-core";
 
 export const TRADER_ARENA_TENANT_ID = "tenant-alpha";
@@ -49,6 +58,41 @@ export function useTraderBattleArena(tenantId = TRADER_ARENA_TENANT_ID): {
       tenantConfig,
       policy,
       matches,
+    };
+  }, [state, tenantId]);
+}
+
+export function useBattlesSuiteSnapshot(): BattlesSuiteStoreState {
+  const version = useSyncExternalStore(
+    subscribeBattlesSuite,
+    getBattlesSuiteVersion,
+    getBattlesSuiteVersion,
+  );
+  return useMemo(() => {
+    void version;
+    return getBattlesSuiteSnapshot();
+  }, [version]);
+}
+
+export function useTraderBattlesSuite(tenantId = TRADER_ARENA_TENANT_ID): {
+  state: BattlesSuiteStoreState;
+  globalPolicy: BattlesGlobalPolicy;
+  tenantConfig: TenantBattlesSuiteConfig;
+  policy: EffectiveBattlesPolicy;
+} {
+  const state = useBattlesSuiteSnapshot();
+  return useMemo(() => {
+    const tenantConfig = ensureTenantBattlesConfig(
+      state,
+      tenantId,
+      TRADER_ARENA_TENANT_NAME,
+    );
+    const policy = resolveEffectiveBattlesPolicy(state.globalPolicy, tenantConfig);
+    return {
+      state,
+      globalPolicy: state.globalPolicy,
+      tenantConfig,
+      policy,
     };
   }, [state, tenantId]);
 }

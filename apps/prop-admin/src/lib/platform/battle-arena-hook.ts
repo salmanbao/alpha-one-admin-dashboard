@@ -3,17 +3,26 @@
 import { useMemo, useSyncExternalStore } from "react";
 import {
   ensureTenantArenaConfig,
+  ensureTenantBattlesConfig,
   getBattleArenaSnapshot,
   getBattleArenaVersion,
+  getBattlesSuiteSnapshot,
+  getBattlesSuiteVersion,
   resolveEffectiveArenaPolicy,
+  resolveEffectiveBattlesPolicy,
   subscribeBattleArena,
+  subscribeBattlesSuite,
   type ArenaAccessRequest,
   type BattleArenaGlobalPolicy,
   type BattleArenaStoreState,
   type BattleEscrowEntry,
   type BattleMatch,
+  type BattlesGlobalPolicy,
+  type BattlesSuiteStoreState,
   type EffectiveArenaPolicy,
+  type EffectiveBattlesPolicy,
   type TenantBattleArenaConfig,
+  type TenantBattlesSuiteConfig,
 } from "@pfaas/platform-core";
 
 export function usePropBattleArenaState(): BattleArenaStoreState {
@@ -67,4 +76,38 @@ export function useFirmArenaAccessRequests(tenantId: string): ArenaAccessRequest
     () => state.accessRequests.filter((r) => r.tenantId === tenantId),
     [state, tenantId],
   );
+}
+
+export function usePropBattlesSuiteState(): BattlesSuiteStoreState {
+  const version = useSyncExternalStore(
+    subscribeBattlesSuite,
+    getBattlesSuiteVersion,
+    getBattlesSuiteVersion,
+  );
+  return useMemo(() => {
+    void version;
+    return getBattlesSuiteSnapshot();
+  }, [version]);
+}
+
+export function usePropBattlesSuite(
+  tenantId: string,
+  tenantName?: string,
+): {
+  state: BattlesSuiteStoreState;
+  globalPolicy: BattlesGlobalPolicy;
+  tenantConfig: TenantBattlesSuiteConfig;
+  effectivePolicy: EffectiveBattlesPolicy;
+} {
+  const state = usePropBattlesSuiteState();
+  return useMemo(() => {
+    const tenantConfig = ensureTenantBattlesConfig(state, tenantId, tenantName);
+    const effectivePolicy = resolveEffectiveBattlesPolicy(state.globalPolicy, tenantConfig);
+    return {
+      state,
+      globalPolicy: state.globalPolicy,
+      tenantConfig,
+      effectivePolicy,
+    };
+  }, [state, tenantId, tenantName]);
 }
