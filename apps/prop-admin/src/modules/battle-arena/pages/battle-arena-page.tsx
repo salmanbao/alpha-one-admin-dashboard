@@ -368,26 +368,26 @@ export function PropBattleArenaPage() {
           <MetricCard
             label="Enabled Sub-Modules"
             value={`${liveForTradersCount} / ${provisionedCount}`}
-            hint={`${provisionedCount} of 7 provisioned by Platform`}
-            icon={<Layers className="h-4 w-4" />}
+            deltaLabel={`${provisionedCount} of 7 provisioned by Platform`}
+            icon={Layers}
           />
           <MetricCard
             label="Scheduled Tournaments"
             value={String(firmTournaments.length)}
-            hint={`${firmTournaments.filter((t) => t.status === "live").length} live right now`}
-            icon={<Trophy className="h-4 w-4" />}
+            deltaLabel={`${firmTournaments.filter((t) => t.status === "live").length} live right now`}
+            icon={Trophy}
           />
           <MetricCard
             label="Active Arena Rooms"
             value={String(firmArenaRooms.length)}
-            hint={`Max entry cap ${fmt(effectivePolicy.maxEntryFeeUsd)} · ${effectivePolicy.rakePct}% rake`}
-            icon={<Swords className="h-4 w-4" />}
+            deltaLabel={`Max entry cap ${fmt(effectivePolicy.maxEntryFeeUsd)} · ${effectivePolicy.rakePct}% rake`}
+            icon={Swords}
           />
           <MetricCard
             label="Anti-Abuse Flags"
             value={String(firmFlags.filter((f) => f.status === "open").length)}
-            hint="5 automated fair-play guards active"
-            icon={<ShieldAlert className="h-4 w-4" />}
+            deltaLabel="5 automated fair-play guards active"
+            icon={ShieldAlert}
           />
         </div>
 
@@ -480,7 +480,7 @@ export function PropBattleArenaPage() {
                             />
                           </>
                         ) : pendingReq ? (
-                          <StatusBadge status="pending" label="Unlock Requested" />
+                          <StatusBadge tone="warning">Unlock Requested</StatusBadge>
                         ) : (
                           <Button
                             size="sm"
@@ -526,15 +526,16 @@ export function PropBattleArenaPage() {
                         <span className="text-muted-foreground"> · {req.justification}</span>
                       </div>
                       <StatusBadge
-                        status={
+                        tone={
                           req.status === "approved"
-                            ? "active"
+                            ? "success"
                             : req.status === "pending"
-                              ? "pending"
-                              : "suspended"
+                              ? "warning"
+                              : "danger"
                         }
-                        label={req.status}
-                      />
+                      >
+                        {req.status}
+                      </StatusBadge>
                     </div>
                   ))}
                 </CardContent>
@@ -1159,15 +1160,16 @@ export function PropBattleArenaPage() {
                             </span>
                           </span>
                           <StatusBadge
-                            status={
+                            tone={
                               flag.status === "open"
                                 ? "warning"
                                 : flag.status === "cleared"
-                                  ? "active"
-                                  : "suspended"
+                                  ? "success"
+                                  : "danger"
                             }
-                            label={flag.status}
-                          />
+                          >
+                            {flag.status}
+                          </StatusBadge>
                         </div>
                         <p className="text-xs text-muted-foreground">{flag.battleTitle}</p>
                         <p className="text-xs text-foreground">{flag.evidenceSummary}</p>

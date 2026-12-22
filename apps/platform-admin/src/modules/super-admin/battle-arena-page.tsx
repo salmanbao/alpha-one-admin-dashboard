@@ -370,26 +370,26 @@ export function BattleArenaModulePage() {
           <MetricCard
             label="Provisioned Prop Firms"
             value={`${metrics.provisionedFirms} / ${tenantRows.length}`}
-            hint="Tenants with Battles enabled"
-            icon={<Building2 className="h-4 w-4" />}
+            deltaLabel="Tenants with Battles enabled"
+            icon={Building2}
           />
           <MetricCard
             label="Active Sub-Module Seats"
             value={`${metrics.totalSubSeats} / ${tenantRows.length * 7}`}
-            hint="Granular sub-modules unlocked"
-            icon={<Layers className="h-4 w-4" />}
+            deltaLabel="Granular sub-modules unlocked"
+            icon={Layers}
           />
           <MetricCard
             label="Pending Access Requests"
             value={String(metrics.pendingReqs)}
-            hint="Awaiting Super Admin approval"
-            icon={<ShieldCheck className="h-4 w-4" />}
+            deltaLabel="Awaiting Super Admin approval"
+            icon={ShieldCheck}
           />
           <MetricCard
             label="Open Anti-Abuse Flags"
             value={String(metrics.openFlags)}
-            hint="Hedging, Sybil & tick-scalp alerts"
-            icon={<ShieldAlert className="h-4 w-4" />}
+            deltaLabel="Hedging, Sybil & tick-scalp alerts"
+            icon={ShieldAlert}
           />
         </div>
 
@@ -441,9 +441,10 @@ export function BattleArenaModulePage() {
                           </p>
                         </div>
                         <StatusBadge
-                          status={config.moduleProvisioned ? "active" : "suspended"}
-                          label={config.moduleProvisioned ? "Provisioned" : "Locked"}
-                        />
+                          tone={config.moduleProvisioned ? "success" : "muted"}
+                        >
+                          {config.moduleProvisioned ? "Provisioned" : "Locked"}
+                        </StatusBadge>
                       </button>
                     );
                   })}
@@ -737,9 +738,10 @@ export function BattleArenaModulePage() {
                         </span>
                       </div>
                       <StatusBadge
-                        status={req.status === "approved" ? "active" : "suspended"}
-                        label={req.status === "approved" ? "Approved" : "Declined"}
-                      />
+                        tone={req.status === "approved" ? "success" : "danger"}
+                      >
+                        {req.status === "approved" ? "Approved" : "Declined"}
+                      </StatusBadge>
                     </div>
                   ))}
                 </CardContent>
@@ -982,9 +984,10 @@ export function BattleArenaModulePage() {
                         </p>
                       </div>
                       <StatusBadge
-                        status={tr.status === "live" ? "active" : tr.status === "coming_soon" ? "pending" : "inactive"}
-                        label={tr.status.replace("_", " ")}
-                      />
+                        tone={tr.status === "live" ? "success" : tr.status === "coming_soon" ? "warning" : "muted"}
+                      >
+                        {tr.status.replace("_", " ")}
+                      </StatusBadge>
                     </div>
                   ))}
                 </CardContent>
@@ -1010,15 +1013,16 @@ export function BattleArenaModulePage() {
                           </span>
                         </span>
                         <StatusBadge
-                          status={
+                          tone={
                             flag.status === "open"
                               ? "warning"
                               : flag.status === "cleared"
-                                ? "active"
-                                : "suspended"
+                                ? "success"
+                                : "danger"
                           }
-                          label={flag.status}
-                        />
+                        >
+                          {flag.status}
+                        </StatusBadge>
                       </div>
                       <p className="text-xs text-muted-foreground">{flag.battleTitle}</p>
                       <p className="text-xs text-foreground">{flag.evidenceSummary}</p>
@@ -1063,9 +1067,10 @@ export function BattleArenaModulePage() {
                       </span>
                     </div>
                     <StatusBadge
-                      status={room.status === "live" ? "active" : "pending"}
-                      label={room.status}
-                    />
+                      tone={room.status === "live" ? "success" : "warning"}
+                    >
+                      {room.status}
+                    </StatusBadge>
                   </div>
                 ))}
               </CardContent>
