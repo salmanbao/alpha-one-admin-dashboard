@@ -23,6 +23,7 @@ import {
   ARENA_MODE_CATALOG,
   BATTLE_MARKET_QUOTES,
   BATTLE_SUB_MODULE_CATALOG,
+  advanceWithdrawalStatus,
   launchScheduledTournament,
   resolveIntegrityFlag,
   submitFirmBattlesRequest,
@@ -541,6 +542,81 @@ export function PropBattleArenaPage() {
                 </CardContent>
               </Card>
             )}
+
+            {/* Live 7-View Trader Portal Visibility Preview */}
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Trader Dashboard Surface Preview (7 Core Views)
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Exact views and routes your traders currently see based on Platform entitlements and your toggles above.
+                    </p>
+                  </div>
+                  <StatusBadge tone={effectivePolicy.moduleEnabled ? "success" : "muted"}>
+                    {effectivePolicy.moduleEnabled ? "Trader Portal Active" : "Hidden from Traders"}
+                  </StatusBadge>
+                </div>
+              </CardHeader>
+              <CardContent className="grid gap-3 pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  {
+                    title: "1. Battles Lobby",
+                    route: "/battles",
+                    live: effectivePolicy.subModules.scheduled_tournaments,
+                  },
+                  {
+                    title: "2. Trading Arena",
+                    route: "/arena",
+                    live:
+                      effectivePolicy.subModules.pvp_arena_duels ||
+                      effectivePolicy.subModules.squad_battles,
+                  },
+                  {
+                    title: "3. Web Terminal",
+                    route: "/terminal/:accountId",
+                    live: effectivePolicy.subModules.battle_web_terminal,
+                  },
+                  {
+                    title: "4. My Demo Accounts",
+                    route: "/battles?tab=accounts",
+                    live:
+                      effectivePolicy.subModules.scheduled_tournaments ||
+                      effectivePolicy.subModules.pvp_arena_duels,
+                  },
+                  {
+                    title: "5. Season Leaders",
+                    route: "/battles?tab=leaders",
+                    live: effectivePolicy.subModules.elo_season_leagues,
+                  },
+                  {
+                    title: "6. Host a Battle",
+                    route: "/battles?tab=host",
+                    live: effectivePolicy.subModules.community_host_battles,
+                  },
+                  {
+                    title: "7. Wallet & Referrals",
+                    route: "/battles?tab=wallet",
+                    live: effectivePolicy.subModules.battle_wallet_referrals,
+                  },
+                ].map((view) => (
+                  <div
+                    key={view.title}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-foreground">{view.title}</p>
+                      <p className="truncate text-[11px] font-mono text-muted-foreground">{view.route}</p>
+                    </div>
+                    <StatusBadge tone={view.live ? "success" : "muted"}>
+                      {view.live ? "Visible" : "Hidden"}
+                    </StatusBadge>
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* TAB 2: 4-TIER TOURNAMENT LADDER & LAUNCHER */}
@@ -1064,6 +1140,103 @@ export function PropBattleArenaPage() {
                 </CardContent>
               </Card>
             </div>
+
+            {/* Battle Wallet Withdrawal Approvals (Pending -> Approved -> Paid) */}
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Battle Wallet Withdrawal Pipeline (Pending → Approved → Paid)
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Review verified trader battle winnings requests and advance settlement status in real time.
+                    </p>
+                  </div>
+                  <StatusBadge tone="info">
+                    {state.wallet.transactions.filter((tx) => tx.type === "withdrawal").length} Withdrawals
+                  </StatusBadge>
+                </div>
+              </CardHeader>
+              <CardContent className="divide-y divide-border p-0">
+                {state.wallet.transactions
+                  .filter((tx) => tx.type === "withdrawal")
+                  .map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="flex flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold font-mono tabular-nums text-foreground">
+                            {fmt(Math.abs(tx.amountUsd))}
+                          </span>
+                          <span className="text-xs font-mono text-muted-foreground">
+                            · {tx.rail?.replace(/_/g, " ") ?? "USDT TRC20"}
+                          </span>
+                          <StatusBadge
+                            tone={
+                              tx.status === "paid"
+                                ? "success"
+                                : tx.status === "approved"
+                                  ? "info"
+                                  : "warning"
+                            }
+                          >
+                            {tx.status.toUpperCase()}
+                          </StatusBadge>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{tx.description}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {tx.status === "pending" && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!canManage}
+                            onClick={() => {
+                              advanceWithdrawalStatus(tx.id, "approved");
+                              recordAudit({
+                                actor,
+                                action: "battles.withdrawal.approve",
+                                target: tx.id,
+                                detail: `Approved $${Math.abs(tx.amountUsd)} Battle Wallet withdrawal`,
+                              });
+                              toast({
+                                title: "Withdrawal approved",
+                                description: `${fmt(Math.abs(tx.amountUsd))} moved to Approved queue.`,
+                              });
+                            }}
+                          >
+                            Approve Payout
+                          </Button>
+                        )}
+                        {(tx.status === "pending" || tx.status === "approved") && (
+                          <Button
+                            size="sm"
+                            disabled={!canManage}
+                            onClick={() => {
+                              advanceWithdrawalStatus(tx.id, "paid");
+                              recordAudit({
+                                actor,
+                                action: "battles.withdrawal.pay",
+                                target: tx.id,
+                                detail: `Disbursed $${Math.abs(tx.amountUsd)} Battle Wallet withdrawal`,
+                              });
+                              toast({
+                                title: "Withdrawal marked Paid",
+                                description: `${fmt(Math.abs(tx.amountUsd))} settled and synced to Trader Battle Wallet.`,
+                              });
+                            }}
+                          >
+                            Mark Paid
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </CardContent>
+            </Card>
           </TabsContent>
 
           {/* TAB 5: 5 ANTI-ABUSE & FAIR-PLAY RULES + MODERATION DESK */}

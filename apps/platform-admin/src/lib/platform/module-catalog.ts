@@ -230,15 +230,16 @@ const CATALOG: CatalogEntry[] = [
   },
   {
     id: "battle-arena",
-    name: "Battle Arena",
-    description: "Head-to-head PvP trader duels supporting Same-Challenge Mirror and Cross-Challenge Open scoring.",
+    name: "Bynix Battles",
+    description:
+      "Modular browser-native competitive trading suite with 7 granular sub-modules: 4-tier Tournaments, PvP & Squad Arena, Integrated Web Terminal, ELO Season Leagues, Host-a-Battle, and Battle Wallet.",
     category: "growth",
     accentColor: "#4a7c59",
     optional: true,
     dependencies: ["trading", "challenges"],
     icon: Swords,
     widgets: [
-      { id: "battle-arena-overview", title: "Battle Arena Live Duels", module: "battle-arena", category: "metric", permission: "battle_arena.read", defaultSize: { w: 12, h: 1 }, description: "Active PvP duels, escrow pool, and cross-challenge mix." },
+      { id: "battle-arena-overview", title: "Bynix Battles Live Activity", module: "battle-arena", category: "metric", permission: "battle_arena.read", defaultSize: { w: 12, h: 1 }, description: "Active tournaments, PvP/Squad arena rooms, escrow pool, and fair-play flags." },
     ],
   },
   // Advanced / compliance / AI.

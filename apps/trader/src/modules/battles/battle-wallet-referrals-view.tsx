@@ -183,30 +183,61 @@ export function BattleWalletReferralsView({
             </div>
           </CardHeader>
           <CardContent className="divide-y divide-border p-0">
-            {wallet.transactions.map((tx) => (
-              <div
-                key={tx.id}
-                className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground">{tx.description}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {tx.type.replace("_", " ")} · {tx.rail?.replace("_", " ") ?? "Internal"} ·{" "}
-                    <span className="uppercase">{tx.status}</span>
-                  </p>
+            {wallet.transactions.map((tx) => {
+              const isWithdrawal = tx.type === "withdrawal";
+              const stageIdx =
+                tx.status === "paid" || tx.status === "completed"
+                  ? 2
+                  : tx.status === "approved"
+                    ? 1
+                    : 0;
+              return (
+                <div key={tx.id} className="space-y-2 px-4 py-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-foreground">{tx.description}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {tx.type.replace("_", " ")} · {tx.rail?.replace("_", " ") ?? "Internal"} ·{" "}
+                        <span className="uppercase">{tx.status}</span>
+                      </p>
+                    </div>
+                    <span
+                      className={`font-mono font-semibold tabular-nums ${
+                        tx.amountUsd >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-foreground"
+                      }`}
+                    >
+                      {tx.amountUsd >= 0 ? "+" : ""}
+                      {formatUsd(tx.amountUsd)}
+                    </span>
+                  </div>
+                  {isWithdrawal && (
+                    <div className="flex items-center gap-2 pt-0.5 text-[10px] font-mono uppercase">
+                      {(["Pending", "Approved", "Paid"] as const).map((step, i) => (
+                        <div key={step} className="flex items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1 font-semibold ${
+                              i <= stageIdx
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-muted-foreground/60"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                i <= stageIdx ? "bg-emerald-500" : "bg-muted-foreground/30"
+                              }`}
+                            />
+                            {step}
+                          </span>
+                          {i < 2 && <span className="text-border">→</span>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <span
-                  className={`font-mono font-semibold tabular-nums ${
-                    tx.amountUsd >= 0
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-foreground"
-                  }`}
-                >
-                  {tx.amountUsd >= 0 ? "+" : ""}
-                  {formatUsd(tx.amountUsd)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </CardContent>
         </Card>
 

@@ -138,7 +138,7 @@ export function BattlesShell({
     setSelectedAccountCode(accountCode);
     if (policy.subModules.battle_web_terminal) {
       setActiveView("terminal");
-      router.push(`/battles/terminal/${accountCode}`);
+      router.push(`/terminal/${accountCode}`);
     }
   };
 
@@ -267,6 +267,7 @@ export function BattlesShell({
         <SeasonLeadersView
           seasonLeaderboard={state.seasonLeaderboard}
           tournaments={tenantTournaments}
+          traderProfile={state.traderProfile}
           policy={policy}
         />
       )}

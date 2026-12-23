@@ -2,6 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import {
+  createInitialBattlesSuiteState,
   ensureTenantArenaConfig,
   ensureTenantBattlesConfig,
   getBattleArenaSnapshot,
@@ -22,6 +23,8 @@ import {
   type TenantBattleArenaConfig,
   type TenantBattlesSuiteConfig,
 } from "@pfaas/platform-core";
+
+const SSR_INITIAL_BATTLES_STATE: BattlesSuiteStoreState = createInitialBattlesSuiteState();
 
 export const TRADER_ARENA_TENANT_ID = "tenant-alpha";
 export const TRADER_ARENA_TENANT_NAME = "Alpha Capital";
@@ -66,10 +69,10 @@ export function useBattlesSuiteSnapshot(): BattlesSuiteStoreState {
   const version = useSyncExternalStore(
     subscribeBattlesSuite,
     getBattlesSuiteVersion,
-    getBattlesSuiteVersion,
+    () => -1,
   );
   return useMemo(() => {
-    void version;
+    if (version < 0) return SSR_INITIAL_BATTLES_STATE;
     return getBattlesSuiteSnapshot();
   }, [version]);
 }

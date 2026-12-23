@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -9,8 +9,11 @@ import {
   Ban,
   Clock,
   Flag,
+  Flame,
   Lock,
   Play,
+  Radio,
+  Shield,
   ShieldAlert,
   TrendingDown,
   TrendingUp,
@@ -19,11 +22,15 @@ import {
 } from "lucide-react";
 import {
   BATTLE_MARKET_QUOTES,
+  activateStandbyBattleAccount,
+  buildOhlcFromCloses,
   closeBattleTerminalPosition,
   computeReturnPct,
+  computeSquadAggregateReturn,
   finishAndSettleBattleAccount,
   placeBattleTerminalOrder,
   simulateBattleMarketTick,
+  triggerDrawdownBreachSimulation,
   validateBattleOrder,
   type BattleDemoAccount,
   type BattleMarketQuote,
@@ -78,6 +85,18 @@ export function BattleTerminalView({
   const [takeProfit, setTakeProfit] = useState<string>("");
   const [blotterTab, setBlotterTab] = useState<"open" | "closed">("open");
   const [showSettlementModal, setShowSettlementModal] = useState(false);
+  const [autoStream, setAutoStream] = useState(false);
+
+  const accountCodeKey = account?.accountCode ?? "";
+  const accountStatusKey = account?.status ?? "";
+
+  useEffect(() => {
+    if (!autoStream || !accountCodeKey || accountStatusKey !== "ACTIVE") return;
+    const id = setInterval(() => {
+      simulateBattleMarketTick(accountCodeKey, "neutral");
+    }, 2500);
+    return () => clearInterval(id);
+  }, [autoStream, accountCodeKey, accountStatusKey]);
 
   const activeQuote = quotes[selectedSymbol] ?? BATTLE_MARKET_QUOTES[0];
 
@@ -170,25 +189,58 @@ export function BattleTerminalView({
     }
   };
 
+  const handleActivateStandby = () => {
+    const activated = activateStandbyBattleAccount(account.accountCode);
+    if (activated) {
+      toast({
+        title: `Battle Clock Started — ${activated.accountCode} ACTIVE`,
+        description: "Trading unlocked at T=00:00:00. Good luck in the sprint!",
+      });
+    }
+  };
+
+  const handleSimulateBreach = () => {
+    const breached = triggerDrawdownBreachSimulation(account.accountCode);
+    if (breached) {
+      setAutoStream(false);
+      toast({
+        title: "Drawdown Floor Hit — Auto-Liquidated & Locked",
+        description: `${account.accountCode} hit -${account.maxAllowedDrawdownPct}% max drawdown. All positions closed.`,
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleFinishMatch = () => {
+    setAutoStream(false);
     const settled = finishAndSettleBattleAccount(account.accountCode);
     if (settled?.settlementSummary) {
       setShowSettlementModal(true);
     }
   };
 
-  // Build crisp SVG sparkline/price path from candles
-  const candles = activeQuote.candles;
-  const minVal = Math.min(...candles);
-  const maxVal = Math.max(...candles);
-  const range = Math.max(activeQuote.tickSize, maxVal - minVal);
-  const points = candles
-    .map((val, idx) => {
-      const x = (idx / Math.max(1, candles.length - 1)) * 560 + 20;
-      const y = 170 - ((val - minVal) / range) * 130;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  // Build real OHLC candlestick series + live position markers for active symbol
+  const ohlcCandles = buildOhlcFromCloses(activeQuote.candles, activeQuote.tickSize);
+  const symbolOpenPositions = account.positions.filter((p) => p.symbol === activeQuote.symbol);
+  const allPrices = [
+    ...ohlcCandles.flatMap((c) => [c.high, c.low]),
+    ...symbolOpenPositions.flatMap((p) =>
+      [p.entryPrice, p.stopLoss, p.takeProfit].filter((v): v is number => typeof v === "number"),
+    ),
+  ];
+  const minVal = allPrices.length > 0 ? Math.min(...allPrices) : activeQuote.bid - 1;
+  const maxVal = allPrices.length > 0 ? Math.max(...allPrices) : activeQuote.ask + 1;
+  const range = Math.max(activeQuote.tickSize * 6, maxVal - minVal);
+  const priceToY = (price: number) => 172 - ((price - minVal) / range) * 144;
+
+  const squadAggregate = account.squadContext
+    ? computeSquadAggregateReturn(account.squadContext.members)
+    : null;
+  const effectiveLeadDelta =
+    account.squadContext && squadAggregate
+      ? Number((squadAggregate.aggregateReturnPct - account.squadContext.rivalSquadReturnPct).toFixed(2))
+      : deltaPct;
+  const leadMeterHalfPct = Math.min(50, Math.abs(effectiveLeadDelta) * 12);
 
   return (
     <div className="space-y-4">
@@ -199,7 +251,18 @@ export function BattleTerminalView({
             <select
               aria-label="Switch Battle Demo Account"
               value={account.accountCode}
-              onChange={(e) => onSelectAccount(e.target.value)}
+              onChange={(e) => {
+                const nextCode = e.target.value;
+                onSelectAccount(nextCode);
+                const nextAcc = allAccounts.find((a) => a.accountCode === nextCode);
+                if (
+                  nextAcc &&
+                  nextAcc.allowedSymbols !== "ALL" &&
+                  !nextAcc.allowedSymbols.includes(selectedSymbol)
+                ) {
+                  setSelectedSymbol(nextAcc.allowedSymbols[0] ?? "XAUUSD");
+                }
+              }}
               className="rounded-md border border-border bg-background px-2.5 py-1.5 text-xs font-semibold font-mono text-foreground"
             >
               {allAccounts.map((acc) => (
@@ -292,8 +355,22 @@ export function BattleTerminalView({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {account.status === "STANDBY" && (
+              <Button size="sm" onClick={handleActivateStandby}>
+                <Play className="mr-1 h-3.5 w-3.5" />
+                Simulate T=00:00 Start (Unlock)
+              </Button>
+            )}
             {account.status === "ACTIVE" && (
               <>
+                <Button
+                  size="sm"
+                  variant={autoStream ? "default" : "outline"}
+                  onClick={() => setAutoStream((prev) => !prev)}
+                >
+                  <Radio className={`mr-1 h-3.5 w-3.5 ${autoStream ? "animate-pulse" : ""}`} />
+                  {autoStream ? "Live Stream ON" : "Auto-Tick"}
+                </Button>
                 <Button size="sm" variant="outline" onClick={() => handleTick("favorable")}>
                   <TrendingUp className="mr-1 h-3.5 w-3.5 text-emerald-500" />
                   Tick +
@@ -302,9 +379,13 @@ export function BattleTerminalView({
                   <TrendingDown className="mr-1 h-3.5 w-3.5 text-destructive" />
                   Tick -
                 </Button>
+                <Button size="sm" variant="outline" onClick={handleSimulateBreach}>
+                  <Flame className="mr-1 h-3.5 w-3.5 text-destructive" />
+                  Breach Test
+                </Button>
                 <Button size="sm" variant="secondary" onClick={handleFinishMatch}>
                   <Flag className="mr-1 h-3.5 w-3.5" />
-                  End & Settle
+                  End &amp; Settle
                 </Button>
               </>
             )}
@@ -315,6 +396,117 @@ export function BattleTerminalView({
             )}
           </div>
         </div>
+
+        {/* Visual Lead / Deficit Delta Meter */}
+        <div className="mt-3 border-t border-border/60 pt-2.5">
+          <div className="mb-1 flex items-center justify-between text-[11px] font-mono tabular-nums">
+            <span className="text-muted-foreground">
+              {account.squadContext ? account.squadContext.rivalSquadName : (account.opponentHandle ?? "Leader")}
+            </span>
+            <span
+              className={`font-semibold ${
+                effectiveLeadDelta >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-amber-600 dark:text-amber-400"
+              }`}
+            >
+              {effectiveLeadDelta >= 0 ? "Leading by +" : "Trailing by "}
+              {effectiveLeadDelta.toFixed(2)}%
+            </span>
+            <span className="text-foreground font-semibold">
+              {account.squadContext ? account.squadContext.squadName : "You"}
+            </span>
+          </div>
+          <div className="relative h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="absolute left-1/2 top-0 h-full w-px bg-border" />
+            {effectiveLeadDelta >= 0 ? (
+              <div
+                className="absolute left-1/2 top-0 h-full rounded-r-full bg-emerald-500 transition-all"
+                style={{ width: `${Math.max(4, leadMeterHalfPct)}%` }}
+              />
+            ) : (
+              <div
+                className="absolute top-0 h-full rounded-l-full bg-amber-500 transition-all"
+                style={{
+                  width: `${Math.max(4, leadMeterHalfPct)}%`,
+                  left: `${50 - Math.max(4, leadMeterHalfPct)}%`,
+                }}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Squad Aggregate & Teammate Breach-Carry Strip */}
+        {account.squadContext && squadAggregate && (
+          <div className="mt-3 rounded-lg border border-primary/25 bg-primary/5 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-foreground">
+                <Shield className="h-4 w-4 text-primary" />
+                <span>
+                  {account.squadContext.squadName} Aggregate:{" "}
+                  <span
+                    className={`font-mono tabular-nums ${
+                      squadAggregate.aggregateReturnPct >= 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-destructive"
+                    }`}
+                  >
+                    {squadAggregate.aggregateReturnPct >= 0 ? "+" : ""}
+                    {squadAggregate.aggregateReturnPct.toFixed(2)}%
+                  </span>
+                </span>
+                <span className="text-muted-foreground">vs</span>
+                <span className="font-mono tabular-nums text-muted-foreground">
+                  {account.squadContext.rivalSquadName}{" "}
+                  {account.squadContext.rivalSquadReturnPct >= 0 ? "+" : ""}
+                  {account.squadContext.rivalSquadReturnPct.toFixed(2)}%
+                </span>
+              </div>
+              {squadAggregate.breachedCount > 0 && (
+                <span className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                  Teammate breached at floor — surviving squadmates continue carrying team average!
+                </span>
+              )}
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {account.squadContext.members.map((member) => (
+                <div
+                  key={member.traderId}
+                  className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs font-mono tabular-nums ${
+                    member.status === "BREACHED"
+                      ? "border-destructive/40 bg-destructive/5"
+                      : "border-border bg-background/80"
+                  }`}
+                >
+                  <span className="font-sans font-medium text-foreground">
+                    {member.handle} {member.isCurrentUser ? "(You)" : ""}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={
+                        member.returnPct >= 0
+                          ? "font-semibold text-emerald-600 dark:text-emerald-400"
+                          : "font-semibold text-destructive"
+                      }
+                    >
+                      {member.returnPct >= 0 ? "+" : ""}
+                      {member.returnPct.toFixed(2)}%
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold uppercase ${
+                        member.status === "BREACHED"
+                          ? "text-destructive"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      }`}
+                    >
+                      {member.status}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Main 3-Column Execution Workspace */}
@@ -417,35 +609,142 @@ export function BattleTerminalView({
 
               <div className="rounded-lg border border-border/70 bg-muted/20 p-2">
                 <svg
-                  viewBox="0 0 600 190"
-                  className="h-48 w-full"
+                  viewBox="0 0 600 196"
+                  className="h-52 w-full"
                   role="img"
-                  aria-label={`${activeQuote.symbol} live battle price chart`}
+                  aria-label={`${activeQuote.symbol} OHLC live candlestick battle chart`}
                 >
-                  <line x1="20" y1="40" x2="580" y2="40" stroke="currentColor" strokeOpacity="0.1" />
-                  <line x1="20" y1="105" x2="580" y2="105" stroke="currentColor" strokeOpacity="0.1" />
-                  <line x1="20" y1="170" x2="580" y2="170" stroke="currentColor" strokeOpacity="0.1" />
-                  <polyline
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    className="text-primary"
-                    points={points}
-                  />
-                  {candles.map((val, idx) => {
-                    const x = (idx / Math.max(1, candles.length - 1)) * 560 + 20;
-                    const y = 170 - ((val - minVal) / range) * 130;
+                  {/* Horizontal Grid & Right Price Axis Labels */}
+                  {[0, 0.5, 1].map((frac) => {
+                    const price = maxVal - frac * range;
+                    const y = 28 + frac * 144;
                     return (
-                      <circle
-                        key={`${idx}-${val}`}
-                        cx={x}
-                        cy={y}
-                        r={idx === candles.length - 1 ? 4.5 : 2.2}
-                        className="fill-primary"
+                      <g key={frac}>
+                        <line
+                          x1="16"
+                          y1={y}
+                          x2="532"
+                          y2={y}
+                          stroke="currentColor"
+                          strokeOpacity="0.1"
+                          strokeDasharray="3 3"
+                        />
+                        <text
+                          x="592"
+                          y={y + 3}
+                          textAnchor="end"
+                          fontSize="9"
+                          fill="currentColor"
+                          opacity="0.55"
+                          fontFamily="monospace"
+                        >
+                          {price.toFixed(activeQuote.tickSize < 0.01 ? 4 : 2)}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Open Position Entry / SL / TP Level Lines */}
+                  {symbolOpenPositions.map((pos) => (
+                    <g key={pos.id}>
+                      <line
+                        x1="16"
+                        y1={priceToY(pos.entryPrice)}
+                        x2="532"
+                        y2={priceToY(pos.entryPrice)}
+                        stroke="#3b82f6"
+                        strokeWidth="1.2"
+                        strokeDasharray="4 3"
                       />
+                      {pos.stopLoss !== undefined && (
+                        <line
+                          x1="16"
+                          y1={priceToY(pos.stopLoss)}
+                          x2="532"
+                          y2={priceToY(pos.stopLoss)}
+                          stroke="#ef4444"
+                          strokeWidth="1"
+                          strokeDasharray="2 3"
+                        />
+                      )}
+                      {pos.takeProfit !== undefined && (
+                        <line
+                          x1="16"
+                          y1={priceToY(pos.takeProfit)}
+                          x2="532"
+                          y2={priceToY(pos.takeProfit)}
+                          stroke="#10b981"
+                          strokeWidth="1"
+                          strokeDasharray="2 3"
+                        />
+                      )}
+                    </g>
+                  ))}
+
+                  {/* Live Bid Price Reference Line */}
+                  <line
+                    x1="16"
+                    y1={priceToY(activeQuote.bid)}
+                    x2="532"
+                    y2={priceToY(activeQuote.bid)}
+                    stroke="currentColor"
+                    strokeOpacity="0.35"
+                    strokeWidth="1"
+                  />
+
+                  {/* OHLC Candlesticks (High/Low Wicks + Green/Red Bodies) */}
+                  {ohlcCandles.map((candle, idx) => {
+                    const step = 500 / Math.max(1, ohlcCandles.length);
+                    const cx = 28 + idx * step + step * 0.4;
+                    const bodyW = Math.max(8, Math.min(20, step * 0.56));
+                    const isBull = candle.close >= candle.open;
+                    const color = isBull ? "#10b981" : "#ef4444";
+                    const yHigh = priceToY(candle.high);
+                    const yLow = priceToY(candle.low);
+                    const yOpen = priceToY(candle.open);
+                    const yClose = priceToY(candle.close);
+                    const bodyTop = Math.min(yOpen, yClose);
+                    const bodyHeight = Math.max(3, Math.abs(yClose - yOpen));
+                    return (
+                      <g key={candle.index}>
+                        <line
+                          x1={cx}
+                          y1={yHigh}
+                          x2={cx}
+                          y2={yLow}
+                          stroke={color}
+                          strokeWidth="1.5"
+                        />
+                        <rect
+                          x={cx - bodyW / 2}
+                          y={bodyTop}
+                          width={bodyW}
+                          height={bodyHeight}
+                          rx="1.5"
+                          fill={color}
+                          fillOpacity={isBull ? "0.88" : "0.92"}
+                        />
+                      </g>
                     );
                   })}
                 </svg>
+                {symbolOpenPositions.length > 0 && (
+                  <div className="mt-1 flex flex-wrap items-center gap-4 px-2 text-[11px] font-mono text-muted-foreground">
+                    <span className="text-blue-600 dark:text-blue-400">
+                      --- Entry ({symbolOpenPositions[0].entryPrice})
+                    </span>
+                    {symbolOpenPositions[0].stopLoss && (
+                      <span className="text-destructive">
+                        ··· SL ({symbolOpenPositions[0].stopLoss})
+                      </span>
+                    )}
+                    {symbolOpenPositions[0].takeProfit && (
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        ··· TP ({symbolOpenPositions[0].takeProfit})
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -697,10 +996,21 @@ export function BattleTerminalView({
             </DialogHeader>
             <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/30 p-4 text-xs font-mono tabular-nums">
               <div>
-                <span className="font-sans text-muted-foreground">Final Net Return</span>
+                <span className="font-sans text-muted-foreground">Your Final Equity / Return</span>
                 <p className="text-base font-bold text-foreground">
+                  {formatUsd(account.equityUsd)} (
                   {account.settlementSummary.finalReturnPct >= 0 ? "+" : ""}
-                  {account.settlementSummary.finalReturnPct.toFixed(2)}%
+                  {account.settlementSummary.finalReturnPct.toFixed(2)}%)
+                </p>
+              </div>
+              <div>
+                <span className="font-sans text-muted-foreground">
+                  {account.opponentHandle ?? "Rival / Leader"}
+                </span>
+                <p className="text-base font-bold text-muted-foreground">
+                  {formatUsd(account.startingBalanceUsd * (1 + rivalReturn / 100))} (
+                  {rivalReturn >= 0 ? "+" : ""}
+                  {rivalReturn.toFixed(2)}%)
                 </p>
               </div>
               <div>
@@ -717,16 +1027,16 @@ export function BattleTerminalView({
                   {account.settlementSummary.eloDelta})
                 </p>
               </div>
-              <div>
-                <span className="font-sans text-muted-foreground">Season Points Earned</span>
-                <p className="text-sm font-semibold text-primary">
+              <div className="col-span-2 flex items-center justify-between border-t border-border pt-2">
+                <span className="font-sans text-muted-foreground">Season League Points Earned</span>
+                <span className="text-sm font-semibold text-primary">
                   +{account.settlementSummary.seasonPointsEarned} pts
-                </p>
+                </span>
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
               Mandatory End-of-Match Auto-Flatten closed {account.settlementSummary.autoFlattenedCount}{" "}
-              open position(s) at market price before final scoring.
+              open position(s) at market price before final scoring ({account.closedTrades.length} total closed trades logged).
             </p>
             <DialogFooter>
               <Button onClick={() => setShowSettlementModal(false)}>Done</Button>

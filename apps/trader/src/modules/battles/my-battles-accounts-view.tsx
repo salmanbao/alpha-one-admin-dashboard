@@ -8,15 +8,20 @@ import {
   FileText,
   Layers,
   Play,
+  Shield,
   Trophy,
+  Zap,
 } from "lucide-react";
 import {
+  activateStandbyBattleAccount,
   computeReturnPct,
+  computeSquadAggregateReturn,
   type BattleDemoAccount,
   type EffectiveBattlesPolicy,
 } from "@pfaas/platform-core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
 import { formatUsd } from "@/components/trader/shared";
 
 function statusClass(status: BattleDemoAccount["status"]): string {
@@ -41,6 +46,7 @@ export function MyBattlesAccountsView({
   policy: EffectiveBattlesPolicy;
   onOpenTerminal: (accountCode: string) => void;
 }) {
+  const { toast } = useToast();
   const [filter, setFilter] = useState<"all" | "ACTIVE" | "STANDBY" | "SETTLED">("all");
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
 
@@ -126,6 +132,22 @@ export function MyBattlesAccountsView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                      {acc.status === "STANDBY" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            activateStandbyBattleAccount(acc.accountCode);
+                            toast({
+                              title: `${acc.accountCode} Activated (T=00:00:00)`,
+                              description: "Battle clock started — trading is now unlocked in the Web Terminal.",
+                            });
+                          }}
+                        >
+                          <Zap className="mr-1.5 h-3.5 w-3.5 text-amber-500" />
+                          Simulate Start
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"
@@ -184,9 +206,9 @@ export function MyBattlesAccountsView({
                       </p>
                     </div>
                     <div>
-                      <span className="font-sans text-muted-foreground">Max DD Used</span>
+                      <span className="font-sans text-muted-foreground">DD Used / Cap</span>
                       <p className="text-sm font-semibold text-foreground">
-                        {acc.maxIntradayDrawdownPct.toFixed(2)}% / {acc.maxAllowedDrawdownPct}%
+                        {acc.maxIntradayDrawdownPct.toFixed(2)}% / {acc.maxOverallDrawdownPct ?? acc.maxAllowedDrawdownPct}%
                       </p>
                     </div>
                     <div>
@@ -197,6 +219,25 @@ export function MyBattlesAccountsView({
                       </p>
                     </div>
                   </div>
+
+                  {acc.squadContext && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <Shield className="h-3.5 w-3.5 text-primary" />
+                        {acc.squadContext.squadName} Aggregate:{" "}
+                        <strong className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+                          {computeSquadAggregateReturn(acc.squadContext.members).aggregateReturnPct >= 0 ? "+" : ""}
+                          {computeSquadAggregateReturn(acc.squadContext.members).aggregateReturnPct.toFixed(2)}%
+                        </strong>{" "}
+                        vs {acc.squadContext.rivalSquadName} (+{acc.squadContext.rivalSquadReturnPct.toFixed(2)}%)
+                      </span>
+                      <span className="font-mono text-[11px] text-amber-700 dark:text-amber-300">
+                        {computeSquadAggregateReturn(acc.squadContext.members).breachedCount > 0
+                          ? `${computeSquadAggregateReturn(acc.squadContext.members).breachedCount} teammate breached — carry active`
+                          : "All squadmates active"}
+                      </span>
+                    </div>
+                  )}
 
                   {acc.settlementSummary && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3.5 py-2 text-xs font-mono tabular-nums">

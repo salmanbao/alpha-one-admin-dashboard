@@ -1,9 +1,9 @@
 /**
- * Battle Arena Module — Prop Firm Admin
+ * Bynix Battles Module — Prop Firm Admin
  *
- * Enables prop firm operators to configure head-to-head PvP trader battles
- * (Same-Challenge Mirror Duels & Cross-Challenge Open Duels), launch firm-sponsored
- * showdown bounties, track escrow & rake splits, and moderate integrity flags.
+ * Modular competitive trading suite with 7 platform-provisioned sub-modules:
+ * 4-tier Scheduled Tournaments, PvP & Squad Arena, Integrated Battle Web Terminal,
+ * ELO & Season Leagues, Host-a-Battle community creator, and Battle Wallet & Referrals.
  */
 
 import { Swords } from "lucide-react";
@@ -12,7 +12,7 @@ import type { FrontendModule, NavigationItem, RouteDefinition } from "@/lib/plat
 const navigation: NavigationItem[] = [
   {
     id: "battle-arena",
-    label: "Battle Arena",
+    label: "Bynix Battles",
     icon: Swords,
     order: 45,
     href: "battle-arena",
@@ -24,7 +24,7 @@ const routes: RouteDefinition[] = [
   {
     path: "battle-arena",
     viewId: "battle-arena",
-    label: "Battle Arena",
+    label: "Bynix Battles",
     permission: ["battle_arena.read", "battle_arena.manage"],
     module: "battle-arena",
   },
@@ -33,18 +33,18 @@ const routes: RouteDefinition[] = [
 export const battleArenaModule: FrontendModule = {
   manifest: {
     id: "battle-arena",
-    name: "Battle Arena",
-    version: "1.0.0",
+    name: "Bynix Battles",
+    version: "2.0.0",
     description:
-      "Head-to-head PvP trader battles supporting Same-Challenge Mirror Duels and Cross-Challenge Open Duels.",
+      "Modular browser-native competitive trading suite: 4-tier scheduled tournaments, PvP & Squad Arena duels, integrated Battle Web Terminal, ELO seasons, Host-a-Battle, and Battle Wallet.",
     dependencies: ["trading", "challenges"],
     category: "growth",
     optional: true,
     supportedApplications: ["prop-admin"],
     permissions: [
-      { id: "battle_arena.read", label: "View Battle Arena" },
-      { id: "battle_arena.manage", label: "Configure Battle Arena & Sponsored Duels" },
-      { id: "battle_arena.moderate", label: "Moderate Battle Arena Integrity Flags" },
+      { id: "battle_arena.read", label: "View Bynix Battles Studio" },
+      { id: "battle_arena.manage", label: "Configure Bynix Battles Sub-Modules & Tournaments" },
+      { id: "battle_arena.moderate", label: "Moderate Bynix Battles Fair-Play & Withdrawals" },
     ],
     icon: Swords,
     accentColor: "#4a7c59",

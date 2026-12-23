@@ -357,7 +357,7 @@ export function BattlesLobbyView({
             </DialogHeader>
 
             <div className="space-y-4 py-2">
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/30 p-3 text-xs sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/30 p-3 text-xs sm:grid-cols-5">
                 <div>
                   <span className="text-muted-foreground">Starting Balance</span>
                   <p className="font-mono font-semibold text-foreground tabular-nums">
@@ -365,9 +365,17 @@ export function BattlesLobbyView({
                   </p>
                 </div>
                 <div>
-                  <span className="text-muted-foreground">Max Drawdown</span>
+                  <span className="text-muted-foreground">Max Daily DD</span>
                   <p className="font-mono font-semibold text-foreground tabular-nums">
-                    {detailTournament.maxDrawdownPct}%
+                    {detailTournament.maxDailyDrawdownPct ??
+                      Math.max(2, Math.round(detailTournament.maxDrawdownPct * 0.65))}
+                    %
+                  </p>
+                </div>
+                <div>
+                  <span className="text-muted-foreground">Max Overall DD</span>
+                  <p className="font-mono font-semibold text-foreground tabular-nums">
+                    {detailTournament.maxOverallDrawdownPct ?? detailTournament.maxDrawdownPct}%
                   </p>
                 </div>
                 <div>

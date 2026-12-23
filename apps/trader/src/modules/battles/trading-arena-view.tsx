@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Award,
   Check,
+  CheckCircle2,
+  Clock,
   Copy,
   Lock,
   Play,
@@ -15,7 +17,6 @@ import {
 import {
   ARENA_DURATION_CATALOG,
   ARENA_MODE_CATALOG,
-  BATTLE_MARKET_QUOTES,
   createOrMatchArenaRoom,
   joinArenaRoomById,
   type ArenaDurationId,
@@ -28,6 +29,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { formatUsd } from "@/components/trader/shared";
 
@@ -62,6 +71,38 @@ export function TradingArenaView({
   const [marketScope, setMarketScope] = useState<string>("ALL");
   const [partyCodeInput, setPartyCodeInput] = useState("");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [readyCheck, setReadyCheck] = useState<{
+    room: ArenaRoom;
+    accountCode: string;
+    countdown: number;
+  } | null>(null);
+
+  const readyCheckActive = readyCheck !== null;
+  const readyCheckCode = readyCheck?.accountCode ?? "";
+  const readyCheckCountdown = readyCheck?.countdown ?? 0;
+
+  useEffect(() => {
+    if (!readyCheckActive) return;
+    const timer = setTimeout(() => {
+      if (readyCheckCountdown <= 1) {
+        setReadyCheck(null);
+        if (policy.subModules.battle_web_terminal && readyCheckCode) {
+          onOpenTerminal(readyCheckCode);
+        }
+        return;
+      }
+      setReadyCheck((prev) =>
+        prev ? { ...prev, countdown: Math.max(0, prev.countdown - 1) } : null,
+      );
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [
+    readyCheckActive,
+    readyCheckCode,
+    readyCheckCountdown,
+    onOpenTerminal,
+    policy.subModules.battle_web_terminal,
+  ]);
 
   const activeMode =
     availableModes.find((m) => m.id === selectedMode) ?? availableModes[0] ?? ARENA_MODE_CATALOG[0];
@@ -89,33 +130,39 @@ export function TradingArenaView({
       return;
     }
     if (res.room && res.account) {
-      toast({
-        title: instantMatch
-          ? `Match Ready! (${res.account.accountCode})`
-          : `Room Created · Party Code ${res.room.partyCode}`,
-        description: instantMatch
-          ? `Matched within ±${policy.eloMatchmakingBand} ELO. Launching Battle Terminal.`
-          : `Share party code ${res.room.partyCode} with teammates or rivals to start.`,
-      });
-      if (instantMatch && policy.subModules.battle_web_terminal) {
-        onOpenTerminal(res.account.accountCode);
+      if (instantMatch) {
+        setReadyCheck({
+          room: res.room,
+          accountCode: res.account.accountCode,
+          countdown: 10,
+        });
+      } else {
+        toast({
+          title: `Room Created · Party Code ${res.room.partyCode}`,
+          description: `Share party code ${res.room.partyCode} with teammates or rivals to start.`,
+        });
       }
     }
   };
 
   const handleJoinRoom = (roomId: string) => {
+    const targetRoom = arenaRooms.find((r) => r.id === roomId);
     const res = joinArenaRoomById(roomId);
     if (!res.ok) {
       toast({ title: "Unable to join room", description: res.error, variant: "destructive" });
       return;
     }
     if (res.account) {
-      toast({
-        title: `Entered Arena Room (${res.account.accountCode})`,
-        description: "All seats ready — launching synchronized Battle Terminal.",
-      });
-      if (policy.subModules.battle_web_terminal) {
-        onOpenTerminal(res.account.accountCode);
+      if (!targetRoom || targetRoom.status === "live") {
+        if (policy.subModules.battle_web_terminal) {
+          onOpenTerminal(res.account.accountCode);
+        }
+      } else {
+        setReadyCheck({
+          room: targetRoom,
+          accountCode: res.account.accountCode,
+          countdown: 10,
+        });
       }
     }
   };
@@ -462,6 +509,84 @@ export function TradingArenaView({
           </CardContent>
         </Card>
       </div>
+
+      {/* Pre-Match 10-Second Synchronized Ready-Check Modal */}
+      <Dialog open={Boolean(readyCheck)} onOpenChange={(o) => !o && setReadyCheck(null)}>
+        {readyCheck && (
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Swords className="h-5 w-5 text-primary" />
+                Pre-Match Synchronized Ready Check
+              </DialogTitle>
+              <DialogDescription>
+                {readyCheck.room.title} · Account{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {readyCheck.accountCode}
+                </span>{" "}
+                provisioned with $10,000 demo equity.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Clock className="h-4 w-4 text-primary" />
+                  <span>Synchronized Market Clock Starts In</span>
+                </div>
+                <span className="font-mono text-2xl font-bold tabular-nums text-primary">
+                  00:{String(readyCheck.countdown).padStart(2, "0")}
+                </span>
+              </div>
+
+              <div className="divide-y divide-border rounded-lg border border-border text-xs">
+                {readyCheck.room.participants.map((p) => (
+                  <div
+                    key={p.traderId}
+                    className="flex items-center justify-between px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                      <span className="font-semibold text-foreground">{p.handle}</span>
+                      {p.team !== "FFA" && (
+                        <span className="text-[11px] font-mono text-muted-foreground">
+                          Team {p.team}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono tabular-nums text-muted-foreground">
+                      ELO {p.eloRating} · READY
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-[11px] text-muted-foreground">
+                Matched within ±{policy.eloMatchmakingBand} ELO band. All contenders unlock trading
+                simultaneously at T=00:00.
+              </p>
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setReadyCheck(null)}>
+                Stay in Arena
+              </Button>
+              <Button
+                onClick={() => {
+                  const code = readyCheck.accountCode;
+                  setReadyCheck(null);
+                  if (policy.subModules.battle_web_terminal) {
+                    onOpenTerminal(code);
+                  }
+                }}
+              >
+                <Play className="mr-1.5 h-3.5 w-3.5" />
+                Launch Terminal Now
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
     </div>
   );
 }

@@ -39,6 +39,7 @@ export function HostBattleView({
   );
   const [format, setFormat] = useState<"ffa" | "1v1_invite" | "squad_clash">("ffa");
   const [durationLabel, setDurationLabel] = useState("2 Hours");
+  const [scheduledStartLabel, setScheduledStartLabel] = useState("Today · 14:00 UTC (NY Open)");
   const [marketScope, setMarketScope] = useState("XAUUSD");
   const [maxCapacity, setMaxCapacity] = useState(Math.min(100, policy.maxHostedCapacity));
   const [entryFeeUsd, setEntryFeeUsd] = useState(10);
@@ -94,6 +95,7 @@ export function HostBattleView({
       minTradesRequired: policy.antiAbuse.minTradesRequired,
       allowedSymbols: marketScope === "ALL" ? "ALL" : [marketScope],
       durationLabel,
+      scheduledStartLabel,
       maxCapacity: clampedCap,
       isCommunityHosted: true,
       hostHandle: traderProfile.handle,
@@ -143,9 +145,19 @@ export function HostBattleView({
             <Input value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs">Description & Community Notes</Label>
-            <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Description &amp; Community Notes</Label>
+              <Input value={description} onChange={(e) => setDescription(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Scheduled Start Time</Label>
+              <Input
+                value={scheduledStartLabel}
+                onChange={(e) => setScheduledStartLabel(e.target.value)}
+                placeholder="e.g. Today · 14:00 UTC"
+              />
+            </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
@@ -280,17 +292,73 @@ export function HostBattleView({
         </CardContent>
       </Card>
 
-      {/* Right: Generated Invite Link & Host Analytics */}
+      {/* Right: Host Analytics KPIs, Social Share Card & Hosted Battles */}
       <div className="space-y-4 lg:col-span-5">
+        {/* Host Analytics Summary */}
+        <Card>
+          <CardHeader className="border-b border-border pb-2.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Host Analytics &amp; Affiliate Earnings
+            </h3>
+          </CardHeader>
+          <CardContent className="grid grid-cols-3 gap-2 p-4 text-center font-mono tabular-nums">
+            <div className="rounded-md border border-border/70 bg-muted/25 p-2.5">
+              <p className="font-sans text-[11px] text-muted-foreground">Participants</p>
+              <p className="mt-0.5 text-base font-bold text-foreground">
+                {hostedBattles.reduce((sum, t) => sum + t.participantsCount, 0) + 48}
+              </p>
+            </div>
+            <div className="rounded-md border border-border/70 bg-muted/25 p-2.5">
+              <p className="font-sans text-[11px] text-muted-foreground">Conversions</p>
+              <p className="mt-0.5 text-base font-bold text-primary">
+                {hostedBattles.length * 4 + 19}
+              </p>
+            </div>
+            <div className="rounded-md border border-border/70 bg-muted/25 p-2.5">
+              <p className="font-sans text-[11px] text-muted-foreground">Host Share</p>
+              <p className="mt-0.5 text-base font-bold text-emerald-600 dark:text-emerald-400">
+                {formatUsd(
+                  hostedBattles.reduce(
+                    (sum, t) =>
+                      sum + Math.round(t.participantsCount * t.entryFeeUsd * (tenantConfig.hostRevSharePct / 100)),
+                    0,
+                  ) + 184,
+                )}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
         {lastCreated?.inviteCode && (
           <Card className="border-primary/40">
             <CardHeader className="pb-2">
               <h3 className="text-sm font-semibold text-foreground">
-                Live Community Invite Link Ready
+                Live Community Invite &amp; Social Share Card
               </h3>
               <p className="text-xs text-muted-foreground">{lastCreated.title}</p>
             </CardHeader>
             <CardContent className="space-y-3">
+              {/* Crisp Social Share Card Preview */}
+              <div className="rounded-lg border border-border bg-gradient-to-br from-primary/10 via-background to-emerald-500/10 p-3.5 text-xs">
+                <div className="flex items-center justify-between text-[11px] font-mono text-primary">
+                  <span>BYNIX BATTLES · COMMUNITY INVITE</span>
+                  <span>{lastCreated.scheduledStartLabel ?? "Live Now"}</span>
+                </div>
+                <p className="mt-1.5 text-sm font-bold text-foreground">{lastCreated.title}</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Hosted by {traderProfile.handle} · {lastCreated.durationLabel} ·{" "}
+                  {lastCreated.allowedSymbols === "ALL" ? "All Markets" : lastCreated.allowedSymbols.join(", ")}
+                </p>
+                <div className="mt-2.5 flex items-center justify-between border-t border-border/60 pt-2 font-mono tabular-nums">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    Pool {formatUsd(lastCreated.prizePoolUsd)}
+                  </span>
+                  <span className="text-muted-foreground">
+                    $10,000 Demo · {lastCreated.entryFeeUsd === 0 ? "Free" : formatUsd(lastCreated.entryFeeUsd)}
+                  </span>
+                </div>
+              </div>
+
               <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs">
                 <span className="truncate text-foreground">
                   /battles/join/{lastCreated.inviteCode}

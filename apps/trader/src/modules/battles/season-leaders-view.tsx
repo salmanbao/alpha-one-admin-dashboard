@@ -1,22 +1,26 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Award, Lock, Scale, Sparkles, Trophy } from "lucide-react";
+import { Award, Clock, Lock, Scale, Sparkles, Target, Trophy } from "lucide-react";
 import {
   rankBattleParticipants,
   type EffectiveBattlesPolicy,
   type ScheduledTournament,
   type SeasonStandingRow,
+  type TraderBattleProfile,
 } from "@pfaas/platform-core";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 
 export function SeasonLeadersView({
   seasonLeaderboard,
   tournaments,
+  traderProfile,
   policy,
 }: {
   seasonLeaderboard: SeasonStandingRow[];
   tournaments: ScheduledTournament[];
+  traderProfile: TraderBattleProfile;
   policy: EffectiveBattlesPolicy;
 }) {
   const [boardTab, setBoardTab] = useState<"season" | "elo" | "live_tournament">("season");
@@ -105,6 +109,88 @@ export function SeasonLeadersView({
           ))}
         </div>
       </div>
+
+      {/* Personal Season Progress Card + End-of-Season Reward Tiers */}
+      {(() => {
+        const myIndex = rankedBySeason.findIndex((r) => r.isCurrentUser);
+        const myRank = myIndex >= 0 ? myIndex + 1 : rankedBySeason.length + 1;
+        const myPoints =
+          myIndex >= 0 ? rankedBySeason[myIndex].seasonPoints : traderProfile.seasonPoints;
+        const nextTierTargetIndex = myRank > 3 ? 2 : 0;
+        const nextTierRow = rankedBySeason[nextTierTargetIndex];
+        const nextTierPts = nextTierRow ? nextTierRow.seasonPoints : myPoints + 250;
+        const ptsNeeded = Math.max(0, nextTierPts - myPoints + 1);
+        const nextTierLabel =
+          myRank > 3
+            ? "Top 3 Tier ($10,000 + $100K Funded Challenge)"
+            : myRank > 1
+              ? "#1 Champion ($25,000 + $200K Funded Challenge)"
+              : "Holding #1 Champion Seat";
+        const progressPct = Math.min(100, Math.round((myPoints / Math.max(1, nextTierPts)) * 100));
+
+        return (
+          <Card>
+            <CardContent className="space-y-4 p-4">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 font-mono tabular-nums">
+                <div>
+                  <p className="font-sans text-xs text-muted-foreground">Your Season Rank</p>
+                  <p className="mt-1 text-xl font-bold text-foreground">
+                    #{myRank} <span className="text-xs font-normal text-muted-foreground">/ 1,420</span>
+                  </p>
+                </div>
+                <div>
+                  <p className="font-sans text-xs text-muted-foreground">Total Season Points</p>
+                  <p className="mt-1 text-xl font-bold text-primary">
+                    {myPoints.toLocaleString()} pts
+                  </p>
+                </div>
+                <div>
+                  <p className="font-sans text-xs text-muted-foreground">Distance to Next Prize Tier</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <Target className="h-4 w-4 text-emerald-500" />
+                    {ptsNeeded === 0 ? "Leading Season!" : `${ptsNeeded.toLocaleString()} pts needed`}
+                  </p>
+                  <p className="font-sans text-[11px] text-muted-foreground">{nextTierLabel}</p>
+                </div>
+                <div>
+                  <p className="font-sans text-xs text-muted-foreground">Days Remaining in Season</p>
+                  <p className="mt-1 flex items-center gap-1.5 text-xl font-bold text-foreground">
+                    <Clock className="h-4 w-4 text-amber-500" />
+                    14d 06h
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>Progress toward {nextTierLabel}</span>
+                  <span className="font-mono tabular-nums text-foreground">{progressPct}%</span>
+                </div>
+                <Progress value={progressPct} className="h-1.5" />
+              </div>
+
+              <div className="grid gap-2 border-t border-border pt-3 text-xs sm:grid-cols-4">
+                {[
+                  { tier: "1st Place", reward: "$25,000 + $200K Funded" },
+                  { tier: "2nd – 3rd", reward: "$10,000 + $100K Funded" },
+                  { tier: "4th – 10th", reward: "$2,500 + $50K Funded" },
+                  { tier: "11th – 50th", reward: "$500 + Battle Tickets" },
+                ].map((prize) => (
+                  <div
+                    key={prize.tier}
+                    className="rounded-md border border-border/70 bg-muted/25 px-3 py-2"
+                  >
+                    <p className="font-semibold text-foreground">{prize.tier}</p>
+                    <p className="text-[11px] font-mono text-emerald-600 dark:text-emerald-400">
+                      {prize.reward}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        );
+      })()}
 
       {/* Main Standings Table */}
       {boardTab !== "live_tournament" ? (

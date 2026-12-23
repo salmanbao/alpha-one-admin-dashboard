@@ -638,6 +638,117 @@ export function BattleArenaModulePage() {
                         </div>
                       </div>
                     </div>
+
+                    {/* Live 7-View Trader Portal Surface Preview */}
+                    <div className="space-y-2.5 border-t border-border pt-5">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Trader Portal Surface Preview (7 Core Views)
+                        </h3>
+                        <span className="text-[11px] text-muted-foreground font-mono">
+                          Updates live as Platform &amp; Firm toggles change
+                        </span>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                        {[
+                          {
+                            label: "1. Battles Lobby",
+                            route: "/battles",
+                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.scheduled_tournaments,
+                            live:
+                              activeRow.config.moduleProvisioned &&
+                              activeRow.config.firmEnabledForTraders &&
+                              activeRow.config.provisionedSubModules.scheduled_tournaments &&
+                              activeRow.config.firmEnabledSubModules.scheduled_tournaments,
+                          },
+                          {
+                            label: "2. Trading Arena",
+                            route: "/arena",
+                            unlocked:
+                              activeRow.config.moduleProvisioned &&
+                              (activeRow.config.provisionedSubModules.pvp_arena_duels ||
+                                activeRow.config.provisionedSubModules.squad_battles),
+                            live:
+                              activeRow.config.moduleProvisioned &&
+                              activeRow.config.firmEnabledForTraders &&
+                              ((activeRow.config.provisionedSubModules.pvp_arena_duels &&
+                                activeRow.config.firmEnabledSubModules.pvp_arena_duels) ||
+                                (activeRow.config.provisionedSubModules.squad_battles &&
+                                  activeRow.config.firmEnabledSubModules.squad_battles)),
+                          },
+                          {
+                            label: "3. Web Terminal",
+                            route: "/terminal/:accountId",
+                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.battle_web_terminal,
+                            live:
+                              activeRow.config.moduleProvisioned &&
+                              activeRow.config.firmEnabledForTraders &&
+                              activeRow.config.provisionedSubModules.battle_web_terminal &&
+                              activeRow.config.firmEnabledSubModules.battle_web_terminal,
+                          },
+                          {
+                            label: "4. My Demo Accounts",
+                            route: "/battles?tab=accounts",
+                            unlocked:
+                              activeRow.config.moduleProvisioned &&
+                              (activeRow.config.provisionedSubModules.scheduled_tournaments ||
+                                activeRow.config.provisionedSubModules.pvp_arena_duels),
+                            live:
+                              activeRow.config.moduleProvisioned &&
+                              activeRow.config.firmEnabledForTraders &&
+                              (activeRow.config.firmEnabledSubModules.scheduled_tournaments ||
+                                activeRow.config.firmEnabledSubModules.pvp_arena_duels),
+                          },
+                          {
+                            label: "5. Season Leaders",
+                            route: "/battles?tab=leaders",
+                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.elo_season_leagues,
+                            live:
+                              activeRow.config.moduleProvisioned &&
+                              activeRow.config.firmEnabledForTraders &&
+                              activeRow.config.provisionedSubModules.elo_season_leagues &&
+                              activeRow.config.firmEnabledSubModules.elo_season_leagues,
+                          },
+                          {
+                            label: "6. Host a Battle",
+                            route: "/battles?tab=host",
+                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.community_host_battles,
+                            live:
+                              activeRow.config.moduleProvisioned &&
+                              activeRow.config.firmEnabledForTraders &&
+                              activeRow.config.provisionedSubModules.community_host_battles &&
+                              activeRow.config.firmEnabledSubModules.community_host_battles,
+                          },
+                          {
+                            label: "7. Wallet & Referrals",
+                            route: "/battles?tab=wallet",
+                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.battle_wallet_referrals,
+                            live:
+                              activeRow.config.moduleProvisioned &&
+                              activeRow.config.firmEnabledForTraders &&
+                              activeRow.config.provisionedSubModules.battle_wallet_referrals &&
+                              activeRow.config.firmEnabledSubModules.battle_wallet_referrals,
+                          },
+                        ].map((surface) => (
+                          <div
+                            key={surface.label}
+                            className="flex flex-col justify-between rounded-md border border-border bg-muted/25 px-3 py-2.5"
+                          >
+                            <div>
+                              <p className="text-xs font-semibold text-foreground">{surface.label}</p>
+                              <p className="text-[11px] font-mono text-muted-foreground">{surface.route}</p>
+                            </div>
+                            <div className="mt-2">
+                              <StatusBadge
+                                tone={surface.live ? "success" : surface.unlocked ? "warning" : "muted"}
+                              >
+                                {surface.live ? "Live" : surface.unlocked ? "Firm Off" : "Locked"}
+                              </StatusBadge>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
               )}

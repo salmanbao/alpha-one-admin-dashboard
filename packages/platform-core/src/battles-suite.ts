@@ -386,10 +386,13 @@ export interface ScheduledTournament {
   prizePoolUsd: number;
   startingBalanceUsd: number;
   maxDrawdownPct: number;
+  maxDailyDrawdownPct?: number;
+  maxOverallDrawdownPct?: number;
   leverage: number;
   minTradesRequired: number;
   allowedSymbols: string[] | "ALL";
   durationLabel: string;
+  scheduledStartLabel?: string;
   startsAtIso: string;
   endsAtIso: string;
   countdownSeconds: number;
@@ -579,6 +582,31 @@ export interface BattleClosedTrade {
   closeReason: "manual" | "sl_hit" | "tp_hit" | "auto_flatten" | "breach_liquidation";
 }
 
+export interface OhlcCandle {
+  index: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+export interface BattleSquadMember {
+  traderId: string;
+  handle: string;
+  displayName: string;
+  returnPct: number;
+  equityUsd: number;
+  status: "ACTIVE" | "BREACHED" | "SETTLED";
+  isCurrentUser?: boolean;
+}
+
+export interface BattleSquadContext {
+  squadName: string;
+  rivalSquadName: string;
+  rivalSquadReturnPct: number;
+  members: BattleSquadMember[];
+}
+
 export interface BattleDemoAccount {
   accountCode: string; // e.g. BTL-849201
   tenantId: string;
@@ -595,12 +623,15 @@ export interface BattleDemoAccount {
   hwmTimestampMs: number;
   maxIntradayDrawdownPct: number;
   maxAllowedDrawdownPct: number;
+  maxDailyDrawdownPct?: number;
+  maxOverallDrawdownPct?: number;
   leverage: number;
   minTradesRequired: number;
   allowedSymbols: string[] | "ALL";
   remainingSeconds: number;
   opponentHandle?: string;
   opponentReturnPct?: number;
+  squadContext?: BattleSquadContext;
   currentRank: number;
   totalParticipants: number;
   positions: BattleTerminalPosition[];
@@ -724,6 +755,45 @@ export function computeReturnPct(equityUsd: number, startingBalanceUsd: number):
   if (startingBalanceUsd <= 0) return 0;
   const raw = ((equityUsd - startingBalanceUsd) / startingBalanceUsd) * 100;
   return Math.round(raw * 100) / 100;
+}
+
+export function buildOhlcFromCloses(
+  closes: ReadonlyArray<number>,
+  tickSize = 0.1,
+): OhlcCandle[] {
+  if (closes.length === 0) return [];
+  return closes.map((close, idx) => {
+    const prev = idx === 0 ? close - tickSize * 3 : closes[idx - 1];
+    const open = prev;
+    const bodyMax = Math.max(open, close);
+    const bodyMin = Math.min(open, close);
+    const span = Math.max(Math.abs(close - open), tickSize * 4);
+    const upperWick = span * (0.28 + ((idx * 17) % 5) * 0.08);
+    const lowerWick = span * (0.24 + ((idx * 13) % 5) * 0.07);
+    return {
+      index: idx,
+      open: Number(open.toFixed(5)),
+      high: Number((bodyMax + upperWick).toFixed(5)),
+      low: Number((bodyMin - lowerWick).toFixed(5)),
+      close: Number(close.toFixed(5)),
+    };
+  });
+}
+
+export function computeSquadAggregateReturn(
+  members: ReadonlyArray<BattleSquadMember>,
+): { aggregateReturnPct: number; activeCount: number; breachedCount: number } {
+  if (members.length === 0) {
+    return { aggregateReturnPct: 0, activeCount: 0, breachedCount: 0 };
+  }
+  const sum = members.reduce((acc, m) => acc + m.returnPct, 0);
+  const breachedCount = members.filter((m) => m.status === "BREACHED").length;
+  const activeCount = members.length - breachedCount;
+  return {
+    aggregateReturnPct: Number((sum / members.length).toFixed(2)),
+    activeCount,
+    breachedCount,
+  };
 }
 
 export function computeEloDelta(
@@ -1919,6 +1989,118 @@ export function createInitialBattlesSuiteState(): BattlesSuiteStoreState {
         settledAtIso: "2026-12-21T20:00:02.000Z",
       },
     },
+    {
+      accountCode: "BTL-620411",
+      tenantId: "tenant-alpha",
+      traderId: "trader-alex",
+      battleType: "arena",
+      battleId: "ar-2v2-squad",
+      battleTitle: "2v2 Squad Clash — Apex Duo vs Quant Bears",
+      modeLabel: "2v2 Squad Battle (1h)",
+      status: "ACTIVE",
+      startingBalanceUsd: 10000,
+      balanceUsd: 10480,
+      equityUsd: 10640,
+      peakEquityUsd: 10690,
+      hwmTimestampMs: nowMs - 320000,
+      maxIntradayDrawdownPct: 1.15,
+      maxAllowedDrawdownPct: 5,
+      maxDailyDrawdownPct: 5,
+      maxOverallDrawdownPct: 5,
+      leverage: 100,
+      minTradesRequired: 1,
+      allowedSymbols: "ALL",
+      remainingSeconds: 1920,
+      opponentHandle: "Quant Bears Squad",
+      opponentReturnPct: 0.45,
+      squadContext: {
+        squadName: "Apex Duo (Team A)",
+        rivalSquadName: "Quant Bears (Team B)",
+        rivalSquadReturnPct: 0.45,
+        members: [
+          {
+            traderId: "trader-alex",
+            handle: "@alexrivera",
+            displayName: "Alex Rivera",
+            returnPct: 6.4,
+            equityUsd: 10640,
+            status: "ACTIVE",
+            isCurrentUser: true,
+          },
+          {
+            traderId: "tr-kaito",
+            handle: "@kaito_fx",
+            displayName: "Kaito Tanaka",
+            returnPct: -5.0,
+            equityUsd: 9500,
+            status: "BREACHED",
+          },
+        ],
+      },
+      currentRank: 1,
+      totalParticipants: 4,
+      positions: [
+        {
+          id: "bpos-03",
+          symbol: "XAUUSD",
+          side: "BUY",
+          orderType: "MARKET",
+          volumeLots: 0.5,
+          entryPrice: 2645.2,
+          currentPrice: 2648.4,
+          stopLoss: 2640.0,
+          takeProfit: 2659.0,
+          floatingPnlUsd: 160,
+          openedAtIso: "2026-12-22T08:48:00.000Z",
+          holdSeconds: 740,
+        },
+      ],
+      closedTrades: [
+        {
+          id: "btr-06",
+          symbol: "US100",
+          side: "BUY",
+          volumeLots: 0.4,
+          entryPrice: 20782.5,
+          exitPrice: 20842.5,
+          realizedPnlUsd: 480,
+          holdSeconds: 615,
+          closedAtIso: "2026-12-22T08:44:00.000Z",
+          closeReason: "tp_hit",
+        },
+      ],
+      createdAtIso: "2026-12-22T08:30:00.000Z",
+    },
+    {
+      accountCode: "BTL-731804",
+      tenantId: "tenant-alpha",
+      traderId: "trader-alex",
+      battleType: "tournament",
+      battleId: "tr-us100-soon",
+      battleTitle: "NASDAQ (US100) NY Open Power Sprint",
+      modeLabel: "Single-Market Sprint (US100 Only)",
+      status: "STANDBY",
+      startingBalanceUsd: 10000,
+      balanceUsd: 10000,
+      equityUsd: 10000,
+      peakEquityUsd: 10000,
+      hwmTimestampMs: nowMs,
+      maxIntradayDrawdownPct: 0,
+      maxAllowedDrawdownPct: 6,
+      maxDailyDrawdownPct: 4,
+      maxOverallDrawdownPct: 6,
+      leverage: 100,
+      minTradesRequired: 3,
+      allowedSymbols: ["US100"],
+      remainingSeconds: 5400,
+      opponentHandle: "@ny_open_desk",
+      opponentReturnPct: 0,
+      currentRank: 1,
+      totalParticipants: 189,
+      positions: [],
+      closedTrades: [],
+      createdAtIso: "2026-12-22T08:55:00.000Z",
+    },
   ];
 
   const wallet: BattleWalletState = {
@@ -1928,6 +2110,15 @@ export function createInitialBattlesSuiteState(): BattlesSuiteStoreState {
     lifetimeWinningsUsd: 2480,
     kycVerified: true,
     transactions: [
+      {
+        id: "btx-06",
+        type: "withdrawal",
+        amountUsd: -180,
+        status: "pending",
+        rail: "USDT_TRC20",
+        description: "Battle Winnings Withdrawal Request (USDT TRC20 — Pending Prop Admin Approval)",
+        createdAtIso: "2026-12-22T08:45:00.000Z",
+      },
       {
         id: "btx-01",
         type: "prize_payout",
@@ -2517,10 +2708,13 @@ export function launchScheduledTournament(input: {
   prizePoolUsd: number;
   startingBalanceUsd: number;
   maxDrawdownPct: number;
+  maxDailyDrawdownPct?: number;
+  maxOverallDrawdownPct?: number;
   leverage: number;
   minTradesRequired: number;
   allowedSymbols: string[] | "ALL";
   durationLabel: string;
+  scheduledStartLabel?: string;
   maxCapacity: number;
   seasonPointsMultiplier?: number;
   isCommunityHosted?: boolean;
@@ -2550,6 +2744,9 @@ export function launchScheduledTournament(input: {
             { place: "4th - 10th", pct: 20, amountUsd: Math.round(input.prizePoolUsd * 0.2), seasonPoints: 75 * mult },
           ];
 
+  const cleanOverallDd = Math.max(1, Math.min(50, input.maxOverallDrawdownPct ?? input.maxDrawdownPct));
+  const cleanDailyDd = Math.max(1, Math.min(cleanOverallDd, input.maxDailyDrawdownPct ?? Math.max(2, Math.round(cleanOverallDd * 0.65))));
+
   const tournament: ScheduledTournament = {
     id: `tr-${Date.now().toString(36)}`,
     tenantId: input.tenantId,
@@ -2560,11 +2757,14 @@ export function launchScheduledTournament(input: {
     entryFeeUsd: Math.max(0, input.entryFeeUsd),
     prizePoolUsd: Math.max(0, input.prizePoolUsd),
     startingBalanceUsd: Math.max(1000, input.startingBalanceUsd),
-    maxDrawdownPct: Math.max(1, Math.min(50, input.maxDrawdownPct)),
+    maxDrawdownPct: cleanOverallDd,
+    maxDailyDrawdownPct: cleanDailyDd,
+    maxOverallDrawdownPct: cleanOverallDd,
     leverage: Math.max(10, Math.min(200, input.leverage)),
     minTradesRequired: Math.max(1, input.minTradesRequired),
     allowedSymbols: input.allowedSymbols,
     durationLabel: input.durationLabel,
+    scheduledStartLabel: input.scheduledStartLabel?.trim() || (input.status === "live" ? "Live Now" : "Starts in 4h"),
     startsAtIso: new Date().toISOString(),
     endsAtIso: new Date(Date.now() + 7200 * 1000).toISOString(),
     countdownSeconds: input.status === "live" ? 7200 : 14400,
@@ -2659,6 +2859,8 @@ export function joinScheduledTournament(
     hwmTimestampMs: Date.now(),
     maxIntradayDrawdownPct: 0,
     maxAllowedDrawdownPct: tournament.maxDrawdownPct,
+    maxDailyDrawdownPct: tournament.maxDailyDrawdownPct ?? Math.max(2, Math.round(tournament.maxDrawdownPct * 0.65)),
+    maxOverallDrawdownPct: tournament.maxOverallDrawdownPct ?? tournament.maxDrawdownPct,
     leverage: tournament.leverage,
     minTradesRequired: tournament.minTradesRequired,
     allowedSymbols: tournament.allowedSymbols,
@@ -3408,6 +3610,146 @@ export function withdrawFromBattleWallet(
 
   commitState({ ...current, wallet: nextWallet });
   return { ok: true, wallet: nextWallet };
+}
+
+export function activateStandbyBattleAccount(accountCode: string): BattleDemoAccount | null {
+  const current = ensureStore();
+  const target = current.demoAccounts.find((a) => a.accountCode === accountCode);
+  if (!target) return null;
+  if (target.status !== "STANDBY") return target;
+
+  const activated: BattleDemoAccount = {
+    ...target,
+    status: "ACTIVE",
+    remainingSeconds: Math.max(1800, target.remainingSeconds),
+    hwmTimestampMs: Date.now(),
+  };
+
+  commitState({
+    ...current,
+    demoAccounts: current.demoAccounts.map((a) =>
+      a.accountCode === accountCode ? activated : a,
+    ),
+    tournaments: current.tournaments.map((t) =>
+      t.id === target.battleId
+        ? {
+            ...t,
+            status: t.status === "coming_soon" ? "live" : t.status,
+            leaderboard: t.leaderboard.map((row) =>
+              row.accountCode === accountCode ? { ...row, status: "ACTIVE" } : row,
+            ),
+          }
+        : t,
+    ),
+  });
+
+  return activated;
+}
+
+export function triggerDrawdownBreachSimulation(accountCode: string): BattleDemoAccount | null {
+  const current = ensureStore();
+  const target = current.demoAccounts.find((a) => a.accountCode === accountCode);
+  if (!target || target.status !== "ACTIVE") return null;
+
+  const breachFloorEquity = Number(
+    (target.startingBalanceUsd * (1 - target.maxAllowedDrawdownPct / 100)).toFixed(2),
+  );
+  const nowIso = new Date().toISOString();
+  const totalLossNeeded = Number((breachFloorEquity - target.balanceUsd).toFixed(2));
+  const perPosLoss =
+    target.positions.length > 0
+      ? Number((totalLossNeeded / target.positions.length).toFixed(2))
+      : totalLossNeeded;
+
+  const liquidatedTrades: BattleClosedTrade[] =
+    target.positions.length > 0
+      ? target.positions.map((pos) => ({
+          id: `btr-br-${pos.id}-${Date.now().toString(36)}`,
+          symbol: pos.symbol,
+          side: pos.side,
+          volumeLots: pos.volumeLots,
+          entryPrice: pos.entryPrice,
+          exitPrice: pos.currentPrice,
+          realizedPnlUsd: perPosLoss,
+          holdSeconds: Math.max(15, pos.holdSeconds),
+          closedAtIso: nowIso,
+          closeReason: "breach_liquidation",
+        }))
+      : [
+          {
+            id: `btr-br-sim-${Date.now().toString(36)}`,
+            symbol: Array.isArray(target.allowedSymbols) ? target.allowedSymbols[0] : "XAUUSD",
+            side: "BUY",
+            volumeLots: 1.0,
+            entryPrice: 2648.4,
+            exitPrice: 2642.0,
+            realizedPnlUsd: totalLossNeeded,
+            holdSeconds: 45,
+            closedAtIso: nowIso,
+            closeReason: "breach_liquidation",
+          },
+        ];
+
+  const breachedReturnPct = computeReturnPct(breachFloorEquity, target.startingBalanceUsd);
+  const updatedSquad = target.squadContext
+    ? {
+        ...target.squadContext,
+        members: target.squadContext.members.map((m) =>
+          m.isCurrentUser
+            ? {
+                ...m,
+                returnPct: breachedReturnPct,
+                equityUsd: breachFloorEquity,
+                status: "BREACHED" as const,
+              }
+            : m,
+        ),
+      }
+    : undefined;
+
+  const breachedAccount: BattleDemoAccount = {
+    ...target,
+    status: "BREACHED",
+    balanceUsd: breachFloorEquity,
+    equityUsd: breachFloorEquity,
+    maxIntradayDrawdownPct: target.maxAllowedDrawdownPct,
+    positions: [],
+    closedTrades: [...liquidatedTrades, ...target.closedTrades],
+    squadContext: updatedSquad,
+  };
+
+  commitState({
+    ...current,
+    demoAccounts: current.demoAccounts.map((a) =>
+      a.accountCode === accountCode ? breachedAccount : a,
+    ),
+  });
+
+  return breachedAccount;
+}
+
+export function advanceWithdrawalStatus(
+  txId: string,
+  nextStatus: "approved" | "paid",
+): BattleWalletState {
+  const current = ensureStore();
+  const nextWallet: BattleWalletState = {
+    ...current.wallet,
+    transactions: current.wallet.transactions.map((tx) => {
+      if (tx.id !== txId || tx.type !== "withdrawal") return tx;
+      const baseDesc = tx.description.replace(/\s*—\s*(Pending.*|Approved.*|Paid.*)$/i, "");
+      return {
+        ...tx,
+        status: nextStatus,
+        description:
+          nextStatus === "approved"
+            ? `${baseDesc} — Approved by Prop Risk Desk`
+            : `${baseDesc} — Paid On-Chain (USDT TRC20)`,
+      };
+    }),
+  };
+  commitState({ ...current, wallet: nextWallet });
+  return nextWallet;
 }
 
 export function resetBattlesSuiteStoreForTests(): void {

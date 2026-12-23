@@ -2,9 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   BATTLE_MARKET_QUOTES,
+  activateStandbyBattleAccount,
+  advanceWithdrawalStatus,
+  buildOhlcFromCloses,
   computeEloDelta,
   computeReturnPct,
   computeSeasonPointsAward,
+  computeSquadAggregateReturn,
   decideBattlesSubModuleRequest,
   evaluateBattleIntegrity,
   finishAndSettleBattleAccount,
@@ -16,6 +20,7 @@ import {
   resetBattlesSuiteStoreForTests,
   resolveEffectiveBattlesPolicy,
   submitFirmBattlesRequest,
+  triggerDrawdownBreachSimulation,
   updateFirmBattlesConfig,
   updatePlatformTenantBattlesProvisioning,
   validateBattleOrder,
@@ -252,4 +257,46 @@ test("Tournament join auto-provisions $10,000 BTL demo account & Host a Battle g
   );
   assert.equal(integrity.passed, false);
   assert.equal(integrity.flags.length, 5);
+});
+
+test("OHLC candlesticks, 2v2 Squad breached teammate carry, STANDBY->ACTIVE, Breach liquidation, and Withdrawal pipeline", () => {
+  resetBattlesSuiteStoreForTests();
+
+  // 1. OHLC candlestick builder
+  const candles = buildOhlcFromCloses([2618, 2624, 2621, 2630], 0.1);
+  assert.equal(candles.length, 4);
+  for (const c of candles) {
+    assert.ok(c.high >= Math.max(c.open, c.close));
+    assert.ok(c.low <= Math.min(c.open, c.close));
+  }
+
+  // 2. Squad aggregate return with breached teammate at -5% floor carried by +6.4% partner
+  const initial = getBattlesSuiteSnapshot();
+  const squadAcc = initial.demoAccounts.find((a) => a.accountCode === "BTL-620411");
+  assert.ok(squadAcc?.squadContext);
+  const agg = computeSquadAggregateReturn(squadAcc.squadContext.members);
+  assert.equal(agg.aggregateReturnPct, 0.7);
+  assert.equal(agg.activeCount, 1);
+  assert.equal(agg.breachedCount, 1);
+
+  // 3. STANDBY -> ACTIVE transition on BTL-731804
+  const standbyBefore = initial.demoAccounts.find((a) => a.accountCode === "BTL-731804");
+  assert.equal(standbyBefore?.status, "STANDBY");
+  const activated = activateStandbyBattleAccount("BTL-731804");
+  assert.equal(activated?.status, "ACTIVE");
+
+  // 4. Drawdown breach simulation liquidates open positions and locks account as BREACHED
+  const breached = triggerDrawdownBreachSimulation("BTL-849201");
+  assert.ok(breached);
+  assert.equal(breached.status, "BREACHED");
+  assert.equal(breached.positions.length, 0);
+  assert.equal(breached.equityUsd, 9400);
+
+  // 5. Withdrawal approval pipeline pending -> approved -> paid
+  const pendingTx = getBattlesSuiteSnapshot().wallet.transactions.find((tx) => tx.id === "btx-06");
+  assert.equal(pendingTx?.status, "pending");
+  const afterApprove = advanceWithdrawalStatus("btx-06", "approved");
+  assert.equal(afterApprove.transactions.find((tx) => tx.id === "btx-06")?.status, "approved");
+  const afterPaid = advanceWithdrawalStatus("btx-06", "paid");
+  assert.equal(afterPaid.transactions.find((tx) => tx.id === "btx-06")?.status, "paid");
 });
