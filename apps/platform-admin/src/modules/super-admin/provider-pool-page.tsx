@@ -303,7 +303,7 @@ function QuarantineDrawer({
 /* ------------------------------------------------------------------ */
 
 export function ProviderPoolPage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const { providers, allocations } = useProviderPool();
   const [addOpen, setAddOpen] = useState(false);
   const [capacityOpen, setCapacityOpen] = useState(false);
@@ -644,6 +644,26 @@ export function ProviderPoolPage() {
           hasData={true}
           loadingLabel="Loading provider pool…"
         >
+          <div className="mb-4 flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-0.5">
+              <p className="font-semibold text-foreground">
+                How External Integrations Work (3-Surface Architecture)
+              </p>
+              <p className="text-muted-foreground">
+                <strong>1. Provider Pool &amp; BYOK Matrix (this page):</strong> set SaaS tier rules (Pure BYOK vs. Shared Pool).{" "}
+                <strong>2. Integrations → Tenant Setup:</strong> configure keys for a specific tenant (e.g., SendGrid) or copy their setup link.{" "}
+                <strong>3. Provider Registry:</strong> rotate Master Pooled keys &amp; trip circuit breakers.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("integrations")}>
+                Tenant Setup &amp; Fleet DLQ
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("provider-registry")}>
+                Master Pooled Vault
+              </Button>
+            </div>
+          </div>
           <Tabs defaultValue="byok-matrix" className="space-y-4">
             <TabsList>
               <TabsTrigger value="byok-matrix" className="gap-1.5">
@@ -652,7 +672,7 @@ export function ProviderPoolPage() {
               </TabsTrigger>
               <TabsTrigger value="shared-pool" className="gap-1.5">
                 <Network className="h-3.5 w-3.5" />
-                Shared Subaccount Pool ({providers.length})
+                Legacy Shared Subaccounts (Optional Pool · {providers.length})
               </TabsTrigger>
             </TabsList>
 
@@ -894,6 +914,9 @@ export function ProviderPoolPage() {
             </TabsContent>
 
             <TabsContent value="shared-pool" className="space-y-4 mt-0">
+              <div className="rounded-lg border border-muted bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+                <strong className="text-foreground">Legacy Shared Subaccounts:</strong> Pure BYOK categories (like Email/SendGrid) default to tenant-owned keys in Tab 1. Use this tab only if you operate optional legacy shared SendGrid/Twilio/WhatsApp subaccount pools with IP isolation and reputation quarantine.
+              </div>
               {providers.length === 0 ? (
                 <EmptyState
                   icon={Network}

@@ -150,6 +150,7 @@ import {
   type IncidentSeverity,
 } from "@/lib/platform/incident-center-store";
 import { providerName } from "@/lib/platform/provider-catalog";
+import { TenantIntegrationsWorkbench } from "@/components/platform/tenant-integrations-workbench";
 import {
   useSlaCreditRows,
   adjustSlaCredit,
@@ -199,6 +200,7 @@ import {
   Copy,
   RotateCcw,
   Monitor,
+  Plug,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -984,6 +986,7 @@ export function TenantDetailPage() {
           <TabsTrigger value="payouts" className="gap-1"><Wallet className="h-3 w-3" />Payouts</TabsTrigger>
           <TabsTrigger value="checkout-methods" className="gap-1"><CreditCard className="h-3 w-3" />Checkout Methods</TabsTrigger>
           <TabsTrigger value="web-terminal" className="gap-1"><Monitor className="h-3 w-3" />Web Terminal</TabsTrigger>
+          <TabsTrigger value="integrations" className="gap-1"><Plug className="h-3 w-3" />Integrations</TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview">
@@ -1042,6 +1045,21 @@ export function TenantDetailPage() {
             tenantId={localTenant.id}
             tenantName={localTenant.name}
             compact
+          />
+        </TabsContent>
+        <TabsContent value="integrations">
+          <TenantIntegrationsWorkbench
+            key={localTenant.id}
+            tenantId={localTenant.id}
+            tenantSlug={localTenant.slug}
+            tenantName={localTenant.name}
+            tenantPlanTier={
+              localTenant.plan?.toLowerCase().includes("enterprise")
+                ? "enterprise"
+                : localTenant.plan?.toLowerCase().includes("starter")
+                  ? "starter"
+                  : "growth"
+            }
           />
         </TabsContent>
       </Tabs>

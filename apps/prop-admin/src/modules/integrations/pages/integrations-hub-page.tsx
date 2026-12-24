@@ -102,6 +102,7 @@ import {
   getConnectors,
   getHubKpis,
   matchesHubFilters,
+  syncDelegatedConnectorsForTenant,
   testConnector,
   toggleConnectorActive,
   toggleConnectorEventLogging,
@@ -388,16 +389,40 @@ export function IntegrationsHubPage() {
   const [drawerId, setDrawerId] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(() => router.view === "connector-new");
   const [wizardProviderId, setWizardProviderId] = useState<string | null>(null);
+  const [wizardAutoAdvance, setWizardAutoAdvance] = useState(false);
 
-  const openWizardFor = (providerId?: string) => {
+  // Sync Super Admin delegated setups into connector-store on mount & tenant switch.
+  useEffect(() => {
+    syncDelegatedConnectorsForTenant(tenantId, tenant?.slug, tenant?.name);
+  }, [tenantId, tenant?.slug, tenant?.name]);
+
+  const openWizardFor = (providerId?: string, autoAdvance = false) => {
     setWizardProviderId(providerId ?? null);
+    setWizardAutoAdvance(autoAdvance);
     setWizardOpen(true);
   };
+
+  // Support deep-link auto-open: ?view=marketing-integrations&connect=sendgrid
+  const connectParam = router.params.connect;
+  useEffect(() => {
+    if (!connectParam) return;
+    const def = getConnectorDefinition(connectParam);
+    if (!def) return;
+    const existing = getConnectors().find((r) => r.definitionId === def.id);
+    if (existing && existing.status !== "disconnected") {
+      setDrawerId(existing.id);
+    } else {
+      setWizardProviderId(def.id);
+      setWizardAutoAdvance(true);
+      setWizardOpen(true);
+    }
+  }, [connectParam]);
 
   const setWizard = (open: boolean) => {
     setWizardOpen(open);
     if (!open) {
       setWizardProviderId(null);
+      setWizardAutoAdvance(false);
       if (router.view === "connector-new") navigate("marketing-integrations");
     }
   };
@@ -1819,7 +1844,21 @@ export function IntegrationsHubPage() {
 
             {/* ───────── TAB 4: 10-DOMAIN CONTROL PLANE & BOTS ───────── */}
             <TabsContent value="control-plane" className="mt-0">
-              <ExternalIntegrationsSuite />
+              <ExternalIntegrationsSuite
+                onConfigureProvider={(canonicalId) => {
+                  const def = getConnectorDefinition(canonicalId);
+                  if (!def) {
+                    openWizardFor(canonicalId, true);
+                    return;
+                  }
+                  const existing = getConnectors().find((r) => r.definitionId === def.id);
+                  if (existing && existing.status !== "disconnected") {
+                    setDrawerId(existing.id);
+                  } else {
+                    openWizardFor(def.id, true);
+                  }
+                }}
+              />
             </TabsContent>
 
             {/* ───────── TAB 5: LIVE WEBHOOK DLQ ───────── */}
@@ -1878,6 +1917,7 @@ export function IntegrationsHubPage() {
         open={wizardOpen}
         onOpenChange={setWizard}
         initialProviderId={wizardProviderId}
+        autoAdvanceToCredentials={wizardAutoAdvance}
       />
     </Page>
   );

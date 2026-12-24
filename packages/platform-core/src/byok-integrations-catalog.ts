@@ -4838,3 +4838,191 @@ export function computeFleetByokSummary(issues: FleetTenantConnectorIssue[]): Fl
     categoryBreakdown,
   };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Cross-App Tenant Delegated Connector Store (Super Admin <-> Prop Admin)    */
+/* -------------------------------------------------------------------------- */
+
+export const TENANT_DELEGATED_CONNECTORS_KEY = "pfaas:tenant-delegated-connectors:v1";
+export const TENANT_DELEGATED_CONNECTORS_EVENT = "tenant-delegated-connectors";
+
+export interface TenantDelegatedConnectorConfig {
+  id: string;
+  tenantId: string;
+  tenantName: string;
+  providerId: string;
+  category: IntegrationCategoryId;
+  ownershipMode: "platform_pool" | "tenant_byok";
+  environment: "sandbox" | "live";
+  /** Sanitized config map — secret fields store non-reversible fingerprints only. */
+  config: Record<string, string>;
+  webhookSecretFingerprint?: string;
+  configuredBy: "platform_super_admin" | "tenant_admin";
+  configuredByName: string;
+  dryRunPassed: boolean;
+  dryRunLatencyMs?: number;
+  status: "connected" | "disconnected";
+  updatedAt: string;
+}
+
+const delegatedConnectorsChannel = makeByokSyncChannel(
+  TENANT_DELEGATED_CONNECTORS_KEY,
+  TENANT_DELEGATED_CONNECTORS_EVENT,
+);
+
+let memoryDelegatedConnectors: TenantDelegatedConnectorConfig[] | null = null;
+
+function sanitizeDelegatedConfig(
+  providerId: string,
+  config: Record<string, string>,
+): Record<string, string> {
+  const def = getCanonicalProviderById(providerId);
+  const out: Record<string, string> = { ...config };
+  if (!def) return out;
+  for (const field of def.fields) {
+    if (!field.secret && field.type !== "secret") continue;
+    const raw = out[field.key];
+    if (!raw) continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+    if (field.json) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          !Array.isArray(parsed) &&
+          Object.keys(parsed as Record<string, unknown>).length === 1 &&
+          typeof (parsed as Record<string, unknown>).masked === "string" &&
+          ((parsed as Record<string, unknown>).masked as string).includes("••••")
+        ) {
+          out[field.key] = trimmed;
+          continue;
+        }
+      } catch {
+        // Fall through to mask raw/invalid string safely.
+      }
+      out[field.key] = JSON.stringify({ masked: maskSecretFingerprint(trimmed) });
+    } else if (trimmed.includes("••••")) {
+      out[field.key] = trimmed;
+    } else {
+      out[field.key] = maskSecretFingerprint(trimmed);
+    }
+  }
+  return out;
+}
+
+export function readTenantDelegatedConnectors(): TenantDelegatedConnectorConfig[] {
+  if (typeof window === "undefined") {
+    return memoryDelegatedConnectors ?? [];
+  }
+  try {
+    const raw = window.localStorage.getItem(TENANT_DELEGATED_CONNECTORS_KEY);
+    if (!raw) return memoryDelegatedConnectors ?? [];
+    const parsed = JSON.parse(raw) as TenantDelegatedConnectorConfig[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return memoryDelegatedConnectors ?? [];
+  }
+}
+
+function writeTenantDelegatedConnectors(next: TenantDelegatedConnectorConfig[]): void {
+  memoryDelegatedConnectors = next;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(TENANT_DELEGATED_CONNECTORS_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore quota errors */
+    }
+  }
+  delegatedConnectorsChannel.notify();
+}
+
+export function readTenantDelegatedConnectorsForTenant(
+  tenantId: string,
+  tenantSlug?: string,
+): TenantDelegatedConnectorConfig[] {
+  const targets = new Set(
+    [tenantId, tenantSlug]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map((v) => v.trim().toLowerCase()),
+  );
+  if (targets.size === 0) return [];
+  return readTenantDelegatedConnectors().filter((item) => {
+    const itemId = item.tenantId.trim().toLowerCase();
+    const itemName = item.tenantName.trim().toLowerCase();
+    return targets.has(itemId) || targets.has(itemName);
+  });
+}
+
+export function upsertTenantDelegatedConnector(
+  input: Omit<TenantDelegatedConnectorConfig, "id" | "updatedAt">,
+): TenantDelegatedConnectorConfig {
+  const canonical = getCanonicalProviderById(input.providerId);
+  const providerId = canonical?.legacyRegistryId ?? canonical?.id ?? input.providerId;
+  const id = `${input.tenantId}:${providerId}`;
+  const entry: TenantDelegatedConnectorConfig = {
+    ...input,
+    id,
+    providerId,
+    config: sanitizeDelegatedConfig(providerId, input.config),
+    updatedAt: new Date().toISOString(),
+  };
+  const current = readTenantDelegatedConnectors();
+  const exists = current.some(
+    (c) =>
+      c.id === id ||
+      (c.tenantId === input.tenantId &&
+        (c.providerId === input.providerId || c.providerId === providerId)),
+  );
+  const next = exists
+    ? current.map((c) =>
+        c.id === id ||
+        (c.tenantId === input.tenantId &&
+          (c.providerId === input.providerId || c.providerId === providerId))
+          ? entry
+          : c,
+      )
+    : [entry, ...current];
+  writeTenantDelegatedConnectors(next);
+  return entry;
+}
+
+export function removeTenantDelegatedConnector(
+  tenantId: string,
+  providerId: string,
+): void {
+  const canonical = getCanonicalProviderById(providerId);
+  const resolvedId = canonical?.legacyRegistryId ?? canonical?.id ?? providerId;
+  const next = readTenantDelegatedConnectors().filter(
+    (c) =>
+      !(
+        c.tenantId === tenantId &&
+        (c.providerId === providerId || c.providerId === resolvedId)
+      ),
+  );
+  writeTenantDelegatedConnectors(next);
+}
+
+export function resetTenantDelegatedConnectorsForTests(): void {
+  memoryDelegatedConnectors = [];
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(TENANT_DELEGATED_CONNECTORS_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export const subscribeTenantDelegatedConnectors = delegatedConnectorsChannel.subscribe;
+export const getTenantDelegatedConnectorsVersion = delegatedConnectorsChannel.getVersion;
+
+export function buildTenantConnectorSetupUrl(
+  propAdminBaseUrl: string,
+  tenantSlug: string,
+  providerId: string,
+): string {
+  const base = (propAdminBaseUrl || "http://localhost:3000").replace(/\/+$/, "");
+  return `${base}/?view=marketing-integrations&connect=${encodeURIComponent(providerId)}&tenant=${encodeURIComponent(tenantSlug)}`;
+}

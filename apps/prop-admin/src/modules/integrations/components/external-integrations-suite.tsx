@@ -72,7 +72,19 @@ const INITIAL_ROLE_RULES: DiscordRoleRule[] = [
   },
 ];
 
-export function ExternalIntegrationsSuite() {
+const LEGACY_TO_CANONICAL_ID: Record<string, string> = {
+  mt5_tradelocker: "mt5_tradelocker",
+  ethoca_verifi: "ethoca_verifi",
+  discord_intercom: "intercom",
+  meta_capi_tracknow: "meta-pixel",
+  okta_kms_siem: "okta-sso",
+};
+
+export function ExternalIntegrationsSuite({
+  onConfigureProvider,
+}: {
+  onConfigureProvider?: (canonicalProviderId: string) => void;
+} = {}) {
   const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const version = useSyncExternalStore(
     subscribeExternalIntegrations,
@@ -266,10 +278,17 @@ export function ExternalIntegrationsSuite() {
                       size="sm"
                       variant="outline"
                       className="h-7 gap-1 text-[11px]"
-                      onClick={() => setWizardProvider(prov)}
+                      onClick={() => {
+                        if (onConfigureProvider) {
+                          const mappedId = LEGACY_TO_CANONICAL_ID[prov.id] ?? prov.id;
+                          onConfigureProvider(mappedId);
+                          return;
+                        }
+                        setWizardProvider(prov);
+                      }}
                     >
                       <Settings2 className="h-3 w-3" />
-                      5-Step Wizard
+                      {onConfigureProvider ? "Configure" : "5-Step Wizard"}
                     </Button>
                   </div>
                 </div>

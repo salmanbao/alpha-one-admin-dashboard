@@ -414,6 +414,24 @@ export function ProviderRegistryPage() {
           hasData={loadedData !== undefined}
           loadingLabel="Loading provider registry…"
         >
+          <div className="mb-3 flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-0.5">
+              <p className="font-semibold text-foreground">
+                Master Pooled Vault vs. Per-Tenant BYOK Setup
+              </p>
+              <p className="text-muted-foreground">
+                This page manages <strong>platform-owned master pooled credentials</strong> (Hybrid &amp; Brokered providers only) and circuit breakers. For Pure BYOK providers like <strong>SendGrid</strong> or white-glove tenant key entry, open <strong>Integrations → Tenant Setup</strong>.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("integrations")} data-readonly-allow>
+                Open Tenant Setup
+              </Button>
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("provider-pool")} data-readonly-allow>
+                BYOK Tier Matrix
+              </Button>
+            </div>
+          </div>
           <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Health snapshot</span>
             <span className="text-muted-foreground/70">

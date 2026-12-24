@@ -206,10 +206,12 @@ export function AddConnectorWizard({
   open,
   onOpenChange,
   initialProviderId,
+  autoAdvanceToCredentials = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialProviderId?: string | null;
+  autoAdvanceToCredentials?: boolean;
 }) {
   const { tenant, navigate } = usePlatform();
   const tenantId = tenant?.id ?? "tenant-alpha";
@@ -306,7 +308,15 @@ export function AddConnectorWizard({
       const target = getConnectorDefinition(initialProviderId);
       if (target) {
         initializeForDefinition(target);
-        setStep(1);
+        const access = resolveTenantCategoryAccess(
+          entitlementPolicy,
+          tenantId,
+          tenantPlanTier,
+          target.categoryId,
+        );
+        setStep(
+          autoAdvanceToCredentials && access.accessMode !== "disabled" ? 2 : 1,
+        );
         return;
       }
     }

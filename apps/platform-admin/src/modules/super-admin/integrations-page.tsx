@@ -19,6 +19,7 @@ import {
   addCustomIntegration,
 } from "@/lib/platform/integrations-store";
 import { SEED_INTEGRATIONS, type SeedIntegration } from "@/lib/platform/integrations-catalog";
+import { TenantIntegrationsWorkbench } from "@/components/platform/tenant-integrations-workbench";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -321,17 +322,25 @@ export function IntegrationsPage() {
       />
       <PageAsyncBoundary loading={loading} error={error} onRetry={retry}>
         <PageContent>
-          <Tabs defaultValue="fleet-byok" className="space-y-4">
-            <TabsList>
+          <Tabs defaultValue="tenant-setup" className="space-y-4">
+            <TabsList className="flex flex-wrap justify-start">
+              <TabsTrigger value="tenant-setup" className="gap-1.5">
+                <UserPlus className="h-3.5 w-3.5" />
+                Tenant Setup ({BYOK_PROVIDER_CATALOG.length} Providers)
+              </TabsTrigger>
               <TabsTrigger value="fleet-byok" className="gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
                 Fleet BYOK Adoption &amp; Webhook DLQ
               </TabsTrigger>
               <TabsTrigger value="connectors" className="gap-1.5">
                 <Plug className="h-3.5 w-3.5" />
-                Platform Connectors ({stats.total})
+                Legacy Platform Connectors ({stats.total})
               </TabsTrigger>
             </TabsList>
+
+            <TabsContent value="tenant-setup" className="mt-0 space-y-4">
+              <TenantIntegrationsWorkbench allowTenantPicker />
+            </TabsContent>
 
             <TabsContent value="fleet-byok" className="space-y-4 mt-0">
               {/* Fleet BYOK Telemetry KPI Strip */}
@@ -510,6 +519,20 @@ export function IntegrationsPage() {
             </TabsContent>
 
             <TabsContent value="connectors" className="space-y-4 mt-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5 text-xs">
+            <span className="text-foreground">
+              <strong>Legacy Global Connectors:</strong> These cards hold platform-level demo entries without tenant scoping. To enable <strong>SendGrid, Stripe, Sumsub,</strong> or any of the {BYOK_PROVIDER_CATALOG.length} providers for a specific tenant, use the <strong>Tenant Setup</strong> tab or govern plan tiers in <strong>Provider Pool &amp; BYOK Matrix</strong>.
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-7 text-xs"
+              onClick={() => navigate("provider-pool")}
+            >
+              Open Provider Pool &amp; BYOK Matrix
+            </Button>
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="Total Integrations" value={String(stats.total)} icon={Plug} />
             <MetricCard label="Connected" value={String(stats.connected)} icon={CheckCircle2} tone="positive" />

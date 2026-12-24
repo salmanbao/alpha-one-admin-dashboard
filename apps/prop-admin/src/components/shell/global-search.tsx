@@ -94,7 +94,7 @@ const SETTINGS_ENTRIES: Array<{
   { id: "branding", label: "Branding Presets", description: "Color presets, primary/accent colors, radius", icon: Palette, viewId: "settings", tab: "branding" },
   { id: "terminology", label: "Terminology", description: "White-label business terms", icon: Type, viewId: "settings", tab: "terminology" },
   { id: "banners", label: "Banner Management", description: "Site-wide promotional banners", icon: Image, viewId: "banner-management" },
-  { id: "mkt-integrations", label: "Marketing Integrations", description: "Marketing platforms and ad networks", icon: Plug, viewId: "marketing-integrations" },
+  { id: "mkt-integrations", label: "External Integrations Hub", description: "Unified 35-category BYOK marketplace & webhooks", icon: Plug, viewId: "marketing-integrations" },
   { id: "social-media", label: "Social Media Links", description: "Footer social links and channels", icon: Share2, viewId: "social-media-links" },
   { id: "users", label: "User Management", description: "Tenant users and role assignments", icon: UsersRound, viewId: "user-management" },
   { id: "groups", label: "Group Management", description: "Group membership and access control", icon: Users, viewId: "group-management" },

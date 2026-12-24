@@ -16,7 +16,13 @@ import { useEffect, useState } from "react";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoConnectorsSchema } from "@/lib/platform/validation";
-import { maskSecretFingerprint } from "@pfaas/platform-core";
+import {
+  maskSecretFingerprint,
+  readTenantDelegatedConnectorsForTenant,
+  removeTenantDelegatedConnector,
+  subscribeTenantDelegatedConnectors,
+  upsertTenantDelegatedConnector,
+} from "@pfaas/platform-core";
 import { getConnectorDefinition } from "./registry";
 import type { ConnectorRecord, HubStatusFilter } from "./types";
 
@@ -316,6 +322,125 @@ export function sanitizeConnectorConfig(
   return out;
 }
 
+let activeTenantContext = {
+  id: "alpha-capital",
+  slug: "alpha-capital",
+  name: "Alpha Capital",
+};
+let delegatedSyncBound = false;
+
+/**
+ * Pull any connectors configured or updated via Platform Super Admin's
+ * cross-app `pfaas-integrations-sync` store into `connector-store.ts`
+ * so both dashboards stay in lockstep.
+ */
+export function syncDelegatedConnectorsForTenant(
+  tenantId: string,
+  tenantSlug?: string,
+  tenantName?: string,
+): void {
+  activeTenantContext = {
+    id: tenantId || activeTenantContext.id,
+    slug: tenantSlug || activeTenantContext.slug,
+    name: tenantName || tenantSlug || tenantId || activeTenantContext.name,
+  };
+
+  if (!delegatedSyncBound) {
+    delegatedSyncBound = true;
+    subscribeTenantDelegatedConnectors(() => {
+      syncDelegatedConnectorsForTenant(
+        activeTenantContext.id,
+        activeTenantContext.slug,
+        activeTenantContext.name,
+      );
+    });
+  }
+
+  const delegated = readTenantDelegatedConnectorsForTenant(
+    activeTenantContext.id,
+    activeTenantContext.slug,
+  );
+  if (delegated.length === 0) return;
+
+  let changed = false;
+  let nextRecords = [...records];
+
+  for (const d of delegated) {
+    const def = getConnectorDefinition(d.providerId);
+    if (!def) continue;
+    const idx = nextRecords.findIndex(
+      (r) =>
+        r.definitionId === def.id ||
+        r.definitionId === d.providerId ||
+        (def.legacyRegistryId !== undefined && r.definitionId === def.legacyRegistryId),
+    );
+    const sanitized = sanitizeConnectorConfig(def.id, d.config);
+    const accountLabel =
+      d.configuredBy === "platform_super_admin"
+        ? `Configured via Platform Super Admin (${d.configuredByName})`
+        : `${def.name} (${d.environment})`;
+
+    if (idx >= 0) {
+      const prev = nextRecords[idx];
+      const nextRec: ConnectorRecord = {
+        ...prev,
+        status: d.status,
+        active: d.status === "connected",
+        eventLogging: d.status === "connected" ? true : prev.eventLogging,
+        config: { ...prev.config, ...sanitized },
+        ownershipMode: d.ownershipMode,
+        environment: d.environment,
+        webhookSecretFingerprint:
+          d.webhookSecretFingerprint ?? prev.webhookSecretFingerprint,
+        lastSync: d.status === "connected" ? d.updatedAt : prev.lastSync,
+        connectedAt:
+          d.status === "connected" ? prev.connectedAt ?? d.updatedAt : undefined,
+        health: d.status === "connected" ? "ok" : "idle",
+        latencyMs: d.dryRunLatencyMs ?? prev.latencyMs,
+        accountLabel,
+      };
+      if (
+        prev.status !== nextRec.status ||
+        prev.ownershipMode !== nextRec.ownershipMode ||
+        prev.environment !== nextRec.environment ||
+        JSON.stringify(prev.config) !== JSON.stringify(nextRec.config) ||
+        prev.accountLabel !== nextRec.accountLabel
+      ) {
+        nextRecords[idx] = nextRec;
+        changed = true;
+      }
+    } else if (d.status === "connected") {
+      nextRecords = [
+        {
+          id: `con-${def.id}`,
+          definitionId: def.id,
+          status: "connected",
+          active: true,
+          eventLogging: true,
+          config: sanitized,
+          connectedAt: d.updatedAt,
+          lastSync: d.updatedAt,
+          events24h: 0,
+          eventsPrev24h: 0,
+          health: "ok",
+          latencyMs: d.dryRunLatencyMs ?? 140,
+          accountLabel,
+          ownershipMode: d.ownershipMode,
+          environment: d.environment,
+          webhookSecretFingerprint: d.webhookSecretFingerprint,
+        },
+        ...nextRecords,
+      ];
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    records = nextRecords;
+    emit();
+  }
+}
+
 function emit(): void {
   version += 1;
   saveDemoState(
@@ -550,6 +675,24 @@ export function saveConnectorConfig(
     : patch;
 
   replace(id, sanitizedPatch);
+  const updatedRec = byId(id);
+  if (updatedRec && def && updatedRec.status === "connected") {
+    upsertTenantDelegatedConnector({
+      tenantId: activeTenantContext.slug || activeTenantContext.id,
+      tenantName: activeTenantContext.name,
+      providerId: def.id,
+      category: def.categoryId,
+      ownershipMode: updatedRec.ownershipMode ?? "tenant_byok",
+      environment: updatedRec.environment ?? "live",
+      config: updatedRec.config,
+      webhookSecretFingerprint: updatedRec.webhookSecretFingerprint,
+      configuredBy: "tenant_admin",
+      configuredByName: activeTenantContext.name,
+      dryRunPassed: true,
+      dryRunLatencyMs: updatedRec.latencyMs,
+      status: "connected",
+    });
+  }
   audit(
     "Updated connector config",
     id,
@@ -583,6 +726,10 @@ export function disconnectConnector(id: string): void {
     eventsPrev24h: 0,
     latencyMs: undefined,
   });
+  removeTenantDelegatedConnector(
+    activeTenantContext.slug || activeTenantContext.id,
+    rec.definitionId,
+  );
   audit(
     "Disconnected connector",
     id,
@@ -811,6 +958,23 @@ export function addConnector(
     record.id,
     `${def.name} (${def.category}, ${ownershipMode}, ${environment}${opts?.failoverPriority ? `, failover=#${opts.failoverPriority}` : ""}${secretFields.length > 0 ? `, keys: ${secretFields.join(", ")}` : ""})`,
   );
+  if (!isDraft) {
+    upsertTenantDelegatedConnector({
+      tenantId: activeTenantContext.slug || activeTenantContext.id,
+      tenantName: activeTenantContext.name,
+      providerId: def.id,
+      category: def.categoryId,
+      ownershipMode,
+      environment,
+      config: sanitizedConfig,
+      webhookSecretFingerprint: opts?.webhookSecretFingerprint,
+      configuredBy: "tenant_admin",
+      configuredByName: activeTenantContext.name,
+      dryRunPassed: true,
+      dryRunLatencyMs: record.latencyMs,
+      status: "connected",
+    });
+  }
   emit();
   return record;
 }

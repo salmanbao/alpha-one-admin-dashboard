@@ -145,7 +145,7 @@ const MARKETING_TABS: Array<{
       { viewId: "sending-domains", title: "Sending Domains & Auth", description: "SPF, DKIM, and DMARC DNS verification status.", icon: Globe },
       { viewId: "channel-providers", title: "Channel Providers", description: "Email, SMS, and WhatsApp gateway failover priorities.", icon: Server },
       { viewId: "whatsapp-templates", title: "WhatsApp Templates", description: "Meta-approved utility and marketing message templates.", icon: MessageSquare },
-      { viewId: "marketing-integrations", title: "Marketing Integrations", description: "Connected ESP, analytics, and webhook destinations.", icon: Plug },
+      { viewId: "marketing-integrations", title: "External Integrations Hub", description: "Unified 35-category BYOK marketplace, ESP, analytics & webhooks.", icon: Plug },
       { viewId: "compliance-workspace", title: "Compliance Workspace", description: "Regional financial-promotion disclosures and deadlines.", icon: ShieldCheck },
       { viewId: "message-archive", title: "Message Archive", description: "Immutable searchable archive of outbound marketing sends.", icon: Archive },
       { viewId: "marketing-audit-log", title: "Marketing Audit Log", description: "Operator changes to segments, budgets, and templates.", icon: ScrollText },

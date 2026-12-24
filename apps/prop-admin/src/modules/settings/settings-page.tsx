@@ -20,6 +20,11 @@
  */
 
 import { usePlatform } from "@/lib/platform/platform-context";
+import {
+  getConnectors,
+  syncDelegatedConnectorsForTenant,
+  useConnectorVersion,
+} from "@/modules/integrations/connector-store";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { FirmModelSummaryBar } from "@/components/platform/firm-model-summary-bar";
@@ -103,7 +108,7 @@ const SETTINGS_CARDS: SettingsCardSpec[] = [
   { id: "branding", title: "Branding Presets", description: "Color presets, primary/accent colors, border radius, live preview.", icon: Palette, viewId: "settings", category: "Branding" },
   { id: "terminology", title: "Terminology", description: "White-label business terms (challenge, trader, payout, account).", icon: Type, viewId: "settings", category: "Branding" },
   { id: "banners", title: "Banner Management", description: "Site-wide promotional banners with scheduling and targeting.", icon: ImageIcon, viewId: "banner-management", category: "Branding" },
-  { id: "mkt-integrations", title: "Marketing Integrations", description: "External marketing platforms, analytics providers, ad networks.", icon: Plug, viewId: "marketing-integrations", category: "Branding" },
+  { id: "mkt-integrations", title: "External Integrations Hub", description: "Unified 35-category BYOK marketplace, email, payments, KYC, bridges & webhooks.", icon: Plug, viewId: "marketing-integrations", category: "Branding" },
   { id: "social-media", title: "Social Media Links", description: "Configure footer social links and sharing channels.", icon: Share2, viewId: "social-media-links", category: "Branding" },
 
   // Security
@@ -1277,7 +1282,34 @@ function NotificationsTab() {
  * Grouped by category: Trading Platform, Payments, KYC, Accounting, CRM,
  * Notifications, Marketing. Never exposes secret credentials after save.
  */
+const SETTINGS_TO_CANONICAL_ID: Record<string, string> = {
+  mt5: "mt5_tradelocker",
+  mt4: "mt4-manager-api",
+  dxtrade: "dxtrade",
+  stripe: "stripe",
+  wise: "wise",
+  crypto: "match2pay",
+  paypal: "paypal-payouts",
+  sumsub: "sumsub",
+  onfido: "onfido",
+  sendgrid: "sendgrid",
+  slack: "slack",
+  twilio: "twilio-sms-wa",
+  openai: "openai-api",
+  segment: "segment",
+};
+
 function IntegrationsTab() {
+  const { navigate, tenant } = usePlatform();
+  const connectorVersion = useConnectorVersion();
+  useEffect(() => {
+    syncDelegatedConnectorsForTenant(
+      tenant?.id ?? "alpha-capital",
+      tenant?.slug,
+      tenant?.name,
+    );
+  }, [tenant?.id, tenant?.slug, tenant?.name]);
+
   const initialCategories = [
     {
       name: "Trading Platform",
@@ -1326,12 +1358,38 @@ function IntegrationsTab() {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
 
+  const liveConnectors = useMemo(() => {
+    void connectorVersion;
+    return getConnectors();
+  }, [connectorVersion]);
+
   const integrationCategories = initialCategories.map((cat) => ({
     ...cat,
-    integrations: cat.integrations.map((int) => ({
-      ...int,
-      ...(statusMap[int.id] ?? {}),
-    })),
+    integrations: cat.integrations.map((int) => {
+      const canonicalId = SETTINGS_TO_CANONICAL_ID[int.id];
+      const rec = canonicalId
+        ? liveConnectors.find((r) => r.definitionId === canonicalId)
+        : undefined;
+      const syncedOverride = rec
+        ? {
+            status: rec.status === "disconnected" ? "available" : rec.status,
+            health:
+              rec.status === "connected"
+                ? "healthy"
+                : rec.status === "degraded"
+                  ? "degraded"
+                  : rec.status === "error"
+                    ? "error"
+                    : null,
+            lastSync: rec.lastSync ? new Date(rec.lastSync).toLocaleString() : null,
+          }
+        : {};
+      return {
+        ...int,
+        ...syncedOverride,
+        ...(statusMap[int.id] ?? {}),
+      };
+    }),
   }));
 
   const openConfigDialog = (int: { id: string; name: string; status: string; description: string }) => {
@@ -1431,7 +1489,14 @@ function IntegrationsTab() {
                   <Button
                     size="sm"
                     variant={int.status === "connected" ? "outline" : "default"}
-                    onClick={() => openConfigDialog(int)}
+                    onClick={() => {
+                      const canonicalId = SETTINGS_TO_CANONICAL_ID[int.id];
+                      if (canonicalId) {
+                        navigate("marketing-integrations", { connect: canonicalId });
+                        return;
+                      }
+                      openConfigDialog(int);
+                    }}
                   >
                     {int.status === "connected" ? "Configure" : int.status === "available" ? "Connect" : "Reconnect"}
                   </Button>

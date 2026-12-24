@@ -27,6 +27,11 @@ import {
   readMasterVaultMap,
   DEFAULT_FLEET_BYOK_ISSUES,
   computeFleetByokSummary,
+  upsertTenantDelegatedConnector,
+  readTenantDelegatedConnectorsForTenant,
+  removeTenantDelegatedConnector,
+  resetTenantDelegatedConnectorsForTests,
+  buildTenantConnectorSetupUrl,
   evaluatePreCheckoutRisk,
   interpolateS2SPostbackUrl,
   evaluateSoftDeclineCascade,
@@ -420,6 +425,49 @@ describe("Canonical 35-Category BYOK External Integrations Catalog (290 Provider
     assert.equal(summary.categoryBreakdown.length, 35);
     assert.ok(summary.totalActiveConnectors > 150);
     assert.ok(summary.openDlqItems > 0);
+  });
+
+  it("masks delegated SendGrid secrets, syncs by tenant, and builds deep-link setup URLs", () => {
+    resetTenantDelegatedConnectorsForTests();
+    const saved = upsertTenantDelegatedConnector({
+      tenantId: "alpha-capital",
+      tenantName: "Alpha Capital",
+      providerId: "sendgrid",
+      category: "transactional_email",
+      ownershipMode: "tenant_byok",
+      environment: "live",
+      config: {
+        api_key: "SG.SuperSecretKey99887766ZZ42",
+        from_email: "noreply@alphacapital.io",
+        from_name: "Alpha Capital Desk",
+      },
+      webhookSecretFingerprint: "whsec_••••4F2A",
+      configuredBy: "platform_super_admin",
+      configuredByName: "Alex Morgan",
+      dryRunPassed: true,
+      dryRunLatencyMs: 142,
+      status: "connected",
+    });
+
+    assert.equal(saved.id, "alpha-capital:sendgrid");
+    assert.equal(saved.config.api_key.includes("SuperSecretKey"), false);
+    assert.ok(saved.config.api_key.includes("••••ZZ42"));
+    assert.equal(saved.config.from_email, "noreply@alphacapital.io");
+    assert.equal(saved.config.from_name, "Alpha Capital Desk");
+
+    const byTenant = readTenantDelegatedConnectorsForTenant("alpha-capital");
+    assert.equal(byTenant.length, 1);
+    assert.equal(byTenant[0].configuredBy, "platform_super_admin");
+
+    const url = buildTenantConnectorSetupUrl("http://localhost:3000/", "alpha-capital", "sendgrid");
+    assert.equal(
+      url,
+      "http://localhost:3000/?view=marketing-integrations&connect=sendgrid&tenant=alpha-capital",
+    );
+
+    removeTenantDelegatedConnector("alpha-capital", "sendgrid");
+    assert.equal(readTenantDelegatedConnectorsForTenant("alpha-capital").length, 0);
+    resetTenantDelegatedConnectorsForTests();
   });
 
   it("preserves legacy checkout risk, S2S postback, and soft-decline cascade helpers", () => {

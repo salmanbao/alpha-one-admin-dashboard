@@ -132,7 +132,7 @@ const navigation: NavigationItem[] = [
       { id: "marketing.sending-domains", label: "Sending Domains & Auth", href: "sending-domains", icon: Globe, permission: ["marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
       { id: "marketing.channel-providers", label: "Channel Providers", href: "channel-providers", icon: Server, permission: ["marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
       { id: "marketing.whatsapp-templates", label: "WhatsApp Templates", href: "whatsapp-templates", icon: MessageSquare, permission: ["marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
-      { id: "marketing.integrations", label: "Marketing Integrations", href: "marketing-integrations", icon: Plug, permission: ["marketing.connect", "settings.manage"], group: "Deliverability & Compliance" },
+      { id: "marketing.integrations", label: "External Integrations Hub", href: "marketing-integrations", icon: Plug, permission: ["marketing.connect", "settings.manage"], group: "Deliverability & Compliance" },
       { id: "marketing.compliance-workspace", label: "Compliance Workspace", href: "compliance-workspace", icon: ShieldCheck, permission: "compliance.workspace.read", group: "Deliverability & Compliance" },
       { id: "marketing.message-archive", label: "Message Archive", href: "message-archive", icon: Archive, permission: ["compliance.archive.read", "marketing.configure", "settings.manage"], group: "Deliverability & Compliance" },
       { id: "marketing.audit-log", label: "Marketing Audit Log", href: "marketing-audit-log", icon: ScrollText, permission: "marketing.read", group: "Deliverability & Compliance" },
@@ -177,7 +177,7 @@ const routes: RouteDefinition[] = [
   { path: "marketing-calendar", viewId: "marketing-calendar", label: "Campaign Calendar", permission: "marketing.read", module: "marketing" },
   { path: "marketing-templates", viewId: "marketing-templates", label: "Template Library", permission: "marketing.read", module: "marketing" },
   // Integrations (M1 — Connector Registry)
-  { path: "marketing-integrations", viewId: "marketing-integrations", label: "Marketing Integrations", permission: ["marketing.connect", "settings.manage"], module: "marketing" },
+  { path: "marketing-integrations", viewId: "marketing-integrations", label: "External Integrations Hub", permission: ["marketing.connect", "settings.manage"], module: "marketing" },
   { path: "connector-new", viewId: "connector-new", label: "Add Connector", permission: ["marketing.connect", "settings.manage"], module: "marketing" },
   { path: "marketing-performance", viewId: "marketing-performance", label: "Marketing Performance", permission: "marketing.read", module: "marketing" },
   // Audiences & Creative (M3 + M11)

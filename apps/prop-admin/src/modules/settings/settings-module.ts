@@ -96,7 +96,7 @@ const routes: RouteDefinition[] = [
   { path: "email-template-edit", viewId: "email-template-edit", label: "Email Template Edit", permission: "settings.manage", module: "settings" },
   { path: "certificate-template-designer", viewId: "certificate-template-designer", label: "Certificate Template Designer", permission: "settings.manage", module: "settings" },
   { path: "certificate-font-upload", viewId: "certificate-font-upload", label: "Certificate Font Upload", permission: "settings.manage", module: "settings" },
-  { path: "marketing-integrations", viewId: "marketing-integrations", label: "Marketing Integrations", permission: ["marketing.connect", "settings.manage"], module: "settings" },
+  { path: "marketing-integrations", viewId: "marketing-integrations", label: "External Integrations Hub", permission: ["marketing.connect", "settings.manage"], module: "settings" },
   { path: "marketing-banner-edit", viewId: "marketing-banner-edit", label: "Marketing Banner Edit", permission: "settings.manage", module: "settings" },
   { path: "social-media-links", viewId: "social-media-links", label: "Social Media Links", permission: "settings.manage", module: "settings" },
   { path: "device-activities", viewId: "device-activities", label: "Device Activities", permission: "settings.manage", module: "settings" },

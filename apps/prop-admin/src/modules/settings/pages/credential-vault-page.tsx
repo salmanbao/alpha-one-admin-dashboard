@@ -2,7 +2,7 @@
 /**
  * Domain 10 — Enterprise KMS Credential Vault, SAML 2.0 / OIDC SSO & SIEM Log Streaming Console.
  */
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -20,6 +20,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { relativeTime, absoluteTime } from "@/modules/integrations/format";
+import {
+  getConnectors,
+  syncDelegatedConnectorsForTenant,
+  useConnectorVersion,
+} from "@/modules/integrations/connector-store";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { maskSecretFingerprint } from "@pfaas/platform-core";
 import { recordAudit } from "@/lib/audit";
 import {
   Lock as Vault,
@@ -35,6 +42,7 @@ import {
   Copy,
   CheckCircle2,
   AlertTriangle,
+  ArrowUpRight,
 } from "lucide-react";
 import {
   listVault,
@@ -46,9 +54,49 @@ import {
   type VaultEntry,
 } from "@/modules/marketing/marketing-ops-store";
 
+function getBoundConnectorId(entry: VaultEntry): string | null {
+  const match = (entry.boundTo ?? []).find((b) => b.startsWith("connector:"));
+  return match ? match.slice("connector:".length) : null;
+}
+
 export function CredentialVaultPage() {
+  const { navigate, tenant } = usePlatform();
   const [, tick] = useState(0);
-  const rows = listVault();
+  const connectorVersion = useConnectorVersion();
+  useEffect(() => {
+    syncDelegatedConnectorsForTenant(
+      tenant?.id ?? "alpha-capital",
+      tenant?.slug,
+      tenant?.name,
+    );
+  }, [tenant?.id, tenant?.slug, tenant?.name]);
+
+  const rows = useMemo(() => {
+    void connectorVersion;
+    const connectors = getConnectors();
+    return listVault().map((entry) => {
+      const boundId = getBoundConnectorId(entry);
+      if (!boundId) return entry;
+      const rec = connectors.find((r) => r.definitionId === boundId);
+      if (!rec) return entry;
+      const keyVal =
+        rec.config.api_key ||
+        rec.config.secret_key ||
+        rec.config.secretKey ||
+        rec.config.access_token ||
+        "";
+      const syncedMask = keyVal
+        ? maskSecretFingerprint(keyVal)
+        : rec.status === "connected"
+          ? entry.masked
+          : "Not configured";
+      return {
+        ...entry,
+        status: (rec.status === "connected" ? "active" : "revoked") as VaultEntry["status"],
+        masked: syncedMask,
+      };
+    });
+  }, [connectorVersion]);
   const [detail, setDetail] = useState<VaultEntry | null>(null);
   const [create, setCreate] = useState(false);
   const [reveal, setReveal] = useState<{ id: string; name: string } | null>(null);
@@ -177,6 +225,21 @@ export function CredentialVaultPage() {
             <RotateCcw className="me-1 h-3 w-3" />
             Rotate
           </Button>
+          {getBoundConnectorId(r) ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 px-2 text-[10px] text-primary"
+              onClick={() =>
+                navigate("marketing-integrations", {
+                  connect: getBoundConnectorId(r)!,
+                })
+              }
+            >
+              Open in Hub
+              <ArrowUpRight className="ms-0.5 h-3 w-3" />
+            </Button>
+          ) : null}
         </div>
       ),
     },

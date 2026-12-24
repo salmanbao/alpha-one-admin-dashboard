@@ -7,7 +7,7 @@
  * channel.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
@@ -41,6 +41,11 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import { relativeTime } from "@/modules/integrations/format";
+import {
+  getConnectors,
+  syncDelegatedConnectorsForTenant,
+  useConnectorVersion,
+} from "@/modules/integrations/connector-store";
 import { recordAudit } from "@/lib/audit";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { ArrowUpRight, Server, Plus, Plug, RefreshCw, ShieldCheck, KeyRound, Send } from "lucide-react";
@@ -64,11 +69,54 @@ const tone = (s: string): "success" | "danger" | "warning" | "muted" =>
         ? "warning"
         : "muted";
 
+const CHANNEL_TO_CONNECTOR_ID: Record<string, string> = {
+  "prov-sendgrid": "sendgrid",
+  "prov-postmark": "postmark",
+  "prov-twilio": "twilio-sms-wa",
+  "prov-onesignal": "onesignal",
+};
+
 export function ChannelProvidersPage() {
-  const { navigate } = usePlatform();
+  const { navigate, tenant } = usePlatform();
   const [, tick] = useState(0);
   const refresh = () => tick((n) => n + 1);
-  const providers = listProviders();
+  const connectorVersion = useConnectorVersion();
+  useEffect(() => {
+    syncDelegatedConnectorsForTenant(
+      tenant?.id ?? "alpha-capital",
+      tenant?.slug,
+      tenant?.name,
+    );
+  }, [tenant?.id, tenant?.slug, tenant?.name]);
+
+  const providers = useMemo(() => {
+    void connectorVersion;
+    const records = getConnectors();
+    return listProviders().map((p) => {
+      const mappedId = CHANNEL_TO_CONNECTOR_ID[p.id];
+      if (!mappedId) return p;
+      const rec = records.find((r) => r.definitionId === mappedId);
+      if (!rec) return p;
+      const mappedStatus: ProviderConfig["status"] =
+        rec.status === "connected" || rec.status === "degraded"
+          ? "connected"
+          : rec.status === "error"
+            ? "error"
+            : "disconnected";
+      const mappedHealth: ProviderConfig["health"] =
+        rec.status === "connected"
+          ? "ok"
+          : rec.status === "degraded"
+            ? "degraded"
+            : "down";
+      return {
+        ...p,
+        status: mappedStatus,
+        health: mappedHealth,
+        lastCheck: rec.lastSync ?? p.lastCheck,
+      };
+    });
+  }, [connectorVersion]);
   const senders = listSenders();
   const [chFilter, setChFilter] = useState<Channel | "all">("all");
   const [drawerId, setDrawerId] = useState<string | null>(null);
@@ -169,6 +217,21 @@ export function ChannelProvidersPage() {
           >
             Details
           </Button>
+          {CHANNEL_TO_CONNECTOR_ID[p.id] ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-[10px] text-primary"
+              onClick={() =>
+                navigate("marketing-integrations", {
+                  connect: CHANNEL_TO_CONNECTOR_ID[p.id],
+                })
+              }
+            >
+              Configure in Hub
+              <ArrowUpRight className="ms-0.5 h-3 w-3" />
+            </Button>
+          ) : null}
         </div>
       ),
     },
