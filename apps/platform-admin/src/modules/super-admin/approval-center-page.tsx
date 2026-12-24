@@ -33,6 +33,7 @@ import {
   ApprovalRequestCard,
   useApprovalRequests,
 } from "@/components/platform/approval-flow";
+import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
 import {
   initiateApproval,
   useConsoleStore,
@@ -107,6 +108,7 @@ export function ApprovalCenterPage() {
 
   // Initiate Two-Operator Approval Request dialog state
   const [newOpen, setNewOpen] = useState(false);
+  const [otpOpen, setOtpOpen] = useState(false);
   const [presetId, setPresetId] = useState<string>(ACTION_PRESETS[0].id);
   const [actionKey, setActionKey] = useState<string>(ACTION_PRESETS[0].actionKey);
   const [actionLabel, setActionLabel] = useState<string>(ACTION_PRESETS[0].actionLabel);
@@ -208,6 +210,19 @@ export function ApprovalCenterPage() {
       return;
     }
 
+    setNewOpen(false);
+    setOtpOpen(true);
+  };
+
+  const executeInitiatedApproval = (code: string) => {
+    if (code === "000000") throw new Error("Invalid code. Please try again.");
+    const trimmedLabel = actionLabel.trim();
+    const trimmedKey = actionKey.trim();
+    const blastLines = blastRadiusText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+
     const request = initiateApproval({
       actionKey: trimmedKey,
       actionLabel: trimmedLabel,
@@ -221,7 +236,6 @@ export function ApprovalCenterPage() {
       title: "Approval request submitted",
       description: `${request.actionLabel} is queued — another operator must verify with 2FA within 10 minutes.`,
     });
-    setNewOpen(false);
     setActiveTab("awaiting_peer");
   };
 
@@ -485,11 +499,20 @@ export function ApprovalCenterPage() {
                   onClick={handleSubmitApproval}
                   disabled={!actionLabel.trim() || !actionKey.trim()}
                 >
-                  Submit for Peer Approval
+                  Continue to 2FA
                 </Button>
               </DialogFooter>
             </DialogContent>
           </Dialog>
+
+          <TwoFactorDialog
+            open={otpOpen}
+            onOpenChange={setOtpOpen}
+            title="Confirm dual-control initiation"
+            description={`Enter your 2FA code to queue "${actionLabel.trim() || actionKey.trim()}" for peer approval.`}
+            submitLabel="Verify & submit request"
+            onVerify={executeInitiatedApproval}
+          />
         </PageAsyncBoundary>
       </PageContent>
     </Page>

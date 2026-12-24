@@ -800,7 +800,7 @@ export function TenantDetailPage() {
                 ]
         }
         confirmPhrase={pendingAction === "terminate" ? localTenant.name : undefined}
-        twoOperator={pendingAction === "terminate"}
+        twoOperator={pendingAction === "suspend" || pendingAction === "terminate"}
         requireReason
         tenantId={localTenant.id}
         detail={

@@ -6,17 +6,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { StatusBadge } from "@/components/platform/status";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { useKillSwitches, toggleKillSwitch } from "@/lib/platform/module-kill-switch-store";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
@@ -58,12 +49,19 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
     [nonPlatformTenants, activeId],
   );
 
-  const handleToggleKillSwitch = () => {
+  const handleToggleKillSwitch = (reason?: string) => {
     if (!selectedModule) return;
     const nextDisabled = !fleetDisabled;
     const res = toggleKillSwitch(activeId, activeName, nextDisabled, {
       id: user.id,
       name: user.name,
+    });
+    recordAudit({
+      actor: user.name,
+      action: nextDisabled ? "module.kill_switch_engaged" : "module.kill_switch_released",
+      target: activeId,
+      severity: nextDisabled ? "critical" : "info",
+      detail: `${nextDisabled ? "Engaged" : "Released"} fleet kill switch for ${activeName}${reason ? ` — reason: ${reason}` : ""}`,
     });
     toast({ title: res.title, description: res.description });
   };
@@ -364,34 +362,31 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
         </div>
       </PageContent>
 
-      <AlertDialog open={confirmKillSwitchOpen} onOpenChange={setConfirmKillSwitchOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {fleetDisabled
-                ? `Release fleet kill switch for ${activeName}?`
-                : `Engage fleet kill switch for ${activeName}?`}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {fleetDisabled
-                ? `Restores ${activeName} routes and widgets across all ${entitledCount} entitled tenant workspaces.`
-                : `Immediately disables ${activeName} across all ${entitledCount} entitled tenants fleet-wide and logs an emergency governance event.`}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                handleToggleKillSwitch();
-                setConfirmKillSwitchOpen(false);
-              }}
-              className={fleetDisabled ? undefined : "bg-destructive text-destructive-foreground hover:bg-destructive/90"}
-            >
-              {fleetDisabled ? "Release Kill Switch" : "Engage Kill Switch"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <SensitiveActionDialog
+        open={confirmKillSwitchOpen}
+        onOpenChange={setConfirmKillSwitchOpen}
+        actionKey={fleetDisabled ? "module.kill_switch_release" : "module.kill_switch_engage"}
+        title={
+          fleetDisabled
+            ? `Release fleet kill switch for ${activeName}`
+            : `Engage fleet kill switch for ${activeName}`
+        }
+        consequence={
+          fleetDisabled
+            ? `Restores ${activeName} routes and widgets across all ${entitledCount} entitled tenant workspaces.`
+            : `Immediately disables ${activeName} across all ${entitledCount} entitled tenants fleet-wide and logs an emergency governance event.`
+        }
+        blastRadius={[
+          `${entitledCount} entitled tenant workspace(s) affected`,
+          fleetDisabled ? "Module routes and widgets re-enabled" : "Module routes and widgets blocked fleet-wide",
+        ]}
+        confirmPhrase={fleetDisabled ? undefined : activeId}
+        requireReason
+        onExecute={(reason) => {
+          handleToggleKillSwitch(reason);
+          setConfirmKillSwitchOpen(false);
+        }}
+      />
     </Page>
   );
 }

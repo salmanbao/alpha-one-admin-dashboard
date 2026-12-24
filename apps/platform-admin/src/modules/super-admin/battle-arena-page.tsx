@@ -34,6 +34,7 @@ import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useBattlesSuiteState } from "@/lib/platform/battle-arena-hook";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { StatusBadge } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -114,6 +115,7 @@ export function BattleArenaModulePage() {
     decision: "approved" | "declined";
   } | null>(null);
   const [decisionNote, setDecisionNote] = useState("");
+  const [pendingGlobalState, setPendingGlobalState] = useState<boolean | null>(null);
 
   // Local draft for Global Guardrails & 5 Anti-Abuse Baselines
   const [globalDraft, setGlobalDraft] = useState(() => ({
@@ -137,16 +139,17 @@ export function BattleArenaModulePage() {
   const pendingRequests = requests.filter((r) => r.status === "pending");
   const historicalRequests = requests.filter((r) => r.status !== "pending");
 
-  const handleToggleGlobalMaster = (nextEnabled: boolean) => {
+  const handleToggleGlobalMaster = (nextEnabled: boolean, reason?: string) => {
     updatePlatformBattlesGlobalPolicy({ globalBattlesEnabled: nextEnabled });
+    const reasonSuffix = reason?.trim() ? ` Reason: ${reason.trim()}` : "";
     recordAudit({
       actor,
       action: nextEnabled ? "battles.global_resumed" : "battles.global_paused",
       target: "platform:bynix-battles",
       severity: nextEnabled ? "info" : "warning",
       detail: nextEnabled
-        ? "Resumed Bynix Battles globally across all provisioned prop firms."
-        : "Paused Bynix Battles globally across all prop firms.",
+        ? `Resumed Bynix Battles globally across all provisioned prop firms.${reasonSuffix}`
+        : `Paused Bynix Battles globally across all prop firms.${reasonSuffix}`,
     });
     toast({
       title: nextEnabled ? "Bynix Battles active globally" : "Bynix Battles paused globally",
@@ -340,7 +343,7 @@ export function BattleArenaModulePage() {
               <span className="text-xs font-medium text-muted-foreground">Global Engine</span>
               <Switch
                 checked={globalPolicy.globalBattlesEnabled}
-                onCheckedChange={handleToggleGlobalMaster}
+                onCheckedChange={(next) => setPendingGlobalState(next)}
                 aria-label="Global Bynix Battles switch"
               />
               <span className="text-xs font-semibold text-foreground">
@@ -360,7 +363,7 @@ export function BattleArenaModulePage() {
                 Bynix Battles is paused globally. Traders across all prop firms see a maintenance lock until resumed.
               </p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => handleToggleGlobalMaster(true)}>
+            <Button size="sm" variant="outline" onClick={() => setPendingGlobalState(true)}>
               Resume Globally
             </Button>
           </div>
@@ -1227,6 +1230,35 @@ export function BattleArenaModulePage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SensitiveActionDialog
+        open={pendingGlobalState !== null}
+        onOpenChange={(open) => !open && setPendingGlobalState(null)}
+        actionKey={pendingGlobalState ? "battles.global_resumed" : "battles.global_paused"}
+        title={
+          pendingGlobalState
+            ? "Resume Bynix Battles Globally"
+            : "Pause Bynix Battles Globally"
+        }
+        consequence={
+          pendingGlobalState
+            ? "Restores live access to enabled Battles sub-modules across all provisioned prop firms and trader portals."
+            : "Immediately suspends all tournaments, PvP arena rooms, and trader battle entry points fleet-wide."
+        }
+        blastRadius={[
+          `${metrics.provisionedFirms} provisioned prop firm${metrics.provisionedFirms === 1 ? "" : "s"} affected immediately`,
+          `${tournaments.length} fleet tournaments and ${arenaRooms.length} arena rooms impacted`,
+          "Recorded as a step-up 2FA audit event",
+        ]}
+        confirmPhrase={pendingGlobalState === false ? "PAUSE" : undefined}
+        requireReason
+        onExecute={(reason) => {
+          if (pendingGlobalState !== null) {
+            handleToggleGlobalMaster(pendingGlobalState, reason);
+          }
+          setPendingGlobalState(null);
+        }}
+      />
     </Page>
   );
 }

@@ -216,7 +216,10 @@ export function ApprovalRequestCard({ request, onDecided, id }: ApprovalRequestC
               <Button
                 size="sm"
                 onClick={() => { setDecisionError(null); setOtpOpen(true); }}
-                disabled={isInitiator || !can("platform.approvals.approve", user)}
+                disabled={
+                  isInitiator ||
+                  (!can("platform.approvals.approve", user) && !can("platform.approve", user))
+                }
                 title={isInitiator ? "Another operator must approve a request you initiated" : undefined}
               >
                 <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Approve

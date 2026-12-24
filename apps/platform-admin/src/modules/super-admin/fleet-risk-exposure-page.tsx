@@ -16,6 +16,7 @@ import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform
 import { BarSeries } from "@/components/platform/charts";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency, formatCompact } from "@/components/platform/status";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { updateTenantRiskProfile, useTenantRiskProfiles } from "@/lib/platform/tenant-risk-store";
 import { updateTenant } from "@/lib/platform/tenant-store";
@@ -56,6 +57,7 @@ export function FleetRiskExposurePage() {
   const [tierFilter, setTierFilter] = useState<TierFilter>("all");
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null);
   const [throttleLeverage, setThrottleLeverage] = useState("30");
+  const [haltTargetRow, setHaltTargetRow] = useState<TenantRiskExposureRow | null>(null);
 
   const summary = useMemo(
     () => computeFleetRiskExposure(tenants, tradingAccounts, breaches, positions),
@@ -89,26 +91,25 @@ export function FleetRiskExposurePage() {
     }
   };
 
-  const handleHaltNewEvaluations = () => {
-    if (!selectedRow) return;
-    const tenantObj = tenants.find((t) => t.id === selectedRow.tenantId);
+  const handleHaltNewEvaluations = (row: TenantRiskExposureRow, reason?: string) => {
+    const tenantObj = tenants.find((t) => t.id === row.tenantId);
     if (!tenantObj) return;
     const nextFeatures = tenantObj.enabledFeatures.includes("evaluations.halted")
       ? tenantObj.enabledFeatures
       : [...tenantObj.enabledFeatures, "evaluations.halted"];
-    updateTenant(selectedRow.tenantId, { enabledFeatures: nextFeatures });
-    updateTenantRiskProfile(selectedRow.tenantId, { status: "Frozen", riskTier: "Restricted" });
+    updateTenant(row.tenantId, { enabledFeatures: nextFeatures });
+    updateTenantRiskProfile(row.tenantId, { status: "Frozen", riskTier: "Restricted" });
     recordAudit({
       actor: user.name,
       action: "risk.evaluations_halted",
-      target: selectedRow.tenantId,
-      tenantId: selectedRow.tenantId,
+      target: row.tenantId,
+      tenantId: row.tenantId,
       severity: "critical",
-      detail: `Halted new evaluations for ${selectedRow.tenantName} via Fleet Risk Intervention drawer.`,
+      detail: `Halted new evaluations for ${row.tenantName} via Fleet Risk Intervention drawer${reason ? ` — reason: ${reason}` : ""}.`,
     });
     toast({
       title: "New evaluations halted",
-      description: `${selectedRow.tenantName} evaluation sales paused and risk status set to Frozen.`,
+      description: `${row.tenantName} evaluation sales paused and risk status set to Frozen.`,
     });
   };
 
@@ -430,7 +431,12 @@ export function FleetRiskExposurePage() {
                   <p className="text-[11px] text-muted-foreground">
                     Pause new challenge enrollments and mark this tenant&apos;s risk posture Frozen until breach velocity stabilizes.
                   </p>
-                  <Button size="sm" variant="destructive" className="mt-1" onClick={handleHaltNewEvaluations}>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="mt-1"
+                    onClick={() => setHaltTargetRow(selectedRow)}
+                  >
                     Halt New Evaluations
                   </Button>
                 </div>
@@ -455,6 +461,25 @@ export function FleetRiskExposurePage() {
           ) : null}
         </SheetContent>
       </Sheet>
+
+      <SensitiveActionDialog
+        open={haltTargetRow !== null}
+        onOpenChange={(o) => !o && setHaltTargetRow(null)}
+        actionKey="risk.evaluations_halted"
+        title={`Halt New Evaluations — ${haltTargetRow?.tenantName ?? ""}`}
+        consequence="Pauses new challenge enrollments and marks this tenant's risk posture Frozen until manually released."
+        blastRadius={[
+          `${haltTargetRow?.tenantName ?? "Tenant"} challenge checkout halted immediately`,
+          `Risk posture set to Frozen (${haltTargetRow?.openBreaches ?? 0} open breaches)`,
+          "Recorded as a critical audit event",
+        ]}
+        tenantId={haltTargetRow?.tenantId}
+        requireReason
+        onExecute={(reason) => {
+          if (haltTargetRow) handleHaltNewEvaluations(haltTargetRow, reason);
+          setHaltTargetRow(null);
+        }}
+      />
     </Page>
   );
 }

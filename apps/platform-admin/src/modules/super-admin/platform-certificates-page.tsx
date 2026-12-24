@@ -53,6 +53,7 @@ import {
   triggerTextFileDownload,
 } from "@pfaas/ui";
 import { useAuth } from "@/lib/platform/platform-context";
+import { useTenants } from "@/lib/platform/tenant-store";
 import {
   cloneGlobalCertTemplate,
   createGlobalCertTemplate,
@@ -98,15 +99,17 @@ const SAMPLE_PREVIEW_DATA = {
   firmName: "Alpha Capital Funding",
 };
 
-const KNOWN_TENANTS = [
-  { id: "tenant-alpha", name: "Alpha Capital Funding" },
-  { id: "tenant-beta", name: "Beta Quant Prop" },
-  { id: "tenant-gamma", name: "Gamma Institutional" },
-];
-
 export function PlatformCertificatesPage() {
   const { user } = useAuth();
   const actorName = user?.name ?? "Platform Super Admin";
+  const liveTenants = useTenants();
+  const KNOWN_TENANTS = useMemo(
+    () =>
+      liveTenants
+        .filter((t) => t.id !== "platform")
+        .map((t) => ({ id: t.id, name: t.name })),
+    [liveTenants],
+  );
 
   const state = useSyncExternalStore(
     subscribePlatformCerts,

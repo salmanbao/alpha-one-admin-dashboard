@@ -17,6 +17,51 @@ export function applyTenantApproval(request: ApprovalRequest): AppliedOutcome | 
   const payload = (request.payload ?? {}) as Record<string, unknown>;
   const afterState = (request.afterState ?? {}) as Record<string, unknown>;
   const { actionKey, actionLabel, detail } = request;
+  const approverName = request.approver?.name ?? "Two-operator approval";
+
+  // Handle fleet-wide bulk suspend before requiring a single tenantId.
+  if (actionKey === "tenant.bulk_suspend") {
+    const rawIds = Array.isArray(payload.tenantIds) ? payload.tenantIds : [];
+    const tenantIds = rawIds.filter((v): v is string => typeof v === "string" && v.length > 0);
+    if (tenantIds.length === 0) return;
+
+    const tenants = readTenants();
+    const now = new Date().toISOString();
+    const reason =
+      typeof payload.reason === "string"
+        ? payload.reason
+        : detail ?? "Bulk suspended via two-operator approval";
+    let applied = 0;
+
+    for (const id of tenantIds) {
+      const target = tenants.find((t) => t.id === id);
+      if (!target || target.status === "suspended" || target.status === "terminated") continue;
+      updateTenant(id, {
+        status: "suspended",
+        suspendedAt: now,
+        suspensionReason: reason,
+        statusHistory: [
+          ...(target.statusHistory ?? []),
+          { status: "suspended", at: now, by: approverName, reason },
+        ],
+      });
+      recordAudit({
+        actor: approverName,
+        action: "tenant.suspended",
+        target: id,
+        tenantId: id,
+        severity: "warning",
+        detail: `Bulk-suspended ${target.name} after two-operator approval. Reason: ${reason}`,
+      });
+      applied += 1;
+    }
+
+    if (applied === 0) return;
+    return {
+      title: `Suspended ${applied} tenant${applied === 1 ? "" : "s"}`,
+      description: `${actionLabel} — executed after two-operator approval.`,
+    };
+  }
 
   const suffixTenantId = actionKey.startsWith("tenant.offboard.")
     ? actionKey.slice("tenant.offboard.".length)
@@ -31,8 +76,6 @@ export function applyTenantApproval(request: ApprovalRequest): AppliedOutcome | 
   const tenants = readTenants();
   const tenant = tenants.find((t) => t.id === resolvedTenantId);
   if (!tenant) return;
-
-  const approverName = request.approver?.name ?? "Two-operator approval";
 
   // Handle both exact `tenant.offboard` and scoped `tenant.offboard.<tenantId>`
   if (actionKey === "tenant.offboard" || actionKey.startsWith("tenant.offboard.")) {

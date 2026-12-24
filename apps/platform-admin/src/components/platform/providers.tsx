@@ -22,7 +22,8 @@ const SESSION_KEY = "pfaas:session";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isPublicRoute = pathname?.startsWith("/apply") ?? false;
+  const isPublicRoute =
+    (pathname?.startsWith("/apply") || pathname?.startsWith("/account-locked")) ?? false;
   const [mounted, setMounted] = useState(false);
   const [sessionOk, setSessionOk] = useState(false);
 

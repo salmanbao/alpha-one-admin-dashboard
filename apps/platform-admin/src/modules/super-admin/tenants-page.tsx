@@ -1576,7 +1576,7 @@ export function TenantsPage() {
         </div>
       </PageContent>
 
-      {/* Row-level suspend — consequence + required reason + 2FA. */}
+      {/* Row-level suspend — consequence + required reason + 2FA + two-operator approval. */}
       <SensitiveActionDialog
         open={suspendTarget !== null}
         onOpenChange={(o) => {
@@ -1590,15 +1590,31 @@ export function TenantsPage() {
           "Active impersonation and user sessions revoked",
           "Reason written to the audit trail",
         ]}
+        beforeState={
+          suspendTarget ? { tenant: suspendTarget.name, status: suspendTarget.status } : undefined
+        }
+        afterState={
+          suspendTarget ? { tenant: suspendTarget.name, status: "suspended" } : undefined
+        }
+        approvalPayload={suspendTarget ? { tenantId: suspendTarget.id, targetStatus: "suspended" } : undefined}
+        twoOperator
         requireReason
         tenantId={suspendTarget?.id}
+        detail="Runbook TEN-04 · suspension requires a second operator"
         onExecute={(reason) => {
           if (suspendTarget) applySuspend([suspendTarget.id], reason);
           setSuspendTarget(null);
         }}
+        onApprovalInitiated={(request) => {
+          setSuspendTarget(null);
+          toast({
+            title: "Approval requested",
+            description: `${request.actionLabel} — a second operator must approve within 10 minutes.`,
+          });
+        }}
       />
 
-      {/* Bulk suspend — same dialog, one audit row per tenant. */}
+      {/* Bulk suspend — same two-operator gate, one audit row per tenant. */}
       <SensitiveActionDialog
         open={bulkSuspendOpen}
         onOpenChange={setBulkSuspendOpen}
@@ -1613,10 +1629,22 @@ export function TenantsPage() {
           ),
           "One audited suspension row per tenant (reason required)",
         ]}
+        beforeState={{ count: selected.size, tenantIds: [...selected], status: "active" }}
+        afterState={{ count: selected.size, tenantIds: [...selected], status: "suspended" }}
+        approvalPayload={{ tenantIds: [...selected], targetStatus: "suspended" }}
+        twoOperator
         requireReason
+        detail="Runbook TEN-04 · bulk suspension requires a second operator"
         onExecute={(reason) => {
           applySuspend([...selected], reason);
           setBulkSuspendOpen(false);
+        }}
+        onApprovalInitiated={(request) => {
+          setBulkSuspendOpen(false);
+          toast({
+            title: "Approval requested",
+            description: `${request.actionLabel} — a second operator must approve within 10 minutes.`,
+          });
         }}
       />
 

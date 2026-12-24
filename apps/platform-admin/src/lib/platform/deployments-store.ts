@@ -10,6 +10,7 @@
 
 import { useSyncExternalStore, useMemo } from "react";
 import { recordAudit, type ApprovalRequest } from "@/lib/platform/console-store";
+import { restorePITR } from "@/lib/platform/backups-dr-store";
 
 const STORAGE_KEY = "pfaas:platform-admin:deployments";
 
@@ -104,11 +105,30 @@ export function readDeployments(): Deployment[] {
   );
 }
 
-/** Apply an approved rollback — called exactly once by the approval bridge. */
+/** Apply an approved platform mutation (rollback or production PITR) — called once by the approval bridge. */
 export function applyPlatformApproval(request: ApprovalRequest): { title: string; description: string } | void {
+  const approver = request.approver?.name ?? "second operator";
+  if (request.actionKey === "platform.pitr_restore") {
+    const p = request.payload as
+      | { artifactId: string; timestamp: string; environment: string; reason: string }
+      | undefined;
+    if (!p?.artifactId) return;
+    const res = restorePITR(p.artifactId, approver);
+    recordAudit({
+      actor: approver,
+      action: "backups.restore_pitr_approved",
+      target: p.artifactId,
+      severity: "critical",
+      detail: `Approved production PITR restore (${p.artifactId} → ${p.environment} @ ${p.timestamp}); initiated by ${request.initiator.name}; reason: ${p.reason}`,
+    });
+    return {
+      title: res.title,
+      description: `${p.artifactId} production cutover approved by ${approver} and queued.`,
+    };
+  }
+
   const mutation = request.payload as { targetVersion: string; reason: string } | undefined;
   if (!mutation?.targetVersion) return;
-  const approver = request.approver?.name ?? "second operator";
   const previous = readRaw().currentVersion;
   writeRaw({ currentVersion: mutation.targetVersion, lastRollbackTo: mutation.targetVersion });
   recordAudit({

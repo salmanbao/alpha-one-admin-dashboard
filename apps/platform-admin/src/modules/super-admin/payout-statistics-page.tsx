@@ -36,7 +36,9 @@ import { formatCurrency } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
-import { payouts, tenants, type Payout } from "@/lib/platform/mock-data";
+import { usePayouts, type PlatformPayout } from "@/lib/platform/payout-store";
+import { useTenants } from "@/lib/platform/tenant-store";
+import type { TenantContext } from "@/lib/platform/types";
 import {
   DollarSign,
   Printer,
@@ -50,12 +52,12 @@ import {
 const ON_TIME_DAYS = 7;
 const DAY_MS = 86_400_000;
 
-const processingDays = (p: Payout): number | null =>
+const processingDays = (p: PlatformPayout): number | null =>
   p.processedAt
     ? (Date.parse(p.processedAt) - Date.parse(p.createdAt)) / DAY_MS
     : null;
 
-const isOnTime = (p: Payout): boolean => {
+const isOnTime = (p: PlatformPayout): boolean => {
   const d = processingDays(p);
   return p.status === "paid" && d !== null && d <= ON_TIME_DAYS;
 };
@@ -74,10 +76,15 @@ interface TenantStat {
   rejected: number;
 }
 
-/** Per-tenant aggregates — derived only from the intake rows. */
-function buildStats(): TenantStat[] {
-  return tenants.map((t) => {
-    const rows = payouts.filter((p) => p.tenantId === t.id);
+/** Per-tenant aggregates — derived reactively from the live payout & tenant stores. */
+function buildStats(
+  activePayouts: PlatformPayout[],
+  activeTenants: TenantContext[],
+): TenantStat[] {
+  return activeTenants
+    .filter((t) => t.id !== "platform")
+    .map((t) => {
+      const rows = activePayouts.filter((p) => p.tenantId === t.id);
     const paid = rows.filter((p) => p.status === "paid");
     const onTime = paid.filter(isOnTime);
     const days = paid.map(processingDays).filter((d): d is number => d !== null);
@@ -112,8 +119,10 @@ export function PayoutStatisticsPage() {
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 350 }), []);
   const { user, navigate } = usePlatform();
   const [printing, setPrinting] = useState(false);
+  const payouts = usePayouts();
+  const tenants = useTenants();
 
-  const stats = useMemo(() => buildStats(), []);
+  const stats = useMemo(() => buildStats(payouts, tenants), [payouts, tenants]);
 
   /* Headline aggregates — computed row-wise, then re-derived per tenant
    * for the tie-out (the acceptance: stats reconcile with intake rows). */
@@ -157,10 +166,16 @@ export function PayoutStatisticsPage() {
           statusCounts.approved +
           statusCounts.processing +
           statusCounts.pending +
-          statusCounts.rejected ===
+          statusCounts.rejected +
+          payouts.filter(
+            (p) =>
+              p.status === "on-hold" ||
+              p.status === "failed" ||
+              p.status === "cancelled",
+          ).length ===
           payouts.length,
     };
-  }, [stats]);
+  }, [stats, payouts]);
 
   const printReport = () => {
     setPrinting(true);

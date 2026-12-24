@@ -23,6 +23,7 @@ import { SensitiveActionDialog } from "@/components/platform/sensitive-action-di
 import { toast } from "@/hooks/use-toast";
 import { useJobOverrides, markJobStatus, effectiveJobs, type Job, formatRelativeTime, formatDurationMs } from "@/lib/platform/jobs-store";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 
 const statusTone = (s: Job["status"]) =>
   s === "succeeded" ? "success" : s === "running" ? "info" : s === "failed" ? "danger" : "muted";
@@ -49,7 +50,7 @@ const columns: Column<Job>[] = [
 export function JobsDashboardPage() {
   const { user, router, navigate } = usePlatform();
   const searchParams = useSearchParams();
-  const hasJobsManagePermission = user?.application === "super-admin";
+  const hasJobsManagePermission = can("platform.jobs.manage", user);
   
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
@@ -218,7 +219,13 @@ export function JobsDashboardPage() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="default" onClick={handleRunNow}>
+              <Button
+                size="sm"
+                variant="default"
+                onClick={handleRunNow}
+                disabled={!hasJobsManagePermission}
+                title={!hasJobsManagePermission ? "Requires platform.jobs.manage permission" : undefined}
+              >
                 Run Now
               </Button>
               {selectedJob?.status === "running" && (

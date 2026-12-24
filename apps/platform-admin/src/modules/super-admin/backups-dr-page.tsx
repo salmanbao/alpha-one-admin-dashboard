@@ -37,6 +37,7 @@ import {
 } from "@pfaas/ui";
 import { Database, CheckCircle2, Clock, RefreshCw, ShieldCheck, AlertTriangle, HardDrive } from "lucide-react";
 import { StatusBadge } from "@/components/platform/status";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { useBackupsDr, verifyBackup, startDrill, restorePITR } from "@/lib/platform/backups-dr-store";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -85,6 +86,11 @@ export function BackupsDrPage() {
   const [pitrTimestamp, setPitrTimestamp] = useState<string>(() => new Date().toISOString().slice(0, 16) + "Z");
   const [pitrEnvironment, setPitrEnvironment] = useState<"isolated-staging" | "production-cutover">("isolated-staging");
   const [pitrReason, setPitrReason] = useState<string>("");
+  const [prodPitrPending, setProdPitrPending] = useState<{
+    artifact: BackupArtifact;
+    timestamp: string;
+    reason: string;
+  } | null>(null);
 
   // Start restore drill dialog state
   const [drillDialogOpen, setDrillDialogOpen] = useState<boolean>(false);
@@ -117,17 +123,26 @@ export function BackupsDrPage() {
       });
       return;
     }
+    if (pitrEnvironment === "production-cutover") {
+      setProdPitrPending({
+        artifact: pitrArtifact,
+        timestamp: pitrTimestamp,
+        reason: pitrReason.trim(),
+      });
+      setPitrArtifact(null);
+      return;
+    }
     const result = restorePITR(pitrArtifact.id, actor);
     recordAudit({
       actor,
       action: "backups.restore_pitr_configured",
       target: pitrArtifact.id,
-      severity: pitrEnvironment === "production-cutover" ? "critical" : "warning",
+      severity: "warning",
       detail: `Target env: ${pitrEnvironment} · timestamp: ${pitrTimestamp} · reason: ${pitrReason.trim()}`,
     });
     toast({
       title: result.title,
-      description: `${pitrArtifact.id} queued to ${pitrEnvironment === "isolated-staging" ? "Isolated Staging" : "Production Cutover"} at ${pitrTimestamp}.`,
+      description: `${pitrArtifact.id} queued to Isolated Staging at ${pitrTimestamp}.`,
     });
     setPitrArtifact(null);
   };
@@ -459,6 +474,47 @@ export function BackupsDrPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <SensitiveActionDialog
+          open={prodPitrPending !== null}
+          onOpenChange={(open) => { if (!open) setProdPitrPending(null); }}
+          actionKey="platform.pitr_restore"
+          title={`Production PITR Cutover — ${prodPitrPending?.artifact.id ?? ""}`}
+          consequence="Restoring a snapshot to the live production cluster pauses order-routing writers and replays WAL state across all tenants."
+          blastRadius={[
+            `Replays snapshot ${prodPitrPending?.artifact.id ?? ""} to ${prodPitrPending?.timestamp ?? ""}`,
+            "Order-routing writers pause during cutover",
+            "Requires 2FA step-up and second-operator approval (10-minute window)",
+          ]}
+          beforeState={{ environment: "production", activeState: "live" }}
+          afterState={{
+            environment: "production-cutover",
+            artifactId: prodPitrPending?.artifact.id,
+            targetTimestamp: prodPitrPending?.timestamp,
+          }}
+          approvalPayload={
+            prodPitrPending
+              ? {
+                  artifactId: prodPitrPending.artifact.id,
+                  timestamp: prodPitrPending.timestamp,
+                  environment: "production-cutover",
+                  reason: prodPitrPending.reason,
+                }
+              : undefined
+          }
+          confirmPhrase="RESTORE"
+          twoOperator
+          requireReason
+          detail={`Production PITR cutover · reason: ${prodPitrPending?.reason ?? ""}`}
+          onExecute={() => setProdPitrPending(null)}
+          onApprovalInitiated={(request) => {
+            setProdPitrPending(null);
+            toast({
+              title: "Production PITR approval requested",
+              description: `${request.actionLabel} — awaiting second operator sign-off within 10 minutes.`,
+            });
+          }}
+        />
       </PageContent>
     </Page>
   );

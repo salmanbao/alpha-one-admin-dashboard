@@ -21,6 +21,7 @@ import { exportToCsv } from "@/lib/platform/export-utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -80,6 +81,7 @@ export function BrokerServersPage() {
   const [engineFilter, setEngineFilter] = useState<string>("all");
   const [selectedClusterId, setSelectedClusterId] = useState<string | null>(null);
   const [failoverClusterId, setFailoverClusterId] = useState<string | null>(null);
+  const [failoverConfirmCluster, setFailoverConfirmCluster] = useState<ClusterUtilizationRow | null>(null);
 
   const persistClusters = (next: BrokerServerCluster[]) => {
     setClusters(next);
@@ -120,7 +122,7 @@ export function BrokerServersPage() {
     persistClusters(clusters.map((c) => (c.id === id ? updater(c) : c)));
   };
 
-  const handleFailoverBridge = (cluster: ClusterUtilizationRow) => {
+  const handleFailoverBridge = (cluster: ClusterUtilizationRow, reason?: string) => {
     const projectedLatency = Math.max(12, Math.round(cluster.latencyMs * 0.45));
     updateCluster(cluster.id, (c) => ({
       ...c,
@@ -134,7 +136,7 @@ export function BrokerServersPage() {
       action: "infra.bridge_failover",
       target: cluster.name,
       severity: "warning",
-      detail: `Committed liquidity bridge failover from ${cluster.primaryBridge} to ${cluster.failoverBridge} (${cluster.assignedTenantIds.length} firms, ${cluster.activeAccounts} active accounts, latency ${cluster.latencyMs}ms → ${projectedLatency}ms)`,
+      detail: `Committed liquidity bridge failover from ${cluster.primaryBridge} to ${cluster.failoverBridge} (${cluster.assignedTenantIds.length} firms, ${cluster.activeAccounts} active accounts, latency ${cluster.latencyMs}ms → ${projectedLatency}ms)${reason ? `; reason: ${reason}` : ""}`,
     });
     publishCrossAppEvent({
       type: "incident.published",
@@ -552,8 +554,13 @@ export function BrokerServersPage() {
                   <Button variant="outline" onClick={() => setFailoverClusterId(null)}>
                     Cancel
                   </Button>
-                  <Button onClick={() => handleFailoverBridge(failoverCluster)}>
-                    <ArrowRightLeft className="me-1.5 h-3.5 w-3.5" /> Commit Bridge Failover
+                  <Button
+                    onClick={() => {
+                      setFailoverConfirmCluster(failoverCluster);
+                      setFailoverClusterId(null);
+                    }}
+                  >
+                    <ArrowRightLeft className="me-1.5 h-3.5 w-3.5" /> Continue to 2FA
                   </Button>
                 </DialogFooter>
               </>
@@ -561,6 +568,24 @@ export function BrokerServersPage() {
           })() : null}
         </DialogContent>
       </Dialog>
+
+      <SensitiveActionDialog
+        open={Boolean(failoverConfirmCluster)}
+        onOpenChange={(o) => !o && setFailoverConfirmCluster(null)}
+        actionKey="infra.bridge_failover"
+        title={`Commit Bridge Failover — ${failoverConfirmCluster?.name ?? ""}`}
+        consequence={`Reroutes live ${failoverConfirmCluster?.engine ?? ""} execution traffic from ${failoverConfirmCluster?.primaryBridge ?? ""} to ${failoverConfirmCluster?.failoverBridge ?? ""}.`}
+        blastRadius={[
+          `${failoverConfirmCluster?.assignedTenantIds.length ?? 0} assigned prop firms affected`,
+          `${failoverConfirmCluster?.activeAccounts.toLocaleString() ?? 0} active trading accounts handed off (~350ms FIX cutover)`,
+          "Broadcasts cross-app incident advisory to Prop Admin operators",
+        ]}
+        requireReason
+        onExecute={(reason) => {
+          if (failoverConfirmCluster) handleFailoverBridge(failoverConfirmCluster, reason);
+          setFailoverConfirmCluster(null);
+        }}
+      />
     </Page>
   );
 }

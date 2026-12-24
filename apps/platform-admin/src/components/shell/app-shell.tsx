@@ -33,7 +33,7 @@ import { RoleGuideSheetHost } from "./role-guide-sheet";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname?.startsWith("/apply")) {
+  if (pathname?.startsWith("/apply") || pathname?.startsWith("/account-locked")) {
     return <>{children}</>;
   }
   return <AuthenticatedAppShell>{children}</AuthenticatedAppShell>;
