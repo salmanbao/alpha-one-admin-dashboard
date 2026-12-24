@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * M1 — Unified 28-Category BYOK Integrations Marketplace & Hub (240 Providers).
+ * M1 — Unified 35-Category BYOK Integrations Marketplace & Hub (290 Providers).
  *
- * Unifies all 240 external BYOK & Pooled integrations across 28 canonical
+ * Unifies all 290 external BYOK & Pooled integrations across 35 canonical
  * categories and 7 operational pillars into one searchable marketplace, live
  * Failover Chain Manager, responsive Configured Inventory (`hidden md:block`
  * DataTable + `md:hidden` mobile cards), 10-Domain Control Plane & Bots, and
@@ -1032,7 +1032,7 @@ export function IntegrationsHubPage() {
                     <Input
                       value={marketSearch}
                       onChange={(e) => setMarketSearch(e.target.value)}
-                      placeholder="Search 240 providers or tags (OpenAI, Shopify, TradeZella, R2, PIX, MT5, DeepL)…"
+                      placeholder={`Search ${CONNECTOR_DEFINITIONS.length} providers or tags (oneZero, OpenAI, Shopify, TradeZella, Safe, Statuspage)…`}
                       className="ps-8"
                       aria-label="Search BYOK marketplace"
                     />
@@ -1115,7 +1115,7 @@ export function IntegrationsHubPage() {
                   })}
                 </div>
 
-                {/* 28-Category Filter Strip (scoped by active pillar) */}
+                {/* Canonical Category Filter Strip (scoped by active pillar) */}
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   <button
                     type="button"
@@ -1463,7 +1463,7 @@ export function IntegrationsHubPage() {
                         />
                       </div>
 
-                      {/* 28-Category multiselect */}
+                      {/* Canonical Category multiselect */}
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button size="sm" variant="outline" className="h-9">

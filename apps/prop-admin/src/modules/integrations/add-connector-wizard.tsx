@@ -334,7 +334,7 @@ export function AddConnectorWizard({
     if (test.status !== "idle") setTest({ status: "idle" });
   };
 
-  /* ── Step 1: catalog filtering across all 28 categories ── */
+  /* ── Step 1: catalog filtering across all 35 categories ── */
   const q = query.trim().toLowerCase();
   const groups = useMemo(() => {
     return groupDefinitionsByCategory()
@@ -464,7 +464,12 @@ export function AddConnectorWizard({
 
   const handleActivateClick = () => {
     if (!def) return;
-    if (!saveAsDraft && (def.requires2FaStepUp || def.categoryId === "payout_rails_treasury")) {
+    if (
+      !saveAsDraft &&
+      (def.requires2FaStepUp ||
+        def.categoryId === "payout_rails_treasury" ||
+        def.categoryId === "prime_liquidity_abook")
+    ) {
       setTwoFaCode("");
       setTwoFaOpen(true);
       return;
@@ -933,6 +938,58 @@ export function AddConnectorWizard({
                             Copy
                           </Button>
                         </div>
+                      </div>
+                    ) : null}
+
+                    {def.categoryId === "prime_liquidity_abook" ? (
+                      <div className="rounded-lg border border-amber-500/35 bg-amber-500/5 p-3 text-xs space-y-2">
+                        <div>
+                          <p className="font-semibold text-amber-800 dark:text-amber-300">
+                            LP FIX Session Static Egress IP Allowlist &amp; Step-Up 2FA
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Whitelist PFaaS&apos;s dedicated Equinix LD4/NY4 static egress CIDRs with your prime-of-prime liquidity desk before running the FIX dry-run probe. Step-Up 2FA verification is mandatory before live A-Book routing activates.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            readOnly
+                            value="54.172.18.40/32, 18.210.94.12/32"
+                            className="h-8 bg-background font-mono text-[11px]"
+                            aria-label="Static egress IP allowlist for LP FIX sessions"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 shrink-0"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(
+                                "54.172.18.40/32, 18.210.94.12/32",
+                              );
+                              toast({
+                                title: "Egress CIDRs copied",
+                                description: "54.172.18.40/32, 18.210.94.12/32 copied to clipboard.",
+                              });
+                            }}
+                          >
+                            <Copy className="me-1 h-3.5 w-3.5" />
+                            Copy
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {def.categoryId === "status_pages_uptime" ? (
+                      <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-xs space-y-1.5">
+                        <p className="font-semibold text-sky-800 dark:text-sky-300">
+                          Automatic Component-to-Alert Trigger Mapping
+                        </p>
+                        <ul className="space-y-0.5 text-[11px] text-muted-foreground font-mono">
+                          <li>Trading Bridge Latency &gt; 1500ms → Degraded Performance</li>
+                          <li>Checkout PSP Error Rate &gt; 2.0% → Partial Outage</li>
+                          <li>Bridge Disconnect &gt; 60s → Major Outage Banner</li>
+                        </ul>
                       </div>
                     ) : null}
 
@@ -1445,9 +1502,13 @@ export function AddConnectorWizard({
               Activating high-privilege connector <strong>{def?.name}</strong> (
               {def?.categoryId === "payout_rails_treasury"
                 ? "payout treasury rail"
-                : def?.categoryId === "sso_kms_siem"
-                  ? "external HYOK encryption vault"
-                  : "live A-Book trade copier"}
+                : def?.categoryId === "prime_liquidity_abook"
+                  ? "prime liquidity A-Book bridge"
+                  : def?.categoryId === "corporate_treasury_etl"
+                    ? "institutional treasury custody vault"
+                    : def?.categoryId === "sso_kms_siem"
+                      ? "external HYOK encryption vault"
+                      : "live A-Book trade copier"}
               ) requires a 6-digit authenticator code. This action is recorded in the immutable security audit log.
             </DialogDescription>
           </DialogHeader>

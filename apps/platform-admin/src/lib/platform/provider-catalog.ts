@@ -319,7 +319,7 @@ export function providerStatusTone(s: Provider["status"]): "success" | "warning"
 }
 
 /* ------------------------------------------------------------------ */
-/* Canonical 28-Category Catalog Hydration (@pfaas/platform-core)      */
+/* Canonical 35-Category Catalog Hydration (@pfaas/platform-core)      */
 /* ------------------------------------------------------------------ */
 
 import {
@@ -346,7 +346,7 @@ export {
 
 /**
  * All Hybrid (Pool + BYOK) and Platform-Brokered providers across the
- * 28 canonical categories governed in the Master Pooled Credential Vault.
+ * 35 canonical categories governed in the Master Pooled Credential Vault.
  */
 export const POOLED_CANONICAL_PROVIDERS: readonly CanonicalProviderDefinition[] =
   BYOK_PROVIDER_CATALOG.filter(

@@ -294,7 +294,11 @@ export function ConnectorDrawer({
       });
       return;
     }
-    if (def.requires2FaStepUp || def.categoryId === "payout_rails_treasury") {
+    if (
+      def.requires2FaStepUp ||
+      def.categoryId === "payout_rails_treasury" ||
+      def.categoryId === "prime_liquidity_abook"
+    ) {
       setTwoFaCode("");
       setTwoFaOpen(true);
       return;

@@ -1,11 +1,12 @@
 /**
- * Canonical 28-Category BYOK External Integrations Catalog & Governance Store
+ * Canonical 35-Category BYOK External Integrations Catalog & Governance Store
  *
- * Single declarative source of truth driving 240 canonical providers across
- * 28 operational categories (18 baseline + 10 expansion categories) and 7 pillars:
+ * Single declarative source of truth driving 290 canonical providers across
+ * 35 operational categories (18 baseline + 10 expansion + 7 frontier categories)
+ * and 7 operational pillars:
  *  - Platform Super Admin (apps/platform-admin): SaaS Tier BYOK Governance Matrix,
  *    Master Pooled Credential Vault (fingerprint-only), and Fleet BYOK Telemetry.
- *  - Prop Firm Admin (apps/prop-admin): 28-Category BYOK Integrations Marketplace,
+ *  - Prop Firm Admin (apps/prop-admin): 35-Category BYOK Integrations Marketplace,
  *    5-Step BYOK Onboarding Wizard, Failover Chain Manager, and Connector Drawer.
  *
  * Cross-tab synchronization uses BroadcastChannel("pfaas-integrations-sync") +
@@ -14,8 +15,9 @@
  */
 
 import { BYOK_EXPANSION_PROVIDERS } from "./byok-integrations-expansion";
+import { BYOK_FRONTIER_PROVIDERS } from "./byok-integrations-frontier";
 
-export { BYOK_EXPANSION_PROVIDERS };
+export { BYOK_EXPANSION_PROVIDERS, BYOK_FRONTIER_PROVIDERS };
 
 export type IntegrationCategoryId =
   | "transactional_email"
@@ -45,7 +47,15 @@ export type IntegrationCategoryId =
   | "gamification_referrals"
   | "privacy_sanctions_compliance"
   | "telephony_video_interviews"
-  | "localization_fx_rates";
+  | "localization_fx_rates"
+  // ── 7 Specialized Frontier Categories (Orders 29–35) ──
+  | "prime_liquidity_abook"
+  | "mobile_attribution_iap"
+  | "creators_payout_cards"
+  | "surveys_nps_heatmaps"
+  | "corporate_treasury_etl"
+  | "status_pages_uptime"
+  | "internal_ops_wikis";
 
 export type OwnershipPolicy =
   | "pure_byok"
@@ -128,7 +138,7 @@ export interface IntegrationCategoryMeta {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 28 Canonical Integration Categories & 7 Operational Pillars                */
+/* 35 Canonical Integration Categories & 7 Operational Pillars                */
 /* -------------------------------------------------------------------------- */
 
 export type OperationalPillarId =
@@ -150,13 +160,18 @@ export interface OperationalPillarMeta {
 export const OPERATIONAL_PILLARS: readonly OperationalPillarMeta[] = [
   {
     id: "payments_payouts_fraud",
-    label: "Payments, Payouts & Fraud",
-    shortLabel: "Payments & Payouts",
-    categories: ["payment_gateways_apms", "payout_rails_treasury", "fraud_chargeback"],
+    label: "Payments, Payouts, Treasury & Fraud",
+    shortLabel: "Payments & Treasury",
+    categories: [
+      "payment_gateways_apms",
+      "payout_rails_treasury",
+      "fraud_chargeback",
+      "corporate_treasury_etl",
+    ],
   },
   {
     id: "crm_ads_affiliates_reviews",
-    label: "CRM, Ads, Affiliates & Community",
+    label: "CRM, Ads, Creators, NPS & Community",
     shortLabel: "CRM & Growth",
     categories: [
       "crm_automation",
@@ -164,13 +179,20 @@ export const OPERATIONAL_PILLARS: readonly OperationalPillarMeta[] = [
       "affiliate_tracking",
       "reviews_social_proof",
       "community_bots",
+      "creators_payout_cards",
+      "surveys_nps_heatmaps",
     ],
   },
   {
     id: "trading_feeds_journaling",
-    label: "Trading Bridges, Feeds & Journaling",
-    shortLabel: "Trading & Feeds",
-    categories: ["trading_platforms", "market_data_news", "journaling_copy_trading"],
+    label: "Trading Bridges, Prime A-Book & Feeds",
+    shortLabel: "Trading & Prime",
+    categories: [
+      "trading_platforms",
+      "market_data_news",
+      "journaling_copy_trading",
+      "prime_liquidity_abook",
+    ],
   },
   {
     id: "comms_support_ai_voice",
@@ -192,21 +214,28 @@ export const OPERATIONAL_PILLARS: readonly OperationalPillarMeta[] = [
   },
   {
     id: "cloud_dns_erp_sso_fx",
-    label: "Cloud, DNS, ERP, SSO & FX",
-    shortLabel: "Infra, ERP & FX",
+    label: "Cloud, DNS, Status, Ops, ERP & FX",
+    shortLabel: "Infra, Ops & FX",
     categories: [
       "accounting_erp_bi",
       "sso_kms_siem",
       "dns_waf_links",
       "cloud_storage_media",
       "localization_fx_rates",
+      "status_pages_uptime",
+      "internal_ops_wikis",
     ],
   },
   {
     id: "storefronts_lms_loyalty",
-    label: "Storefronts, LMS & Loyalty",
-    shortLabel: "Storefronts & LMS",
-    categories: ["storefronts_subscriptions", "trader_lms_coaching", "gamification_referrals"],
+    label: "Storefronts, Mobile IAP, LMS & Loyalty",
+    shortLabel: "Storefronts & Mobile",
+    categories: [
+      "storefronts_subscriptions",
+      "trader_lms_coaching",
+      "gamification_referrals",
+      "mobile_attribution_iap",
+    ],
   },
 ] as const;
 
@@ -499,6 +528,77 @@ export const INTEGRATION_CATEGORIES: readonly IntegrationCategoryMeta[] = [
     minByokPlanTier: "starter",
     failoverGroup: "fx_rate_feed",
     description: "Neural rulebook translation, RTL localization sync, and institutional live FX rates for multi-currency checkouts.",
+  },
+  {
+    id: "prime_liquidity_abook",
+    order: 29,
+    label: "Prime Liquidity & A-Book Hedging Bridges",
+    shortLabel: "Prime & A-Book",
+    ownershipPolicy: "platform_brokered",
+    minByokPlanTier: "enterprise",
+    failoverGroup: "abook_liquidity_router",
+    description: "Institutional prime-of-prime liquidity bridges and STP routers for hybrid A-Book/B-Book funded trader hedging.",
+    specialFeatureNote: "Requires step-up 2FA and Super Admin brokered verification before activating live LP routing.",
+  },
+  {
+    id: "mobile_attribution_iap",
+    order: 30,
+    label: "Mobile App Attribution, Deep Links & IAP",
+    shortLabel: "Mobile & IAP",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "growth",
+    failoverGroup: null,
+    description: "Deferred affiliate deep linking, iOS/Android install attribution, in-app challenge purchases, and mobile lifecycle messaging.",
+  },
+  {
+    id: "creators_payout_cards",
+    order: 31,
+    label: "Creators, Dynamic Payout Cards & Social",
+    shortLabel: "Creators & Cards",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: null,
+    description: "Automated branded payout/certificate image generation, influencer ROI tracking, social auto-publishing, and live stream hooks.",
+  },
+  {
+    id: "surveys_nps_heatmaps",
+    order: 32,
+    label: "Surveys, NPS, Heatmaps & Roadmaps",
+    shortLabel: "NPS & Heatmaps",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: null,
+    description: "Post-breach exit surveys, post-payout NPS tracking, checkout session heatmaps, and public trader feature boards.",
+  },
+  {
+    id: "corporate_treasury_etl",
+    order: 33,
+    label: "Corporate Treasury, Spend & Managed ETL",
+    shortLabel: "Treasury & ETL",
+    ownershipPolicy: "hybrid_pool_or_byok",
+    minByokPlanTier: "enterprise",
+    failoverGroup: "treasury_fx_hedge",
+    description: "Multi-currency settlement ledger reconciliation, corporate marketing spend cards, B2B FX hedging, and managed BI ETL pipelines.",
+  },
+  {
+    id: "status_pages_uptime",
+    order: 34,
+    label: "Status Pages & Synthetic Uptime Probes",
+    shortLabel: "Status & Uptime",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: "uptime_incident_bus",
+    description: "Live MT5/Rithmic/PSP outage status pages and synthetic checkout probes to reduce volatility-spike support floods.",
+  },
+  {
+    id: "internal_ops_wikis",
+    order: 35,
+    label: "Internal Risk Ops, Ticketing & Wiki Sync",
+    shortLabel: "Risk Ops & Wikis",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "growth",
+    failoverGroup: null,
+    description: "Push high-risk trader escalations, payout review tickets, and rulebook updates directly into internal engineering and ops tools.",
   },
 ] as const;
 
@@ -3824,6 +3924,7 @@ export const BYOK_PROVIDER_CATALOG: readonly CanonicalProviderDefinition[] = [
     ],
   },
   ...BYOK_EXPANSION_PROVIDERS,
+  ...BYOK_FRONTIER_PROVIDERS,
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -4075,6 +4176,13 @@ function buildDefaultTierMatrix(): Record<IntegrationCategoryId, Record<SaasPlan
     privacy_sanctions_compliance: { starter: "disabled", growth: "pool_only", enterprise: "pool_and_byok" },
     telephony_video_interviews: { starter: "disabled", growth: "byok_allowed", enterprise: "byok_allowed" },
     localization_fx_rates: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    prime_liquidity_abook: { starter: "disabled", growth: "pool_only", enterprise: "pool_and_byok" },
+    mobile_attribution_iap: { starter: "disabled", growth: "byok_allowed", enterprise: "byok_allowed" },
+    creators_payout_cards: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    surveys_nps_heatmaps: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    corporate_treasury_etl: { starter: "disabled", growth: "disabled", enterprise: "pool_and_byok" },
+    status_pages_uptime: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    internal_ops_wikis: { starter: "disabled", growth: "byok_allowed", enterprise: "byok_allowed" },
   };
 }
 
@@ -4282,6 +4390,9 @@ export const DEFAULT_FAILOVER_CHAINS: FailoverChainsMap = {
   privacy_sanctions_compliance: ["dow-jones-risk", "lexisnexis-bridger"],
   telephony_video_interviews: ["daily-livekit", "whereby-embedded"],
   localization_fx_rates: ["open-exchange-fixer", "currencylayer-xe"],
+  prime_liquidity_abook: ["onezero-ecosystem", "primexm-xcore", "centroid24-bridge"],
+  corporate_treasury_etl: ["currencycloud-convera", "modern-treasury"],
+  status_pages_uptime: ["atlassian-statuspage", "better-stack-uptime"],
 };
 
 let memoryFailoverChains: FailoverChainsMap | null = null;
@@ -4608,6 +4719,40 @@ export const DEFAULT_FLEET_BYOK_ISSUES: FleetTenantConnectorIssue[] = [
     dlqCount: 2,
     failoverActive: false,
     lastIncidentAt: "2026-12-23T23:05:00Z",
+  },
+  {
+    id: "flt-8",
+    tenantId: "nordic-prop",
+    tenantName: "Nordic Prop Desk",
+    tenantTier: "enterprise",
+    providerId: "onezero-ecosystem",
+    providerName: "oneZero EcoSystem Hub",
+    category: "prime_liquidity_abook",
+    ownershipMode: "platform_pool",
+    status: "degraded",
+    errorCode: "FIX_HEARTBEAT_LATENCY",
+    errorSummary: "LD4 A-Book FIX quote latency crossed 180ms; STP router failed over to PrimeXM XCore.",
+    dlqCount: 1,
+    failoverActive: true,
+    failoverTargetName: "PrimeXM XCore Bridge",
+    lastIncidentAt: "2026-12-23T23:22:00Z",
+  },
+  {
+    id: "flt-9",
+    tenantId: "solaris-trading",
+    tenantName: "Solaris Trading Group",
+    tenantTier: "growth",
+    providerId: "atlassian-statuspage",
+    providerName: "Atlassian Statuspage",
+    category: "status_pages_uptime",
+    ownershipMode: "tenant_byok",
+    status: "degraded",
+    errorCode: "COMPONENT_SYNC_429",
+    errorSummary: "Volatility-spike incident burst hit Statuspage rate limit; mirrored to Better Stack backup.",
+    dlqCount: 4,
+    failoverActive: true,
+    failoverTargetName: "Better Stack (Better Uptime)",
+    lastIncidentAt: "2026-12-23T23:40:00Z",
   },
 ];
 

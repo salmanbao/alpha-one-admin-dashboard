@@ -5,6 +5,7 @@ import {
   OPERATIONAL_PILLARS,
   BYOK_PROVIDER_CATALOG,
   BYOK_EXPANSION_PROVIDERS,
+  BYOK_FRONTIER_PROVIDERS,
   maskSecretFingerprint,
   generateTenantWebhookUrl,
   generateHmacSigningSecret,
@@ -32,11 +33,11 @@ import {
   type IntegrationCategoryId,
 } from "./external-integrations";
 
-describe("Canonical 28-Category BYOK External Integrations Catalog (240 Providers)", () => {
-  it("defines all 28 operational categories in canonical order and covers all in tierMatrix", () => {
-    assert.equal(INTEGRATION_CATEGORIES.length, 28);
+describe("Canonical 35-Category BYOK External Integrations Catalog (290 Providers)", () => {
+  it("defines all 35 operational categories in canonical order and covers all in tierMatrix", () => {
+    assert.equal(INTEGRATION_CATEGORIES.length, 35);
     const ids = new Set(INTEGRATION_CATEGORIES.map((c) => c.id));
-    assert.equal(ids.size, 28);
+    assert.equal(ids.size, 35);
     INTEGRATION_CATEGORIES.forEach((cat, idx) => {
       assert.equal(cat.order, idx + 1);
       const count = getCanonicalProvidersByCategory(cat.id).length;
@@ -48,11 +49,12 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
     });
   });
 
-  it("contains 240 unique provider definitions (146 baseline + 94 expansion) with exact 3-wave split and 7 operational pillars", () => {
+  it("contains 290 unique provider definitions (146 baseline + 94 expansion + 50 frontier) with exact wave splits and 7 operational pillars", () => {
     assert.equal(BYOK_EXPANSION_PROVIDERS.length, 94, "Expansion pack must contain exactly 94 providers");
-    assert.equal(BYOK_PROVIDER_CATALOG.length, 240, "Total catalog must contain exactly 240 providers");
+    assert.equal(BYOK_FRONTIER_PROVIDERS.length, 50, "Frontier pack must contain exactly 50 providers");
+    assert.equal(BYOK_PROVIDER_CATALOG.length, 290, "Total catalog must contain exactly 290 providers");
     const uniqueIds = new Set(BYOK_PROVIDER_CATALOG.map((p) => p.id));
-    assert.equal(uniqueIds.size, 240, "All 240 provider IDs must be unique");
+    assert.equal(uniqueIds.size, 290, "All 290 provider IDs must be unique");
 
     // Verify exact 3-wave distribution for the 94 expansion providers (34 / 33 / 27)
     const expW1 = BYOK_EXPANSION_PROVIDERS.filter((p) => p.wave === 1).length;
@@ -62,7 +64,12 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
     assert.equal(expW2, 33, "Expansion Wave 2 must have 33 providers");
     assert.equal(expW3, 27, "Expansion Wave 3 must have 27 providers");
 
-    // Verify 7 operational pillars partition all 28 categories and sum to 240
+    // Verify exact 3-wave distribution for the 50 frontier providers (18 / 17 / 15)
+    assert.equal(BYOK_FRONTIER_PROVIDERS.filter((p) => p.wave === 1).length, 18, "Frontier Wave 1 must have 18 providers");
+    assert.equal(BYOK_FRONTIER_PROVIDERS.filter((p) => p.wave === 2).length, 17, "Frontier Wave 2 must have 17 providers");
+    assert.equal(BYOK_FRONTIER_PROVIDERS.filter((p) => p.wave === 3).length, 15, "Frontier Wave 3 must have 15 providers");
+
+    // Verify 7 operational pillars partition all 35 categories and sum to 290
     assert.equal(OPERATIONAL_PILLARS.length, 7);
     const coveredCats = new Set<string>();
     const pillarCounts = OPERATIONAL_PILLARS.map((pillar) => {
@@ -74,19 +81,19 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
       }
       return sum;
     });
-    assert.equal(coveredCats.size, 28);
-    assert.deepEqual(pillarCounts, [47, 35, 35, 41, 30, 34, 18]);
+    assert.equal(coveredCats.size, 35);
+    assert.deepEqual(pillarCounts, [56, 48, 45, 43, 30, 44, 24]);
 
-    // Exact 28-category provider count integrity check (sums to 240)
+    // Exact 35-category provider count integrity check (sums to 290)
     const expectedCounts: Record<IntegrationCategoryId, number> = {
       transactional_email: 13,
       sms_whatsapp_push: 9,
-      payment_gateways_apms: 22,
-      payout_rails_treasury: 18,
+      payment_gateways_apms: 24,
+      payout_rails_treasury: 20,
       kyc_kyb_aml: 13,
       crypto_kyt: 4,
-      trading_platforms: 20,
-      market_data_news: 9,
+      trading_platforms: 23,
+      market_data_news: 10,
       esign_tax: 7,
       helpdesk_live_chat: 7,
       fraud_chargeback: 7,
@@ -94,10 +101,10 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
       reviews_social_proof: 4,
       community_bots: 6,
       ads_analytics: 9,
-      crm_automation: 9,
+      crm_automation: 11,
       accounting_erp_bi: 6,
       sso_kms_siem: 11,
-      ai_support_voice: 7,
+      ai_support_voice: 8,
       dns_waf_links: 6,
       cloud_storage_media: 6,
       trader_lms_coaching: 6,
@@ -105,8 +112,15 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
       journaling_copy_trading: 6,
       gamification_referrals: 5,
       privacy_sanctions_compliance: 6,
-      telephony_video_interviews: 5,
+      telephony_video_interviews: 6,
       localization_fx_rates: 5,
+      prime_liquidity_abook: 6,
+      mobile_attribution_iap: 6,
+      creators_payout_cards: 6,
+      surveys_nps_heatmaps: 5,
+      corporate_treasury_etl: 5,
+      status_pages_uptime: 5,
+      internal_ops_wikis: 5,
     };
     let expectedTotal = 0;
     for (const [catId, expected] of Object.entries(expectedCounts) as Array<[IntegrationCategoryId, number]>) {
@@ -114,9 +128,9 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
       assert.equal(actual, expected, `Category ${catId} expected ${expected} providers, found ${actual}`);
       expectedTotal += actual;
     }
-    assert.equal(expectedTotal, 240);
+    assert.equal(expectedTotal, 290);
 
-    // Verify all 6 new payout rails, A-Book trade copiers, and external HYOK KMS require 2FA step-up
+    // Verify high-privilege providers require 2FA step-up (payouts, copiers, HYOK KMS, Prime A-Book, Custody, Safe Multi-Sig)
     const highPrivilegeIds = [
       "revolut-business",
       "mercury-bank",
@@ -127,6 +141,15 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
       "duplikium-copier",
       "social-trader-tools",
       "aws-kms-vault-hyok",
+      "onezero-ecosystem",
+      "primexm-xcore",
+      "centroid24-bridge",
+      "brokeree-liquidity-bridge",
+      "goldi-matrix-network",
+      "lmax-institutional-fix",
+      "bitgo-anchorage-custody",
+      "safe-gnosis-multisig",
+      "alchemy-helius-rpc",
     ];
     for (const id of highPrivilegeIds) {
       const def = getCanonicalProviderById(id);
@@ -188,7 +211,7 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
     }
   });
 
-  it("supports tag and name search across all 28 categories", () => {
+  it("supports tag and name search across all 35 categories", () => {
     assert.ok(searchCanonicalProviders("PIX").some((p) => p.id === "dlocal"));
     assert.ok(searchCanonicalProviders("WhatsApp").some((p) => p.id === "meta-whatsapp"));
     assert.ok(searchCanonicalProviders("MT5").some((p) => p.id === "mt5_tradelocker"));
@@ -199,6 +222,11 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
     assert.ok(searchCanonicalProviders("TradeZella").some((p) => p.id === "tradezella"));
     assert.ok(searchCanonicalProviders("Cloudflare R2").some((p) => p.id === "cloudflare-r2"));
     assert.ok(searchCanonicalProviders("DeepL").some((p) => p.id === "deepl-api"));
+    assert.ok(searchCanonicalProviders("oneZero").some((p) => p.id === "onezero-ecosystem"));
+    assert.ok(searchCanonicalProviders("RevenueCat").some((p) => p.id === "revenuecat-iap"));
+    assert.ok(searchCanonicalProviders("Statuspage").some((p) => p.id === "atlassian-statuspage"));
+    assert.ok(searchCanonicalProviders("Safe").some((p) => p.id === "safe-gnosis-multisig"));
+    assert.ok(searchCanonicalProviders("Notion").some((p) => p.id === "notion-rulebook-sync"));
   });
 
   it("masks secrets via fingerprint without ever leaking the middle body", () => {
@@ -362,8 +390,34 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
       "Fleet telemetry must include Cloudflare SSL DCV warning",
     );
 
+    assert.deepEqual(DEFAULT_FAILOVER_CHAINS.prime_liquidity_abook, [
+      "onezero-ecosystem",
+      "primexm-xcore",
+      "centroid24-bridge",
+    ]);
+    assert.deepEqual(DEFAULT_FAILOVER_CHAINS.corporate_treasury_etl, [
+      "currencycloud-convera",
+      "modern-treasury",
+    ]);
+    assert.deepEqual(DEFAULT_FAILOVER_CHAINS.status_pages_uptime, [
+      "atlassian-statuspage",
+      "better-stack-uptime",
+    ]);
+    assert.ok(
+      DEFAULT_FLEET_BYOK_ISSUES.some(
+        (i) => i.providerId === "onezero-ecosystem" && i.category === "prime_liquidity_abook",
+      ),
+      "Fleet telemetry must include oneZero A-Book FIX latency warning",
+    );
+    assert.ok(
+      DEFAULT_FLEET_BYOK_ISSUES.some(
+        (i) => i.providerId === "atlassian-statuspage" && i.category === "status_pages_uptime",
+      ),
+      "Fleet telemetry must include Atlassian Statuspage rate-limit warning",
+    );
+
     const summary = computeFleetByokSummary(DEFAULT_FLEET_BYOK_ISSUES);
-    assert.equal(summary.categoryBreakdown.length, 28);
+    assert.equal(summary.categoryBreakdown.length, 35);
     assert.ok(summary.totalActiveConnectors > 150);
     assert.ok(summary.openDlqItems > 0);
   });
