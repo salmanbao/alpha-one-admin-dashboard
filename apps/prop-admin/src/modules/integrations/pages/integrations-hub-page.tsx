@@ -456,11 +456,63 @@ export function IntegrationsHubPage() {
     [records, preset, status, categories, query],
   );
 
-  /* Failover chain categories */
+  /* Failover chain categories & special geo/sanctions routing state */
   const failoverCategories = useMemo(
     () => INTEGRATION_CATEGORIES.filter((c) => c.failoverGroup !== null),
     [],
   );
+
+  const [paymentGeoRoutes, setPaymentGeoRoutes] = useState<string[]>([
+    "BR → dLocal",
+    "IN → Razorpay",
+    "NG/ZA → Paystack",
+    "Global Cards → NMI → Stripe",
+  ]);
+  const [kycSanctionedCountries, setKycSanctionedCountries] = useState<string[]>([
+    "KP",
+    "IR",
+    "SY",
+    "CU",
+    "RU",
+  ]);
+
+  const togglePaymentGeoRoute = (tag: string) => {
+    setPaymentGeoRoutes((prev) => {
+      const next = prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag];
+      recordAudit({
+        action: "Updated payment geo-routing tag",
+        entity: "integration_connector",
+        entityId: "payment_gateways_apms",
+        module: "integrations",
+        summary: `${prev.includes(tag) ? "Disabled" : "Enabled"} payment geo-route "${tag}".`,
+      });
+      toast({
+        title: "Geo-routing policy updated",
+        description: `${tag} is now ${prev.includes(tag) ? "paused" : "active"}.`,
+      });
+      return next;
+    });
+  };
+
+  const toggleSanctionedCountry = (code: string) => {
+    setKycSanctionedCountries((prev) => {
+      const removing = prev.includes(code);
+      const next = removing ? prev.filter((c) => c !== code) : [...prev, code];
+      recordAudit({
+        action: "Updated KYC sanctioned country auto-reject list",
+        entity: "integration_connector",
+        entityId: "kyc_kyb_aml",
+        module: "integrations",
+        summary: `${removing ? "Removed" : "Added"} ${code} in KYC auto-reject sanctions filter (${next.join(", ")}).`,
+        severity: "warning",
+      });
+      toast({
+        title: "KYC sanctions policy updated",
+        description: `${code} ${removing ? "removed from" : "added to"} automatic rejection list.`,
+      });
+      return next;
+    });
+  };
 
   const moveFailoverItem = (
     catId: IntegrationCategoryId,
@@ -1567,6 +1619,70 @@ export function IntegrationsHubPage() {
                             })}
                           </ol>
                         )}
+
+                        {cat.id === "payment_gateways_apms" ? (
+                          <div className="space-y-1.5 border-t pt-2.5">
+                            <p className="text-[11px] font-semibold text-foreground">
+                              Smart Geo-Routing Tags
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {[
+                                "BR → dLocal",
+                                "IN → Razorpay",
+                                "NG/ZA → Paystack",
+                                "Global Cards → NMI → Stripe",
+                              ].map((tag) => {
+                                const active = paymentGeoRoutes.includes(tag);
+                                return (
+                                  <button
+                                    key={tag}
+                                    type="button"
+                                    onClick={() => togglePaymentGeoRoute(tag)}
+                                    className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                                      active
+                                        ? "border-primary bg-primary/10 text-primary"
+                                        : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
+                                    }`}
+                                  >
+                                    {tag}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {cat.id === "kyc_kyb_aml" ? (
+                          <div className="space-y-2 border-t pt-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
+                              <p className="text-[11px] font-semibold text-foreground">
+                                Geo-Waterfall &amp; Auto-Reject Sanctioned Countries
+                              </p>
+                              <Badge variant="outline" className="text-[9px]">
+                                Primary: Sumsub → LatAm: Veriff / Persona
+                              </Badge>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {["KP", "IR", "SY", "CU", "RU", "BY"].map((code) => {
+                                const blocked = kycSanctionedCountries.includes(code);
+                                return (
+                                  <button
+                                    key={code}
+                                    type="button"
+                                    onClick={() => toggleSanctionedCountry(code)}
+                                    className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
+                                      blocked
+                                        ? "border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-400"
+                                        : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
+                                    }`}
+                                  >
+                                    {code} {blocked ? "✕" : ""}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ) : null}
                       </CardContent>
                     </Card>
                   );
