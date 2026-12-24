@@ -1,3 +1,5 @@
+import { EXTENDED_USER_FLOW_GUIDES } from "./user-guide-flows-extended";
+
 /**
  * Step-by-Step Operational User-Flow Guides for Platform Super-Admin.
  *
@@ -53,7 +55,7 @@ export const USER_FLOW_CATEGORIES: UserFlowCategory[] = [
   "Governance & Operations",
 ];
 
-export const USER_FLOW_GUIDES: UserFlowGuide[] = [
+const BASE_USER_FLOW_GUIDES: UserFlowGuide[] = [
   {
     id: "provision-tenant-internal",
     category: "Onboarding & Provisioning",
@@ -378,16 +380,29 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
       },
       {
         stepNumber: 4,
-        title: "Confirm cluster telemetry & bridge sync events",
+        title: "Confirm cluster telemetry",
         viewId: "bridge-cluster-telemetry",
-        whereToClick: "Sidebar → Trading Infra & Releases → Bridge Cluster Telemetry / Bridge Sync Log",
+        whereToClick: "Sidebar → Trading Infra & Releases → Bridge Cluster Telemetry",
         instructions: [
           "Open Bridge Cluster Telemetry to verify MT4/MT5 connection pools, cTrader Open API limits, and TradeLocker webhook lag.",
-          "Spot-check Bridge Sync Log (?view=bridge-sync-log) to confirm zero stuck synchronization jobs for the newly provisioned firm.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/05-trading-infra-releases/bridge-cluster-telemetry.png",
           alt: "Multi-Bridge Cluster Health & Seat Metering",
+        },
+      },
+      {
+        stepNumber: 5,
+        title: "Audit live bridge synchronization events",
+        viewId: "bridge-sync-log",
+        whereToClick: "Sidebar → Trading Infra & Releases → Bridge Sync Log",
+        instructions: [
+          "Inspect replay, retry, and failover events with record counts and hashes.",
+          "Confirm zero stuck synchronization jobs for the newly provisioned firm.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/05-trading-infra-releases/bridge-sync-log.png",
+          alt: "Bridge Sync Log",
         },
       },
     ],
@@ -562,13 +577,26 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
     steps: [
       {
         stepNumber: 1,
-        title: "Inspect the payout queue & individual record",
+        title: "Review fleet payout queue & liabilities",
+        viewId: "payout-operations",
+        whereToClick: "Sidebar → Treasury, Billing & Payouts → Payout Operations",
+        instructions: [
+          "Filter cross-tenant withdrawals by status, tenant, or rail and inspect per-currency liability totals.",
+          "Export filtered queues via Export CSV before drilling into held rows.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/04-treasury-billing-payouts/payout-operations.png",
+          alt: "Payout Operations Console",
+        },
+      },
+      {
+        stepNumber: 2,
+        title: "Inspect the individual payout record",
         viewId: "payout-detail",
         queryParams: { payoutId: "pay-tenant-alpha-1" },
-        whereToClick: "Sidebar → Treasury, Billing & Payouts → Payout Operations → click WD-10001",
+        whereToClick: "Payout Operations → click WD-10001",
         instructions: [
-          "Open Payout Operations (?view=payout-operations) to review fleet liability and flagged rows.",
-          "Click a held or escalated payout (e.g., WD-10001) to view its full lifecycle timeline, rail metadata, and profit split.",
+          "Open a held or escalated payout (e.g., WD-10001) to view its full lifecycle timeline, rail metadata, and profit split.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/08-detail-and-aliases/payout-detail.png",
@@ -576,7 +604,7 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 2,
+        stepNumber: 3,
         title: "Work the Compliance Hold Case Drawer",
         viewId: "payout-compliance-hold",
         whereToClick: "Sidebar → Treasury, Billing & Payouts → Payout Compliance Holds → Resolve Case",
@@ -592,13 +620,12 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 3,
-        title: "Retry failed/stuck payouts & close trader disputes",
+        stepNumber: 4,
+        title: "Retry failed or stuck payouts",
         viewId: "payout-exceptions",
-        whereToClick: "Sidebar → Treasury, Billing & Payouts → Payout Exceptions & Trader Disputes",
+        whereToClick: "Sidebar → Treasury, Billing & Payouts → Payout Exceptions",
         instructions: [
-          "Open Payout Exceptions to triage failed/stuck items by provider reason code and trigger retries once the rail recovers.",
-          "Check Trader Disputes (?view=trader-disputes) for chargeback or escalated payout tickets linked to the same trader.",
+          "Triage failed/stuck items by provider reason code and trigger retries once the rail recovers.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/04-treasury-billing-payouts/payout-exceptions.png",
@@ -606,17 +633,43 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 4,
-        title: "Reconcile the ledger & export auditor evidence",
+        stepNumber: 5,
+        title: "Adjudicate escalated Trader Disputes",
+        viewId: "trader-disputes",
+        whereToClick: "Sidebar → Treasury, Billing & Payouts → Trader Disputes",
+        instructions: [
+          "Review disputes escalated beyond the tenant firm (amount, split %, or non-arrival).",
+          "Click Record Decision with rationale and export CSV snapshots for compliance.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/04-treasury-billing-payouts/trader-disputes.png",
+          alt: "Trader Disputes",
+        },
+      },
+      {
+        stepNumber: 6,
+        title: "Reconcile the append-only Payout Ledger",
         viewId: "payout-ledger",
-        whereToClick: "Sidebar → Treasury, Billing & Payouts → Payout Ledger & Auditor Evidence Pack",
+        whereToClick: "Sidebar → Treasury, Billing & Payouts → Payout Ledger",
         instructions: [
           "Confirm the released or rejected payout posted cleanly to the append-only Payout Money-Movement Ledger.",
-          "Optionally open Auditor Evidence Pack (?view=auditor-evidence-pack) to export a filtered compliance bundle.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/04-treasury-billing-payouts/payout-ledger.png",
           alt: "Payout Money-Movement Ledger",
+        },
+      },
+      {
+        stepNumber: 7,
+        title: "Export sealed Auditor Evidence Pack",
+        viewId: "auditor-evidence-pack",
+        whereToClick: "Sidebar → Fleet Risk & Compliance → Auditor Evidence Pack",
+        instructions: [
+          "Filter complete payout history with evidence and decision notes, then export CSV or SHA-256 sealed JSON packages.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/03-fleet-risk-compliance/auditor-evidence-pack.png",
+          alt: "Auditor Evidence Pack",
         },
       },
     ],
@@ -655,6 +708,21 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
       },
       {
         stepNumber: 2,
+        title: "Update MSA terms & quotas in Contracts & Quotas",
+        viewId: "tenant-contracts",
+        whereToClick: "Sidebar → Tenants & Channels → Contracts & Quotas",
+        instructions: [
+          "Govern master service agreements, custom pricing & discounts, renewal dates, data residency pins, and API/seat quotas.",
+          "Click Save commercial terms — protected overrides trigger 2FA + Before/After diff confirmation.",
+        ],
+        guardrailNote: "Contract term overrides are 2FA-protected with diff inspection.",
+        screenshot: {
+          src: "/user-guide/screenshots/02-tenants-channels/tenant-contracts.png",
+          alt: "Contracts, Quotas & SLA Entitlements",
+        },
+      },
+      {
+        stepNumber: 3,
         title: "Simulate mid-cycle SaaS plan proration",
         viewId: "plan-transition",
         queryParams: { tenant: "tenant-alpha", target: "scale" },
@@ -670,11 +738,24 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 3,
+        stepNumber: 4,
+        title: "Locate overdue invoices in Billing & Invoices",
+        viewId: "platform-billing",
+        whereToClick: "Sidebar → Treasury, Billing & Payouts → Billing & Invoices",
+        instructions: [
+          "Filter fleet invoices by status (sent, past due, draft) and click an invoice row such as INV-2026-11-002 (inv-2) to open its detail view.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/04-treasury-billing-payouts/platform-billing.png",
+          alt: "Billing & Invoices",
+        },
+      },
+      {
+        stepNumber: 5,
         title: "Resolve an invoice dispute & issue SLA credit",
         viewId: "invoice-detail",
         queryParams: { id: "inv-2" },
-        whereToClick: "Sidebar → Treasury, Billing & Payouts → Billing & Invoices → INV-2026-11-002 → Dispute",
+        whereToClick: "Billing & Invoices → INV-2026-11-002 → Dispute",
         instructions: [
           "Open past-due invoice INV-2026-11-002 (inv-2) and click Dispute to launch the resolution drawer.",
           "Log the tenant dispute reason, pause automated dunning suspension, optionally apply a partial SLA credit, and mark the invoice settled.",
@@ -685,13 +766,12 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 4,
-        title: "Control dunning retries, soft-locks & net tenant margin",
+        stepNumber: 6,
+        title: "Control dunning retries & soft-locks",
         viewId: "dunning-collections",
-        whereToClick: "Sidebar → Treasury, Billing & Payouts → Dunning & Soft-Locks & Rev-Share & Tenant Margin",
+        whereToClick: "Sidebar → Treasury, Billing & Payouts → Dunning & Soft-Locks",
         instructions: [
           "Manage Day 1/3/7/14 retry schedules, toggle non-destructive checkout soft-locks, or click Grant Grace Period.",
-          "Check Rev-Share & Tenant Margin (?view=rev-share-margin) and Vendor Payables (?view=vendor-payables) to verify pass-through COGS never leaks silently.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/04-treasury-billing-payouts/dunning-collections.png",
@@ -797,12 +877,11 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
     steps: [
       {
         stepNumber: 1,
-        title: "Triage degradation in System Health & SLA Monitoring",
+        title: "Triage degradation in System Health",
         viewId: "system-health",
-        whereToClick: "Sidebar → Trading Infra & Releases → System Health & SLA Monitoring",
+        whereToClick: "Sidebar → Trading Infra & Releases → System Health",
         instructions: [
-          "Check degraded nodes, latency spikes, and SLA budget burn across services.",
-          "Jump directly into Incident Center if customer impact is confirmed.",
+          "Check degraded nodes and latency spikes across platform services.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/05-trading-infra-releases/system-health.png",
@@ -811,6 +890,19 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
       },
       {
         stepNumber: 2,
+        title: "Quantify uptime impact in SLA Monitoring",
+        viewId: "sla-monitoring",
+        whereToClick: "Sidebar → Trading Infra & Releases → SLA Monitoring",
+        instructions: [
+          "Check contractual uptime, API latency, and support-response commitments per tenant and export CSV if SLA credits apply.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/05-trading-infra-releases/sla-monitoring.png",
+          alt: "SLA Monitoring",
+        },
+      },
+      {
+        stepNumber: 3,
         title: "Broadcast live incident banner to Prop Admin & Trader Portal",
         viewId: "incident-center",
         whereToClick: "Sidebar → Command Center → Incidents",
@@ -824,7 +916,20 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 3,
+        stepNumber: 4,
+        title: "Execute Provider Incident Runbook (when rail/vendor outage)",
+        viewId: "provider-incident-runbook",
+        whereToClick: "Sidebar → Command Center → Provider Incident Runbook",
+        instructions: [
+          "Walk through rapid-response steps for payment/payout provider outages and click Confirm & Log Incident.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/01-command-center/provider-incident-runbook.png",
+          alt: "Provider Incident Runbook",
+        },
+      },
+      {
+        stepNumber: 5,
         title: "Publish maintenance window & RCA on Public Status Page",
         viewId: "public-status-publisher",
         whereToClick: "Sidebar → Command Center → Public Status Publisher",
@@ -838,19 +943,44 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 4,
-        title: "Engage Emergency Kill Switch & verify drain",
+        stepNumber: 6,
+        title: "Engage Emergency Controls (or Platform Halt alias)",
         viewId: "emergency-controls",
         whereToClick: "Sidebar → Command Center → Emergency Controls → Engage",
         instructions: [
           "Trigger the relevant control (Platform Halt, Relay Pause, or Tenant Halt) inside Emergency Controls.",
           "Complete SensitiveActionDialog: reason (≥8 chars), acknowledgment, type HALT, 2FA OTP, and second-operator approval in Approval Center.",
-          "Open Kill-Switch Verification (?view=kill-switch-verification) to confirm in-flight payouts/orders drained cleanly before lifting the halt.",
         ],
         guardrailNote: "Nuclear tier: requires exact phrase 'HALT', 2FA OTP, and peer sign-off.",
         screenshot: {
           src: "/user-guide/screenshots/09-interactive-flows/flow-emergency-kill-switch-modal.png",
           alt: "Emergency Controls Kill-Switch Dialog",
+        },
+      },
+      {
+        stepNumber: 7,
+        title: "Scoped Platform Halt route alias",
+        viewId: "platform-halt",
+        whereToClick: "Sidebar → Command Center → Platform Halt",
+        instructions: [
+          "Use Platform Halt when granting scoped platform.halt.manage permissions separately from broader emergency controls.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/01-command-center/platform-halt.png",
+          alt: "Platform Halt",
+        },
+      },
+      {
+        stepNumber: 8,
+        title: "Verify clean in-flight drain before resuming",
+        viewId: "kill-switch-verification",
+        whereToClick: "Sidebar → Command Center → Kill-Switch Verification",
+        instructions: [
+          "Click Snapshot In-Flight, run Verify Drain to confirm open payouts settle/drain cleanly, and click Export Drain Report.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/01-command-center/kill-switch-verification.png",
+          alt: "Kill-Switch Verification",
         },
       },
     ],
@@ -873,12 +1003,25 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
     steps: [
       {
         stepNumber: 1,
-        title: "Monitor systemic symbol concentration & halt evaluations",
-        viewId: "fleet-risk-exposure",
-        whereToClick: "Sidebar → Fleet Risk & Compliance → Systemic Symbol Radar → Fleet Risk & Capital",
+        title: "Monitor systemic symbol crowding ahead of news catalysts",
+        viewId: "systemic-symbol-radar",
+        whereToClick: "Sidebar → Fleet Risk & Compliance → Systemic Symbol Radar",
         instructions: [
-          "Check Systemic Symbol Radar (?view=systemic-symbol-radar) ahead of CPI/NFP news for net directional crowding and syndicate alerts.",
-          "Open Fleet Risk & Capital, inspect utilization %, and click a firm row to throttle leverage or click Halt New Evaluations (gated by SensitiveActionDialog + 2FA + reason).",
+          "Inspect net directional concentration across every prop firm ahead of CPI/NFP catalysts and sub-500ms syndicate detection.",
+          "Click Export Exposure CSV for risk-committee review.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/03-fleet-risk-compliance/systemic-symbol-radar.png",
+          alt: "Systemic Symbol Radar",
+        },
+      },
+      {
+        stepNumber: 2,
+        title: "Throttle leverage or halt evaluations in Fleet Risk & Capital",
+        viewId: "fleet-risk-exposure",
+        whereToClick: "Sidebar → Fleet Risk & Compliance → Fleet Risk & Capital",
+        instructions: [
+          "Inspect utilization %, click a firm row to throttle leverage, or click Halt New Evaluations (gated by SensitiveActionDialog + 2FA + reason).",
         ],
         screenshot: {
           src: "/user-guide/screenshots/03-fleet-risk-compliance/fleet-risk-exposure.png",
@@ -886,7 +1029,7 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 2,
+        stepNumber: 3,
         title: "Broadcast salted SHA-256 fraud signals (Zero PII)",
         viewId: "fraud-consortium",
         whereToClick: "Sidebar → Fleet Risk & Compliance → Fraud Consortium Shield",
@@ -901,13 +1044,26 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 3,
-        title: "Publish market halts & jurisdiction geo-fence rules",
-        viewId: "jurisdiction-matrix",
-        whereToClick: "Sidebar → Fleet Risk & Compliance → Global Market Calendar & Jurisdiction Geo-Fence",
+        stepNumber: 4,
+        title: "Broadcast market holidays & emergency symbol halts",
+        viewId: "global-market-calendar",
+        whereToClick: "Sidebar → Fleet Risk & Compliance → Global Market Calendar",
         instructions: [
-          "Use Global Market Calendar (?view=global-market-calendar) to publish holiday hours, news embargoes, and emergency symbol halts.",
-          "In Jurisdiction Geo-Fence Matrix, update legality across CFD, Futures, Equities & Options, and Crypto per country and click Publish Policy Version.",
+          "Configure CME/FX/Indices/Crypto holidays, early closes, DST rollovers, news embargo windows, and 1-click symbol halts.",
+          "Click Publish & Broadcast to sync across Prop Admin and Trader portals.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/03-fleet-risk-compliance/global-market-calendar.png",
+          alt: "Global Market Calendar",
+        },
+      },
+      {
+        stepNumber: 5,
+        title: "Publish country legality & geo-fence rules",
+        viewId: "jurisdiction-matrix",
+        whereToClick: "Sidebar → Fleet Risk & Compliance → Jurisdiction Geo-Fence",
+        instructions: [
+          "Update legality across CFD, Futures, Equities & Options, and Crypto per jurisdiction and click Publish Policy Version.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/03-fleet-risk-compliance/jurisdiction-matrix.png",
@@ -915,13 +1071,25 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 4,
-        title: "Enforce Crypto KYT & execute DSAR with legal hold guards",
-        viewId: "dsar-legal-hold",
-        whereToClick: "Sidebar → Fleet Risk & Compliance → Crypto KYT Governance & DSAR & Legal Hold",
+        stepNumber: 6,
+        title: "Tune Chainalysis / TRM Labs thresholds in Crypto KYT",
+        viewId: "crypto-kyt-governance",
+        whereToClick: "Sidebar → Fleet Risk & Compliance → Crypto KYT Governance",
         instructions: [
-          "Set Chainalysis / TRM Labs risk score thresholds and new-wallet cooldown windows inside Crypto KYT Governance (?view=crypto-kyt-governance).",
-          "In DSAR & Legal Hold, click Log Request to track GDPR/CCPA erasure across Postgres, S3, Sumsub, and Klaviyo while preserving mandatory 7-year AML/tax holds.",
+          "Configure KYT risk score cutoffs, mandatory new-address cooldown windows, and cross-tenant wallet quarantine enforcement.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/03-fleet-risk-compliance/crypto-kyt-governance.png",
+          alt: "Crypto KYT Governance",
+        },
+      },
+      {
+        stepNumber: 7,
+        title: "Execute DSAR erasure while protecting 7-year AML holds",
+        viewId: "dsar-legal-hold",
+        whereToClick: "Sidebar → Fleet Risk & Compliance → DSAR & Legal Hold",
+        instructions: [
+          "Click Log Request to track GDPR/CCPA erasure across Postgres, S3, Sumsub, and Klaviyo while preserving mandatory 7-year AML/tax holds.",
         ],
         screenshot: {
           src: "/user-guide/screenshots/03-fleet-risk-compliance/dsar-legal-hold.png",
@@ -963,6 +1131,20 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
       },
       {
         stepNumber: 2,
+        title: "Manage turnkey Reseller & Agency Partners",
+        viewId: "reseller-partners",
+        whereToClick: "Sidebar → Tenants & Channels → Reseller Partners",
+        instructions: [
+          "Click Create Partner to onboard broker tech resellers or turnkey agencies with wholesale fee/GMV tiers and co-branded /apply links.",
+          "Click Export Ledger CSV for recurring commission settlements.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/02-tenants-channels/reseller-partners.png",
+          alt: "Reseller Partners",
+        },
+      },
+      {
+        stepNumber: 3,
         title: "Clone a Golden Blueprint to eliminate sibling drift",
         viewId: "tenant-blueprints",
         whereToClick: "Sidebar → Tenants & Channels → Golden Blueprints & Drift",
@@ -976,7 +1158,21 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 3,
+        stepNumber: 4,
+        title: "Track stage transitions in Tenant Lifecycle",
+        viewId: "tenant-lifecycle",
+        whereToClick: "Sidebar → Tenants & Channels → Lifecycle",
+        instructions: [
+          "Inspect the tenant pipeline across Onboarding → Active → Restricted → Suspended → Offboarding → Terminated.",
+          "Sensitive stage changes require 2FA and Maker-Checker approval.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/02-tenants-channels/tenant-lifecycle.png",
+          alt: "Tenant Lifecycle",
+        },
+      },
+      {
+        stepNumber: 5,
         title: "Execute safe tenant offboarding & retention scheduling",
         viewId: "tenant-offboarding",
         queryParams: { tenant: "tenant-alpha" },
@@ -1012,13 +1208,11 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
     steps: [
       {
         stepNumber: 1,
-        title: "Create or customize internal platform roles",
+        title: "Inspect built-in roles in Platform Roles",
         viewId: "platform-roles",
-        whereToClick: "Sidebar → Platform Config & Ecosystem → Platform Roles / Create Role / Manage Permissions",
+        whereToClick: "Sidebar → Platform Config & Ecosystem → Platform Roles",
         instructions: [
-          "Inspect built-in roles in Platform Roles or click Create Role (?view=create-role) to define a new least-privilege role.",
-          "Adjust exact permission matrices inside Manage Permissions (?view=manage-permissions).",
-          "All create, clone, update, and delete mutations queue into Approval Center for two-operator sign-off.",
+          "Review existing super-admin roles and clone templates via 2FA + Maker-Checker (role.clone).",
         ],
         screenshot: {
           src: "/user-guide/screenshots/06-platform-config-ecosystem/platform-roles.png",
@@ -1027,6 +1221,45 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
       },
       {
         stepNumber: 2,
+        title: "Create a custom least-privilege role",
+        viewId: "create-role",
+        whereToClick: "Sidebar → Platform Config & Ecosystem → Create Role",
+        instructions: [
+          "Define role name, scope, and initial permissions, then submit via 2FA + Maker-Checker (role.create).",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/06-platform-config-ecosystem/create-role.png",
+          alt: "Create Role",
+        },
+      },
+      {
+        stepNumber: 3,
+        title: "Edit role permissions & delete unused roles",
+        viewId: "manage-permissions",
+        whereToClick: "Sidebar → Platform Config & Ecosystem → Manage Permissions",
+        instructions: [
+          "Adjust exact permission grants inside Manage Permissions (role.update, 2FA + Maker-Checker).",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/06-platform-config-ecosystem/manage-permissions.png",
+          alt: "Manage Permissions",
+        },
+      },
+      {
+        stepNumber: 4,
+        title: "Review & retire roles in Role Management",
+        viewId: "role-management",
+        whereToClick: "Sidebar → Platform Config & Ecosystem → Role Management",
+        instructions: [
+          "Manage roles across super-admin and prop-admin apps; deletion enforces 2FA + Maker-Checker (role.delete).",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/06-platform-config-ecosystem/role-management.png",
+          alt: "Role Management",
+        },
+      },
+      {
+        stepNumber: 5,
         title: "Publish canonical Prop Firm Role Templates",
         viewId: "platform-prop-firm-roles",
         whereToClick: "Sidebar → Platform Config & Ecosystem → Prop Firm Role Templates",
@@ -1040,13 +1273,38 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
         },
       },
       {
-        stepNumber: 3,
-        title: "Provision staff & rotate scoped API keys / rate limits",
-        viewId: "api-keys",
-        whereToClick: "Sidebar → Platform Config & Ecosystem → Platform Staff & API Keys / Rate Limits",
+        stepNumber: 6,
+        title: "Invite & manage staff in Platform Staff",
+        viewId: "platform-staff",
+        whereToClick: "Sidebar → Platform Config & Ecosystem → Platform Staff",
         instructions: [
-          "Invite, suspend, or reassign operators in Platform Staff (?view=platform-staff) and Operator Directory.",
-          "Issue scoped keys in API Keys (2FA + Maker-Checker), configure burst/sustained caps in Rate Limits (?view=rate-limits), and test endpoints inside Marketing API Console (?view=marketing-api-console).",
+          "Click Invite Staff, reassign roles, or offboard operators — every mutation enforces 2FA + Maker-Checker.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/06-platform-config-ecosystem/platform-staff.png",
+          alt: "Platform Staff",
+        },
+      },
+      {
+        stepNumber: 7,
+        title: "Audit access in Operator Directory",
+        viewId: "operator-directory",
+        whereToClick: "Sidebar → Platform Config & Ecosystem → Operator Directory",
+        instructions: [
+          "Review MFA status, last active times, and status across all super-admin console operators (mutations require 2FA + MC).",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/06-platform-config-ecosystem/operator-directory.png",
+          alt: "Operator Directory",
+        },
+      },
+      {
+        stepNumber: 8,
+        title: "Issue & rotate scoped API Keys",
+        viewId: "api-keys",
+        whereToClick: "Sidebar → Platform Config & Ecosystem → API Keys",
+        instructions: [
+          "Issue scoped keys or revoke compromised keys (2FA + Maker-Checker enforced).",
         ],
         screenshot: {
           src: "/user-guide/screenshots/06-platform-config-ecosystem/api-keys.png",
@@ -1115,11 +1373,23 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
       },
       {
         stepNumber: 4,
+        title: "Configure schedules & retention in Backup Policies",
+        viewId: "backup-policies",
+        whereToClick: "Sidebar → Trading Infra & Releases → Backup Policies",
+        instructions: [
+          "Click Create Policy to define snapshot frequency, retention windows, and per-tenant overrides, or run Start Snapshot Now.",
+        ],
+        screenshot: {
+          src: "/user-guide/screenshots/05-trading-infra-releases/backup-policies.png",
+          alt: "Backup Policies",
+        },
+      },
+      {
+        stepNumber: 5,
         title: "Execute a production PITR restore in Backups & DR",
         viewId: "backups-dr",
         whereToClick: "Sidebar → Trading Infra & Releases → Backups & DR",
         instructions: [
-          "Confirm schedule retention and RPO/RTO targets under Backup Policies (?view=backup-policies).",
           "For production-cutover PITR restores, initiate SensitiveActionDialog, type RESTORE, enter reason + 2FA OTP (123456), and complete second-operator sign-off in Approval Center (handled by deployments-store.ts).",
         ],
         guardrailNote: "Production PITR restore enforces confirmPhrase='RESTORE', 2FA OTP, and two-operator approval.",
@@ -1128,8 +1398,28 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
           alt: "Backups & Disaster Recovery",
         },
       },
+      {
+        stepNumber: 6,
+        title: "Monitor versions & rollbacks in Deployments",
+        viewId: "deployments",
+        whereToClick: "Sidebar → Trading Infra & Releases → Deployments",
+        instructions: [
+          "Inspect active platform version, deployment history, and rollback availability.",
+          "Triggering a rollback routes through SensitiveActionDialog with 2FA and Maker-Checker approval.",
+        ],
+        guardrailNote: "Deployment rollbacks require 2FA + two-operator approval.",
+        screenshot: {
+          src: "/user-guide/screenshots/05-trading-infra-releases/deployments.png",
+          alt: "Deployments",
+        },
+      },
     ],
   },
+];
+
+export const USER_FLOW_GUIDES: UserFlowGuide[] = [
+  ...BASE_USER_FLOW_GUIDES,
+  ...EXTENDED_USER_FLOW_GUIDES,
 ];
 
 export function getUserFlowById(id: string): UserFlowGuide | undefined {

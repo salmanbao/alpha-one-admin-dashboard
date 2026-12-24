@@ -467,7 +467,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
           <MetricCard
             label="User Flow Guides"
             value={String(USER_FLOW_GUIDES.length)}
-            deltaLabel="Step-by-step operational runbooks"
+            deltaLabel="147/147 views covered step-by-step"
             icon={ListChecks}
           />
           <MetricCard
@@ -566,7 +566,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
 
             <div className="grid gap-5 lg:grid-cols-12">
               {/* Left: Flow Navigator */}
-              <div className="space-y-2 lg:col-span-4">
+              <div className="space-y-2 lg:col-span-4 lg:sticky lg:top-20 lg:self-start">
                 <p className="px-1 text-xs font-medium text-muted-foreground">
                   {filteredFlows.length} Guide{filteredFlows.length === 1 ? "" : "s"}
                 </p>
@@ -577,7 +577,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                     </CardContent>
                   </Card>
                 ) : (
-                  <div className="space-y-2">
+                  <div className="space-y-2 lg:max-h-[72vh] lg:overflow-y-auto lg:pe-1">
                     {filteredFlows.map((flow) => {
                       const isSelected = activeFlow?.id === flow.id;
                       return (

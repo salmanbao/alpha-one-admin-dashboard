@@ -11,7 +11,7 @@
 
 | Chapter | Sidebar Groups & Scope | Views Covered | Document |
 |---|---|---|---|
-| **User-Flow Playbooks** | **14 step-by-step operational guides** (provision tenant, enable integrations/BYOK, Web Terminal, Bynix Battles, Maker-Checker, Payout Holds, View-As, Incident Halts, Risk/DSAR, etc.) | 14 end-to-end flows | [00-user-flow-playbooks.md](./00-user-flow-playbooks.md) |
+| **User-Flow Playbooks** | **29 step-by-step operational guides** covering **147/147 registered views** (every major & minor flow: provisioning, `/apply`, integrations/BYOK, Web Terminal, Bynix Battles, Maker-Checker, Payouts, Billing/Dunning/VAMP/AP, CME/OPRA, Risk/KYT/DSAR, Feature Flags, Certificates, Marketing/e-Discovery, API Gateway, Security/Sessions, Analytics/AI Governance/Docs) | 29 end-to-end flows (147/147 views) | [00-user-flow-playbooks.md](./00-user-flow-playbooks.md) |
 | **Master Index & Playbooks** | Architecture, Auth/Onboarding, Global Shell, 147-View Matrix, Interactive Flows, Section 5 Hardening & Upstream Observations | Overview + 147-View Matrix | This document |
 | **Chapter 1** | **Group 1: Command Center** (13 views) + **Group 2: Tenants & Channels** (19 views) + `platform-overview`, `tenant-detail` | 34 views | [01-command-center-and-tenants.md](./01-command-center-and-tenants.md) |
 | **Chapter 2** | **Group 3: Fleet Risk & Compliance** (21 views) | 21 views | [02-fleet-risk-and-compliance.md](./02-fleet-risk-and-compliance.md) |

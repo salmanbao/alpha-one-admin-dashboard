@@ -1,29 +1,45 @@
-# Platform Super-Admin — Step-by-Step Operational User-Flow Playbooks
+# Platform Super-Admin — Complete Step-by-Step Operational User-Flow Playbooks
 
-> **Generated from:** `apps/platform-admin/src/lib/platform/user-guide-flows.ts`
+> **Generated from:** `apps/platform-admin/src/lib/platform/user-guide-flows.ts` + `user-guide-flows-extended.ts`
+> **Coverage:** **29 operational flows** · **157 click-by-click steps** · **147 / 147 registered views covered (100%)**
 > **In-App Console:** Open `/?view=user-guide` (default **User Flow Guides** tab) or click the **BookOpen** icon in the topbar from any screen.
 > **Back to Master Index:** [README.md](./README.md)
 
 ---
 
-## Quick Index (14 Operational Flows)
+## Quick Index (29 Operational Flows)
 
 | # | Flow | Category | Steps | Est. Time |
 |---|---|---|---|---|
 | 1 | [Provision a New Prop Firm Tenant (End-to-End)](#provision-tenant-internal) | Onboarding & Provisioning | 4 | 8–12 min |
 | 2 | [Approve a Self-Serve Firm Application (/apply → KYB → Live)](#approve-self-serve-apply) | Onboarding & Provisioning | 4 | 6–10 min |
 | 3 | [Enable & Configure an External Integration or BYOK Provider for a Tenant](#enable-external-integration) | Integrations & Ecosystem | 4 | 5–8 min |
-| 4 | [Provision Web Trading Terminal & Allocate Broker Server Shards](#enable-web-terminal-and-brokers) | Trading Infra & Terminals | 4 | 6–9 min |
+| 4 | [Provision Web Trading Terminal & Allocate Broker Server Shards](#enable-web-terminal-and-brokers) | Trading Infra & Terminals | 5 | 6–9 min |
 | 5 | [Enable & Govern Bynix Battles for a Prop Firm](#enable-bynix-battles) | Integrations & Ecosystem | 4 | 4–6 min |
 | 6 | [Execute a Two-Operator Maker-Checker Approval & 2FA Flow](#maker-checker-two-operator) | Governance & Operations | 4 | 3–5 min |
-| 7 | [Resolve a Payout Compliance Hold, Exception & Trader Dispute](#resolve-payout-compliance-hold) | Billing & Payouts | 4 | 5–8 min |
-| 8 | [Manage Enterprise Deals, Plan Upgrades, Disputes & Dunning](#manage-deals-plans-dunning) | Billing & Payouts | 4 | 6–9 min |
+| 7 | [Resolve a Payout Compliance Hold, Exception & Trader Dispute](#resolve-payout-compliance-hold) | Billing & Payouts | 7 | 5–8 min |
+| 8 | [Manage Enterprise Deals, Plan Upgrades, Disputes & Dunning](#manage-deals-plans-dunning) | Billing & Payouts | 6 | 6–9 min |
 | 9 | [Support a Tenant Safely via Read-Only View-As Impersonation](#support-tenant-view-as) | Risk, Compliance & Security | 4 | 2–4 min |
-| 10 | [Respond to an Incident, Broadcast Banners & Execute Emergency Halts](#incident-response-and-halt) | Governance & Operations | 4 | 4–8 min |
-| 11 | [Enforce Cross-Tenant Risk, Fraud Consortium, Geo-Fence, KYT & DSAR Holds](#risk-fraud-geofence-kyt-dsar) | Risk, Compliance & Security | 4 | 6–10 min |
-| 12 | [Manage Holding Groups, Resellers, Golden Blueprints & Offboarding](#holding-groups-blueprints-offboarding) | Onboarding & Provisioning | 3 | 5–8 min |
-| 13 | [Configure Platform RBAC Roles, Prop Firm Templates, Staff & API Keys](#rbac-roles-staff-api) | Governance & Operations | 3 | 5–8 min |
-| 14 | [Manage Tenant Sandboxes, Canary Rings, Mobile Builds & PITR Recovery](#sandboxes-releases-mobile-pitr) | Trading Infra & Terminals | 4 | 6–10 min |
+| 10 | [Respond to an Incident, Broadcast Banners & Execute Emergency Halts](#incident-response-and-halt) | Governance & Operations | 8 | 4–8 min |
+| 11 | [Enforce Cross-Tenant Risk, Fraud Consortium, Geo-Fence, KYT & DSAR Holds](#risk-fraud-geofence-kyt-dsar) | Risk, Compliance & Security | 7 | 6–10 min |
+| 12 | [Manage Holding Groups, Resellers, Golden Blueprints & Offboarding](#holding-groups-blueprints-offboarding) | Onboarding & Provisioning | 5 | 5–8 min |
+| 13 | [Configure Platform RBAC Roles, Prop Firm Templates, Staff & API Keys](#rbac-roles-staff-api) | Governance & Operations | 8 | 5–8 min |
+| 14 | [Manage Tenant Sandboxes, Canary Rings, Mobile Builds & PITR Recovery](#sandboxes-releases-mobile-pitr) | Trading Infra & Terminals | 6 | 6–10 min |
+| 15 | [Run Daily Command Center Triage & Cross-Tenant Support](#daily-command-center-triage) | Governance & Operations | 7 | 5–8 min |
+| 16 | [Monitor, Run & Retry Background Jobs](#manage-background-jobs) | Governance & Operations | 3 | 3–5 min |
+| 17 | [Oversee Tenant Migrations, Adoption, Health & Benchmarking](#tenant-migration-health-benchmarking) | Onboarding & Provisioning | 4 | 5–7 min |
+| 18 | [Configure SaaS Plans, Currencies/Tax, Financials & Churn Prevention](#configure-plans-tax-financials-churn) | Billing & Payouts | 5 | 6–9 min |
+| 19 | [Meter Tenant Usage, API Overages & Send-Based Billing](#meter-usage-overages-send-billing) | Billing & Payouts | 3 | 5–7 min |
+| 20 | [Govern Payout Policies, Profit Splits, Anomalies & Rail Exposure](#govern-payout-policies-anomalies-exposure) | Billing & Payouts | 8 | 7–10 min |
+| 21 | [Monitor VAMP/ECP Reserves, Tenant Margins, Vendor AP & Crypto Treasury](#manage-vamp-reserves-ap-crypto-treasury) | Billing & Payouts | 4 | 5–8 min |
+| 22 | [Operate Futures Exchange Data, CME Audits, Corporate Actions & OPRA Clearing](#manage-futures-cme-equities-opra) | Trading Infra & Terminals | 4 | 5–8 min |
+| 23 | [Manage Service Catalog, Module Kill Switches, Feature Flags & Global Defaults](#configure-service-catalog-flags-defaults) | Integrations & Ecosystem | 7 | 6–9 min |
+| 24 | [Configure Challenge Program Templates, Risk Engine, Tenant Limits & Abuse Triage](#configure-challenge-templates-risk-engine) | Risk, Compliance & Security | 4 | 5–8 min |
+| 25 | [Govern Trader Certificates, Public Verification & Fraud Revocations](#govern-certificates-verification-revocation) | Governance & Operations | 2 | 4–6 min |
+| 26 | [Run Announcements, Messaging Templates, Marketing Quotas & e-Discovery](#run-announcements-notifications-marketing-ediscovery) | Integrations & Ecosystem | 9 | 7–10 min |
+| 27 | [Review Marketplace Apps, Webhooks, Rate Limits & Marketing API Gateway](#govern-marketplace-webhooks-api-gateway) | Integrations & Ecosystem | 5 | 5–8 min |
+| 28 | [Manage Security Posture, Active Sessions, Operator Profile & Data Residency](#manage-security-sessions-profile-residency) | Risk, Compliance & Security | 6 | 5–7 min |
+| 29 | [Run Platform Analytics, Scheduled Reports, AI Governance & Operator Onboarding Docs](#run-analytics-reports-ai-governance-docs) | Governance & Operations | 10 | 5–8 min |
 
 ---
 
@@ -245,13 +261,20 @@ Validate trading server/bridge health, allocate collision-free login ID ranges f
 
 ![Web Trading Terminal Governance](./screenshots/05-trading-infra-releases/trading-terminal-governance.png)
 
-### Step 4 — Confirm cluster telemetry & bridge sync events
-- **Where to click:** Sidebar → Trading Infra & Releases → Bridge Cluster Telemetry / Bridge Sync Log
+### Step 4 — Confirm cluster telemetry
+- **Where to click:** Sidebar → Trading Infra & Releases → Bridge Cluster Telemetry
 - **Deep link:** `/?view=bridge-cluster-telemetry`
 1. Open Bridge Cluster Telemetry to verify MT4/MT5 connection pools, cTrader Open API limits, and TradeLocker webhook lag.
-2. Spot-check Bridge Sync Log (?view=bridge-sync-log) to confirm zero stuck synchronization jobs for the newly provisioned firm.
 
 ![Multi-Bridge Cluster Health & Seat Metering](./screenshots/05-trading-infra-releases/bridge-cluster-telemetry.png)
+
+### Step 5 — Audit live bridge synchronization events
+- **Where to click:** Sidebar → Trading Infra & Releases → Bridge Sync Log
+- **Deep link:** `/?view=bridge-sync-log`
+1. Inspect replay, retry, and failover events with record counts and hashes.
+2. Confirm zero stuck synchronization jobs for the newly provisioned firm.
+
+![Bridge Sync Log](./screenshots/05-trading-infra-releases/bridge-sync-log.png)
 
 **Verification & Troubleshooting:**
 - Watch for ≥80% exhaustion alerts on Broker Sharding & Ranges — expand +10K slots before a tenant's challenge checkout runs out of login IDs.
@@ -375,15 +398,22 @@ Triage cross-tenant payouts, walk a held withdrawal through the Hold → Request
 
 **Expected Outcome:** Held payouts are cleanly released to the settlement queue (or rejected with audit notes), exceptions retried, and auditor packets ready to export.
 
-### Step 1 — Inspect the payout queue & individual record
-- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Operations → click WD-10001
+### Step 1 — Review fleet payout queue & liabilities
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Operations
+- **Deep link:** `/?view=payout-operations`
+1. Filter cross-tenant withdrawals by status, tenant, or rail and inspect per-currency liability totals.
+2. Export filtered queues via Export CSV before drilling into held rows.
+
+![Payout Operations Console](./screenshots/04-treasury-billing-payouts/payout-operations.png)
+
+### Step 2 — Inspect the individual payout record
+- **Where to click:** Payout Operations → click WD-10001
 - **Deep link:** `/?view=payout-detail&payoutId=pay-tenant-alpha-1`
-1. Open Payout Operations (?view=payout-operations) to review fleet liability and flagged rows.
-2. Click a held or escalated payout (e.g., WD-10001) to view its full lifecycle timeline, rail metadata, and profit split.
+1. Open a held or escalated payout (e.g., WD-10001) to view its full lifecycle timeline, rail metadata, and profit split.
 
 ![Payout Detail WD-10001](./screenshots/08-detail-and-aliases/payout-detail.png)
 
-### Step 2 — Work the Compliance Hold Case Drawer
+### Step 3 — Work the Compliance Hold Case Drawer
 - **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Compliance Holds → Resolve Case
 - **Deep link:** `/?view=payout-compliance-hold`
 1. Locate the on-hold payout and click Resolve Case to open the unified Case Resolution Timeline drawer.
@@ -393,21 +423,34 @@ Triage cross-tenant payouts, walk a held withdrawal through the Hold → Request
 
 ![Payout Compliance Hold Case Drawer](./screenshots/09-interactive-flows/flow-payout-compliance-hold-drawer.png)
 
-### Step 3 — Retry failed/stuck payouts & close trader disputes
-- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Exceptions & Trader Disputes
+### Step 4 — Retry failed or stuck payouts
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Exceptions
 - **Deep link:** `/?view=payout-exceptions`
-1. Open Payout Exceptions to triage failed/stuck items by provider reason code and trigger retries once the rail recovers.
-2. Check Trader Disputes (?view=trader-disputes) for chargeback or escalated payout tickets linked to the same trader.
+1. Triage failed/stuck items by provider reason code and trigger retries once the rail recovers.
 
 ![Payout Exception Console](./screenshots/04-treasury-billing-payouts/payout-exceptions.png)
 
-### Step 4 — Reconcile the ledger & export auditor evidence
-- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Ledger & Auditor Evidence Pack
+### Step 5 — Adjudicate escalated Trader Disputes
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Trader Disputes
+- **Deep link:** `/?view=trader-disputes`
+1. Review disputes escalated beyond the tenant firm (amount, split %, or non-arrival).
+2. Click Record Decision with rationale and export CSV snapshots for compliance.
+
+![Trader Disputes](./screenshots/04-treasury-billing-payouts/trader-disputes.png)
+
+### Step 6 — Reconcile the append-only Payout Ledger
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Ledger
 - **Deep link:** `/?view=payout-ledger`
 1. Confirm the released or rejected payout posted cleanly to the append-only Payout Money-Movement Ledger.
-2. Optionally open Auditor Evidence Pack (?view=auditor-evidence-pack) to export a filtered compliance bundle.
 
 ![Payout Money-Movement Ledger](./screenshots/04-treasury-billing-payouts/payout-ledger.png)
+
+### Step 7 — Export sealed Auditor Evidence Pack
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Auditor Evidence Pack
+- **Deep link:** `/?view=auditor-evidence-pack`
+1. Filter complete payout history with evidence and decision notes, then export CSV or SHA-256 sealed JSON packages.
+
+![Auditor Evidence Pack](./screenshots/03-fleet-risk-compliance/auditor-evidence-pack.png)
 
 **Verification & Troubleshooting:**
 - Use Payout Provider Health (?view=payout-provider-health) first if multiple payouts fail on the same rail (Rise, Wise, USDT, Bank Wire).
@@ -436,7 +479,17 @@ Quote custom enterprise terms in Deal Desk (auto-routing >20% discounts to Maker
 
 ![B2B Sales Deal Desk & Enterprise Quote Builder](./screenshots/02-tenants-channels/deal-desk.png)
 
-### Step 2 — Simulate mid-cycle SaaS plan proration
+### Step 2 — Update MSA terms & quotas in Contracts & Quotas
+- **Where to click:** Sidebar → Tenants & Channels → Contracts & Quotas
+- **Deep link:** `/?view=tenant-contracts`
+1. Govern master service agreements, custom pricing & discounts, renewal dates, data residency pins, and API/seat quotas.
+2. Click Save commercial terms — protected overrides trigger 2FA + Before/After diff confirmation.
+
+> **Guardrail:** Contract term overrides are 2FA-protected with diff inspection.
+
+![Contracts, Quotas & SLA Entitlements](./screenshots/02-tenants-channels/tenant-contracts.png)
+
+### Step 3 — Simulate mid-cycle SaaS plan proration
 - **Where to click:** Sidebar → Treasury, Billing & Payouts → Plan Transition
 - **Deep link:** `/?view=plan-transition&tenant=tenant-alpha&target=scale`
 1. Pick the tenant and target SaaS tier (e.g., Growth → Scale).
@@ -445,19 +498,25 @@ Quote custom enterprise terms in Deal Desk (auto-routing >20% discounts to Maker
 
 ![Plan Transition Proration Simulator](./screenshots/09-interactive-flows/flow-plan-proration-simulator.png)
 
-### Step 3 — Resolve an invoice dispute & issue SLA credit
-- **Where to click:** Sidebar → Treasury, Billing & Payouts → Billing & Invoices → INV-2026-11-002 → Dispute
+### Step 4 — Locate overdue invoices in Billing & Invoices
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Billing & Invoices
+- **Deep link:** `/?view=platform-billing`
+1. Filter fleet invoices by status (sent, past due, draft) and click an invoice row such as INV-2026-11-002 (inv-2) to open its detail view.
+
+![Billing & Invoices](./screenshots/04-treasury-billing-payouts/platform-billing.png)
+
+### Step 5 — Resolve an invoice dispute & issue SLA credit
+- **Where to click:** Billing & Invoices → INV-2026-11-002 → Dispute
 - **Deep link:** `/?view=invoice-detail&id=inv-2`
 1. Open past-due invoice INV-2026-11-002 (inv-2) and click Dispute to launch the resolution drawer.
 2. Log the tenant dispute reason, pause automated dunning suspension, optionally apply a partial SLA credit, and mark the invoice settled.
 
 ![Billing Dunning & Dispute Drawer](./screenshots/09-interactive-flows/flow-billing-dispute-drawer.png)
 
-### Step 4 — Control dunning retries, soft-locks & net tenant margin
-- **Where to click:** Sidebar → Treasury, Billing & Payouts → Dunning & Soft-Locks & Rev-Share & Tenant Margin
+### Step 6 — Control dunning retries & soft-locks
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Dunning & Soft-Locks
 - **Deep link:** `/?view=dunning-collections`
 1. Manage Day 1/3/7/14 retry schedules, toggle non-destructive checkout soft-locks, or click Grant Grace Period.
-2. Check Rev-Share & Tenant Margin (?view=rev-share-margin) and Vendor Payables (?view=vendor-payables) to verify pass-through COGS never leaks silently.
 
 ![Dunning, Collections & Soft-Locks](./screenshots/04-treasury-billing-payouts/dunning-collections.png)
 
@@ -530,15 +589,21 @@ Detect platform degradation, broadcast live status banners across Prop Admin and
 
 **Expected Outcome:** Tenants and traders receive accurate live status advisories, affected flows are halted safely, and post-incident drain/RCA evidence is recorded.
 
-### Step 1 — Triage degradation in System Health & SLA Monitoring
-- **Where to click:** Sidebar → Trading Infra & Releases → System Health & SLA Monitoring
+### Step 1 — Triage degradation in System Health
+- **Where to click:** Sidebar → Trading Infra & Releases → System Health
 - **Deep link:** `/?view=system-health`
-1. Check degraded nodes, latency spikes, and SLA budget burn across services.
-2. Jump directly into Incident Center if customer impact is confirmed.
+1. Check degraded nodes and latency spikes across platform services.
 
 ![System Health Telemetry](./screenshots/05-trading-infra-releases/system-health.png)
 
-### Step 2 — Broadcast live incident banner to Prop Admin & Trader Portal
+### Step 2 — Quantify uptime impact in SLA Monitoring
+- **Where to click:** Sidebar → Trading Infra & Releases → SLA Monitoring
+- **Deep link:** `/?view=sla-monitoring`
+1. Check contractual uptime, API latency, and support-response commitments per tenant and export CSV if SLA credits apply.
+
+![SLA Monitoring](./screenshots/05-trading-infra-releases/sla-monitoring.png)
+
+### Step 3 — Broadcast live incident banner to Prop Admin & Trader Portal
 - **Where to click:** Sidebar → Command Center → Incidents
 - **Deep link:** `/?view=incident-center`
 1. Create or open the active incident and escalate/assign ownership.
@@ -546,7 +611,14 @@ Detect platform degradation, broadcast live status banners across Prop Admin and
 
 ![Incident Control Center](./screenshots/01-command-center/incident-center.png)
 
-### Step 3 — Publish maintenance window & RCA on Public Status Page
+### Step 4 — Execute Provider Incident Runbook (when rail/vendor outage)
+- **Where to click:** Sidebar → Command Center → Provider Incident Runbook
+- **Deep link:** `/?view=provider-incident-runbook`
+1. Walk through rapid-response steps for payment/payout provider outages and click Confirm & Log Incident.
+
+![Provider Incident Runbook](./screenshots/01-command-center/provider-incident-runbook.png)
+
+### Step 5 — Publish maintenance window & RCA on Public Status Page
 - **Where to click:** Sidebar → Command Center → Public Status Publisher
 - **Deep link:** `/?view=public-status-publisher`
 1. Update component status states on status.platform.com.
@@ -554,16 +626,29 @@ Detect platform degradation, broadcast live status banners across Prop Admin and
 
 ![Public Status Page Publisher](./screenshots/01-command-center/public-status-publisher.png)
 
-### Step 4 — Engage Emergency Kill Switch & verify drain
+### Step 6 — Engage Emergency Controls (or Platform Halt alias)
 - **Where to click:** Sidebar → Command Center → Emergency Controls → Engage
 - **Deep link:** `/?view=emergency-controls`
 1. Trigger the relevant control (Platform Halt, Relay Pause, or Tenant Halt) inside Emergency Controls.
 2. Complete SensitiveActionDialog: reason (≥8 chars), acknowledgment, type HALT, 2FA OTP, and second-operator approval in Approval Center.
-3. Open Kill-Switch Verification (?view=kill-switch-verification) to confirm in-flight payouts/orders drained cleanly before lifting the halt.
 
 > **Guardrail:** Nuclear tier: requires exact phrase 'HALT', 2FA OTP, and peer sign-off.
 
 ![Emergency Controls Kill-Switch Dialog](./screenshots/09-interactive-flows/flow-emergency-kill-switch-modal.png)
+
+### Step 7 — Scoped Platform Halt route alias
+- **Where to click:** Sidebar → Command Center → Platform Halt
+- **Deep link:** `/?view=platform-halt`
+1. Use Platform Halt when granting scoped platform.halt.manage permissions separately from broader emergency controls.
+
+![Platform Halt](./screenshots/01-command-center/platform-halt.png)
+
+### Step 8 — Verify clean in-flight drain before resuming
+- **Where to click:** Sidebar → Command Center → Kill-Switch Verification
+- **Deep link:** `/?view=kill-switch-verification`
+1. Click Snapshot In-Flight, run Verify Drain to confirm open payouts settle/drain cleanly, and click Export Drain Report.
+
+![Kill-Switch Verification](./screenshots/01-command-center/kill-switch-verification.png)
 
 **Verification & Troubleshooting:**
 - Follow Provider Incident Runbook (?view=provider-incident-runbook) when the root cause is an external LP, KYC, or payout rail outage.
@@ -581,15 +666,22 @@ Monitor systemic symbol concentration, freeze high-risk evaluations with 2FA, sh
 
 **Expected Outcome:** Systemic risk, abusive rings, restricted jurisdictions, sanctioned wallets, and GDPR/CCPA requests are all governed cleanly across the fleet.
 
-### Step 1 — Monitor systemic symbol concentration & halt evaluations
-- **Where to click:** Sidebar → Fleet Risk & Compliance → Systemic Symbol Radar → Fleet Risk & Capital
+### Step 1 — Monitor systemic symbol crowding ahead of news catalysts
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Systemic Symbol Radar
+- **Deep link:** `/?view=systemic-symbol-radar`
+1. Inspect net directional concentration across every prop firm ahead of CPI/NFP catalysts and sub-500ms syndicate detection.
+2. Click Export Exposure CSV for risk-committee review.
+
+![Systemic Symbol Radar](./screenshots/03-fleet-risk-compliance/systemic-symbol-radar.png)
+
+### Step 2 — Throttle leverage or halt evaluations in Fleet Risk & Capital
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Fleet Risk & Capital
 - **Deep link:** `/?view=fleet-risk-exposure`
-1. Check Systemic Symbol Radar (?view=systemic-symbol-radar) ahead of CPI/NFP news for net directional crowding and syndicate alerts.
-2. Open Fleet Risk & Capital, inspect utilization %, and click a firm row to throttle leverage or click Halt New Evaluations (gated by SensitiveActionDialog + 2FA + reason).
+1. Inspect utilization %, click a firm row to throttle leverage, or click Halt New Evaluations (gated by SensitiveActionDialog + 2FA + reason).
 
 ![Fleet Risk & Funded Capital](./screenshots/03-fleet-risk-compliance/fleet-risk-exposure.png)
 
-### Step 2 — Broadcast salted SHA-256 fraud signals (Zero PII)
+### Step 3 — Broadcast salted SHA-256 fraud signals (Zero PII)
 - **Where to click:** Sidebar → Fleet Risk & Compliance → Fraud Consortium Shield
 - **Deep link:** `/?view=fraud-consortium`
 1. Use the Live Salted Hash Lookup Tester (try chargeback.ring@proton.me) to verify cryptographic matching.
@@ -598,19 +690,32 @@ Monitor systemic symbol concentration, freeze high-risk evaluations with 2FA, sh
 
 ![Cross-Tenant Fraud Consortium](./screenshots/03-fleet-risk-compliance/fraud-consortium.png)
 
-### Step 3 — Publish market halts & jurisdiction geo-fence rules
-- **Where to click:** Sidebar → Fleet Risk & Compliance → Global Market Calendar & Jurisdiction Geo-Fence
+### Step 4 — Broadcast market holidays & emergency symbol halts
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Global Market Calendar
+- **Deep link:** `/?view=global-market-calendar`
+1. Configure CME/FX/Indices/Crypto holidays, early closes, DST rollovers, news embargo windows, and 1-click symbol halts.
+2. Click Publish & Broadcast to sync across Prop Admin and Trader portals.
+
+![Global Market Calendar](./screenshots/03-fleet-risk-compliance/global-market-calendar.png)
+
+### Step 5 — Publish country legality & geo-fence rules
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Jurisdiction Geo-Fence
 - **Deep link:** `/?view=jurisdiction-matrix`
-1. Use Global Market Calendar (?view=global-market-calendar) to publish holiday hours, news embargoes, and emergency symbol halts.
-2. In Jurisdiction Geo-Fence Matrix, update legality across CFD, Futures, Equities & Options, and Crypto per country and click Publish Policy Version.
+1. Update legality across CFD, Futures, Equities & Options, and Crypto per jurisdiction and click Publish Policy Version.
 
 ![Jurisdiction Geo-Fence Matrix](./screenshots/03-fleet-risk-compliance/jurisdiction-matrix.png)
 
-### Step 4 — Enforce Crypto KYT & execute DSAR with legal hold guards
-- **Where to click:** Sidebar → Fleet Risk & Compliance → Crypto KYT Governance & DSAR & Legal Hold
+### Step 6 — Tune Chainalysis / TRM Labs thresholds in Crypto KYT
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Crypto KYT Governance
+- **Deep link:** `/?view=crypto-kyt-governance`
+1. Configure KYT risk score cutoffs, mandatory new-address cooldown windows, and cross-tenant wallet quarantine enforcement.
+
+![Crypto KYT Governance](./screenshots/03-fleet-risk-compliance/crypto-kyt-governance.png)
+
+### Step 7 — Execute DSAR erasure while protecting 7-year AML holds
+- **Where to click:** Sidebar → Fleet Risk & Compliance → DSAR & Legal Hold
 - **Deep link:** `/?view=dsar-legal-hold`
-1. Set Chainalysis / TRM Labs risk score thresholds and new-wallet cooldown windows inside Crypto KYT Governance (?view=crypto-kyt-governance).
-2. In DSAR & Legal Hold, click Log Request to track GDPR/CCPA erasure across Postgres, S3, Sumsub, and Klaviyo while preserving mandatory 7-year AML/tax holds.
+1. Click Log Request to track GDPR/CCPA erasure across Postgres, S3, Sumsub, and Klaviyo while preserving mandatory 7-year AML/tax holds.
 
 ![Cross-Tenant DSAR & Legal Hold Orchestrator](./screenshots/03-fleet-risk-compliance/dsar-legal-hold.png)
 
@@ -639,7 +744,15 @@ Organize multi-brand conglomerates, manage agency reseller tiers, clone golden p
 
 ![Parent Holding Groups](./screenshots/02-tenants-channels/holding-groups.png)
 
-### Step 2 — Clone a Golden Blueprint to eliminate sibling drift
+### Step 2 — Manage turnkey Reseller & Agency Partners
+- **Where to click:** Sidebar → Tenants & Channels → Reseller Partners
+- **Deep link:** `/?view=reseller-partners`
+1. Click Create Partner to onboard broker tech resellers or turnkey agencies with wholesale fee/GMV tiers and co-branded /apply links.
+2. Click Export Ledger CSV for recurring commission settlements.
+
+![Reseller Partners](./screenshots/02-tenants-channels/reseller-partners.png)
+
+### Step 3 — Clone a Golden Blueprint to eliminate sibling drift
 - **Where to click:** Sidebar → Tenants & Channels → Golden Blueprints & Drift
 - **Deep link:** `/?view=tenant-blueprints`
 1. Select a verified reference prop-firm blueprint (challenges, drawdown rules, KYC, checkout stack, email templates, RBAC).
@@ -647,7 +760,15 @@ Organize multi-brand conglomerates, manage agency reseller tiers, clone golden p
 
 ![Golden Blueprint Cloning & Drift Detector](./screenshots/02-tenants-channels/tenant-blueprints.png)
 
-### Step 3 — Execute safe tenant offboarding & retention scheduling
+### Step 4 — Track stage transitions in Tenant Lifecycle
+- **Where to click:** Sidebar → Tenants & Channels → Lifecycle
+- **Deep link:** `/?view=tenant-lifecycle`
+1. Inspect the tenant pipeline across Onboarding → Active → Restricted → Suspended → Offboarding → Terminated.
+2. Sensitive stage changes require 2FA and Maker-Checker approval.
+
+![Tenant Lifecycle](./screenshots/02-tenants-channels/tenant-lifecycle.png)
+
+### Step 5 — Execute safe tenant offboarding & retention scheduling
 - **Where to click:** Sidebar → Tenants & Channels → Tenant Offboarding → Offboard tenant
 - **Deep link:** `/?view=tenant-offboarding&tenant=tenant-alpha`
 1. Select the retiring tenant and click Offboard tenant to launch the wizard.
@@ -674,16 +795,35 @@ Create/update internal platform roles with Maker-Checker approvals, push standar
 
 **Expected Outcome:** Least-privilege access is enforced across internal operators, tenant admin teams, and programmatic API gateways.
 
-### Step 1 — Create or customize internal platform roles
-- **Where to click:** Sidebar → Platform Config & Ecosystem → Platform Roles / Create Role / Manage Permissions
+### Step 1 — Inspect built-in roles in Platform Roles
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Platform Roles
 - **Deep link:** `/?view=platform-roles`
-1. Inspect built-in roles in Platform Roles or click Create Role (?view=create-role) to define a new least-privilege role.
-2. Adjust exact permission matrices inside Manage Permissions (?view=manage-permissions).
-3. All create, clone, update, and delete mutations queue into Approval Center for two-operator sign-off.
+1. Review existing super-admin roles and clone templates via 2FA + Maker-Checker (role.clone).
 
 ![Platform Roles](./screenshots/06-platform-config-ecosystem/platform-roles.png)
 
-### Step 2 — Publish canonical Prop Firm Role Templates
+### Step 2 — Create a custom least-privilege role
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Create Role
+- **Deep link:** `/?view=create-role`
+1. Define role name, scope, and initial permissions, then submit via 2FA + Maker-Checker (role.create).
+
+![Create Role](./screenshots/06-platform-config-ecosystem/create-role.png)
+
+### Step 3 — Edit role permissions & delete unused roles
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Manage Permissions
+- **Deep link:** `/?view=manage-permissions`
+1. Adjust exact permission grants inside Manage Permissions (role.update, 2FA + Maker-Checker).
+
+![Manage Permissions](./screenshots/06-platform-config-ecosystem/manage-permissions.png)
+
+### Step 4 — Review & retire roles in Role Management
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Role Management
+- **Deep link:** `/?view=role-management`
+1. Manage roles across super-admin and prop-admin apps; deletion enforces 2FA + Maker-Checker (role.delete).
+
+![Role Management](./screenshots/06-platform-config-ecosystem/role-management.png)
+
+### Step 5 — Publish canonical Prop Firm Role Templates
 - **Where to click:** Sidebar → Platform Config & Ecosystem → Prop Firm Role Templates
 - **Deep link:** `/?view=platform-prop-firm-roles`
 1. Review the 6 canonical tenant role templates (Owner, Risk Officer, Payout Ops, Support Agent, Compliance, Affiliate Manager).
@@ -691,11 +831,24 @@ Create/update internal platform roles with Maker-Checker approvals, push standar
 
 ![Prop Firm Role Governance](./screenshots/06-platform-config-ecosystem/platform-prop-firm-roles.png)
 
-### Step 3 — Provision staff & rotate scoped API keys / rate limits
-- **Where to click:** Sidebar → Platform Config & Ecosystem → Platform Staff & API Keys / Rate Limits
+### Step 6 — Invite & manage staff in Platform Staff
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Platform Staff
+- **Deep link:** `/?view=platform-staff`
+1. Click Invite Staff, reassign roles, or offboard operators — every mutation enforces 2FA + Maker-Checker.
+
+![Platform Staff](./screenshots/06-platform-config-ecosystem/platform-staff.png)
+
+### Step 7 — Audit access in Operator Directory
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Operator Directory
+- **Deep link:** `/?view=operator-directory`
+1. Review MFA status, last active times, and status across all super-admin console operators (mutations require 2FA + MC).
+
+![Operator Directory](./screenshots/06-platform-config-ecosystem/operator-directory.png)
+
+### Step 8 — Issue & rotate scoped API Keys
+- **Where to click:** Sidebar → Platform Config & Ecosystem → API Keys
 - **Deep link:** `/?view=api-keys`
-1. Invite, suspend, or reassign operators in Platform Staff (?view=platform-staff) and Operator Directory.
-2. Issue scoped keys in API Keys (2FA + Maker-Checker), configure burst/sustained caps in Rate Limits (?view=rate-limits), and test endpoints inside Marketing API Console (?view=marketing-api-console).
+1. Issue scoped keys or revoke compromised keys (2FA + Maker-Checker enforced).
 
 ![API Keys Console](./screenshots/06-platform-config-ecosystem/api-keys.png)
 
@@ -739,17 +892,904 @@ Promote staging configs safely from isolated tenant sandboxes, roll updates thro
 
 ![White-Label Mobile Releases](./screenshots/05-trading-infra-releases/mobile-releases.png)
 
-### Step 4 — Execute a production PITR restore in Backups & DR
+### Step 4 — Configure schedules & retention in Backup Policies
+- **Where to click:** Sidebar → Trading Infra & Releases → Backup Policies
+- **Deep link:** `/?view=backup-policies`
+1. Click Create Policy to define snapshot frequency, retention windows, and per-tenant overrides, or run Start Snapshot Now.
+
+![Backup Policies](./screenshots/05-trading-infra-releases/backup-policies.png)
+
+### Step 5 — Execute a production PITR restore in Backups & DR
 - **Where to click:** Sidebar → Trading Infra & Releases → Backups & DR
 - **Deep link:** `/?view=backups-dr`
-1. Confirm schedule retention and RPO/RTO targets under Backup Policies (?view=backup-policies).
-2. For production-cutover PITR restores, initiate SensitiveActionDialog, type RESTORE, enter reason + 2FA OTP (123456), and complete second-operator sign-off in Approval Center (handled by deployments-store.ts).
+1. For production-cutover PITR restores, initiate SensitiveActionDialog, type RESTORE, enter reason + 2FA OTP (123456), and complete second-operator sign-off in Approval Center (handled by deployments-store.ts).
 
 > **Guardrail:** Production PITR restore enforces confirmPhrase='RESTORE', 2FA OTP, and two-operator approval.
 
 ![Backups & Disaster Recovery](./screenshots/05-trading-infra-releases/backups-dr.png)
 
+### Step 6 — Monitor versions & rollbacks in Deployments
+- **Where to click:** Sidebar → Trading Infra & Releases → Deployments
+- **Deep link:** `/?view=deployments`
+1. Inspect active platform version, deployment history, and rollback availability.
+2. Triggering a rollback routes through SensitiveActionDialog with 2FA and Maker-Checker approval.
+
+> **Guardrail:** Deployment rollbacks require 2FA + two-operator approval.
+
+![Deployments](./screenshots/05-trading-infra-releases/deployments.png)
+
 **Verification & Troubleshooting:**
 - Note: tenant-sandbox's 'four-eyes sign-off' checkbox is currently UI-only — route real production cutovers through Approval Center / Backups & DR.
+
+---
+
+<a id="daily-command-center-triage"></a>
+## Run Daily Command Center Triage & Cross-Tenant Support
+
+> **Category:** Governance & Operations · **Est. Time:** 5–8 min · **Roles:** Super Admin, Tenant Operator, Support Agent
+> **Permissions:** `platform.operations.read`, `platform.queues.read`, `platform.support-assist.read`
+> **Guardrails:** Read-only support ticket boundary · Permission-scoped navigation shortcuts
+
+Start every shift with the executive overview, inspect live service availability, clear pending operator tasks, monitor SLA-aging cross-tenant queues, review read-only support escalations, and query the AI Task Copilot.
+
+**Expected Outcome:** High-priority incidents, overdue queues, and escalated tenant tickets are triaged cleanly and routed to the right owner or action console.
+
+### Step 1 — Review executive alerts & fleet KPIs
+- **Where to click:** Sidebar → Command Center → Overview
+- **Deep link:** `/?view=super-overview`
+1. Scan the Priority & Triage, Fleet & Revenue, and Governance & Activity tabs for urgent alerts.
+2. Check pending Maker-Checker approvals, open incidents, and live revenue/payout velocity.
+
+![Platform Overview](./screenshots/01-command-center/super-overview.png)
+
+### Step 2 — Confirm alias route parity (Platform Overview)
+- **Where to click:** Deep link /?view=platform-overview
+- **Deep link:** `/?view=platform-overview`
+1. Note that legacy bookmarks pointing to ?view=platform-overview resolve seamlessly to the live super-overview dashboard.
+
+![Platform Overview Alias](./screenshots/08-detail-and-aliases/platform-overview.png)
+
+### Step 3 — Check live availability in Operations Home
+- **Where to click:** Sidebar → Command Center → Operations Home
+- **Deep link:** `/?view=platform-operations`
+1. Review live service availability cards, operational alerts, and cross-tenant backlog indicators.
+2. Click any degraded signal to jump directly to System Health, Incidents, or Jobs Dashboard.
+
+![Operations Home](./screenshots/01-command-center/platform-operations.png)
+
+### Step 4 — Process Pending Tasks & Cross-Tenant Queues
+- **Where to click:** Sidebar → Command Center → Pending Tasks
+- **Deep link:** `/?view=pending-tasks`
+1. Work through assigned reviews, click Queue task to log follow-ups, or use Mark all reviewed once triaged.
+2. Open each linked console (Approval Center, Incident Center, Jobs Dashboard) directly from the row.
+
+![Pending Tasks](./screenshots/01-command-center/pending-tasks.png)
+
+### Step 5 — Inspect SLA-aging backlogs across all firms
+- **Where to click:** Sidebar → Trading Infra & Releases → Cross-Tenant Queues
+- **Deep link:** `/?view=cross-tenant-queues`
+1. Compare KYC, risk, payout, and support queue depths across every prop firm.
+2. Select any tenant row to inspect SLA aging, escalate delays, or click Export CSV for standup reporting.
+
+![Cross-Tenant Queues](./screenshots/05-trading-infra-releases/cross-tenant-queues.png)
+
+### Step 6 — Triage read-only tenant escalations in Support Assist
+- **Where to click:** Sidebar → Command Center → Support Assist
+- **Deep link:** `/?view=support-assist`
+1. Filter cross-tenant tickets by firm, status, or severity; click Refresh for latest updates or Clear filters to reset.
+2. Use Tenant View-As when deeper read-only reproduction is needed.
+
+> **Guardrail:** Support Assist never modifies tenant tickets directly — firm replies stay inside Prop Admin.
+
+![Support Assist](./screenshots/01-command-center/support-assist.png)
+
+### Step 7 — Ask the AI Task Copilot for guided lookups
+- **Where to click:** Sidebar → Command Center → AI Task Copilot (or Topbar Sparkles / ⌘J)
+- **Deep link:** `/?view=ai-copilot`
+1. Switch across AI Chat, Fleet metrics, System alerts, and Tenant review tabs.
+2. Click any recommended destination link — all 25 platform_admin user stories resolve to live views.
+
+![Platform AI Task Copilot](./screenshots/01-command-center/ai-copilot.png)
+
+**Verification & Troubleshooting:**
+- platform-overview is an exact alias for super-overview; both render the same 3-tab executive landing console.
+- Support Assist is intentionally read-only — ticket replies and resolutions stay inside each firm's Prop Admin console.
+
+---
+
+<a id="manage-background-jobs"></a>
+## Monitor, Run & Retry Background Jobs
+
+> **Category:** Governance & Operations · **Est. Time:** 3–5 min · **Roles:** Super Admin
+> **Permissions:** `platform.jobs.read`, `platform.jobs.manage`, `platform.audit.read`
+> **Guardrails:** Run Now disabled without platform.jobs.manage · 2FA OTP on pause, retry, resume, and retry-all
+
+Inspect scheduler status, diagnose failed jobs, trigger manual runs safely under platform.jobs.manage RBAC, pause/resume/retry jobs with 2FA verification, and confirm execution inside the audit log.
+
+**Expected Outcome:** Failed background jobs recover cleanly, manual runs execute under least-privilege RBAC, and every intervention is logged.
+
+### Step 1 — Inspect scheduler status & trigger Run Now / Retry
+- **Where to click:** Sidebar → Command Center → Jobs
+- **Deep link:** `/?view=jobs-dashboard`
+1. Review scheduler uptime, failed counts, and last run timestamps across cron/worker jobs.
+2. Click Run Now to dispatch an immediate execution (requires platform.jobs.manage).
+3. Use Pause, Resume, Retry, or Retry-all on failed queues — each confirms via 2FA OTP.
+
+> **Guardrail:** Run Now checks can('platform.jobs.manage', user); pause/retry/resume/retry-all require 2FA.
+
+![Jobs Dashboard](./screenshots/01-command-center/jobs-dashboard.png)
+
+### Step 2 — Verify downstream queue recovery
+- **Where to click:** Sidebar → Trading Infra & Releases → Cross-Tenant Queues
+- **Deep link:** `/?view=cross-tenant-queues`
+1. Confirm affected KYC, risk, or payout backlogs begin draining after the retried job finishes.
+
+![Cross-Tenant Queues](./screenshots/05-trading-infra-releases/cross-tenant-queues.png)
+
+### Step 3 — Confirm job interventions in Platform Audit Log
+- **Where to click:** Sidebar → Trading Infra & Releases → Platform Audit
+- **Deep link:** `/?view=platform-audit`
+1. Filter audit events for job actions to verify actor, target job ID, and timestamp.
+
+![Platform Audit Log](./screenshots/05-trading-infra-releases/platform-audit.png)
+
+**Verification & Troubleshooting:**
+- If the Run Now button is disabled, verify your operator role includes platform.jobs.manage.
+
+---
+
+<a id="tenant-migration-health-benchmarking"></a>
+## Oversee Tenant Migrations, Adoption, Health & Benchmarking
+
+> **Category:** Onboarding & Provisioning · **Est. Time:** 5–7 min · **Roles:** Super Admin, Tenant Operator
+> **Permissions:** `platform.tenants.manage`, `platform.tenants.read`
+> **Guardrails:** Reconciliation summaries mask trader-level PII · Health flags feed churn workflows
+
+Track legacy prop-firm data migrations without exposing trader PII, identify adoption drop-offs, triage at-risk tenant health scores, and benchmark firms against plan-tier industry bars.
+
+**Expected Outcome:** Migrating firms reconcile accurately, low-adoption modules get targeted enablement, and at-risk tenants are caught before churning.
+
+### Step 1 — Verify migration readiness & reconciliation
+- **Where to click:** Sidebar → Tenants & Channels → Migration Oversight
+- **Deep link:** `/?view=migration-oversight`
+1. Review legacy data import stages (accounts, balances, trades, payout history) per migrating tenant.
+2. Inspect reconciliation variance summaries without viewing trader-level private data.
+
+![Migration Oversight](./screenshots/02-tenants-channels/migration-oversight.png)
+
+### Step 2 — Analyze module activation in Adoption Funnel
+- **Where to click:** Sidebar → Tenants & Channels → Adoption Funnel
+- **Deep link:** `/?view=adoption-funnel`
+1. Inspect invited → engaged conversion percentages and enablement velocity per module.
+2. Flag drop-off stages for onboarding follow-up.
+
+![Adoption Funnel](./screenshots/02-tenants-channels/adoption-funnel.png)
+
+### Step 3 — Triage at-risk firms in Tenant Health
+- **Where to click:** Sidebar → Tenants & Channels → Tenant Health
+- **Deep link:** `/?view=tenant-health`
+1. Review health distribution across uptime, billing standing, payout SLA, and operational signals.
+2. Click any amber/red firm to drill into Tenant Detail before issues escalate.
+
+![Tenant Health](./screenshots/02-tenants-channels/tenant-health.png)
+
+### Step 4 — Benchmark KPIs vs. plan tier & industry
+- **Where to click:** Sidebar → Tenants & Channels → Benchmarking
+- **Deep link:** `/?view=tenant-benchmarking`
+1. Switch between Comparison and Trend tabs to evaluate pass rates, payout ratios, ARPU, and retention cohorts against tier bars.
+
+![Tenant Performance Benchmarking](./screenshots/02-tenants-channels/tenant-benchmarking.png)
+
+**Verification & Troubleshooting:**
+- Pair low Tenant Health scores directly with Churn Prevention (?view=churn-prevention) to send retention outreach.
+
+---
+
+<a id="configure-plans-tax-financials-churn"></a>
+## Configure SaaS Plans, Currencies/Tax, Financials & Churn Prevention
+
+> **Category:** Billing & Payouts · **Est. Time:** 6–9 min · **Roles:** Super Admin, Billing Admin
+> **Permissions:** `platform.billing.manage`
+> **Guardrails:** Currency-separated transaction totals · Audit trail on retention outreach
+
+Manage pricing tiers and quota proposals, maintain currencies and regional VAT/GST tax rules, review executive P&L and transaction ledgers, and run retention offers for at-risk tenants.
+
+**Expected Outcome:** SaaS pricing, FX rates, tax rules, financial reports, and proactive churn-save interventions stay accurate and auditable.
+
+### Step 1 — Review pricing tiers & log quota proposals
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Plans & Subscriptions
+- **Deep link:** `/?view=plans`
+1. Inspect Starter, Growth, Scale, and Enterprise tiers, limits, and active tenant counts.
+2. Click Log Quota Proposal when proposing custom plan adjustments.
+
+![Plans & Subscriptions](./screenshots/04-treasury-billing-payouts/plans.png)
+
+### Step 2 — Maintain currencies, FX rates & regional tax rules
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Tax & Currency
+- **Deep link:** `/?view=tax-currency`
+1. Click Add Currency to register billing currencies and USD reference rates.
+2. Click Add Tax Rule to define VAT/GST rates and regional exemption policies.
+
+![Tax & Currency](./screenshots/04-treasury-billing-payouts/tax-currency.png)
+
+### Step 3 — Review executive P&L & export Platform Financials
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Financial Overview
+- **Deep link:** `/?view=platform-financials`
+1. Verify MRR, ARR, plan vs. usage metering breakdown, and invoice statuses across all tenants.
+2. Click Export CSV for monthly finance close.
+
+![Platform Financials](./screenshots/04-treasury-billing-payouts/platform-financials.png)
+
+### Step 4 — Audit the cross-tenant ledger in Platform Transactions
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Transactions
+- **Deep link:** `/?view=platform-transactions`
+1. Inspect currency-separated totals, subscription charges, and linked refund entries.
+2. Click Export for accounting reconciliation.
+
+![Platform Transactions](./screenshots/04-treasury-billing-payouts/platform-transactions.png)
+
+### Step 5 — Intervene on at-risk accounts in Churn Prevention
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Churn Prevention
+- **Deep link:** `/?view=churn-prevention`
+1. Review flagged at-risk accounts and click Apply Retention Offer or Send & Record Audit for outreach.
+2. Configure automated intervention rules with Save Rule / Publish Active Rule, and grab reports via Download CSV Report.
+
+![Churn Prevention](./screenshots/04-treasury-billing-payouts/churn-prevention.png)
+
+**Verification & Troubleshooting:**
+- Platform Transactions separates totals by native currency so FX assumptions never silently distort reconciliation.
+
+---
+
+<a id="meter-usage-overages-send-billing"></a>
+## Meter Tenant Usage, API Overages & Send-Based Billing
+
+> **Category:** Billing & Payouts · **Est. Time:** 5–7 min · **Roles:** Super Admin, Billing Admin
+> **Permissions:** `platform.infra.manage`, `platform.developer.manage`, `platform.billing.manage`
+> **Guardrails:** Rate card updates apply transparently to future invoice lines · Anomaly flags highlight sudden send spikes
+
+Track plan-limit utilization with 90-day forecasts, adjust custom API limits, audit per-channel messaging send billing across email/SMS/push, investigate anomaly flags, and generate overage invoices.
+
+**Expected Outcome:** Usage overages and metered messaging sends flow cleanly into tenant invoice drafts with documented rate cards.
+
+### Step 1 — Track plan limits & generate overage invoices
+- **Where to click:** Sidebar → Trading Infra & Releases → Tenant Usage & Overage
+- **Deep link:** `/?view=usage-metering`
+1. Inspect API calls, storage, events, and active account utilization vs. contracted plan limits.
+2. Review 90-day forecasts and click Create & Send Invoice when a firm crosses billable overage thresholds.
+
+![Tenant Usage & Overage](./screenshots/05-trading-infra-releases/usage-metering.png)
+
+### Step 2 — Inspect API patterns & apply custom limits
+- **Where to click:** Sidebar → Trading Infra & Releases → Tenant API Usage
+- **Deep link:** `/?view=tenant-api-usage`
+1. Review per-tenant call volume, rate-limit hit percentages, and anomaly flags.
+2. Update a tenant's custom limit override and click Apply.
+
+![Tenant API Usage](./screenshots/05-trading-infra-releases/tenant-api-usage.png)
+
+### Step 3 — Roll up metered messaging sends & export overages
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Send-Based Usage Billing
+- **Deep link:** `/?view=send-billing`
+1. Walk through all 4 tabs: Per-tenant rollup, Invoice lines, Plan-tier thresholds, and Anomaly flags.
+2. Adjust channel unit pricing and click Save Rate Card, then click Export overage CSV for platform billing import.
+
+![Send-Based Usage Billing Rollup](./screenshots/04-treasury-billing-payouts/send-billing.png)
+
+**Verification & Troubleshooting:**
+- Use the live search input inside Usage Metering to locate a tenant quickly before clicking Create & Send Invoice.
+
+---
+
+<a id="govern-payout-policies-anomalies-exposure"></a>
+## Govern Payout Policies, Profit Splits, Anomalies & Rail Exposure
+
+> **Category:** Billing & Payouts · **Est. Time:** 7–10 min · **Roles:** Super Admin, Billing Admin
+> **Permissions:** `payout.read`, `payout.*`, `payout.policy`
+> **Guardrails:** Native currency totals with zero synthetic FX · Published aggregation methodology
+
+Tune global and per-tenant payout caps, audit profit-split outliers, investigate shared-beneficiary and velocity anomalies, monitor native currency exposure, track stage bottlenecks, rail health, payout statistics, and time-to-first-payout SLAs.
+
+**Expected Outcome:** Payout liability, rail reliability, anomaly patterns, and split policies are fully governed across every prop firm.
+
+### Step 1 — Configure global & per-tenant payout policies
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Policy
+- **Deep link:** `/?view=payout-policy`
+1. Set SLA windows, daily/monthly caps, velocity checks, and manual-review thresholds.
+2. Apply firm-specific overrides and click Save Tenant Policy.
+
+![Payout Policy Console](./screenshots/04-treasury-billing-payouts/payout-policy.png)
+
+### Step 2 — Review Profit-Split Governance outliers
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Profit Split
+- **Deep link:** `/?view=payout-profit-split`
+1. Inspect split distributions across firms to flag unexpected 95%/100% outliers.
+2. Click Export CSV for risk/finance sign-off.
+
+![Profit-Split Governance](./screenshots/04-treasury-billing-payouts/payout-profit-split.png)
+
+### Step 3 — Investigate Payout Anomaly Review Board alerts
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Anomaly Detection
+- **Deep link:** `/?view=payout-anomaly`
+1. Review flags for shared beneficiaries, velocity spikes, amount outliers, split outliers, and instant withdrawals.
+2. Export findings via Export CSV and escalate confirmed fraud to Compliance Holds.
+
+![Payout Anomaly Review Board](./screenshots/04-treasury-billing-payouts/payout-anomaly.png)
+
+### Step 4 — Inspect native currency exposure & stage composition
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Currency Exposure
+- **Deep link:** `/?view=payout-currency-exposure`
+1. Check aggregate obligations per currency (USD, EUR, USDT, etc.) without synthetic FX conversion.
+2. Export the exposure snapshot via Export CSV.
+
+![Payout Currency Exposure](./screenshots/04-treasury-billing-payouts/payout-currency-exposure.png)
+
+### Step 5 — Identify bottlenecks in Payout Stage Composition
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Stage Composition
+- **Deep link:** `/?view=payout-stage-composition`
+1. Compare intake (trader request), adjudication (firm review), and execution (settlement) volumes to spot stuck stages.
+
+![Payout Stage Composition](./screenshots/04-treasury-billing-payouts/payout-stage-composition.png)
+
+### Step 6 — Check Payout Provider Health rails
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Provider Health
+- **Deep link:** `/?view=payout-provider-health`
+1. Inspect uptime, payouts in flight, and last failure across bank transfer, crypto, PayPal, Rise, and Skrill rails.
+
+![Payout Provider Health Board](./screenshots/04-treasury-billing-payouts/payout-provider-health.png)
+
+### Step 7 — Verify aggregates in Payout Statistics & Time-to-First-Payout
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Statistics
+- **Deep link:** `/?view=payout-statistics`
+1. Validate reactive totals computed live from usePayouts() including on-hold, failed, and cancelled rows.
+
+![Payout Statistics](./screenshots/04-treasury-billing-payouts/payout-statistics.png)
+
+### Step 8 — Monitor trader SLA in Time-to-First-Payout
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Time-to-First Payout
+- **Deep link:** `/?view=time-to-first-payout`
+1. Compare median/P90 days from funding to first approved withdrawal across tenants and click Export CSV.
+
+![Time-to-First-Payout](./screenshots/04-treasury-billing-payouts/time-to-first-payout.png)
+
+**Verification & Troubleshooting:**
+- Always check Payout Statistics tie-out notes alongside Payout Operations when reconciling executive withdrawal totals.
+
+---
+
+<a id="manage-vamp-reserves-ap-crypto-treasury"></a>
+## Monitor VAMP/ECP Reserves, Tenant Margins, Vendor AP & Crypto Treasury
+
+> **Category:** Billing & Payouts · **Est. Time:** 5–8 min · **Roles:** Super Admin, Billing Admin
+> **Permissions:** `platform.billing.manage`
+> **Guardrails:** Automated 0.80% card-checkout throttling alert before 0.90% VAMP ceiling · Pass-through COGS variance tracking
+
+Protect card processing limits against Visa VAMP/Mastercard ECP breaches, reconcile hybrid GMV rev-share margins against wholesale vendor AP bills, and track multi-chain MPC hot/cold vault liquidity.
+
+**Expected Outcome:** Payment acquiring risk stays below scheme ceilings, wholesale COGS reconcile against tenant billing, and crypto payout vaults stay funded.
+
+### Step 1 — Monitor chargebacks & 90-day rolling reserves
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Fleet VAMP & Reserves
+- **Deep link:** `/?view=fleet-vamp-reserves`
+1. Check each tenant's Visa VAMP (0.90% ceiling) and Mastercard ECP ratio.
+2. Inspect 0.80% throttling alerts and 90-day rolling security reserves; click Export VAMP CSV for acquirer reporting.
+
+![Fleet VAMP & Reserves](./screenshots/04-treasury-billing-payouts/fleet-vamp-reserves.png)
+
+### Step 2 — Analyze net unit economics in Rev-Share & Tenant Margin
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Rev-Share & Tenant Margin
+- **Deep link:** `/?view=rev-share-margin`
+1. Compare Base SaaS + GMV rev-share against Sumsub KYC, CME seats, bridge hosting, and AI inference pass-through costs.
+
+![GMV Rev-Share & Tenant Margin](./screenshots/04-treasury-billing-payouts/rev-share-margin.png)
+
+### Step 3 — Reconcile outbound vendor invoices (AP)
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Vendor Payables (AP)
+- **Deep link:** `/?view=vendor-payables`
+1. Match wholesale bills from Sumsub, MetaQuotes/TradeLocker, Riseworks, Postmark, and AWS against metered tenant billing.
+2. Click Export AP Ledger CSV for accounting sign-off.
+
+![Wholesale Vendor Payables (AP)](./screenshots/04-treasury-billing-payouts/vendor-payables.png)
+
+### Step 4 — Check multi-chain MPC vault balances
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Crypto Treasury Monitor
+- **Deep link:** `/?view=crypto-treasury-monitor`
+1. Review hot/cold stablecoin liquidity across Fireblocks and BitGo on ARB, TRC20, SOL, BASE, and ERC20 before approving large payout batches.
+
+![Crypto Treasury Monitor](./screenshots/04-treasury-billing-payouts/crypto-treasury-monitor.png)
+
+**Verification & Troubleshooting:**
+- Note: fleet-vamp-reserves, vendor-payables, and crypto-treasury-monitor currently hold state in memory; rev-share-margin persists to store.
+
+---
+
+<a id="manage-futures-cme-equities-opra"></a>
+## Operate Futures Exchange Data, CME Audits, Corporate Actions & OPRA Clearing
+
+> **Category:** Trading Infra & Terminals · **Est. Time:** 5–8 min · **Roles:** Super Admin, Security Officer
+> **Permissions:** `platform.infra.manage`, `platform.security.manage`
+> **Guardrails:** Monthly CME attestation exports prevent exchange audit penalties · 0DTE liquidation guards monitored
+
+Meter sub-vendor CME seats across Rithmic/Tradovate/CQG/ProjectX, export monthly Non-Pro vs. Pro exchange redistribution audits, broadcast equity splits/dividends, and oversee clearing & OPRA options licensing.
+
+**Expected Outcome:** Futures and equities/options firms remain accurately metered, compliant with exchange licensing, and synced on corporate actions.
+
+### Step 1 — Meter futures sub-vendor seats
+- **Where to click:** Sidebar → Trading Infra & Releases → Exchange Data Metering
+- **Deep link:** `/?view=exchange-data-metering`
+1. Review monthly seat counts and pass-through fees across Rithmic, Tradovate, CQG, and ProjectX for CME Group bundles.
+2. Click Export Vendor Ledger for billing tie-out.
+
+![Futures Exchange Data Vendor Metering](./screenshots/05-trading-infra-releases/exchange-data-metering.png)
+
+### Step 2 — Export monthly CME redistribution compliance audits
+- **Where to click:** Sidebar → Fleet Risk & Compliance → CME Exchange Audits
+- **Deep link:** `/?view=exchange-data-compliance`
+1. Audit Non-Professional vs. Professional attestations across CME, CBOT, NYMEX, and COMEX.
+2. Click Export Monthly CME CSV ahead of exchange reporting deadlines.
+
+![CME Exchange Redistribution Audits](./screenshots/03-fleet-risk-compliance/exchange-data-compliance.png)
+
+### Step 3 — Publish equity stock splits, dividends & ticker changes
+- **Where to click:** Sidebar → Trading Infra & Releases → Corporate Actions Feed
+- **Deep link:** `/?view=corporate-actions-feed`
+1. Fill event type (split, cash dividend, ticker migration, halt), effective date, and affected symbols.
+2. Click Publish Feed Event to propagate automatically to Equities & Options firms and Trader Portals.
+
+![Equities Corporate Actions Feed](./screenshots/05-trading-infra-releases/corporate-actions-feed.png)
+
+### Step 4 — Oversee clearing routing & OPRA options licensing
+- **Where to click:** Sidebar → Trading Infra & Releases → Clearing & OPRA Console
+- **Deep link:** `/?view=clearing-opra-console`
+1. Inspect routing across DAS Trader, Sterling, IBKR, and Alpaca, Polygon/OPRA feed licensing, HTB locate inventory pools, and 0DTE liquidation guards.
+
+![Clearing & OPRA Licensing Console](./screenshots/05-trading-infra-releases/clearing-opra-console.png)
+
+**Verification & Troubleshooting:**
+- corporate-actions-feed persists published events to store; exchange-data-metering, exchange-data-compliance, and clearing-opra-console use local UI state.
+
+---
+
+<a id="configure-service-catalog-flags-defaults"></a>
+## Manage Service Catalog, Module Kill Switches, Feature Flags & Global Defaults
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 6–9 min · **Roles:** Super Admin
+> **Permissions:** `platform.config.manage`
+> **Guardrails:** Module kill switch requires 2FA + reason + exact module ID confirm phrase · Feature-flag kill switches require 2FA
+
+Inspect the module catalog, drill into individual module settings and 2FA-protected kill switches, toggle global feature flags, customize dashboard layouts, manage locked global defaults, and maintain master reference data.
+
+**Expected Outcome:** Global modules, feature flags, widget layouts, platform defaults, and controlled dictionaries are updated safely and consistently.
+
+### Step 1 — Browse modules & adoption in Service Catalog
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Service Catalog
+- **Deep link:** `/?view=module-catalog`
+1. Review every platform module, adoption count, and enabled tier.
+2. Click any module card to jump into Module Detail or Module Settings.
+
+![Service Catalog](./screenshots/06-platform-config-ecosystem/module-catalog.png)
+
+### Step 2 — Engage or inspect a module kill switch
+- **Where to click:** Service Catalog → click module (/?view=module-detail&module=trading)
+- **Deep link:** `/?view=module-detail&module=trading`
+1. Inspect tenant adoption, health, and configuration status for the module.
+2. To halt the module fleet-wide, trigger the kill switch — SensitiveActionDialog enforces 2FA, required reason, and typing the exact module ID (e.g., trading) when engaging.
+
+> **Guardrail:** Module kill switch requires typing the exact module ID + reason + 2FA OTP.
+
+![Module Detail](./screenshots/08-detail-and-aliases/module-detail.png)
+
+### Step 3 — Edit defaults in Module Settings
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Module Settings
+- **Deep link:** `/?view=module-settings&module=trading`
+1. Adjust configuration flags and override rules for the selected module.
+2. Click Save Changes (or Reset to Defaults to revert).
+
+![Module Settings](./screenshots/06-platform-config-ecosystem/module-settings.png)
+
+### Step 4 — Toggle Feature Flags & kill switches
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Feature Flags
+- **Deep link:** `/?view=feature-flags`
+1. Toggle global or environment-scoped feature rollouts.
+2. Any flag marked as a kill switch prompts TwoFactorDialog/SensitiveActionDialog and logs to audit.
+
+> **Guardrail:** Kill switches require 2FA confirmation; every change persists and is audited.
+
+![Feature Flags](./screenshots/06-platform-config-ecosystem/feature-flags.png)
+
+### Step 5 — Configure widget layouts in Dashboard Manager
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Dashboard Manager
+- **Deep link:** `/?view=dashboard-manager`
+1. Select target tenant and role, arrange default widgets, and click Save Layout (or Reset to defaults).
+
+![Dashboard Manager](./screenshots/06-platform-config-ecosystem/dashboard-manager.png)
+
+### Step 6 — Update locked Global Defaults
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Global Defaults
+- **Deep link:** `/?view=global-defaults`
+1. Edit baseline locale, currency, trading-hour, and challenge defaults; mark critical items Locked to prevent tenant overrides.
+2. Use Discard changes or Factory defaults to reset cleanly.
+
+![Global Defaults](./screenshots/06-platform-config-ecosystem/global-defaults.png)
+
+### Step 7 — Maintain Master Reference Data dictionaries
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Reference Data
+- **Deep link:** `/?view=reference-data`
+1. Inspect currencies, countries, platforms, rule types, account types, and status definitions.
+2. Click Add Entry to add standardized dictionary entries consumed across all apps.
+
+![Master Reference Data](./screenshots/06-platform-config-ecosystem/reference-data.png)
+
+**Verification & Troubleshooting:**
+- Remember module-detail and module-settings take ?module=<id> (e.g., ?module=trading).
+- Locking a Global Default prevents tenants from overriding it locally.
+
+---
+
+<a id="configure-challenge-templates-risk-engine"></a>
+## Configure Challenge Program Templates, Risk Engine, Tenant Limits & Abuse Triage
+
+> **Category:** Risk, Compliance & Security · **Est. Time:** 5–8 min · **Roles:** Super Admin, Security Officer
+> **Permissions:** `platform.modules.manage`, `platform.config.manage`, `platform.security.manage`
+> **Guardrails:** Tenant Risk Limits protected by 2FA · Drift checks compare challenges against platform defaults
+
+Clone vetted challenge templates into onboarding tenants, tune real-time evaluation/drawdown thresholds, enforce 2FA-protected tenant capital limits, and triage cross-tenant abuse signals.
+
+**Expected Outcome:** Standardized challenge rules, global drawdown parameters, firm capital ceilings, and abuse investigations stay aligned.
+
+### Step 1 — Curate & clone canonical Challenge Programs
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Challenge Programs
+- **Deep link:** `/?view=challenge-programs`
+1. Inspect 1-Step, 2-Step, and Instant Funding phase rules and drift flags against platform risk defaults.
+2. Click Clone & Publish to push vetted templates directly into onboarding tenants.
+
+![Challenge Programs & Template Library](./screenshots/06-platform-config-ecosystem/challenge-programs.png)
+
+### Step 2 — Tune evaluation & breach thresholds in Risk Engine
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Risk Engine
+- **Deep link:** `/?view=risk-engine`
+1. Adjust per-tenant or global drawdown rules, daily loss limits, and real-time evaluation rules.
+2. Click Apply / Apply Thresholds (or Discard to cancel unsaved changes).
+
+![Risk & Evaluation Engine](./screenshots/06-platform-config-ecosystem/risk-engine.png)
+
+### Step 3 — Enforce firm capital limits in Tenant Risk & Limits
+- **Where to click:** Sidebar → Tenants & Channels → Tenant Risk & Limits
+- **Deep link:** `/?view=tenant-risk`
+1. Set funded capital exposure ceilings, max leverage, and auto-liquidation parameters for the selected firm.
+2. Click Save Risk Limits and complete 2FA verification.
+
+> **Guardrail:** Saving tenant risk limit changes triggers 2FA verification.
+
+![Tenant Risk & Capital Limits](./screenshots/02-tenants-channels/tenant-risk.png)
+
+### Step 4 — Triage & escalate Cross-Tenant Abuse Signals
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Abuse Signals
+- **Deep link:** `/?view=abuse-signals`
+1. Review flagged copy-trading rings, latency arbitrage, and IP/device clusters (including active holds like AB-131 on tenant-gamma).
+2. Record investigation findings and click Save Triage Decision.
+
+![Cross-Tenant Abuse Signals](./screenshots/03-fleet-risk-compliance/abuse-signals.png)
+
+**Verification & Troubleshooting:**
+- Check drift badges inside Challenge Programs before cloning templates into production tenants.
+
+---
+
+<a id="govern-certificates-verification-revocation"></a>
+## Govern Trader Certificates, Public Verification & Fraud Revocations
+
+> **Category:** Governance & Operations · **Est. Time:** 4–6 min · **Roles:** Super Admin
+> **Permissions:** `platform.config.manage`
+> **Guardrails:** Cryptographic verification code lookup · Revoked codes show invalid immediately
+
+Manage global white-label certificate templates, mint or export cross-tenant issued certificates, verify live verification codes, revoke fraudulent credentials, and configure trust & compliance issuance policies.
+
+**Expected Outcome:** Only verified trader achievements carry active public certificate seals, and revoked credentials are immediately invalidated.
+
+### Step 1 — Manage Global Templates & Cross-Tenant Registry
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Certificate Governance
+- **Deep link:** `/?view=platform-certificates`
+1. On Global Templates (4), preview themes, edit/clone templates, or toggle published status.
+2. Switch to Cross-Tenant Registry (6) to filter by live tenants, click Mint & Issue Certificate, or export records via Export CSV.
+
+![Certificate Governance](./screenshots/06-platform-config-ecosystem/platform-certificates.png)
+
+### Step 2 — Verify codes, revoke fraudulent credentials & save policy
+- **Where to click:** Certificate Governance → Verification Lookup & Trust & Compliance Policy tabs
+- **Deep link:** `/?view=platform-certificates`
+1. Open Verification Lookup and test CERT-7A9C-4F12 (valid) or CERT-5C2D-19A7 (revoked).
+2. Click Revoke Credential for compromised or disputed trader awards.
+3. Open Trust & Compliance Policy to adjust issuance rules and click Save Policy.
+
+**Verification & Troubleshooting:**
+- Test verification lookup using seeded codes: CERT-7A9C-4F12 (valid) and CERT-5C2D-19A7 (revoked).
+- Tenant filter options populate dynamically from live useTenants() store data.
+
+---
+
+<a id="run-announcements-notifications-marketing-ediscovery"></a>
+## Run Announcements, Messaging Templates, Marketing Quotas & e-Discovery
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 7–10 min · **Roles:** Super Admin, Security Officer
+> **Permissions:** `platform.config.manage`, `platform.marketing.manage`, `platform.archive.read`
+> **Guardrails:** Every e-Discovery search is audit-logged · Marketing send suspensions protect shared IP reputation
+
+Publish platform announcements, manage operator inbox alerts and multi-channel templates, audit SEO/content pages, approve tenant marketing channels & send quotas, curate shared templates, and run sealed e-Discovery archive searches.
+
+**Expected Outcome:** Cross-tenant messaging stays deliverable, compliant with global suppression lists, and searchable for legal discovery.
+
+### Step 1 — Publish platform-wide or tenant Announcements
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Announcements
+- **Deep link:** `/?view=announcements`
+1. Create release notes or maintenance advisories progressing through Draft → Scheduled → Visible → Expired.
+2. Click Publish to push live to target tenant admins.
+
+![Announcements](./screenshots/06-platform-config-ecosystem/announcements.png)
+
+### Step 2 — Clear operator Notifications & edit Notification Templates
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Notifications
+- **Deep link:** `/?view=notifications`
+1. Triage platform events needing operator attention and click Mark all read once reviewed.
+2. Use the topbar bell drawer for quick access from any screen.
+
+![Notifications](./screenshots/06-platform-config-ecosystem/notifications.png)
+
+### Step 3 — Create & test multi-channel Notification Templates
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Notification Templates
+- **Deep link:** `/?view=notification-templates`
+1. Click Create template (or Duplicate an existing one) to edit email/SMS/push copy with variable injection.
+2. Click Test Send to validate rendering and Save to publish.
+
+![Notification Templates](./screenshots/06-platform-config-ecosystem/notification-templates.png)
+
+### Step 4 — Manage educational & legal pages in Content Management
+- **Where to click:** Sidebar → Analytics, Content & Docs → Content Management
+- **Deep link:** `/?view=content-management`
+1. Click New Content / Create Draft for blogs, FAQs, landing pages, and legal docs.
+2. Run SEO Audit and click Save Changes when ready.
+
+![Content Management](./screenshots/07-analytics-content-docs/content-management.png)
+
+### Step 5 — Monitor Tenant Marketing Usage & suspend abusive senders
+- **Where to click:** Sidebar → Analytics, Content & Docs → Tenant Marketing Usage
+- **Deep link:** `/?view=marketing`
+1. Review send quota consumption, provider cost, and anomaly flags per tenant.
+2. Click Submit for approval for quota increases or Suspend marketing sends to protect shared deliverability.
+
+![Tenant Marketing Usage](./screenshots/07-analytics-content-docs/marketing.png)
+
+### Step 6 — Configure Channel Entitlements & Shared Template Library
+- **Where to click:** Sidebar → Analytics, Content & Docs → Tenant Channel Entitlements
+- **Deep link:** `/?view=tenant-channel-entitlements`
+1. Enable or cap email, SMS, WhatsApp, and push channels per firm with cost ceilings.
+
+![Tenant Channel Entitlements](./screenshots/07-analytics-content-docs/tenant-channel-entitlements.png)
+
+### Step 7 — Curate versioned Shared Templates
+- **Where to click:** Sidebar → Analytics, Content & Docs → Template Library
+- **Deep link:** `/?view=template-library-admin`
+1. Switch locale tabs, publish new template versions, track adoption, or click Deprecate template on legacy copy.
+
+![Shared Templates](./screenshots/07-analytics-content-docs/template-library-admin.png)
+
+### Step 8 — Inspect Global Consent Ledger & e-Discovery Archive
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Global Consent & Suppression
+- **Deep link:** `/?view=global-consent-ledger`
+1. Verify global opt-outs, bounces, and regulator suppression receipts per contributing tenant.
+
+![Global Consent & Suppression Ledger](./screenshots/03-fleet-risk-compliance/global-consent-ledger.png)
+
+### Step 9 — Search & export sealed cases in Cross-Tenant Archive
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Cross-Tenant Archive (eDiscovery)
+- **Deep link:** `/?view=cross-tenant-archive`
+1. Search outbound marketing traffic across tenants and export deterministic sealed case bundles.
+
+> **Guardrail:** Every search and open inside Cross-Tenant Archive is audit-logged.
+
+![Cross-Tenant Message Archive](./screenshots/03-fleet-risk-compliance/cross-tenant-archive.png)
+
+**Verification & Troubleshooting:**
+- Use Global Consent & Suppression Ledger whenever a regulator or end-user asks why a message was blocked.
+
+---
+
+<a id="govern-marketplace-webhooks-api-gateway"></a>
+## Review Marketplace Apps, Webhooks, Rate Limits & Marketing API Gateway
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 5–8 min · **Roles:** Super Admin
+> **Permissions:** `platform.config.manage`, `platform.developer.manage`, `platform.infra.manage`
+> **Guardrails:** Manifest diff & security questionnaire before rollout · Versioned Marketing API scopes
+
+Vet third-party ecosystem app submissions, register outbound webhook endpoints, tune API rate-limit tiers, inspect API performance analytics, and manage Marketing API Gateway keys & breaking changes.
+
+**Expected Outcome:** External integrations, outbound webhooks, and programmatic developer consumers operate securely inside enforced rate tiers.
+
+### Step 1 — Review submissions in Marketplace App Review
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Marketplace App Review
+- **Deep link:** `/?view=marketplace-review`
+1. Inspect manifest diffs, sandbox test checklists, and security questionnaires.
+2. Configure staged rollout percentages or revoke compromised apps, and review the Activity tab.
+
+![Marketplace App Review Pipeline](./screenshots/06-platform-config-ecosystem/marketplace-review.png)
+
+### Step 2 — Register & monitor outbound Webhooks
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Webhooks
+- **Deep link:** `/?view=webhooks`
+1. Click Create endpoint, subscribe to event topics, store signing secrets, and click Save Changes.
+2. Monitor delivery status codes and replay failures directly from the registry.
+
+![Webhooks](./screenshots/06-platform-config-ecosystem/webhooks.png)
+
+### Step 3 — Tune API Rate Limits & inspect API Analytics
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Rate Limits
+- **Deep link:** `/?view=rate-limits`
+1. Click Create Tier to add custom burst/sustained quotas or edit existing tiers and click Apply Policy.
+
+![API Rate Limits](./screenshots/06-platform-config-ecosystem/rate-limits.png)
+
+### Step 4 — Analyze latency & errors in API Analytics
+- **Where to click:** Sidebar → Platform Config & Ecosystem → API Analytics
+- **Deep link:** `/?view=api-analytics`
+1. Inspect throughput, P95/P99 latency, and error spikes; click Refresh or Export.
+
+![API Analytics](./screenshots/06-platform-config-ecosystem/api-analytics.png)
+
+### Step 5 — Operate Marketing API Gateway Console
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Marketing API Console
+- **Deep link:** `/?view=marketing-api-console`
+1. Use Keys & usage to click Issue Key, test requests in Playground (Run request), inspect Runs & breaches, and track Breaking changes.
+
+![Marketing API Gateway Console](./screenshots/06-platform-config-ecosystem/marketing-api-console.png)
+
+**Verification & Troubleshooting:**
+- Use the Marketing API Console Playground tab to test versioned scopes live before distributing keys.
+
+---
+
+<a id="manage-security-sessions-profile-residency"></a>
+## Manage Security Posture, Active Sessions, Operator Profile & Data Residency
+
+> **Category:** Risk, Compliance & Security · **Est. Time:** 5–7 min · **Roles:** Super Admin, Security Officer
+> **Permissions:** `platform.security.manage`, `platform.audit.read`
+> **Guardrails:** 2FA required to revoke tenant or personal sessions · Regional residency mapping verified
+
+Review edge anomaly containment and MFA compliance, revoke suspicious tenant or personal sessions with 2FA, manage operator profile credentials, verify tenant data-residency pins, and schedule SOC2/GDPR compliance reports.
+
+**Expected Outcome:** Compromised devices are evicted immediately, MFA posture stays green, and scheduled compliance packets ship automatically.
+
+### Step 1 — Review platform Security Overview
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Security Overview
+- **Deep link:** `/?view=security-overview`
+1. Inspect edge anomaly containment, credential rotation cadence, MFA compliance %, and TLS certificate health.
+
+![Security Overview](./screenshots/03-fleet-risk-compliance/security-overview.png)
+
+### Step 2 — Force-revoke suspicious Tenant Sessions
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Tenant Sessions
+- **Deep link:** `/?view=tenant-sessions`
+1. Filter active firm user sessions by location or staleness and revoke flagged sessions (requires 2FA OTP).
+
+> **Guardrail:** Force-revoking tenant sessions triggers mandatory 2FA verification.
+
+![Tenant Sessions](./screenshots/03-fleet-risk-compliance/tenant-sessions.png)
+
+### Step 3 — Manage your own devices in My Sessions & My Profile
+- **Where to click:** Sidebar → Fleet Risk & Compliance → My Sessions
+- **Deep link:** `/?view=my-sessions`
+1. Sign out unrecognized console devices (requires 2FA confirmation).
+
+![My Sessions](./screenshots/03-fleet-risk-compliance/my-sessions.png)
+
+### Step 4 — Update operator identity & password in My Profile
+- **Where to click:** Sidebar → Fleet Risk & Compliance → My Profile
+- **Deep link:** `/?view=profile`
+1. Update avatar, display preferences, or password using Save Changes / Update Password.
+
+![My Profile](./screenshots/03-fleet-risk-compliance/profile.png)
+
+### Step 5 — Verify regional Data Residency pins
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Data Residency
+- **Deep link:** `/?view=residency-report`
+1. Audit every tenant's storage region (us-east-1, eu-west-1, ap-southeast-1) against regulatory mandates.
+
+![Data Residency](./screenshots/03-fleet-risk-compliance/residency-report.png)
+
+### Step 6 — Generate & schedule SOC2 / GDPR Compliance Reports
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Compliance Reports
+- **Deep link:** `/?view=compliance-reports`
+1. Click Generate for ad-hoc SOC2/GDPR packets or Create Schedule for automated recurring compliance deliveries.
+
+![Compliance Reports](./screenshots/03-fleet-risk-compliance/compliance-reports.png)
+
+**Verification & Troubleshooting:**
+- profile and my-sessions are intentionally open to every authenticated operator regardless of role.
+
+---
+
+<a id="run-analytics-reports-ai-governance-docs"></a>
+## Run Platform Analytics, Scheduled Reports, AI Governance & Operator Onboarding Docs
+
+> **Category:** Governance & Operations · **Est. Time:** 5–8 min · **Roles:** Super Admin, Audit Reviewer
+> **Permissions:** `platform.operations.read`, `platform.audit.read`
+> **Guardrails:** Cryptographic chain check on Model Audit Log · Docs & changelogs open to all operators
+
+Review cross-tenant analytics and export reports, automate recurring deliveries, cap AI model token quotas, verify cryptographic AI model audit chains, and onboard new operators using built-in docs & changelogs.
+
+**Expected Outcome:** Leadership reports deliver automatically, AI inference costs stay bounded and verifiable, and new operators onboard smoothly.
+
+### Step 1 — Inspect fleet growth in Platform Analytics
+- **Where to click:** Sidebar → Analytics, Content & Docs → Platform Analytics
+- **Deep link:** `/?view=platform-analytics`
+1. Analyze cross-tenant evaluation counts, conversion funnels, and revenue charts.
+2. Legacy bookmarks to ?view=export-platform-report open the same analytics view.
+
+![Platform Analytics](./screenshots/07-analytics-content-docs/platform-analytics.png)
+
+### Step 2 — Export via alias & configure Scheduled Reports
+- **Where to click:** Deep link /?view=export-platform-report
+- **Deep link:** `/?view=export-platform-report`
+1. Verify exported executive metrics match Platform Analytics before scheduling recurring distribution.
+
+![Export Platform Report Alias](./screenshots/08-detail-and-aliases/export-platform-report.png)
+
+### Step 3 — Automate delivery in Scheduled Reports
+- **Where to click:** Sidebar → Analytics, Content & Docs → Scheduled Reports
+- **Deep link:** `/?view=scheduled-reports`
+1. Click New Schedule to configure cadence, recipients, and format for recurring analytics/finance digests.
+
+![Scheduled Reports](./screenshots/07-analytics-content-docs/scheduled-reports.png)
+
+### Step 4 — Cap inference spend in AI Usage Quota
+- **Where to click:** Sidebar → Analytics, Content & Docs → AI Usage Quota
+- **Deep link:** `/?view=ai-usage-quota`
+1. Track monthly token usage and spend across models/tenants; click Save Override or Reset All Counters as needed.
+
+![AI Usage Quota](./screenshots/07-analytics-content-docs/ai-usage-quota.png)
+
+### Step 5 — Verify cryptographic proofs in Model Audit Log
+- **Where to click:** Sidebar → Analytics, Content & Docs → AI Model Audit Log
+- **Deep link:** `/?view=model-audit-log`
+1. Click Verify Chain to validate proof hashes across AI deployment/inference logs and Download JSON for audits.
+
+![Model Audit Log](./screenshots/07-analytics-content-docs/model-audit-log.png)
+
+### Step 6 — Onboard new operators via Getting Started & Knowledge Base
+- **Where to click:** Sidebar → Analytics, Content & Docs → Getting Started
+- **Deep link:** `/?view=getting-started`
+1. Complete the 5-step role checklist using Resume Checklist (or Restart to practice).
+
+![Getting Started](./screenshots/07-analytics-content-docs/getting-started.png)
+
+### Step 7 — Author internal SOPs in Knowledge Base
+- **Where to click:** Sidebar → Analytics, Content & Docs → Knowledge Base
+- **Deep link:** `/?view=knowledge-base`
+1. Search existing articles (KB-001–KB-008) or click New Article → Create draft to publish markdown SOPs.
+
+![Knowledge Base](./screenshots/07-analytics-content-docs/knowledge-base.png)
+
+### Step 8 — Review Platform Architecture & Changelog / What's New
+- **Where to click:** Sidebar → Analytics, Content & Docs → Platform Architecture
+- **Deep link:** `/?view=platform-architecture`
+1. Reference multi-tenant isolation, RBAC enclaves, trading bridges, and event-bus topology diagrams.
+
+![Platform Architecture](./screenshots/07-analytics-content-docs/platform-architecture.png)
+
+### Step 9 — Track release notes in What's New (Changelog)
+- **Where to click:** Sidebar → Analytics, Content & Docs → What's New
+- **Deep link:** `/?view=changelog`
+1. Publish release notes via Create draft or review historical platform governance updates.
+
+![What's New](./screenshots/07-analytics-content-docs/changelog.png)
+
+### Step 10 — Confirm What's New alias route
+- **Where to click:** Deep link /?view=whats-new
+- **Deep link:** `/?view=whats-new`
+1. Legacy links to ?view=whats-new resolve directly to the live changelog.
+
+![What's New Alias](./screenshots/08-detail-and-aliases/whats-new.png)
+
+**Verification & Troubleshooting:**
+- export-platform-report is an alias for platform-analytics, and whats-new is an alias for changelog.
 
 ---
