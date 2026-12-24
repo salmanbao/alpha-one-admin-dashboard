@@ -44,7 +44,9 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
+  BYOK_PROVIDER_CATALOG,
   DEFAULT_FLEET_BYOK_ISSUES,
+  INTEGRATION_CATEGORIES,
   INTEGRATION_CATEGORY_MAP,
   readFleetByokIssues,
   notifyTenantAdminOfIssue,
@@ -337,7 +339,7 @@ export function IntegrationsPage() {
                 <MetricCard
                   label="Total Active Tenant Connectors"
                   value={fleetSummary.totalActiveConnectors.toLocaleString()}
-                  deltaLabel="across 18 categories"
+                  deltaLabel={`across ${INTEGRATION_CATEGORIES.length} categories`}
                   icon={Plug}
                 />
                 <MetricCard
@@ -461,14 +463,14 @@ export function IntegrationsPage() {
                 </CardContent>
               </Card>
 
-              {/* 18-Category Pool vs. BYOK Adoption Breakdown */}
+              {/* Canonical Pool vs. BYOK Adoption Breakdown */}
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-semibold">
-                    18-Category Pool vs. BYOK Fleet Adoption Breakdown
+                    {INTEGRATION_CATEGORIES.length}-Category Pool vs. BYOK Fleet Adoption Breakdown
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Live distribution of prop firms operating on PFaaS Shared Pool vs. Bring-Your-Own-Keys across all 18 categories.
+                    Live distribution of prop firms operating on PFaaS Shared Pool vs. Bring-Your-Own-Keys across all {INTEGRATION_CATEGORIES.length} categories ({BYOK_PROVIDER_CATALOG.length} catalog providers).
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

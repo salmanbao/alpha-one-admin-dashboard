@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * M1 — Unified 18-Category BYOK Integrations Marketplace & Hub.
+ * M1 — Unified 28-Category BYOK Integrations Marketplace & Hub (240 Providers).
  *
- * Unifies all 140+ external BYOK & Pooled integrations across 18 canonical
- * categories into one searchable marketplace, live Failover Chain Manager,
- * responsive Configured Inventory (`hidden md:block` DataTable + `md:hidden`
- * mobile cards), 10-Domain Control Plane & Bots, and Live Webhook DLQ Inspector.
+ * Unifies all 240 external BYOK & Pooled integrations across 28 canonical
+ * categories and 7 operational pillars into one searchable marketplace, live
+ * Failover Chain Manager, responsive Configured Inventory (`hidden md:block`
+ * DataTable + `md:hidden` mobile cards), 10-Domain Control Plane & Bots, and
+ * Live Webhook DLQ Inspector.
  */
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -65,6 +66,7 @@ import {
   DEFAULT_BYOK_ENTITLEMENT_POLICY,
   DEFAULT_FAILOVER_CHAINS,
   INTEGRATION_CATEGORIES,
+  OPERATIONAL_PILLARS,
   getByokEntitlementsVersion,
   getFailoverChainsVersion,
   getMasterVaultVersion,
@@ -77,6 +79,7 @@ import {
   subscribeFailoverChains,
   subscribeMasterVault,
   type IntegrationCategoryId,
+  type OperationalPillarId,
   type OwnershipPolicy,
   type RolloutWave,
   type SaasPlanTier,
@@ -401,13 +404,26 @@ export function IntegrationsHubPage() {
 
   /* Marketplace filters */
   const [marketSearch, setMarketSearch] = useState("");
+  const [marketPillar, setMarketPillar] = useState<OperationalPillarId | "all">("all");
   const [marketCategory, setMarketCategory] = useState<IntegrationCategoryId | "all">("all");
   const [marketWave, setMarketWave] = useState<RolloutWave | "all">("all");
   const [marketOwnership, setMarketOwnership] = useState<OwnershipPolicy | "all">("all");
 
+  const visibleMarketCategories = useMemo(() => {
+    if (marketPillar === "all") return INTEGRATION_CATEGORIES;
+    const pillar = OPERATIONAL_PILLARS.find((p) => p.id === marketPillar);
+    if (!pillar) return INTEGRATION_CATEGORIES;
+    return INTEGRATION_CATEGORIES.filter((c) => pillar.categories.includes(c.id));
+  }, [marketPillar]);
+
   const filteredMarketplace = useMemo(() => {
     const q = marketSearch.trim().toLowerCase();
+    const activePillar =
+      marketPillar === "all"
+        ? null
+        : OPERATIONAL_PILLARS.find((p) => p.id === marketPillar) ?? null;
     return CONNECTOR_DEFINITIONS.filter((d) => {
+      if (activePillar && !activePillar.categories.includes(d.categoryId)) return false;
       if (marketCategory !== "all" && d.categoryId !== marketCategory) return false;
       if (marketWave !== "all" && d.wave !== marketWave) return false;
       if (marketOwnership !== "all" && d.ownershipPolicy !== marketOwnership) return false;
@@ -417,7 +433,7 @@ export function IntegrationsHubPage() {
       }
       return true;
     });
-  }, [marketSearch, marketCategory, marketWave, marketOwnership]);
+  }, [marketSearch, marketPillar, marketCategory, marketWave, marketOwnership]);
 
   /* Inventory filters + view mode */
   const [initial] = useState<HubState>(() => loadHubState(userId));
@@ -844,15 +860,16 @@ export function IntegrationsHubPage() {
         </PopoverTrigger>
         <PopoverContent align="end" className="w-80 text-sm">
           <p className="font-medium text-foreground">
-            18-Category BYOK Integration Engine
+            {INTEGRATION_CATEGORIES.length}-Category BYOK Integration Engine
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            All {CONNECTOR_DEFINITIONS.length} external providers are rendered from one declarative registry. Secrets are encrypted write-only in KMS and masked to 4-char fingerprints.
+            All {CONNECTOR_DEFINITIONS.length} external providers across {OPERATIONAL_PILLARS.length} operational pillars are rendered from one declarative registry with 5 non-negotiable standards.
           </p>
           <ul className="mt-2 list-disc space-y-1 ps-4 text-xs text-muted-foreground">
-            <li>Tier entitlements sync live from Platform Super Admin.</li>
-            <li>Payout rails enforce Step-Up 2FA before any save.</li>
-            <li>Failover chains cascade within 500ms on 5xx outages.</li>
+            <li>Write-only KMS secret masking to 4-char fingerprints.</li>
+            <li>Mandatory live dry-run probe &amp; Sandbox/Live toggle.</li>
+            <li>Signed inbound webhooks with 14-day DLQ replay.</li>
+            <li>Payout rails enforce Step-Up 2FA; 500ms failover cascades.</li>
           </ul>
         </PopoverContent>
       </Popover>
@@ -875,7 +892,7 @@ export function IntegrationsHubPage() {
     <Page>
       <PageHeader
         title="Integrations Hub & BYOK Marketplace"
-        description={`Unified 18-category external catalog (${CONNECTOR_DEFINITIONS.length} providers) — bring your own keys, manage failover cascades, and inspect signed webhooks.`}
+        description={`Unified ${INTEGRATION_CATEGORIES.length}-category external catalog (${CONNECTOR_DEFINITIONS.length} providers across ${OPERATIONAL_PILLARS.length} pillars) — bring your own keys, manage failover cascades, and inspect signed webhooks.`}
         icon={Plug}
         actions={headerActions}
       />
@@ -917,7 +934,7 @@ export function IntegrationsHubPage() {
             <MetricCard
               label="BYOK Catalog Coverage"
               value={`${CONNECTOR_DEFINITIONS.length} Providers`}
-              deltaLabel="18 canonical categories"
+              deltaLabel={`${INTEGRATION_CATEGORIES.length} categories · ${OPERATIONAL_PILLARS.length} pillars`}
               icon={Sparkles}
               tone="positive"
             />
@@ -981,8 +998,32 @@ export function IntegrationsHubPage() {
               </TabsTrigger>
             </TabsList>
 
-            {/* ───────── TAB 1: 18-CATEGORY BYOK MARKETPLACE ───────── */}
+            {/* ───────── TAB 1: 28-CATEGORY BYOK MARKETPLACE (240 PROVIDERS) ───────── */}
             <TabsContent value="marketplace" className="mt-0 space-y-4">
+              {/* 5 Non-Negotiable BYOK Standards Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3.5 py-2 text-[11px] text-muted-foreground">
+                <span className="font-semibold text-foreground">
+                  5 Non-Negotiable BYOK Standards:
+                </span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="inline-flex items-center gap-1">
+                    <ShieldCheck className="h-3 w-3 text-emerald-600" /> Write-Only Secret Masking
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Zap className="h-3 w-3 text-emerald-600" /> Live Dry-Run Probe
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-600" /> Sandbox / Live Toggle
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Activity className="h-3 w-3 text-emerald-600" /> Signed Webhooks + DLQ Replay
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Layers className="h-3 w-3 text-emerald-600" /> Auto Failover Cascade
+                  </span>
+                </div>
+              </div>
+
               {/* Search & Filter Toolbar */}
               <div className="flex flex-col gap-2.5 rounded-lg border bg-card p-3.5">
                 <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
@@ -991,7 +1032,7 @@ export function IntegrationsHubPage() {
                     <Input
                       value={marketSearch}
                       onChange={(e) => setMarketSearch(e.target.value)}
-                      placeholder="Search providers or capabilities (PIX, WhatsApp, MT5, Xero, Sumsub)…"
+                      placeholder="Search 240 providers or tags (OpenAI, Shopify, TradeZella, R2, PIX, MT5, DeepL)…"
                       className="ps-8"
                       aria-label="Search BYOK marketplace"
                     />
@@ -1029,20 +1070,67 @@ export function IntegrationsHubPage() {
                   </div>
                 </div>
 
-                {/* 18-Category horizontal scrollable filter pills */}
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {/* 7 Operational Pillars Filter Strip */}
+                <div className="flex flex-wrap items-center gap-1.5 border-t pt-2.5">
+                  <span className="me-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Pillars
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMarketPillar("all");
+                      setMarketCategory("all");
+                    }}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                      marketPillar === "all"
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    All {OPERATIONAL_PILLARS.length} Pillars ({CONNECTOR_DEFINITIONS.length})
+                  </button>
+                  {OPERATIONAL_PILLARS.map((pillar) => {
+                    const count = CONNECTOR_DEFINITIONS.filter((d) =>
+                      pillar.categories.includes(d.categoryId),
+                    ).length;
+                    const active = marketPillar === pillar.id;
+                    return (
+                      <button
+                        key={pillar.id}
+                        type="button"
+                        onClick={() => {
+                          setMarketPillar(pillar.id);
+                          setMarketCategory("all");
+                        }}
+                        className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                          active
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {pillar.shortLabel}{" "}
+                        <span className="font-mono text-[10px] opacity-75">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 28-Category Filter Strip (scoped by active pillar) */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                   <button
                     type="button"
                     onClick={() => setMarketCategory("all")}
                     className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                       marketCategory === "all"
-                        ? "border-primary bg-primary text-primary-foreground"
+                        ? "border-primary bg-primary/10 text-primary"
                         : "border-border bg-background text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    All 18 Categories ({CONNECTOR_DEFINITIONS.length})
+                    {marketPillar === "all"
+                      ? `All ${INTEGRATION_CATEGORIES.length} Categories`
+                      : `All ${visibleMarketCategories.length} in Pillar`}
                   </button>
-                  {INTEGRATION_CATEGORIES.map((cat) => {
+                  {visibleMarketCategories.map((cat) => {
                     const count = CONNECTOR_DEFINITIONS.filter(
                       (d) => d.categoryId === cat.id,
                     ).length;
@@ -1054,7 +1142,7 @@ export function IntegrationsHubPage() {
                         onClick={() => setMarketCategory(cat.id)}
                         className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
                           active
-                            ? "border-primary bg-primary/10 text-primary"
+                            ? "border-primary bg-primary text-primary-foreground"
                             : "border-border bg-background text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -1071,13 +1159,14 @@ export function IntegrationsHubPage() {
                 <EmptyState
                   icon={Search}
                   title="No providers match these filters"
-                  description="Try clearing your search keyword, rollout wave, or category filter."
+                  description="Try clearing your search keyword, operational pillar, rollout wave, or category filter."
                   action={
                     <Button
                       size="sm"
                       variant="outline"
                       onClick={() => {
                         setMarketSearch("");
+                        setMarketPillar("all");
                         setMarketCategory("all");
                         setMarketWave("all");
                         setMarketOwnership("all");
@@ -1246,7 +1335,7 @@ export function IntegrationsHubPage() {
                 <EmptyState
                   icon={Plug}
                   title="No integrations configured yet"
-                  description="Pick any provider from the 18-category BYOK Marketplace to start."
+                  description={`Pick any provider from the ${INTEGRATION_CATEGORIES.length}-category BYOK Marketplace (${CONNECTOR_DEFINITIONS.length} providers) to start.`}
                   action={
                     <Button size="sm" onClick={() => openWizardFor()}>
                       <Plus className="me-1 h-4 w-4" /> Add your first connection
@@ -1681,6 +1770,44 @@ export function IntegrationsHubPage() {
                                 );
                               })}
                             </div>
+                          </div>
+                        ) : null}
+
+                        {cat.id === "ai_support_voice" ? (
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t pt-2.5 text-[11px]">
+                            <span className="font-semibold text-foreground">
+                              LLM Guardrail &amp; Token Budget
+                            </span>
+                            <div className="flex flex-wrap gap-1">
+                              <Badge variant="outline" className="text-[10px]">
+                                Rule-Grounded RAG
+                              </Badge>
+                              <Badge variant="secondary" className="font-mono text-[10px]">
+                                Auto-Escalate &lt; 0.82 conf.
+                              </Badge>
+                            </div>
+                          </div>
+                        ) : null}
+
+                        {cat.id === "cloud_storage_media" ? (
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t pt-2.5 text-[11px]">
+                            <span className="font-semibold text-foreground">
+                              WORM Compliance Archival Policy
+                            </span>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              7-Yr KYC + Contracts + Video Interviews
+                            </Badge>
+                          </div>
+                        ) : null}
+
+                        {cat.id === "telephony_video_interviews" ? (
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 border-t pt-2.5 text-[11px]">
+                            <span className="font-semibold text-foreground">
+                              Mandatory Payout Interview Trigger
+                            </span>
+                            <Badge variant="outline" className="font-mono text-[10px]">
+                              Payouts ≥ $10,000 · Auto-Record to Vault
+                            </Badge>
                           </div>
                         ) : null}
                       </CardContent>

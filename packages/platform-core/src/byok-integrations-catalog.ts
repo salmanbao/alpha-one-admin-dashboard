@@ -1,16 +1,21 @@
 /**
- * Canonical 18-Category BYOK External Integrations Catalog & Governance Store
+ * Canonical 28-Category BYOK External Integrations Catalog & Governance Store
  *
- * Single declarative source of truth driving:
+ * Single declarative source of truth driving 240 canonical providers across
+ * 28 operational categories (18 baseline + 10 expansion categories) and 7 pillars:
  *  - Platform Super Admin (apps/platform-admin): SaaS Tier BYOK Governance Matrix,
  *    Master Pooled Credential Vault (fingerprint-only), and Fleet BYOK Telemetry.
- *  - Prop Firm Admin (apps/prop-admin): 18-Category BYOK Integrations Marketplace,
+ *  - Prop Firm Admin (apps/prop-admin): 28-Category BYOK Integrations Marketplace,
  *    5-Step BYOK Onboarding Wizard, Failover Chain Manager, and Connector Drawer.
  *
  * Cross-tab synchronization uses BroadcastChannel("pfaas-integrations-sync") +
  * localStorage + CustomEvent so Super Admin policy edits or circuit-breaker toggles
  * propagate immediately to open Prop Firm Admin sessions.
  */
+
+import { BYOK_EXPANSION_PROVIDERS } from "./byok-integrations-expansion";
+
+export { BYOK_EXPANSION_PROVIDERS };
 
 export type IntegrationCategoryId =
   | "transactional_email"
@@ -30,7 +35,17 @@ export type IntegrationCategoryId =
   | "ads_analytics"
   | "crm_automation"
   | "accounting_erp_bi"
-  | "sso_kms_siem";
+  | "sso_kms_siem"
+  | "ai_support_voice"
+  | "dns_waf_links"
+  | "cloud_storage_media"
+  | "trader_lms_coaching"
+  | "storefronts_subscriptions"
+  | "journaling_copy_trading"
+  | "gamification_referrals"
+  | "privacy_sanctions_compliance"
+  | "telephony_video_interviews"
+  | "localization_fx_rates";
 
 export type OwnershipPolicy =
   | "pure_byok"
@@ -113,8 +128,87 @@ export interface IntegrationCategoryMeta {
 }
 
 /* -------------------------------------------------------------------------- */
-/* 18 Canonical Integration Categories                                        */
+/* 28 Canonical Integration Categories & 7 Operational Pillars                */
 /* -------------------------------------------------------------------------- */
+
+export type OperationalPillarId =
+  | "payments_payouts_fraud"
+  | "crm_ads_affiliates_reviews"
+  | "trading_feeds_journaling"
+  | "comms_support_ai_voice"
+  | "kyc_kyt_tax_privacy"
+  | "cloud_dns_erp_sso_fx"
+  | "storefronts_lms_loyalty";
+
+export interface OperationalPillarMeta {
+  id: OperationalPillarId;
+  label: string;
+  shortLabel: string;
+  categories: readonly IntegrationCategoryId[];
+}
+
+export const OPERATIONAL_PILLARS: readonly OperationalPillarMeta[] = [
+  {
+    id: "payments_payouts_fraud",
+    label: "Payments, Payouts & Fraud",
+    shortLabel: "Payments & Payouts",
+    categories: ["payment_gateways_apms", "payout_rails_treasury", "fraud_chargeback"],
+  },
+  {
+    id: "crm_ads_affiliates_reviews",
+    label: "CRM, Ads, Affiliates & Community",
+    shortLabel: "CRM & Growth",
+    categories: [
+      "crm_automation",
+      "ads_analytics",
+      "affiliate_tracking",
+      "reviews_social_proof",
+      "community_bots",
+    ],
+  },
+  {
+    id: "trading_feeds_journaling",
+    label: "Trading Bridges, Feeds & Journaling",
+    shortLabel: "Trading & Feeds",
+    categories: ["trading_platforms", "market_data_news", "journaling_copy_trading"],
+  },
+  {
+    id: "comms_support_ai_voice",
+    label: "Comms, Support, AI & Voice",
+    shortLabel: "Comms & AI Voice",
+    categories: [
+      "transactional_email",
+      "sms_whatsapp_push",
+      "helpdesk_live_chat",
+      "ai_support_voice",
+      "telephony_video_interviews",
+    ],
+  },
+  {
+    id: "kyc_kyt_tax_privacy",
+    label: "KYC, KYT, Tax & Privacy",
+    shortLabel: "KYC & Compliance",
+    categories: ["kyc_kyb_aml", "crypto_kyt", "esign_tax", "privacy_sanctions_compliance"],
+  },
+  {
+    id: "cloud_dns_erp_sso_fx",
+    label: "Cloud, DNS, ERP, SSO & FX",
+    shortLabel: "Infra, ERP & FX",
+    categories: [
+      "accounting_erp_bi",
+      "sso_kms_siem",
+      "dns_waf_links",
+      "cloud_storage_media",
+      "localization_fx_rates",
+    ],
+  },
+  {
+    id: "storefronts_lms_loyalty",
+    label: "Storefronts, LMS & Loyalty",
+    shortLabel: "Storefronts & LMS",
+    categories: ["storefronts_subscriptions", "trader_lms_coaching", "gamification_referrals"],
+  },
+] as const;
 
 export const INTEGRATION_CATEGORIES: readonly IntegrationCategoryMeta[] = [
   {
@@ -300,7 +394,111 @@ export const INTEGRATION_CATEGORIES: readonly IntegrationCategoryMeta[] = [
     ownershipPolicy: "pure_byok",
     minByokPlanTier: "enterprise",
     failoverGroup: null,
-    description: "SAML/OIDC staff SSO, immutable audit log streaming to SIEM, error tracking, and PagerDuty routing.",
+    description: "SAML/OIDC staff SSO, HYOK KMS encryption, immutable audit log streaming to SIEM, and PagerDuty routing.",
+  },
+  {
+    id: "ai_support_voice",
+    order: 19,
+    label: "AI Support Copilots, LLM & Voice Agents",
+    shortLabel: "AI & Voice Agents",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "growth",
+    failoverGroup: "ai_llm_failover",
+    description: "Rule-grounded breach explanation copilots, LLM ticket drafting, RAG rulebooks, and conversational VIP voice agents.",
+    specialFeatureNote: "Supports Primary → Secondary LLM failover with monthly tenant token budget caps.",
+  },
+  {
+    id: "dns_waf_links",
+    order: 20,
+    label: "Domain DNS, Edge WAF & Branded Links",
+    shortLabel: "DNS, WAF & Links",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: "edge_dns_failover",
+    description: "Custom-domain CNAME/SPF/DKIM provisioning, checkout bot/WAF protection, enterprise TLS, and branded short links.",
+  },
+  {
+    id: "cloud_storage_media",
+    order: 21,
+    label: "Cloud Storage, Media & Archival Vaults",
+    shortLabel: "Cloud & Media",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: "archival_vault",
+    description: "S3/R2/GCS compliance vaults for KYC packets, signed PDFs, payout certificates, and adaptive video hosting.",
+    specialFeatureNote: "Configurable 5 / 7 / 10-year WORM regulatory retention policies per artifact class.",
+  },
+  {
+    id: "trader_lms_coaching",
+    order: 22,
+    label: "Trader Education, LMS & Coaching",
+    shortLabel: "LMS & Coaching",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: null,
+    description: "Auto-enroll buyers in trading academies, funded Skool communities, live Zoom rooms, and 1:1 coaching slots.",
+  },
+  {
+    id: "storefronts_subscriptions",
+    order: 23,
+    label: "Storefronts, Coupons & Recurring Billing",
+    shortLabel: "Storefronts & Billing",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: null,
+    description: "Shopify/WooCommerce/Whop storefronts, enterprise BOGO coupon rules, and monthly futures subscription billing.",
+    specialFeatureNote: "Auto-provisions evaluations on orders/paid and locks accounts on chargebacks or rebills failed.",
+  },
+  {
+    id: "journaling_copy_trading",
+    order: 24,
+    label: "Trade Journaling & Copy-Trading Bridges",
+    shortLabel: "Journaling & Copier",
+    ownershipPolicy: "hybrid_pool_or_byok",
+    minByokPlanTier: "growth",
+    failoverGroup: null,
+    description: "One-click TradeZella/TraderSync trade exports and internal A-Book risk-desk trade copying bridges.",
+  },
+  {
+    id: "gamification_referrals",
+    order: 25,
+    label: "Gamification, Loyalty & Viral Referrals",
+    shortLabel: "Loyalty & Referrals",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: null,
+    description: "Refer-a-trader viral loops, giveaways, XP streaks, badges, and volume-based cashback loyalty engines.",
+  },
+  {
+    id: "privacy_sanctions_compliance",
+    order: 26,
+    label: "Privacy (GDPR/DSAR), Sanctions & Compliance",
+    shortLabel: "Privacy & Sanctions",
+    ownershipPolicy: "hybrid_pool_or_byok",
+    minByokPlanTier: "enterprise",
+    failoverGroup: null,
+    description: "Automated GDPR/CCPA DSAR erasure, Consent Mode v2 CMPs, institutional Dow Jones/LexisNexis sanctions, and SOC 2 evidence.",
+  },
+  {
+    id: "telephony_video_interviews",
+    order: 27,
+    label: "Telephony, VoIP & Video Payout Interviews",
+    shortLabel: "VoIP & Video KYC",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "growth",
+    failoverGroup: "video_interview_rooms",
+    description: "VIP cloud phone screen-pops and embedded zero-install video rooms for mandatory high-value payout interviews.",
+    specialFeatureNote: "Auto-triggers strategy walkthrough interviews above configurable payout thresholds with vault recording.",
+  },
+  {
+    id: "localization_fx_rates",
+    order: 28,
+    label: "Localization, i18n & Live FX Rates",
+    shortLabel: "i18n & Live FX",
+    ownershipPolicy: "pure_byok",
+    minByokPlanTier: "starter",
+    failoverGroup: "fx_rate_feed",
+    description: "Neural rulebook translation, RTL localization sync, and institutional live FX rates for multi-currency checkouts.",
   },
 ] as const;
 
@@ -3625,6 +3823,7 @@ export const BYOK_PROVIDER_CATALOG: readonly CanonicalProviderDefinition[] = [
       { key: "severityFilter", label: "Incident Severity Filter", type: "select", required: true, defaultValue: "critical_only", options: opt(["critical_only", "error_and_critical"]) },
     ],
   },
+  ...BYOK_EXPANSION_PROVIDERS,
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -3866,6 +4065,16 @@ function buildDefaultTierMatrix(): Record<IntegrationCategoryId, Record<SaasPlan
     crm_automation: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
     accounting_erp_bi: { starter: "disabled", growth: "byok_allowed", enterprise: "byok_allowed" },
     sso_kms_siem: { starter: "disabled", growth: "disabled", enterprise: "byok_allowed" },
+    ai_support_voice: { starter: "disabled", growth: "byok_allowed", enterprise: "byok_allowed" },
+    dns_waf_links: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    cloud_storage_media: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    trader_lms_coaching: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    storefronts_subscriptions: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    journaling_copy_trading: { starter: "pool_only", growth: "pool_and_byok", enterprise: "pool_and_byok" },
+    gamification_referrals: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
+    privacy_sanctions_compliance: { starter: "disabled", growth: "pool_only", enterprise: "pool_and_byok" },
+    telephony_video_interviews: { starter: "disabled", growth: "byok_allowed", enterprise: "byok_allowed" },
+    localization_fx_rates: { starter: "byok_allowed", growth: "byok_allowed", enterprise: "byok_allowed" },
   };
 }
 
@@ -4067,6 +4276,11 @@ export const DEFAULT_FAILOVER_CHAINS: FailoverChainsMap = {
   market_data_news: ["trading-economics", "forexfactory-mql5"],
   esign_tax: ["docusign", "dropbox-sign"],
   fraud_chargeback: ["seon", "maxmind", "sift"],
+  ai_support_voice: ["openai-api", "anthropic-claude", "google-gemini-api"],
+  dns_waf_links: ["cloudflare-dns-waf", "aws-route53", "fastly-cdn"],
+  cloud_storage_media: ["cloudflare-r2", "google-cloud-storage", "backblaze-b2-wasabi"],
+  telephony_video_interviews: ["daily-livekit", "whereby-embedded"],
+  localization_fx_rates: ["open-exchange-fixer", "currencylayer-xe"],
 };
 
 let memoryFailoverChains: FailoverChainsMap | null = null;

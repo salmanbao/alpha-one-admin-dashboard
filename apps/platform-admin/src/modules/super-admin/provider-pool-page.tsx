@@ -44,6 +44,7 @@ import { useTenants } from "@/lib/platform/tenant-store";
 import {
   INTEGRATION_CATEGORIES,
   BYOK_PROVIDER_CATALOG,
+  OPERATIONAL_PILLARS,
   TIER_ACCESS_LABELS,
   DEFAULT_BYOK_ENTITLEMENT_POLICY,
   readByokEntitlementPolicy,
@@ -53,6 +54,7 @@ import {
   subscribeByokEntitlements,
   getByokEntitlementsVersion,
   type IntegrationCategoryId,
+  type OperationalPillarId,
   type SaasPlanTier,
   type TierAccessMode,
 } from "@pfaas/platform-core";
@@ -488,17 +490,26 @@ export function ProviderPoolPage() {
   const [ovrMode, setOvrMode] = useState<TierAccessMode>("pool_and_byok");
   const [ovrReason, setOvrReason] = useState("");
   const [matrixFilter, setMatrixFilter] = useState("");
+  const [matrixPillar, setMatrixPillar] = useState<"all" | OperationalPillarId>("all");
 
   const filteredMatrixCategories = useMemo(() => {
+    const pillarCatIds =
+      matrixPillar === "all"
+        ? null
+        : new Set(
+            OPERATIONAL_PILLARS.find((p) => p.id === matrixPillar)?.categories ?? [],
+          );
     const q = matrixFilter.trim().toLowerCase();
-    if (!q) return INTEGRATION_CATEGORIES;
-    return INTEGRATION_CATEGORIES.filter(
-      (c) =>
+    return INTEGRATION_CATEGORIES.filter((c) => {
+      if (pillarCatIds && !pillarCatIds.has(c.id)) return false;
+      if (!q) return true;
+      return (
         c.label.toLowerCase().includes(q) ||
         c.shortLabel.toLowerCase().includes(q) ||
-        c.ownershipPolicy.toLowerCase().includes(q),
-    );
-  }, [matrixFilter]);
+        c.ownershipPolicy.toLowerCase().includes(q)
+      );
+    });
+  }, [matrixFilter, matrixPillar]);
 
   const handleTierPolicyChange = (
     category: IntegrationCategoryId,
@@ -577,7 +588,7 @@ export function ProviderPoolPage() {
     <Page>
       <PageHeader
         title="Provider Pool & BYOK Governance"
-        description="Govern 18-category SaaS tier BYOK entitlements, per-tenant exceptions, and shared ESP/SMS/WhatsApp subaccount pools."
+        description={`Govern ${INTEGRATION_CATEGORIES.length}-category SaaS tier BYOK entitlements (${BYOK_PROVIDER_CATALOG.length} providers across ${OPERATIONAL_PILLARS.length} pillars), per-tenant exceptions, and shared ESP/SMS/WhatsApp subaccount pools.`}
         icon={Network}
         actions={
           <>
@@ -605,7 +616,7 @@ export function ProviderPoolPage() {
             <TabsList>
               <TabsTrigger value="byok-matrix" className="gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
-                BYOK Governance Matrix (18 Categories)
+                BYOK Governance Matrix ({INTEGRATION_CATEGORIES.length} Categories)
               </TabsTrigger>
               <TabsTrigger value="shared-pool" className="gap-1.5">
                 <Network className="h-3.5 w-3.5" />
@@ -615,28 +626,53 @@ export function ProviderPoolPage() {
 
             <TabsContent value="byok-matrix" className="space-y-4 mt-0">
               <Card>
-                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
-                  <div>
-                    <CardTitle className="flex items-center gap-2 text-base">
-                      <KeyRound className="h-4 w-4 text-primary" />
-                      <span>SaaS Tier BYOK Governance Matrix</span>
-                    </CardTitle>
-                    <CardDescription>
-                      Control whether each of the 18 operational categories runs as Platform Pool Only, BYOK Allowed, Pool + BYOK Failover, or Disabled across SaaS tiers. Changes broadcast live via <code className="font-mono text-[11px]">pfaas-integrations-sync</code>.
-                    </CardDescription>
+                <CardHeader className="flex flex-col gap-3 pb-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <CardTitle className="flex items-center gap-2 text-base">
+                        <KeyRound className="h-4 w-4 text-primary" />
+                        <span>SaaS Tier BYOK Governance Matrix</span>
+                      </CardTitle>
+                      <CardDescription>
+                        Control whether each of the {INTEGRATION_CATEGORIES.length} operational categories ({BYOK_PROVIDER_CATALOG.length} canonical providers) runs as Platform Pool Only, BYOK Allowed, Pool + BYOK Failover, or Disabled across SaaS tiers. Changes broadcast live via <code className="font-mono text-[11px]">pfaas-integrations-sync</code>.
+                      </CardDescription>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={matrixFilter}
+                        onChange={(e) => setMatrixFilter(e.target.value)}
+                        placeholder={`Filter ${INTEGRATION_CATEGORIES.length} categories…`}
+                        className="h-8 w-48 text-xs"
+                        aria-label="Filter BYOK governance categories"
+                      />
+                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setOverrideDrawerOpen(true)}>
+                        <UserCheck className="me-1.5 h-3.5 w-3.5" />
+                        Overrides ({byokPolicy.tenantOverrides.length})
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={matrixFilter}
-                      onChange={(e) => setMatrixFilter(e.target.value)}
-                      placeholder="Filter 18 categories…"
-                      className="h-8 w-48 text-xs"
-                      aria-label="Filter BYOK governance categories"
-                    />
-                    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setOverrideDrawerOpen(true)}>
-                      <UserCheck className="me-1.5 h-3.5 w-3.5" />
-                      Overrides ({byokPolicy.tenantOverrides.length})
+                  <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter governance matrix by operational pillar">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={matrixPillar === "all" ? "default" : "outline"}
+                      className="h-7 px-2.5 text-[11px]"
+                      onClick={() => setMatrixPillar("all")}
+                    >
+                      All {OPERATIONAL_PILLARS.length} Pillars ({INTEGRATION_CATEGORIES.length})
                     </Button>
+                    {OPERATIONAL_PILLARS.map((pillar) => (
+                      <Button
+                        key={pillar.id}
+                        type="button"
+                        size="sm"
+                        variant={matrixPillar === pillar.id ? "default" : "outline"}
+                        className="h-7 px-2.5 text-[11px]"
+                        onClick={() => setMatrixPillar(pillar.id)}
+                      >
+                        {pillar.shortLabel} ({pillar.categories.length})
+                      </Button>
+                    ))}
                   </div>
                 </CardHeader>
                 <CardContent className="p-0">

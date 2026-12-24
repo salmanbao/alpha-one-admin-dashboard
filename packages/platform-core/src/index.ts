@@ -590,7 +590,9 @@ export {
 export {
   INTEGRATION_CATEGORIES,
   INTEGRATION_CATEGORY_MAP,
+  OPERATIONAL_PILLARS,
   BYOK_PROVIDER_CATALOG,
+  BYOK_EXPANSION_PROVIDERS,
   TIER_ACCESS_LABELS,
   BYOK_ENTITLEMENT_KEY,
   BYOK_ENTITLEMENT_EVENT,
@@ -634,6 +636,8 @@ export {
   getFleetByokTelemetryVersion,
   computeFleetByokSummary,
   type IntegrationCategoryId,
+  type OperationalPillarId,
+  type OperationalPillarMeta,
   type OwnershipPolicy,
   type SaasPlanTier,
   type RolloutWave,

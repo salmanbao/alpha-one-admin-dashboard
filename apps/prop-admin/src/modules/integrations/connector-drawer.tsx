@@ -89,6 +89,7 @@ import {
   validateConfig,
   type FieldErrors,
 } from "./config-fields";
+import { DomainPolicyPanels } from "./domain-policy-panels";
 import { absoluteTime, relativeTime } from "./format";
 import {
   Activity,
@@ -128,22 +129,6 @@ const DEFAULT_WEBHOOK_EVENTS = [
   "event.failed",
   "status.updated",
 ];
-
-const SMS_ALERT_TRIGGERS = [
-  "80% Daily DD Warning",
-  "Breach Alert",
-  "Payout Settled",
-  "2FA OTP",
-] as const;
-
-const PAYMENT_GEO_ROUTES = [
-  "BR → dLocal",
-  "IN → Razorpay",
-  "NG/ZA → Paystack",
-  "Global Cards → NMI → Stripe",
-] as const;
-
-const KYC_SANCTIONED_COUNTRIES = ["KP", "IR", "SY", "CU", "RU", "BY"] as const;
 
 export function ConnectorDrawer({
   recordId,
@@ -660,136 +645,12 @@ export function ConnectorDrawer({
                     </div>
                   </div>
 
-                  {/* Category 2: Event-to-Channel Trigger Routing */}
-                  {def.categoryId === "sms_whatsapp_push" ? (
-                    <div className="rounded-lg border bg-card p-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-foreground">
-                          Event-to-Channel Trigger Routing
-                        </p>
-                        <Badge variant="outline" className="text-[10px]">
-                          Alert Rules
-                        </Badge>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {SMS_ALERT_TRIGGERS.map((trigger) => {
-                          const current = (values.alert_triggers ?? SMS_ALERT_TRIGGERS.join(","))
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter(Boolean);
-                          const checked = current.includes(trigger);
-                          return (
-                            <label
-                              key={trigger}
-                              className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/20 px-2.5 py-1.5 text-xs"
-                            >
-                              <Checkbox
-                                checked={checked}
-                                onCheckedChange={() => {
-                                  const next = checked
-                                    ? current.filter((t) => t !== trigger)
-                                    : [...current, trigger];
-                                  setField("alert_triggers", next.join(","));
-                                }}
-                              />
-                              <span className="text-[11px] font-medium text-foreground">
-                                {trigger}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Category 3: Smart Geo-Routing Tags */}
-                  {def.categoryId === "payment_gateways_apms" ? (
-                    <div className="rounded-lg border bg-card p-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-foreground">
-                          Smart Geo-Routing Tags
-                        </p>
-                        <Badge variant="outline" className="text-[10px]">
-                          Geo-Router
-                        </Badge>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {PAYMENT_GEO_ROUTES.map((route) => {
-                          const current = (values.geo_routing_tags ?? PAYMENT_GEO_ROUTES.join(","))
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter(Boolean);
-                          const active = current.includes(route);
-                          return (
-                            <button
-                              key={route}
-                              type="button"
-                              onClick={() => {
-                                const next = active
-                                  ? current.filter((r) => r !== route)
-                                  : [...current, route];
-                                setField("geo_routing_tags", next.join(","));
-                              }}
-                              className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
-                                active
-                                  ? "border-primary bg-primary/10 text-primary"
-                                  : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              {route}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Category 5: Geo-Waterfall & Auto-Reject Sanctioned Countries */}
-                  {def.categoryId === "kyc_kyb_aml" ? (
-                    <div className="rounded-lg border bg-card p-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-foreground">
-                          Geo-Waterfall &amp; Auto-Reject Sanctioned Countries
-                        </p>
-                        <Badge variant="outline" className="text-[10px]">
-                          OFAC Filter
-                        </Badge>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Primary: Sumsub → LatAm/Fallback: Veriff / Persona
-                      </p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {KYC_SANCTIONED_COUNTRIES.map((code) => {
-                          const current = (
-                            values.sanctioned_countries ?? "KP,IR,SY,CU,RU"
-                          )
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter(Boolean);
-                          const blocked = current.includes(code);
-                          return (
-                            <button
-                              key={code}
-                              type="button"
-                              onClick={() => {
-                                const next = blocked
-                                  ? current.filter((c) => c !== code)
-                                  : [...current, code];
-                                setField("sanctioned_countries", next.join(","));
-                              }}
-                              className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
-                                blocked
-                                  ? "border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-400"
-                                  : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              {code} {blocked ? "✕" : ""}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
+                  <DomainPolicyPanels
+                    categoryId={def.categoryId}
+                    providerName={def.name}
+                    values={values}
+                    setField={setField}
+                  />
                 </TabsContent>
 
                 {/* Tab 3 — Failover & Routing */}

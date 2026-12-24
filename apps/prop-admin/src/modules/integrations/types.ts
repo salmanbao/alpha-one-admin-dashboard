@@ -1,8 +1,8 @@
 /**
- * M1 — Connector Registry types (Expanded 18-Category BYOK Catalog).
+ * M1 — Connector Registry types (Expanded 28-Category BYOK Catalog · 240 Providers).
  *
  * Each connector is a data record driven by `@pfaas/platform-core`'s
- * 18-category canonical provider registry: category, ownership policy,
+ * 28-category canonical provider registry: category, ownership policy,
  * SaaS plan tier gate, authentication kind, declarative config schema,
  * webhook metadata, failover support, and health/sync telemetry.
  */
@@ -18,7 +18,7 @@ import type {
 } from "@pfaas/platform-core";
 
 /* ------------------------------------------------------------------ */
-/* Catalog vocabulary — 18 Canonical Categories                        */
+/* Catalog vocabulary — 28 Canonical Categories                        */
 /* ------------------------------------------------------------------ */
 
 export const CONNECTOR_CATEGORIES = [
@@ -40,6 +40,16 @@ export const CONNECTOR_CATEGORIES = [
   "CRM & Automation",
   "ERP & Warehouses",
   "SSO, KMS & SIEM",
+  "AI & Voice Agents",
+  "DNS, WAF & Links",
+  "Cloud & Media",
+  "LMS & Coaching",
+  "Storefronts & Billing",
+  "Journaling & Copier",
+  "Loyalty & Referrals",
+  "Privacy & Sanctions",
+  "VoIP & Video KYC",
+  "i18n & Live FX",
 ] as const;
 
 export type ConnectorCategory = (typeof CONNECTOR_CATEGORIES)[number];

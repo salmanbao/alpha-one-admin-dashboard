@@ -2,7 +2,9 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   INTEGRATION_CATEGORIES,
+  OPERATIONAL_PILLARS,
   BYOK_PROVIDER_CATALOG,
+  BYOK_EXPANSION_PROVIDERS,
   maskSecretFingerprint,
   generateTenantWebhookUrl,
   generateHmacSigningSecret,
@@ -28,25 +30,65 @@ import {
   evaluateSoftDeclineCascade,
 } from "./external-integrations";
 
-describe("Canonical 18-Category BYOK External Integrations Catalog", () => {
-  it("defines all 18 operational categories in canonical order", () => {
-    assert.equal(INTEGRATION_CATEGORIES.length, 18);
+describe("Canonical 28-Category BYOK External Integrations Catalog (240 Providers)", () => {
+  it("defines all 28 operational categories in canonical order and covers all in tierMatrix", () => {
+    assert.equal(INTEGRATION_CATEGORIES.length, 28);
     const ids = new Set(INTEGRATION_CATEGORIES.map((c) => c.id));
-    assert.equal(ids.size, 18);
+    assert.equal(ids.size, 28);
     INTEGRATION_CATEGORIES.forEach((cat, idx) => {
       assert.equal(cat.order, idx + 1);
       const count = getCanonicalProvidersByCategory(cat.id).length;
       assert.ok(count >= 4, `Category ${cat.id} should have at least 4 providers, found ${count}`);
+      assert.ok(
+        DEFAULT_BYOK_ENTITLEMENT_POLICY.tierMatrix[cat.id],
+        `Category ${cat.id} must exist in DEFAULT_BYOK_ENTITLEMENT_POLICY.tierMatrix`,
+      );
     });
   });
 
-  it("contains 110+ unique provider definitions with non-empty declarative field schemas", () => {
-    assert.ok(
-      BYOK_PROVIDER_CATALOG.length >= 110,
-      `Expected >= 110 providers, got ${BYOK_PROVIDER_CATALOG.length}`,
-    );
+  it("contains 240 unique provider definitions (146 baseline + 94 expansion) with exact 3-wave split and 7 operational pillars", () => {
+    assert.equal(BYOK_EXPANSION_PROVIDERS.length, 94, "Expansion pack must contain exactly 94 providers");
+    assert.equal(BYOK_PROVIDER_CATALOG.length, 240, "Total catalog must contain exactly 240 providers");
     const uniqueIds = new Set(BYOK_PROVIDER_CATALOG.map((p) => p.id));
-    assert.equal(uniqueIds.size, BYOK_PROVIDER_CATALOG.length, "All provider IDs must be unique");
+    assert.equal(uniqueIds.size, 240, "All 240 provider IDs must be unique");
+
+    // Verify exact 3-wave distribution for the 94 expansion providers (34 / 33 / 27)
+    const expW1 = BYOK_EXPANSION_PROVIDERS.filter((p) => p.wave === 1).length;
+    const expW2 = BYOK_EXPANSION_PROVIDERS.filter((p) => p.wave === 2).length;
+    const expW3 = BYOK_EXPANSION_PROVIDERS.filter((p) => p.wave === 3).length;
+    assert.equal(expW1, 34, "Expansion Wave 1 must have 34 providers");
+    assert.equal(expW2, 33, "Expansion Wave 2 must have 33 providers");
+    assert.equal(expW3, 27, "Expansion Wave 3 must have 27 providers");
+
+    // Verify 7 operational pillars partition all 28 categories and sum to 240
+    assert.equal(OPERATIONAL_PILLARS.length, 7);
+    const coveredCats = new Set<string>();
+    const pillarCounts = OPERATIONAL_PILLARS.map((pillar) => {
+      let sum = 0;
+      for (const catId of pillar.categories) {
+        assert.ok(!coveredCats.has(catId), `Duplicate category ${catId} across pillars`);
+        coveredCats.add(catId);
+        sum += getCanonicalProvidersByCategory(catId).length;
+      }
+      return sum;
+    });
+    assert.equal(coveredCats.size, 28);
+    assert.deepEqual(pillarCounts, [47, 35, 35, 41, 30, 34, 18]);
+
+    // Verify all 6 new payout rails require 2FA step-up
+    const newPayoutIds = [
+      "revolut-business",
+      "mercury-bank",
+      "bvnk-stablecoin",
+      "bridge-xyz",
+      "tazapay",
+      "tipalti",
+    ];
+    for (const id of newPayoutIds) {
+      const def = getCanonicalProviderById(id);
+      assert.ok(def, `Missing payout rail ${id}`);
+      assert.equal(def.requires2FaStepUp, true, `Payout rail ${id} must require 2FA step-up`);
+    }
 
     for (const provider of BYOK_PROVIDER_CATALOG) {
       assert.ok(provider.fields.length > 0, `Provider ${provider.id} must define config fields`);
@@ -96,12 +138,17 @@ describe("Canonical 18-Category BYOK External Integrations Catalog", () => {
     }
   });
 
-  it("supports tag and name search across all 18 categories", () => {
+  it("supports tag and name search across all 28 categories", () => {
     assert.ok(searchCanonicalProviders("PIX").some((p) => p.id === "dlocal"));
     assert.ok(searchCanonicalProviders("WhatsApp").some((p) => p.id === "meta-whatsapp"));
     assert.ok(searchCanonicalProviders("MT5").some((p) => p.id === "mt5_tradelocker"));
     assert.ok(searchCanonicalProviders("Xero").some((p) => p.id === "xero"));
     assert.ok(searchCanonicalProviders("Trustpilot").some((p) => p.id === "trustpilot"));
+    assert.ok(searchCanonicalProviders("OpenAI").some((p) => p.id === "openai-api"));
+    assert.ok(searchCanonicalProviders("Shopify").some((p) => p.id === "shopify-headless"));
+    assert.ok(searchCanonicalProviders("TradeZella").some((p) => p.id === "tradezella"));
+    assert.ok(searchCanonicalProviders("Cloudflare R2").some((p) => p.id === "cloudflare-r2"));
+    assert.ok(searchCanonicalProviders("DeepL").some((p) => p.id === "deepl-api"));
   });
 
   it("masks secrets via fingerprint without ever leaking the middle body", () => {
@@ -225,8 +272,8 @@ describe("Canonical 18-Category BYOK External Integrations Catalog", () => {
     assert.equal(readMasterVaultMap().stripe.circuitBreakerTripped, true);
 
     const summary = computeFleetByokSummary(DEFAULT_FLEET_BYOK_ISSUES);
-    assert.equal(summary.categoryBreakdown.length, 18);
-    assert.ok(summary.totalActiveConnectors > 100);
+    assert.equal(summary.categoryBreakdown.length, 28);
+    assert.ok(summary.totalActiveConnectors > 150);
     assert.ok(summary.openDlqItems > 0);
   });
 

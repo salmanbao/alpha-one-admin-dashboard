@@ -1,5 +1,5 @@
 /**
- * M1 — Unified 18-Category Connector Registry (140+ Providers).
+ * M1 — Unified 28-Category Connector Registry (240 Providers).
  *
  * Hydrated directly from `@pfaas/platform-core`'s canonical declarative
  * `BYOK_PROVIDER_CATALOG` so adding a new provider never requires a
@@ -13,15 +13,23 @@
 import type { ComponentType } from "react";
 import {
   Activity,
+  Award,
   BarChart3,
+  BookOpenCheck,
   Bot,
+  BrainCircuit,
   Code2,
   Coins,
   CreditCard,
   Database,
+  FileCheck2,
   FileSignature,
+  Globe,
+  GraduationCap,
+  HardDrive,
   Headphones,
   KeyRound,
+  Languages,
   LineChart,
   Mail,
   MessageSquare,
@@ -29,7 +37,9 @@ import {
   Share2,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
   Star,
+  Video,
   Wallet,
   Workflow,
 } from "lucide-react";
@@ -64,6 +74,16 @@ const CATEGORY_ICON_MAP: Record<
   crm_automation: Workflow,
   accounting_erp_bi: Database,
   sso_kms_siem: KeyRound,
+  ai_support_voice: BrainCircuit,
+  dns_waf_links: Globe,
+  cloud_storage_media: HardDrive,
+  trader_lms_coaching: GraduationCap,
+  storefronts_subscriptions: ShoppingBag,
+  journaling_copy_trading: BookOpenCheck,
+  gamification_referrals: Award,
+  privacy_sanctions_compliance: FileCheck2,
+  telephony_video_interviews: Video,
+  localization_fx_rates: Languages,
 };
 
 function buildSecretExample(p: CanonicalProviderDefinition): string | undefined {

@@ -1,12 +1,12 @@
 "use client";
 
 /**
- * M1 — Canonical 5-Step BYOK Onboarding Wizard (18 Categories · 140+ Providers).
+ * M1 — Canonical 5-Step BYOK Onboarding Wizard (28 Categories · 240 Providers).
  *
  *   Step 1 — Pick Provider & Ownership Mode (live Super Admin tier entitlement check)
  *   Step 2 — Credentials & Environment (Sandbox/Live toggle + schema-driven form)
  *   Step 3 — Mandatory Live Dry-Run Test (4-stage probe; blocks live unless passed or Draft)
- *   Step 4 — Signed Webhooks, Events & Failover Priority (tenant URL, HMAC rotate, rank)
+ *   Step 4 — Signed Webhooks, Domain Rules & Failover Priority (tenant URL, HMAC rotate, rank)
  *   Step 5 — Activate, Monitor & Audit (masked fingerprints only + Step-Up 2FA for Payout Rails)
  */
 
@@ -73,7 +73,11 @@ import {
   type SaasPlanTier,
 } from "@pfaas/platform-core";
 import { AUTH_KIND_LABEL, type ConnectorDefinition } from "./types";
-import { getConnectorDefinition, groupDefinitionsByCategory } from "./registry";
+import {
+  CONNECTOR_DEFINITIONS,
+  getConnectorDefinition,
+  groupDefinitionsByCategory,
+} from "./registry";
 import {
   addConnector,
   testConnectorValues,
@@ -84,6 +88,10 @@ import {
   validateConfig,
   type FieldErrors,
 } from "./config-fields";
+import {
+  DomainPolicyPanels,
+  getDefaultDomainValues,
+} from "./domain-policy-panels";
 import {
   AlertTriangle,
   Check,
@@ -134,22 +142,6 @@ const DEFAULT_WEBHOOK_EVENTS = [
   "event.failed",
   "status.updated",
 ];
-
-const SMS_ALERT_TRIGGERS = [
-  "80% Daily DD Warning",
-  "Breach Alert",
-  "Payout Settled",
-  "2FA OTP",
-] as const;
-
-const PAYMENT_GEO_ROUTES = [
-  "BR → dLocal",
-  "IN → Razorpay",
-  "NG/ZA → Paystack",
-  "Global Cards → NMI → Stripe",
-] as const;
-
-const KYC_SANCTIONED_COUNTRIES = ["KP", "IR", "SY", "CU", "RU", "BY"] as const;
 
 function inferPlanTier(tenantSlug?: string): SaasPlanTier {
   if (!tenantSlug) return "growth";
@@ -278,18 +270,11 @@ export function AddConnectorWizard({
         : access.canUseByok
           ? "tenant_byok"
           : "platform_pool";
-    const initialVals: Record<string, string> = {};
+    const initialVals: Record<string, string> = {
+      ...getDefaultDomainValues(d.categoryId),
+    };
     for (const f of d.fields) {
       if (f.defaultValue !== undefined) initialVals[f.key] = f.defaultValue;
-    }
-    if (d.categoryId === "sms_whatsapp_push" && !initialVals.alert_triggers) {
-      initialVals.alert_triggers = SMS_ALERT_TRIGGERS.join(",");
-    }
-    if (d.categoryId === "payment_gateways_apms" && !initialVals.geo_routing_tags) {
-      initialVals.geo_routing_tags = PAYMENT_GEO_ROUTES.join(",");
-    }
-    if (d.categoryId === "kyc_kyb_aml" && !initialVals.sanctioned_countries) {
-      initialVals.sanctioned_countries = ["KP", "IR", "SY", "CU", "RU"].join(",");
     }
     setDefId(d.id);
     setOwnershipMode(defaultMode);
@@ -506,7 +491,7 @@ export function AddConnectorWizard({
                 {def ? `Configure ${def.name}` : "Connect BYOK Integration"}
               </SheetTitle>
               <SheetDescription className="text-xs text-muted-foreground">
-                5-step canonical onboarding across 18 categories — schema-driven credentials, mandatory dry-run, signed webhooks, and failover priority.
+                5-step canonical onboarding across {INTEGRATION_CATEGORIES.length} categories ({CONNECTOR_DEFINITIONS.length} providers) — schema-driven credentials, mandatory dry-run, signed webhooks, and failover priority.
               </SheetDescription>
             </div>
             {def ? (
@@ -532,7 +517,7 @@ export function AddConnectorWizard({
                 <Input
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search 140+ providers or tags (PIX, WhatsApp, MT5, Xero, Sumsub)…"
+                  placeholder={`Search ${CONNECTOR_DEFINITIONS.length} providers or tags (OpenAI, Shopify, TradeZella, R2, PIX, MT5, DeepL)…`}
                   className="ps-8"
                   aria-label="Search BYOK provider catalog"
                 />
@@ -542,10 +527,12 @@ export function AddConnectorWizard({
                 onValueChange={(v) => setCategoryFilter(v as IntegrationCategoryId | "all")}
               >
                 <SelectTrigger className="w-full sm:w-52">
-                  <SelectValue placeholder="All 18 categories" />
+                  <SelectValue placeholder={`All ${INTEGRATION_CATEGORIES.length} categories`} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All 18 categories</SelectItem>
+                  <SelectItem value="all">
+                    All {INTEGRATION_CATEGORIES.length} categories
+                  </SelectItem>
                   {INTEGRATION_CATEGORIES.map((c) => (
                     <SelectItem key={c.id} value={c.id}>
                       {c.order}. {c.shortLabel}
@@ -698,7 +685,7 @@ export function AddConnectorWizard({
               <EmptyState
                 icon={Search}
                 title="No providers match your search"
-                description={`Nothing in the 18-category catalog matches “${query}”.`}
+                description={`Nothing in the ${INTEGRATION_CATEGORIES.length}-category catalog (${CONNECTOR_DEFINITIONS.length} providers) matches “${query}”.`}
                 action={
                   <Button
                     size="sm"
@@ -1148,138 +1135,12 @@ export function AddConnectorWizard({
               </div>
             ) : null}
 
-            {/* Category 2 Special Feature: Event-to-Channel Trigger Routing */}
-            {def.categoryId === "sms_whatsapp_push" ? (
-              <div className="rounded-lg border bg-card p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Event-to-Channel Trigger Routing
-                  </h3>
-                  <Badge variant="outline" className="text-[10px]">
-                    Real-Time Risk Alerts
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Select which high-urgency trader events automatically dispatch through {def.name}.
-                </p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {SMS_ALERT_TRIGGERS.map((trigger) => {
-                    const selectedTriggers = (values.alert_triggers ?? "")
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean);
-                    const checked = selectedTriggers.includes(trigger);
-                    return (
-                      <label
-                        key={trigger}
-                        className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/20 px-2.5 py-2 text-xs"
-                      >
-                        <Checkbox
-                          checked={checked}
-                          onCheckedChange={() => {
-                            const next = checked
-                              ? selectedTriggers.filter((t) => t !== trigger)
-                              : [...selectedTriggers, trigger];
-                            setField("alert_triggers", next.join(","));
-                          }}
-                        />
-                        <span className="font-medium text-foreground">{trigger}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {/* Category 3 Special Feature: Smart Geo-Routing Tags */}
-            {def.categoryId === "payment_gateways_apms" ? (
-              <div className="rounded-lg border bg-card p-4 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Smart Geo-Routing Tags
-                  </h3>
-                  <Badge variant="outline" className="text-[10px]">
-                    APM &amp; Card Cascade
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Activate regional checkout routing rules to maximize card approval rates and local APM conversion.
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {PAYMENT_GEO_ROUTES.map((route) => {
-                    const activeRoutes = (values.geo_routing_tags ?? "")
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean);
-                    const active = activeRoutes.includes(route);
-                    return (
-                      <button
-                        key={route}
-                        type="button"
-                        onClick={() => {
-                          const next = active
-                            ? activeRoutes.filter((r) => r !== route)
-                            : [...activeRoutes, route];
-                          setField("geo_routing_tags", next.join(","));
-                        }}
-                        className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {route}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {/* Category 5 Special Feature: Geo-Waterfall & Auto-Reject Sanctioned Countries */}
-            {def.categoryId === "kyc_kyb_aml" ? (
-              <div className="rounded-lg border bg-card p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">
-                    Geo-Waterfall &amp; Auto-Reject Sanctioned Countries
-                  </h3>
-                  <Badge variant="outline" className="text-[10px]">
-                    OFAC / AML Policy
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Waterfall routing: <strong className="text-foreground">Primary: Sumsub → LatAm/Fallback: Veriff / Persona</strong>. Automatically reject verifications from selected ISO country codes:
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {KYC_SANCTIONED_COUNTRIES.map((code) => {
-                    const blocked = (values.sanctioned_countries ?? "")
-                      .split(",")
-                      .map((s) => s.trim())
-                      .filter(Boolean);
-                    const active = blocked.includes(code);
-                    return (
-                      <button
-                        key={code}
-                        type="button"
-                        onClick={() => {
-                          const next = active
-                            ? blocked.filter((c) => c !== code)
-                            : [...blocked, code];
-                          setField("sanctioned_countries", next.join(","));
-                        }}
-                        className={`rounded-md border px-2.5 py-1 font-mono text-xs font-semibold transition-colors ${
-                          active
-                            ? "border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-400"
-                            : "border-border bg-muted/20 text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {code} {active ? "✕" : ""}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
+            <DomainPolicyPanels
+              categoryId={def.categoryId}
+              providerName={def.name}
+              values={values}
+              setField={setField}
+            />
           </div>
         ) : def ? (
           /* ───────── Step 5 — Activate, Monitor & Audit ───────── */
