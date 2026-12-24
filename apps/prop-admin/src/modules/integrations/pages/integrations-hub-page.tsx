@@ -1091,10 +1091,10 @@ export function IntegrationsHubPage() {
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {filteredMarketplace.map((def) => {
                     const access = resolveTenantCategoryAccess(
+                      entitlementPolicy,
                       tenantId,
                       tenantPlanTier,
                       def.categoryId,
-                      entitlementPolicy,
                     );
                     const configured = recordsByDefId.get(def.id);
                     const isTripped = Boolean(masterVault[def.id]?.circuitBreakerTripped);
@@ -1146,7 +1146,7 @@ export function IntegrationsHubPage() {
                           <div className="space-y-2">
                             {/* Live Super Admin Entitlement Badge */}
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {access.mode === "disabled" ? (
+                              {access.accessMode === "disabled" ? (
                                 <Badge variant="destructive" className="text-[10px]">
                                   <Lock className="me-1 h-2.5 w-2.5" />
                                   Tier Locked
@@ -1200,7 +1200,7 @@ export function IntegrationsHubPage() {
                                 >
                                   Manage
                                 </Button>
-                              ) : access.mode === "disabled" ? (
+                              ) : access.accessMode === "disabled" ? (
                                 <Button
                                   size="sm"
                                   variant="ghost"

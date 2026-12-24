@@ -267,10 +267,10 @@ export function AddConnectorWizard({
 
   const initializeForDefinition = (d: ConnectorDefinition) => {
     const access = resolveTenantCategoryAccess(
+      entitlementPolicy,
       tenantId,
       tenantPlanTier,
       d.categoryId,
-      entitlementPolicy,
     );
     const defaultMode: "platform_pool" | "tenant_byok" =
       d.ownershipPolicy === "platform_brokered"
@@ -336,7 +336,7 @@ export function AddConnectorWizard({
 
   const def = defId ? getConnectorDefinition(defId) : undefined;
   const selectedAccess = def
-    ? resolveTenantCategoryAccess(tenantId, tenantPlanTier, def.categoryId, entitlementPolicy)
+    ? resolveTenantCategoryAccess(entitlementPolicy, tenantId, tenantPlanTier, def.categoryId)
     : null;
   const vaultRecord = def ? masterVault[def.id] : undefined;
   const circuitBreakerTripped = Boolean(vaultRecord?.circuitBreakerTripped);
@@ -490,7 +490,7 @@ export function AddConnectorWizard({
   const canProceedFromStep1 = Boolean(
     def &&
       selectedAccess &&
-      selectedAccess.mode !== "disabled" &&
+      selectedAccess.accessMode !== "disabled" &&
       (ownershipMode === "platform_pool" ? selectedAccess.canUsePool : selectedAccess.canUseByok),
   );
 
@@ -578,7 +578,7 @@ export function AddConnectorWizard({
                   </div>
                   <Badge
                     variant={
-                      selectedAccess.mode === "disabled"
+                      selectedAccess.accessMode === "disabled"
                         ? "destructive"
                         : selectedAccess.canUseByok
                           ? "default"
@@ -586,7 +586,7 @@ export function AddConnectorWizard({
                     }
                     className="text-[10px]"
                   >
-                    {selectedAccess.mode === "disabled"
+                    {selectedAccess.accessMode === "disabled"
                       ? "Disabled by Platform Admin"
                       : selectedAccess.canUseByok && selectedAccess.canUsePool
                         ? "Pool + BYOK Allowed"
@@ -605,7 +605,7 @@ export function AddConnectorWizard({
                   </div>
                 ) : null}
 
-                {selectedAccess.mode === "disabled" ? (
+                {selectedAccess.accessMode === "disabled" ? (
                   <div className="flex items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs">
                     <span className="flex items-center gap-1.5 text-amber-800 dark:text-amber-300">
                       <Lock className="h-3.5 w-3.5" />
@@ -677,7 +677,7 @@ export function AddConnectorWizard({
                   </div>
                 )}
 
-                {!selectedAccess.canUseByok && selectedAccess.mode !== "disabled" ? (
+                {!selectedAccess.canUseByok && selectedAccess.accessMode !== "disabled" ? (
                   <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span>Want direct BYOK credentials for {def.name}?</span>
                     <Button
@@ -716,10 +716,10 @@ export function AddConnectorWizard({
               <div className="space-y-4">
                 {groups.map((g) => {
                   const access = resolveTenantCategoryAccess(
+                    entitlementPolicy,
                     tenantId,
                     tenantPlanTier,
                     g.categoryId,
-                    entitlementPolicy,
                   );
                   return (
                     <section key={g.categoryId}>

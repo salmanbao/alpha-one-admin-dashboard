@@ -47,7 +47,7 @@ export function validateConfig(
   values: Record<string, string>,
 ): FieldErrors {
   if (!def) return {};
-  return validateProviderConfig(def.fields, values);
+  return validateProviderConfig(def, values);
 }
 
 /** One schema field → labeled control with inline error. */
