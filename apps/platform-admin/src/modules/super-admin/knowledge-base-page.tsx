@@ -63,7 +63,7 @@ const initialArticles: Article[] = [
 const categories = ["All Categories", "Getting Started", "Trading Rules", "Payouts & Crypto", "Account & Security", "Technical & Bridge", "Billing & Invoices"];
 
 export function KnowledgeBasePage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const {
     data: hydrated,
     loading,
@@ -193,9 +193,15 @@ export function KnowledgeBasePage() {
         description="Institutional documentation, operational runbooks, and platform guides — searchable and customer-ready."
         icon={BookOpen}
         actions={
-          <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)}>
-            <Plus className="me-1 h-4 w-4" /> {showForm ? "Cancel" : "New Article"}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => navigate("user-guide")}>
+              <BookOpen className="me-1.5 h-4 w-4" />
+              Operator User Guide (147 Views)
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setShowForm(!showForm)}>
+              <Plus className="me-1 h-4 w-4" /> {showForm ? "Cancel" : "New Article"}
+            </Button>
+          </div>
         }
       />
       <PageContent>

@@ -67,6 +67,7 @@ import {
 import { pendingApprovals, useApprovalRequests } from "@/components/platform/approval-flow";
 import { users } from "@/lib/platform/mock-data";
 import { openRoleGuideSheet } from "./role-guide-sheet";
+import { openPageGuideSheet } from "./page-guide-sheet";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -434,6 +435,19 @@ export function Topbar() {
             type="button"
             variant="ghost"
             size="icon"
+            data-readonly-allow
+            onClick={() => openPageGuideSheet()}
+            className="h-8 w-8 text-muted-foreground hover:text-primary"
+            aria-label="Open Page User Guide"
+            title="Page User Guide (current view)"
+          >
+            <BookOpen className="h-4 w-4" />
+          </Button>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setPlatformCopilotOpen(true)}
             className="h-8 w-8 text-muted-foreground hover:text-primary"
             aria-label="Ask AI Task Copilot"
@@ -497,6 +511,13 @@ export function Topbar() {
               >
                 <Compass className="h-3.5 w-3.5" />
                 Open Role &amp; Access Guide
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => navigate("user-guide")}
+                className="gap-2 text-xs font-medium"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-primary" />
+                Open Full 147-View User Guide
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               {superAdminPersonas.map((u) => {

@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  BookOpen,
   Check,
   CheckCircle2,
   Compass,
@@ -214,10 +215,22 @@ export function RoleGuideSheetHost() {
           </section>
         </div>
 
-        <div className="flex items-center justify-between border-t bg-muted/20 px-5 py-3">
-          <span className="text-xs text-muted-foreground">
-            Active role: <strong className="font-medium text-foreground">{activeRoleId}</strong>
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-5 py-3">
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={() => {
+                setOpen(false);
+                navigate("user-guide");
+              }}
+            >
+              <BookOpen className="me-1.5 h-3.5 w-3.5" />
+              Full User Guide (147 Views)
+            </Button>
+            <span className="hidden text-xs text-muted-foreground sm:inline">
+              Role: <strong className="font-medium text-foreground">{activeRoleId}</strong>
+            </span>
+          </div>
           <Button size="sm" variant="outline" onClick={() => setOpen(false)}>
             Close Guide
           </Button>

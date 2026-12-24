@@ -30,6 +30,7 @@ import { ReadOnlyGuard } from "@/components/platform/read-only-guard";
 import { ApprovalBridge } from "@/components/platform/approval-bridge";
 import { PlatformAiCopilotDrawer } from "./ai-copilot-drawer";
 import { RoleGuideSheetHost } from "./role-guide-sheet";
+import { PageGuideSheetHost } from "./page-guide-sheet";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -112,6 +113,7 @@ function AuthenticatedAppShell({ children }: { children: React.ReactNode }) {
       <OnboardingWizard />
       <PlatformAiCopilotDrawer />
       <RoleGuideSheetHost />
+      <PageGuideSheetHost />
     </div>
   );
 }

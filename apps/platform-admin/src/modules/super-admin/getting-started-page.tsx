@@ -111,9 +111,15 @@ export function GettingStartedPage() {
         description="Role orientation, operator onboarding checklist, and quick shortcuts tailored to your active permissions."
         icon={Sparkles}
         actions={
-          <Button size="sm" variant="outline" onClick={restart}>
-            <Refresh className="me-1 h-4 w-4" /> Restart
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" onClick={() => navigate("user-guide")}>
+              <BookOpen className="me-1.5 h-4 w-4" />
+              Operator User Guide (147 Views)
+            </Button>
+            <Button size="sm" variant="outline" onClick={restart}>
+              <Refresh className="me-1 h-4 w-4" /> Restart
+            </Button>
+          </div>
         }
       />
       <PageContent>

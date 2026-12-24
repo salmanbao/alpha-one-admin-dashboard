@@ -1072,6 +1072,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "user-guide": dynamic(
+    () =>
+      import("@/modules/super-admin/user-guide-page").then((m) => ({
+        default: m.UserGuidePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
 };
 
 export function resolveView(viewId: string): ViewComponent | null {

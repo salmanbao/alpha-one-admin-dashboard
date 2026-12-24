@@ -133,6 +133,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "operator-directory",
       "platform-staff",
       "platform-analytics",
+      "user-guide",
     ],
     shortcuts: [
       {
@@ -242,6 +243,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "my-sessions",
       "profile",
       "knowledge-base",
+      "user-guide",
     ],
     shortcuts: [
       {
@@ -338,6 +340,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "sla-monitoring",
       "platform-audit",
       "knowledge-base",
+      "user-guide",
     ],
     shortcuts: [
       {
@@ -434,6 +437,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "my-sessions",
       "profile",
       "knowledge-base",
+      "user-guide",
       "getting-started",
     ],
     shortcuts: [
@@ -517,6 +521,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "my-sessions",
       "profile",
       "knowledge-base",
+      "user-guide",
       "platform-architecture",
     ],
     shortcuts: [
@@ -583,6 +588,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "tenant-health",
       "tenant-view-as",
       "knowledge-base",
+      "user-guide",
     ],
     roleRelevantViews: [
       "super-overview",
@@ -596,6 +602,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "announcements",
       "notifications",
       "knowledge-base",
+      "user-guide",
       "getting-started",
       "changelog",
       "my-sessions",
