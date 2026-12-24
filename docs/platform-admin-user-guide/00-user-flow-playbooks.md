@@ -1,13 +1,13 @@
 # Platform Super-Admin — Complete Step-by-Step Operational User-Flow Playbooks
 
-> **Generated from:** `apps/platform-admin/src/lib/platform/user-guide-flows.ts` + `user-guide-flows-extended.ts`
-> **Coverage:** **29 operational flows** · **157 click-by-click steps** · **147 / 147 registered views covered (100%)**
+> **Generated from:** `apps/platform-admin/src/lib/platform/user-guide-flows.ts` + `user-guide-flows-extended.ts` + `user-guide-flows-deep.ts`
+> **Coverage:** **39 operational flows** · **193 click-by-click steps** · **147 / 147 registered views covered (100%)** · **Shell, Auth, Keyboard Shortcuts, Sub-Tabs, Exports & 2FA ActionKeys**
 > **In-App Console:** Open `/?view=user-guide` (default **User Flow Guides** tab) or click the **BookOpen** icon in the topbar from any screen.
 > **Back to Master Index:** [README.md](./README.md)
 
 ---
 
-## Quick Index (29 Operational Flows)
+## Quick Index (39 Operational Flows)
 
 | # | Flow | Category | Steps | Est. Time |
 |---|---|---|---|---|
@@ -40,6 +40,16 @@
 | 27 | [Review Marketplace Apps, Webhooks, Rate Limits & Marketing API Gateway](#govern-marketplace-webhooks-api-gateway) | Integrations & Ecosystem | 5 | 5–8 min |
 | 28 | [Manage Security Posture, Active Sessions, Operator Profile & Data Residency](#manage-security-sessions-profile-residency) | Risk, Compliance & Security | 6 | 5–7 min |
 | 29 | [Run Platform Analytics, Scheduled Reports, AI Governance & Operator Onboarding Docs](#run-analytics-reports-ai-governance-docs) | Governance & Operations | 10 | 5–8 min |
+| 30 | [Sign In, Complete Mandatory 2FA OTP, Recover Password, Handle Session Expiry & Locked Accounts](#auth-2fa-session-expiry-locked) | Shell, Auth & Productivity | 5 | 3–5 min |
+| 31 | [Master Global Shell Navigation, Shortcuts, Locale/RTL, Dark Mode & Demo Reset](#shell-navigation-shortcuts-locale-demo) | Shell, Auth & Productivity | 6 | 4–6 min |
+| 32 | [Deep-Dive Single-Tenant Administration (All 12 Tabs & Discount Override)](#single-tenant-12-tab-admin) | Onboarding & Provisioning | 4 | 5–8 min |
+| 33 | [Configure White-Label Vanity Domains, SSL Certificates, SMTP/DKIM & Portal Styling](#whitelabel-domains-ssl-smtp-styling) | Integrations & Ecosystem | 4 | 5–7 min |
+| 34 | [Manage Shared ESP/SMS/WhatsApp Pool, Reputation Quarantine & Quota Approvals](#shared-provider-pool-quarantine-quota) | Integrations & Ecosystem | 4 | 5–8 min |
+| 35 | [Orchestrate Rule Engine Rollouts & Live Public Status Components](#rule-engine-rollouts-status-components) | Trading Infra & Terminals | 2 | 4–6 min |
+| 36 | [Bulk-Suspend Multiple Tenants, Apply Risk Freeze & Reactivate Safely](#bulk-suspend-and-risk-freeze-tenants) | Risk, Compliance & Security | 3 | 4–6 min |
+| 37 | [Escalate/Resolve Incidents (2FA), Submit Custom Approvals & Roll Back Deployments](#escalate-resolve-incidents-and-rollbacks) | Governance & Operations | 3 | 4–6 min |
+| 38 | [Run the Guided 5-Step Onboarding Wizard & Switch Acting Tenant Scope](#first-visit-onboarding-wizard-and-tenant-scope) | Shell, Auth & Productivity | 2 | 3–4 min |
+| 39 | [Export Sealed Audit Bundles, Regulatory CSVs & Financial/Risk Ledgers](#platform-wide-exports-and-audit-evidence) | Governance & Operations | 3 | 4–6 min |
 
 ---
 
@@ -1791,5 +1801,458 @@ Review cross-tenant analytics and export reports, automate recurring deliveries,
 
 **Verification & Troubleshooting:**
 - export-platform-report is an alias for platform-analytics, and whats-new is an alias for changelog.
+
+---
+
+<a id="auth-2fa-session-expiry-locked"></a>
+## Sign In, Complete Mandatory 2FA OTP, Recover Password, Handle Session Expiry & Locked Accounts
+
+> **Category:** Shell, Auth & Productivity · **Est. Time:** 3–5 min · **Roles:** All Platform Operators
+> **Permissions:** `Public / Auth Gate (no console permission required)`
+> **Guardrails:** Mandatory 6-digit 2FA OTP (CON-01) · 000000 intentionally rejected · Deep-link preservation via /login?next=…
+
+Walk through the complete Platform Console authentication lifecycle: credentials sign-in, password reset dialog, mandatory 6-digit 2FA OTP verification (valid vs. rejected test code), 5-minute session expiry recovery via /login?next=…, and the public /account-locked restricted operator screen.
+
+**Expected Outcome:** Operators authenticate cleanly with MFA, recover expired sessions without losing their place, and understand how restricted accounts appeal lockouts.
+
+### Step 1 — Sign in with credentials & test Forgot Password
+- **Where to click:** Unauthenticated root / → ConsoleLogin
+- **Deep link:** `/?view=super-overview`
+1. Enter a demo operator email (e.g., alex@pfaas.io or dana.w@pfaas.io) and password demo-password, then click Continue.
+2. Optionally click Forgot password? to inspect the password-recovery dialog before continuing.
+
+![Console Login Credentials](./screenshots/00-auth/login-credentials.png)
+
+### Step 2 — Verify password reset flow
+- **Where to click:** ConsoleLogin → Forgot password? (or My Profile → Update Password when signed in)
+- **Deep link:** `/?view=profile`
+1. Inside the Forgot password? dialog, enter your operator email to trigger the mock reset flow.
+2. Once authenticated, password rotation is also available inside My Profile.
+
+![Forgot Password Dialog](./screenshots/00-auth/login-forgot-password.png)
+
+### Step 3 — Complete mandatory 6-digit 2FA OTP step-up
+- **Where to click:** ConsoleLogin Step 2 → InputOTP → Verify & enter console
+- **Deep link:** `/?view=super-overview`
+1. Click Fill Demo OTP (123456) or type 123456 manually; enter 000000 to verify invalid-code rejection.
+2. Click Verify & enter console to establish sessionStorage['pfaas:session'] = '1'.
+
+> **Guardrail:** Entering 000000 intentionally fails OTP validation so testers can verify error handling.
+
+![Login 2FA OTP Verification](./screenshots/00-auth/login-2fa-otp.png)
+
+### Step 4 — Handle Session Expiry Banner & sign-out preservation
+- **Where to click:** Global SessionExpiryBanner (5 min warning) → Sign out (/login?next=…)
+- **Deep link:** `/?view=my-sessions`
+1. Five minutes before expiry, SessionExpiryBanner appears fixed at the top with a live countdown.
+2. Clicking Sign out routes through /login?next=<current-url> (same-app path validation) so re-login returns you to the exact view.
+3. Use My Sessions to inspect and 2FA-revoke any active console devices.
+
+![My Sessions](./screenshots/03-fleet-risk-compliance/my-sessions.png)
+
+### Step 5 — Understand Locked / Restricted Operator recovery (/account-locked)
+- **Where to click:** Sign in as locked@pfaas.io or visit /account-locked directly
+- **Deep link:** `/?view=security-overview`
+1. Review the restriction reasons, 24-hour lockout duration, and 4-step regain-access checklist (identity check, password reset, session review, Platform Security).
+2. Use Contact security (mailto pre-filled with CASE-2026-1142) to appeal or click Back to sign-in.
+
+![Account Restricted / Locked Page](./screenshots/00-auth/account-locked.png)
+
+**Verification & Troubleshooting:**
+- Demo password for all operator accounts is demo-password; valid demo OTP is 123456 (000000 tests invalid-OTP error handling).
+- Direct visits to /account-locked bypass both ConsoleLogin and AuthenticatedAppShell cleanly.
+- Signing in with locked@pfaas.io lands directly on AccountLockedPage (CASE-2026-1142).
+
+---
+
+<a id="shell-navigation-shortcuts-locale-demo"></a>
+## Master Global Shell Navigation, Shortcuts, Locale/RTL, Dark Mode & Demo Reset
+
+> **Category:** Shell, Auth & Productivity · **Est. Time:** 4–6 min · **Roles:** All Platform Operators
+> **Permissions:** `Open (authenticated shell controls)`
+> **Guardrails:** RBAC filters sidebar items & redirects unauthorized views on role switch · Reset clears pfaas:* localStorage cleanly
+
+Navigate all 147 views faster using the 6-pillar Essential/All sidebar, Command Menu (⌘K), Global Search (/), keyboard chords (G D/S/T/A/P/R, B, ?), Notification Drawer, AI Copilot Drawer (⌘J), Role Switcher, 3-Surface Scenario Launcher, EN/AR RTL locale, Dark Mode, and 1-Click Reset Mock Data.
+
+**Expected Outcome:** Operators can jump to any screen, inspect alerts, test secondary roles or RTL layouts, and reset demo state in seconds.
+
+### Step 1 — Use the 6-pillar sidebar (Essential vs. All), filter & collapse (B)
+- **Where to click:** Left Sidebar → Filter menu… / Essential / All toggle / B key
+- **Deep link:** `/?view=super-overview`
+1. Toggle Essential for role-scoped daily views or All (141) to browse every platform item across the 6 collapsed pillars.
+2. Type inside Filter menu… for instant nav matching, or press B on desktop to collapse/expand the sidebar rail.
+
+![Platform Overview & Sidebar Shell](./screenshots/00-shell/super-overview-full.png)
+
+### Step 2 — Jump anywhere with Command Menu (⌘K) & keyboard chords
+- **Where to click:** Press ⌘K (or Ctrl+K) · Press ? for shortcut help
+- **Deep link:** `/?view=super-overview`
+1. Open Command Menu (⌘K) to search all views (including hidden detail pages), switch tenants, switch personas, launch demo scenarios, or toggle dark mode.
+2. Use quick chords: G D (overview), G S (global defaults), G T (tenants), G A (analytics), G P (financials), G R (abuse signals), and ? (shortcuts help).
+
+![Command Menu (⌘K)](./screenshots/00-shell/command-menu.png)
+
+### Step 3 — Find tenants, payouts & views with Global Search (/)
+- **Where to click:** Press / or click Topbar Search…
+- **Deep link:** `/?view=super-overview`
+1. Search across entities, views, and documentation items from anywhere in the console and press Esc to close.
+
+![Global Search Dialog](./screenshots/00-shell/global-search.png)
+
+### Step 4 — Triage alerts via Notification Inbox, Page Guide & AI Copilot (⌘J)
+- **Where to click:** Topbar → Bell icon · BookOpen icon · Sparkles icon (⌘J)
+- **Deep link:** `/?view=notifications`
+1. Click the Bell icon to open the slide-over Notification Inbox Drawer with unread counts and quick navigation.
+2. Click the BookOpen icon on any screen to open the contextual Page User Guide showing that view's screenshot, RBAC, and matching flows.
+3. Click Sparkles (or press ⌘J) to open the AI Task Copilot side drawer without leaving your current page.
+
+![Topbar Notification Inbox Drawer](./screenshots/00-shell/topbar-notification-drawer.png)
+
+### Step 5 — Switch Roles, Launch 3-Surface Scenarios & Reset Mock Data
+- **Where to click:** Topbar → Role Perspective Menu & User Menu
+- **Deep link:** `/?view=super-overview`
+1. Open the Role Perspective dropdown to switch across all 7 platform personas, open the Role & Access Guide Sheet, or launch 3-Surface Demo Scenarios across Platform Admin, Prop Admin, and Trader Portal.
+2. Use the Locale/Currency menu (e.g., EN/AR RTL + USD/EUR/GBP) to verify directionality and formatting.
+3. From Command Menu (⌘K) or Topbar Reset control, run 1-Click Reset Mock Data to restore seeded fixtures cleanly.
+
+![Role Perspective & 3-Surface Scenario Menu](./screenshots/00-shell/demo-persona-scenario-menu.png)
+
+### Step 6 — Toggle Dark Mode / Light Mode
+- **Where to click:** Topbar → User Menu → Switch to Dark Mode / Switch to Light Mode
+- **Deep link:** `/?view=super-overview`
+1. Toggle theme polarity instantaneously across all charts, tables, drawers, and modals.
+
+![Dark Mode Preview](./screenshots/00-shell/dark-mode-preview.png)
+
+**Verification & Troubleshooting:**
+- Keyboard shortcuts are ignored while focused inside inputs, textareas, or open dialogs.
+- If switching to a lower-privilege persona (e.g., Audit Reviewer) while on a restricted page, the console auto-redirects to super-overview.
+
+---
+
+<a id="single-tenant-12-tab-admin"></a>
+## Deep-Dive Single-Tenant Administration (All 12 Tabs & Discount Override)
+
+> **Category:** Onboarding & Provisioning · **Est. Time:** 5–8 min · **Roles:** Super Admin, Tenant Operator
+> **Permissions:** `platform.tenants.read`, `platform.tenants.manage`
+> **Guardrails:** Suspend & terminate enforce twoOperator Maker-Checker · Commercial discount change (tenant.discount.change) requires 2FA + MC
+
+Operate every control inside a single tenant's 12-tab console (tenant-detail): inspect health/analytics/activity/incidents, configure modules/checkout/Web Terminal, review users/risk/payouts, and execute 2FA + Maker-Checker discount overrides.
+
+**Expected Outcome:** Operators can administer every facet of an individual prop firm from one unified 12-tab screen with full dual-control safety.
+
+### Step 1 — Inspect Overview, Analytics, Activity & Incidents tabs
+- **Where to click:** Tenants → click Alpha Capital → Overview / Analytics / Activity / Incidents
+- **Deep link:** `/?view=tenant-detail&id=tenant-alpha`
+1. Review tenant status badge, region pin, owner contact, and SLA metrics on Overview.
+2. Inspect growth curves on Analytics, audit trail events on Activity, and open outages on Incidents.
+
+![Tenant Detail 12-Tab Console](./screenshots/08-detail-and-aliases/tenant-detail.png)
+
+### Step 2 — Manage Modules, Configuration, Checkout Methods & Web Terminal
+- **Where to click:** Tenant Detail → Modules / Configuration / Checkout Methods / Web Terminal
+- **Deep link:** `/?view=tenant-detail&id=tenant-alpha&tab=modules`
+1. Review active module toggles and rollout state in Modules and firm overrides in Configuration.
+2. Open Checkout Methods (?tab=checkout-methods) to inspect enabled payment rails and Web Terminal to review terminal provisioning status.
+
+### Step 3 — Review Users, Risk & Payouts tabs (+ 2FA Login-As)
+- **Where to click:** Tenant Detail → Users / Risk / Payouts
+- **Deep link:** `/?view=tenant-detail&id=tenant-alpha&tab=risk`
+1. Inspect tenant admin seats in Users (launch 2FA-verified Login-As / View-As when troubleshooting).
+2. Review exposure and breach counts in Risk and pending disbursement liability in Payouts.
+
+### Step 4 — Apply Commercial Discount Override (tenant.discount.change) or Lifecycle Action
+- **Where to click:** Tenant Detail → Billing → Discount Override / Header Actions (Suspend / Terminate)
+- **Deep link:** `/?view=tenant-detail&id=tenant-alpha&tab=billing`
+1. Review SaaS invoices and plan tier inside Billing.
+2. Changing the firm's commercial discount triggers SensitiveActionDialog (actionKey='tenant.discount.change') with Before/After diff, 2FA OTP, and Approval Center routing.
+3. Header Suspend and Terminate buttons similarly enforce twoOperator Maker-Checker sign-off.
+
+> **Guardrail:** tenant.discount.change, tenant.suspend, and tenant.terminate all enforce 2FA + two-operator approval.
+
+**Verification & Troubleshooting:**
+- Deep-link straight to any tab via ?view=tenant-detail&id=tenant-alpha&tab=checkout-methods (or risk, billing, modules, web-terminal).
+
+---
+
+<a id="whitelabel-domains-ssl-smtp-styling"></a>
+## Configure White-Label Vanity Domains, SSL Certificates, SMTP/DKIM & Portal Styling
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 5–7 min · **Roles:** Super Admin, Tenant Operator
+> **Permissions:** `platform.tenants.manage`
+> **Guardrails:** Simulated DNS/DKIM verification before SSL active · Brand tokens propagate to Prop Admin & Trader Portal
+
+Walk through all 4 tabs of Custom Domains & White-Label Branding: map custom FQDNs and verify DNS via the wizard, monitor TLS 1.3 SSL certificates, authenticate outbound SMTP/DKIM/SPF/DMARC records, and preview portal colors & logos.
+
+**Expected Outcome:** The tenant operates on its own verified custom domain with active TLS 1.3 SSL, authenticated transactional email, and branded UI styling.
+
+### Step 1 — Configure Vanity Domain & DNS via the DNS & SSL Wizard
+- **Where to click:** Sidebar → Tenants & Channels → Custom Domains & Branding → Vanity Domain & DNS tab
+- **Deep link:** `/?view=tenant-branding`
+1. Select the target tenant and open the DNS & SSL Wizard button.
+2. Copy the required CNAME and TXT ownership records, then trigger Verify DNS Records to advance validation state.
+
+![Tenant Branding DNS & SSL Wizard](./screenshots/09-interactive-flows/flow-tenant-branding-dns.png)
+
+### Step 2 — Verify TLS 1.3 SSL Certificate status
+- **Where to click:** Custom Domains & Branding → SSL Certificates tab
+- **Deep link:** `/?view=tenant-branding`
+1. Confirm automated TLS 1.3 issuance status, issuer details, and renewal countdown badges.
+
+![Custom Domains & White-Label Branding](./screenshots/02-tenants-channels/tenant-branding.png)
+
+### Step 3 — Verify SMTP Email Auth (DKIM / SPF / DMARC)
+- **Where to click:** Custom Domains & Branding → SMTP Email Auth tab
+- **Deep link:** `/?view=tenant-branding`
+1. Inspect required DKIM selector CNAME/TXT, SPF, and DMARC records so transactional challenge/payout emails pass inbox authentication.
+
+### Step 4 — Customize Portal & Styling tokens
+- **Where to click:** Custom Domains & Branding → Portal & Styling tab
+- **Deep link:** `/?view=tenant-branding`
+1. Adjust primary/accent colors, surface tokens, border radius, and logo assets, then inspect the live preview card before saving.
+
+**Verification & Troubleshooting:**
+- Always complete Vanity Domain & DNS verification before expecting SSL Certificates to transition to active TLS 1.3.
+
+---
+
+<a id="shared-provider-pool-quarantine-quota"></a>
+## Manage Shared ESP/SMS/WhatsApp Pool, Reputation Quarantine & Quota Approvals
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 5–8 min · **Roles:** Super Admin
+> **Permissions:** `platform.marketing.manage`, `platform.approvals.approve`
+> **Guardrails:** Quarantine requires selecting reason + typing exact tenant name · marketing.quota.adjust routes to Approval Center
+
+Operate the shared messaging subaccount pool: monitor Quota Rings and Reputation Gauges, quarantine spammy tenants into isolated pools (with typed-name confirmation), reallocate subaccounts across providers with rollback safety, tune capacity settings, and approve marketing.quota.adjust requests.
+
+**Expected Outcome:** One abusive tenant never burns shared IP deliverability for the fleet, and legitimate quota increases flow through Maker-Checker approval.
+
+### Step 1 — Monitor Shared Subaccount Pool quotas & reputation
+- **Where to click:** Sidebar → Analytics, Content & Docs → Provider Pool → Shared Subaccount Pool tab
+- **Deep link:** `/?view=provider-pool`
+1. Switch to the Shared Subaccount Pool tab to inspect Email (SMTP), SMS, and WhatsApp (Cloud API) shared providers.
+2. Check each tenant's Quota Ring/Bar and Reputation Gauge (Poor / Fair / Good).
+
+![Provider Pool & Shared Subaccount Pool](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 2 — Quarantine an abusive tenant subaccount (or Release)
+- **Where to click:** Shared Subaccount Pool → Quarantine button on tenant row
+- **Deep link:** `/?view=provider-pool`
+1. Click Quarantine to open QuarantineDrawer for the offending tenant.
+2. Select a quarantine reason (complaint rate, spam traps, or abuse report) and type the exact tenant name to confirm.
+3. Traffic re-routes exclusively to iso-<subaccount> without affecting other firms; use Release once remediated.
+
+> **Guardrail:** Requires typing the exact tenant name + reason code to isolate traffic.
+
+### Step 3 — Reallocate subaccounts, add providers & tune capacity
+- **Where to click:** Shared Subaccount Pool → Reallocate / Add shared provider / Capacity settings
+- **Deep link:** `/?view=provider-pool`
+1. Click Reallocate to move a tenant subaccount to another provider via ReallocateDialog (failure path rolls back and logs an incident).
+2. Use Add shared provider to register new ESP/SMS/WhatsApp pool capacity, and Capacity settings to adjust daily cap, warmup days, and max subaccounts per provider.
+
+### Step 4 — Submit & approve marketing quota adjustments (marketing.quota.adjust)
+- **Where to click:** Sidebar → Analytics, Content & Docs → Tenant Marketing Usage → Submit for approval
+- **Deep link:** `/?view=marketing`
+1. Request a quota adjustment on Tenant Marketing Usage — this calls initiateApproval({ actionKey: 'marketing.quota.adjust' }).
+2. Have a peer operator approve the request in Approval Center (?view=approval-center).
+
+![Tenant Marketing Usage](./screenshots/07-analytics-content-docs/marketing.png)
+
+**Verification & Troubleshooting:**
+- Reputation gauge thresholds: Poor (<40, rose), Fair (40–69, amber), Good (≥70, emerald).
+- IP pool choices include shared-us-east, shared-eu-west, warmup-pool-2, and isolated-quarantine.
+
+---
+
+<a id="rule-engine-rollouts-status-components"></a>
+## Orchestrate Rule Engine Rollouts & Live Public Status Components
+
+> **Category:** Trading Infra & Terminals · **Est. Time:** 4–6 min · **Roles:** Super Admin
+> **Permissions:** `platform.tenants.manage`, `platform.incidents.read`
+> **Guardrails:** Staged rollout visibility per tenant · Customer-facing status transparency
+
+Promote evaluation/risk rule-engine versions across prop firms inside platform-kyb-status Tab 2, update live component states inside Tab 3, and coordinate external maintenance windows and RCAs via Public Status Publisher.
+
+**Expected Outcome:** Rule-engine upgrades roll out cleanly across firms with synchronized public component status and post-mortem transparency.
+
+### Step 1 — Manage Rule Engine Rollouts per firm
+- **Where to click:** Sidebar → Tenants & Channels → KYB, Rollouts & Status → Rule Engine Rollouts tab
+- **Deep link:** `/?view=platform-kyb-status`
+1. Switch to the Rule Engine Rollouts tab to inspect engine versions and rollout status across all prop firms.
+2. Promote approved releases gradually before updating the entire fleet.
+
+![KYB, Engine Rollouts & Status Page](./screenshots/02-tenants-channels/platform-kyb-status.png)
+
+### Step 2 — Update Public Status Page component states & publish RCAs
+- **Where to click:** KYB, Rollouts & Status → Public Status Page tab & Command Center → Public Status Publisher
+- **Deep link:** `/?view=public-status-publisher`
+1. Verify component health entries inside Tab 3 of KYB, Rollouts & Status.
+2. Switch to Public Status Publisher to bridge internal incidents into customer-facing banners, click Publish Window for maintenance notices, or Publish Customer RCA after recovery.
+
+![Public Status Page Publisher](./screenshots/01-command-center/public-status-publisher.png)
+
+**Verification & Troubleshooting:**
+- Use Release Rings (?view=release-rings) alongside Rule Engine Rollouts when pinning Enterprise LTS tenants to a fixed UI/API cohort.
+
+---
+
+<a id="bulk-suspend-and-risk-freeze-tenants"></a>
+## Bulk-Suspend Multiple Tenants, Apply Risk Freeze & Reactivate Safely
+
+> **Category:** Risk, Compliance & Security · **Est. Time:** 4–6 min · **Roles:** Super Admin (Operator A + Peer Operator B)
+> **Permissions:** `platform.tenants.manage`, `platform.approvals.approve`
+> **Guardrails:** tenant.bulk_suspend enforces twoOperator + Before/After diff + 2FA · tenant.risk_freeze requires 2FA OTP
+
+Execute fleet-wide compliance actions: multi-select active firms on Tenants for two-operator bulk suspension (tenant.bulk_suspend), apply a targeted 2FA risk freeze (tenant.risk_freeze), approve via peer operator, and manage reactivation in Tenant Lifecycle.
+
+**Expected Outcome:** Suspensions only execute after peer approval (skipping already suspended/terminated tenants safely) and risk freezes log to audit immediately.
+
+### Step 1 — Trigger Bulk Suspend (tenant.bulk_suspend) on Tenants
+- **Where to click:** Sidebar → Tenants & Channels → Tenants → select checkboxes → Bulk Suspend
+- **Deep link:** `/?view=tenants`
+1. Select multiple active firms in the Tenants table and trigger Suspend / Bulk Suspend.
+2. Review blast-radius bullets and Before/After diff inside SensitiveActionDialog, enter reason, and complete 2FA OTP.
+3. The staged payload enters Approval Center as pending_approval.
+
+> **Guardrail:** Both single row tenant.suspend and bulk tenant.bulk_suspend enforce twoOperator dual control.
+
+![Tenants Directory](./screenshots/02-tenants-channels/tenants.png)
+
+### Step 2 — Apply a targeted Risk Freeze (tenant.risk_freeze)
+- **Where to click:** Sidebar → Tenants & Channels → Tenant Risk & Limits → Save Risk Limits / Freeze
+- **Deep link:** `/?view=tenant-risk`
+1. Open Tenant Risk & Capital Limits, select the breaching firm, and engage a risk freeze or tighten leverage/drawdown caps.
+2. Complete 2FA verification inside SensitiveActionDialog (actionKey='tenant.risk_freeze').
+
+![Tenant Risk & Capital Limits](./screenshots/02-tenants-channels/tenant-risk.png)
+
+### Step 3 — Approve staged suspensions & manage reactivation
+- **Where to click:** Approval Center (as Dana Whitfield) → Tenant Lifecycle
+- **Deep link:** `/?view=tenant-lifecycle`
+1. Switch to peer operator Dana Whitfield, approve the tenant.bulk_suspend request in Approval Center with 2FA OTP.
+2. Open Tenant Lifecycle to confirm suspended status and manage future restoration transitions once cleared.
+
+![Tenant Lifecycle](./screenshots/02-tenants-channels/tenant-lifecycle.png)
+
+**Verification & Troubleshooting:**
+- The tenant.bulk_suspend handler in tenant-approvals.ts automatically skips ineligible targets (already suspended or terminated) and records one audit row per affected tenant.
+
+---
+
+<a id="escalate-resolve-incidents-and-rollbacks"></a>
+## Escalate/Resolve Incidents (2FA), Submit Custom Approvals & Roll Back Deployments
+
+> **Category:** Governance & Operations · **Est. Time:** 4–6 min · **Roles:** Super Admin, Security Officer
+> **Permissions:** `platform.incidents.read`, `platform.approvals.read`, `platform.infra.manage`
+> **Guardrails:** 2FA OTP on escalate/resolve incident & new approval request · Two-operator approval on production rollback
+
+Cover the remaining high-privilege operational actionKeys: console.escalate_incident, console.resolve_incident, manual control.custom_escalation requests inside Approval Center, and two-operator platform.rollback inside Deployments.
+
+**Expected Outcome:** Incident state changes, ad-hoc escalations, and production rollbacks all execute cleanly through audited dual-control paths.
+
+### Step 1 — Escalate or Resolve an incident with 2FA
+- **Where to click:** Sidebar → Command Center → Incidents → Escalate / Resolve
+- **Deep link:** `/?view=incident-center`
+1. Open an active incident inside Incident Control Center.
+2. Click Escalate (actionKey='console.escalate_incident') or Resolve (actionKey='console.resolve_incident') and confirm via SensitiveActionDialog + 2FA OTP.
+
+![Incident Control Center](./screenshots/01-command-center/incident-center.png)
+
+### Step 2 — Submit a custom New Approval Request (2FA-gated)
+- **Where to click:** Sidebar → Command Center → Approval Center → New Request
+- **Deep link:** `/?view=approval-center`
+1. Click New Request to log an ad-hoc Maker-Checker escalation (e.g., policy exception or emergency intervention).
+2. Submission opens TwoFactorDialog — enter 6-digit OTP 123456 to queue it with a 10-minute TTL.
+
+> **Guardrail:** New Approval Request submission is gated by TwoFactorDialog.
+
+![Approval Center](./screenshots/01-command-center/approval-center.png)
+
+### Step 3 — Initiate a two-operator Production Rollback
+- **Where to click:** Sidebar → Trading Infra & Releases → Deployments → Rollback
+- **Deep link:** `/?view=deployments`
+1. Locate the target previous release in deployment history and click Rollback.
+2. Complete SensitiveActionDialog (actionKey='platform.rollback') with reason, 2FA OTP, and peer sign-off in Approval Center.
+
+> **Guardrail:** platform.rollback requires 2FA + two-operator approval.
+
+![Deployments](./screenshots/05-trading-infra-releases/deployments.png)
+
+**Verification & Troubleshooting:**
+- Manual New Approval Requests created in Approval Center run through applyControlApproval() and record a console.control_escalation_executed audit event.
+
+---
+
+<a id="first-visit-onboarding-wizard-and-tenant-scope"></a>
+## Run the Guided 5-Step Onboarding Wizard & Switch Acting Tenant Scope
+
+> **Category:** Shell, Auth & Productivity · **Est. Time:** 3–4 min · **Roles:** Super Admin, Tenant Operator
+> **Permissions:** `Open (authenticated)`
+> **Guardrails:** Authorization identity never changes when switching acting tenant · pfaas:onboarded persists wizard completion
+
+Understand the first-visit 5-step modal Onboarding Wizard (Welcome, Modules, Branding, Team invites, Finish) and how the Topbar Acting Tenant context switcher scopes views without altering operator RBAC permissions.
+
+**Expected Outcome:** New tenants or operators finish initial orientation quickly and understand the difference between acting tenant context and View-As impersonation.
+
+### Step 1 — Complete the 5-step Onboarding Wizard & Getting Started checklist
+- **Where to click:** First-visit Onboarding Wizard modal · Sidebar → Analytics, Content & Docs → Getting Started
+- **Deep link:** `/?view=getting-started`
+1. Step through Welcome → Modules → Branding (color presets) → Team (invite emails) → Finish inside the modal wizard (skipped tenants won't see it again).
+2. Continue operator orientation inside Getting Started using the 5-step persistent checklist and permission-filtered Quick Directory.
+
+![Getting Started](./screenshots/07-analytics-content-docs/getting-started.png)
+
+### Step 2 — Switch Topbar Acting Tenant context safely
+- **Where to click:** Topbar → Platform / Tenant context dropdown
+- **Deep link:** `/?view=super-overview`
+1. Switch between Platform (fleet-wide view) and an individual prop firm (e.g., Alpha Capital or Beta Trading).
+2. Use Tenant View-As (?view=tenant-view-as) instead whenever you need a true 15-minute read-only impersonation session with audit logging.
+
+![Topbar Acting Tenant Switcher](./screenshots/00-shell/super-overview-full.png)
+
+**Verification & Troubleshooting:**
+- Use 1-Click Reset Mock Data to clear pfaas:onboarded and replay the first-visit Onboarding Wizard modal.
+
+---
+
+<a id="platform-wide-exports-and-audit-evidence"></a>
+## Export Sealed Audit Bundles, Regulatory CSVs & Financial/Risk Ledgers
+
+> **Category:** Governance & Operations · **Est. Time:** 4–6 min · **Roles:** Super Admin, Audit Reviewer, Billing Admin, Security Officer
+> **Permissions:** `platform.audit.read`, `payout.read`, `platform.billing.manage`, `platform.archive.read`
+> **Guardrails:** Every e-Discovery open/export is audit-logged · Sealed JSON bundles include SHA-256 checksums
+
+Single quick-reference playbook covering every exportable compliance bundle, SHA-256 sealed JSON/e-Discovery package, regulatory exchange report, risk snapshot, and financial CSV ledger across Platform Admin.
+
+**Expected Outcome:** External auditors, regulators, acquirers, and finance teams receive deterministic, verifiable export packages directly from the console.
+
+### Step 1 — Export sealed cryptographic & legal discovery bundles
+- **Where to click:** Auditor Evidence Pack · Cross-Tenant Archive · Model Audit Log
+- **Deep link:** `/?view=auditor-evidence-pack`
+1. Auditor Evidence Pack (?view=auditor-evidence-pack): filter payouts and export CSV or SHA-256 sealed JSON packages.
+2. Cross-Tenant Archive (?view=cross-tenant-archive): search sent messaging traffic and export sealed deterministic case bundles.
+3. Model Audit Log (?view=model-audit-log): click Verify Chain to confirm hash integrity, then click Download JSON.
+
+![Auditor Evidence Pack](./screenshots/03-fleet-risk-compliance/auditor-evidence-pack.png)
+
+### Step 2 — Export regulatory, exchange, risk & drain reports
+- **Where to click:** CME Exchange Audits · Exchange Data Metering · Systemic Radar · Kill-Switch Verification · Compliance Reports
+- **Deep link:** `/?view=exchange-data-compliance`
+1. CME Exchange Audits: click Export Monthly CME CSV for Non-Pro vs. Pro redistribution reporting.
+2. Exchange Data Metering: click Export Vendor Ledger for sub-vendor seat fee reconciliation.
+3. Systemic Symbol Radar: click Export Exposure CSV; Kill-Switch Verification: click Export Drain Report; Compliance Reports: generate SOC2/GDPR packets.
+
+![CME Exchange Redistribution Audits](./screenshots/03-fleet-risk-compliance/exchange-data-compliance.png)
+
+### Step 3 — Export finance, treasury, VAMP, AP, channel & certificate CSVs
+- **Where to click:** Vendor Payables · Fleet VAMP · Send Billing · Financials · Holding Groups · Resellers · Certificates
+- **Deep link:** `/?view=vendor-payables`
+1. Finance & Acquiring: Export VAMP CSV (fleet-vamp-reserves), Export AP Ledger CSV (vendor-payables), Export overage CSV (send-billing), Export CSV (platform-financials / platform-transactions / payout-operations / payout-anomaly / payout-profit-split / payout-currency-exposure / time-to-first-payout).
+2. Channels & Trust: Export Rollup CSV (holding-groups), Export Ledger CSV (reseller-partners), Export CSV (platform-certificates, cross-tenant-queues, sla-monitoring, churn-prevention).
+
+![Wholesale Vendor Payables (AP)](./screenshots/04-treasury-billing-payouts/vendor-payables.png)
+
+**Verification & Troubleshooting:**
+- Always click Verify Chain in Model Audit Log before handing AI proof bundles to external compliance reviewers.
 
 ---

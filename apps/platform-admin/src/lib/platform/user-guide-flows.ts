@@ -1,4 +1,5 @@
 import { EXTENDED_USER_FLOW_GUIDES } from "./user-guide-flows-extended";
+import { DEEP_USER_FLOW_GUIDES } from "./user-guide-flows-deep";
 
 /**
  * Step-by-Step Operational User-Flow Guides for Platform Super-Admin.
@@ -10,6 +11,7 @@ import { EXTENDED_USER_FLOW_GUIDES } from "./user-guide-flows-extended";
 
 export type UserFlowCategory =
   | "All"
+  | "Shell, Auth & Productivity"
   | "Onboarding & Provisioning"
   | "Integrations & Ecosystem"
   | "Trading Infra & Terminals"
@@ -47,6 +49,7 @@ export interface UserFlowGuide {
 
 export const USER_FLOW_CATEGORIES: UserFlowCategory[] = [
   "All",
+  "Shell, Auth & Productivity",
   "Onboarding & Provisioning",
   "Integrations & Ecosystem",
   "Trading Infra & Terminals",
@@ -1420,6 +1423,7 @@ const BASE_USER_FLOW_GUIDES: UserFlowGuide[] = [
 export const USER_FLOW_GUIDES: UserFlowGuide[] = [
   ...BASE_USER_FLOW_GUIDES,
   ...EXTENDED_USER_FLOW_GUIDES,
+  ...DEEP_USER_FLOW_GUIDES,
 ];
 
 export function getUserFlowById(id: string): UserFlowGuide | undefined {
