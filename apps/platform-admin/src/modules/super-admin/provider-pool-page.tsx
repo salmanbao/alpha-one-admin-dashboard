@@ -11,17 +11,18 @@
  * quarantine re-routes only the affected tenant's traffic.
  */
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
 import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,6 +39,23 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { recordAudit } from "@/lib/platform/console-store";
+import { useTenants } from "@/lib/platform/tenant-store";
+import {
+  INTEGRATION_CATEGORIES,
+  BYOK_PROVIDER_CATALOG,
+  TIER_ACCESS_LABELS,
+  DEFAULT_BYOK_ENTITLEMENT_POLICY,
+  readByokEntitlementPolicy,
+  updateTierByokPolicy,
+  setTenantByokOverride,
+  removeTenantByokOverride,
+  subscribeByokEntitlements,
+  getByokEntitlementsVersion,
+  type IntegrationCategoryId,
+  type SaasPlanTier,
+  type TierAccessMode,
+} from "@pfaas/platform-core";
 import {
   useProviderPool,
   quarantineAllocation,
@@ -62,6 +80,10 @@ import {
   AlertTriangle,
   Activity,
   CheckCircle2,
+  Layers,
+  KeyRound,
+  Trash2,
+  UserCheck,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -448,14 +470,120 @@ export function ProviderPoolPage() {
     },
   ];
 
+  const tenants = useTenants();
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const byokVersion = useSyncExternalStore(
+    subscribeByokEntitlements,
+    getByokEntitlementsVersion,
+    () => 0,
+  );
+  const byokPolicy = useMemo(() => {
+    void byokVersion;
+    return isHydrated ? readByokEntitlementPolicy() : DEFAULT_BYOK_ENTITLEMENT_POLICY;
+  }, [isHydrated, byokVersion]);
+
+  const [overrideDrawerOpen, setOverrideDrawerOpen] = useState(false);
+  const [ovrTenantId, setOvrTenantId] = useState("alpha-capital");
+  const [ovrCategory, setOvrCategory] = useState<IntegrationCategoryId>("payment_gateways_apms");
+  const [ovrMode, setOvrMode] = useState<TierAccessMode>("pool_and_byok");
+  const [ovrReason, setOvrReason] = useState("");
+  const [matrixFilter, setMatrixFilter] = useState("");
+
+  const filteredMatrixCategories = useMemo(() => {
+    const q = matrixFilter.trim().toLowerCase();
+    if (!q) return INTEGRATION_CATEGORIES;
+    return INTEGRATION_CATEGORIES.filter(
+      (c) =>
+        c.label.toLowerCase().includes(q) ||
+        c.shortLabel.toLowerCase().includes(q) ||
+        c.ownershipPolicy.toLowerCase().includes(q),
+    );
+  }, [matrixFilter]);
+
+  const handleTierPolicyChange = (
+    category: IntegrationCategoryId,
+    tier: SaasPlanTier,
+    nextMode: TierAccessMode,
+  ) => {
+    updateTierByokPolicy(category, tier, nextMode);
+    const catLabel = INTEGRATION_CATEGORIES.find((c) => c.id === category)?.label ?? category;
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "Updated BYOK tier policy",
+      target: `integration_connector:${category}`,
+      severity: "info",
+      detail: `${catLabel} (${tier}) → ${TIER_ACCESS_LABELS[nextMode]} (broadcast via pfaas-integrations-sync)`,
+    });
+    toast({
+      title: "BYOK Tier Policy Updated",
+      description: `${catLabel} on ${tier.toUpperCase()} set to ${TIER_ACCESS_LABELS[nextMode]} and synced to Prop Admin.`,
+    });
+  };
+
+  const handleSaveTenantOverride = () => {
+    if (!ovrReason.trim()) {
+      toast({
+        title: "Justification required",
+        description: "Provide an audit reason for this per-tenant BYOK override.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const matchedTenant = tenants.find((t) => t.id === ovrTenantId || t.slug === ovrTenantId);
+    const tenantName = matchedTenant?.name ?? (ovrTenantId === "alpha-capital" ? "Alpha Capital" : ovrTenantId);
+    const rawTier = (matchedTenant?.plan ?? "growth").toLowerCase();
+    const tenantTier: SaasPlanTier =
+      rawTier === "starter" || rawTier === "enterprise" ? rawTier : "growth";
+    setTenantByokOverride({
+      tenantId: ovrTenantId,
+      tenantName,
+      tenantTier,
+      category: ovrCategory,
+      accessMode: ovrMode,
+      reason: ovrReason.trim(),
+      updatedBy: user?.name ?? "Console operator",
+    });
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "Updated BYOK tier policy",
+      target: `integration_connector:${ovrTenantId}:${ovrCategory}`,
+      severity: "warning",
+      detail: `Per-tenant override for ${tenantName} (${ovrCategory}) → ${TIER_ACCESS_LABELS[ovrMode]} · Reason: ${ovrReason.trim()}`,
+    });
+    toast({
+      title: "Per-tenant override saved",
+      description: `${tenantName} granted ${TIER_ACCESS_LABELS[ovrMode]} for ${ovrCategory}.`,
+    });
+    setOvrReason("");
+    setOverrideDrawerOpen(false);
+  };
+
+  const handleDeleteOverride = (id: string, tenantName: string, category: string) => {
+    removeTenantByokOverride(id);
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "Updated BYOK tier policy",
+      target: `integration_connector:${category}`,
+      severity: "info",
+      detail: `Removed per-tenant BYOK override for ${tenantName} (${category})`,
+    });
+    toast({
+      title: "Override revoked",
+      description: `${tenantName} now inherits standard SaaS tier BYOK entitlements.`,
+    });
+  };
+
   return (
     <Page>
       <PageHeader
-        title="Provider Pool"
-        description="Shared ESP, SMS and WhatsApp business accounts: master status, quota rings, per-tenant subaccounts, IP pools and reputation quarantine."
+        title="Provider Pool & BYOK Governance"
+        description="Govern 18-category SaaS tier BYOK entitlements, per-tenant exceptions, and shared ESP/SMS/WhatsApp subaccount pools."
         icon={Network}
         actions={
           <>
+            <Button size="sm" variant="outline" onClick={() => setOverrideDrawerOpen(true)}>
+              <UserCheck className="me-1 h-4 w-4" /> Per-Tenant Override
+            </Button>
             <Button size="sm" onClick={() => setAddOpen(true)}>
               <Plus className="me-1 h-4 w-4" /> Add shared provider
             </Button>
@@ -473,108 +601,372 @@ export function ProviderPoolPage() {
           hasData={true}
           loadingLabel="Loading provider pool…"
         >
-          {providers.length === 0 ? (
-            <EmptyState
-              icon={Network}
-              title="No shared providers"
-              description="Connect a shared SendGrid, Twilio or WhatsApp business account to isolate tenants into subaccounts with per-tenant quotas, IP pools and reputation quarantine."
-              action={
-                <Button size="sm" onClick={() => setAddOpen(true)}>
-                  <Plus className="me-1 h-4 w-4" /> Add shared provider
-                </Button>
-              }
-            />
-          ) : (
-            <>
-              {/* Provider cards */}
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {providers.map((p) => {
-                  const Icon = kindMeta[p.kind].icon;
-                  const pct = p.quotaTotal > 0 ? Math.round((p.quotaUsed / p.quotaTotal) * 100) : 0;
-                  return (
-                    <Card key={p.id}>
-                      <CardHeader className="pb-2">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <div className="rounded-md border bg-muted p-1.5">
-                              <Icon className="h-4 w-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold leading-tight">{p.name}</p>
-                              <p className="text-[10px] text-muted-foreground">{kindMeta[p.kind].badge} · {p.kind}</p>
-                            </div>
-                          </div>
-                          <StatusBadge tone={p.masterStatus === "connected" ? "success" : "warning"}>
-                            master {p.masterStatus}
-                          </StatusBadge>
-                        </div>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="flex items-center gap-4">
-                          <QuotaRing used={p.quotaUsed} total={p.quotaTotal} label={`${p.name} quota ${pct}% consumed`} />
-                          <div className="min-w-0 flex-1 space-y-2 text-xs">
-                            <div className="flex items-center justify-between">
-                              <span className="text-muted-foreground">Subaccounts</span>
-                              <span className="font-semibold tabular-nums">{subaccountCount(p.id)} active</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-muted-foreground">Quota</span>
-                              <span className="font-semibold tabular-nums">{p.quotaUsed.toLocaleString()} / {p.quotaTotal.toLocaleString()}</span>
-                            </div>
-                            <div className="flex items-center justify-between">
-                              <span className="text-muted-foreground">Aggregate health</span>
-                              <span
-                                className="font-semibold tabular-nums"
-                                style={{ color: repTone(p.health) }}
-                              >
-                                {p.health}% {repLabel(p.health)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="mt-3 w-full"
-                          onClick={() => setInspectedProviderId(p.id)}
-                          aria-label={`Inspect ${p.name} pool`}
-                        >
-                          Inspect pool
-                        </Button>
-                      </CardContent>
-                    </Card>
-                  );
-                })}
-              </div>
+          <Tabs defaultValue="byok-matrix" className="space-y-4">
+            <TabsList>
+              <TabsTrigger value="byok-matrix" className="gap-1.5">
+                <Layers className="h-3.5 w-3.5" />
+                BYOK Governance Matrix (18 Categories)
+              </TabsTrigger>
+              <TabsTrigger value="shared-pool" className="gap-1.5">
+                <Network className="h-3.5 w-3.5" />
+                Shared Subaccount Pool ({providers.length})
+              </TabsTrigger>
+            </TabsList>
 
-              {/* Allocations table */}
+            <TabsContent value="byok-matrix" className="space-y-4 mt-0">
               <Card>
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-semibold">Tenant allocations</h2>
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <AlertTriangle className="h-3.5 w-3.5" /> IP changes apply at batch boundaries
-                    </span>
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <KeyRound className="h-4 w-4 text-primary" />
+                      <span>SaaS Tier BYOK Governance Matrix</span>
+                    </CardTitle>
+                    <CardDescription>
+                      Control whether each of the 18 operational categories runs as Platform Pool Only, BYOK Allowed, Pool + BYOK Failover, or Disabled across SaaS tiers. Changes broadcast live via <code className="font-mono text-[11px]">pfaas-integrations-sync</code>.
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      value={matrixFilter}
+                      onChange={(e) => setMatrixFilter(e.target.value)}
+                      placeholder="Filter 18 categories…"
+                      className="h-8 w-48 text-xs"
+                      aria-label="Filter BYOK governance categories"
+                    />
+                    <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setOverrideDrawerOpen(true)}>
+                      <UserCheck className="me-1.5 h-3.5 w-3.5" />
+                      Overrides ({byokPolicy.tenantOverrides.length})
+                    </Button>
                   </div>
                 </CardHeader>
-                <CardContent>
-                  <DataTable
-                    columns={columns}
-                    data={allocations}
-                    rowKey={(a) => a.id}
-                    loading={false}
-                    searchableText={(a) => `${a.tenant} ${a.subaccount} ${a.ipPool} ${a.costCenter} ${a.status}`}
-                    searchPlaceholder="Search allocations…"
-                    pageSize={8}
-                    emptyTitle="No tenant allocations"
-                    emptyDescription="Allocations appear once tenants are assigned to a shared provider subaccount."
-                  />
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
+                          <th className="px-4 py-2.5">Category &amp; Catalog Coverage</th>
+                          <th className="px-4 py-2.5">Ownership Model</th>
+                          <th className="px-4 py-2.5">Starter Tier</th>
+                          <th className="px-4 py-2.5">Growth Tier</th>
+                          <th className="px-4 py-2.5">Enterprise Tier</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {filteredMatrixCategories.map((cat) => {
+                          const count = BYOK_PROVIDER_CATALOG.filter((p) => p.category === cat.id).length;
+                          const row = byokPolicy.tierMatrix[cat.id];
+                          return (
+                            <tr key={cat.id} className="hover:bg-muted/20 transition-colors">
+                              <td className="px-4 py-2.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums w-5">
+                                    {String(cat.order).padStart(2, "0")}
+                                  </span>
+                                  <div>
+                                    <p className="font-medium text-foreground">{cat.label}</p>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {count} providers{cat.failoverGroup ? ` · Failover: ${cat.failoverGroup}` : ""}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-2.5">
+                                <Badge variant="outline" className="text-[10px] capitalize">
+                                  {cat.ownershipPolicy.replace(/_/g, " ")}
+                                </Badge>
+                              </td>
+                              {(["starter", "growth", "enterprise"] as const).map((tier) => {
+                                const val = row?.[tier] ?? "pool_only";
+                                return (
+                                  <td key={tier} className="px-4 py-2.5">
+                                    <Select
+                                      value={val}
+                                      onValueChange={(v) =>
+                                        handleTierPolicyChange(cat.id, tier, v as TierAccessMode)
+                                      }
+                                    >
+                                      <SelectTrigger
+                                        className={cn(
+                                          "h-7 w-[168px] text-[11px]",
+                                          val === "disabled" && "border-rose-500/40 text-rose-700 dark:text-rose-400",
+                                          val === "pool_only" && "border-amber-500/40 text-amber-700 dark:text-amber-400",
+                                          val === "byok_allowed" && "border-sky-500/40 text-sky-700 dark:text-sky-400",
+                                          val === "pool_and_byok" && "border-emerald-500/40 text-emerald-700 dark:text-emerald-400",
+                                        )}
+                                        aria-label={`${cat.label} ${tier} access mode`}
+                                      >
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {(Object.keys(TIER_ACCESS_LABELS) as TierAccessMode[]).map((modeKey) => (
+                                          <SelectItem key={modeKey} value={modeKey} className="text-xs">
+                                            {TIER_ACCESS_LABELS[modeKey]}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </CardContent>
               </Card>
-            </>
-          )}
+
+              {/* Active Per-Tenant Overrides */}
+              <Card>
+                <CardHeader className="flex flex-row items-center justify-between pb-3">
+                  <div>
+                    <CardTitle className="text-sm font-semibold">Active Per-Tenant BYOK Exceptions</CardTitle>
+                    <CardDescription className="text-xs">
+                      Targeted overrides unlocking or restricting BYOK categories for specific prop firms.
+                    </CardDescription>
+                  </div>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOverrideDrawerOpen(true)}>
+                    <Plus className="me-1 h-3.5 w-3.5" /> Add Override
+                  </Button>
+                </CardHeader>
+                <CardContent className="space-y-2 text-xs">
+                  {byokPolicy.tenantOverrides.length === 0 ? (
+                    <p className="rounded-md border border-dashed p-4 text-center text-muted-foreground">
+                      No per-tenant overrides configured — all prop firms follow the SaaS tier matrix above.
+                    </p>
+                  ) : (
+                    byokPolicy.tenantOverrides.map((ovr) => {
+                      const cat = INTEGRATION_CATEGORIES.find((c) => c.id === ovr.category);
+                      return (
+                        <div
+                          key={ovr.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-2.5"
+                        >
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-semibold text-foreground">{ovr.tenantName}</span>
+                              <Badge variant="secondary" className="text-[10px] capitalize">
+                                {ovr.tenantTier}
+                              </Badge>
+                              <Badge variant="outline" className="text-[10px]">
+                                {cat?.shortLabel ?? ovr.category}
+                              </Badge>
+                              <StatusBadge tone="info">{TIER_ACCESS_LABELS[ovr.accessMode]}</StatusBadge>
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                              {ovr.reason} · Updated by {ovr.updatedBy}
+                            </p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+                            onClick={() => handleDeleteOverride(ovr.id, ovr.tenantName, ovr.category)}
+                          >
+                            <Trash2 className="me-1 h-3.5 w-3.5" /> Revoke
+                          </Button>
+                        </div>
+                      );
+                    })
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="shared-pool" className="space-y-4 mt-0">
+              {providers.length === 0 ? (
+                <EmptyState
+                  icon={Network}
+                  title="No shared providers"
+                  description="Connect a shared SendGrid, Twilio or WhatsApp business account to isolate tenants into subaccounts with per-tenant quotas, IP pools and reputation quarantine."
+                  action={
+                    <Button size="sm" onClick={() => setAddOpen(true)}>
+                      <Plus className="me-1 h-4 w-4" /> Add shared provider
+                    </Button>
+                  }
+                />
+              ) : (
+                <>
+                  {/* Provider cards */}
+                  <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {providers.map((p) => {
+                      const Icon = kindMeta[p.kind].icon;
+                      const pct = p.quotaTotal > 0 ? Math.round((p.quotaUsed / p.quotaTotal) * 100) : 0;
+                      return (
+                        <Card key={p.id}>
+                          <CardHeader className="pb-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <div className="rounded-md border bg-muted p-1.5">
+                                  <Icon className="h-4 w-4" />
+                                </div>
+                                <div>
+                                  <p className="text-sm font-semibold leading-tight">{p.name}</p>
+                                  <p className="text-[10px] text-muted-foreground">{kindMeta[p.kind].badge} · {p.kind}</p>
+                                </div>
+                              </div>
+                              <StatusBadge tone={p.masterStatus === "connected" ? "success" : "warning"}>
+                                master {p.masterStatus}
+                              </StatusBadge>
+                            </div>
+                          </CardHeader>
+                          <CardContent>
+                            <div className="flex items-center gap-4">
+                              <QuotaRing used={p.quotaUsed} total={p.quotaTotal} label={`${p.name} quota ${pct}% consumed`} />
+                              <div className="min-w-0 flex-1 space-y-2 text-xs">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-muted-foreground">Subaccounts</span>
+                                  <span className="font-semibold tabular-nums">{subaccountCount(p.id)} active</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-muted-foreground">Quota</span>
+                                  <span className="font-semibold tabular-nums">{p.quotaUsed.toLocaleString()} / {p.quotaTotal.toLocaleString()}</span>
+                                </div>
+                                <div className="flex items-center justify-between">
+                                  <span className="text-muted-foreground">Aggregate health</span>
+                                  <span
+                                    className="font-semibold tabular-nums"
+                                    style={{ color: repTone(p.health) }}
+                                  >
+                                    {p.health}% {repLabel(p.health)}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="mt-3 w-full"
+                              onClick={() => setInspectedProviderId(p.id)}
+                              aria-label={`Inspect ${p.name} pool`}
+                            >
+                              Inspect pool
+                            </Button>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+
+                  {/* Allocations table */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-base font-semibold">Tenant allocations</h2>
+                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <AlertTriangle className="h-3.5 w-3.5" /> IP changes apply at batch boundaries
+                        </span>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <DataTable
+                        columns={columns}
+                        data={allocations}
+                        rowKey={(a) => a.id}
+                        loading={false}
+                        searchableText={(a) => `${a.tenant} ${a.subaccount} ${a.ipPool} ${a.costCenter} ${a.status}`}
+                        searchPlaceholder="Search allocations…"
+                        pageSize={8}
+                        emptyTitle="No tenant allocations"
+                        emptyDescription="Allocations appear once tenants are assigned to a shared provider subaccount."
+                      />
+                    </CardContent>
+                  </Card>
+                </>
+              )}
+            </TabsContent>
+          </Tabs>
         </PageAsyncBoundary>
       </PageContent>
+
+      {/* ── Per-Tenant BYOK Override Drawer ───────────────────── */}
+      <Sheet open={overrideDrawerOpen} onOpenChange={setOverrideDrawerOpen}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetHeader>
+            <SheetTitle className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-primary" />
+              Per-Tenant BYOK Override
+            </SheetTitle>
+            <SheetDescription>
+              Grant or restrict BYOK credentials for an individual prop firm without altering their global SaaS plan tier.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="mt-4 space-y-4 px-1 text-xs">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Prop Firm Tenant</Label>
+              <Select value={ovrTenantId} onValueChange={setOvrTenantId}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Choose tenant" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="alpha-capital">Alpha Capital (Growth)</SelectItem>
+                  <SelectItem value="apex-funded">Apex Funded Markets (Starter)</SelectItem>
+                  {tenants
+                    .filter((t) => t.slug !== "alpha-capital" && t.id !== "alpha-capital" && t.slug !== "apex-funded")
+                    .map((t) => (
+                      <SelectItem key={t.id} value={t.slug || t.id}>
+                        {t.name || t.slug || t.id} ({t.plan || "Growth"})
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Integration Category</Label>
+              <Select
+                value={ovrCategory}
+                onValueChange={(v) => setOvrCategory(v as IntegrationCategoryId)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {INTEGRATION_CATEGORIES.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.order}. {c.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs">Override Entitlement Mode</Label>
+              <Select
+                value={ovrMode}
+                onValueChange={(v) => setOvrMode(v as TierAccessMode)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(TIER_ACCESS_LABELS) as TierAccessMode[]).map((k) => (
+                    <SelectItem key={k} value={k}>
+                      {TIER_ACCESS_LABELS[k]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="ovr-reason" className="text-xs">Audit Justification</Label>
+              <Input
+                id="ovr-reason"
+                value={ovrReason}
+                onChange={(e) => setOvrReason(e.target.value)}
+                placeholder="e.g. Approved direct Stripe & NMI MID contract for Q1 pilot"
+              />
+            </div>
+
+            <Button className="w-full" onClick={handleSaveTenantOverride}>
+              Apply Override &amp; Broadcast Live
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* ── Quarantine drawer ─────────────────────────────────── */}
       {quarantineTarget ? (

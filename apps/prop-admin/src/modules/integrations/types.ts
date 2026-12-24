@@ -1,35 +1,58 @@
 /**
- * M1 — Connector Registry types (spec §5).
+ * M1 — Connector Registry types (Expanded 18-Category BYOK Catalog).
  *
- * Each connector is a data record: category, authentication kind, a
- * config schema that drives dynamic forms, and health/sync telemetry.
- * Adding a platform becomes data plus an adapter — never a page edit.
+ * Each connector is a data record driven by `@pfaas/platform-core`'s
+ * 18-category canonical provider registry: category, ownership policy,
+ * SaaS plan tier gate, authentication kind, declarative config schema,
+ * webhook metadata, failover support, and health/sync telemetry.
  */
 
 import type { ComponentType } from "react";
+import type {
+  ByokAuthKind,
+  ConfigFieldType as CoreConfigFieldType,
+  IntegrationCategoryId,
+  OwnershipPolicy,
+  RolloutWave,
+  SaasPlanTier,
+} from "@pfaas/platform-core";
 
 /* ------------------------------------------------------------------ */
-/* Catalog vocabulary                                                  */
+/* Catalog vocabulary — 18 Canonical Categories                        */
 /* ------------------------------------------------------------------ */
 
 export const CONNECTOR_CATEGORIES = [
-  "Email",
-  "Ads",
-  "Analytics",
-  "Community",
-  "Automation",
-  "CRM",
-  "Custom",
+  "Email & ESP",
+  "SMS / WA / Push",
+  "Payments & APMs",
+  "Payouts & Treasury",
+  "KYC & AML",
+  "Crypto KYT",
+  "Trading Bridges",
+  "Market Data & News",
+  "E-Sign & Tax",
+  "Helpdesk & Chat",
+  "Fraud & Disputes",
+  "Affiliates & S2S",
+  "Reviews & Proof",
+  "Community & Bots",
+  "Ads & Analytics",
+  "CRM & Automation",
+  "ERP & Warehouses",
+  "SSO, KMS & SIEM",
 ] as const;
 
 export type ConnectorCategory = (typeof CONNECTOR_CATEGORIES)[number];
 
-export type AuthKind = "api_key" | "oauth2" | "webhook" | "custom_rest";
+export type AuthKind = ByokAuthKind;
 
 export const AUTH_KIND_LABEL: Record<AuthKind, string> = {
   api_key: "API Key",
   oauth2: "OAuth 2.0",
   webhook: "Webhook",
+  smtp: "SMTP",
+  saml_oidc: "SAML / OIDC",
+  bridge_creds: "Bridge Creds",
   custom_rest: "Custom REST",
 };
 
@@ -63,10 +86,10 @@ export function connectorStatusTone(
 }
 
 /* ------------------------------------------------------------------ */
-/* Config schema (drives dynamic forms in the drawer + wizard)         */
+/* Config schema (drives dynamic forms in the drawer + 5-step wizard)  */
 /* ------------------------------------------------------------------ */
 
-export type ConfigFieldType = "text" | "secret" | "select" | "number" | "url";
+export type ConfigFieldType = CoreConfigFieldType;
 
 export interface ConfigFieldOption {
   value: string;
@@ -82,6 +105,7 @@ export interface ConfigField {
   /** Inline help rendered via LabelWithHelp. */
   help?: string;
   options?: ConfigFieldOption[];
+  defaultValue?: string;
   /** Secret values are masked with an eye toggle and never rendered in lists. */
   secret?: boolean;
   /**
@@ -89,7 +113,7 @@ export interface ConfigField {
    * `{"private_key": "..."}`) — Save blocks with an inline field error.
    */
   json?: boolean;
-  /** Number constraints (sync frequency, timeouts). */
+  /** Number constraints (sync frequency, timeouts, caps). */
   min?: number;
   max?: number;
 }
@@ -103,9 +127,15 @@ export type ConnectorOrigin = "built-in" | "community";
 export interface ConnectorDefinition {
   /** Stable id used by records, imports and deep links. */
   id: string;
+  /** Legacy short id (e.g. `klaviyo`, `ga4`, `meta-pixel`) for backward compatibility. */
+  legacyRegistryId?: string;
   name: string;
   description: string;
   category: ConnectorCategory;
+  categoryId: IntegrationCategoryId;
+  ownershipPolicy: OwnershipPolicy;
+  minByokPlanTier: SaasPlanTier;
+  wave: RolloutWave;
   authKind: AuthKind;
   origin: ConnectorOrigin;
   icon: ComponentType<{ className?: string }>;
@@ -116,6 +146,16 @@ export interface ConnectorDefinition {
   secretExample?: string;
   /** Field definitions rendered as the dynamic credential form. */
   fields: ConfigField[];
+  /** Live dry-run probe label shown in Step 3 of the 5-step BYOK wizard. */
+  dryRunProbeLabel: string;
+  supportsSandbox: boolean;
+  supportsFailover: boolean;
+  webhookInbound?: boolean;
+  webhookEvents?: string[];
+  requires2FaStepUp?: boolean;
+  tags?: string[];
+  poolUnitPriceUsd?: number;
+  poolUnitLabel?: string;
   /**
    * Community tiles with no built-in adapter (Listmonk, Mautic, phpList,
    * n8n) deep-link to the Custom Connector Builder (spec 5.5).
@@ -155,6 +195,16 @@ export interface ConnectorRecord {
   syncFrequency?: "15m" | "hourly" | "daily";
   /** Default audience sync target (ESP connectors only). */
   audienceTarget?: string;
+  /** Ownership mode: shared platform pool vs. tenant BYOK credentials. */
+  ownershipMode?: "platform_pool" | "tenant_byok";
+  /** Runtime environment toggle (sandbox vs. production live). */
+  environment?: "sandbox" | "live";
+  /** Failover cascade priority (1 = Primary, 2 = Secondary, 3 = Tertiary). */
+  failoverPriority?: number;
+  /** Masked HMAC-SHA256 webhook signing secret fingerprint (never raw). */
+  webhookSecretFingerprint?: string;
+  /** Subscribed inbound webhook event types. */
+  subscribedEvents?: string[];
 }
 
 /** Row-level filter vocabulary for the hub toolbar. */

@@ -7,7 +7,7 @@
  * and status/category filtering.
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useSyncExternalStore } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -21,7 +21,7 @@ import {
 import { SEED_INTEGRATIONS, type SeedIntegration } from "@/lib/platform/integrations-catalog";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -42,6 +43,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import {
+  DEFAULT_FLEET_BYOK_ISSUES,
+  INTEGRATION_CATEGORY_MAP,
+  readFleetByokIssues,
+  notifyTenantAdminOfIssue,
+  subscribeFleetByokTelemetry,
+  getFleetByokTelemetryVersion,
+  computeFleetByokSummary,
+  type FleetTenantConnectorIssue,
+} from "@pfaas/platform-core";
 import {
   Plug,
   Search,
@@ -61,6 +72,10 @@ import {
   Plus,
   Radio,
   Globe,
+  Bell,
+  Layers,
+  ShieldCheck,
+  Inbox,
 } from "lucide-react";
 
 const CATALOG = [
@@ -111,6 +126,48 @@ export function IntegrationsPage() {
   const [customUrl, setCustomUrl] = useState("");
   const [testingId, setTestingId] = useState<string | null>(null);
   const [disconnectTarget, setDisconnectTarget] = useState<{ id: string; name: string } | null>(null);
+  const [fleetSearch, setFleetSearch] = useState("");
+  const [fleetSeverity, setFleetSeverity] = useState<"all" | "degraded" | "error">("all");
+
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const fleetVersion = useSyncExternalStore(
+    subscribeFleetByokTelemetry,
+    getFleetByokTelemetryVersion,
+    () => 0,
+  );
+  const fleetIssues = useMemo(() => {
+    void fleetVersion;
+    return isHydrated ? readFleetByokIssues() : DEFAULT_FLEET_BYOK_ISSUES;
+  }, [isHydrated, fleetVersion]);
+
+  const fleetSummary = useMemo(() => computeFleetByokSummary(fleetIssues), [fleetIssues]);
+
+  const filteredFleetIssues = useMemo(() => {
+    const q = fleetSearch.trim().toLowerCase();
+    return fleetIssues.filter((item) => {
+      if (fleetSeverity !== "all" && item.status !== fleetSeverity) return false;
+      if (q) {
+        const hay = `${item.tenantName} ${item.providerName} ${item.errorCode} ${item.errorSummary}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [fleetIssues, fleetSearch, fleetSeverity]);
+
+  const handleNotifyTenantAdmin = (issue: FleetTenantConnectorIssue) => {
+    notifyTenantAdminOfIssue(issue.id);
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "Notified tenant admin of degraded BYOK connector",
+      target: `integration_connector:${issue.tenantId}:${issue.providerId}`,
+      severity: "warning",
+      detail: `Sent diagnostic alert to ${issue.tenantName} for ${issue.providerName} (${issue.errorCode}, ${issue.dlqCount} DLQ items). Tenant secrets never accessed.`,
+    });
+    toast({
+      title: `Tenant admin notified: ${issue.tenantName}`,
+      description: `Alert dispatched for ${issue.providerName} (${issue.errorCode}) with DLQ replay link.`,
+    });
+  };
 
   // Merge seed integrations with custom overrides
   const integrations = useMemo(() => {
@@ -262,6 +319,195 @@ export function IntegrationsPage() {
       />
       <PageAsyncBoundary loading={loading} error={error} onRetry={retry}>
         <PageContent>
+          <Tabs defaultValue="fleet-byok" className="space-y-4">
+            <TabsList>
+              <TabsTrigger value="fleet-byok" className="gap-1.5">
+                <Layers className="h-3.5 w-3.5" />
+                Fleet BYOK Adoption &amp; Webhook DLQ
+              </TabsTrigger>
+              <TabsTrigger value="connectors" className="gap-1.5">
+                <Plug className="h-3.5 w-3.5" />
+                Platform Connectors ({stats.total})
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="fleet-byok" className="space-y-4 mt-0">
+              {/* Fleet BYOK Telemetry KPI Strip */}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <MetricCard
+                  label="Total Active Tenant Connectors"
+                  value={fleetSummary.totalActiveConnectors.toLocaleString()}
+                  deltaLabel="across 18 categories"
+                  icon={Plug}
+                />
+                <MetricCard
+                  label="Pool vs. BYOK Split"
+                  value={`${100 - fleetSummary.byokSharePct}% / ${fleetSummary.byokSharePct}%`}
+                  deltaLabel={`${fleetSummary.poolCount} Pool · ${fleetSummary.byokCount} BYOK`}
+                  icon={Layers}
+                  tone="positive"
+                />
+                <MetricCard
+                  label="24h Webhook Success Rate"
+                  value={`${fleetSummary.webhookSuccessRatePct}%`}
+                  deltaLabel="HMAC-SHA256 verified"
+                  icon={ShieldCheck}
+                  tone="positive"
+                />
+                <MetricCard
+                  label="Open DLQ Items"
+                  value={String(fleetSummary.openDlqItems)}
+                  deltaLabel={`${fleetIssues.length} degraded tenant rails`}
+                  icon={Inbox}
+                  tone={fleetSummary.openDlqItems > 0 ? "warning" : "positive"}
+                />
+              </div>
+
+              {/* Filterable Degraded / Failing Tenant BYOK Table */}
+              <Card>
+                <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-base">
+                      <AlertTriangle className="h-4 w-4 text-amber-500" />
+                      <span>Degraded &amp; Failing Tenant BYOK Connectors</span>
+                    </CardTitle>
+                    <CardDescription>
+                      Monitor tenant BYOK health, active failover status, and DLQ backlogs. Zero-knowledge isolation: Super Admin staff never view tenant secret keys.
+                    </CardDescription>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Input
+                      value={fleetSearch}
+                      onChange={(e) => setFleetSearch(e.target.value)}
+                      placeholder="Filter tenant or error…"
+                      className="h-8 w-44 text-xs"
+                      aria-label="Filter degraded tenant connectors"
+                    />
+                    {(["all", "degraded", "error"] as const).map((sev) => (
+                      <Button
+                        key={sev}
+                        size="sm"
+                        variant={fleetSeverity === sev ? "default" : "outline"}
+                        className="h-7 text-xs capitalize"
+                        onClick={() => setFleetSeverity(sev)}
+                      >
+                        {sev}
+                      </Button>
+                    ))}
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs">
+                      <thead>
+                        <tr className="border-b bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
+                          <th className="px-4 py-2.5">Tenant &amp; Tier</th>
+                          <th className="px-4 py-2.5">Provider &amp; Mode</th>
+                          <th className="px-4 py-2.5">Diagnostic Error</th>
+                          <th className="px-4 py-2.5">DLQ / Failover</th>
+                          <th className="px-4 py-2.5">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {filteredFleetIssues.map((issue) => (
+                          <tr key={issue.id} className="hover:bg-muted/20 transition-colors">
+                            <td className="px-4 py-2.5">
+                              <p className="font-medium text-foreground">{issue.tenantName}</p>
+                              <Badge variant="secondary" className="mt-0.5 text-[9px] capitalize">
+                                {issue.tenantTier}
+                              </Badge>
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <p className="font-medium text-foreground">{issue.providerName}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {INTEGRATION_CATEGORY_MAP[issue.category].shortLabel} ·{" "}
+                                {issue.ownershipMode === "tenant_byok" ? "Tenant BYOK" : "Platform Pool"}
+                              </p>
+                            </td>
+                            <td className="px-4 py-2.5 max-w-xs">
+                              <div className="flex items-center gap-1.5">
+                                <StatusBadge tone={issue.status === "error" ? "danger" : "warning"}>
+                                  {issue.errorCode}
+                                </StatusBadge>
+                              </div>
+                              <p className="mt-1 text-[11px] text-muted-foreground leading-snug">
+                                {issue.errorSummary}
+                              </p>
+                            </td>
+                            <td className="px-4 py-2.5 font-mono tabular-nums">
+                              <p className="font-medium text-foreground">{issue.dlqCount} queued</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {issue.failoverActive
+                                  ? `Failover → ${issue.failoverTargetName}`
+                                  : "No failover active"}
+                              </p>
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <Button
+                                size="sm"
+                                variant={issue.notifiedAt ? "outline" : "default"}
+                                className="h-7 gap-1 text-[11px]"
+                                onClick={() => handleNotifyTenantAdmin(issue)}
+                              >
+                                <Bell className="h-3 w-3" />
+                                {issue.notifiedAt ? "Notified · Re-Send" : "Notify Tenant Admin"}
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* 18-Category Pool vs. BYOK Adoption Breakdown */}
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-semibold">
+                    18-Category Pool vs. BYOK Fleet Adoption Breakdown
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Live distribution of prop firms operating on PFaaS Shared Pool vs. Bring-Your-Own-Keys across all 18 categories.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {fleetSummary.categoryBreakdown.map((row) => {
+                    const total = row.poolTenants + row.byokTenants;
+                    const byokPct = total > 0 ? Math.round((row.byokTenants / total) * 100) : 0;
+                    return (
+                      <div key={row.categoryId} className="rounded-lg border bg-card p-3 text-xs space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-foreground">{row.shortLabel}</p>
+                            <p className="text-[10px] text-muted-foreground">{row.providerCount} catalog providers</p>
+                          </div>
+                          <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+                            {byokPct}% BYOK
+                          </Badge>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted flex">
+                          <div
+                            className="bg-emerald-500 h-full"
+                            style={{ width: `${100 - byokPct}%` }}
+                          />
+                          <div
+                            className="bg-sky-500 h-full"
+                            style={{ width: `${byokPct}%` }}
+                          />
+                        </div>
+                        <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono tabular-nums">
+                          <span>Pool: {row.poolTenants}</span>
+                          <span>BYOK: {row.byokTenants}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="connectors" className="space-y-4 mt-0">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard label="Total Integrations" value={String(stats.total)} icon={Plug} />
             <MetricCard label="Connected" value={String(stats.connected)} icon={CheckCircle2} tone="positive" />
@@ -493,6 +739,8 @@ export function IntegrationsPage() {
               </CardContent>
             </Card>
           )}
+            </TabsContent>
+          </Tabs>
         </PageContent>
       </PageAsyncBoundary>
 

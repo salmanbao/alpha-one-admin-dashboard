@@ -1630,3 +1630,6 @@ export function evaluateSoftDeclineCascade(input: {
     reason: `Soft decline (${code}) — invisibly cascaded to ${input.fallbackMidName} inside 1.5s window.`,
   };
 }
+
+export * from "./byok-integrations-catalog";
+

@@ -1,25 +1,22 @@
 "use client";
 
 /**
- * M1 — Connector store (spec §5).
+ * M1 — Connector store (Expanded 18-Category BYOK Catalog).
  *
  * Single source of truth for configured connector records. The hub
- * table, the configuration drawer (5.2), the add-connector wizard
- * (5.3) and the activity log (5.4) all render from this store, so a
+ * table, the 4-tab configuration drawer, the 5-step BYOK onboarding
+ * wizard, and the activity log all render from this store so a
  * mutation on one surface updates every other surface instantly.
  *
- * Dummy data only — no network calls. Mutations:
- *  - apply optimistic local updates,
- *  - write an entry through the audit chokepoint (lib/audit.ts),
- *  - are confirmed by the caller via toast,
- *  - mirror into localStorage (demo-persistence) so a reload keeps
- *    the session's changes (reset via topbar → Reset demo session).
+ * Security: `recordAudit()` writes field names and masked fingerprints
+ * only — raw secrets are never logged or echoed to toasts.
  */
 
 import { useEffect, useState } from "react";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { demoConnectorsSchema } from "@/lib/platform/validation";
+import { maskSecretFingerprint } from "@pfaas/platform-core";
 import { getConnectorDefinition } from "./registry";
 import type { ConnectorRecord, HubStatusFilter } from "./types";
 
@@ -32,7 +29,7 @@ const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
 /** Active connectors 24h ago — baseline for the KPI delta chip. */
-const ACTIVE_PREV_24H = 6;
+const ACTIVE_PREV_24H = 8;
 
 function iso(offsetMs: number): string {
   return new Date(Date.now() - offsetMs).toISOString();
@@ -55,6 +52,11 @@ function seedRecords(): ConnectorRecord[] {
       health: "ok",
       latencyMs: 182,
       accountLabel: "Alpha Capital",
+      ownershipMode: "tenant_byok",
+      environment: "live",
+      failoverPriority: 2,
+      webhookSecretFingerprint: "whsec_••••9A2F",
+      subscribedEvents: ["email.bounced", "email.unsubscribed"],
     },
     {
       id: "con-mailchimp",
@@ -71,6 +73,10 @@ function seedRecords(): ConnectorRecord[] {
       health: "ok",
       latencyMs: 240,
       accountLabel: "alpha-capital",
+      ownershipMode: "tenant_byok",
+      environment: "live",
+      failoverPriority: 3,
+      webhookSecretFingerprint: "whsec_••••4C1E",
     },
     {
       id: "con-ga4",
@@ -87,6 +93,8 @@ function seedRecords(): ConnectorRecord[] {
       health: "ok",
       latencyMs: 96,
       accountLabel: "properties/448129017",
+      ownershipMode: "tenant_byok",
+      environment: "live",
     },
     {
       id: "con-meta-pixel",
@@ -104,6 +112,8 @@ function seedRecords(): ConnectorRecord[] {
       health: "warn",
       latencyMs: 610,
       accountLabel: "pixel 1234567890123456",
+      ownershipMode: "tenant_byok",
+      environment: "live",
     },
     {
       id: "con-hubspot",
@@ -120,6 +130,8 @@ function seedRecords(): ConnectorRecord[] {
       eventsPrev24h: 402,
       health: "fail",
       accountLabel: "Alpha Capital CRM",
+      ownershipMode: "tenant_byok",
+      environment: "live",
     },
     {
       id: "con-slack",
@@ -135,6 +147,8 @@ function seedRecords(): ConnectorRecord[] {
       eventsPrev24h: 88,
       health: "ok",
       latencyMs: 133,
+      ownershipMode: "tenant_byok",
+      environment: "live",
     },
     {
       id: "con-discord",
@@ -149,6 +163,8 @@ function seedRecords(): ConnectorRecord[] {
       eventsPrev24h: 39,
       health: "ok",
       latencyMs: 210,
+      ownershipMode: "tenant_byok",
+      environment: "live",
     },
     {
       id: "con-listmonk",
@@ -165,6 +181,50 @@ function seedRecords(): ConnectorRecord[] {
       health: "ok",
       latencyMs: 305,
       accountLabel: "listmonk@alphacapital.io",
+      ownershipMode: "tenant_byok",
+      environment: "live",
+    },
+    {
+      id: "con-postmark",
+      definitionId: "postmark",
+      status: "connected",
+      active: true,
+      eventLogging: true,
+      config: { server_token: "pm_live_demo_8821c4a9", from_email: "alerts@alphacapital.io" },
+      connectedAt: iso(19 * DAY),
+      lastSync: iso(3 * MIN),
+      nextSync: iso(-12 * MIN),
+      events24h: 3420,
+      eventsPrev24h: 3180,
+      health: "ok",
+      latencyMs: 112,
+      accountLabel: "Alpha Transactional Stream",
+      ownershipMode: "tenant_byok",
+      environment: "live",
+      failoverPriority: 1,
+      webhookSecretFingerprint: "whsec_••••7B3D",
+      subscribedEvents: ["Delivery", "Bounce", "SpamComplaint"],
+    },
+    {
+      id: "con-riseworks",
+      definitionId: "riseworks",
+      status: "connected",
+      active: true,
+      eventLogging: true,
+      config: { api_key: "rise_live_demo_9912f3a1", wallet_id: "0x8A91...F4B2", auto_approve_limit_usd: "2500" },
+      connectedAt: iso(27 * DAY),
+      lastSync: iso(6 * MIN),
+      nextSync: iso(-9 * MIN),
+      events24h: 148,
+      eventsPrev24h: 132,
+      health: "ok",
+      latencyMs: 280,
+      accountLabel: "Alpha Treasury Escrow",
+      ownershipMode: "tenant_byok",
+      environment: "live",
+      failoverPriority: 1,
+      webhookSecretFingerprint: "whsec_••••3E8F",
+      subscribedEvents: ["contractor.onboarded", "payout.settled", "payout.failed"],
     },
     {
       id: "con-google-ads",
@@ -176,6 +236,8 @@ function seedRecords(): ConnectorRecord[] {
       events24h: 0,
       eventsPrev24h: 0,
       health: "idle",
+      ownershipMode: "tenant_byok",
+      environment: "sandbox",
     },
     {
       id: "con-sendgrid",
@@ -187,6 +249,8 @@ function seedRecords(): ConnectorRecord[] {
       events24h: 0,
       eventsPrev24h: 0,
       health: "idle",
+      ownershipMode: "tenant_byok",
+      environment: "sandbox",
     },
   ];
 }
@@ -256,12 +320,6 @@ export interface HubKpis {
   needsAttention: number;
 }
 
-/**
- * Hub KPI row. 24h deltas compare against the previous 24h window:
- * events are summed from the records; connector-count deltas come from
- * `added24h` (records connected within the last 24h) since a count has
- * no per-hour series in the dummy data.
- */
 export function getHubKpis(list: ConnectorRecord[] = records): HubKpis {
   const total = list.length;
   const connected = list.filter((r) => r.status !== "disconnected").length;
@@ -283,7 +341,6 @@ export function getHubKpis(list: ConnectorRecord[] = records): HubKpis {
 
   return {
     total,
-    // Total vs. what it was 24h ago (before the recently added rows).
     totalDelta: pct(total, total - added24h),
     connected,
     connectedDelta: pct(connected, Math.max(1, connected - added24h)),
@@ -316,7 +373,7 @@ export function matchesHubFilters(
   }
   if (opts.query.trim()) {
     const q = opts.query.trim().toLowerCase();
-    const haystack = `${def?.name ?? ""} ${def?.category ?? ""} ${def?.authKind ?? ""}`.toLowerCase();
+    const haystack = `${def?.name ?? ""} ${def?.category ?? ""} ${def?.authKind ?? ""} ${(def?.tags ?? []).join(" ")}`.toLowerCase();
     if (!haystack.includes(q)) return false;
   }
   return true;
@@ -334,9 +391,9 @@ function audit(
 ): void {
   recordAudit({
     action,
-    entity: "connector",
+    entity: "integration_connector",
     entityId,
-    module: "marketing",
+    module: "integrations",
     summary,
     severity,
   });
@@ -374,16 +431,28 @@ export function toggleConnectorEventLogging(id: string): boolean {
 }
 
 /**
- * Save config/options from the drawer (5.2). Validates JSON fields
- * before writing; returns the list of invalid field keys (empty = ok).
- * The audit entry records field names only — never values.
+ * Save config/options from the drawer. Validates JSON fields before
+ * writing; returns the list of invalid field keys (empty = ok).
+ * The audit entry records field names and masked fingerprints only —
+ * never raw secrets.
  */
 export function saveConnectorConfig(
   id: string,
   patch: Partial<
     Pick<
       ConnectorRecord,
-      "config" | "active" | "eventLogging" | "nextSync" | "syncFrequency" | "audienceTarget"
+      | "config"
+      | "active"
+      | "eventLogging"
+      | "nextSync"
+      | "syncFrequency"
+      | "audienceTarget"
+      | "ownershipMode"
+      | "environment"
+      | "failoverPriority"
+      | "webhookSecretFingerprint"
+      | "subscribedEvents"
+      | "status"
     >
   >,
 ): string[] {
@@ -409,11 +478,24 @@ export function saveConnectorConfig(
   const changedFields = patch.config
     ? Object.keys(patch.config).filter((k) => rec.config[k] !== patch.config![k])
     : [];
+  const envChange =
+    patch.environment && patch.environment !== rec.environment
+      ? ` · env=${patch.environment}`
+      : "";
+  const modeChange =
+    patch.ownershipMode && patch.ownershipMode !== rec.ownershipMode
+      ? ` · mode=${patch.ownershipMode}`
+      : "";
+  const priorityChange =
+    patch.failoverPriority !== undefined && patch.failoverPriority !== rec.failoverPriority
+      ? ` · failover=#${patch.failoverPriority}`
+      : "";
+
   replace(id, patch);
   audit(
     "Updated connector config",
     id,
-    `${def?.name ?? rec.definitionId} — changed fields: ${changedFields.length > 0 ? changedFields.join(", ") : "options only"}`,
+    `${def?.name ?? rec.definitionId} — changed fields: ${changedFields.length > 0 ? changedFields.join(", ") : "options only"}${envChange}${modeChange}${priorityChange}`,
   );
   emit();
   return [];
@@ -452,32 +534,33 @@ export function disconnectConnector(id: string): void {
   emit();
 }
 
-/** Result of a simulated provider test call. */
+/** Result of a simulated provider dry-run test call. */
 export interface TestResult {
   ok: boolean;
   latencyMs: number;
   message: string;
   accountLabel?: string;
+  probeStages?: Array<{
+    stage: string;
+    passed: boolean;
+    detail: string;
+  }>;
 }
 
 /**
- * Test Connection — simulated round-trip against the *current* form
- * values (no network). Lets the drawer and the wizard test unsaved
- * credentials before committing them. Deterministic rules:
- *  - missing required fields / malformed JSON → failure naming the field,
- *  - a secret shorter than 8 chars → HTTP 401-class failure naming the
- *    invalid field (the wizard's "invalid API key" path),
- *  - an unchanged record already in Error state → the stored provider
- *    message (scope / token class errors),
- *  - otherwise → success with latency and account label.
+ * Test Connection — simulated dry-run probe against current form values.
+ * Returns structured 4-stage telemetry for Step 3 of the 5-step BYOK wizard.
  */
 export function testConnectorValues(
   definitionId: string,
   config: Record<string, string>,
+  opts?: { ownershipMode?: "platform_pool" | "tenant_byok"; environment?: "sandbox" | "live" },
 ): Promise<TestResult> {
   const def = getConnectorDefinition(definitionId);
   const rec = records.find((r) => r.definitionId === definitionId);
-  const latencyMs = 120 + ((definitionId.length * 37) % 380);
+  const latencyMs = 95 + ((definitionId.length * 37) % 290);
+  const env = opts?.environment ?? "live";
+  const isPool = opts?.ownershipMode === "platform_pool";
 
   return new Promise<TestResult>((resolve) => {
     setTimeout(() => {
@@ -489,17 +572,39 @@ export function testConnectorValues(
         });
         return;
       }
+
+      if (isPool) {
+        resolve({
+          ok: true,
+          latencyMs,
+          message: `${def.name} Platform Shared Pool session verified (${env}).`,
+          accountLabel: `PFaaS Pooled Sub-Tenant (${env})`,
+          probeStages: [
+            { stage: "1. Credential Format Valid", passed: true, detail: "Master KMS sub-tenant key injected" },
+            { stage: "2. Auth Handshake", passed: true, detail: `HTTP 200 OK · ${latencyMs}ms (${env})` },
+            { stage: "3. Required Scopes Verified", passed: true, detail: def.dryRunProbeLabel },
+            { stage: "4. Workspace / Account Identity", passed: true, detail: `PFaaS Pooled Sub-Tenant · ${def.name}` },
+          ],
+        });
+        return;
+      }
+
       const missing = def.fields
-        .filter((f) => f.required && !(config[f.key] ?? "").trim())
+        .filter((f) => f.required && f.type !== "boolean" && f.type !== "readonly_copy" && !(config[f.key] ?? "").trim())
         .map((f) => f.label);
       if (missing.length > 0) {
         resolve({
           ok: false,
           latencyMs,
           message: `Missing required credentials: ${missing.join(", ")}.`,
+          probeStages: [
+            { stage: "1. Credential Format Valid", passed: false, detail: `Missing: ${missing.join(", ")}` },
+          ],
         });
         return;
       }
+
+      let secretFingerprint = "verified";
       for (const f of def.fields) {
         if (f.json && config[f.key]) {
           try {
@@ -509,19 +614,30 @@ export function testConnectorValues(
               ok: false,
               latencyMs,
               message: `${f.label} is not valid JSON — the provider rejected it.`,
+              probeStages: [
+                { stage: "1. Credential Format Valid", passed: false, detail: `${f.label} JSON parse failed` },
+              ],
             });
             return;
           }
         }
-        if (f.secret && (config[f.key] ?? "").length < 8) {
-          resolve({
-            ok: false,
-            latencyMs,
-            message: `HTTP 401 invalid credentials — ${f.label} looks too short to be a valid key.`,
-          });
-          return;
+        if (f.secret && (config[f.key] ?? "").trim().length > 0) {
+          if ((config[f.key] ?? "").trim().length < 6) {
+            resolve({
+              ok: false,
+              latencyMs,
+              message: `HTTP 401 invalid credentials — ${f.label} looks too short to be a valid key.`,
+              probeStages: [
+                { stage: "1. Credential Format Valid", passed: true, detail: "Schema validated" },
+                { stage: "2. Auth Handshake", passed: false, detail: `HTTP 401 — ${f.label} rejected` },
+              ],
+            });
+            return;
+          }
+          secretFingerprint = maskSecretFingerprint(config[f.key]);
         }
       }
+
       const unchanged =
         rec !== undefined && JSON.stringify(rec.config) === JSON.stringify(config);
       if (unchanged && rec!.status === "error") {
@@ -529,24 +645,28 @@ export function testConnectorValues(
           ok: false,
           latencyMs,
           message: rec!.lastError ?? `${def.name} rejected the credentials (HTTP 401).`,
+          probeStages: [
+            { stage: "1. Credential Format Valid", passed: true, detail: "Schema validated" },
+            { stage: "2. Auth Handshake", passed: false, detail: rec!.lastError ?? "HTTP 401 Unauthorized" },
+          ],
         });
         return;
       }
-      if (unchanged && rec!.status === "disconnected") {
-        resolve({
-          ok: false,
-          latencyMs,
-          message: "Credentials missing — open Configure and save the connector first.",
-        });
-        return;
-      }
+
+      const acct = rec?.accountLabel ?? `${def.name} (${env === "sandbox" ? "Sandbox" : "Production"})`;
       resolve({
         ok: true,
         latencyMs,
-        message: `${def.name} responded OK.`,
-        accountLabel: rec?.accountLabel ?? `${def.name} workspace`,
+        message: `${def.name} dry-run probe succeeded (${def.dryRunProbeLabel}).`,
+        accountLabel: acct,
+        probeStages: [
+          { stage: "1. Credential Format Valid", passed: true, detail: `KMS fingerprint ${secretFingerprint}` },
+          { stage: "2. Auth Handshake", passed: true, detail: `HTTP 200 OK · ${latencyMs}ms (${env})` },
+          { stage: "3. Required Scopes Verified", passed: true, detail: def.dryRunProbeLabel },
+          { stage: "4. Workspace / Account Identity", passed: true, detail: acct },
+        ],
       });
-    }, 450 + (latencyMs % 300));
+    }, 350 + (latencyMs % 250));
   });
 }
 
@@ -556,11 +676,12 @@ export function testConnector(id: string): Promise<TestResult> {
   if (!rec) {
     return Promise.resolve({ ok: false, latencyMs: 250, message: "Connector not found." });
   }
-  return testConnectorValues(rec.definitionId, rec.config);
+  return testConnectorValues(rec.definitionId, rec.config, {
+    ownershipMode: rec.ownershipMode,
+    environment: rec.environment,
+  });
 }
 
-/** Id of the connector created this session (wizard Finish) — the
- *  activity log (5.4) preselects it in its connector filter. */
 let lastCreatedConnectorId: string | null = null;
 
 export function getLastCreatedConnectorId(): string | null {
@@ -568,8 +689,7 @@ export function getLastCreatedConnectorId(): string | null {
 }
 
 /**
- * Install a connector from the catalog (wizard Finish / JSON import).
- * New records land Connected with event logging on by default.
+ * Install or update a connector from the catalog (5-step BYOK wizard / JSON import).
  */
 export function addConnector(
   definitionId: string,
@@ -578,36 +698,58 @@ export function addConnector(
     eventLogging?: boolean;
     syncFrequency?: ConnectorRecord["syncFrequency"];
     audienceTarget?: string;
+    ownershipMode?: "platform_pool" | "tenant_byok";
+    environment?: "sandbox" | "live";
+    failoverPriority?: number;
+    webhookSecretFingerprint?: string;
+    subscribedEvents?: string[];
+    saveAsDraft?: boolean;
+    accountLabel?: string;
   },
 ): ConnectorRecord | undefined {
   const def = getConnectorDefinition(definitionId);
   if (!def) return undefined;
-  const existing = records.find((r) => r.definitionId === definitionId);
+  const existing = records.find((r) => r.definitionId === def.id);
+  const isDraft = Boolean(opts?.saveAsDraft);
+  const ownershipMode = opts?.ownershipMode ?? "tenant_byok";
+  const environment = opts?.environment ?? "live";
+
   const record: ConnectorRecord = {
-    id: `con-${definitionId}-${Date.now().toString(36)}`,
-    definitionId,
-    status: "connected",
-    active: true,
+    id: existing?.id ?? `con-${def.id}-${Date.now().toString(36)}`,
+    definitionId: def.id,
+    status: isDraft ? "disconnected" : "connected",
+    active: !isDraft,
     eventLogging: opts?.eventLogging ?? true,
     config,
-    connectedAt: new Date().toISOString(),
-    lastSync: new Date().toISOString(),
-    events24h: 0,
-    eventsPrev24h: 0,
-    health: "ok",
-    latencyMs: 200,
+    connectedAt: isDraft ? undefined : new Date().toISOString(),
+    lastSync: isDraft ? undefined : new Date().toISOString(),
+    events24h: existing?.events24h ?? 0,
+    eventsPrev24h: existing?.eventsPrev24h ?? 0,
+    health: isDraft ? "idle" : "ok",
+    latencyMs: isDraft ? undefined : 185,
     syncFrequency: opts?.syncFrequency ?? "hourly",
     audienceTarget: opts?.audienceTarget,
+    ownershipMode,
+    environment,
+    failoverPriority: opts?.failoverPriority,
+    webhookSecretFingerprint: opts?.webhookSecretFingerprint,
+    subscribedEvents: opts?.subscribedEvents,
+    accountLabel: opts?.accountLabel ?? existing?.accountLabel ?? `${def.name} (${environment})`,
   };
-  // Re-installing an existing catalog entry replaces its record.
+
   records = existing
     ? records.map((r) => (r.id === existing.id ? record : r))
     : [record, ...records];
   lastCreatedConnectorId = record.id;
+
+  const secretFields = def.fields
+    .filter((f) => f.secret && config[f.key])
+    .map((f) => `${f.key}=${maskSecretFingerprint(config[f.key])}`);
+
   audit(
-    "Created connector",
+    isDraft ? "Saved connector draft" : "Activated BYOK connector",
     record.id,
-    `${def.name} (${def.category}, ${def.authKind}) connected`,
+    `${def.name} (${def.category}, ${ownershipMode}, ${environment}${opts?.failoverPriority ? `, failover=#${opts.failoverPriority}` : ""}${secretFields.length > 0 ? `, keys: ${secretFields.join(", ")}` : ""})`,
   );
   emit();
   return record;

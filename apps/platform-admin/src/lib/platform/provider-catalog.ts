@@ -317,3 +317,42 @@ export function providerById(providerId: string): Provider | undefined {
 export function providerStatusTone(s: Provider["status"]): "success" | "warning" | "danger" {
   return s === "operational" ? "success" : s === "degraded" ? "warning" : "danger";
 }
+
+/* ------------------------------------------------------------------ */
+/* Canonical 18-Category Catalog Hydration (@pfaas/platform-core)      */
+/* ------------------------------------------------------------------ */
+
+import {
+  BYOK_PROVIDER_CATALOG,
+  INTEGRATION_CATEGORIES,
+  INTEGRATION_CATEGORY_MAP,
+  type CanonicalProviderDefinition,
+  type IntegrationCategoryId,
+} from "@pfaas/platform-core";
+
+export {
+  BYOK_PROVIDER_CATALOG,
+  INTEGRATION_CATEGORIES,
+  INTEGRATION_CATEGORY_MAP,
+  type CanonicalProviderDefinition,
+  type IntegrationCategoryId,
+};
+
+/**
+ * All Hybrid (Pool + BYOK) and Platform-Brokered providers across the
+ * 18 canonical categories governed in the Master Pooled Credential Vault.
+ */
+export const POOLED_CANONICAL_PROVIDERS: readonly CanonicalProviderDefinition[] =
+  BYOK_PROVIDER_CATALOG.filter(
+    (p) =>
+      p.ownershipPolicy === "hybrid_pool_or_byok" ||
+      p.ownershipPolicy === "platform_brokered",
+  );
+
+export const POOLED_CATEGORY_IDS: readonly IntegrationCategoryId[] = Array.from(
+  new Set(POOLED_CANONICAL_PROVIDERS.map((p) => p.category)),
+);
+
+export function getCanonicalProvider(id: string): CanonicalProviderDefinition | undefined {
+  return BYOK_PROVIDER_CATALOG.find((p) => p.id === id || p.legacyRegistryId === id);
+}

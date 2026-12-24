@@ -19,6 +19,7 @@ import { StatusBadge } from "@/components/platform/status";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
+import { usePlatform } from "@/lib/platform/platform-context";
 import {
   DEFAULT_ESIGN_TAX_STATE,
   readEsignTaxState,
@@ -32,9 +33,11 @@ import {
 } from "@pfaas/platform-core";
 import {
   AlertTriangle,
+  ArrowUpRight,
   CheckCircle2,
   Download,
   FileSignature,
+  Plug,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -53,6 +56,7 @@ const tinTone = (s: EsignEnvelopeRecord["tinMatchStatus"]) =>
   s === "verified" ? "success" : s === "expiring_soon" ? "warning" : "muted";
 
 export function EsignTaxIntegrationsPage() {
+  const { navigate } = usePlatform();
   const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const esignVersion = useSyncExternalStore(
     subscribeEsignTax,
@@ -186,6 +190,24 @@ export function EsignTaxIntegrationsPage() {
         }
       />
       <PageContent className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-foreground">
+            <Plug className="h-4 w-4 text-primary shrink-0" />
+            <span>
+              <strong>Synced with BYOK Integrations Hub:</strong> Connect additional E-Sign &amp; Tax vendors (Adobe Sign, Avalara, TaxJar, Stripe Tax) and manage failover chains in one place.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => navigate("marketing-integrations")}
+          >
+            Open Integrations Hub
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
             label="Active E-Sign Provider"

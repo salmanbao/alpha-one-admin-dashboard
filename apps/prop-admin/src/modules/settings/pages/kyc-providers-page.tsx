@@ -147,6 +147,8 @@ import {
   Trash2,
   CheckCircle2,
   Send,
+  ArrowUpRight,
+  Plug,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -1400,7 +1402,7 @@ function EditProviderSheet({
 /* ------------------------------------------------------------------ */
 
 export function KycProvidersPage() {
-  const { tenant } = usePlatform();
+  const { tenant, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
 
   // Stateful provider list — rehydrated from `kyc-provider-config` + `kyc-extensions`
@@ -2024,6 +2026,24 @@ export function KycProvidersPage() {
       />
 
       <PageContent>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-foreground">
+            <Plug className="h-4 w-4 text-primary shrink-0" />
+            <span>
+              <strong>Synced with BYOK Integrations Hub:</strong> Connect additional KYC/AML &amp; Crypto KYT vendors (Persona, Jumio, Shufti Pro, iDenfy, Chainalysis, TRM Labs) and manage failover waterfalls centrally.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => navigate("marketing-integrations")}
+          >
+            Open Integrations Hub
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
         {/* KPI row */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard

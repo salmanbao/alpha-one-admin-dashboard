@@ -1,23 +1,15 @@
 "use client";
 
 /**
- * M1 — Connector Configuration Drawer (spec 5.2).
+ * M1 — 4-Tab Connector Configuration Drawer.
  *
- * A right-side Sheet for inspecting and editing one connector without
- * leaving the hub. Generated from the connector config schema, so every
- * connector gets the same anatomy with provider-specific fields.
- *
- * Regions: drawer header → connection summary → credentials (dynamic
- * form + API-key-format collapsible) → options (active / event logging
- * / audience target / sync frequency) → footer (Test Connection,
- * Disconnect, Save).
- *
- * Dummy data only. Save validates client-side, persists to the local
- * store (which writes an audit entry with field names only) and toasts;
- * Test Connection runs against the current, possibly unsaved values.
+ *  Tab 1 — Credentials & Mode (Sandbox/Live toggle, dynamic fields, options, Payout Rail 2FA step-up)
+ *  Tab 2 — Webhook & Events (tenant-scoped URL + Copy, masked HMAC secret + Rotate, event toggles)
+ *  Tab 3 — Failover & Routing (category failover priority selector & live cascade preview)
+ *  Tab 4 — Activity & DLQ (health telemetry, last error alert, links to DLQ Inspector & Activity Log)
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   Sheet,
   SheetContent,
@@ -26,9 +18,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Label } from "@/components/ui/label";
 import {
@@ -53,9 +47,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { StatusBadge } from "@/components/platform/status";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { recordAudit } from "@/lib/audit";
+import {
+  DEFAULT_FAILOVER_CHAINS,
+  generateHmacSigningSecret,
+  generateTenantWebhookUrl,
+  getFailoverChainsVersion,
+  maskSecretFingerprint,
+  readFailoverChains,
+  setCategoryFailoverOrder,
+  subscribeFailoverChains,
+} from "@pfaas/platform-core";
 import {
   AUTH_KIND_LABEL,
   CONNECTOR_STATUS_LABEL,
@@ -70,9 +84,25 @@ import {
   useConnectorVersion,
   type TestResult,
 } from "./connector-store";
-import { ConfigFieldControl, validateConfig, type FieldErrors } from "./config-fields";
+import {
+  ConfigFieldControl,
+  validateConfig,
+  type FieldErrors,
+} from "./config-fields";
 import { absoluteTime, relativeTime } from "./format";
-import { ChevronDown, Copy, Loader2, Zap } from "lucide-react";
+import {
+  Activity,
+  AlertTriangle,
+  ChevronDown,
+  Copy,
+  FlaskConical,
+  Layers,
+  Loader2,
+  RotateCcw,
+  ShieldAlert,
+  Webhook,
+  Zap,
+} from "lucide-react";
 
 type TestState =
   | { status: "idle" }
@@ -86,7 +116,6 @@ const SYNC_OPTIONS = [
   { value: "daily", label: "Daily" },
 ] as const;
 
-/** Dummy audience targets — replaced by M3 segment options later. */
 const AUDIENCE_OPTIONS = [
   { value: "all-contacts", label: "All contacts" },
   { value: "subscribers", label: "Subscribers" },
@@ -94,68 +123,102 @@ const AUDIENCE_OPTIONS = [
   { value: "trial-users", label: "Trial users" },
 ] as const;
 
-/** Endpoint host from a base URL (custom REST connectors). */
-function endpointHost(url?: string): string {
-  if (!url) return "—";
-  try {
-    return new URL(url).host;
-  } catch {
-    return url;
-  }
-}
+const DEFAULT_WEBHOOK_EVENTS = [
+  "event.succeeded",
+  "event.failed",
+  "status.updated",
+];
 
 export function ConnectorDrawer({
   recordId,
   onClose,
+  onOpenDlqTab,
 }: {
   recordId: string | null;
   onClose: () => void;
+  onOpenDlqTab?: () => void;
 }) {
+  const { tenant, navigate } = usePlatform();
+  const tenantSlug = tenant?.slug ?? "alpha-capital";
   useConnectorVersion();
+
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const failoverVersion = useSyncExternalStore(
+    subscribeFailoverChains,
+    getFailoverChainsVersion,
+    () => 0,
+  );
+  const failoverChains = useMemo(() => {
+    void failoverVersion;
+    return isHydrated ? readFailoverChains() : DEFAULT_FAILOVER_CHAINS;
+  }, [isHydrated, failoverVersion]);
+
   const record = recordId ? getConnector(recordId) : undefined;
   const def = record ? getConnectorDefinition(record.definitionId) : undefined;
 
-  /* Form state — reset whenever a different connector is opened. */
   const [ready, setReady] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
   const [active, setActive] = useState(false);
   const [logging, setLogging] = useState(true);
+  const [environment, setEnvironment] = useState<"sandbox" | "live">("live");
   const [syncFreq, setSyncFreq] = useState<"15m" | "hourly" | "daily">("hourly");
   const [audience, setAudience] = useState("");
+  const [failoverPriority, setFailoverPriority] = useState<string>("1");
+  const [webhookFingerprint, setWebhookFingerprint] = useState<string>("whsec_••••9A2F");
+  const [rawRotatedSecret, setRawRotatedSecret] = useState<string | null>(null);
+  const [subscribedEvents, setSubscribedEvents] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [test, setTest] = useState<TestState>({ status: "idle" });
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [twoFaOpen, setTwoFaOpen] = useState(false);
+  const [twoFaCode, setTwoFaCode] = useState("");
 
   useEffect(() => {
     if (!recordId) return;
     const rec = getConnector(recordId);
     if (!rec) return;
+    const d = getConnectorDefinition(rec.definitionId);
     setValues({ ...rec.config });
     setActive(rec.active);
     setLogging(rec.eventLogging);
+    setEnvironment(rec.environment ?? "live");
     setSyncFreq(rec.syncFrequency ?? "hourly");
     setAudience(rec.audienceTarget ?? "");
+    setFailoverPriority(String(rec.failoverPriority ?? 1));
+    setWebhookFingerprint(rec.webhookSecretFingerprint ?? "whsec_••••9A2F");
+    setRawRotatedSecret(null);
+    setSubscribedEvents(
+      rec.subscribedEvents && rec.subscribedEvents.length > 0
+        ? [...rec.subscribedEvents]
+        : d?.webhookEvents && d.webhookEvents.length > 0
+          ? [...d.webhookEvents]
+          : [...DEFAULT_WEBHOOK_EVENTS],
+    );
     setSaving(false);
     setTest({ status: "idle" });
     setConfirmText("");
+    setTwoFaOpen(false);
+    setTwoFaCode("");
     setReady(false);
-    // Brief skeleton for header, summary and form (spec 5.2 states).
-    const t = setTimeout(() => setReady(true), 300);
+    const t = setTimeout(() => setReady(true), 200);
     return () => clearTimeout(t);
   }, [recordId]);
 
-  /* Live validation — errors render inline and disable Save. */
-  const errors: FieldErrors = validateConfig(def, values);
+  const errors: FieldErrors =
+    record?.ownershipMode === "platform_pool" ? {} : validateConfig(def, values);
 
   const setField = (key: string, v: string) =>
     setValues((prev) => ({ ...prev, [key]: v }));
 
-  const onCopyWebhook = async () => {
-    const url = values.webhook_url ?? record?.config.webhook_url ?? "";
+  const tenantWebhookUrl = def
+    ? generateTenantWebhookUrl(tenantSlug, def.id)
+    : "";
+
+  const onCopyText = async (text: string, label: string) => {
     try {
-      await navigator.clipboard.writeText(url);
-      toast({ title: "Copied", description: "Webhook URL copied to clipboard." });
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Copied", description: `${label} copied to clipboard.` });
     } catch {
       toast({
         title: "Copy failed",
@@ -168,37 +231,39 @@ export function ConnectorDrawer({
   const onTest = async () => {
     if (!def) return;
     setTest({ status: "running" });
-    const res = await testConnectorValues(def.id, values);
+    const res = await testConnectorValues(def.id, values, {
+      ownershipMode: record?.ownershipMode,
+      environment,
+    });
     setTest({ status: res.ok ? "ok" : "fail", ...res });
   };
 
-  const onSave = () => {
+  const commitSave = () => {
     if (!recordId || !def || !record) return;
-    const errs = validateConfig(def, values);
-    if (Object.keys(errs).length > 0) {
-      // Scroll to the first invalid field (spec 5.2 error state).
-      const first = def.fields.find((f) => errs[f.key]);
-      if (first) {
-        document
-          .getElementById(`cfg-${first.key}`)
-          ?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
-      toast({
-        title: "Fix the highlighted fields",
-        description: "The configuration was not saved.",
-        variant: "destructive",
-      });
-      return;
-    }
     setSaving(true);
+    const rank = def.supportsFailover ? Number(failoverPriority) || 1 : undefined;
     const invalidKeys = saveConnectorConfig(recordId, {
       config: values,
       active,
       eventLogging: logging,
+      environment,
       syncFrequency: syncFreq,
-      audienceTarget: def.category === "Email" && audience ? audience : undefined,
+      audienceTarget:
+        def.categoryId === "transactional_email" && audience ? audience : undefined,
+      failoverPriority: rank,
+      webhookSecretFingerprint: webhookFingerprint,
+      subscribedEvents,
     });
+    if (def.supportsFailover && rank) {
+      const currentChain = (failoverChains[def.categoryId] ?? []).filter(
+        (id) => id !== def.id,
+      );
+      const insertIdx = Math.max(0, Math.min(rank - 1, currentChain.length));
+      currentChain.splice(insertIdx, 0, def.id);
+      setCategoryFailoverOrder(def.categoryId, currentChain);
+    }
     setSaving(false);
+    setTwoFaOpen(false);
     if (invalidKeys.length > 0) {
       toast({
         title: "Save failed",
@@ -212,8 +277,28 @@ export function ConnectorDrawer({
     }
     toast({
       title: "Integration saved",
-      description: `${def.name} updated — the audit trail records the changed field names only.`,
+      description: `${def.name} updated (${environment}) — audit trail logged changed field names only.`,
     });
+  };
+
+  const onSave = () => {
+    if (!recordId || !def || !record) return;
+    const errs =
+      record.ownershipMode === "platform_pool" ? {} : validateConfig(def, values);
+    if (Object.keys(errs).length > 0) {
+      toast({
+        title: "Fix the highlighted fields",
+        description: "The configuration was not saved.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (def.requires2FaStepUp || def.categoryId === "payout_rails_treasury") {
+      setTwoFaCode("");
+      setTwoFaOpen(true);
+      return;
+    }
+    commitSave();
   };
 
   const onDisconnect = () => {
@@ -230,29 +315,31 @@ export function ConnectorDrawer({
 
   const open = recordId !== null && record !== undefined;
   const name = def?.name ?? record?.definitionId ?? "";
-  const isEsp = def?.category === "Email";
-  const webhookUrl = values.webhook_url ?? record?.config.webhook_url;
+  const isEsp = def?.categoryId === "transactional_email";
+  const categoryChain = def ? failoverChains[def.categoryId] ?? [] : [];
 
   return (
-    <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SheetContent side="right" className="gap-0 p-0 sm:max-w-lg">
+    <Sheet
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) onClose();
+      }}
+    >
+      <SheetContent side="right" className="gap-0 p-0 sm:max-w-xl">
         {!ready || !record || !def ? (
           <>
             <SheetTitle className="sr-only">Configure connector</SheetTitle>
             <div className="flex flex-col gap-4 p-4" aria-hidden="true">
-            <div className="flex items-center gap-3">
-              <Skeleton className="h-10 w-10 rounded-md" />
-              <div className="space-y-2">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="h-4 w-48" />
+              <div className="flex items-center gap-3">
+                <Skeleton className="h-10 w-10 rounded-md" />
+                <div className="space-y-2">
+                  <Skeleton className="h-5 w-32" />
+                  <Skeleton className="h-4 w-48" />
+                </div>
               </div>
-            </div>
-            <Skeleton className="h-20 w-full rounded-lg" />
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-24 w-full rounded-lg" />
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-32 w-full rounded-lg" />
-            <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-10 w-full rounded-md" />
+              <Skeleton className="h-24 w-full rounded-lg" />
+              <Skeleton className="h-32 w-full rounded-lg" />
             </div>
           </>
         ) : (
@@ -266,15 +353,18 @@ export function ConnectorDrawer({
                 <div className="min-w-0 flex-1">
                   <SheetTitle className="text-base">{name}</SheetTitle>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <Badge variant="outline">{def.category}</Badge>
+                    <Badge variant="outline" className="text-[10px]">
+                      {def.category}
+                    </Badge>
                     <StatusBadge tone={connectorStatusTone(record.status)}>
                       {CONNECTOR_STATUS_LABEL[record.status]}
                     </StatusBadge>
-                    <span className="text-[11px] text-muted-foreground">
-                      {record.connectedAt
-                        ? `Connected ${relativeTime(record.connectedAt)}`
-                        : "Not connected yet"}
-                    </span>
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      {record.ownershipMode === "platform_pool" ? "Platform Pool" : "Tenant BYOK"}
+                    </Badge>
+                    <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                      {environment}
+                    </Badge>
                   </div>
                 </div>
               </div>
@@ -283,166 +373,158 @@ export function ConnectorDrawer({
               </SheetDescription>
             </SheetHeader>
 
-            {/* ───────── Scrollable body ───────── */}
-            <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
-              {/* Connection summary — two-column facts */}
-              <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 rounded-lg border bg-muted/30 p-3 text-xs">
-                <div>
-                  <p className="text-muted-foreground">Auth kind</p>
-                  <p className="font-medium text-foreground">
-                    {AUTH_KIND_LABEL[def.authKind]}
-                  </p>
-                </div>
-                {def.authKind === "oauth2" ? (
-                  <div>
-                    <p className="text-muted-foreground">Scopes</p>
-                    <p className="truncate font-medium text-foreground" title={def.scopes?.join(" ")}>
-                      {def.scopes?.length ? `${def.scopes.length} requested` : "—"}
-                    </p>
-                  </div>
-                ) : def.authKind === "custom_rest" ? (
-                  <div>
-                    <p className="text-muted-foreground">Endpoint host</p>
-                    <p className="truncate font-medium text-foreground">
-                      {endpointHost(values.base_url ?? record.config.base_url)}
-                    </p>
-                  </div>
-                ) : (
-                  <div>
-                    <p className="text-muted-foreground">Credentials</p>
-                    <p className="font-medium text-foreground">
-                      {Object.keys(record.config).length} field
-                      {Object.keys(record.config).length === 1 ? "" : "s"} stored
-                    </p>
-                  </div>
-                )}
-                {def.authKind === "webhook" ? (
-                  <div className="col-span-2">
-                    <p className="text-muted-foreground">Webhook URL</p>
-                    <div className="flex items-center gap-1.5">
-                      <code className="truncate rounded bg-background px-1 py-0.5 text-[11px]">
-                        {webhookUrl || "—"}
-                      </code>
+            {/* ───────── 4-Tab Body ───────── */}
+            <div className="flex-1 overflow-y-auto px-4 py-4">
+              <Tabs defaultValue="credentials" className="space-y-4">
+                <TabsList className="grid w-full grid-cols-4">
+                  <TabsTrigger value="credentials" className="text-xs">
+                    Credentials
+                  </TabsTrigger>
+                  <TabsTrigger value="webhooks" className="text-xs">
+                    Webhook
+                  </TabsTrigger>
+                  <TabsTrigger value="failover" className="text-xs">
+                    Failover
+                  </TabsTrigger>
+                  <TabsTrigger value="activity" className="text-xs">
+                    Activity
+                  </TabsTrigger>
+                </TabsList>
+
+                {/* Tab 1 — Credentials & Mode */}
+                <TabsContent value="credentials" className="mt-0 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 p-3">
+                    <div className="flex items-center gap-2 text-xs">
+                      <FlaskConical className="h-3.5 w-3.5 text-primary" />
+                      <span className="font-medium text-foreground">Environment</span>
+                    </div>
+                    <div className="flex items-center gap-1 rounded-md border bg-background p-0.5">
                       <Button
+                        type="button"
                         size="sm"
-                        variant="ghost"
-                        className="h-6 px-1.5"
-                        onClick={() => void onCopyWebhook()}
-                        disabled={!webhookUrl}
-                        aria-label="Copy webhook URL"
+                        variant={environment === "sandbox" ? "default" : "ghost"}
+                        className="h-7 px-2.5 text-xs"
+                        disabled={!def.supportsSandbox}
+                        onClick={() => setEnvironment("sandbox")}
                       >
-                        <Copy className="h-3 w-3" />
+                        Sandbox
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={environment === "live" ? "default" : "ghost"}
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => setEnvironment("live")}
+                      >
+                        Production
                       </Button>
                     </div>
                   </div>
-                ) : null}
-                <div>
-                  <p className="text-muted-foreground">Last sync</p>
-                  <p className="font-medium text-foreground" title={absoluteTime(record.lastSync)}>
-                    {relativeTime(record.lastSync)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Next sync</p>
-                  <p className="font-medium text-foreground" title={absoluteTime(record.nextSync)}>
-                    {record.nextSync && record.active
-                      ? relativeTime(record.nextSync).replace("ago", "from now").replace("just now", "due")
-                      : "—"}
-                  </p>
-                </div>
-              </div>
 
-              {/* Credentials — one control per schema entry */}
-              <section className="space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Credentials
-                </h3>
-                {def.fields.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    This connector stores no local credentials.
-                  </p>
-                ) : (
-                  <div className="space-y-3.5">
-                    {def.fields.map((f) => (
-                      <ConfigFieldControl
-                        key={f.key}
-                        field={f}
-                        idPrefix="cfg"
-                        value={values[f.key] ?? ""}
-                        error={errors[f.key]}
-                        onChange={(v) => setField(f.key, v)}
+                  {record.ownershipMode === "platform_pool" ? (
+                    <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-muted-foreground">
+                      Managed via PFaaS Shared Pool subaccount credentials. No local tenant keys stored.
+                    </div>
+                  ) : (
+                    <div className="space-y-3.5">
+                      {def.fields.map((f) => (
+                        <ConfigFieldControl
+                          key={f.key}
+                          field={f}
+                          idPrefix="cfg"
+                          value={values[f.key] ?? ""}
+                          error={errors[f.key]}
+                          onChange={(v) => setField(f.key, v)}
+                        />
+                      ))}
+                    </div>
+                  )}
+
+                  {def.secretExample ? (
+                    <Collapsible className="rounded-lg border">
+                      <CollapsibleTrigger
+                        type="button"
+                        className="flex w-full items-center justify-between px-3 py-2 text-start text-xs font-medium text-foreground hover:bg-muted/50"
+                      >
+                        API key format for {def.name}
+                        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                      </CollapsibleTrigger>
+                      <CollapsibleContent>
+                        <pre className="overflow-x-auto border-t bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+                          {def.secretExample}
+                        </pre>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  ) : null}
+
+                  {/* Options */}
+                  <div className="space-y-2.5 rounded-lg border p-3">
+                    <label className="flex cursor-pointer items-center justify-between gap-3">
+                      <span>
+                        <span className="block text-sm font-medium text-foreground">
+                          Is Active
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Dispatch traffic through this connector.
+                        </span>
+                      </span>
+                      <Switch
+                        checked={active}
+                        onCheckedChange={setActive}
+                        disabled={record.status === "disconnected"}
+                        aria-label="Is active"
                       />
-                    ))}
+                    </label>
+                    <label className="flex cursor-pointer items-center justify-between gap-3">
+                      <span>
+                        <span className="block text-sm font-medium text-foreground">
+                          Enable Event Logging
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          Record delivery latency and capture DLQ failures.
+                        </span>
+                      </span>
+                      <Switch
+                        checked={logging}
+                        onCheckedChange={setLogging}
+                        aria-label="Enable event logging"
+                      />
+                    </label>
                   </div>
-                )}
 
-                {def.secretExample ? (
-                  <Collapsible className="rounded-lg border">
-                    <CollapsibleTrigger
-                      type="button"
-                      className="flex w-full items-center justify-between px-3 py-2 text-start text-xs font-medium text-foreground hover:bg-muted/50"
-                    >
-                      API key format for this platform
-                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <pre className="overflow-x-auto border-t bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
-                        {def.secretExample}
-                      </pre>
-                    </CollapsibleContent>
-                  </Collapsible>
-                ) : null}
-              </section>
-
-              {/* Options */}
-              <section className="space-y-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Options
-                </h3>
-                <div className="space-y-2.5 rounded-lg border p-3">
-                  <label className="flex cursor-pointer items-center justify-between gap-3">
-                    <span>
-                      <span className="block text-sm font-medium text-foreground">Is Active</span>
-                      <span className="text-[11px] text-muted-foreground">
-                        Dispatch events through this connector.
-                      </span>
-                    </span>
-                    <Switch
-                      checked={active}
-                      onCheckedChange={setActive}
-                      disabled={record.status === "disconnected"}
-                      aria-label="Is active"
-                    />
-                  </label>
-                  <label className="flex cursor-pointer items-center justify-between gap-3">
-                    <span>
-                      <span className="block text-sm font-medium text-foreground">
-                        Enable Event Logging
-                      </span>
-                      <span className="text-[11px] text-muted-foreground">
-                        Keep a queryable trail of every delivery and sync.
-                      </span>
-                    </span>
-                    <Switch
-                      checked={logging}
-                      onCheckedChange={setLogging}
-                      aria-label="Enable event logging"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {isEsp ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {isEsp ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="cfg-audience" className="text-xs font-medium">
+                          Default audience target
+                        </Label>
+                        <Select value={audience} onValueChange={setAudience}>
+                          <SelectTrigger id="cfg-audience" className="w-full">
+                            <SelectValue placeholder="No default target" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {AUDIENCE_OPTIONS.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : null}
                     <div className="space-y-1.5">
-                      <Label htmlFor="cfg-audience" className="text-xs font-medium">
-                        Default audience sync target
+                      <Label htmlFor="cfg-sync" className="text-xs font-medium">
+                        Sync frequency
                       </Label>
-                      <Select value={audience} onValueChange={setAudience}>
-                        <SelectTrigger id="cfg-audience" className="w-full">
-                          <SelectValue placeholder="No default target" />
+                      <Select
+                        value={syncFreq}
+                        onValueChange={(v) => setSyncFreq(v as typeof syncFreq)}
+                      >
+                        <SelectTrigger id="cfg-sync" className="w-full">
+                          <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {AUDIENCE_OPTIONS.map((o) => (
+                          {SYNC_OPTIONS.map((o) => (
                             <SelectItem key={o.value} value={o.value}>
                               {o.label}
                             </SelectItem>
@@ -450,43 +532,276 @@ export function ConnectorDrawer({
                         </SelectContent>
                       </Select>
                     </div>
-                  ) : null}
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cfg-sync" className="text-xs font-medium">
-                      Sync frequency
-                    </Label>
-                    <Select
-                      value={syncFreq}
-                      onValueChange={(v) => setSyncFreq(v as typeof syncFreq)}
-                    >
-                      <SelectTrigger id="cfg-sync" className="w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SYNC_OPTIONS.map((o) => (
-                          <SelectItem key={o.value} value={o.value}>
-                            {o.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                   </div>
-                </div>
-              </section>
+                </TabsContent>
+
+                {/* Tab 2 — Webhook & Events */}
+                <TabsContent value="webhooks" className="mt-0 space-y-4">
+                  <div className="rounded-lg border bg-card p-3.5 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Webhook className="h-4 w-4 text-primary" />
+                      Tenant-Scoped Inbound Webhook
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Ingress Endpoint URL</Label>
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          readOnly
+                          value={tenantWebhookUrl}
+                          className="bg-muted/40 font-mono text-xs"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void onCopyText(tenantWebhookUrl, "Webhook URL")}
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs">HMAC-SHA256 Signing Secret</Label>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => {
+                            const rotated = generateHmacSigningSecret(def.id);
+                            setRawRotatedSecret(rotated);
+                            setWebhookFingerprint(maskSecretFingerprint(rotated));
+                            recordAudit({
+                              action: "Rotated connector HMAC signing secret",
+                              entity: "integration_connector",
+                              entityId: record.id,
+                              module: "integrations",
+                              summary: `Generated new HMAC secret (${maskSecretFingerprint(rotated)}) for ${def.name}.`,
+                              severity: "warning",
+                            });
+                            toast({
+                              title: "Signing secret rotated",
+                              description: `Fingerprint ${maskSecretFingerprint(rotated)} ready — click Save to persist.`,
+                            });
+                          }}
+                        >
+                          <RotateCcw className="me-1 h-3 w-3" /> Rotate
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          readOnly
+                          value={webhookFingerprint}
+                          className="bg-muted/40 font-mono text-xs"
+                        />
+                        {rawRotatedSecret ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              void onCopyText(rawRotatedSecret, "New HMAC signing secret")
+                            }
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                        ) : null}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Only the masked fingerprint is retained in the UI. Rotate to generate and copy a fresh key.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border bg-card p-3.5 space-y-2.5">
+                    <p className="text-xs font-semibold text-foreground">
+                      Subscribed Webhook Events
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(def.webhookEvents && def.webhookEvents.length > 0
+                        ? def.webhookEvents
+                        : DEFAULT_WEBHOOK_EVENTS
+                      ).map((ev) => (
+                        <label
+                          key={ev}
+                          className="flex cursor-pointer items-center gap-2 rounded-md border bg-muted/20 px-2.5 py-1.5 text-xs"
+                        >
+                          <Checkbox
+                            checked={subscribedEvents.includes(ev)}
+                            onCheckedChange={() =>
+                              setSubscribedEvents((prev) =>
+                                prev.includes(ev)
+                                  ? prev.filter((x) => x !== ev)
+                                  : [...prev, ev],
+                              )
+                            }
+                          />
+                          <code className="font-mono text-[11px]">{ev}</code>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {/* Tab 3 — Failover & Routing */}
+                <TabsContent value="failover" className="mt-0 space-y-4">
+                  <div className="rounded-lg border bg-card p-3.5 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                      <Layers className="h-4 w-4 text-primary" />
+                      Category Failover Chain ({def.category})
+                    </div>
+                    {def.supportsFailover ? (
+                      <>
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">Priority in Cascade</Label>
+                          <Select
+                            value={failoverPriority}
+                            onValueChange={setFailoverPriority}
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="1">Primary (Priority 1)</SelectItem>
+                              <SelectItem value="2">Secondary Fallback (Priority 2)</SelectItem>
+                              <SelectItem value="3">Tertiary Fallback (Priority 3)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-1.5 border-t pt-3">
+                          <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Active Category Cascade Order
+                          </p>
+                          <ol className="space-y-1.5">
+                            {categoryChain.map((pid, idx) => {
+                              const pDef = getConnectorDefinition(pid);
+                              const isSelf = pid === def.id;
+                              return (
+                                <li
+                                  key={pid}
+                                  className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-xs ${
+                                    isSelf
+                                      ? "border-primary/40 bg-primary/5 font-medium"
+                                      : "bg-muted/20"
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <span className="flex h-5 w-5 items-center justify-center rounded bg-muted font-mono text-[10px] font-semibold">
+                                      {idx + 1}
+                                    </span>
+                                    {pDef?.name ?? pid}
+                                  </span>
+                                  <Badge variant={idx === 0 ? "default" : "outline"} className="text-[10px]">
+                                    {idx === 0 ? "Primary" : `Fallback #${idx}`}
+                                  </Badge>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        </div>
+                      </>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {def.category} connectors operate independently without automatic failover cascading.
+                      </p>
+                    )}
+                  </div>
+                </TabsContent>
+
+                {/* Tab 4 — Activity & DLQ */}
+                <TabsContent value="activity" className="mt-0 space-y-4">
+                  <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3 text-xs">
+                    <div>
+                      <p className="text-muted-foreground">Auth Method</p>
+                      <p className="font-medium text-foreground">
+                        {AUTH_KIND_LABEL[def.authKind]}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">P95 Latency</p>
+                      <p className="font-mono font-medium tabular-nums text-foreground">
+                        {record.latencyMs ? `${record.latencyMs} ms` : "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Events (24h)</p>
+                      <p className="font-mono font-medium tabular-nums text-foreground">
+                        {record.events24h.toLocaleString("en-US")}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Last Sync</p>
+                      <p
+                        className="font-medium text-foreground"
+                        title={absoluteTime(record.lastSync)}
+                      >
+                        {relativeTime(record.lastSync)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {record.lastError ? (
+                    <div
+                      role="alert"
+                      className="rounded-lg border border-rose-500/40 bg-rose-500/5 p-3 text-xs space-y-1"
+                    >
+                      <p className="flex items-center gap-1.5 font-semibold text-rose-700 dark:text-rose-400">
+                        <AlertTriangle className="h-3.5 w-3.5" />
+                        Last Provider Error
+                      </p>
+                      <p className="text-muted-foreground">{record.lastError}</p>
+                      {record.lastErrorAt ? (
+                        <p className="text-[11px] text-muted-foreground">
+                          Observed {relativeTime(record.lastErrorAt)}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        onClose();
+                        if (onOpenDlqTab) onOpenDlqTab();
+                      }}
+                    >
+                      <Webhook className="me-1.5 h-3.5 w-3.5" />
+                      Open Webhook DLQ Inspector
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        onClose();
+                        navigate("connector-activity");
+                      }}
+                    >
+                      <Activity className="me-1.5 h-3.5 w-3.5" />
+                      View Connector Activity Log
+                    </Button>
+                  </div>
+                </TabsContent>
+              </Tabs>
             </div>
 
             {/* ───────── Footer ───────── */}
-            <SheetFooter className="gap-2 border-t">
-              {/* Test result — rendered inline before any save */}
+            <SheetFooter className="gap-2 border-t px-4 py-3">
               {test.status === "running" ? (
                 <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Testing connection with the
-                  current values…
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Running{" "}
+                  {def.dryRunProbeLabel}…
                 </p>
               ) : test.status === "ok" ? (
                 <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/5 px-3 py-2 text-xs">
                   <p className="font-medium text-emerald-700 dark:text-emerald-400">
-                    Connection test passed · {test.latencyMs} ms
+                    Dry-run passed · {test.latencyMs} ms
                   </p>
                   {test.accountLabel ? (
                     <p className="text-muted-foreground">Account: {test.accountLabel}</p>
@@ -498,13 +813,13 @@ export function ConnectorDrawer({
                   className="rounded-lg border border-rose-500/40 bg-rose-500/5 px-3 py-2 text-xs"
                 >
                   <p className="font-medium text-rose-700 dark:text-rose-400">
-                    Connection test failed
+                    Dry-run failed
                   </p>
                   <p className="text-muted-foreground">{test.message}</p>
                 </div>
               ) : null}
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex w-full flex-wrap items-center gap-2">
                 <Button
                   size="sm"
                   variant="outline"
@@ -536,7 +851,7 @@ export function ConnectorDrawer({
                   disabled={saving || Object.keys(errors).length > 0}
                 >
                   {saving ? <Loader2 className="me-1 h-3.5 w-3.5 animate-spin" /> : null}
-                  Save
+                  Save Changes
                 </Button>
               </div>
             </SheetFooter>
@@ -544,7 +859,7 @@ export function ConnectorDrawer({
         )}
       </SheetContent>
 
-      {/* Disconnect — typed confirmation (spec 5.1/5.2) */}
+      {/* Disconnect — typed confirmation */}
       <AlertDialog
         open={disconnectOpen}
         onOpenChange={(o) => {
@@ -578,6 +893,57 @@ export function ConnectorDrawer({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Step-Up 2FA Confirmation Modal for Payout Rails */}
+      <Dialog open={twoFaOpen} onOpenChange={setTwoFaOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-amber-600" />
+              Step-Up 2FA Required for Payout Rail
+            </DialogTitle>
+            <DialogDescription>
+              Saving credentials or disbursement limits on <strong>{name}</strong> requires 6-digit authenticator verification.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="drawer-2fa-code" className="text-xs">
+              6-Digit Authenticator (TOTP) Code
+            </Label>
+            <Input
+              id="drawer-2fa-code"
+              inputMode="numeric"
+              maxLength={6}
+              value={twoFaCode}
+              onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="000000"
+              className="font-mono text-center text-base tracking-[0.35em]"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setTwoFaOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={twoFaCode.length !== 6 || saving}
+              onClick={() => {
+                recordAudit({
+                  action: "Verified Step-Up 2FA on Payout Rail Save",
+                  entity: "integration_connector",
+                  entityId: recordId ?? "payout",
+                  module: "integrations",
+                  summary: `Completed TOTP verification before saving changes to ${name}.`,
+                  severity: "warning",
+                });
+                commitSave();
+              }}
+            >
+              Verify &amp; Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Sheet>
   );
 }

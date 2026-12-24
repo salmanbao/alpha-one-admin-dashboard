@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prop Firm Admin — Complete BYOK External Integrations Catalog &amp; Expansion Blueprint</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian · PFaaS Integrations Marketplace Blueprint · Answer-first hero + 4-metric strip · 6 sections · Space Grotesk + IBM Plex Sans + IBM Plex Mono · Crisp White + Deep Ocean Cyan + Emerald + Warm Ochre · 0px radius · 1 emphasis metric strip · 1 full-bleed ROI band · 2 inline SVG charts (12-category expansion bars + 5-step BYOK connector lifecycle) */
+
+:root {
+  --paper: #FFFFFF;
+  --band: #F0F9FF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #0369A1;
+  --accent-text: #075985;
+  --accent-2: #047857;
+  --accent-2-text: #065F46;
+  --warn-text: #92400E;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  padding: 64px var(--pad-x) 88px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 24px;
+}
+
+main > * { grid-column: 1 / -1; }
+
+h1, h2, h3 {
+  font-family: 'Space Grotesk', sans-serif;
+  color: var(--ink);
+  margin: 0;
+  text-wrap: pretty;
+}
+
+h1 {
+  font-size: clamp(34px, 4.2vw, 50px);
+  font-weight: 700;
+  line-height: 1.09;
+  letter-spacing: -0.028em;
+  max-width: 34ch;
+}
+
+h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin-bottom: 16px;
+}
+
+h3 {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+
+p {
+  margin: 0 0 16px;
+  color: var(--ink2);
+  max-width: 68ch;
+}
+
+p strong { color: var(--ink); font-weight: 600; }
+
+code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  color: var(--accent-text);
+  background: #F0F9FF;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+
+h1 code, h2 code {
+  font-size: 0.82em;
+  padding: 2px 8px;
+}
+
+.deck {
+  font-size: 18px;
+  line-height: 1.55;
+  color: var(--ink2);
+  max-width: 68ch;
+  margin-top: 18px;
+  margin-bottom: 0;
+}
+
+.sec-s {
+  margin-top: 64px;
+  padding-top: 32px;
+  border-top: 1px solid var(--hair);
+}
+
+.sec-first {
+  margin-top: 48px;
+  padding-top: 32px;
+  border-top: 2px solid var(--ink);
+}
+
+.metric-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 36px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hair);
+}
+
+.metric-num {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(36px, 4vw, 48px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+}
+
+.metric-num.cyan { color: var(--accent-text); }
+.metric-num.emerald { color: var(--accent-2-text); }
+.metric-num.amber { color: var(--warn-text); }
+.metric-num.ink { color: var(--ink); }
+
+.metric-desc {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--mute);
+  margin: 0;
+}
+
+.cols-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px 28px;
+  margin-top: 24px;
+}
+
+.col-item {
+  padding-top: 16px;
+  border-top: 1px solid var(--hair);
+}
+
+.col-item p { font-size: 14.5px; margin-bottom: 10px; }
+
+/* Full-bleed band (max 1) */
+.full-band {
+  grid-column: 1 / -1;
+  margin-inline: calc(-1 * var(--pad-x));
+  padding: 48px var(--pad-x);
+  background: var(--band);
+  margin-top: 64px;
+  border-top: 1px solid #BAE6FD;
+  border-bottom: 1px solid #BAE6FD;
+}
+
+/* Open tables (max 3) */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 20px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.46;
+  text-align: left;
+}
+
+thead th {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 10px 10px 10px 0;
+  border-bottom: 2px solid var(--ink);
+  vertical-align: bottom;
+}
+
+tbody td {
+  padding: 11px 10px 11px 0;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+  vertical-align: top;
+}
+
+tbody td strong { color: var(--ink); }
+
+.tag-byok { color: var(--accent-text); font-weight: 600; white-space: nowrap; }
+.tag-hybrid { color: var(--accent-2-text); font-weight: 600; white-space: nowrap; }
+.tag-brokered { color: var(--warn-text); font-weight: 600; white-space: nowrap; }
+
+figure {
+  margin: 32px 0 0;
+  padding: 0;
+}
+
+.fig-title {
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  margin: 0 0 14px;
+}
+
+figcaption {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 10px;
+  line-height: 1.45;
+}
+
+svg.chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+svg.chart .hover-grp { transition: opacity 0.15s ease; }
+svg.chart:hover .hover-grp { opacity: 0.45; }
+svg.chart .hover-grp:hover { opacity: 1; }
+
+blockquote.verdict {
+  margin: 44px 0 0;
+  padding: 0 0 0 24px;
+  border-left: 4px solid var(--accent);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(21px, 2.3vw, 27px);
+  font-weight: 600;
+  line-height: 1.34;
+  color: var(--ink);
+  max-width: 50ch;
+}
+
+@media screen and (max-width: 900px) {
+  .metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cols-3 { grid-template-columns: 1fr; }
+}
+
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child), .metric-strip, .cols-3 { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+}
+</style>
+</head>
+<body>
+<main>
+
+  <header>
+    <h1>Your Prop Firm Admin can scale from 36 existing integrations to 110+ plug-and-play BYOK connectors across 18 categories</h1>
+    <p class="deck">Complete BYOK (Bring-Your-Own-Keys) external integrations audit of commit <code>76658924</code>—inventorying the 15 connectors in <code>registry.ts</code>, 18 enterprise domains in <code>external-integrations.ts</code>, and 14 pooled providers in <code>provider-catalog.ts</code>, and mapping 75+ additional API-key integrations prop firm admins expect in a Tier-1 PFaaS marketplace.</p>
+
+    <div class="metric-strip">
+      <div>
+        <div class="metric-num emerald">36</div>
+        <p class="metric-desc">Unique external providers currently modeled across <code>registry.ts</code> (15), <code>external-integrations.ts</code> (18), and <code>provider-catalog.ts</code> (14)</p>
+      </div>
+      <div>
+        <div class="metric-num cyan">75+</div>
+        <p class="metric-desc">High-demand BYOK API-key integrations you can add—reaching 110+ total connectors across 18 operational categories</p>
+      </div>
+      <div>
+        <div class="metric-num amber">18</div>
+        <p class="metric-desc">End-to-end prop-firm integration categories spanning Trading, Payments, Payouts, KYC/KYT, Email/SMS, Support, Affiliates, Reviews, and BI</p>
+      </div>
+      <div>
+        <div class="metric-num ink">1</div>
+        <p class="metric-desc">Reusable schema-driven connector engine (<code>unified-connector-wizard.tsx</code> + <code>webhook-dlq-inspector.tsx</code>) already built to power all 110+</p>
+      </div>
+    </div>
+  </header>
+
+  <section class="sec-first">
+    <h2>Where your integration marketplace stands today vs. full Tier-1 breadth</h2>
+    <p>In commit <code>76658924</code>, your architecture already has an unusually strong foundation: <code>apps/prop-admin/src/modules/integrations/</code> ships a <strong>Unified Connector Wizard</strong>, <strong>Custom REST Connector Builder</strong>, <strong>Webhook DLQ Inspector</strong>, and <strong>Connector Activity Log</strong>. However, the self-service BYOK catalog in <code>registry.ts</code> currently exposes only <strong>15 connectors</strong> (mostly Email, Ads, and Zapier/n8n), while operational connectors like KYC, Payouts, Payments, and Bridges live in separate pages.</p>
+
+    <figure>
+      <p class="fig-title">Payments, Trading Venues, Support, Messaging, and Accounting hold the largest BYOK expansion upside</p>
+      <svg class="chart" viewBox="0 0 700 480" width="100%" role="img" aria-label="Horizontal stacked bar chart showing existing vs expandable BYOK external providers across 12 major prop-firm integration categories">
+        <!-- Legend -->
+        <rect x="235" y="6" width="14" height="10" fill="#047857"/>
+        <text x="255" y="15" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#0F172A">Already in repo (76658924)</text>
+        <rect x="445" y="6" width="14" height="10" fill="#0369A1"/>
+        <text x="465" y="15" font-family="IBM Plex Sans, sans-serif" font-size="13" fill="#0F172A">New BYOK providers to add</text>
+
+        <line x1="235" y1="34" x2="235" y2="444" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="335" y1="34" x2="335" y2="444" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="435" y1="34" x2="435" y2="444" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="535" y1="34" x2="535" y2="444" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="635" y1="34" x2="635" y2="444" stroke="#CBD5E1" stroke-width="1"/>
+
+        <text x="235" y="462" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569" text-anchor="middle">0</text>
+        <text x="335" y="462" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569" text-anchor="middle">4</text>
+        <text x="435" y="462" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569" text-anchor="middle">8</text>
+        <text x="535" y="462" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569" text-anchor="middle">12</text>
+        <text x="635" y="462" font-family="IBM Plex Mono, monospace" font-size="12" fill="#475569" text-anchor="middle">16 providers</text>
+
+        <!-- Scale: 1 provider = 25px -->
+        <g class="hover-grp">
+          <title>Trading Platforms &amp; Bridges: 4 existing + 10 new (14 total)</title>
+          <text x="223" y="56" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Trading Platforms &amp; Bridges</text>
+          <rect x="235" y="42" width="100" height="18" fill="#047857"/>
+          <rect x="335" y="42" width="250" height="18" fill="#0369A1"/>
+          <text x="595" y="56" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">4 + 10</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Payment Gateways &amp; Local APMs: 3 existing + 10 new (13 total)</title>
+          <text x="223" y="90" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Payment Gateways &amp; APMs</text>
+          <rect x="235" y="76" width="75" height="18" fill="#047857"/>
+          <rect x="310" y="76" width="250" height="18" fill="#0369A1"/>
+          <text x="570" y="90" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">3 + 10</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Email, SMS, WhatsApp &amp; Push: 8 existing + 6 new (14 total)</title>
+          <text x="223" y="124" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Email, SMS, WhatsApp &amp; Push</text>
+          <rect x="235" y="110" width="200" height="18" fill="#047857"/>
+          <rect x="435" y="110" width="150" height="18" fill="#0369A1"/>
+          <text x="595" y="124" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">8 + 6</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Payout Rails &amp; Crypto Treasury: 5 existing + 6 new (11 total)</title>
+          <text x="223" y="158" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Payouts &amp; Crypto Treasury</text>
+          <rect x="235" y="144" width="125" height="18" fill="#047857"/>
+          <rect x="360" y="144" width="150" height="18" fill="#0369A1"/>
+          <text x="520" y="158" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">5 + 6</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>KYC, KYB, AML &amp; On-Chain KYT: 3 existing + 6 new (9 total)</title>
+          <text x="223" y="192" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">KYC / KYB / AML / KYT</text>
+          <rect x="235" y="178" width="75" height="18" fill="#047857"/>
+          <rect x="310" y="178" width="150" height="18" fill="#0369A1"/>
+          <text x="470" y="192" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">3 + 6</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Helpdesk, Live Chat &amp; AI Support: 1 existing (Intercom) + 6 new (7 total)</title>
+          <text x="223" y="226" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Helpdesk &amp; Live Chat</text>
+          <rect x="235" y="212" width="25" height="18" fill="#047857"/>
+          <rect x="260" y="212" width="150" height="18" fill="#0369A1"/>
+          <text x="420" y="226" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">1 + 6</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Ads Pixels, Analytics &amp; Attribution: 3 existing + 6 new (9 total)</title>
+          <text x="223" y="260" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Ads Pixels &amp; Product Analytics</text>
+          <rect x="235" y="246" width="75" height="18" fill="#047857"/>
+          <rect x="310" y="246" width="150" height="18" fill="#0369A1"/>
+          <text x="470" y="260" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">3 + 6</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Accounting, ERP &amp; BI Warehouses: 0 existing + 7 new (7 total)</title>
+          <text x="223" y="294" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Accounting, ERP &amp; BI Sync</text>
+          <rect x="235" y="280" width="4" height="18" fill="#047857"/>
+          <rect x="239" y="280" width="175" height="18" fill="#0369A1"/>
+          <text x="424" y="294" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">0 + 7</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Affiliates &amp; Reviews / Social Proof: 1 existing (Tracknow) + 6 new (7 total)</title>
+          <text x="223" y="328" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Affiliates &amp; Trust Reviews</text>
+          <rect x="235" y="314" width="25" height="18" fill="#047857"/>
+          <rect x="260" y="314" width="150" height="18" fill="#0369A1"/>
+          <text x="420" y="328" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">1 + 6</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>E-Sign, Tax &amp; Legal Compliance: 2 existing + 5 new (7 total)</title>
+          <text x="223" y="362" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">E-Sign &amp; Tax Filing</text>
+          <rect x="235" y="348" width="50" height="18" fill="#047857"/>
+          <rect x="285" y="348" width="125" height="18" fill="#0369A1"/>
+          <text x="420" y="362" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">2 + 5</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Fraud, Chargeback &amp; Anti-Abuse: 2 existing + 5 new (7 total)</title>
+          <text x="223" y="396" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Fraud &amp; Chargeback Defense</text>
+          <rect x="235" y="382" width="50" height="18" fill="#047857"/>
+          <rect x="285" y="382" width="125" height="18" fill="#0369A1"/>
+          <text x="420" y="396" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">2 + 5</text>
+        </g>
+
+        <g class="hover-grp">
+          <title>Market Data, News &amp; Calendar Feeds: 0 existing + 5 new (5 total)</title>
+          <text x="223" y="430" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="500" fill="#0F172A" text-anchor="end">Market Data &amp; News Feeds</text>
+          <rect x="235" y="416" width="4" height="18" fill="#047857"/>
+          <rect x="239" y="416" width="125" height="18" fill="#0369A1"/>
+          <text x="374" y="430" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="600" fill="#075985">0 + 5</text>
+        </g>
+      </svg>
+      <figcaption>Provider counts across the 12 highest-volume categories (6 additional categories—CRM, Automation, Community Bots, SSO/Identity, Observability/SIEM, and Cloud Storage—are detailed in Table 1 below).</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec-s">
+    <h2>Complete 18-category BYOK external integrations catalog for Prop Firm Admins</h2>
+    <p>Every category below supports self-service configuration inside <code>Integrations Hub</code>—where a prop firm admin enters API keys, OAuth credentials, or webhook secrets, clicks <strong>Test Connection</strong>, and activates immediately.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Category &amp; Model</th>
+            <th>Already in Repo (<code>76658924</code>)</th>
+            <th>New BYOK Providers to Offer</th>
+            <th>Admin Inputs (BYOK Credentials)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Transactional Email</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>SendGrid, Postmark, Klaviyo, Mailchimp, Listmonk, Mautic, phpList</td>
+            <td><strong>Resend</strong>, <strong>AWS SES</strong>, <strong>Mailgun</strong>, <strong>Brevo (Sendinblue)</strong>, <strong>Customer.io</strong>, <strong>Custom SMTP</strong></td>
+            <td>API Key / SMTP Host+Port, Verified Sending Domain (DKIM/SPF), Default From Address, Failover Priority.</td>
+          </tr>
+          <tr>
+            <td><strong>2. SMS, WhatsApp &amp; Push</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>Twilio (platform catalog only)</td>
+            <td><strong>Twilio SMS/WhatsApp</strong>, <strong>Meta WhatsApp Cloud API</strong>, <strong>Vonage</strong>, <strong>OneSignal</strong>, <strong>Firebase FCM</strong>, <strong>Pusher</strong></td>
+            <td>Account SID / Auth Token, WhatsApp Business Phone ID, App ID &amp; REST Key, Approved Template IDs.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Payment Gateways &amp; APMs</strong><br><span class="tag-hybrid">Hybrid Pool/BYOK</span></td>
+            <td>BridgerPay, Checkout.com, Match2Pay</td>
+            <td><strong>Stripe</strong>, <strong>NMI</strong>, <strong>Nuvei</strong>, <strong>Adyen</strong>, <strong>Praxis Cashier</strong>, <strong>Paystack</strong>, <strong>Razorpay (UPI)</strong>, <strong>dLocal (PIX/LATAM)</strong>, <strong>Coinbase Commerce</strong>, <strong>B2BinPay</strong></td>
+            <td>Publishable + Secret Key, Merchant ID, Webhook Signing Secret, Supported Currencies, 3DS &amp; Fallback Routing.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Payout Rails &amp; Treasury</strong><br><span class="tag-hybrid">Hybrid Pool/BYOK</span></td>
+            <td>Rise (Riseworks), Wise Business, Confirmo, NOWPayments, PayPal, Skrill</td>
+            <td><strong>Plane / Deel</strong>, <strong>Payoneer</strong>, <strong>Airwallex</strong>, <strong>Fireblocks</strong>, <strong>Copper.co</strong>, <strong>Circle Programmable Wallets</strong></td>
+            <td>API Key + Private Signing Key, Treasury Vault/Wallet ID, Whitelisted IP, Auto-Approve Threshold (\$).</td>
+          </tr>
+          <tr>
+            <td><strong>5. KYC, KYB &amp; AML</strong><br><span class="tag-hybrid">Hybrid Pool/BYOK</span></td>
+            <td>Sumsub, Veriff, ComplyAdvantage</td>
+            <td><strong>Onfido (Entrust)</strong>, <strong>Persona</strong>, <strong>Shufti Pro</strong>, <strong>iDenfy</strong>, <strong>Didit</strong>, <strong>Jumio</strong></td>
+            <td>App Token / Secret Key, Verification Level/Flow ID, Webhook HMAC Secret, Auto-Reject Country List.</td>
+          </tr>
+          <tr>
+            <td><strong>6. On-Chain Crypto KYT</strong><br><span class="tag-hybrid">Hybrid Pool/BYOK</span></td>
+            <td><em>None yet</em></td>
+            <td><strong>Chainalysis KYT</strong>, <strong>TRM Labs</strong>, <strong>Elliptic</strong>, <strong>Scorechain</strong></td>
+            <td>API Key, Risk Score Block Threshold (Severe/High), Supported Chains (TRC20/ERC20/SOL/ARB).</td>
+          </tr>
+          <tr>
+            <td><strong>7. Trading Platforms &amp; Bridges</strong><br><span class="tag-brokered">Brokered / BYOK</span></td>
+            <td>MT5/TradeLocker Bridge, Rithmic &amp; Tradovate, MetaApi</td>
+            <td><strong>cTrader Open API</strong>, <strong>Match-Trader Server API</strong>, <strong>DXTrade</strong>, <strong>CQG</strong>, <strong>ProjectX</strong>, <strong>DAS/Sterling/IBKR</strong>, <strong>Bybit/Binance/OKX/Hyperliquid</strong></td>
+            <td>Manager Login/Password or OAuth Client ID/Secret, Server IP:Port, Group Prefix Mapping, Read-Only vs. Execution Scope.</td>
+          </tr>
+          <tr>
+            <td><strong>8. Market Data &amp; News Feeds</strong><br><span class="tag-brokered">Brokered / BYOK</span></td>
+            <td><em>None yet</em></td>
+            <td><strong>Polygon.io</strong>, <strong>Twelve Data</strong>, <strong>TradingEconomics</strong>, <strong>ForexFactory / MQL5 Calendar</strong>, <strong>LMAX Reference Tick Feed</strong></td>
+            <td>API Key, WebSocket Endpoint, High-Impact News Filter (Red/Orange), Embargo Window Minutes.</td>
+          </tr>
+          <tr>
+            <td><strong>9. E-Signature &amp; Tax Reporting</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>DocuSign, Track1099, TaxBit</td>
+            <td><strong>Dropbox Sign (HelloSign)</strong>, <strong>PandaDoc</strong>, <strong>Adobe Sign</strong>, <strong>Avalara</strong>, <strong>Stripe Tax</strong>, <strong>Tax1099</strong></td>
+            <td>Integration Key / OAuth Token, Funded Agreement Template ID, Webhook Secret, Tax Year Filing Entity EIN.</td>
+          </tr>
+          <tr>
+            <td><strong>10. Helpdesk &amp; Live Chat</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>Intercom (bundled)</td>
+            <td><strong>Zendesk</strong>, <strong>Freshdesk</strong>, <strong>Crisp</strong>, <strong>Help Scout</strong>, <strong>Gorgias</strong>, <strong>Front</strong>, <strong>Tidio</strong></td>
+            <td>Subdomain, API Token, Chat Widget App ID, Identity Verification HMAC Secret (to auto-load trader balance in chat).</td>
+          </tr>
+          <tr>
+            <td><strong>11. Fraud &amp; Chargeback Defense</strong><br><span class="tag-hybrid">Hybrid Pool/BYOK</span></td>
+            <td>Ethoca &amp; Verifi RDR, SEON, Fingerprint</td>
+            <td><strong>Chargeflow</strong>, <strong>Chargebacks911</strong>, <strong>Sift</strong>, <strong>MaxMind GeoIP2 / minFraud</strong>, <strong>Cloudflare Turnstile</strong></td>
+            <td>API Key / License Key, Descriptor Match List, Auto-Refund RDR Ceiling (\$), VPN/Proxy Block Score.</td>
+          </tr>
+          <tr>
+            <td><strong>12. Affiliate &amp; Partner Tracking</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>Tracknow S2S</td>
+            <td><strong>FirstPromoter</strong>, <strong>Impact.com</strong>, <strong>Everflow</strong>, <strong>Scaleo</strong>, <strong>CellXpert</strong>, <strong>Track360</strong></td>
+            <td>API Key, Postback S2S URL Template, Attribution Window (Days), Coupon-to-Partner Sync Toggle.</td>
+          </tr>
+          <tr>
+            <td><strong>13. Reviews &amp; Social Proof</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td><em>None yet</em></td>
+            <td><strong>Trustpilot Business API</strong>, <strong>PropFirmMatch</strong>, <strong>Myfxbook</strong>, <strong>X / Twitter Auto-Post API</strong></td>
+            <td>Business Unit ID, API Key/Secret, Auto-Invite Trigger (e.g., 2 hours after Payout Approved).</td>
+          </tr>
+          <tr>
+            <td><strong>14. Community &amp; Bot Channels</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>Discord Webhook/Bot, Slack Webhook</td>
+            <td><strong>Discord OAuth Role-Sync Bot</strong>, <strong>Telegram Bot API</strong>, <strong>Microsoft Teams</strong>, <strong>Circle.so</strong></td>
+            <td>Bot Token, Guild/Server ID, Role ID Mapping (Evaluated / Funded / VIP), Channel IDs for Payout Proof &amp; Risk Alerts.</td>
+          </tr>
+          <tr>
+            <td><strong>15. Ads Pixels &amp; Product Analytics</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>Meta Pixel / CAPI, Google Ads, GA4</td>
+            <td><strong>TikTok Events API</strong>, <strong>X Ads Pixel</strong>, <strong>Snapchat CAPI</strong>, <strong>PostHog</strong>, <strong>Mixpanel</strong>, <strong>Segment</strong></td>
+            <td>Pixel ID, Server-Side Conversion API Access Token, Test Event Code, Consent-Mode Gating.</td>
+          </tr>
+          <tr>
+            <td><strong>16. External CRM &amp; Automation</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>HubSpot, Zapier, n8n, Custom REST</td>
+            <td><strong>Salesforce</strong>, <strong>Pipedrive</strong>, <strong>GoHighLevel</strong>, <strong>ActiveCampaign</strong>, <strong>Make (Integromat)</strong></td>
+            <td>OAuth / Private App Token, Bi-Directional Field Mapping, Event Subscriptions (Checkout Abandoned, Passed, Breached).</td>
+          </tr>
+          <tr>
+            <td><strong>17. Accounting, ERP &amp; BI Sync</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td><em>None yet</em></td>
+            <td><strong>QuickBooks Online</strong>, <strong>Xero</strong>, <strong>NetSuite</strong>, <strong>Snowflake</strong>, <strong>Google BigQuery</strong>, <strong>AWS S3 / SFTP</strong></td>
+            <td>OAuth Connection, Chart-of-Accounts Mapping (Challenge Fees, Payouts, Chargebacks), Service Account JSON / S3 IAM Role.</td>
+          </tr>
+          <tr>
+            <td><strong>18. Enterprise SSO, KMS &amp; SIEM</strong><br><span class="tag-byok">Pure BYOK</span></td>
+            <td>Okta SSO, Datadog SIEM</td>
+            <td><strong>Microsoft Entra ID (Azure AD)</strong>, <strong>Google Workspace SAML</strong>, <strong>Auth0</strong>, <strong>Splunk</strong>, <strong>Sentry</strong>, <strong>PagerDuty</strong></td>
+            <td>SAML Metadata XML / OIDC Client Secret, Role-to-Group Claim Map, SIEM HEC Token, PagerDuty Routing Key.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="full-band">
+    <h2>The 6 highest-demand BYOK integrations Prop Firm Admins ask for on Day 1</h2>
+    <p>If a prop firm owner migrates onto your platform tomorrow, these six BYOK categories are the first ones they will ask to plug their own API keys into—and most are currently missing from <code>registry.ts</code>.</p>
+
+    <div class="cols-3">
+      <div class="col-item">
+        <h3>1. Omnichannel Alerts (Resend, AWS SES, WhatsApp, OneSignal)</h3>
+        <p>Firms live on high-deliverability transactional emails (credentials, breach warnings, payout receipts) plus instant <strong>WhatsApp / SMS / Push</strong> alerts when a trader hits 80% of daily drawdown. Letting admins paste their own <strong>Resend / AWS SES / Twilio / Meta WhatsApp</strong> keys removes platform-wide IP reputation risk.</p>
+      </div>
+      <div class="col-item">
+        <h3>2. Support Desk with Live Trader Context (Zendesk, Crisp, Intercom)</h3>
+        <p>Support teams waste hours asking traders for their login ID. By letting admins drop in a <strong>Zendesk, Freshdesk, Crisp, or Intercom</strong> API key + HMAC secret, your Trader Portal auto-authenticates the chat widget and injects live equity, drawdown, and payout status directly into the agent sidebar.</p>
+      </div>
+      <div class="col-item">
+        <h3>3. Trustpilot &amp; Discord Role-Sync Bots</h3>
+        <p>Social proof drives prop-firm acquisition. With a <strong>Trustpilot Business API</strong> key, the system automatically sends a verified review invite 2 hours after a payout settles; with a <strong>Discord Bot Token</strong>, funded traders automatically receive the <code>@Funded Trader</code> role and have payout certificates posted to <code>#verified-payouts</code>.</p>
+      </div>
+      <div class="col-item">
+        <h3>4. Server-Side Ad Attribution (TikTok CAPI, Google Ads, Segment)</h3>
+        <p>Browser ad-blockers drop 25–40% of challenge checkout conversions. Expanding beyond Meta Pixel to <strong>TikTok Events API, Google Enhanced Conversions, PostHog, and Segment</strong> via simple Pixel ID + Access Token inputs dramatically lowers a firm's Customer Acquisition Cost (CAC).</p>
+      </div>
+      <div class="col-item">
+        <h3>5. Accounting &amp; BI Sync (Xero, QuickBooks, BigQuery, S3)</h3>
+        <p>Finance teams hate reconciling 50,000 Stripe/crypto challenge receipts and Riseworks payouts by hand. One-click OAuth to <strong>Xero / QuickBooks</strong> (auto-posting daily journal entries) and scheduled <strong>BigQuery / Snowflake / S3</strong> exports turn your Prop Admin into an enterprise finance hub.</p>
+      </div>
+      <div class="col-item">
+        <h3>6. Regional Payment Gateways &amp; Crypto KYT</h3>
+        <p>Every prop firm has its own high-risk merchant accounts (<strong>NMI, Nuvei, Praxis, Stripe, Paystack, Razorpay, dLocal</strong>) and crypto compliance tools (<strong>Chainalysis / TRM Labs / Fireblocks</strong>). Allowing BYOK merchant credentials with automatic failover routing prevents single-processor freezes from halting firm revenue.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>How to build 75+ BYOK integrations without building 75 custom UIs</h2>
+    <p>You already have the right architectural pattern inside <code>apps/prop-admin/src/modules/integrations/</code> (<code>config-fields.tsx</code>, <code>unified-connector-wizard.tsx</code>, and <code>webhook-dlq-inspector.tsx</code>). Standardize every new integration onto a single declarative JSON manifest so adding a new provider takes hours, not weeks.</p>
+
+    <figure>
+      <p class="fig-title">One schema-driven 5-step BYOK lifecycle powers all 110+ external integrations uniformly</p>
+      <svg class="chart" viewBox="0 0 700 176" width="100%" role="img" aria-label="5-step horizontal BYOK connector lifecycle flow from Provider Selection to Vault Encryption, Live Dry-Run Test, Signed Webhook Provisioning, and DLQ Monitoring">
+        <rect x="8" y="34" width="122" height="92" fill="#F0F9FF" stroke="#0369A1" stroke-width="1.5"/>
+        <text x="69" y="60" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#075985" text-anchor="middle">STEP 1</text>
+        <text x="69" y="82" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">Pick Provider</text>
+        <text x="69" y="102" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#475569" text-anchor="middle">18-cat marketplace</text>
+
+        <line x1="130" y1="80" x2="146" y2="80" stroke="#0369A1" stroke-width="2"/>
+        <polygon points="146,75 154,80 146,85" fill="#0369A1"/>
+
+        <rect x="154" y="34" width="122" height="92" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
+        <text x="215" y="60" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#075985" text-anchor="middle">STEP 2</text>
+        <text x="215" y="82" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">Paste Keys</text>
+        <text x="215" y="102" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#475569" text-anchor="middle">KMS Vault · Masked</text>
+
+        <line x1="276" y1="80" x2="292" y2="80" stroke="#0369A1" stroke-width="2"/>
+        <polygon points="292,75 300,80 292,85" fill="#0369A1"/>
+
+        <rect x="300" y="34" width="122" height="92" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
+        <text x="361" y="60" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#075985" text-anchor="middle">STEP 3</text>
+        <text x="361" y="82" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">Dry-Run Test</text>
+        <text x="361" y="102" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#475569" text-anchor="middle">Ping · Scope check</text>
+
+        <line x1="422" y1="80" x2="438" y2="80" stroke="#0369A1" stroke-width="2"/>
+        <polygon points="438,75 446,80 438,85" fill="#0369A1"/>
+
+        <rect x="446" y="34" width="122" height="92" fill="#FFFFFF" stroke="#0369A1" stroke-width="1.5"/>
+        <text x="507" y="60" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#075985" text-anchor="middle">STEP 4</text>
+        <text x="507" y="82" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#0F172A" text-anchor="middle">Route &amp; Hook</text>
+        <text x="507" y="102" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#475569" text-anchor="middle">Signed URL · Failover</text>
+
+        <line x1="568" y1="80" x2="584" y2="80" stroke="#0369A1" stroke-width="2"/>
+        <polygon points="584,75 592,80 584,85" fill="#0369A1"/>
+
+        <rect x="592" y="34" width="100" height="92" fill="#075985" stroke="#075985" stroke-width="1.5"/>
+        <text x="642" y="60" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="#BAE6FD" text-anchor="middle">STEP 5</text>
+        <text x="642" y="82" font-family="Space Grotesk, sans-serif" font-size="14" font-weight="700" fill="#FFFFFF" text-anchor="middle">Monitor</text>
+        <text x="642" y="102" font-family="IBM Plex Sans, sans-serif" font-size="12" fill="#E0F2FE" text-anchor="middle">DLQ · Audit</text>
+      </svg>
+      <figcaption>Standardized BYOK onboarding flow ensuring secret encryption, zero-downtime key rotation, sandbox/live toggle, failover priority, and dead-letter replay across every connector.</figcaption>
+    </figure>
+  </section>
+
+  <section class="sec-s">
+    <h2>Recommended 3-wave rollout &amp; credential ownership governance</h2>
+    <p>Unify all existing integrations from <code>external-integrations.ts</code>, <code>provider-catalog.ts</code>, and <code>registry.ts</code> into one single <strong>Integrations Marketplace</strong> inside <code>apps/prop-admin</code>, then expand in three commercial waves.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Rollout Wave</th>
+            <th>Integrations to Add First</th>
+            <th>Governance &amp; Security Controls</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Wave 1 · Core Ops</strong><br>High Day-1 Demand</td>
+            <td><strong>Resend, AWS SES, Custom SMTP</strong>; <strong>Twilio SMS &amp; Meta WhatsApp</strong>; <strong>Zendesk, Freshdesk, Crisp</strong>; <strong>Trustpilot Business API</strong>; <strong>Discord Role-Sync &amp; Telegram Bots</strong>; <strong>Stripe, NMI, Praxis</strong>.</td>
+            <td>Per-tenant KMS envelope encryption; masked secret display (<code>sk_live_••••9a2f</code>); mandatory 1-click Dry-Run ping before activation; full <code>recordAudit()</code> on key edits.</td>
+          </tr>
+          <tr>
+            <td><strong>Wave 2 · Growth &amp; Finance</strong><br>CAC &amp; Reconciliation</td>
+            <td><strong>TikTok CAPI, PostHog, Segment</strong>; <strong>FirstPromoter, Everflow, Scaleo</strong>; <strong>QuickBooks Online, Xero</strong>; <strong>BigQuery, Snowflake, S3/SFTP</strong>; <strong>Chargeflow, MaxMind, Cloudflare Turnstile</strong>; <strong>Dropbox Sign, PandaDoc</strong>.</td>
+            <td>Auto-generated per-tenant signed webhook URLs (HMAC-SHA256); automatic failover chains (e.g., Postmark → AWS SES, BridgerPay → Stripe); Dead-Letter Queue (DLQ) 1-click replay.</td>
+          </tr>
+          <tr>
+            <td><strong>Wave 3 · Multi-Asset &amp; Enterprise</strong><br>Scale &amp; Compliance</td>
+            <td><strong>cTrader, Match-Trader, DXTrade, CQG, ProjectX, DAS/IBKR, Bybit/Binance/OKX</strong>; <strong>Chainalysis, TRM Labs, Fireblocks, Circle</strong>; <strong>Polygon.io, TradingEconomics</strong>; <strong>Entra ID, Splunk, PagerDuty</strong>.</td>
+            <td>Platform Super Admin controls which categories are <em>Platform-Pooled Only</em> vs. <em>Tenant BYOK Allowed</em> per SaaS plan tier (e.g., BYOK Payment/KYC unlocked on Enterprise tier).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <blockquote class="verdict">Consolidate your 36 scattered connectors into one unified BYOK Marketplace, then add Wave 1–3 providers using your existing schema-driven wizard to rival Axcera's 100+ integration ecosystem.</blockquote>
+  </section>
+
+</main>
+</body>
+</html>

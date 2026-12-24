@@ -42,7 +42,8 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "@/hooks/use-toast";
 import { relativeTime } from "@/modules/integrations/format";
 import { recordAudit } from "@/lib/audit";
-import { Server, Plus, RefreshCw, ShieldCheck, KeyRound, Send } from "lucide-react";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { ArrowUpRight, Server, Plus, Plug, RefreshCw, ShieldCheck, KeyRound, Send } from "lucide-react";
 import {
   addProvider,
   listProviders,
@@ -64,6 +65,7 @@ const tone = (s: string): "success" | "danger" | "warning" | "muted" =>
         : "muted";
 
 export function ChannelProvidersPage() {
+  const { navigate } = usePlatform();
   const [, tick] = useState(0);
   const refresh = () => tick((n) => n + 1);
   const providers = listProviders();
@@ -229,6 +231,24 @@ export function ChannelProvidersPage() {
         }
       />
       <PageContent>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-foreground">
+            <Plug className="h-4 w-4 text-primary shrink-0" />
+            <span>
+              <strong>Synced with BYOK Integrations Hub:</strong> Configure Postmark, Resend, AWS SES, Twilio, WATI, OneSignal &amp; multi-provider failover cascades in the unified marketplace.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => navigate("marketing-integrations")}
+          >
+            Open Integrations Hub
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard label="Providers" value={String(providers.length)} />
           <MetricCard

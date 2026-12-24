@@ -1,25 +1,15 @@
 "use client";
 
 /**
- * M1 — Integrations Hub (spec 5.1).
+ * M1 — Unified 18-Category BYOK Integrations Marketplace & Hub.
  *
- * The single inventory of every configured third-party connection.
- * Answers three questions at a glance: what is connected, is it
- * healthy, and what needs attention. Default landing view for the
- * Marketing > Integrations navigation group.
- *
- * Regions: PageHeader (New Connection / Import Config / Docs) →
- * KPI row (4 MetricCards with 24h deltas) → toolbar (debounced search,
- * category multiselect, status segmented control, Table/Cards toggle,
- * Export CSV) → saved-views bar → DataTable (or cards) with optimistic
- * switches, health dot, row actions → disconnect AlertDialog with typed
- * confirmation.
- *
- * Dummy data only — no network calls. Every mutation updates the local
- * connector store, writes an audit entry and confirms via toast.
+ * Unifies all 140+ external BYOK & Pooled integrations across 18 canonical
+ * categories into one searchable marketplace, live Failover Chain Manager,
+ * responsive Configured Inventory (`hidden md:block` DataTable + `md:hidden`
+ * mobile cards), 10-Domain Control Plane & Bots, and Live Webhook DLQ Inspector.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
@@ -30,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -64,16 +55,39 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { useSavedViews } from "@/lib/platform/saved-views";
+import {
+  DEFAULT_BYOK_ENTITLEMENT_POLICY,
+  DEFAULT_FAILOVER_CHAINS,
+  INTEGRATION_CATEGORIES,
+  getByokEntitlementsVersion,
+  getFailoverChainsVersion,
+  getMasterVaultVersion,
+  readByokEntitlementPolicy,
+  readFailoverChains,
+  readMasterVaultMap,
+  resolveTenantCategoryAccess,
+  setCategoryFailoverOrder,
+  subscribeByokEntitlements,
+  subscribeFailoverChains,
+  subscribeMasterVault,
+  type IntegrationCategoryId,
+  type OwnershipPolicy,
+  type RolloutWave,
+  type SaasPlanTier,
+} from "@pfaas/platform-core";
 import {
   CONNECTOR_CATEGORIES,
   AUTH_KIND_LABEL,
   CONNECTOR_STATUS_LABEL,
   connectorStatusTone,
   type ConnectorCategory,
+  type ConnectorDefinition,
   type ConnectorRecord,
   type HubPreset,
   type HubStatusFilter,
@@ -90,7 +104,6 @@ import {
   toggleConnectorEventLogging,
   useConnectorVersion,
 } from "../connector-store";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConnectorDrawer } from "../connector-drawer";
 import { AddConnectorWizard } from "../add-connector-wizard";
 import { ExternalIntegrationsSuite } from "../components/external-integrations-suite";
@@ -98,15 +111,23 @@ import { WebhookDlqInspector } from "../components/webhook-dlq-inspector";
 import { absoluteTime, relativeTime } from "../format";
 import {
   Activity,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   BookOpen,
   Check,
+  CheckCircle2,
   Download,
+  Layers,
   LayoutGrid,
+  Lock,
   MoreHorizontal,
   Plug,
   Plus,
   Save,
   Search,
+  ShieldCheck,
+  Sparkles,
   Table2,
   Upload,
   X,
@@ -114,8 +135,7 @@ import {
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
-/* Per-user filter/view persistence (spec 5.1: persists to the         */
-/* saved-views store per user)                                         */
+/* Per-user filter/view persistence                                    */
 /* ------------------------------------------------------------------ */
 
 interface HubState {
@@ -177,11 +197,10 @@ function saveHubState(userId: string, state: HubState): void {
   try {
     window.localStorage.setItem(hubStorageKey(userId), JSON.stringify(state));
   } catch {
-    /* quota / private mode — filter persistence is best-effort */
+    /* ignore */
   }
 }
 
-/** Serialize filters into the saved-views record shape. */
 function serializeFilters(s: HubState): Record<string, string> {
   return {
     search: s.search,
@@ -215,6 +234,16 @@ function deserializeFilters(f: Record<string, string>): HubState {
   };
 }
 
+function inferTenantPlanTier(slug?: string): SaasPlanTier {
+  if (!slug) return "growth";
+  const s = slug.toLowerCase();
+  if (s.includes("enterprise") || s.includes("apex") || s.includes("institutional")) {
+    return "enterprise";
+  }
+  if (s.includes("starter")) return "starter";
+  return "growth";
+}
+
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
 /* ------------------------------------------------------------------ */
@@ -226,7 +255,6 @@ const HEALTH_DOT: Record<ConnectorRecord["health"], { className: string; label: 
   idle: { className: "bg-slate-400", label: "Idle" },
 };
 
-/** Health dot with pulsing test state + last-failure tooltip. */
 function HealthDot({
   record,
   testing,
@@ -258,7 +286,6 @@ function HealthDot({
   );
 }
 
-/** Connector icon + name + category badge (table + cards). */
 function ConnectorCell({ record }: { record: ConnectorRecord }) {
   const def = getConnectorDefinition(record.definitionId);
   const Icon = def?.icon ?? Plug;
@@ -268,10 +295,20 @@ function ConnectorCell({ record }: { record: ConnectorRecord }) {
         <Icon className="h-3.5 w-3.5 text-foreground" />
       </div>
       <div className="min-w-0">
-        <p className="truncate text-sm font-medium text-foreground">
-          {def?.name ?? record.definitionId}
+        <div className="flex items-center gap-1.5">
+          <p className="truncate text-sm font-medium text-foreground">
+            {def?.name ?? record.definitionId}
+          </p>
+          {record.environment === "sandbox" ? (
+            <Badge variant="outline" className="px-1 py-0 font-mono text-[9px]">
+              SANDBOX
+            </Badge>
+          ) : null}
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          {def?.category ?? "Custom"} ·{" "}
+          {record.ownershipMode === "platform_pool" ? "Pool" : "BYOK"}
         </p>
-        <p className="text-[11px] text-muted-foreground">{def?.category ?? "Custom"}</p>
       </div>
     </div>
   );
@@ -282,33 +319,107 @@ function ConnectorCell({ record }: { record: ConnectorRecord }) {
 /* ------------------------------------------------------------------ */
 
 export function IntegrationsHubPage() {
-  const { user, router, navigate } = usePlatform();
+  const { user, tenant, router, navigate } = usePlatform();
   const userId = user?.id ?? "anon";
+  const tenantId = tenant?.id ?? "tenant-alpha";
+  const tenantPlanTier = inferTenantPlanTier(tenant?.slug);
 
-  /* Initial async load — exercises loading / error + retry states. */
+  const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
+  const policyVersion = useSyncExternalStore(
+    subscribeByokEntitlements,
+    getByokEntitlementsVersion,
+    () => 0,
+  );
+  const failoverVersion = useSyncExternalStore(
+    subscribeFailoverChains,
+    getFailoverChainsVersion,
+    () => 0,
+  );
+  const vaultVersion = useSyncExternalStore(
+    subscribeMasterVault,
+    getMasterVaultVersion,
+    () => 0,
+  );
+
+  const entitlementPolicy = useMemo(() => {
+    void policyVersion;
+    return isHydrated ? readByokEntitlementPolicy() : DEFAULT_BYOK_ENTITLEMENT_POLICY;
+  }, [isHydrated, policyVersion]);
+
+  const failoverChains = useMemo(() => {
+    void failoverVersion;
+    return isHydrated ? readFailoverChains() : DEFAULT_FAILOVER_CHAINS;
+  }, [isHydrated, failoverVersion]);
+
+  const masterVault = useMemo(() => {
+    void vaultVersion;
+    return isHydrated ? readMasterVaultMap() : {};
+  }, [isHydrated, vaultVersion]);
+
+  const trippedProviders = useMemo(
+    () => Object.values(masterVault).filter((v) => v.circuitBreakerTripped),
+    [masterVault],
+  );
+
   const {
     data: loadedAt,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => Date.now(), { delayMs: 450 }), []);
+  } = useAsyncMock(() => mockAsync(() => Date.now(), { delayMs: 350 }), []);
 
-  /* Live store */
   const recordsVersion = useConnectorVersion();
   const records = getConnectors();
   const kpis = useMemo(() => getHubKpis(records), [records, recordsVersion]);
 
-  /* Configuration drawer (5.2) + Add Connector wizard (5.3). The
-     `connector-new` deep link opens the wizard over the hub; closing it
-     returns to the hub view. */
+  const recordsByDefId = useMemo(() => {
+    const m = new Map<string, ConnectorRecord>();
+    for (const r of records) m.set(r.definitionId, r);
+    return m;
+  }, [records]);
+
+  /* Active top-level tab */
+  const [activeTab, setActiveTab] = useState<string>("marketplace");
+
+  /* Configuration drawer + 5-step BYOK wizard */
   const [drawerId, setDrawerId] = useState<string | null>(null);
   const [wizardOpen, setWizardOpen] = useState(() => router.view === "connector-new");
-  const setWizard = (open: boolean) => {
-    setWizardOpen(open);
-    if (!open && router.view === "connector-new") navigate("marketing-integrations");
+  const [wizardProviderId, setWizardProviderId] = useState<string | null>(null);
+
+  const openWizardFor = (providerId?: string) => {
+    setWizardProviderId(providerId ?? null);
+    setWizardOpen(true);
   };
 
-  /* Filters + view mode (restored per user) */
+  const setWizard = (open: boolean) => {
+    setWizardOpen(open);
+    if (!open) {
+      setWizardProviderId(null);
+      if (router.view === "connector-new") navigate("marketing-integrations");
+    }
+  };
+
+  /* Marketplace filters */
+  const [marketSearch, setMarketSearch] = useState("");
+  const [marketCategory, setMarketCategory] = useState<IntegrationCategoryId | "all">("all");
+  const [marketWave, setMarketWave] = useState<RolloutWave | "all">("all");
+  const [marketOwnership, setMarketOwnership] = useState<OwnershipPolicy | "all">("all");
+
+  const filteredMarketplace = useMemo(() => {
+    const q = marketSearch.trim().toLowerCase();
+    return CONNECTOR_DEFINITIONS.filter((d) => {
+      if (marketCategory !== "all" && d.categoryId !== marketCategory) return false;
+      if (marketWave !== "all" && d.wave !== marketWave) return false;
+      if (marketOwnership !== "all" && d.ownershipPolicy !== marketOwnership) return false;
+      if (q) {
+        const hay = `${d.name} ${d.description} ${d.category} ${d.id} ${(d.tags ?? []).join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [marketSearch, marketCategory, marketWave, marketOwnership]);
+
+  /* Inventory filters + view mode */
   const [initial] = useState<HubState>(() => loadHubState(userId));
   const [searchInput, setSearchInput] = useState(initial.search);
   const [query, setQuery] = useState(initial.search);
@@ -317,13 +428,11 @@ export function IntegrationsHubPage() {
   const [viewMode, setViewMode] = useState<"table" | "cards">(initial.viewMode);
   const [preset, setPreset] = useState<HubPreset>(initial.preset);
 
-  /* Debounced search (300 ms, matches name and category) */
   useEffect(() => {
-    const t = setTimeout(() => setQuery(searchInput), 300);
+    const t = setTimeout(() => setQuery(searchInput), 250);
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  /* Persist filter + view mode per user */
   useEffect(() => {
     saveHubState(userId, { search: searchInput, categories, status, viewMode, preset });
   }, [userId, searchInput, categories, status, viewMode, preset]);
@@ -337,7 +446,6 @@ export function IntegrationsHubPage() {
   const [viewName, setViewName] = useState("");
   const importInputRef = useRef<HTMLInputElement>(null);
 
-  /* Saved views (existing saved-views utility) */
   const { views, saveView, deleteView } = useSavedViews("connector-hub", userId);
 
   const filtered = useMemo(
@@ -345,12 +453,43 @@ export function IntegrationsHubPage() {
       records.filter((r) =>
         matchesHubFilters(r, { preset, status, categories, query }),
       ),
-    // records identity changes on every store mutation
     [records, preset, status, categories, query],
   );
 
+  /* Failover chain categories */
+  const failoverCategories = useMemo(
+    () => INTEGRATION_CATEGORIES.filter((c) => c.failoverGroup !== null),
+    [],
+  );
+
+  const moveFailoverItem = (
+    catId: IntegrationCategoryId,
+    providerId: string,
+    direction: "up" | "down",
+  ) => {
+    const current = [...(failoverChains[catId] ?? [])];
+    const idx = current.indexOf(providerId);
+    if (idx < 0) return;
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= current.length) return;
+    [current[idx], current[targetIdx]] = [current[targetIdx], current[idx]];
+    setCategoryFailoverOrder(catId, current);
+    const provName = getConnectorDefinition(providerId)?.name ?? providerId;
+    recordAudit({
+      action: "Reordered failover cascade",
+      entity: "integration_connector",
+      entityId: catId,
+      module: "integrations",
+      summary: `Moved ${provName} ${direction} in ${catId} failover chain (${current.join(" → ")}).`,
+    });
+    toast({
+      title: "Failover chain updated",
+      description: `${provName} moved to Priority #${targetIdx + 1}.`,
+    });
+  };
+
   /* ---------------------------------------------------------------- */
-  /* Actions (optimistic + audit + toast)                              */
+  /* Inventory Actions                                                 */
   /* ---------------------------------------------------------------- */
 
   const onToggleActive = (r: ConnectorRecord) => {
@@ -358,7 +497,7 @@ export function IntegrationsHubPage() {
     const name = getConnectorDefinition(r.definitionId)?.name ?? r.definitionId;
     toast({
       title: next ? "Connector activated" : "Connector paused",
-      description: `${name} is now ${next ? "dispatching events" : "paused"}.`,
+      description: `${name} is now ${next ? "dispatching traffic" : "paused"}.`,
     });
   };
 
@@ -378,14 +517,14 @@ export function IntegrationsHubPage() {
     setTestingId(null);
     if (result.ok) {
       toast({
-        title: "Connection test passed",
+        title: "Dry-run passed",
         description: `${name} responded in ${result.latencyMs} ms${
           result.accountLabel ? ` — ${result.accountLabel}` : ""
         }.`,
       });
     } else {
       toast({
-        title: "Connection test failed",
+        title: "Dry-run failed",
         description: result.message,
         variant: "destructive",
       });
@@ -402,7 +541,7 @@ export function IntegrationsHubPage() {
     setConfirmText("");
     toast({
       title: "Connector disconnected",
-      description: `${name} credentials were purged and event sync stopped. Reconnect any time.`,
+      description: `${name} credentials were purged and sync stopped.`,
     });
   };
 
@@ -412,23 +551,22 @@ export function IntegrationsHubPage() {
       [
         { key: "name", header: "Connector", value: (r) => getConnectorDefinition(r.definitionId)?.name ?? r.definitionId },
         { key: "category", header: "Category", value: (r) => getConnectorDefinition(r.definitionId)?.category ?? "Custom" },
+        { key: "ownership", header: "Ownership", value: (r) => r.ownershipMode ?? "tenant_byok" },
+        { key: "environment", header: "Environment", value: (r) => r.environment ?? "live" },
         { key: "auth", header: "Auth", value: (r) => AUTH_KIND_LABEL[getConnectorDefinition(r.definitionId)?.authKind ?? "api_key"] },
         { key: "status", header: "Status", value: (r) => CONNECTOR_STATUS_LABEL[r.status] },
         { key: "active", header: "Active", value: (r) => (r.active ? "yes" : "no") },
-        { key: "logging", header: "Event Logging", value: (r) => (r.eventLogging ? "yes" : "no") },
         { key: "lastSync", header: "Last Sync", value: (r) => (r.lastSync ? absoluteTime(r.lastSync) : "Never") },
         { key: "events", header: "Events 24h", value: (r) => r.events24h },
-        { key: "health", header: "Health", value: (r) => HEALTH_DOT[r.health].label },
       ],
-      "marketing-integrations.csv",
+      "byok-integrations.csv",
     );
     toast({
       title: "Export ready",
-      description: `${filtered.length} connector${filtered.length === 1 ? "" : "s"} exported to CSV.`,
+      description: `${filtered.length} connector${filtered.length === 1 ? "" : "s"} exported to CSV (zero raw secrets included).`,
     });
   };
 
-  /* JSON config import — validates against the registry, installs rows. */
   const onImportFile = async (file: File) => {
     try {
       const text = await file.text();
@@ -456,13 +594,15 @@ export function IntegrationsHubPage() {
         };
         const def =
           (e.definitionId ? getConnectorDefinition(e.definitionId) : undefined) ??
-          CONNECTOR_DEFINITIONS.find((d) => d.name.toLowerCase() === (e.name ?? "").toLowerCase());
+          CONNECTOR_DEFINITIONS.find(
+            (d) => d.name.toLowerCase() === (e.name ?? "").toLowerCase(),
+          );
         if (!def) {
-          skipped.push(`${e.definitionId ?? e.name ?? "unknown"} (not in registry)`);
+          skipped.push(`${e.definitionId ?? e.name ?? "unknown"} (not in catalog)`);
           continue;
         }
         const missing = def.fields
-          .filter((f) => f.required && !(e.config ?? {})[f.key])
+          .filter((f) => f.required && f.type !== "boolean" && !(e.config ?? {})[f.key])
           .map((f) => f.key);
         if (missing.length > 0) {
           skipped.push(`${def.name} (missing: ${missing.join(", ")})`);
@@ -477,7 +617,7 @@ export function IntegrationsHubPage() {
           description:
             skipped.length > 0
               ? `Skipped ${skipped.length}: ${skipped.join("; ")}`
-              : "All entries passed registry validation.",
+              : "All entries passed schema validation.",
         });
       } else {
         toast({
@@ -495,7 +635,6 @@ export function IntegrationsHubPage() {
     }
   };
 
-  /* Preset + saved views */
   const applyPreset = (p: "all" | "attention" | "connected") => {
     setPreset(p);
     setStatus("all");
@@ -526,10 +665,6 @@ export function IntegrationsHubPage() {
     setViewsOpen(false);
     toast({ title: "View saved", description: `“${name}” is now in your saved views.` });
   };
-
-  /* ---------------------------------------------------------------- */
-  /* Columns                                                           */
-  /* ---------------------------------------------------------------- */
 
   const columns: Column<ConnectorRecord>[] = [
     {
@@ -564,7 +699,7 @@ export function IntegrationsHubPage() {
     {
       key: "active",
       header: "Active",
-      width: "88px",
+      width: "84px",
       cell: (r) => (
         <Switch
           checked={r.active}
@@ -579,7 +714,7 @@ export function IntegrationsHubPage() {
     {
       key: "eventLogging",
       header: "Event Logging",
-      width: "120px",
+      width: "116px",
       cell: (r) => (
         <Switch
           checked={r.eventLogging}
@@ -606,7 +741,7 @@ export function IntegrationsHubPage() {
     {
       key: "health",
       header: "Health",
-      width: "84px",
+      width: "80px",
       cell: (r) => (
         <span onClick={(e) => e.stopPropagation()} className="inline-flex">
           <HealthDot record={r} testing={testingId === r.id} />
@@ -617,7 +752,7 @@ export function IntegrationsHubPage() {
     {
       key: "actions",
       header: "",
-      width: "56px",
+      width: "52px",
       cell: (r) => (
         <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
           <RowActions
@@ -636,10 +771,6 @@ export function IntegrationsHubPage() {
     },
   ];
 
-  /* ---------------------------------------------------------------- */
-  /* Render                                                            */
-  /* ---------------------------------------------------------------- */
-
   const targetName = disconnectTarget
     ? getConnectorDefinition(disconnectTarget.definitionId)?.name ??
       disconnectTarget.definitionId
@@ -647,30 +778,29 @@ export function IntegrationsHubPage() {
 
   const headerActions = (
     <>
-      <Button size="sm" onClick={() => setWizardOpen(true)}>
-        <Plus className="me-1 h-4 w-4" /> New Connection
+      <Button size="sm" onClick={() => openWizardFor()}>
+        <Plus className="me-1 h-4 w-4" /> New BYOK Connection
       </Button>
       <Button size="sm" variant="outline" onClick={() => importInputRef.current?.click()}>
-        <Upload className="me-1 h-4 w-4" /> Import Config
+        <Upload className="me-1 h-4 w-4" /> Import JSON
       </Button>
       <Popover open={docsOpen} onOpenChange={setDocsOpen}>
         <PopoverTrigger asChild>
           <Button size="sm" variant="ghost">
-            <BookOpen className="me-1 h-4 w-4" /> Docs
+            <BookOpen className="me-1 h-4 w-4" /> Architecture
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-80 text-sm">
-          <p className="font-medium text-foreground">Connector registry</p>
+          <p className="font-medium text-foreground">
+            18-Category BYOK Integration Engine
+          </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            Every connection is a registry record: category, auth kind
-            (API key, OAuth 2.0, webhook, custom REST) and a config schema
-            that drives its forms. Secrets are stored masked and never
-            rendered in list views.
+            All {CONNECTOR_DEFINITIONS.length} external providers are rendered from one declarative registry. Secrets are encrypted write-only in KMS and masked to 4-char fingerprints.
           </p>
           <ul className="mt-2 list-disc space-y-1 ps-4 text-xs text-muted-foreground">
-            <li>Health reflects the last sync and provider responses.</li>
-            <li>Event logging keeps a queryable trail per connector.</li>
-            <li>Self-hosted tools use the Custom Connector Builder.</li>
+            <li>Tier entitlements sync live from Platform Super Admin.</li>
+            <li>Payout rails enforce Step-Up 2FA before any save.</li>
+            <li>Failover chains cascade within 500ms on 5xx outages.</li>
           </ul>
         </PopoverContent>
       </Popover>
@@ -692,8 +822,8 @@ export function IntegrationsHubPage() {
   return (
     <Page>
       <PageHeader
-        title="Marketing Integrations"
-        description="Every third-party connection in one inventory — what is connected, is it healthy, and what needs attention."
+        title="Integrations Hub & BYOK Marketplace"
+        description={`Unified 18-category external catalog (${CONNECTOR_DEFINITIONS.length} providers) — bring your own keys, manage failover cascades, and inspect signed webhooks.`}
         icon={Plug}
         actions={headerActions}
       />
@@ -703,20 +833,44 @@ export function IntegrationsHubPage() {
         error={error}
         hasData={loadedAt !== undefined}
         onRetry={retry}
-        loadingLabel="Loading connectors…"
+        loadingLabel="Loading BYOK integrations catalog…"
       >
-        <PageContent>
-          {/* KPI row — 4 MetricCards with 24h deltas */}
+        <PageContent className="space-y-4">
+          {/* Live Super Admin Circuit Breaker Alert */}
+          {trippedProviders.length > 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-800 dark:text-rose-300">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>
+                  <strong>Platform Circuit Breaker Active:</strong> Super Admin paused shared pooled keys for{" "}
+                  {trippedProviders
+                    .map((v) => getConnectorDefinition(v.providerId)?.name ?? v.providerId)
+                    .join(", ")}
+                  . Switch affected categories to Tenant BYOK or adjust your Failover Chain.
+                </span>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 border-rose-500/40 text-xs"
+                onClick={() => setActiveTab("failover")}
+              >
+                Review Failover Chains
+              </Button>
+            </div>
+          ) : null}
+
+          {/* KPI row — 4 MetricCards */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard
-              label="Total Connectors"
-              value={kpis.total}
-              delta={kpis.totalDelta}
-              deltaLabel="vs prev 24h"
-              icon={Plug}
+              label="BYOK Catalog Coverage"
+              value={`${CONNECTOR_DEFINITIONS.length} Providers`}
+              deltaLabel="18 canonical categories"
+              icon={Sparkles}
+              tone="positive"
             />
             <MetricCard
-              label="Connected"
+              label="Connected on Workspace"
               value={`${kpis.connected} of ${kpis.total}`}
               delta={kpis.connectedDelta}
               deltaLabel="vs prev 24h"
@@ -724,23 +878,26 @@ export function IntegrationsHubPage() {
               tone="positive"
             />
             <MetricCard
-              label="Active"
+              label="Active Dispatching"
               value={kpis.active}
               delta={kpis.activeDelta}
-              deltaLabel="switch on"
+              deltaLabel={`Tier: ${tenantPlanTier.toUpperCase()}`}
               icon={Zap}
             />
             <MetricCard
               label="Events Logged 24h"
               value={kpis.events24h.toLocaleString("en-US")}
               delta={kpis.eventsDelta}
-              deltaLabel="vs prev 24h"
+              deltaLabel={
+                kpis.needsAttention > 0
+                  ? `${kpis.needsAttention} need attention`
+                  : "All healthy"
+              }
               icon={Activity}
               tone={kpis.needsAttention > 0 ? "warning" : "default"}
             />
           </div>
 
-          {/* Error banner — stale rows remain visible below */}
           {error && loadedAt !== undefined ? (
             <ErrorAlert
               title="Couldn't refresh connectors"
@@ -753,280 +910,684 @@ export function IntegrationsHubPage() {
             </ErrorAlert>
           ) : null}
 
-          <Tabs defaultValue="control-plane" className="space-y-4">
-            <TabsList>
-              <TabsTrigger value="control-plane">10-Domain Pool vs. BYOK &amp; Bots</TabsTrigger>
-              <TabsTrigger value="dlq-inspector">Live Webhook Diagnostics &amp; DLQ</TabsTrigger>
-              <TabsTrigger value="connectors">Connector Inventory ({records.length})</TabsTrigger>
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+            <TabsList className="flex flex-wrap h-auto justify-start">
+              <TabsTrigger value="marketplace">
+                BYOK Marketplace ({CONNECTOR_DEFINITIONS.length})
+              </TabsTrigger>
+              <TabsTrigger value="connectors">
+                Configured Inventory ({records.length})
+              </TabsTrigger>
+              <TabsTrigger value="failover">
+                Failover Chains ({failoverCategories.length})
+              </TabsTrigger>
+              <TabsTrigger value="control-plane">
+                10-Domain Pool &amp; Bots
+              </TabsTrigger>
+              <TabsTrigger value="dlq-inspector">
+                Live Webhook DLQ
+              </TabsTrigger>
             </TabsList>
 
+            {/* ───────── TAB 1: 18-CATEGORY BYOK MARKETPLACE ───────── */}
+            <TabsContent value="marketplace" className="mt-0 space-y-4">
+              {/* Search & Filter Toolbar */}
+              <div className="flex flex-col gap-2.5 rounded-lg border bg-card p-3.5">
+                <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="relative flex-1 max-w-md">
+                    <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={marketSearch}
+                      onChange={(e) => setMarketSearch(e.target.value)}
+                      placeholder="Search providers or capabilities (PIX, WhatsApp, MT5, Xero, Sumsub)…"
+                      className="ps-8"
+                      aria-label="Search BYOK marketplace"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={String(marketWave)}
+                      onValueChange={(v) => {
+                        if (!v) return;
+                        setMarketWave(v === "all" ? "all" : (Number(v) as RolloutWave));
+                      }}
+                    >
+                      <ToggleGroupItem value="all">All Waves</ToggleGroupItem>
+                      <ToggleGroupItem value="1">Wave 1</ToggleGroupItem>
+                      <ToggleGroupItem value="2">Wave 2</ToggleGroupItem>
+                      <ToggleGroupItem value="3">Wave 3</ToggleGroupItem>
+                    </ToggleGroup>
+                    <ToggleGroup
+                      type="single"
+                      variant="outline"
+                      size="sm"
+                      value={marketOwnership}
+                      onValueChange={(v) => {
+                        if (v) setMarketOwnership(v as OwnershipPolicy | "all");
+                      }}
+                    >
+                      <ToggleGroupItem value="all">All Models</ToggleGroupItem>
+                      <ToggleGroupItem value="pure_byok">Pure BYOK</ToggleGroupItem>
+                      <ToggleGroupItem value="hybrid_pool_or_byok">Hybrid</ToggleGroupItem>
+                      <ToggleGroupItem value="platform_brokered">Brokered</ToggleGroupItem>
+                    </ToggleGroup>
+                  </div>
+                </div>
+
+                {/* 18-Category horizontal scrollable filter pills */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setMarketCategory("all")}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                      marketCategory === "all"
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-background text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    All 18 Categories ({CONNECTOR_DEFINITIONS.length})
+                  </button>
+                  {INTEGRATION_CATEGORIES.map((cat) => {
+                    const count = CONNECTOR_DEFINITIONS.filter(
+                      (d) => d.categoryId === cat.id,
+                    ).length;
+                    const active = marketCategory === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => setMarketCategory(cat.id)}
+                        className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                          active
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border bg-background text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {cat.shortLabel}{" "}
+                        <span className="font-mono text-[10px] opacity-70">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Provider Cards Grid */}
+              {filteredMarketplace.length === 0 ? (
+                <EmptyState
+                  icon={Search}
+                  title="No providers match these filters"
+                  description="Try clearing your search keyword, rollout wave, or category filter."
+                  action={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setMarketSearch("");
+                        setMarketCategory("all");
+                        setMarketWave("all");
+                        setMarketOwnership("all");
+                      }}
+                    >
+                      Reset marketplace filters
+                    </Button>
+                  }
+                />
+              ) : (
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {filteredMarketplace.map((def) => {
+                    const access = resolveTenantCategoryAccess(
+                      tenantId,
+                      tenantPlanTier,
+                      def.categoryId,
+                      entitlementPolicy,
+                    );
+                    const configured = recordsByDefId.get(def.id);
+                    const isTripped = Boolean(masterVault[def.id]?.circuitBreakerTripped);
+                    const Icon = def.icon;
+
+                    return (
+                      <Card
+                        key={def.id}
+                        className={`flex flex-col justify-between transition-colors ${
+                          isTripped
+                            ? "border-rose-500/40"
+                            : configured && configured.status === "connected"
+                              ? "border-emerald-500/30"
+                              : ""
+                        }`}
+                      >
+                        <CardHeader className="pb-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="rounded-md border bg-muted/50 p-2 shrink-0">
+                                <Icon className="h-4 w-4 text-foreground" />
+                              </div>
+                              <div className="min-w-0">
+                                <CardTitle className="truncate text-sm">
+                                  {def.name}
+                                </CardTitle>
+                                <CardDescription className="truncate text-[11px]">
+                                  {def.category} · {AUTH_KIND_LABEL[def.authKind]}
+                                </CardDescription>
+                              </div>
+                            </div>
+                            {configured && configured.status !== "disconnected" ? (
+                              <StatusBadge tone={connectorStatusTone(configured.status)}>
+                                {CONNECTOR_STATUS_LABEL[configured.status]}
+                              </StatusBadge>
+                            ) : (
+                              <Badge variant="outline" className="shrink-0 font-mono text-[10px]">
+                                W{def.wave}
+                              </Badge>
+                            )}
+                          </div>
+                        </CardHeader>
+
+                        <CardContent className="flex flex-1 flex-col justify-between gap-3 pt-0 text-xs">
+                          <p className="line-clamp-2 text-muted-foreground">
+                            {def.description}
+                          </p>
+
+                          <div className="space-y-2">
+                            {/* Live Super Admin Entitlement Badge */}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {access.mode === "disabled" ? (
+                                <Badge variant="destructive" className="text-[10px]">
+                                  <Lock className="me-1 h-2.5 w-2.5" />
+                                  Tier Locked
+                                </Badge>
+                              ) : access.canUseByok && access.canUsePool ? (
+                                <Badge variant="secondary" className="text-[10px]">
+                                  <ShieldCheck className="me-1 h-2.5 w-2.5 text-emerald-600" />
+                                  Pool + BYOK Ready
+                                </Badge>
+                              ) : access.canUseByok ? (
+                                <Badge variant="secondary" className="text-[10px]">
+                                  <CheckCircle2 className="me-1 h-2.5 w-2.5 text-emerald-600" />
+                                  BYOK Ready
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px]">
+                                  Included via Platform Pool
+                                </Badge>
+                              )}
+
+                              {def.supportsFailover ? (
+                                <Badge variant="outline" className="text-[10px]">
+                                  Failover
+                                </Badge>
+                              ) : null}
+                              {def.requires2FaStepUp ? (
+                                <Badge
+                                  variant="outline"
+                                  className="border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-400"
+                                >
+                                  2FA Guard
+                                </Badge>
+                              ) : null}
+                              {isTripped ? (
+                                <Badge variant="destructive" className="text-[10px]">
+                                  Pool Paused
+                                </Badge>
+                              ) : null}
+                            </div>
+
+                            <div className="flex items-center justify-between border-t pt-2.5">
+                              <span className="text-[11px] text-muted-foreground">
+                                {def.fields.length} config field{def.fields.length === 1 ? "" : "s"}
+                              </span>
+                              {configured && configured.status !== "disconnected" ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2.5 text-xs"
+                                  onClick={() => setDrawerId(configured.id)}
+                                >
+                                  Manage
+                                </Button>
+                              ) : access.mode === "disabled" ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 px-2.5 text-xs text-primary"
+                                  onClick={() => {
+                                    recordAudit({
+                                      action: "Requested BYOK tier upgrade",
+                                      entity: "integration_connector",
+                                      entityId: def.id,
+                                      module: "integrations",
+                                      summary: `Requested ${def.minByokPlanTier.toUpperCase()} unlock for ${def.name}.`,
+                                    });
+                                    toast({
+                                      title: "Upgrade request sent",
+                                      description: `Platform Super Admin notified for ${def.name}.`,
+                                    });
+                                  }}
+                                >
+                                  Upgrade for BYOK
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  className="h-7 px-2.5 text-xs"
+                                  onClick={() => openWizardFor(def.id)}
+                                >
+                                  Configure BYOK
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* ───────── TAB 2: CONFIGURED INVENTORY ───────── */}
+            <TabsContent value="connectors" className="mt-0 space-y-4">
+              {records.length === 0 ? (
+                <EmptyState
+                  icon={Plug}
+                  title="No integrations configured yet"
+                  description="Pick any provider from the 18-category BYOK Marketplace to start."
+                  action={
+                    <Button size="sm" onClick={() => openWizardFor()}>
+                      <Plus className="me-1 h-4 w-4" /> Add your first connection
+                    </Button>
+                  }
+                />
+              ) : (
+                <TooltipProvider>
+                  {/* Saved views bar */}
+                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-3 py-2">
+                    <span className="me-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      Views
+                    </span>
+                    {(
+                      [
+                        ["all", "All"],
+                        ["attention", "Needs Attention"],
+                        ["connected", "Connected"],
+                      ] as const
+                    ).map(([p, label]) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => applyPreset(p)}
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                          preset === p
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {label}
+                        {p === "attention" && kpis.needsAttention > 0 ? (
+                          <span className="ms-1 opacity-80">({kpis.needsAttention})</span>
+                        ) : null}
+                      </button>
+                    ))}
+                    {preset === "custom" ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+                        Custom filters
+                        <button
+                          type="button"
+                          aria-label="Clear custom filters"
+                          onClick={() => applyPreset("all")}
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ) : null}
+                    {views.length > 0 ? (
+                      <Separator orientation="vertical" className="mx-1 h-4" />
+                    ) : null}
+                    {views.map((v) => (
+                      <span
+                        key={v.id}
+                        className="group inline-flex items-center gap-1 rounded-full border bg-background px-2.5 py-0.5 text-xs text-foreground"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const s = deserializeFilters(v.filters);
+                            setSearchInput(s.search);
+                            setQuery(s.search);
+                            setCategories(s.categories);
+                            setStatus(s.status);
+                            setViewMode(s.viewMode);
+                            setPreset(s.preset);
+                          }}
+                        >
+                          {v.name}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete view ${v.name}`}
+                          onClick={() => deleteView(v.id)}
+                          className="text-muted-foreground hover:text-destructive"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                    <div className="ms-auto">
+                      <Popover open={viewsOpen} onOpenChange={setViewsOpen}>
+                        <PopoverTrigger asChild>
+                          <Button size="sm" variant="outline" className="h-7 px-2 text-xs">
+                            <Save className="me-1 h-3 w-3" /> Save view
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="end" className="w-64">
+                          <p className="mb-2 text-sm font-medium">Save current view</p>
+                          <div className="flex gap-2">
+                            <Input
+                              value={viewName}
+                              onChange={(e) => setViewName(e.target.value)}
+                              placeholder="View name"
+                              className="h-8"
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") onSaveView();
+                              }}
+                            />
+                            <Button
+                              size="sm"
+                              className="h-8"
+                              onClick={onSaveView}
+                              disabled={!viewName.trim()}
+                            >
+                              Save
+                            </Button>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  </div>
+
+                  {/* Toolbar */}
+                  <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative w-full sm:w-56">
+                        <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          value={searchInput}
+                          onChange={(e) => setSearchInput(e.target.value)}
+                          placeholder="Search configured…"
+                          className="ps-8"
+                          aria-label="Search configured connectors"
+                        />
+                      </div>
+
+                      {/* 18-Category multiselect */}
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <Button size="sm" variant="outline" className="h-9">
+                            Category
+                            {categories.length > 0 ? (
+                              <Badge variant="secondary" className="ms-1.5 px-1.5">
+                                {categories.length}
+                              </Badge>
+                            ) : null}
+                          </Button>
+                        </PopoverTrigger>
+                        <PopoverContent align="start" className="max-h-72 w-60 overflow-y-auto">
+                          <div className="space-y-2">
+                            {CONNECTOR_CATEGORIES.map((c) => (
+                              <label
+                                key={c}
+                                className="flex cursor-pointer items-center gap-2 text-xs"
+                              >
+                                <Checkbox
+                                  checked={categories.includes(c)}
+                                  onCheckedChange={(checked) =>
+                                    applyCustomFilters({
+                                      categories: checked
+                                        ? [...categories, c]
+                                        : categories.filter((x) => x !== c),
+                                    })
+                                  }
+                                />
+                                {c}
+                              </label>
+                            ))}
+                            <div className="flex justify-between border-t pt-2">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => applyCustomFilters({ categories: [] })}
+                              >
+                                Clear
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={() =>
+                                  applyCustomFilters({
+                                    categories: [...CONNECTOR_CATEGORIES],
+                                  })
+                                }
+                              >
+                                Select all
+                              </Button>
+                            </div>
+                          </div>
+                        </PopoverContent>
+                      </Popover>
+
+                      {/* Status segmented control */}
+                      <ToggleGroup
+                        type="single"
+                        variant="outline"
+                        size="sm"
+                        value={status}
+                        onValueChange={(v) => {
+                          if (v) applyCustomFilters({ status: v as HubStatusFilter });
+                        }}
+                        aria-label="Filter by status"
+                      >
+                        <ToggleGroupItem value="all">All</ToggleGroupItem>
+                        <ToggleGroupItem value="connected">Connected</ToggleGroupItem>
+                        <ToggleGroupItem value="degraded">Degraded</ToggleGroupItem>
+                        <ToggleGroupItem value="error">Error</ToggleGroupItem>
+                        <ToggleGroupItem value="disconnected">Disconnected</ToggleGroupItem>
+                      </ToggleGroup>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <ToggleGroup
+                        type="single"
+                        variant="outline"
+                        size="sm"
+                        value={viewMode}
+                        onValueChange={(v) => {
+                          if (v === "table" || v === "cards") {
+                            applyCustomFilters({ viewMode: v });
+                          }
+                        }}
+                        aria-label="Layout"
+                      >
+                        <ToggleGroupItem value="table">
+                          <Table2 className="me-1 h-3.5 w-3.5" /> Table
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="cards">
+                          <LayoutGrid className="me-1 h-3.5 w-3.5" /> Cards
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+                      <Button size="sm" variant="outline" onClick={onExport}>
+                        <Download className="me-1 h-4 w-4" /> Export CSV
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Desktop Table + Responsive Mobile Cards */}
+                  {viewMode === "table" ? (
+                    <>
+                      <div className="hidden md:block">
+                        <DataTable
+                          columns={columns}
+                          data={filtered}
+                          rowKey={(r) => r.id}
+                          onRowClick={(r) => setDrawerId(r.id)}
+                          pageSize={10}
+                          emptyTitle="No connectors match these filters"
+                          emptyDescription="Adjust the search, category or status filter."
+                        />
+                      </div>
+                      <div className="md:hidden">
+                        <ConnectorCards
+                          records={filtered}
+                          testingId={testingId}
+                          onToggleActive={onToggleActive}
+                          onToggleLogging={onToggleLogging}
+                          onTest={(r) => void onTest(r)}
+                          onConfigure={(r) => setDrawerId(r.id)}
+                          onDisconnect={(r) => {
+                            setDisconnectTarget(r);
+                            setConfirmText("");
+                          }}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <ConnectorCards
+                      records={filtered}
+                      testingId={testingId}
+                      onToggleActive={onToggleActive}
+                      onToggleLogging={onToggleLogging}
+                      onTest={(r) => void onTest(r)}
+                      onConfigure={(r) => setDrawerId(r.id)}
+                      onDisconnect={(r) => {
+                        setDisconnectTarget(r);
+                        setConfirmText("");
+                      }}
+                    />
+                  )}
+                </TooltipProvider>
+              )}
+            </TabsContent>
+
+            {/* ───────── TAB 3: FAILOVER CHAIN MANAGER ───────── */}
+            <TabsContent value="failover" className="mt-0 space-y-4">
+              <div className="rounded-lg border bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <Layers className="h-4 w-4 text-primary" />
+                      Multi-Provider Failover Cascade Manager
+                    </h3>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Order Primary (1) → Secondary (2) → Tertiary (3) fallback providers per mission-critical category. Changes sync live and are logged to the immutable audit trail.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    500ms Auto-Cascade
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {failoverCategories.map((cat) => {
+                  const chain = failoverChains[cat.id] ?? [];
+                  return (
+                    <Card key={cat.id}>
+                      <CardHeader className="pb-2.5">
+                        <CardTitle className="text-sm">{cat.label}</CardTitle>
+                        <CardDescription className="text-xs">
+                          {cat.specialFeatureNote ?? cat.description}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-2">
+                        {chain.length === 0 ? (
+                          <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+                            No failover providers configured yet.
+                          </p>
+                        ) : (
+                          <ol className="space-y-1.5">
+                            {chain.map((pid, idx) => {
+                              const def = getConnectorDefinition(pid);
+                              const tripped = Boolean(masterVault[pid]?.circuitBreakerTripped);
+                              return (
+                                <li
+                                  key={pid}
+                                  className={`flex items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs ${
+                                    tripped ? "border-rose-500/40 bg-rose-500/5" : "bg-muted/20"
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-background border font-mono text-[10px] font-semibold">
+                                      {idx + 1}
+                                    </span>
+                                    <span className="truncate font-medium text-foreground">
+                                      {def?.name ?? pid}
+                                    </span>
+                                    <Badge
+                                      variant={idx === 0 ? "default" : "outline"}
+                                      className="text-[10px]"
+                                    >
+                                      {idx === 0 ? "Primary" : `Fallback #${idx}`}
+                                    </Badge>
+                                    {tripped ? (
+                                      <Badge variant="destructive" className="text-[9px]">
+                                        Breaker Tripped
+                                      </Badge>
+                                    ) : null}
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-6 w-6 p-0"
+                                      disabled={idx === 0}
+                                      onClick={() => moveFailoverItem(cat.id, pid, "up")}
+                                      aria-label={`Move ${def?.name ?? pid} up`}
+                                    >
+                                      <ArrowUp className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-6 w-6 p-0"
+                                      disabled={idx === chain.length - 1}
+                                      onClick={() => moveFailoverItem(cat.id, pid, "down")}
+                                      aria-label={`Move ${def?.name ?? pid} down`}
+                                    >
+                                      <ArrowDown className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        )}
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            </TabsContent>
+
+            {/* ───────── TAB 4: 10-DOMAIN CONTROL PLANE & BOTS ───────── */}
             <TabsContent value="control-plane" className="mt-0">
               <ExternalIntegrationsSuite />
             </TabsContent>
 
+            {/* ───────── TAB 5: LIVE WEBHOOK DLQ ───────── */}
             <TabsContent value="dlq-inspector" className="mt-0">
               <WebhookDlqInspector />
-            </TabsContent>
-
-            <TabsContent value="connectors" className="mt-0 space-y-4">
-          {/* Empty state — no connectors configured at all */}
-          {records.length === 0 ? (
-            <EmptyState
-              icon={Plug}
-              title="No integrations configured yet"
-              description="Connect an email, ads, analytics or community platform to start syncing events."
-              action={
-                <Button size="sm" onClick={() => setWizardOpen(true)}>
-                  <Plus className="me-1 h-4 w-4" /> Add your first connection
-                </Button>
-              }
-            />
-          ) : (
-            <TooltipProvider>
-              {/* Saved views bar */}
-              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-3 py-2">
-                <span className="me-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Views
-                </span>
-                {(
-                  [
-                    ["all", "All"],
-                    ["attention", "Needs Attention"],
-                    ["connected", "Connected"],
-                  ] as const
-                ).map(([p, label]) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => applyPreset(p)}
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors ${
-                      preset === p
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-muted text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    {label}
-                    {p === "attention" && kpis.needsAttention > 0 ? (
-                      <span className="ms-1 opacity-80">({kpis.needsAttention})</span>
-                    ) : null}
-                  </button>
-                ))}
-                {preset === "custom" ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                    Custom filters
-                    <button
-                      type="button"
-                      aria-label="Clear custom filters"
-                      onClick={() => applyPreset("all")}
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ) : null}
-                {views.length > 0 ? <Separator orientation="vertical" className="mx-1 h-4" /> : null}
-                {views.map((v) => (
-                  <span
-                    key={v.id}
-                    className="group inline-flex items-center gap-1 rounded-full border bg-background px-2.5 py-0.5 text-xs text-foreground"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const s = deserializeFilters(v.filters);
-                        setSearchInput(s.search);
-                        setQuery(s.search);
-                        setCategories(s.categories);
-                        setStatus(s.status);
-                        setViewMode(s.viewMode);
-                        setPreset(s.preset);
-                      }}
-                    >
-                      {v.name}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete view ${v.name}`}
-                      onClick={() => deleteView(v.id)}
-                      className="text-muted-foreground hover:text-destructive"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </span>
-                ))}
-                <div className="ms-auto">
-                  <Popover open={viewsOpen} onOpenChange={setViewsOpen}>
-                    <PopoverTrigger asChild>
-                      <Button size="sm" variant="outline" className="h-7 px-2 text-xs">
-                        <Save className="me-1 h-3 w-3" /> Save view
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="end" className="w-64">
-                      <p className="mb-2 text-sm font-medium">Save current view</p>
-                      <div className="flex gap-2">
-                        <Input
-                          value={viewName}
-                          onChange={(e) => setViewName(e.target.value)}
-                          placeholder="View name"
-                          className="h-8"
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") onSaveView();
-                          }}
-                        />
-                        <Button size="sm" className="h-8" onClick={onSaveView} disabled={!viewName.trim()}>
-                          Save
-                        </Button>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-                </div>
-              </div>
-
-              {/* Toolbar */}
-              <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-full sm:w-56">
-                    <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      placeholder="Search connectors…"
-                      className="ps-8"
-                      aria-label="Search connectors"
-                    />
-                  </div>
-
-                  {/* Category multiselect */}
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button size="sm" variant="outline" className="h-9">
-                        Category
-                        {categories.length > 0 ? (
-                          <Badge variant="secondary" className="ms-1.5 px-1.5">
-                            {categories.length}
-                          </Badge>
-                        ) : null}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent align="start" className="w-56">
-                      <div className="space-y-2">
-                        {CONNECTOR_CATEGORIES.map((c) => (
-                          <label key={c} className="flex cursor-pointer items-center gap-2 text-sm">
-                            <Checkbox
-                              checked={categories.includes(c)}
-                              onCheckedChange={(checked) =>
-                                applyCustomFilters({
-                                  categories: checked
-                                    ? [...categories, c]
-                                    : categories.filter((x) => x !== c),
-                                })
-                              }
-                            />
-                            {c}
-                          </label>
-                        ))}
-                        <div className="flex justify-between border-t pt-2">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-xs"
-                            onClick={() => applyCustomFilters({ categories: [] })}
-                          >
-                            Clear
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-xs"
-                            onClick={() =>
-                              applyCustomFilters({
-                                categories: [...CONNECTOR_CATEGORIES],
-                              })
-                            }
-                          >
-                            Select all
-                          </Button>
-                        </div>
-                      </div>
-                    </PopoverContent>
-                  </Popover>
-
-                  {/* Status segmented control */}
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    size="sm"
-                    value={status}
-                    onValueChange={(v) => {
-                      if (v) applyCustomFilters({ status: v as HubStatusFilter });
-                    }}
-                    aria-label="Filter by status"
-                  >
-                    <ToggleGroupItem value="all">All</ToggleGroupItem>
-                    <ToggleGroupItem value="connected">Connected</ToggleGroupItem>
-                    <ToggleGroupItem value="degraded">Degraded</ToggleGroupItem>
-                    <ToggleGroupItem value="error">Error</ToggleGroupItem>
-                    <ToggleGroupItem value="disconnected">Disconnected</ToggleGroupItem>
-                  </ToggleGroup>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Layout toggle */}
-                  <ToggleGroup
-                    type="single"
-                    variant="outline"
-                    size="sm"
-                    value={viewMode}
-                    onValueChange={(v) => {
-                      if (v === "table" || v === "cards") applyCustomFilters({ viewMode: v });
-                    }}
-                    aria-label="Layout"
-                  >
-                    <ToggleGroupItem value="table">
-                      <Table2 className="me-1 h-3.5 w-3.5" /> Table
-                    </ToggleGroupItem>
-                    <ToggleGroupItem value="cards">
-                      <LayoutGrid className="me-1 h-3.5 w-3.5" /> Cards
-                    </ToggleGroupItem>
-                  </ToggleGroup>
-                  <Button size="sm" variant="outline" onClick={onExport}>
-                    <Download className="me-1 h-4 w-4" /> Export CSV
-                  </Button>
-                </div>
-              </div>
-
-              {/* Table / Cards */}
-              {viewMode === "table" ? (
-                <DataTable
-                  columns={columns}
-                  data={filtered}
-                  rowKey={(r) => r.id}
-                  onRowClick={(r) => setDrawerId(r.id)}
-                  pageSize={8}
-                  emptyTitle="No connectors match these filters"
-                  emptyDescription="Adjust the search, category or status filter."
-                />
-              ) : (
-                <ConnectorCards
-                  records={filtered}
-                  testingId={testingId}
-                  onToggleActive={onToggleActive}
-                  onToggleLogging={onToggleLogging}
-                  onTest={(r) => void onTest(r)}
-                  onConfigure={(r) => setDrawerId(r.id)}
-                  onDisconnect={(r) => {
-                    setDisconnectTarget(r);
-                    setConfirmText("");
-                  }}
-                />
-              )}
-            </TooltipProvider>
-          )}
             </TabsContent>
           </Tabs>
         </PageContent>
       </PageAsyncBoundary>
 
-      {/* Disconnect — typed confirmation (spec 5.1) */}
+      {/* Disconnect — typed confirmation */}
       <AlertDialog
         open={disconnectTarget !== null}
         onOpenChange={(o) => {
@@ -1040,10 +1601,8 @@ export function IntegrationsHubPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Disconnect {targetName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              This purges the stored credentials and stops all event sync.
-              The row stays so you can reconnect later. Type{" "}
-              <span className="font-medium text-foreground">{targetName}</span>{" "}
-              to confirm.
+              This purges stored credentials and stops all event sync. Type{" "}
+              <span className="font-medium text-foreground">{targetName}</span> to confirm.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <Input
@@ -1066,9 +1625,17 @@ export function IntegrationsHubPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Configuration drawer (5.2) + Add Connector wizard (5.3) */}
-      <ConnectorDrawer recordId={drawerId} onClose={() => setDrawerId(null)} />
-      <AddConnectorWizard open={wizardOpen} onOpenChange={setWizard} />
+      {/* 4-Tab Configuration Drawer + 5-Step BYOK Onboarding Wizard */}
+      <ConnectorDrawer
+        recordId={drawerId}
+        onClose={() => setDrawerId(null)}
+        onOpenDlqTab={() => setActiveTab("dlq-inspector")}
+      />
+      <AddConnectorWizard
+        open={wizardOpen}
+        onOpenChange={setWizard}
+        initialProviderId={wizardProviderId}
+      />
     </Page>
   );
 }
@@ -1125,7 +1692,7 @@ function RowActions({
 }
 
 /* ------------------------------------------------------------------ */
-/* Cards layout                                                        */
+/* Cards layout (also used on mobile < md)                             */
 /* ------------------------------------------------------------------ */
 
 function ConnectorCards({
@@ -1165,21 +1732,21 @@ function ConnectorCards({
             className="flex flex-col gap-3 rounded-lg border bg-card p-4"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="rounded-md bg-muted/60 p-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="rounded-md bg-muted/60 p-2 shrink-0">
                   <Icon className="h-4 w-4 text-foreground" />
                 </div>
-                <div>
-                  <p className="text-sm font-medium text-foreground">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-foreground">
                     {def?.name ?? r.definitionId}
                   </p>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="truncate text-[11px] text-muted-foreground">
                     {def?.category ?? "Custom"} ·{" "}
                     {AUTH_KIND_LABEL[def?.authKind ?? "api_key"]}
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <HealthDot record={r} testing={testingId === r.id} />
                 <StatusBadge tone={connectorStatusTone(r.status)}>
                   {CONNECTOR_STATUS_LABEL[r.status]}
@@ -1191,7 +1758,7 @@ function ConnectorCards({
               <span title={absoluteTime(r.lastSync)}>
                 Synced {relativeTime(r.lastSync)}
               </span>
-              <span className="tabular-nums">
+              <span className="font-mono tabular-nums">
                 {r.events24h.toLocaleString("en-US")} events / 24h
               </span>
             </div>
@@ -1217,11 +1784,21 @@ function ConnectorCards({
             </div>
 
             <div className="flex items-center justify-between border-t pt-2">
-              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => onTest(r)}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-xs"
+                onClick={() => onTest(r)}
+              >
                 <Zap className="me-1 h-3 w-3" /> Test
               </Button>
               <div className="flex items-center gap-1">
-                <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => onConfigure(r)}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => onConfigure(r)}
+                >
                   Configure
                 </Button>
                 <Button

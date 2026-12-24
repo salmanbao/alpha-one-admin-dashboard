@@ -409,6 +409,11 @@ export const demoConnectorsSchema = z.array(
     accountLabel: z.string().optional(),
     syncFrequency: z.enum(["15m", "hourly", "daily"]).optional(),
     audienceTarget: z.string().optional(),
+    ownershipMode: z.enum(["platform_pool", "tenant_byok"]).optional(),
+    environment: z.enum(["sandbox", "live"]).optional(),
+    failoverPriority: z.number().int().min(1).max(10).optional(),
+    webhookSecretFingerprint: z.string().optional(),
+    subscribedEvents: z.array(z.string()).optional(),
   }),
 );
 

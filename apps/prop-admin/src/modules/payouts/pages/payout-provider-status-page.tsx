@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { StatusBadge } from "@/components/platform/status";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
+import { usePlatform } from "@/lib/platform/platform-context";
 import {
   DEFAULT_RISE_TREASURY_STATE,
   readRiseTreasuryState,
@@ -29,8 +30,10 @@ import {
   DollarSign,
   CheckCircle2,
   AlertTriangle,
+  ArrowUpRight,
   Clock,
   Globe,
+  Plug,
   Zap,
   ShieldCheck,
   Send,
@@ -147,6 +150,7 @@ const inviteStageLabel = (stage: RiseContractorInvite["stage"]) =>
         : "Settled";
 
 export function PayoutProviderStatusPage() {
+  const { navigate } = usePlatform();
   const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const riseVersion = useSyncExternalStore(
     subscribeRiseTreasury,
@@ -214,6 +218,24 @@ export function PayoutProviderStatusPage() {
         icon={Globe}
       />
       <PageContent className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs">
+          <div className="flex items-center gap-2 text-foreground">
+            <Plug className="h-4 w-4 text-primary shrink-0" />
+            <span>
+              <strong>Synced with BYOK Integrations Hub:</strong> Connect additional payout rails (Plane, Deel, Fireblocks, Coinbase Prime, Airwallex) with Step-Up 2FA guards &amp; failover ordering.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 text-xs"
+            onClick={() => navigate("marketing-integrations")}
+          >
+            Open Integrations Hub
+            <ArrowUpRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <MetricCard
             label="Rise Prefunded Escrow"

@@ -29,12 +29,22 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { PROVIDERS, type Provider } from "@/lib/platform/provider-catalog";
+import {
+  PROVIDERS,
+  POOLED_CANONICAL_PROVIDERS,
+  POOLED_CATEGORY_IDS,
+  INTEGRATION_CATEGORY_MAP,
+  type Provider,
+  type CanonicalProviderDefinition,
+  type IntegrationCategoryId,
+} from "@/lib/platform/provider-catalog";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
@@ -48,6 +58,12 @@ import {
   subscribeExternalIntegrations,
   getExternalIntegrationsVersion,
   updatePlatformPoolGovernance,
+  readMasterVaultMap,
+  rotateMasterVaultKey,
+  toggleMasterCircuitBreaker,
+  subscribeMasterVault,
+  getMasterVaultVersion,
+  maskSecretFingerprint,
   type IntegrationDomainId,
 } from "@pfaas/platform-core";
 import {
@@ -67,6 +83,9 @@ import {
   Search,
   Power,
   Layers,
+  RotateCw,
+  Play,
+  Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -120,6 +139,13 @@ export function ProviderRegistryPage() {
   const [selected, setSelected] = useState<Provider | null>(null);
   const [query, setQuery] = useState("");
   const [domainFilter, setDomainFilter] = useState<IntegrationDomainId | "all">("all");
+  const [vaultCategoryFilter, setVaultCategoryFilter] = useState<IntegrationCategoryId | "all">("all");
+  const [vaultSearch, setVaultSearch] = useState("");
+  const [rotateTarget, setRotateTarget] = useState<CanonicalProviderDefinition | null>(null);
+  const [newMasterKey, setNewMasterKey] = useState("");
+  const [graceHours, setGraceHours] = useState("24");
+  const [pingRunning, setPingRunning] = useState(false);
+  const [pingResult, setPingResult] = useState<{ ok: boolean; latencyMs: number; message: string } | null>(null);
 
   const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const poolVersion = useSyncExternalStore(
@@ -127,10 +153,105 @@ export function ProviderRegistryPage() {
     getExternalIntegrationsVersion,
     () => 0,
   );
+  const vaultVersion = useSyncExternalStore(
+    subscribeMasterVault,
+    getMasterVaultVersion,
+    () => 0,
+  );
   const externalProviders = useMemo(() => {
     void poolVersion;
     return isHydrated ? readExternalProviders() : DEFAULT_EXTERNAL_PROVIDERS;
   }, [isHydrated, poolVersion]);
+
+  const masterVaultMap = useMemo(() => {
+    void vaultVersion;
+    return readMasterVaultMap();
+  }, [vaultVersion]);
+
+  const filteredVaultProviders = useMemo(() => {
+    const q = vaultSearch.trim().toLowerCase();
+    return POOLED_CANONICAL_PROVIDERS.filter((p) => {
+      if (vaultCategoryFilter !== "all" && p.category !== vaultCategoryFilter) return false;
+      if (q) {
+        const hay = `${p.name} ${p.id} ${INTEGRATION_CATEGORY_MAP[p.category].label}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [vaultCategoryFilter, vaultSearch]);
+
+  const openRotateDrawer = (prov: CanonicalProviderDefinition) => {
+    setRotateTarget(prov);
+    setNewMasterKey("");
+    setGraceHours("24");
+    setPingRunning(false);
+    setPingResult(null);
+  };
+
+  const handleRunVaultDryRun = () => {
+    if (!rotateTarget) return;
+    if (newMasterKey.trim().length < 10) {
+      setPingResult({
+        ok: false,
+        latencyMs: 0,
+        message: "New master credential must be at least 10 characters before probing.",
+      });
+      return;
+    }
+    setPingRunning(true);
+    setPingResult(null);
+    setTimeout(() => {
+      const latency = 96 + ((rotateTarget.id.length * 19) % 140);
+      setPingRunning(false);
+      setPingResult({
+        ok: true,
+        latencyMs: latency,
+        message: `${rotateTarget.dryRunProbeLabel} succeeded (${latency}ms · fingerprint ${maskSecretFingerprint(newMasterKey)}).`,
+      });
+    }, 450);
+  };
+
+  const handleConfirmMasterKeySwap = () => {
+    if (!rotateTarget || !pingResult?.ok) return;
+    const updated = rotateMasterVaultKey(
+      rotateTarget.id,
+      newMasterKey.trim(),
+      user.name,
+      Number(graceHours),
+    );
+    recordAudit({
+      actor: user.name,
+      action: "Rotated master pooled credential",
+      target: `integration_connector:${rotateTarget.id}`,
+      severity: "warning",
+      detail: `${rotateTarget.name} rotated to ${updated.fingerprint} (dual-key grace: ${graceHours}h, dry-run verified)`,
+    });
+    toast({
+      title: `Master key rotated: ${rotateTarget.name}`,
+      description: `Active fingerprint is now ${updated.fingerprint}. Old key remains in ${graceHours}h dual-key grace.`,
+    });
+    setRotateTarget(null);
+    setNewMasterKey("");
+    setPingResult(null);
+  };
+
+  const handleMasterBreakerToggle = (prov: CanonicalProviderDefinition, trip: boolean) => {
+    toggleMasterCircuitBreaker(prov.id, trip, user.name);
+    recordAudit({
+      actor: user.name,
+      action: trip ? "Tripped master circuit breaker" : "Restored master circuit breaker",
+      target: `integration_connector:${prov.id}`,
+      severity: trip ? "critical" : "info",
+      detail: `${prov.name} pooled circuit breaker ${trip ? "TRIPPED — tenants shifted to failover chain" : "CLEARED — traffic restored"}`,
+    });
+    toast({
+      title: trip ? `Circuit Breaker Tripped: ${prov.name}` : `Circuit Breaker Cleared: ${prov.name}`,
+      description: trip
+        ? "Dependent prop firms automatically shifted to their configured failover provider."
+        : `${prov.name} pooled rail restored to operational status.`,
+      variant: trip ? "destructive" : "default",
+    });
+  };
 
   const filteredPoolProviders = useMemo(
     () =>
@@ -642,6 +763,277 @@ export function ProviderRegistryPage() {
               </div>
             </CardContent>
           </Card>
+
+          {/* Master Pooled Credential Vault — All Hybrid & Platform-Brokered Categories */}
+          <Card className="mt-4">
+            <CardHeader className="space-y-3 pb-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="h-4 w-4 text-primary" />
+                    <h2 className="text-base font-semibold">
+                      Master Pooled Credential Vault ({POOLED_CANONICAL_PROVIDERS.length} Hybrid &amp; Brokered Providers)
+                    </h2>
+                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Zero-secret fingerprint display, dual-key zero-downtime master rotation with mandatory dry-run ping, and emergency failover kill switches across all pooled categories.
+                  </p>
+                </div>
+                <Input
+                  value={vaultSearch}
+                  onChange={(e) => setVaultSearch(e.target.value)}
+                  placeholder="Search pooled vault…"
+                  className="h-8 w-52 text-xs"
+                  aria-label="Search Master Pooled Credential Vault"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant={vaultCategoryFilter === "all" ? "default" : "outline"}
+                  className="h-7 text-xs"
+                  onClick={() => setVaultCategoryFilter("all")}
+                >
+                  All Pooled ({POOLED_CANONICAL_PROVIDERS.length})
+                </Button>
+                {POOLED_CATEGORY_IDS.map((catId) => {
+                  const meta = INTEGRATION_CATEGORY_MAP[catId];
+                  const cnt = POOLED_CANONICAL_PROVIDERS.filter((p) => p.category === catId).length;
+                  return (
+                    <Button
+                      key={catId}
+                      size="sm"
+                      variant={vaultCategoryFilter === catId ? "default" : "outline"}
+                      className="h-7 text-xs"
+                      onClick={() => setVaultCategoryFilter(catId)}
+                    >
+                      {meta.shortLabel} ({cnt})
+                    </Button>
+                  );
+                })}
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
+                      <th className="px-4 py-2.5">Provider &amp; Category</th>
+                      <th className="px-4 py-2.5">Master Fingerprint</th>
+                      <th className="px-4 py-2.5">Last Rotated</th>
+                      <th className="px-4 py-2.5">Tenants (Pool / BYOK)</th>
+                      <th className="px-4 py-2.5">Latency / Error</th>
+                      <th className="px-4 py-2.5">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {filteredVaultProviders.slice(0, 24).map((prov) => {
+                      const vault = masterVaultMap[prov.id];
+                      const tripped = vault?.circuitBreakerTripped ?? false;
+                      return (
+                        <tr
+                          key={prov.id}
+                          className={cn(
+                            "transition-colors hover:bg-muted/20",
+                            tripped && "bg-rose-50/40 dark:bg-rose-950/15",
+                          )}
+                        >
+                          <td className="px-4 py-2.5">
+                            <div className="flex items-center gap-1.5 font-medium text-foreground">
+                              <span>{prov.name}</span>
+                              <Badge variant="outline" className="text-[9px]">
+                                Wave {prov.wave}
+                              </Badge>
+                              {tripped && (
+                                <StatusBadge tone="danger">Breaker Open</StatusBadge>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                              {INTEGRATION_CATEGORY_MAP[prov.category].shortLabel} ·{" "}
+                              {prov.ownershipPolicy === "platform_brokered" ? "Platform Brokered" : "Hybrid Pool/BYOK"}
+                            </p>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono text-[11px] tabular-nums">
+                            <span className="inline-flex items-center gap-1">
+                              <Fingerprint className="h-3 w-3 text-muted-foreground" />
+                              {vault?.fingerprint ?? "pk_pool_••••0000"}
+                            </span>
+                            {vault?.graceFingerprint ? (
+                              <span className="block text-[10px] text-amber-600">
+                                Grace: {vault.graceFingerprint}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-4 py-2.5 text-muted-foreground">
+                            {vault?.lastRotatedAt
+                              ? new Date(vault.lastRotatedAt).toLocaleDateString()
+                              : "—"}
+                          </td>
+                          <td className="px-4 py-2.5 font-mono tabular-nums">
+                            <span className="text-foreground font-medium">{vault?.tenantsUsingPool ?? 10}</span>
+                            <span className="text-muted-foreground"> / {vault?.tenantsUsingByok ?? 4}</span>
+                          </td>
+                          <td className="px-4 py-2.5 font-mono tabular-nums">
+                            <span>{vault?.latencyMs ?? 120}ms</span>
+                            <span className="text-muted-foreground"> · {(vault?.errorRatePct ?? 0.1).toFixed(2)}%</span>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 gap-1 text-[11px]"
+                                onClick={() => openRotateDrawer(prov)}
+                              >
+                                <RotateCw className="h-3 w-3" />
+                                Rotate Key
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={tripped ? "default" : "outline"}
+                                className={cn(
+                                  "h-7 gap-1 text-[11px]",
+                                  !tripped && "text-rose-600 hover:text-rose-700",
+                                )}
+                                onClick={() => handleMasterBreakerToggle(prov, !tripped)}
+                              >
+                                <Power className="h-3 w-3" />
+                                {tripped ? "Restore" : "Kill Switch"}
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {filteredVaultProviders.length > 24 && (
+                <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+                  Showing 24 of {filteredVaultProviders.length} pooled providers — use category pills or search to narrow.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Rotate Master Key Drawer (Dual-Key Grace + Mandatory Dry-Run Ping) */}
+          <Sheet open={rotateTarget !== null} onOpenChange={(o) => !o && setRotateTarget(null)}>
+            <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+              {rotateTarget && (() => {
+                const currentVault = masterVaultMap[rotateTarget.id];
+                return (
+                  <>
+                    <SheetHeader>
+                      <SheetTitle className="flex items-center gap-2">
+                        <RotateCw className="h-4 w-4 text-primary" />
+                        Rotate Master Key — {rotateTarget.name}
+                      </SheetTitle>
+                      <SheetDescription>
+                        Zero-downtime dual-key rotation with mandatory live dry-run probe before swapping active pool credentials.
+                      </SheetDescription>
+                    </SheetHeader>
+                    <div className="mt-4 space-y-4 px-1 text-xs">
+                      <div className="rounded-md border bg-muted/30 p-3 space-y-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          Active Fingerprint
+                        </p>
+                        <p className="font-mono text-sm font-semibold text-foreground">
+                          {currentVault?.fingerprint ?? "pk_pool_••••0000"}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          Used by {currentVault?.tenantsUsingPool ?? 10} pooled prop firms. Raw key material is never readable.
+                        </p>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="rotate-secret-input" className="text-xs">
+                          New Write-Only Master Secret Key
+                        </Label>
+                        <Input
+                          id="rotate-secret-input"
+                          type="password"
+                          autoComplete="off"
+                          value={newMasterKey}
+                          onChange={(e) => {
+                            setNewMasterKey(e.target.value);
+                            setPingResult(null);
+                          }}
+                          placeholder="Enter new production master key (min 10 chars)"
+                          className="font-mono text-xs"
+                        />
+                        {newMasterKey.trim().length >= 4 && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Saved fingerprint preview:{" "}
+                            <code className="font-mono text-foreground">
+                              {maskSecretFingerprint(newMasterKey)}
+                            </code>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Dual-Key Grace Period</Label>
+                        <Select value={graceHours} onValueChange={setGraceHours}>
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="24">24 hours (Recommended zero-downtime)</SelectItem>
+                            <SelectItem value="72">72 hours (Long webhook retry window)</SelectItem>
+                            <SelectItem value="0">Immediate cutover (Incident revocation)</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="rounded-md border p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-foreground">Mandatory Dry-Run Probe</span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 text-xs"
+                            disabled={pingRunning || newMasterKey.trim().length === 0}
+                            onClick={handleRunVaultDryRun}
+                          >
+                            {pingRunning ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5" />
+                            )}
+                            Run Dry-Run Ping
+                          </Button>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          Probe: {rotateTarget.dryRunProbeLabel}
+                        </p>
+                        {pingResult && (
+                          <div
+                            className={cn(
+                              "rounded border px-2.5 py-2 text-[11px]",
+                              pingResult.ok
+                                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                : "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300",
+                            )}
+                          >
+                            {pingResult.message}
+                          </div>
+                        )}
+                      </div>
+
+                      <Button
+                        className="w-full"
+                        disabled={!pingResult?.ok}
+                        onClick={handleConfirmMasterKeySwap}
+                      >
+                        <ShieldCheck className="me-1.5 h-4 w-4" />
+                        Confirm Dual-Key Master Swap
+                      </Button>
+                    </div>
+                  </>
+                );
+              })()}
+            </SheetContent>
+          </Sheet>
 
           {/* Selected provider detail — Sheet so it is always in view (P1-4) */}
           <Sheet open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>

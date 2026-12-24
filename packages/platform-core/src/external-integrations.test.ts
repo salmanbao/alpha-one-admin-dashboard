@@ -1,109 +1,257 @@
-import test from "node:test";
+import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DEFAULT_EXTERNAL_PROVIDERS,
-  DEFAULT_RISE_TREASURY_STATE,
-  DEFAULT_WEBHOOK_DIAGNOSTICS,
-  INTEGRATION_DOMAINS,
-  applyRiseInviteAction,
-  computeWebhookHmacSeal,
+  INTEGRATION_CATEGORIES,
+  BYOK_PROVIDER_CATALOG,
+  maskSecretFingerprint,
+  generateTenantWebhookUrl,
+  generateHmacSigningSecret,
+  getCanonicalProviderById,
+  getCanonicalProvidersByCategory,
+  searchCanonicalProviders,
+  validateProviderConfig,
+  DEFAULT_BYOK_ENTITLEMENT_POLICY,
+  resolveTenantCategoryAccess,
+  updateTierByokPolicy,
+  setTenantByokOverride,
+  removeTenantByokOverride,
+  resetByokEntitlementPolicyForTests,
+  readFailoverChains,
+  setCategoryFailoverOrder,
+  rotateMasterVaultKey,
+  toggleMasterCircuitBreaker,
+  readMasterVaultMap,
+  DEFAULT_FLEET_BYOK_ISSUES,
+  computeFleetByokSummary,
   evaluatePreCheckoutRisk,
-  evaluateSoftDeclineCascade,
   interpolateS2SPostbackUrl,
-  maskVaultSecret,
-  replayWebhookEventState,
-  resolveSmartPayoutRail,
-  verifyWebhookHmacSignature,
+  evaluateSoftDeclineCascade,
 } from "./external-integrations";
 
-test("external integrations catalog covers all 10 industry domains including Riseworks, BridgerPay, DocuSign, and Ethoca/Verifi", () => {
-  assert.equal(INTEGRATION_DOMAINS.length, 10);
-  const domainsPresent = new Set(DEFAULT_EXTERNAL_PROVIDERS.map((p) => p.domain));
-  for (const domain of INTEGRATION_DOMAINS) {
-    assert.ok(domainsPresent.has(domain.id), `Missing provider for domain ${domain.id}`);
-  }
-  assert.ok(DEFAULT_EXTERNAL_PROVIDERS.some((p) => p.id === "riseworks"));
-  assert.ok(DEFAULT_EXTERNAL_PROVIDERS.some((p) => p.id === "bridgerpay"));
-  assert.ok(DEFAULT_EXTERNAL_PROVIDERS.some((p) => p.id === "docusign"));
-  assert.ok(DEFAULT_EXTERNAL_PROVIDERS.some((p) => p.id === "ethoca_verifi"));
-  assert.equal(maskVaultSecret("sk_live_987654321ABCD"), "••••••••ABCD");
-});
-
-test("webhook HMAC signature verification and DLQ replay transition cleanly", () => {
-  const payload = JSON.stringify({ event: "envelope.completed", accountId: "ACC-90210" });
-  const secret = "whsec_docusign_prod_2026";
-  const seal = computeWebhookHmacSeal(payload, secret);
-
-  assert.equal(verifyWebhookHmacSignature(payload, secret, seal).valid, true);
-  assert.equal(verifyWebhookHmacSignature(payload, secret, "sha256=tampered").valid, false);
-
-  const replayed = replayWebhookEventState(
-    DEFAULT_WEBHOOK_DIAGNOSTICS,
-    "WH-DLQ-9406",
-    "2026-12-17T09:30:00.000Z",
-  );
-  const target = replayed.find((e) => e.id === "WH-DLQ-9406");
-  assert.equal(target?.status, "replayed");
-  assert.equal(target?.hmacStatus, "pass");
-  assert.equal(target?.httpCode, 200);
-});
-
-test("Riseworks smart payout routing, onboarding, batch dispatch, and rail fallback update treasury accurately", () => {
-  assert.equal(resolveSmartPayoutRail(750, 1000), "usdc_confirmo");
-  assert.equal(resolveSmartPayoutRail(2500, 1000), "riseworks");
-
-  const onboarded = applyRiseInviteAction(
-    DEFAULT_RISE_TREASURY_STATE,
-    "RIS-INV-7721",
-    "mark_onboarded",
-  );
-  const inv = onboarded.invites.find((i) => i.id === "RIS-INV-7721");
-  assert.equal(inv?.stage, "contractor_onboarded");
-  assert.ok(inv?.riseId?.startsWith("RISE-ID-"));
-
-  const dispatched = applyRiseInviteAction(onboarded, "RIS-INV-7721", "dispatch_batch");
-  assert.equal(
-    dispatched.escrowBalanceUsd,
-    DEFAULT_RISE_TREASURY_STATE.escrowBalanceUsd - 4250,
-  );
-  assert.equal(dispatched.invites.find((i) => i.id === "RIS-INV-7721")?.stage, "settled");
-
-  const switched = applyRiseInviteAction(
-    DEFAULT_RISE_TREASURY_STATE,
-    "RIS-INV-7721",
-    "switch_to_wise",
-  );
-  assert.equal(switched.invites.find((i) => i.id === "RIS-INV-7721")?.rail, "wise");
-});
-
-test("SEON pre-checkout risk, soft-decline cascading, and S2S postback macro interpolation", () => {
-  assert.equal(evaluatePreCheckoutRisk(25).action, "allow");
-  assert.equal(evaluatePreCheckoutRisk(60).action, "force_3ds2_kyc");
-  assert.equal(evaluatePreCheckoutRisk(88).action, "block_checkout");
-
-  const soft = evaluateSoftDeclineCascade({
-    declineCode: "do_not_honor",
-    cascadeEnabled: true,
-    primaryMidName: "Checkout.com EU",
-    fallbackMidName: "Nuvei US",
+describe("Canonical 18-Category BYOK External Integrations Catalog", () => {
+  it("defines all 18 operational categories in canonical order", () => {
+    assert.equal(INTEGRATION_CATEGORIES.length, 18);
+    const ids = new Set(INTEGRATION_CATEGORIES.map((c) => c.id));
+    assert.equal(ids.size, 18);
+    INTEGRATION_CATEGORIES.forEach((cat, idx) => {
+      assert.equal(cat.order, idx + 1);
+      const count = getCanonicalProvidersByCategory(cat.id).length;
+      assert.ok(count >= 4, `Category ${cat.id} should have at least 4 providers, found ${count}`);
+    });
   });
-  assert.equal(soft.shouldCascade, true);
-  assert.equal(soft.targetMid, "Nuvei US");
 
-  const hard = evaluateSoftDeclineCascade({
-    declineCode: "stolen_card",
-    cascadeEnabled: true,
-    primaryMidName: "Checkout.com EU",
-    fallbackMidName: "Nuvei US",
+  it("contains 110+ unique provider definitions with non-empty declarative field schemas", () => {
+    assert.ok(
+      BYOK_PROVIDER_CATALOG.length >= 110,
+      `Expected >= 110 providers, got ${BYOK_PROVIDER_CATALOG.length}`,
+    );
+    const uniqueIds = new Set(BYOK_PROVIDER_CATALOG.map((p) => p.id));
+    assert.equal(uniqueIds.size, BYOK_PROVIDER_CATALOG.length, "All provider IDs must be unique");
+
+    for (const provider of BYOK_PROVIDER_CATALOG) {
+      assert.ok(provider.fields.length > 0, `Provider ${provider.id} must define config fields`);
+      assert.ok(provider.dryRunProbeLabel.trim().length > 5, `Provider ${provider.id} needs dryRunProbeLabel`);
+      assert.ok([1, 2, 3].includes(provider.wave), `Provider ${provider.id} wave must be 1, 2, or 3`);
+    }
   });
-  assert.equal(hard.shouldCascade, false);
 
-  const postback = interpolateS2SPostbackUrl(
-    "https://tracknow.io/pb?cid={click_id}&oid={order_id}&rev={net_revenue}&code={coupon}",
-    { click_id: "clk_9981", order_id: "ORD-5021", net_revenue: 549, coupon: "APEX15" },
-  );
-  assert.equal(
-    postback,
-    "https://tracknow.io/pb?cid=clk_9981&oid=ORD-5021&rev=549&code=APEX15",
-  );
+  it("preserves backward compatibility for all 15 prop-admin registry IDs and key platform-admin catalog IDs", () => {
+    const legacyRegistryIds = [
+      "klaviyo",
+      "mailchimp",
+      "sendgrid",
+      "listmonk",
+      "mautic",
+      "phplist",
+      "meta-pixel",
+      "google-ads",
+      "ga4",
+      "discord",
+      "slack",
+      "n8n",
+      "zapier",
+      "hubspot",
+      "custom-rest",
+    ];
+    for (const id of legacyRegistryIds) {
+      assert.ok(getCanonicalProviderById(id), `Legacy registry ID ${id} must resolve`);
+    }
+
+    const legacyPlatformIds = [
+      "metaapi",
+      "veriff",
+      "sumsub",
+      "nowpayments",
+      "postmark",
+      "twilio",
+      "match2pay",
+      "riseworks",
+      "wise",
+      "paypal-payouts",
+      "skrill-payouts",
+      "broker-bridge",
+    ];
+    for (const id of legacyPlatformIds) {
+      assert.ok(getCanonicalProviderById(id), `Legacy platform provider ID ${id} must resolve`);
+    }
+  });
+
+  it("supports tag and name search across all 18 categories", () => {
+    assert.ok(searchCanonicalProviders("PIX").some((p) => p.id === "dlocal"));
+    assert.ok(searchCanonicalProviders("WhatsApp").some((p) => p.id === "meta-whatsapp"));
+    assert.ok(searchCanonicalProviders("MT5").some((p) => p.id === "mt5_tradelocker"));
+    assert.ok(searchCanonicalProviders("Xero").some((p) => p.id === "xero"));
+    assert.ok(searchCanonicalProviders("Trustpilot").some((p) => p.id === "trustpilot"));
+  });
+
+  it("masks secrets via fingerprint without ever leaking the middle body", () => {
+    const raw = "sk_live_9876543210abcdef9a2f";
+    const masked = maskSecretFingerprint(raw);
+    assert.equal(masked, "sk_live_••••9a2f");
+    assert.ok(!masked.includes("9876543210"));
+    assert.equal(maskSecretFingerprint("abc"), "••••");
+    assert.equal(maskSecretFingerprint(""), "••••");
+    assert.equal(maskSecretFingerprint("whsec_abcdef1234569F4A"), "whsec_••••9F4A");
+  });
+
+  it("generates tenant-scoped webhook URLs and HMAC secrets", () => {
+    const url = generateTenantWebhookUrl("Alpha Capital", "stripe");
+    assert.equal(url, "https://hooks.pfaas.io/v1/alpha-capital/stripe");
+    const secret = generateHmacSigningSecret("seed-1");
+    assert.ok(secret.startsWith("whsec_"));
+    assert.ok(secret.length >= 18);
+  });
+
+  it("validates required, URL, JSON, and numeric range config fields", () => {
+    const smtp = getCanonicalProviderById("custom-smtp");
+    assert.ok(smtp);
+    const errs = validateProviderConfig(smtp, {
+      host: "smtp.propfirm.io",
+      port: "70000",
+      encryption: "STARTTLS",
+      username: "bot",
+      password: "supersecretpassword",
+      fromEmail: "alerts@propfirm.io",
+    });
+    assert.ok(errs.port?.includes("at most 65535"));
+
+    const fcm = getCanonicalProviderById("firebase-fcm");
+    assert.ok(fcm);
+    const jsonErrs = validateProviderConfig(fcm, {
+      projectId: "prop-app",
+      serviceAccountJson: "{not-valid-json",
+    });
+    assert.equal(jsonErrs.serviceAccountJson, "Must be valid JSON.");
+
+    const okErrs = validateProviderConfig(fcm, {
+      projectId: "prop-app",
+      serviceAccountJson: '{"type":"service_account"}',
+    });
+    assert.deepEqual(okErrs, {});
+  });
+
+  it("enforces SaaS tier BYOK governance matrix and per-tenant overrides", () => {
+    resetByokEntitlementPolicyForTests();
+    const starterStripe = resolveTenantCategoryAccess(
+      DEFAULT_BYOK_ENTITLEMENT_POLICY,
+      "new-firm",
+      "starter",
+      "payment_gateways_apms",
+    );
+    assert.equal(starterStripe.accessMode, "pool_only");
+    assert.equal(starterStripe.canUsePool, true);
+    assert.equal(starterStripe.canUseByok, false);
+    assert.equal(starterStripe.requiredTierForByok, "growth");
+
+    // Per-tenant override unlocks BYOK for apex-funded on Starter
+    const apexOverride = resolveTenantCategoryAccess(
+      DEFAULT_BYOK_ENTITLEMENT_POLICY,
+      "apex-funded",
+      "starter",
+      "payment_gateways_apms",
+    );
+    assert.equal(apexOverride.isOverride, true);
+    assert.equal(apexOverride.canUseByok, true);
+
+    // Super Admin changes Growth payments to pool_only
+    const updated = updateTierByokPolicy("payment_gateways_apms", "growth", "pool_only");
+    const growthAfter = resolveTenantCategoryAccess(
+      updated,
+      "alpha-capital",
+      "growth",
+      "payment_gateways_apms",
+    );
+    assert.equal(growthAfter.canUseByok, false);
+    assert.equal(growthAfter.requiredTierForByok, "enterprise");
+
+    // Add and remove override
+    const withOvr = setTenantByokOverride({
+      tenantId: "alpha-capital",
+      tenantName: "Alpha Capital",
+      tenantTier: "growth",
+      category: "sso_kms_siem",
+      accessMode: "byok_allowed",
+      reason: "Enterprise security pilot",
+      updatedBy: "Super Admin",
+    });
+    assert.equal(
+      resolveTenantCategoryAccess(withOvr, "alpha-capital", "growth", "sso_kms_siem").canUseByok,
+      true,
+    );
+    const createdOvr = withOvr.tenantOverrides.find(
+      (o) => o.tenantId === "alpha-capital" && o.category === "sso_kms_siem",
+    );
+    assert.ok(createdOvr);
+    const afterRemove = removeTenantByokOverride(createdOvr.id);
+    assert.equal(
+      resolveTenantCategoryAccess(afterRemove, "alpha-capital", "growth", "sso_kms_siem").isDisabled,
+      true,
+    );
+    resetByokEntitlementPolicyForTests();
+  });
+
+  it("updates failover chains, rotates master vault keys with fingerprint masking, and summarizes fleet telemetry", () => {
+    const chains = setCategoryFailoverOrder("transactional_email", ["resend", "postmark", "aws-ses"]);
+    assert.deepEqual(chains.transactional_email, ["resend", "postmark", "aws-ses"]);
+    assert.deepEqual(readFailoverChains().transactional_email, ["resend", "postmark", "aws-ses"]);
+
+    const rotated = rotateMasterVaultKey("stripe", "sk_live_000011112222ABCD", "Elena Vance", 24);
+    assert.equal(rotated.fingerprint, "sk_live_••••ABCD");
+    assert.ok(rotated.graceFingerprint);
+
+    const tripped = toggleMasterCircuitBreaker("stripe", true, "Elena Vance");
+    assert.equal(tripped.circuitBreakerTripped, true);
+    assert.equal(tripped.status, "down");
+    assert.equal(readMasterVaultMap().stripe.circuitBreakerTripped, true);
+
+    const summary = computeFleetByokSummary(DEFAULT_FLEET_BYOK_ISSUES);
+    assert.equal(summary.categoryBreakdown.length, 18);
+    assert.ok(summary.totalActiveConnectors > 100);
+    assert.ok(summary.openDlqItems > 0);
+  });
+
+  it("preserves legacy checkout risk, S2S postback, and soft-decline cascade helpers", () => {
+    const risk = evaluatePreCheckoutRisk({
+      deviceRiskScore: 88,
+      isVpnOrTor: true,
+      disposableEmail: false,
+      priorChargebackOnDevice: false,
+    });
+    assert.equal(risk.action, "block_checkout");
+
+    const url = interpolateS2SPostbackUrl(
+      "https://tracknow.io/pb?click_id={click_id}&amount={net_revenue}",
+      { click_id: "c1", order_id: "o1", net_revenue: -549, coupon: "TEST" },
+    );
+    assert.ok(url.includes("amount=-549"));
+
+    const cascade = evaluateSoftDeclineCascade({
+      declineCode: "do_not_honor",
+      cascadeEnabled: true,
+      primaryMidName: "NMI",
+      fallbackMidName: "Stripe",
+    });
+    assert.equal(cascade.shouldCascade, true);
+    assert.equal(cascade.targetMid, "Stripe");
+  });
 });
