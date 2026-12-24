@@ -39,6 +39,7 @@ import {
   upsertTenantDelegatedConnector,
   validateProviderConfig,
   type CanonicalProviderDefinition,
+  type IntegrationCategoryId,
   type OperationalPillarId,
   type SaasPlanTier,
   type TierAccessMode,
@@ -203,7 +204,14 @@ export function TenantIntegrationsWorkbench({
   // Filtering
   const [search, setSearch] = useState("");
   const [pillarFilter, setPillarFilter] = useState<"all" | OperationalPillarId>("all");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | IntegrationCategoryId>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "connected" | "byok_ready" | "locked">("all");
+
+  const availableCategories = useMemo(() => {
+    if (pillarFilter === "all") return INTEGRATION_CATEGORIES;
+    const pillarCats = new Set(OPERATIONAL_PILLARS.find((p) => p.id === pillarFilter)?.categories ?? []);
+    return INTEGRATION_CATEGORIES.filter((c) => pillarCats.has(c.id));
+  }, [pillarFilter]);
 
   const filteredProviders = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -214,6 +222,7 @@ export function TenantIntegrationsWorkbench({
 
     return BYOK_PROVIDER_CATALOG.filter((p) => {
       if (pillarCats && !pillarCats.has(p.category)) return false;
+      if (categoryFilter !== "all" && p.category !== categoryFilter) return false;
       const rec =
         delegatedByProviderId.get(p.id) ??
         (p.legacyRegistryId ? delegatedByProviderId.get(p.legacyRegistryId) : undefined);
@@ -232,7 +241,7 @@ export function TenantIntegrationsWorkbench({
       const hay = `${p.name} ${p.id} ${p.legacyRegistryId ?? ""} ${catMeta?.label ?? ""} ${catMeta?.shortLabel ?? ""} ${(p.tags ?? []).join(" ")}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [search, pillarFilter, statusFilter, delegatedByProviderId, policy, activeTenant]);
+  }, [search, pillarFilter, categoryFilter, statusFilter, delegatedByProviderId, policy, activeTenant]);
 
   // White-Glove Configure Sheet state
   const [configProvider, setConfigProvider] = useState<CanonicalProviderDefinition | null>(null);
@@ -454,7 +463,6 @@ export function TenantIntegrationsWorkbench({
     setOverrideReason("");
   };
 
-  const visibleProviders = filteredProviders.slice(0, 36);
   const connectedCount = delegatedRecords.filter((r) => r.status === "connected").length;
 
   return (
@@ -574,39 +582,70 @@ export function TenantIntegrationsWorkbench({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={pillarFilter === "all" ? "secondary" : "outline"}
-              className="h-7 px-2.5 text-[11px]"
-              onClick={() => setPillarFilter("all")}
-            >
-              All {OPERATIONAL_PILLARS.length} Pillars
-            </Button>
-            {OPERATIONAL_PILLARS.map((pil) => (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
-                key={pil.id}
                 type="button"
                 size="sm"
-                variant={pillarFilter === pil.id ? "secondary" : "outline"}
+                variant={pillarFilter === "all" ? "secondary" : "outline"}
                 className="h-7 px-2.5 text-[11px]"
-                onClick={() => setPillarFilter(pil.id)}
+                onClick={() => {
+                  setPillarFilter("all");
+                  setCategoryFilter("all");
+                }}
               >
-                {pil.shortLabel}
+                All {OPERATIONAL_PILLARS.length} Pillars
               </Button>
-            ))}
+              {OPERATIONAL_PILLARS.map((pil) => (
+                <Button
+                  key={pil.id}
+                  type="button"
+                  size="sm"
+                  variant={pillarFilter === pil.id ? "secondary" : "outline"}
+                  className="h-7 px-2.5 text-[11px]"
+                  onClick={() => {
+                    setPillarFilter(pil.id);
+                    setCategoryFilter("all");
+                  }}
+                >
+                  {pil.shortLabel}
+                </Button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <Select
+                value={categoryFilter}
+                onValueChange={(v) => setCategoryFilter(v as "all" | IntegrationCategoryId)}
+              >
+                <SelectTrigger className="h-7 w-56 text-[11px]" aria-label="Filter by category">
+                  <SelectValue placeholder={`All ${availableCategories.length} Categories`} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">
+                    All {availableCategories.length} Categories
+                  </SelectItem>
+                  {availableCategories.map((cat) => (
+                    <SelectItem key={cat.id} value={cat.id} className="text-xs">
+                      {cat.order}. {cat.shortLabel}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Badge variant="outline" className="h-7 whitespace-nowrap px-2.5 text-[11px] font-normal tabular-nums">
+                Showing {filteredProviders.length} of {BYOK_PROVIDER_CATALOG.length} providers
+              </Badge>
+            </div>
           </div>
         </CardHeader>
 
         <CardContent className="pt-0">
-          {visibleProviders.length === 0 ? (
+          {filteredProviders.length === 0 ? (
             <div className="rounded-md border border-dashed p-8 text-center text-xs text-muted-foreground">
               No providers match your current search or filter. Try clearing filters or searching for &ldquo;SendGrid&rdquo;.
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {visibleProviders.map((prov) => {
+              {filteredProviders.map((prov) => {
                 const catMeta = INTEGRATION_CATEGORY_MAP[prov.category];
                 const access = resolveTenantCategoryAccess(
                   policy,
@@ -724,11 +763,6 @@ export function TenantIntegrationsWorkbench({
               })}
             </div>
           )}
-          {filteredProviders.length > visibleProviders.length ? (
-            <p className="mt-3 text-center text-[11px] text-muted-foreground">
-              Showing {visibleProviders.length} of {filteredProviders.length} matching providers — use search to locate any provider instantly.
-            </p>
-          ) : null}
         </CardContent>
       </Card>
 
