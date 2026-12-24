@@ -12,6 +12,7 @@ import {
   BookOpen,
   Compass,
   Expand,
+  ListChecks,
   Lock,
   ShieldAlert,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import {
   getUserGuideEntry,
   getUserGuideSiblings,
 } from "@/lib/platform/user-guide-data";
+import { getUserFlowsForView } from "@/lib/platform/user-guide-flows";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -65,6 +67,12 @@ export function PageGuideSheetHost() {
   const activeViewId = (overrideViewId ?? router.view ?? "super-overview").split("?")[0];
   const entry = getUserGuideEntry(activeViewId) ?? getUserGuideEntry("super-overview");
   const siblings = entry ? getUserGuideSiblings(entry.viewId, 6) : [];
+  const matchingFlows = entry ? getUserFlowsForView(entry.viewId) : [];
+
+  const handleOpenFlow = (flowId: string) => {
+    setOpen(false);
+    navigate("user-guide", { flow: flowId });
+  };
 
   const handleOpenFullGuide = () => {
     setOpen(false);
@@ -128,6 +136,36 @@ export function PageGuideSheetHost() {
                     Zoom
                   </span>
                 </button>
+              ) : null}
+
+              {/* Step-by-step user flows using this page */}
+              {matchingFlows.length > 0 ? (
+                <div className="space-y-2 rounded-lg border border-primary/25 bg-primary/5 p-3.5">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <ListChecks className="h-3.5 w-3.5 text-primary" />
+                    Step-by-Step Flows Using This Page
+                  </h3>
+                  <div className="space-y-1.5">
+                    {matchingFlows.map(({ flow, stepNumbers }) => (
+                      <button
+                        key={flow.id}
+                        type="button"
+                        onClick={() => handleOpenFlow(flow.id)}
+                        className="group flex w-full items-center justify-between gap-2 rounded-md border border-border/80 bg-background px-3 py-2 text-start transition-colors hover:border-primary/50 hover:bg-muted/40"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-foreground group-hover:text-primary">
+                            {flow.title}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Step{stepNumbers.length > 1 ? "s" : ""} {stepNumbers.join(", ")} · {flow.estimatedTime}
+                          </p>
+                        </div>
+                        <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground group-hover:text-primary" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ) : null}
 
               {/* Safety Guardrail */}

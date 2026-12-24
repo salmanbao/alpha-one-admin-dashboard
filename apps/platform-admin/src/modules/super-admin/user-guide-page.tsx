@@ -2,18 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  Clock,
   Compass,
   Expand,
   Info,
-  Layers,
+  ListChecks,
   Lock,
   Search,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Users,
   X,
 } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -30,6 +33,12 @@ import {
   type UserGuideGalleryItem,
   type UserGuideViewEntry,
 } from "@/lib/platform/user-guide-data";
+import {
+  USER_FLOW_CATEGORIES,
+  USER_FLOW_GUIDES,
+  type UserFlowCategory,
+  type UserFlowGuide,
+} from "@/lib/platform/user-guide-flows";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,16 +85,51 @@ interface LightboxState {
 
 export function UserGuidePage({ params }: { params?: Record<string, string> }) {
   const { navigate } = usePlatform();
-  const initialSection = params?.section?.trim() || "";
+  const initialFlowParam = params?.flow?.trim() || "";
+  const initialSectionParam = params?.section?.trim() || "";
 
-  const [activeTab, setActiveTab] = useState("views");
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    initialSectionParam && !initialFlowParam ? "views" : "flow-guides",
+  );
+
+  // Flow Guides tab state
+  const [flowSearch, setFlowSearch] = useState("");
+  const [flowCategory, setFlowCategory] = useState<UserFlowCategory>("All");
+  const [selectedFlowId, setSelectedFlowId] = useState<string>(
+    () =>
+      (initialFlowParam && USER_FLOW_GUIDES.some((f) => f.id === initialFlowParam)
+        ? initialFlowParam
+        : USER_FLOW_GUIDES[0]?.id) ?? "",
+  );
+
+  // All Views tab state
   const [search, setSearch] = useState("");
   const [selectedGroup, setSelectedGroup] = useState<string>("All");
   const [onlyNew, setOnlyNew] = useState(false);
   const [onlyProtected, setOnlyProtected] = useState(false);
-  const [highlightedId, setHighlightedId] = useState<string>(initialSection);
+  const [highlightedId, setHighlightedId] = useState<string>(initialSectionParam);
+
   const [lightbox, setLightbox] = useState<LightboxState | null>(null);
 
+  // Deep-link to ?view=user-guide&flow=<flowId>
+  useEffect(() => {
+    const flowId = params?.flow?.trim();
+    if (!flowId) return;
+    if (!USER_FLOW_GUIDES.some((f) => f.id === flowId)) return;
+    setActiveTab("flow-guides");
+    setFlowCategory("All");
+    setFlowSearch("");
+    setSelectedFlowId(flowId);
+    const timer = window.setTimeout(() => {
+      document.getElementById("selected-flow-runbook")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [params?.flow]);
+
+  // Deep-link to ?view=user-guide&section=<viewId>
   useEffect(() => {
     const sec = params?.section?.trim();
     if (!sec) return;
@@ -104,6 +148,43 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
     }, 120);
     return () => window.clearTimeout(timer);
   }, [params?.section]);
+
+  const filteredFlows = useMemo(() => {
+    const q = flowSearch.trim().toLowerCase();
+    return USER_FLOW_GUIDES.filter((f) => {
+      if (flowCategory !== "All" && f.category !== flowCategory) return false;
+      if (!q) return true;
+      const hay = [
+        f.id,
+        f.title,
+        f.category,
+        f.summary,
+        f.outcome,
+        f.requiredPermissions.join(" "),
+        f.steps.map((s) => `${s.title} ${s.whereToClick} ${s.viewId} ${s.instructions.join(" ")}`).join(" "),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [flowSearch, flowCategory]);
+
+  const activeFlow: UserFlowGuide | undefined = useMemo(
+    () =>
+      filteredFlows.find((f) => f.id === selectedFlowId) ??
+      USER_FLOW_GUIDES.find((f) => f.id === selectedFlowId) ??
+      filteredFlows[0] ??
+      USER_FLOW_GUIDES[0],
+    [filteredFlows, selectedFlowId],
+  );
+
+  const flowCategoryCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const f of USER_FLOW_GUIDES) {
+      map.set(f.category, (map.get(f.category) ?? 0) + 1);
+    }
+    return map;
+  }, []);
 
   const filteredViews = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -366,7 +447,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
     <Page>
       <PageHeader
         title="Operator User Guide"
-        description={`Interactive, screenshot-illustrated manual for all ${USER_GUIDE_META.totalViews} Platform Super-Admin views, RBAC permissions, 2FA/Maker-Checker guardrails, and operational playbooks.`}
+        description={`Step-by-step operational runbooks (${USER_FLOW_GUIDES.length} end-to-end user flows) plus complete screen reference for all ${USER_GUIDE_META.totalViews} Platform Super-Admin views.`}
         icon={BookOpen}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -384,16 +465,16 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
       <PageContent className="space-y-6">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
+            label="User Flow Guides"
+            value={String(USER_FLOW_GUIDES.length)}
+            deltaLabel="Step-by-step operational runbooks"
+            icon={ListChecks}
+          />
+          <MetricCard
             label="Documented Views"
             value={String(USER_GUIDE_META.totalViews)}
             deltaLabel="100% view-router coverage"
             icon={BookOpen}
-          />
-          <MetricCard
-            label="Sidebar Groups"
-            value={String(USER_GUIDE_META.totalGroups)}
-            deltaLabel="Plus 7 detail & alias routes"
-            icon={Layers}
           />
           <MetricCard
             label="Live Screenshots"
@@ -410,16 +491,322 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
-          <TabsList className="grid w-full grid-cols-2 lg:w-auto lg:inline-grid lg:grid-cols-4">
+          <TabsList className="grid w-full grid-cols-2 lg:w-auto lg:inline-grid lg:grid-cols-5">
+            <TabsTrigger value="flow-guides">
+              User Flow Guides ({USER_FLOW_GUIDES.length})
+            </TabsTrigger>
             <TabsTrigger value="views">All {USER_GUIDE_META.totalViews} Views</TabsTrigger>
             <TabsTrigger value="onboarding">Auth, Onboarding &amp; Shell</TabsTrigger>
             <TabsTrigger value="flows">
-              Critical Flows ({USER_GUIDE_INTERACTIVE_FLOWS.length})
+              Critical Screens ({USER_GUIDE_INTERACTIVE_FLOWS.length})
             </TabsTrigger>
             <TabsTrigger value="hardening">Playbooks &amp; Hardening</TabsTrigger>
           </TabsList>
 
-          {/* TAB 1: ALL 147 VIEWS */}
+          {/* TAB 1 (DEFAULT): STEP-BY-STEP USER FLOW GUIDES */}
+          <TabsContent value="flow-guides" className="space-y-5">
+            <Card>
+              <CardContent className="space-y-3 p-4">
+                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={flowSearch}
+                      onChange={(e) => setFlowSearch(e.target.value)}
+                      placeholder="Search how-to guides (e.g. provision tenant, external integration, BYOK, Bynix Battles, Maker-Checker, View-As)…"
+                      className="ps-9"
+                      aria-label="Search user flow guides"
+                    />
+                  </div>
+                  {(flowSearch || flowCategory !== "All") ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setFlowSearch("");
+                        setFlowCategory("All");
+                      }}
+                    >
+                      <X className="me-1 h-3.5 w-3.5" />
+                      Reset
+                    </Button>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {USER_FLOW_CATEGORIES.map((cat) => {
+                    const active = flowCategory === cat;
+                    const count =
+                      cat === "All"
+                        ? USER_FLOW_GUIDES.length
+                        : (flowCategoryCounts.get(cat) ?? 0);
+                    return (
+                      <Button
+                        key={cat}
+                        size="sm"
+                        variant={active ? "default" : "outline"}
+                        className="h-7 px-2.5 text-xs"
+                        onClick={() => setFlowCategory(cat)}
+                      >
+                        {cat}
+                        <span
+                          className={cn(
+                            "ms-1.5 font-mono text-[10px]",
+                            active ? "opacity-90" : "text-muted-foreground",
+                          )}
+                        >
+                          {count}
+                        </span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="grid gap-5 lg:grid-cols-12">
+              {/* Left: Flow Navigator */}
+              <div className="space-y-2 lg:col-span-4">
+                <p className="px-1 text-xs font-medium text-muted-foreground">
+                  {filteredFlows.length} Guide{filteredFlows.length === 1 ? "" : "s"}
+                </p>
+                {filteredFlows.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-8 text-center text-xs text-muted-foreground">
+                      No guides match your filter.
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <div className="space-y-2">
+                    {filteredFlows.map((flow) => {
+                      const isSelected = activeFlow?.id === flow.id;
+                      return (
+                        <button
+                          key={flow.id}
+                          type="button"
+                          onClick={() => setSelectedFlowId(flow.id)}
+                          className={cn(
+                            "w-full rounded-lg border p-3.5 text-start transition-colors",
+                            isSelected
+                              ? "border-primary bg-primary/5 shadow-sm"
+                              : "border-border bg-card hover:border-primary/40 hover:bg-muted/40",
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <Badge variant="outline" className="text-[10px] font-normal">
+                              {flow.category}
+                            </Badge>
+                            <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                              <Clock className="h-3 w-3" />
+                              {flow.estimatedTime}
+                            </span>
+                          </div>
+                          <p className="mt-2 text-sm font-semibold leading-snug text-foreground">
+                            {flow.title}
+                          </p>
+                          <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                            {flow.summary}
+                          </p>
+                          <p className="mt-2 text-[11px] font-medium text-primary">
+                            {flow.steps.length} steps →
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Right: Active Step-by-Step Runbook */}
+              {activeFlow ? (
+                <div id="selected-flow-runbook" className="space-y-5 lg:col-span-8">
+                  <Card>
+                    <CardHeader className="space-y-3 border-b border-border pb-4">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="secondary" className="text-[11px]">
+                          {activeFlow.category}
+                        </Badge>
+                        <Badge variant="outline" className="gap-1 text-[11px] font-normal">
+                          <Clock className="h-3 w-3" />
+                          {activeFlow.estimatedTime}
+                        </Badge>
+                        <Badge variant="outline" className="gap-1 text-[11px] font-normal">
+                          <ListChecks className="h-3 w-3" />
+                          {activeFlow.steps.length} Steps
+                        </Badge>
+                      </div>
+                      <div>
+                        <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                          {activeFlow.title}
+                        </h2>
+                        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                          {activeFlow.summary}
+                        </p>
+                      </div>
+
+                      <div className="grid gap-3 pt-1 sm:grid-cols-2">
+                        <div className="rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+                          <span className="flex items-center gap-1.5 font-medium text-foreground">
+                            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                            Required Roles
+                          </span>
+                          <p className="mt-1 text-muted-foreground">
+                            {activeFlow.requiredRoles.join(" · ")}
+                          </p>
+                        </div>
+                        <div className="rounded-md border border-border/70 bg-muted/30 px-3 py-2 text-xs">
+                          <span className="flex items-center gap-1.5 font-medium text-foreground">
+                            <Lock className="h-3.5 w-3.5 text-muted-foreground" />
+                            Required Permissions
+                          </span>
+                          <p className="mt-1 font-mono text-[11px] text-muted-foreground">
+                            {activeFlow.requiredPermissions.join(", ")}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {activeFlow.guardrails.map((g) => (
+                          <Badge
+                            key={g}
+                            variant="outline"
+                            className="gap-1 border-amber-500/40 bg-amber-500/5 text-[10px] font-normal text-foreground"
+                          >
+                            <ShieldCheck className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                            {g}
+                          </Badge>
+                        ))}
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="bg-emerald-500/5 px-5 py-3.5">
+                      <p className="flex items-start gap-2 text-xs leading-relaxed text-foreground">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <span>
+                          <strong className="font-semibold">Expected Outcome:</strong>{" "}
+                          {activeFlow.outcome}
+                        </span>
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  {/* Numbered Step Cards */}
+                  <div className="space-y-4">
+                    {activeFlow.steps.map((step) => (
+                      <Card key={`${activeFlow.id}-step-${step.stepNumber}`} className="overflow-hidden">
+                        <div className="grid gap-0 xl:grid-cols-12">
+                          <div
+                            className={cn(
+                              "flex flex-col justify-between gap-4 p-5",
+                              step.screenshot ? "xl:col-span-7" : "xl:col-span-12",
+                            )}
+                          >
+                            <div className="space-y-3">
+                              <div className="flex items-start gap-3">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                                  {step.stepNumber}
+                                </span>
+                                <div className="min-w-0 flex-1">
+                                  <h3 className="text-base font-semibold text-foreground">
+                                    {step.title}
+                                  </h3>
+                                  <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-primary">
+                                    <Compass className="h-3 w-3 shrink-0" />
+                                    <span>{step.whereToClick}</span>
+                                  </p>
+                                </div>
+                              </div>
+
+                              <ol className="space-y-2 ps-2 text-sm text-foreground">
+                                {step.instructions.map((line, i) => (
+                                  <li key={i} className="flex items-start gap-2.5">
+                                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded bg-muted font-mono text-[10px] font-semibold text-muted-foreground">
+                                      {i + 1}
+                                    </span>
+                                    <span className="leading-relaxed text-muted-foreground">
+                                      {line}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ol>
+
+                              {step.guardrailNote ? (
+                                <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-foreground">
+                                  <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                  <span>{step.guardrailNote}</span>
+                                </div>
+                              ) : null}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                              <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                                ?view={step.viewId}
+                              </code>
+                              <Button
+                                size="sm"
+                                onClick={() => navigate(step.viewId, step.queryParams)}
+                              >
+                                Open Step Screen
+                                <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </div>
+
+                          {step.screenshot ? (
+                            <div className="border-t border-border bg-muted/20 p-3 xl:col-span-5 xl:border-s xl:border-t-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setLightbox({
+                                    src: step.screenshot!.src,
+                                    alt: step.screenshot!.alt,
+                                    subtitle: `Step ${step.stepNumber}: ${step.title} — ${step.whereToClick}`,
+                                  })
+                                }
+                                className="group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-border bg-background text-start"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={step.screenshot.src}
+                                  alt={step.screenshot.alt}
+                                  loading="lazy"
+                                  className="h-full w-full object-cover object-top transition-transform duration-200 group-hover:scale-[1.02]"
+                                />
+                                <span className="absolute end-2 top-2 inline-flex items-center gap-1 rounded bg-background/90 px-2 py-0.5 text-[10px] font-medium text-foreground shadow-sm">
+                                  <Expand className="h-3 w-3" />
+                                  Zoom
+                                </span>
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      </Card>
+                    ))}
+                  </div>
+
+                  {/* Troubleshooting & Tips */}
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                        <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                        Verification &amp; Troubleshooting Tips
+                      </h3>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      {activeFlow.troubleshooting.map((tip, i) => (
+                        <p key={i} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                          <span aria-hidden="true" className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                          <span>{tip}</span>
+                        </p>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              ) : null}
+            </div>
+          </TabsContent>
+
+          {/* TAB 2: ALL 147 VIEWS */}
           <TabsContent value="views" className="space-y-5">
             <Card>
               <CardContent className="space-y-4 p-4">
@@ -487,7 +874,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                 <p className="text-xs text-muted-foreground">
                   Showing <strong className="font-semibold text-foreground">{filteredViews.length}</strong> of{" "}
                   {USER_GUIDE_VIEWS.length} registered views. Tip: click the{" "}
-                  <strong className="font-medium text-foreground">Page Guide</strong> icon in the topbar on any screen to open documentation scoped to that exact page.
+                  <strong className="font-medium text-foreground">Page Guide</strong> icon in the topbar on any screen to see documentation and step-by-step flows for that page.
                 </p>
               </CardContent>
             </Card>
@@ -514,7 +901,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
             )}
           </TabsContent>
 
-          {/* TAB 2: AUTH, ONBOARDING & SHELL */}
+          {/* TAB 3: AUTH, ONBOARDING & SHELL */}
           <TabsContent value="onboarding" className="space-y-8">
             <section className="space-y-3">
               <div>
@@ -559,11 +946,11 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
             </section>
           </TabsContent>
 
-          {/* TAB 3: CRITICAL INTERACTIVE FLOWS */}
+          {/* TAB 4: CRITICAL SCREENS */}
           <TabsContent value="flows" className="space-y-4">
             <div>
               <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                Critical High-Risk &amp; Multi-Step Interactive Flows
+                Critical High-Risk &amp; Multi-Step Screen Snapshots
               </h2>
               <p className="text-xs text-muted-foreground">
                 Live screenshots of dialogs, drawers, wizards, and 2FA / Maker-Checker gates. Click any screenshot to inspect full-size, or jump straight into the screen.
@@ -574,7 +961,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
             </div>
           </TabsContent>
 
-          {/* TAB 4: PLAYBOOKS & HARDENING STATUS */}
+          {/* TAB 5: PLAYBOOKS & HARDENING STATUS */}
           <TabsContent value="hardening" className="space-y-6">
             <div className="grid gap-4 md:grid-cols-3">
               <Card>
