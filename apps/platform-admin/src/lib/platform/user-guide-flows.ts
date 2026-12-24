@@ -1,5 +1,6 @@
 import { EXTENDED_USER_FLOW_GUIDES } from "./user-guide-flows-extended";
 import { DEEP_USER_FLOW_GUIDES } from "./user-guide-flows-deep";
+import { INTEGRATIONS_USER_FLOW_GUIDES } from "./user-guide-flows-integrations";
 
 /**
  * Step-by-Step Operational User-Flow Guides for Platform Super-Admin.
@@ -1424,6 +1425,7 @@ export const USER_FLOW_GUIDES: UserFlowGuide[] = [
   ...BASE_USER_FLOW_GUIDES,
   ...EXTENDED_USER_FLOW_GUIDES,
   ...DEEP_USER_FLOW_GUIDES,
+  ...INTEGRATIONS_USER_FLOW_GUIDES,
 ];
 
 export function getUserFlowById(id: string): UserFlowGuide | undefined {

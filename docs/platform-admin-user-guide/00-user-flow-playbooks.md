@@ -1,13 +1,13 @@
 # Platform Super-Admin — Complete Step-by-Step Operational User-Flow Playbooks
 
-> **Generated from:** `apps/platform-admin/src/lib/platform/user-guide-flows.ts` + `user-guide-flows-extended.ts` + `user-guide-flows-deep.ts`
-> **Coverage:** **39 operational flows** · **193 click-by-click steps** · **147 / 147 registered views covered (100%)** · **Shell, Auth, Keyboard Shortcuts, Sub-Tabs, Exports & 2FA ActionKeys**
+> **Generated from:** `apps/platform-admin/src/lib/platform/user-guide-flows.ts` + `user-guide-flows-extended.ts` + `user-guide-flows-deep.ts` + `user-guide-flows-integrations.ts`
+> **Coverage:** **48 operational flows** · **236 click-by-click steps** · **147 / 147 registered views covered (100%)** · **Shell, Auth, Keyboard Shortcuts, Sub-Tabs, Exports, 2FA ActionKeys & 35-Category External Integrations Suite**
 > **In-App Console:** Open `/?view=user-guide` (default **User Flow Guides** tab) or click the **BookOpen** icon in the topbar from any screen.
 > **Back to Master Index:** [README.md](./README.md)
 
 ---
 
-## Quick Index (39 Operational Flows)
+## Quick Index (48 Operational Flows)
 
 | # | Flow | Category | Steps | Est. Time |
 |---|---|---|---|---|
@@ -50,6 +50,15 @@
 | 37 | [Escalate/Resolve Incidents (2FA), Submit Custom Approvals & Roll Back Deployments](#escalate-resolve-incidents-and-rollbacks) | Governance & Operations | 3 | 4–6 min |
 | 38 | [Run the Guided 5-Step Onboarding Wizard & Switch Acting Tenant Scope](#first-visit-onboarding-wizard-and-tenant-scope) | Shell, Auth & Productivity | 2 | 3–4 min |
 | 39 | [Export Sealed Audit Bundles, Regulatory CSVs & Financial/Risk Ledgers](#platform-wide-exports-and-audit-evidence) | Governance & Operations | 3 | 4–6 min |
+| 40 | [Rotate Master Pooled Credentials (Dual-Key Grace + Dry-Run Ping) & Trip Circuit Breakers](#master-vault-key-rotation-circuit-breakers) | Integrations & Ecosystem | 4 | 5–8 min |
+| 41 | [Govern Two-Tier Pool vs. BYOK Domains, Wholesale COGS/Markup Margins & Domain Breakers](#two-tier-pool-pricing-and-domain-governance) | Integrations & Ecosystem | 4 | 5–7 min |
+| 42 | [Configure the 35-Category / 290-Provider BYOK Matrix (7 Pillars, Ownership Models, Waves & Exceptions)](#byok-35-category-matrix-pillars-waves-overrides) | Integrations & Ecosystem | 4 | 6–9 min |
+| 43 | [Triage Fleet BYOK Adoption, Degraded Tenant Connectors & Zero-Knowledge Alerts](#fleet-byok-telemetry-dlq-zero-knowledge) | Integrations & Ecosystem | 4 | 4–6 min |
+| 44 | [Diagnose Inbound Provider Webhooks, Verify HMAC-SHA256 Secrets & Replay Quarantined DLQ Events](#provider-webhook-dlq-hmac-replay) | Integrations & Ecosystem | 4 | 5–8 min |
+| 45 | [Manage Platform Connectors, Marketplace Catalog Assignments, App Review Pipeline & Custom REST Integrations](#platform-connectors-marketplace-custom-rest) | Integrations & Ecosystem | 5 | 7–10 min |
+| 46 | [Configure Payments, Payout Rails, Checkout Presets, Fraud/RDR & Crypto Treasury Integrations (Pillar 1 — 56 Providers)](#payments-payouts-fraud-treasury-integrations) | Billing & Payouts | 6 | 7–10 min |
+| 47 | [Configure KYC/AML, On-Chain Crypto KYT, E-Sign/Tax & Privacy/Sanctions Integrations (Pillar 5 — 30 Providers)](#kyc-kyt-esign-tax-privacy-integrations) | Risk, Compliance & Security | 6 | 6–9 min |
+| 48 | [Configure Trading Bridges/Prime A-Book, Comms/AI/Voice, CRM/Ads/Affiliates, Cloud/SSO/SIEM & Storefronts/LMS Integrations (Pillars 2, 3, 4, 6 & 7 — 204 Providers)](#trading-bridges-prime-comms-crm-sso-storefront-integrations) | Trading Infra & Terminals | 6 | 7–10 min |
 
 ---
 
@@ -111,7 +120,7 @@ Create a brand-new prop firm via the 5-step Create Tenant wizard, monitor its 9-
 
 ![Tenant Detail 12-tab console](./screenshots/08-detail-and-aliases/tenant-detail.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - If you refresh mid-wizard in Create Tenant, click 'Resume' on the autosave banner (persisted under pfaas:createTenantDraft).
 - If a provisioning saga step fails or stalls, open Provisioning Queue → click the job row → use Retry on the failed step or Re-attach for stale drafts.
 - Note: Go-Live Wizard does NOT kick off the 9-step saga itself — always start from Create Tenant for a brand-new firm's saga, then complete Go-Live readiness.
@@ -164,7 +173,7 @@ Review an incoming founder application submitted through the public /apply intak
 
 ![Go-Live Wizard](./screenshots/02-tenants-channels/go-live-wizard.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Applicants can track review status anytime at /apply?track=APP-BETA-2026 without logging into Platform Admin.
 - If documents are incomplete, click Request Docs instead of Reject so the founder can re-upload updated proof from their tracker URL.
 
@@ -223,7 +232,7 @@ Grant SaaS-tier or per-tenant BYOK access across all 35 integration categories, 
 
 ![Provider Registry 35-Category Catalog](./screenshots/06-platform-config-ecosystem/provider-registry.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - If a tenant cannot see a BYOK provider option (e.g., Sumsub, Klaviyo, Rise, Stripe), check Provider Pool → BYOK Governance Matrix for its plan tier OR add a Per-Tenant Override.
 - For unconfigured platform-owned credentials, open Provider Registry and click the 'Not configured' / 'unconfigured' filter chip.
 - When a tenant's BYOK key fails webhooks, use Integrations → Fleet BYOK Adoption & Webhook DLQ → Notify Tenant Admin rather than asking for raw API keys.
@@ -286,7 +295,7 @@ Validate trading server/bridge health, allocate collision-free login ID ranges f
 
 ![Bridge Sync Log](./screenshots/05-trading-infra-releases/bridge-sync-log.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Watch for ≥80% exhaustion alerts on Broker Sharding & Ranges — expand +10K slots before a tenant's challenge checkout runs out of login IDs.
 - If a firm requests a locked terminal feature, review and approve/decline it from Web Trading Terminal Governance → Access Requests tab.
 
@@ -336,7 +345,7 @@ Provision Bynix Battles and its 7 granular sub-modules per firm, approve firm un
 1. Review active fleet tournaments and PvP/Squad arena rooms.
 2. For open anti-abuse flags, inspect the evidence summary and click Clear Account or Disqualify & Void.
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Remember the two-layer switch: even after Super Admin marks a sub-module Provisioned, the firm shows 'Unlocked (Firm Off)' until the Prop Firm Admin toggles it live for traders.
 - Use the Trader Portal Surface Preview grid at the bottom of Tab 1 to confirm exact live routes (/battles, /arena, /terminal/:accountId).
 
@@ -390,7 +399,7 @@ Initiate a nuclear-tier action as Operator A (suspend/terminate tenant, bulk sus
 
 ![Platform Audit Log](./screenshots/03-fleet-risk-compliance/audit-log.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Approve button disabled? Self-approval is blocked — switch personas in the Topbar Role Perspective menu to Dana Whitfield (dana.w@pfaas.io).
 - Testing invalid OTP handling? Entering 000000 intentionally triggers a failed OTP error; enter 123456 to pass.
 - If the 10-minute TTL expires before sign-off, re-initiate the request cleanly from the source screen.
@@ -462,7 +471,7 @@ Triage cross-tenant payouts, walk a held withdrawal through the Hold → Request
 
 ![Auditor Evidence Pack](./screenshots/03-fleet-risk-compliance/auditor-evidence-pack.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Use Payout Provider Health (?view=payout-provider-health) first if multiple payouts fail on the same rail (Rise, Wise, USDT, Bank Wire).
 - Seeded compliance hold IDs for testing: pay-tenant-alpha-1 (WD-10001), pay-tenant-alpha-6 (WD-10006), pay-tenant-beta-7 (WD-10007).
 
@@ -530,7 +539,7 @@ Quote custom enterprise terms in Deal Desk (auto-routing >20% discounts to Maker
 
 ![Dunning, Collections & Soft-Locks](./screenshots/04-treasury-billing-payouts/dunning-collections.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Use seeded invoice inv-2 (INV-2026-11-002, past due) to test the Dunning & Dispute Resolution Drawer.
 - Review Fleet VAMP & Reserves (?view=fleet-vamp-reserves) if card chargeback ratios near the 0.80% automated throttling warning.
 
@@ -582,7 +591,7 @@ Start a time-boxed, 15-minute, 2FA-verified read-only View-As session for an all
 
 ![Impersonation Audit Trail](./screenshots/03-fleet-risk-compliance/impersonation-audit.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - tenant-gamma is intentionally blocked from View-As by active abuse investigation policy AB-131 — use tenant-alpha or tenant-beta to test.
 - Always select a concrete user from the dropdown (e.g., Sarah Chen) before clicking Start View-As.
 
@@ -660,7 +669,7 @@ Detect platform degradation, broadcast live status banners across Prop Admin and
 
 ![Kill-Switch Verification](./screenshots/01-command-center/kill-switch-verification.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Follow Provider Incident Runbook (?view=provider-incident-runbook) when the root cause is an external LP, KYC, or payout rail outage.
 
 ---
@@ -729,7 +738,7 @@ Monitor systemic symbol concentration, freeze high-risk evaluations with 2FA, sh
 
 ![Cross-Tenant DSAR & Legal Hold Orchestrator](./screenshots/03-fleet-risk-compliance/dsar-legal-hold.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Notice dsar-legal-hold enforces both route-level RBAC and an in-page can() check — switch to Super Admin or Security Officer to run erasure workflows.
 
 ---
@@ -789,7 +798,7 @@ Organize multi-brand conglomerates, manage agency reseller tiers, clone golden p
 
 ![Tenant Offboarding Wizard](./screenshots/09-interactive-flows/flow-offboarding-wizard.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Always export tenant data before choosing 'purge' retention inside the Offboarding Wizard.
 
 ---
@@ -862,7 +871,7 @@ Create/update internal platform roles with Maker-Checker approvals, push standar
 
 ![API Keys Console](./screenshots/06-platform-config-ecosystem/api-keys.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Remember that route-level guards in super-admin-module.ts enforce access across all 147 views — verify your new role includes read permissions before assigning staff.
 
 ---
@@ -928,7 +937,7 @@ Promote staging configs safely from isolated tenant sandboxes, roll updates thro
 
 ![Deployments](./screenshots/05-trading-infra-releases/deployments.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Note: tenant-sandbox's 'four-eyes sign-off' checkbox is currently UI-only — route real production cutovers through Approval Center / Backups & DR.
 
 ---
@@ -1001,7 +1010,7 @@ Start every shift with the executive overview, inspect live service availability
 
 ![Platform AI Task Copilot](./screenshots/01-command-center/ai-copilot.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - platform-overview is an exact alias for super-overview; both render the same 3-tab executive landing console.
 - Support Assist is intentionally read-only — ticket replies and resolutions stay inside each firm's Prop Admin console.
 
@@ -1043,7 +1052,7 @@ Inspect scheduler status, diagnose failed jobs, trigger manual runs safely under
 
 ![Platform Audit Log](./screenshots/05-trading-infra-releases/platform-audit.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - If the Run Now button is disabled, verify your operator role includes platform.jobs.manage.
 
 ---
@@ -1090,7 +1099,7 @@ Track legacy prop-firm data migrations without exposing trader PII, identify ado
 
 ![Tenant Performance Benchmarking](./screenshots/02-tenants-channels/tenant-benchmarking.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Pair low Tenant Health scores directly with Churn Prevention (?view=churn-prevention) to send retention outreach.
 
 ---
@@ -1146,7 +1155,7 @@ Manage pricing tiers and quota proposals, maintain currencies and regional VAT/G
 
 ![Churn Prevention](./screenshots/04-treasury-billing-payouts/churn-prevention.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Platform Transactions separates totals by native currency so FX assumptions never silently distort reconciliation.
 
 ---
@@ -1186,7 +1195,7 @@ Track plan-limit utilization with 90-day forecasts, adjust custom API limits, au
 
 ![Send-Based Usage Billing Rollup](./screenshots/04-treasury-billing-payouts/send-billing.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Use the live search input inside Usage Metering to locate a tenant quickly before clicking Create & Send Invoice.
 
 ---
@@ -1262,7 +1271,7 @@ Tune global and per-tenant payout caps, audit profit-split outliers, investigate
 
 ![Time-to-First-Payout](./screenshots/04-treasury-billing-payouts/time-to-first-payout.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Always check Payout Statistics tie-out notes alongside Payout Operations when reconciling executive withdrawal totals.
 
 ---
@@ -1308,7 +1317,7 @@ Protect card processing limits against Visa VAMP/Mastercard ECP breaches, reconc
 
 ![Crypto Treasury Monitor](./screenshots/04-treasury-billing-payouts/crypto-treasury-monitor.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Note: fleet-vamp-reserves, vendor-payables, and crypto-treasury-monitor currently hold state in memory; rev-share-margin persists to store.
 
 ---
@@ -1355,7 +1364,7 @@ Meter sub-vendor CME seats across Rithmic/Tradovate/CQG/ProjectX, export monthly
 
 ![Clearing & OPRA Licensing Console](./screenshots/05-trading-infra-releases/clearing-opra-console.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - corporate-actions-feed persists published events to store; exchange-data-metering, exchange-data-compliance, and clearing-opra-console use local UI state.
 
 ---
@@ -1430,7 +1439,7 @@ Inspect the module catalog, drill into individual module settings and 2FA-protec
 
 ![Master Reference Data](./screenshots/06-platform-config-ecosystem/reference-data.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Remember module-detail and module-settings take ?module=<id> (e.g., ?module=trading).
 - Locking a Global Default prevents tenants from overriding it locally.
 
@@ -1481,7 +1490,7 @@ Clone vetted challenge templates into onboarding tenants, tune real-time evaluat
 
 ![Cross-Tenant Abuse Signals](./screenshots/03-fleet-risk-compliance/abuse-signals.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Check drift badges inside Challenge Programs before cloning templates into production tenants.
 
 ---
@@ -1512,7 +1521,7 @@ Manage global white-label certificate templates, mint or export cross-tenant iss
 2. Click Revoke Credential for compromised or disputed trader awards.
 3. Open Trust & Compliance Policy to adjust issuance rules and click Save Policy.
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Test verification lookup using seeded codes: CERT-7A9C-4F12 (valid) and CERT-5C2D-19A7 (revoked).
 - Tenant filter options populate dynamically from live useTenants() store data.
 
@@ -1599,7 +1608,7 @@ Publish platform announcements, manage operator inbox alerts and multi-channel t
 
 ![Cross-Tenant Message Archive](./screenshots/03-fleet-risk-compliance/cross-tenant-archive.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Use Global Consent & Suppression Ledger whenever a regulator or end-user asks why a message was blocked.
 
 ---
@@ -1652,7 +1661,7 @@ Vet third-party ecosystem app submissions, register outbound webhook endpoints, 
 
 ![Marketing API Gateway Console](./screenshots/06-platform-config-ecosystem/marketing-api-console.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Use the Marketing API Console Playground tab to test versioned scopes live before distributing keys.
 
 ---
@@ -1712,7 +1721,7 @@ Review edge anomaly containment and MFA compliance, revoke suspicious tenant or 
 
 ![Compliance Reports](./screenshots/03-fleet-risk-compliance/compliance-reports.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - profile and my-sessions are intentionally open to every authenticated operator regardless of role.
 
 ---
@@ -1799,7 +1808,7 @@ Review cross-tenant analytics and export reports, automate recurring deliveries,
 
 ![What's New Alias](./screenshots/08-detail-and-aliases/whats-new.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - export-platform-report is an alias for platform-analytics, and whats-new is an alias for changelog.
 
 ---
@@ -1858,7 +1867,7 @@ Walk through the complete Platform Console authentication lifecycle: credentials
 
 ![Account Restricted / Locked Page](./screenshots/00-auth/account-locked.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Demo password for all operator accounts is demo-password; valid demo OTP is 123456 (000000 tests invalid-OTP error handling).
 - Direct visits to /account-locked bypass both ConsoleLogin and AuthenticatedAppShell cleanly.
 - Signing in with locked@pfaas.io lands directly on AccountLockedPage (CASE-2026-1142).
@@ -1924,7 +1933,7 @@ Navigate all 147 views faster using the 6-pillar Essential/All sidebar, Command 
 
 ![Dark Mode Preview](./screenshots/00-shell/dark-mode-preview.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Keyboard shortcuts are ignored while focused inside inputs, textareas, or open dialogs.
 - If switching to a lower-privilege persona (e.g., Audit Reviewer) while on a restricted page, the console auto-redirects to super-overview.
 
@@ -1970,7 +1979,7 @@ Operate every control inside a single tenant's 12-tab console (tenant-detail): i
 
 > **Guardrail:** tenant.discount.change, tenant.suspend, and tenant.terminate all enforce 2FA + two-operator approval.
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Deep-link straight to any tab via ?view=tenant-detail&id=tenant-alpha&tab=checkout-methods (or risk, billing, modules, web-terminal).
 
 ---
@@ -2011,7 +2020,7 @@ Walk through all 4 tabs of Custom Domains & White-Label Branding: map custom FQD
 - **Deep link:** `/?view=tenant-branding`
 1. Adjust primary/accent colors, surface tokens, border radius, and logo assets, then inspect the live preview card before saving.
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Always complete Vanity Domain & DNS verification before expecting SSL Certificates to transition to active TLS 1.3.
 
 ---
@@ -2058,7 +2067,7 @@ Operate the shared messaging subaccount pool: monitor Quota Rings and Reputation
 
 ![Tenant Marketing Usage](./screenshots/07-analytics-content-docs/marketing.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Reputation gauge thresholds: Poor (<40, rose), Fair (40–69, amber), Good (≥70, emerald).
 - IP pool choices include shared-us-east, shared-eu-west, warmup-pool-2, and isolated-quarantine.
 
@@ -2091,7 +2100,7 @@ Promote evaluation/risk rule-engine versions across prop firms inside platform-k
 
 ![Public Status Page Publisher](./screenshots/01-command-center/public-status-publisher.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Use Release Rings (?view=release-rings) alongside Rule Engine Rollouts when pinning Enterprise LTS tenants to a fixed UI/API cohort.
 
 ---
@@ -2134,7 +2143,7 @@ Execute fleet-wide compliance actions: multi-select active firms on Tenants for 
 
 ![Tenant Lifecycle](./screenshots/02-tenants-channels/tenant-lifecycle.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - The tenant.bulk_suspend handler in tenant-approvals.ts automatically skips ineligible targets (already suspended or terminated) and records one audit row per affected tenant.
 
 ---
@@ -2178,7 +2187,7 @@ Cover the remaining high-privilege operational actionKeys: console.escalate_inci
 
 ![Deployments](./screenshots/05-trading-infra-releases/deployments.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Manual New Approval Requests created in Approval Center run through applyControlApproval() and record a console.control_escalation_executed audit event.
 
 ---
@@ -2210,7 +2219,7 @@ Understand the first-visit 5-step modal Onboarding Wizard (Welcome, Modules, Bra
 
 ![Topbar Acting Tenant Switcher](./screenshots/00-shell/super-overview-full.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Use 1-Click Reset Mock Data to clear pfaas:onboarded and replay the first-visit Onboarding Wizard modal.
 
 ---
@@ -2252,7 +2261,584 @@ Single quick-reference playbook covering every exportable compliance bundle, SHA
 
 ![Wholesale Vendor Payables (AP)](./screenshots/04-treasury-billing-payouts/vendor-payables.png)
 
-**Verification & Troubleshooting:**
+### Troubleshooting & Notes
 - Always click Verify Chain in Model Audit Log before handing AI proof bundles to external compliance reviewers.
+
+---
+
+<a id="master-vault-key-rotation-circuit-breakers"></a>
+## Rotate Master Pooled Credentials (Dual-Key Grace + Dry-Run Ping) & Trip Circuit Breakers
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 5–8 min · **Roles:** Super Admin, Security Officer
+> **Permissions:** `platform.provider-registry.read`, `platform.providers.manage`
+> **Guardrails:** Zero-secret fingerprints only (raw master keys are never readable) · Mandatory dry-run ping before Confirm Dual-Key Master Swap activates · Kill Switch writes a critical audit event and auto-fails over pooled tenants
+
+Manage platform-owned master API keys in the Master Pooled Credential Vault using zero-secret fingerprints, zero-downtime dual-key rotation (24h/72h/immediate), mandatory live dry-run probes, emergency Kill Switches, and correlated provider incident runbooks.
+
+**Expected Outcome:** Master pooled credentials are rotated with zero downtime (or revoked immediately during incidents), compromised rails are isolated behind an open circuit breaker, and correlated outages are escalated cleanly into Incident Center via RB-PAY-001.
+
+### Step 1 — Locate the pooled provider & inspect zero-secret telemetry
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Provider Registry → Master Pooled Credential Vault card
+- **Deep link:** `/?view=provider-registry`
+1. Scroll to Master Pooled Credential Vault (Hybrid & Brokered Providers) covering all POOLED_CATEGORY_IDS.
+2. Use Search Master Pooled Credential Vault ('Search pooled vault…') or click a category pill (e.g., All Pooled, or a specific hybrid/brokered shortLabel pill) to narrow the table.
+3. Inspect each row's Master Fingerprint (pk_pool_••••0000), any active Grace: fingerprint readout from an ongoing rotation, Last Rotated date, Wave badge, Tenants (Pool / BYOK), and Latency / Error (%).
+
+> **Guardrail:** Only non-reversible fingerprints are rendered; raw platform API credentials are never exposed in the UI or browser storage.
+
+![Provider Registry & Master Pooled Credential Vault](./screenshots/06-platform-config-ecosystem/provider-registry.png)
+
+### Step 2 — Execute dual-key rotation with mandatory dry-run ping
+- **Where to click:** Master Pooled Credential Vault row → Rotate Key button (opens right-hand drawer)
+- **Deep link:** `/?view=provider-registry`
+1. Click Rotate Key on the target provider row to open the Rotate Master Key drawer and review the Active Fingerprint and affected pooled firm count.
+2. Paste the replacement secret into New Write-Only Master Secret Key (min 10 chars, type=password, autoComplete=off) and confirm the live 'Saved fingerprint preview' matches expectations.
+3. Select Dual-Key Grace Period: '24 hours (Recommended zero-downtime)', '72 hours (Long webhook retry window)', or 'Immediate cutover (Incident revocation)' (0 hours).
+4. Click Run Dry-Run Ping to run the provider-specific probe (dryRunProbeLabel) and verify the green latency + fingerprint confirmation banner.
+5. Click Confirm Dual-Key Master Swap — this button stays disabled until the dry-run ping succeeds — to promote the new fingerprint and record an audit entry.
+
+> **Guardrail:** Confirm Dual-Key Master Swap is hard-blocked until the live dry-run ping returns ok=true. Editing the key input clears any prior ping result.
+
+![Rotate Master Key Drawer with Dry-Run Ping](./screenshots/06-platform-config-ecosystem/provider-registry.png)
+
+### Step 3 — Trip or restore the Master Circuit Breaker & open Provider Detail Sheet
+- **Where to click:** Master Pooled Credential Vault row → Kill Switch / Restore · Provider status table row → Detail Sheet
+- **Deep link:** `/?view=provider-registry`
+1. During a live upstream outage or key leak, click Kill Switch on the provider row to trip the Master Circuit Breaker (displays Breaker Open badge and shifts dependent prop firms to their failover chain).
+2. Once upstream health recovers, click Restore to clear the breaker and resume primary pooled traffic.
+3. In the upper Provider Registry table, click any provider row to open its URL-synced Provider Detail Sheet (?provider=<id>&status=<status>), which records a read-audit event (console.provider_detail_open).
+4. Review the Payout Slice (Capability, In flight count, Last failure code) and correlated open-incident banner (e.g., metaapi, postmark, skrill-payouts), then click Start incident response →.
+
+> **Guardrail:** Kill Switch logs a critical audit event immediately and impacts all prop firms sharing the pooled rail.
+
+![Provider Detail Sheet & Master Kill Switch](./screenshots/06-platform-config-ecosystem/provider-registry.png)
+
+### Step 4 — Log the correlated RB-PAY-001 incident runbook
+- **Where to click:** Auto-routed via Start incident response → (/?view=provider-incident-runbook&provider=<id>)
+- **Deep link:** `/?view=provider-incident-runbook`
+1. Confirm the affected Provider is pre-selected from the query parameter and review calculated impact (affected in-flight payouts, total exposure USD, tenants affected).
+2. Choose Incident Type (rail-declined, invalid-beneficiary, insufficient-float, timeout, compliance-hold, fraud-suspected, duplicate, cancelled-by-operator, or other).
+3. Enter incident details, check the confirmation checkbox, submit the form, and confirm the modal dialog.
+4. Verify the new incident ID is logged under Incident Center (runbook RB-PAY-001), local runbook history, and the platform audit trail (console.incident_created).
+
+![Provider Incident Runbook RB-PAY-001](./screenshots/01-command-center/provider-incident-runbook.png)
+
+### Troubleshooting & Notes
+- If Confirm Dual-Key Master Swap remains disabled, verify your new secret is at least 10 characters and click Run Dry-Run Ping — changing the secret clears the previous ping result.
+- Choose Immediate cutover (Incident revocation) (0h grace) only when a master key is suspected compromised; routine rotations should use 24h or 72h so in-flight webhooks finish verifying.
+- The table caps visible rows at 24 — use Search Master Pooled Credential Vault or the pooled category pills to locate a specific vendor among all hybrid and brokered providers.
+- Note: Clicking the Credential Issues MetricCard filters Provider Registry status to 'down'; review degraded/unconfigured vendors explicitly using the status chips if investigating partial outages.
+
+---
+
+<a id="two-tier-pool-pricing-and-domain-governance"></a>
+## Govern Two-Tier Pool vs. BYOK Domains, Wholesale COGS/Markup Margins & Domain Breakers
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 5–7 min · **Roles:** Super Admin, Billing Admin
+> **Permissions:** `platform.provider-registry.read`, `platform.billing.manage`
+> **Guardrails:** BYOK-only domains cannot be switched into Shared Pool mode · Gross Margin % recalculates live on blur (≥30% emerald, <30% amber, Pass-through when $0) · All pool toggles and breaker flips sync live to Prop Firm Admin hubs
+
+Control wholesale platform-managed vendor pools, inline unit COGS vs. tenant-billed markup pricing, gross margin thresholds, and domain-level emergency circuit breakers across all 10 integration domains — then reconcile margins and vendor payables.
+
+**Expected Outcome:** Each integration domain enforces the intended Pool vs. BYOK posture, unit economics maintain healthy gross margins, unhealthy vendors are isolated behind domain breakers, and supplier costs reconcile against tenant billing.
+
+### Step 1 — Filter the Two-Tier Control Plane & toggle Pool vs. BYOK mode
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Provider Registry → Two-Tier Control Plane card
+- **Deep link:** `/?view=provider-registry`
+1. Locate 'Two-Tier Control Plane — Shared Pool vs. BYOK Governance', which spans all 10 integration domains: kyc_aml, payout_rails, checkout_psp, chargeback_rdr, trading_bridges, esign_tax, comms_channels, crm_community, attribution_capi, and sso_vault_siem.
+2. Click 'All 10 Domains' or a domain filter pill to inspect each provider's Active Tenant Mode badge (Platform Pool vs. Tenant BYOK).
+3. For pool-supported vendors, click the Shared Pool toggle button ('Pool Enabled' vs. 'BYOK Only') to enable or retire wholesale pool access for prop firms. Note that non-pooled categories display 'BYOK-only domain'.
+
+![Two-Tier Control Plane Shared Pool vs. BYOK](./screenshots/06-platform-config-ecosystem/provider-registry.png)
+
+### Step 2 — Edit Wholesale COGS & Tenant Billed pricing and test domain breakers
+- **Where to click:** Two-Tier Control Plane table → Wholesale COGS / Tenant Billed inputs & Circuit Breaker button
+- **Deep link:** `/?view=provider-registry`
+1. Click into a pool-supported provider's Wholesale COGS input (step 0.05 USD) and Tenant Billed input, enter updated unit prices, and blur/tab out to save.
+2. Check the auto-calculated Gross Margin column: emerald indicates ≥30% margin, amber indicates <30%, and 'Pass-through' indicates zero tenant markup.
+3. During domain-scoped vendor degradation, click Trip Breaker to mark the row 'BREAKER OPEN' and shift traffic to fallback vendors across every tenant Prop Admin hub.
+4. Click Restore Traffic once the vendor recovers.
+
+> **Guardrail:** Tripping a domain breaker immediately affects every tenant consuming that provider via the shared platform pool.
+
+![Inline Wholesale COGS, Gross Margin & Circuit Breaker](./screenshots/06-platform-config-ecosystem/provider-registry.png)
+
+### Step 3 — Reconcile unit margins in Rev-Share & Margin
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Rev-Share & Margin
+- **Deep link:** `/?view=rev-share-margin`
+1. Inspect per-tenant contribution margin combining SaaS subscriptions, usage markups, and wholesale pooled integration COGS.
+2. Flag any tenant whose pooled KYC, payout, or messaging usage drags gross margin below your target threshold.
+3. If needed, shift high-volume tenants onto BYOK Allowed or renegotiate wholesale tiers.
+
+![Rev-Share & Tenant Contribution Margin](./screenshots/04-treasury-billing-payouts/rev-share-margin.png)
+
+### Step 4 — Match supplier invoices in Vendor Payables (AP)
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Vendor Payables
+- **Deep link:** `/?view=vendor-payables`
+1. Compare incoming vendor invoices (Sumsub, Riseworks, PSPs, ESPs, liquidity bridges) against tracked wholesale pool volume and unit COGS.
+2. Approve reconciled payables, dispute mismatches, and export AP ledgers for finance close.
+
+![Vendor Payables & Supplier AP](./screenshots/04-treasury-billing-payouts/vendor-payables.png)
+
+### Troubleshooting & Notes
+- If Wholesale COGS or Tenant Billed inputs display '—', that provider is either in a BYOK-only domain or has zero wholesale unit pricing configured.
+- The quick domain pill bar renders All 10 Domains plus the first 6 domain shortcuts; select 'All 10 Domains' to scroll and govern the remaining 4 domains inline.
+- Changes persist and broadcast live to Prop Firm Admin; always cross-check unexpected margin dips in Rev-Share & Margin before closing the billing cycle.
+
+---
+
+<a id="byok-35-category-matrix-pillars-waves-overrides"></a>
+## Configure the 35-Category / 290-Provider BYOK Matrix (7 Pillars, Ownership Models, Waves & Exceptions)
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 6–9 min · **Roles:** Super Admin, Tenant Operator
+> **Permissions:** `platform.tenants.manage`, `platform.providers.manage`
+> **Guardrails:** Mandatory audit justification required for every Per-Tenant BYOK Override · Every tier change broadcasts live via pfaas-integrations-sync to Prop Admin · Revoking an override restores the tenant to its plan default immediately
+
+Navigate the complete 35-category, 290-provider canonical governance matrix across 7 Operational Pillars, 3 Ownership Models (Pure BYOK, Hybrid, Platform Brokered), and 3 Rollout Waves, set Starter/Growth/Enterprise access modes, and manage audited per-tenant BYOK exceptions.
+
+**Expected Outcome:** SaaS plan entitlements accurately govern all 35 integration categories and 290 canonical providers, with audited exceptions strictly limited to approved prop firms.
+
+### Step 1 — Filter by Operational Pillar, Ownership Model & Rollout Wave
+- **Where to click:** Sidebar → Analytics, Content & Docs → Provider Pool → SaaS Tier BYOK Governance Matrix tab
+- **Deep link:** `/?view=provider-pool`
+1. Click any of the 7 Operational Pillar pills: All 7 Pillars (35), Payments/Payouts/Fraud (4), CRM/Ads/Affiliates/Reviews (7), Trading/Feeds/Journaling (4), Comms/Support/AI/Voice (5), KYC/KYT/Tax/Privacy (4), Cloud/DNS/ERP/SSO/FX (7), or Storefronts/LMS/Loyalty (4).
+2. Narrow further using the 3 Ownership Model pills: Pure BYOK (24 categories — tenant always owns keys), Hybrid Pool/BYOK (8 categories — pool or BYOK/failover), and Platform Brokered (3 categories — trading platforms, market data/news, prime A-book liquidity).
+3. Use the Rollout Wave dropdown (All Waves, Wave 1, Wave 2, Wave 3) and keyword search ('Filter 35 categories…') to isolate exact categories.
+
+![35-Category BYOK Governance Matrix Filters](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 2 — Configure Starter, Growth & Enterprise tier access modes
+- **Where to click:** SaaS Tier BYOK Governance Matrix table → Starter / Growth / Enterprise dropdowns
+- **Deep link:** `/?view=provider-pool`
+1. For each target category row, inspect its order index, wave badges (W1 / W2 / W3), provider count, failover group ID, and Ownership Model badge.
+2. Select the appropriate Tier Access Mode for Starter, Growth, and Enterprise: 'Disabled', 'Platform Pool Only', 'BYOK Allowed', or 'Pool + BYOK Failover'.
+3. Confirm the confirmation toast ('BYOK Tier Policy Updated') fires — each change immediately logs 'Updated BYOK tier policy' to the audit trail and broadcasts via pfaas-integrations-sync.
+
+> **Guardrail:** Use color cues to scan posture quickly: red=Disabled, amber=Platform Pool Only, blue=BYOK Allowed, green=Pool + BYOK Failover.
+
+![Tier Access Mode Controls per Category](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 3 — Grant an audited Per-Tenant BYOK Override
+- **Where to click:** Overrides (N) button or Active Per-Tenant BYOK Exceptions → + Add Override
+- **Deep link:** `/?view=provider-pool`
+1. Click Overrides (N) in the matrix header (or + Add Override below the matrix) to open the override drawer.
+2. Select the target Tenant, choose the Category, and pick the overridden Access Mode (e.g., Pool + BYOK Failover for a Growth tenant needing custom PSP failover).
+3. Enter a clear justification in the Reason field — saving is blocked without an explicit audit reason.
+4. Submit to apply the exception instantly for that tenant without changing global plan defaults.
+
+> **Guardrail:** An empty audit justification triggers a destructive validation toast and blocks persistence.
+
+![Per-Tenant BYOK Override Drawer](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 4 — Review & revoke Active Per-Tenant BYOK Exceptions
+- **Where to click:** Active Per-Tenant BYOK Exceptions card (below the 35-category matrix)
+- **Deep link:** `/?view=provider-pool`
+1. Audit the Active Per-Tenant BYOK Exceptions list regularly to spot expired enterprise trials or temporary waivers.
+2. Click the revoke/delete button on any exception that is no longer justified.
+3. Confirm the tenant reverts automatically to its SaaS tier matrix default and an audit entry is recorded.
+
+![Active Per-Tenant BYOK Exceptions](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Troubleshooting & Notes
+- If a category appears empty after clicking a pillar button, reset both the Ownership Model filter ('All (35)') and the Rollout Wave selector ('All Waves').
+- The table shows each category's failover group ID (e.g., checkout_cascade, payout_disbursement, kyc_waterfall) directly beneath the provider count.
+- Always verify 'Showing X of 35' matches your expectation before bulk-editing plan tiers.
+
+---
+
+<a id="fleet-byok-telemetry-dlq-zero-knowledge"></a>
+## Triage Fleet BYOK Adoption, Degraded Tenant Connectors & Zero-Knowledge Alerts
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 4–6 min · **Roles:** Super Admin, Tenant Operator, Support Agent
+> **Permissions:** `platform.integrations.read`, `platform.tenants.read`
+> **Guardrails:** Zero-knowledge isolation: Super Admin staff never view, read, or request raw tenant API keys · Notify Tenant Admin sends error codes, DLQ counts, and self-service rotation guidance only
+
+Monitor fleet-wide Pool vs. BYOK adoption across all 35 categories, track 24h HMAC-SHA256 webhook success rates and open DLQ counts, triage degraded tenant BYOK rails without ever accessing tenant secrets, and hand off platform webhook failures.
+
+**Expected Outcome:** Degraded tenant BYOK integrations are triaged and escalated cleanly while maintaining strict cryptographic tenant isolation, and platform-level webhook issues are routed to Webhooks Diagnostics.
+
+### Step 1 — Review Fleet BYOK Telemetry KPIs
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Integrations → Fleet BYOK Adoption & Webhook DLQ tab
+- **Deep link:** `/?view=integrations`
+1. Inspect the 4 top KPI cards on the default tab: Total Active Tenant Connectors (across 35 categories), Pool vs. BYOK Split % (with exact Pool/BYOK counts), 24h Webhook Success Rate (HMAC-SHA256 verified), and Open DLQ Items (plus count of degraded tenant rails).
+2. Flag any drop in 24h Webhook Success Rate or sudden spike in Open DLQ Items for immediate triage.
+
+![Fleet BYOK Adoption & Webhook DLQ KPIs](./screenshots/06-platform-config-ecosystem/integrations.png)
+
+### Step 2 — Filter degraded tenant connectors & dispatch zero-knowledge alerts
+- **Where to click:** Degraded & Failing Tenant BYOK Connectors table
+- **Deep link:** `/?view=integrations`
+1. Search by tenant name or error code ('Filter tenant or error…') and toggle severity pills: all, degraded, or error.
+2. Inspect each row's Tenant Tier, Provider & Mode (Tenant BYOK vs. Platform Pool), Diagnostic Error badge & summary, queued DLQ count, and Failover status ('Failover → <Target>' vs. 'No failover active').
+3. Click Notify Tenant Admin to dispatch a self-service remediation alert containing the error code and DLQ count (subsequent clicks show 'Notified · Re-Send').
+
+> **Guardrail:** Zero-knowledge secret boundary: NEVER ask a prop firm to paste raw API secrets or webhook signing keys into support tickets.
+
+![Degraded Tenant BYOK Connectors Table](./screenshots/06-platform-config-ecosystem/integrations.png)
+
+### Step 3 — Analyze the 35-Category Pool vs. BYOK Adoption Breakdown
+- **Where to click:** 35-Category Pool vs. BYOK Fleet Adoption Breakdown grid (below the issues table)
+- **Deep link:** `/?view=integrations`
+1. Scan each category card showing catalog provider count, % BYOK badge, dual-color progress bar (emerald=Pool, sky=BYOK), and exact Pool vs. BYOK tenant counts.
+2. Identify high-BYOK categories where tenants need stronger webhook documentation or high-Pool categories approaching wholesale rate limits.
+
+![35-Category Pool vs. BYOK Adoption Grid](./screenshots/06-platform-config-ecosystem/integrations.png)
+
+### Step 4 — Hand off platform-level webhook anomalies to Webhooks
+- **Where to click:** Integrations header → Webhooks button
+- **Deep link:** `/?view=webhooks`
+1. Click Webhooks in the top-right action bar to open the outbound registry and External Provider Webhook Diagnostics & DLQ Replay table.
+2. Verify whether the degraded tenant rail corresponds to an upstream provider HMAC mismatch or quarantined DLQ failure contract.
+
+![Webhooks Registry & DLQ Replay Handoff](./screenshots/06-platform-config-ecosystem/webhooks.png)
+
+### Troubleshooting & Notes
+- If a degraded connector shows 'No failover active', prioritize alerting the tenant admin immediately because live trader checkouts, KYC checks, or emails on that rail are failing outright.
+- If Notify Tenant Admin has already been sent, the button reads 'Notified · Re-Send' so operators can follow up without losing awareness of prior outreach.
+
+---
+
+<a id="provider-webhook-dlq-hmac-replay"></a>
+## Diagnose Inbound Provider Webhooks, Verify HMAC-SHA256 Secrets & Replay Quarantined DLQ Events
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 5–8 min · **Roles:** Super Admin, Security Officer
+> **Permissions:** `platform.integrations.manage`, `platform.security.read`
+> **Guardrails:** Signing secrets remain masked (whsec_••••) until explicitly toggled with Reveal · Delete Endpoint requires AlertDialog confirmation and stops deliveries permanently · Replay reconciles events chronologically after HMAC signature verification
+
+Manage outbound webhook subscriptions and signing secrets, triage the 6 inbound external provider webhook failure contracts (Sumsub, Riseworks, BridgerPay, Ethoca RDR, MT5 Bridge, DocuSign), test rotated HMAC-SHA256 signatures, and replay quarantined DLQ events chronologically.
+
+**Expected Outcome:** Outbound webhook endpoints remain healthy with verified signing secrets, inbound HMAC mismatches are diagnosed safely, and quarantined DLQ events are replayed in strict chronological sequence.
+
+### Step 1 — Register, inspect & manage outbound webhook endpoints
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Webhooks
+- **Deep link:** `/?view=webhooks`
+1. Review the 4 KPIs (Endpoints, Active, Failing, Avg Success Rate) and filter the table using search plus All / Active / Paused / Failing buttons.
+2. Click + Add Endpoint to register a new endpoint (Name, Endpoint URL, comma-separated Events, Tenant) — a signing secret is auto-generated on creation.
+3. Click any row (or Inspect) to open the Endpoint Inspector sheet: toggle Reveal/Hide or Copy on the Signing secret (whsec_••••), edit URL/events, click Send Test, review recent Endpoint Deliveries, Save Changes, or remove via Delete Endpoint (AlertDialog confirm).
+4. Use inline Test, Pause, Resume, Retry, and Show/Hide Delivery Log buttons for rapid operations.
+
+![Webhook Endpoint Registry & Inspector](./screenshots/06-platform-config-ecosystem/webhooks.png)
+
+### Step 2 — Triage the 6 inbound provider failure contracts
+- **Where to click:** External Provider Webhook Diagnostics & DLQ Replay card (lower section of Webhooks)
+- **Deep link:** `/?view=webhooks`
+1. Scan the header badges showing live counts of Quarantined DLQ events and HMAC Mismatch events.
+2. Review each row covering the 6 external provider contracts: Sumsub, Riseworks, BridgerPay, Ethoca RDR, MT5 Bridge, and DocuSign.
+3. Inspect Failure Contract label, eventType, HMAC-SHA256 status pill (HMAC PASS vs. HMAC FAIL), HTTP code / latency (ms), and DLQ State (quarantined_dlq, replayed, etc.).
+
+![External Provider Webhook Diagnostics & DLQ Table](./screenshots/06-platform-config-ecosystem/webhooks.png)
+
+### Step 3 — Inspect payloads & verify rotated HMAC-SHA256 secrets
+- **Where to click:** Diagnostics row → Inspect Payload button
+- **Deep link:** `/?view=webhooks`
+1. Open the DLQ Payload & HMAC Inspector dialog to review Cross-App UI Surface Impact and Recommended Recovery notes.
+2. Compare the Raw Inbound JSON Payload side-by-side with the Normalized PFaaS State Diff.
+3. Under Live HMAC-SHA256 Secret Rotation & Signature Verifier, paste the rotated signing secret to compute and confirm the live HMAC seal (computeWebhookHmacSeal / verifyWebhookHmacSignature).
+
+> **Guardrail:** Never replay an HMAC FAIL (401) event until you have confirmed the sender's rotated signing secret matches the expected signature seal.
+
+![DLQ Payload & Live HMAC-SHA256 Verifier Dialog](./screenshots/06-platform-config-ecosystem/webhooks.png)
+
+### Step 4 — Replay single or all quarantined DLQ events chronologically
+- **Where to click:** Inspect Payload dialog → Replay Event Chronologically · OR header → Replay All Quarantined (N)
+- **Deep link:** `/?view=webhooks`
+1. For targeted recovery, click Replay inside the row (or Replay Event Chronologically in the inspector dialog) to re-verify HMAC and reconcile state in order.
+2. For multi-event outages, click Replay All Quarantined (N) in the card header to drain every quarantined event sequentially.
+3. Confirm the Quarantined DLQ badge clears to 0 and affected rows update to 'replayed'.
+
+![Chronological DLQ Replay Complete](./screenshots/06-platform-config-ecosystem/webhooks.png)
+
+### Troubleshooting & Notes
+- If Replay All Quarantined is disabled, verify that Quarantined DLQ count is > 0 (events already marked 'replayed' are skipped automatically).
+- When diagnosing an HMAC FAIL (401) event, paste the newly rotated secret into the Live HMAC-SHA256 Secret Rotation & Signature Verifier before replaying.
+- Always inspect the Normalized PFaaS State Diff prior to replaying payment or KYC callbacks to confirm downstream tenant state matches expectations.
+
+---
+
+<a id="platform-connectors-marketplace-custom-rest"></a>
+## Manage Platform Connectors, Marketplace Catalog Assignments, App Review Pipeline & Custom REST Integrations
+
+> **Category:** Integrations & Ecosystem · **Est. Time:** 7–10 min · **Roles:** Super Admin, Tenant Operator
+> **Permissions:** `platform.integrations.manage`, `platform.marketplace.manage`
+> **Guardrails:** Disconnect requires AlertDialog confirmation and logs a warning audit event · Publish requires review gate clearance (manifest diff, sandbox tests, security verdict) · Staged rollout ramps safely across 5% → 10% → 25% → 50% → 100%
+
+Configure, connect/disconnect, ping-test, and retry sync on platform connectors, assign Marketplace catalog apps (Klaviyo, Meta CAPI, Persona, Stripe, MT5 Bridge) to tenants, register custom REST/webhook integrations, and vet third-party app submissions across manifest diffs, sandbox checks, security questionnaires, and staged rollouts.
+
+**Expected Outcome:** Platform connectors are verified healthy via HTTP 200 latency pings, marketplace apps are assigned strictly to eligible tenants, custom REST integrations are registered, and third-party submissions pass security/sandbox gates before rollout.
+
+### Step 1 — Configure, connect, ping-test & retry platform connectors
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Integrations → Platform Connectors (N) tab
+- **Deep link:** `/?view=integrations`
+1. Switch to the Platform Connectors tab to inspect KPIs (Total Integrations, Connected, Errors / Degraded, Categories).
+2. Click Configure on a connector card to edit its config key-value pairs and click Save to persist and audit-log.
+3. Use Connect to activate a disconnected connector, or Disconnect (confirmed via AlertDialog) to pause it cleanly.
+4. Click Test Connection to run a live ping (logs HTTP 200 latency ms and updates lastSync), or click Retry Sync on errored connectors to restore healthy status.
+
+![Platform Connectors Lifecycle Controls](./screenshots/06-platform-config-ecosystem/integrations.png)
+
+### Step 2 — Assign Marketplace catalog apps to eligible prop firms
+- **Where to click:** Integrations header → Marketplace catalog toggle button
+- **Deep link:** `/?view=integrations`
+1. Click Marketplace catalog in the page header to expand tenant-assignable catalog apps (Klaviyo, Meta CAPI, Persona, Stripe, MT5 Bridge).
+2. Review requested scopes and eligible SaaS plans for each app card.
+3. Click Assign to tenants (or Manage assignment), check the target prop firms, and confirm to persist and log integration.assigned.
+
+![Marketplace Catalog Tenant Assignment](./screenshots/06-platform-config-ecosystem/integrations.png)
+
+### Step 3 — Register a custom REST / webhook integration
+- **Where to click:** Integrations header → + Add custom button
+- **Deep link:** `/?view=integrations`
+1. Click + Add custom in the page header to open the registration dialog.
+2. Enter Name, select Category, provide a concise Description, and paste the Endpoint URL.
+3. Submit to register the custom connector (logs integration.custom_added) and immediately run Test Connection from its card.
+
+![Add Custom REST/Webhook Integration](./screenshots/06-platform-config-ecosystem/integrations.png)
+
+### Step 4 — Vet third-party submissions in Marketplace App Review Pipeline
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Marketplace Review → click app name or Detail
+- **Deep link:** `/?view=marketplace-review`
+1. Review the 4 queue metrics (submitted, in review, needs info, published) and click any app row (or Detail) to open the submission detail drawer.
+2. Tab 1 (Manifest diff): inspect added, removed, and changed keys between incoming version and publishedVersion.
+3. Tab 2 (Sandbox): verify pass/fail/pending statuses across the sandbox test checklist and trigger re-runs if needed.
+4. Tab 3 (Security): review answered security questionnaire items and record the reviewer verdict.
+5. Tab 4 (Rollout) & Tab 5 (Activity): configure staged rollout % (5%, 10%, 25%, 50%, 100%) and inspect history.
+
+![Marketplace App Review Pipeline Detail Drawer](./screenshots/06-platform-config-ecosystem/marketplace-review.png)
+
+### Step 5 — Publish, request info, suspend, revoke or roll back
+- **Where to click:** Marketplace Review row actions (Publish / Needs info / Suspend / Revoke / Rollback)
+- **Deep link:** `/?view=marketplace-review`
+1. Confirm the Review gate column reads 'clear' before clicking Publish and picking the initial rollout % (e.g., 25%).
+2. Use Needs info on submitted apps missing manifest justification or security answers.
+3. For live issues on published apps, use Suspend (temporary pause), Revoke (permanent removal), or Rollback (revert to last known good version).
+
+> **Guardrail:** Revoke and Rollback actions persist immediately in pfaas:platform-admin:marketplace and write audit records.
+
+![Marketplace Publish, Revoke & Rollback Actions](./screenshots/06-platform-config-ecosystem/marketplace-review.png)
+
+### Troubleshooting & Notes
+- If Test Connection shows spinning status longer than expected, wait for the 600ms mock latency check to return HTTP 200 and update lastSync.
+- In Marketplace App Review Pipeline, check the 'Review gate' column before clicking Publish — blocked submissions display the first failing gate reason and require sandbox/security clearance first.
+- Use Rollback on any published app row to revert cleanly to the previous publishedVersion if a regression surfaces mid-ramp.
+
+---
+
+<a id="payments-payouts-fraud-treasury-integrations"></a>
+## Configure Payments, Payout Rails, Checkout Presets, Fraud/RDR & Crypto Treasury Integrations (Pillar 1 — 56 Providers)
+
+> **Category:** Billing & Payouts · **Est. Time:** 7–10 min · **Roles:** Super Admin, Billing Admin, Risk Officer
+> **Permissions:** `platform.billing.manage`, `payout.read`, `platform.tenants.manage`
+> **Guardrails:** Platform Lock overrides tenant checkout toggles for compliance-mandated rails · All 4 Pillar 1 categories are Hybrid Pool/BYOK supporting seamless failover cascades · Every preset apply, lock, and request decision writes an audit trail record
+
+End-to-end guide for Pillar 1 (Payments, Payouts, Treasury & Fraud — 56 canonical Hybrid Pool/BYOK providers): unlock categories and failover cascades, provision 7 checkout payment rails and presets per tenant, govern PSP locks and access requests, and monitor payout rail health, VAMP/ECP reserves, and Fireblocks/MPC crypto treasury.
+
+**Expected Outcome:** Prop firms accept trader challenge payments across approved PSP/APM rails, payout disbursements remain monitored across failover groups, chargeback ratios stay under VAMP thresholds, and MPC stablecoin treasury float is verified.
+
+### Step 1 — Govern Pillar 1 Hybrid Pool/BYOK categories & failover groups
+- **Where to click:** Sidebar → Analytics, Content & Docs → Provider Pool → Payments/Payouts/Fraud (4) pillar pill
+- **Deep link:** `/?view=provider-pool`
+1. Click the Payments, Payouts, Treasury & Fraud pillar pill to isolate all 4 Hybrid Pool/BYOK categories (56 canonical providers):
+2. • payment_gateways_apms (24 providers · Failover: checkout_cascade)
+• payout_rails_treasury (20 providers · Failover: payout_disbursement)
+• fraud_chargeback (7 providers · Failover: fraud_screening)
+• corporate_treasury_etl (5 providers · Failover: treasury_fx_hedge)
+3. Set each category's tier mode (typically Pool + BYOK Failover for Growth/Enterprise) and grant per-tenant exceptions only with audit reasons.
+
+![Pillar 1 Payments, Payouts & Fraud Categories](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 2 — Provision 7 checkout rails & apply regional presets
+- **Where to click:** Sidebar → Tenants & Channels → Checkout Payment Methods
+- **Deep link:** `/?view=tenant-checkout-methods&tenantId=tenant-alpha`
+1. Select the target prop firm and review KPIs (Provisioned, Firm Active, Firm Disabled, Locked).
+2. Inspect all 7 supported rails: CARD, CRYPTO, PAYPAL, SKRILL, WALLET (Apple/Google Pay), WIRE (Bank Transfer), and APM (Local APM).
+3. To configure quickly for a region/profile, pick a preset (e.g., global-standard) and click Apply Preset (logs checkout_method.preset_applied).
+
+![Tenant Checkout Payment Methods & Presets](./screenshots/02-tenants-channels/tenant-checkout-methods.png)
+
+### Step 3 — Edit PSP fees/limits, lock rails & decide access requests
+- **Where to click:** Checkout rail row → Edit / Lock · Access Requests queue
+- **Deep link:** `/?view=tenant-checkout-methods&tenantId=tenant-alpha`
+1. Open any rail's configuration dialog to assign PSP processor, live/sandbox environment, fee %, fixed fee, USD min/max limits, supported currencies, and mandatory KYC gate.
+2. Toggle Platform Lock to freeze a rail either active (policy-mandated) or disabled (compliance block) so the tenant cannot override it.
+3. Review incoming prop firm payment method access requests and click Approve or Decline with audit logging.
+
+> **Guardrail:** Locking a rail prevents the tenant admin from toggling it inside Prop Firm Admin until unlocked.
+
+![PSP Config Dialog, Lock Overrides & Requests](./screenshots/02-tenants-channels/tenant-checkout-methods.png)
+
+### Step 4 — Monitor payout rail uptime & latency
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Payout Provider Health
+- **Deep link:** `/?view=payout-provider-health`
+1. Check real-time health, success rate, settlement latency, and error spikes across Riseworks, Wise, Crypto Rails, Skrill, and bank wire corridors.
+2. If a rail degrades, trip its breaker in Provider Registry so payouts cascade automatically to secondary disbursement rails.
+
+![Payout Provider Health Dashboard](./screenshots/04-treasury-billing-payouts/payout-provider-health.png)
+
+### Step 5 — Audit Visa VAMP, Ethoca/Verifi RDR & reserve holds
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → VAMP & Reserves
+- **Deep link:** `/?view=fleet-vamp-reserves`
+1. Monitor fleet chargeback/fraud ratios against Visa VAMP/ECP thresholds and confirm Ethoca/Verifi RDR alert integrations are catching disputes pre-chargeback.
+2. Inspect rolling reserve balances held per tenant/PSP to cover elevated dispute exposure.
+
+![Fleet VAMP, RDR & Reserve Monitoring](./screenshots/04-treasury-billing-payouts/fleet-vamp-reserves.png)
+
+### Step 6 — Verify MPC / Fireblocks stablecoin treasury float
+- **Where to click:** Sidebar → Treasury, Billing & Payouts → Crypto Treasury Monitor
+- **Deep link:** `/?view=crypto-treasury-monitor`
+1. Verify hot/warm MPC wallet float, stablecoin liquidity across chains, and pending settlement commitments covering approved crypto payouts.
+2. Escalate low-float alerts before batch payout windows open to prevent insufficient-float payout failures.
+
+![Crypto Treasury & MPC Float Monitor](./screenshots/04-treasury-billing-payouts/crypto-treasury-monitor.png)
+
+### Troubleshooting & Notes
+- If a tenant reports a provisioned payment rail is still hidden from traders, check both columns in Checkout Payment Methods: Platform Provisioned AND Firm Enabled for Traders.
+- Applying a regional checkout preset replaces a tenant's rail configuration in bulk — review the confirmation toast and audit severity ('warning') before proceeding on live tenants.
+
+---
+
+<a id="kyc-kyt-esign-tax-privacy-integrations"></a>
+## Configure KYC/AML, On-Chain Crypto KYT, E-Sign/Tax & Privacy/Sanctions Integrations (Pillar 5 — 30 Providers)
+
+> **Category:** Risk, Compliance & Security · **Est. Time:** 6–9 min · **Roles:** Super Admin, Security Officer, Compliance Reviewer
+> **Permissions:** `platform.tenants.manage`, `platform.audit.read`, `platform.provider-registry.read`
+> **Guardrails:** KYT risk scores ≥ threshold auto-quarantine destination wallets before Fireblocks signing · Mandatory cooldown locks newly whitelisted stablecoin addresses before withdrawal · esign_tax is Pure BYOK so legal agreements always execute under the tenant's own account
+
+Configure all 4 Pillar 5 compliance categories (30 canonical providers): assign KYC waterfall vendors during tenant Go-Live, tune Chainalysis/TRM Labs KYT auto-quarantine scores and cooldown windows, quarantine risky wallets, enforce DSAR legal holds, and audit zero-secret compliance credentials.
+
+**Expected Outcome:** Every tenant enforces automated KYC waterfalls, on-chain KYT sanctions checks, tenant-owned e-signature/tax workflows, and GDPR/CCPA DSAR deletion holds with auditable provider fingerprints.
+
+### Step 1 — Review Pillar 5 ownership models & failover chains
+- **Where to click:** Sidebar → Analytics, Content & Docs → Provider Pool → KYC/KYT/Tax/Privacy (4) pillar pill
+- **Deep link:** `/?view=provider-pool`
+1. Click the KYC, KYT, Tax & Privacy pillar pill to view all 4 categories (30 providers):
+2. • kyc_kyb_aml (13 providers · Hybrid Pool/BYOK · Failover: kyc_waterfall)
+• crypto_kyt (4 providers · Hybrid Pool/BYOK · Failover: kyt_screening)
+• esign_tax (7 providers · Pure BYOK)
+• privacy_sanctions_compliance (6 providers · Hybrid Pool/BYOK · Failover: sanctions_continuous)
+3. Confirm Starter/Growth/Enterprise tier modes match compliance policy and grant BYOK exceptions where enterprise firms bring Sumsub/Veriff/DocuSign contracts.
+
+![Pillar 5 KYC, KYT, Tax & Privacy Matrix](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 2 — Assign KYC waterfall provider in Go-Live Wizard Step 3
+- **Where to click:** Sidebar → Tenants & Channels → Go-Live Wizard → Step 3 (KYC & Verification)
+- **Deep link:** `/?view=go-live-wizard`
+1. Select the onboarding tenant and advance to Step 3 to assign its primary KYC/KYB verification provider (e.g., Sumsub, Persona, Veriff, Onfido).
+2. Verify document checks, sanctions screening, and fallback waterfall posture before advancing to connectors and Go-Live activation.
+
+![Go-Live Wizard Step 3 KYC Provider Selection](./screenshots/02-tenants-channels/go-live-wizard.png)
+
+### Step 3 — Configure Chainalysis & TRM Labs KYT thresholds
+- **Where to click:** Sidebar → Fleet Risk & Compliance → Crypto KYT Governance → Thresholds card
+- **Deep link:** `/?view=crypto-kyt-governance`
+1. Review the 3 KPIs: Whitelisted Addresses, 24h Cooldown Active, and Quarantined / Blocked.
+2. Set Auto-Quarantine KYT Score (≥) (default 35) — any destination wallet scoring at or above this threshold blocks automatically prior to Fireblocks signing.
+3. Set Whitelist Cooldown (Hours) (default 24h) for newly added stablecoin withdrawal addresses and click Save KYT Governance Policy.
+
+![Crypto KYT Governance Thresholds](./screenshots/03-fleet-risk-compliance/crypto-kyt-governance.png)
+
+### Step 4 — Quarantine or clear monitored stablecoin destination wallets
+- **Where to click:** Monitored Stablecoin Destination Wallets table
+- **Deep link:** `/?view=crypto-kyt-governance`
+1. Inspect each wallet's Label & Chain, Address, KYT Risk Score, and Status (active, cooldown, blocked).
+2. Click Quarantine on any address showing OFAC, mixer, or elevated illicit exposure to block all stablecoin payout dispatches immediately.
+3. Only after documented compliance review, click Approve/Clear to restore an address to active whitelisted status.
+
+> **Guardrail:** Every wallet quarantine/clear logs an audit record via writeArchetypeOpsState naming the operator.
+
+![Monitored Stablecoin Wallet Quarantine Controls](./screenshots/03-fleet-risk-compliance/crypto-kyt-governance.png)
+
+### Step 5 — Sync GDPR/CCPA DSAR deletion & legal hold workflows
+- **Where to click:** Sidebar → Fleet Risk & Compliance → DSAR & Legal Hold
+- **Deep link:** `/?view=dsar-legal-hold`
+1. Track active Data Subject Access Requests and Legal Holds across connected KYC, e-sign, CRM, and archival providers.
+2. Confirm legal holds suspend automated deletion jobs across external processors until compliance releases the case.
+
+![DSAR & Legal Hold External Sync](./screenshots/03-fleet-risk-compliance/dsar-legal-hold.png)
+
+### Step 6 — Audit KYC/e-sign credential fingerprints & breaker posture
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Provider Registry
+- **Deep link:** `/?view=provider-registry`
+1. Filter by kyc_aml or esign_tax in the Two-Tier Control Plane and Master Pooled Credential Vault.
+2. Verify healthy latency, zero unexpected error spikes, current key fingerprints, and healthy circuit breakers across all compliance vendors.
+
+![KYC & E-Sign Credential Fingerprint Audit](./screenshots/06-platform-config-ecosystem/provider-registry.png)
+
+### Troubleshooting & Notes
+- If a tenant cannot switch e-sign providers into the shared platform pool, confirm esign_tax is correctly flagged as Pure BYOK in the 35-category matrix.
+- When clearing a quarantined wallet in Crypto KYT Governance, its risk score drops to ≤12 — verify offline Chainalysis/TRM compliance clearance notes first.
+
+---
+
+<a id="trading-bridges-prime-comms-crm-sso-storefront-integrations"></a>
+## Configure Trading Bridges/Prime A-Book, Comms/AI/Voice, CRM/Ads/Affiliates, Cloud/SSO/SIEM & Storefronts/LMS Integrations (Pillars 2, 3, 4, 6 & 7 — 204 Providers)
+
+> **Category:** Trading Infra & Terminals · **Est. Time:** 7–10 min · **Roles:** Super Admin, Tenant Operator
+> **Permissions:** `platform.infra.manage`, `platform.integrations.read`, `platform.tenants.manage`
+> **Guardrails:** Trading Platforms, Market Data/News, and Prime A-Book are Platform Brokered (no tenant raw manager keys) · All 24 Pure BYOK categories isolate tenant credentials under zero-knowledge boundaries · Bridge failover changes require 2FA + audit reason
+
+Operational map and setup guide spanning the remaining 5 pillars (27 categories, 204 canonical providers): Platform-Brokered trading bridges/feeds/prime A-book (Pillar 3), Pure BYOK comms/AI/voice (Pillar 4), CRM/ads/affiliates/community/NPS (Pillar 2), cloud/ERP/SSO/KMS/SIEM/DNS/FX/status/wikis (Pillar 6), and storefronts/LMS/gamification/mobile IAP (Pillar 7).
+
+**Expected Outcome:** All 204 infrastructure, communications, growth, cloud/security, and storefront providers are governed under the correct ownership model, bridge clusters stay healthy, channel quotas align with entitlements, and tenant connectors pass health checks.
+
+### Step 1 — Govern Pillar 3: Trading Bridges, Market Data, Prime A-Book & Journaling (45 providers)
+- **Where to click:** Sidebar → Analytics, Content & Docs → Provider Pool → Trading/Feeds/Journaling (4) pillar pill
+- **Deep link:** `/?view=provider-pool`
+1. Click the Trading Bridges, Prime A-Book & Feeds pillar pill to govern its 4 categories (45 providers):
+2. • trading_platforms (23 providers · Platform Brokered)
+• market_data_news (10 providers · Platform Brokered · Failover: market_data_primary)
+• prime_liquidity_abook (6 providers · Platform Brokered · Failover: abook_liquidity_router)
+• journaling_copy_trading (6 providers · Hybrid Pool/BYOK)
+3. Confirm Platform Brokered tiers remain restricted from raw tenant key entry while Hybrid journaling/copy-trading follows plan rules.
+
+![Pillar 3 Trading Bridges & Prime A-Book Categories](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 2 — Verify live Trading Servers, Liquidity Bridges & Cluster Telemetry
+- **Where to click:** Sidebar → Trading Infra & Releases → Trading Servers & Bridges
+- **Deep link:** `/?view=broker-servers`
+1. Validate heartbeat latency, order routing health, and active LP routes across MT4/MT5, cTrader, DXTrade, and TradeLocker servers.
+2. Execute failover only through SensitiveActionDialog (2FA OTP + typed reason) when primary bridges degrade.
+
+> **Guardrail:** Bridge failover enforces 2FA step-up and records an immutable audit reason.
+
+![Trading Servers & Liquidity Bridges](./screenshots/05-trading-infra-releases/broker-servers.png)
+
+### Step 3 — Inspect Bridge Cluster Telemetry & sync health
+- **Where to click:** Sidebar → Trading Infra & Releases → Bridge Cluster Telemetry
+- **Deep link:** `/?view=bridge-cluster-telemetry`
+1. Monitor cluster throughput, queue lag, symbol feed drops, and node saturation across regional bridge clusters.
+2. Confirm zero sustained lag spikes after onboarding a new firm or altering market_data_primary routing.
+
+![Bridge Cluster Telemetry](./screenshots/05-trading-infra-releases/bridge-cluster-telemetry.png)
+
+### Step 4 — Govern Pillars 2, 4, 6 & 7 Pure BYOK Categories (159 providers)
+- **Where to click:** Provider Pool → Pure BYOK (24) filter pill + Pillar pills
+- **Deep link:** `/?view=provider-pool`
+1. Filter by Pure BYOK (24) and step through the remaining 4 operational pillars (all tenant-owned credentials):
+2. • Pillar 4 — Comms, Support, AI & Voice (43): transactional_email [13], sms_whatsapp_push [9], helpdesk_live_chat [7], ai_support_voice [8], telephony_video_interviews [6] (failover groups: email_outbound, messaging_alerts, ai_llm_failover, video_interview_rooms).
+3. • Pillar 2 — CRM, Ads, Creators, NPS & Community (48): crm_automation [11], ads_analytics [9], affiliate_tracking [7], reviews_social_proof [4], community_bots [6], creators_payout_cards [6], surveys_nps_heatmaps [5].
+4. • Pillar 6 — Cloud, DNS, Status, Ops, ERP & FX (44): accounting_erp_bi [6], sso_kms_siem [11], dns_waf_links [6], cloud_storage_media [6], localization_fx_rates [5], status_pages_uptime [5], internal_ops_wikis [5] (failover groups: edge_dns_failover, archival_vault, fx_rate_feed, uptime_incident_bus).
+5. • Pillar 7 — Storefronts, Mobile IAP, LMS & Loyalty (24): storefronts_subscriptions [7], trader_lms_coaching [6], gamification_referrals [5], mobile_attribution_iap [6].
+
+![Pure BYOK Categories Across Pillars 2, 4, 6 & 7](./screenshots/07-analytics-content-docs/provider-pool.png)
+
+### Step 5 — Align outbound messaging quotas in Tenant Channel Entitlements
+- **Where to click:** Sidebar → Analytics, Content & Docs → Tenant Channel Entitlements
+- **Deep link:** `/?view=tenant-channel-entitlements`
+1. Confirm each tenant's enabled email, SMS, WhatsApp, push, and voice entitlements align with Pillar 4 BYOK policies and shared-pool caps.
+2. Resolve quota exhaustion blocks before advising tenants to rotate ESP/SMS provider keys.
+
+![Tenant Channel Entitlements & Quotas](./screenshots/07-analytics-content-docs/tenant-channel-entitlements.png)
+
+### Step 6 — Confirm fleet connector adoption & zero-knowledge health
+- **Where to click:** Sidebar → Platform Config & Ecosystem → Integrations → Fleet BYOK Adoption & Webhook DLQ
+- **Deep link:** `/?view=integrations`
+1. Verify healthy connector ratios across all 35 categories in the Adoption Breakdown grid and zero unacknowledged degraded alerts in the issues table.
+2. Switch to Platform Connectors to confirm shared platform connectors (Klaviyo, Meta CAPI, Stripe, MT5 Bridge) pass Test Connection pings.
+
+![Fleet BYOK Adoption & Connector Health Check](./screenshots/06-platform-config-ecosystem/integrations.png)
+
+### Troubleshooting & Notes
+- For Pillar 3 trading_platforms, market_data_news, and prime_liquidity_abook, prop firms cannot bypass the Platform Brokered layer with raw manager credentials — configure routing inside Trading Servers & Bridges instead.
+- If a tenant reports blocked outbound email/SMS/WhatsApp despite healthy BYOK keys, verify their send quotas and channel flags in Tenant Channel Entitlements.
 
 ---
