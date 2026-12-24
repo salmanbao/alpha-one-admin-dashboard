@@ -18,6 +18,7 @@ import {
   ARENA_DURATION_CATALOG,
   ARENA_MODE_CATALOG,
   createOrMatchArenaRoom,
+  fillArenaSquadRoster,
   joinArenaRoomById,
   type ArenaDurationId,
   type ArenaModeId,
@@ -75,6 +76,10 @@ export function TradingArenaView({
     room: ArenaRoom;
     accountCode: string;
     countdown: number;
+  } | null>(null);
+  const [squadLobby, setSquadLobby] = useState<{
+    roomId: string;
+    accountCode: string;
   } | null>(null);
 
   const readyCheckActive = readyCheck !== null;
@@ -137,12 +142,51 @@ export function TradingArenaView({
           countdown: 10,
         });
       } else {
+        setSquadLobby({
+          roomId: res.room.id,
+          accountCode: res.account.accountCode,
+        });
         toast({
-          title: `Room Created · Party Code ${res.room.partyCode}`,
-          description: `Share party code ${res.room.partyCode} with teammates or rivals to start.`,
+          title: `Lobby Ready · Party Code ${res.room.partyCode}`,
+          description: `Share party code ${res.room.partyCode} with teammates or rivals and lock the roster.`,
         });
       }
     }
+  };
+
+  const activeSquadRoom = squadLobby
+    ? arenaRooms.find((r) => r.id === squadLobby.roomId) ?? null
+    : null;
+
+  const handleFillSquadRoster = () => {
+    if (!squadLobby) return;
+    const res = fillArenaSquadRoster(squadLobby.roomId);
+    if (res.ok && res.room) {
+      toast({
+        title: "Squad Roster Full",
+        description: `All ${res.room.participants.length} seats filled within ±${policy.eloMatchmakingBand} ELO. Lock roster to start the 10s countdown.`,
+      });
+    }
+  };
+
+  const handleLockRosterAndStart = () => {
+    if (!squadLobby || !activeSquadRoom) return;
+    const modeMeta = ARENA_MODE_CATALOG.find((m) => m.id === activeSquadRoom.mode);
+    const seatsTotal = modeMeta?.seats ?? 2;
+    let finalRoom = activeSquadRoom;
+    if (activeSquadRoom.participants.length < seatsTotal) {
+      const filled = fillArenaSquadRoster(activeSquadRoom.id);
+      if (filled.ok && filled.room) {
+        finalRoom = filled.room;
+      }
+    }
+    const accountCode = squadLobby.accountCode;
+    setSquadLobby(null);
+    setReadyCheck({
+      room: finalRoom,
+      accountCode,
+      countdown: 10,
+    });
   };
 
   const handleJoinRoom = (roomId: string) => {
@@ -586,6 +630,153 @@ export function TradingArenaView({
             </DialogFooter>
           </DialogContent>
         )}
+      </Dialog>
+
+      {/* Squad / Private Room Lobby & Roster Lock Modal */}
+      <Dialog
+        open={Boolean(squadLobby && activeSquadRoom)}
+        onOpenChange={(o) => !o && setSquadLobby(null)}
+      >
+        {squadLobby && activeSquadRoom && (() => {
+          const modeMeta = ARENA_MODE_CATALOG.find((m) => m.id === activeSquadRoom.mode);
+          const seatsTotal = modeMeta?.seats ?? 2;
+          const isSquad = Boolean(modeMeta?.isSquad);
+          const isFull = activeSquadRoom.participants.length >= seatsTotal;
+          const teamA = activeSquadRoom.participants.filter((p) => p.team === "A");
+          const teamB = activeSquadRoom.participants.filter((p) => p.team === "B");
+
+          return (
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Users className="h-5 w-5 text-primary" />
+                  {isSquad ? "Squad Lobby & Roster Lock" : "Private Arena Invite Room"}
+                </DialogTitle>
+                <DialogDescription>
+                  {activeSquadRoom.title} · Pot {formatUsd(activeSquadRoom.potUsd)} ·{" "}
+                  {activeSquadRoom.participants.length}/{seatsTotal} seats filled
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 py-2">
+                <div className="flex items-center justify-between rounded-lg border border-primary/30 bg-primary/5 px-4 py-3">
+                  <div>
+                    <p className="text-[11px] text-muted-foreground">6-Character Party Code</p>
+                    <p className="font-mono text-2xl font-bold tracking-widest text-primary">
+                      {activeSquadRoom.partyCode}
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => copyPartyCode(activeSquadRoom.partyCode)}
+                  >
+                    {copiedCode === activeSquadRoom.partyCode ? (
+                      <>
+                        <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="mr-1.5 h-3.5 w-3.5" />
+                        Copy Code
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                {isSquad ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-lg border border-border p-3">
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Shield className="h-3.5 w-3.5 text-primary" />
+                        Team A ({teamA.length}/{modeMeta?.teamSize ?? 2})
+                      </p>
+                      <div className="space-y-1.5 text-xs">
+                        {teamA.map((p) => (
+                          <div key={p.traderId} className="flex items-center justify-between">
+                            <span className="font-medium text-foreground">{p.handle}</span>
+                            <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                              ELO {p.eloRating}
+                            </span>
+                          </div>
+                        ))}
+                        {Array.from({
+                          length: Math.max(0, (modeMeta?.teamSize ?? 2) - teamA.length),
+                        }).map((_, idx) => (
+                          <div
+                            key={`a-empty-${idx}`}
+                            className="rounded border border-dashed border-border px-2 py-1 text-[11px] text-muted-foreground"
+                          >
+                            Awaiting teammate via party code...
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-border p-3">
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                        <Shield className="h-3.5 w-3.5 text-amber-500" />
+                        Team B ({teamB.length}/{modeMeta?.teamSize ?? 2})
+                      </p>
+                      <div className="space-y-1.5 text-xs">
+                        {teamB.map((p) => (
+                          <div key={p.traderId} className="flex items-center justify-between">
+                            <span className="font-medium text-foreground">{p.handle}</span>
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              ELO {p.eloRating}
+                            </span>
+                          </div>
+                        ))}
+                        {Array.from({
+                          length: Math.max(0, (modeMeta?.teamSize ?? 2) - teamB.length),
+                        }).map((_, idx) => (
+                          <div
+                            key={`b-empty-${idx}`}
+                            className="rounded border border-dashed border-border px-2 py-1 text-[11px] text-muted-foreground"
+                          >
+                            Awaiting rival squad...
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border rounded-lg border border-border text-xs">
+                    {activeSquadRoom.participants.map((p) => (
+                      <div key={p.traderId} className="flex items-center justify-between px-3 py-2">
+                        <span className="font-semibold text-foreground">{p.handle}</span>
+                        <span className="font-mono text-muted-foreground">ELO {p.eloRating}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {!isFull && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="w-full"
+                    onClick={handleFillSquadRoster}
+                  >
+                    <Users className="mr-1.5 h-3.5 w-3.5" />
+                    Auto-Fill Remaining Seats (ELO Matchmaking ±{policy.eloMatchmakingBand})
+                  </Button>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setSquadLobby(null)}>
+                  Keep Open in Lobby
+                </Button>
+                <Button onClick={handleLockRosterAndStart}>
+                  <Play className="mr-1.5 h-3.5 w-3.5" />
+                  Lock Roster &amp; Start 10s Countdown
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          );
+        })()}
       </Dialog>
     </div>
   );

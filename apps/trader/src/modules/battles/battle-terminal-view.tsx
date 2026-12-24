@@ -35,6 +35,7 @@ import {
   type BattleDemoAccount,
   type BattleMarketQuote,
   type EffectiveBattlesPolicy,
+  type ScheduledTournament,
 } from "@pfaas/platform-core";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -62,12 +63,14 @@ function formatClock(totalSeconds: number): string {
 export function BattleTerminalView({
   account,
   allAccounts,
+  tournaments = [],
   quotes,
   policy,
   onSelectAccount,
 }: {
   account: BattleDemoAccount | undefined;
   allAccounts: BattleDemoAccount[];
+  tournaments?: ScheduledTournament[];
   quotes: Record<string, BattleMarketQuote>;
   policy: EffectiveBattlesPolicy;
   onSelectAccount: (accountCode: string) => void;
@@ -79,11 +82,13 @@ export function BattleTerminalView({
   }, [account]);
 
   const [selectedSymbol, setSelectedSymbol] = useState<string>(defaultSymbol);
+  const [timeframe, setTimeframe] = useState<"1m" | "5m" | "15m" | "1H">("5m");
   const [orderType, setOrderType] = useState<"MARKET" | "LIMIT" | "STOP">("MARKET");
+  const [triggerPrice, setTriggerPrice] = useState<string>("");
   const [volumeLots, setVolumeLots] = useState<string>("0.50");
   const [stopLoss, setStopLoss] = useState<string>("");
   const [takeProfit, setTakeProfit] = useState<string>("");
-  const [blotterTab, setBlotterTab] = useState<"open" | "closed">("open");
+  const [blotterTab, setBlotterTab] = useState<"open" | "closed" | "standings">("open");
   const [showSettlementModal, setShowSettlementModal] = useState(false);
   const [autoStream, setAutoStream] = useState(false);
 
@@ -146,6 +151,17 @@ export function BattleTerminalView({
   );
 
   const handlePlaceOrder = (side: "BUY" | "SELL") => {
+    if (orderType !== "MARKET") {
+      const parsedTrigger = Number(triggerPrice);
+      if (!triggerPrice || !Number.isFinite(parsedTrigger) || parsedTrigger <= 0) {
+        toast({
+          title: `${orderType} Trigger Price Required`,
+          description: `Enter a valid ${orderType.toLowerCase()} execution price for ${selectedSymbol}.`,
+          variant: "destructive",
+        });
+        return;
+      }
+    }
     const res = placeBattleTerminalOrder(account.accountCode, {
       symbol: selectedSymbol,
       side,
@@ -163,8 +179,11 @@ export function BattleTerminalView({
       return;
     }
     toast({
-      title: `${side} ${volumeLots} ${selectedSymbol} Executed`,
-      description: `Filled on ${account.accountCode} at ${res.position?.entryPrice}.`,
+      title: `${side} ${orderType} ${volumeLots} ${selectedSymbol} Executed`,
+      description:
+        orderType === "MARKET"
+          ? `Filled on ${account.accountCode} at ${res.position?.entryPrice}.`
+          : `${orderType} order armed near ${triggerPrice} on ${account.accountCode}.`,
     });
   };
 
@@ -220,7 +239,23 @@ export function BattleTerminalView({
   };
 
   // Build real OHLC candlestick series + live position markers for active symbol
-  const ohlcCandles = buildOhlcFromCloses(activeQuote.candles, activeQuote.tickSize);
+  const timeframeCloses =
+    timeframe === "1m"
+      ? activeQuote.candles
+      : timeframe === "5m"
+        ? activeQuote.candles
+        : timeframe === "15m"
+          ? activeQuote.candles.map((v, i, arr) =>
+              i === 0 ? v : Number(((v + arr[i - 1]) / 2).toFixed(4)),
+            )
+          : activeQuote.candles.filter((_, i) => i % 2 === 0 || i === activeQuote.candles.length - 1);
+  const tfTickScale =
+    timeframe === "1m" ? 0.65 : timeframe === "5m" ? 1 : timeframe === "15m" ? 1.45 : 2.1;
+  const ohlcCandles = buildOhlcFromCloses(timeframeCloses, activeQuote.tickSize * tfTickScale);
+  const matchedTournament =
+    account.battleType === "tournament"
+      ? tournaments.find((t) => t.id === account.battleId)
+      : undefined;
   const symbolOpenPositions = account.positions.filter((p) => p.symbol === activeQuote.symbol);
   const allPrices = [
     ...ohlcCandles.flatMap((c) => [c.high, c.low]),
@@ -578,16 +613,34 @@ export function BattleTerminalView({
                     <span className="text-xs text-muted-foreground">{activeQuote.name}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-4 font-mono text-xs tabular-nums">
-                  <span>
-                    Bid <strong className="text-foreground">{activeQuote.bid}</strong>
-                  </span>
-                  <span>
-                    Ask <strong className="text-foreground">{activeQuote.ask}</strong>
-                  </span>
-                  <span className="text-muted-foreground">
-                    Spread {activeQuote.spreadPips}
-                  </span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-1 rounded-md border border-border bg-muted/40 p-0.5">
+                    {(["1m", "5m", "15m", "1H"] as const).map((tf) => (
+                      <button
+                        key={tf}
+                        type="button"
+                        onClick={() => setTimeframe(tf)}
+                        className={`rounded px-2 py-0.5 font-mono text-[11px] font-semibold transition-colors ${
+                          timeframe === tf
+                            ? "bg-background text-foreground shadow-xs"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {tf}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-4 font-mono text-xs tabular-nums">
+                    <span>
+                      Bid <strong className="text-foreground">{activeQuote.bid}</strong>
+                    </span>
+                    <span>
+                      Ask <strong className="text-foreground">{activeQuote.ask}</strong>
+                    </span>
+                    <span className="text-muted-foreground">
+                      Spread {activeQuote.spreadPips}
+                    </span>
+                  </div>
                 </div>
               </div>
             </CardHeader>
@@ -775,6 +828,18 @@ export function BattleTerminalView({
                 >
                   Closed Trades ({account.closedTrades.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setBlotterTab("standings")}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold ${
+                    blotterTab === "standings"
+                      ? "bg-muted text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Trophy className="h-3 w-3 text-primary" />
+                  Live Standings (#{account.currentRank})
+                </button>
               </div>
             </CardHeader>
             <CardContent className="p-0">
@@ -831,35 +896,106 @@ export function BattleTerminalView({
                     ))}
                   </div>
                 )
-              ) : account.closedTrades.length === 0 ? (
-                <div className="py-8 text-center text-xs text-muted-foreground">
-                  No closed trades recorded on this battle demo account yet.
-                </div>
-              ) : (
-                <div className="divide-y divide-border">
-                  {account.closedTrades.map((tr) => (
-                    <div
-                      key={tr.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs font-mono tabular-nums"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-foreground">{tr.symbol}</span>
-                        <span className="text-muted-foreground">
-                          {tr.side} {tr.volumeLots} lots · {tr.closeReason.replace("_", " ")}
+              ) : blotterTab === "closed" ? (
+                account.closedTrades.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-muted-foreground">
+                    No closed trades recorded on this battle demo account yet.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {account.closedTrades.map((tr) => (
+                      <div
+                        key={tr.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs font-mono tabular-nums"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-foreground">{tr.symbol}</span>
+                          <span className="text-muted-foreground">
+                            {tr.side} {tr.volumeLots} lots · {tr.closeReason.replace("_", " ")}
+                          </span>
+                        </div>
+                        <span
+                          className={`font-semibold ${
+                            tr.realizedPnlUsd >= 0
+                              ? "text-emerald-600 dark:text-emerald-400"
+                              : "text-destructive"
+                          }`}
+                        >
+                          {tr.realizedPnlUsd >= 0 ? "+" : ""}
+                          {formatUsd(tr.realizedPnlUsd)}
                         </span>
                       </div>
-                      <span
-                        className={`font-semibold ${
-                          tr.realizedPnlUsd >= 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-destructive"
+                    ))}
+                  </div>
+                )
+              ) : matchedTournament && matchedTournament.leaderboard.length > 0 ? (
+                <div className="divide-y divide-border">
+                  {matchedTournament.leaderboard.slice(0, 6).map((row, idx) => {
+                    const isMe = row.accountCode === account.accountCode || row.isCurrentUser;
+                    return (
+                      <div
+                        key={row.accountCode}
+                        className={`flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs font-mono tabular-nums ${
+                          isMe ? "bg-primary/5" : ""
                         }`}
                       >
-                        {tr.realizedPnlUsd >= 0 ? "+" : ""}
-                        {formatUsd(tr.realizedPnlUsd)}
-                      </span>
-                    </div>
-                  ))}
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-6 font-bold text-muted-foreground">#{idx + 1}</span>
+                          <span className="font-sans font-semibold text-foreground">
+                            {row.handle} {isMe ? "(You)" : ""}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {row.tradesCount} trades · DD {row.maxIntradayDrawdownPct.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-muted-foreground">
+                            {formatUsd(row.currentEquity)}
+                          </span>
+                          <span
+                            className={`font-bold ${
+                              row.returnPct >= 0
+                                ? "text-emerald-600 dark:text-emerald-400"
+                                : "text-destructive"
+                            }`}
+                          >
+                            {row.returnPct >= 0 ? "+" : ""}
+                            {row.returnPct.toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="divide-y divide-border text-xs font-mono tabular-nums">
+                  <div className="flex items-center justify-between bg-primary/5 px-4 py-2.5">
+                    <span className="font-sans font-semibold text-foreground">
+                      #{account.currentRank} {account.squadContext ? account.squadContext.squadName : "@alexrivera (You)"}
+                    </span>
+                    <span
+                      className={`font-bold ${
+                        (squadAggregate ? squadAggregate.aggregateReturnPct : returnPct) >= 0
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-destructive"
+                      }`}
+                    >
+                      {(squadAggregate ? squadAggregate.aggregateReturnPct : returnPct) >= 0 ? "+" : ""}
+                      {(squadAggregate ? squadAggregate.aggregateReturnPct : returnPct).toFixed(2)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <span className="font-sans font-medium text-muted-foreground">
+                      #{account.currentRank === 1 ? 2 : 1}{" "}
+                      {account.squadContext
+                        ? account.squadContext.rivalSquadName
+                        : (account.opponentHandle ?? "Opponent")}
+                    </span>
+                    <span className="font-semibold text-foreground">
+                      {(account.squadContext ? account.squadContext.rivalSquadReturnPct : rivalReturn) >= 0 ? "+" : ""}
+                      {(account.squadContext ? account.squadContext.rivalSquadReturnPct : rivalReturn).toFixed(2)}%
+                    </span>
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -882,7 +1018,12 @@ export function BattleTerminalView({
                 <button
                   key={t}
                   type="button"
-                  onClick={() => setOrderType(t)}
+                  onClick={() => {
+                    setOrderType(t);
+                    if (t !== "MARKET" && !triggerPrice) {
+                      setTriggerPrice(String(activeQuote.bid));
+                    }
+                  }}
                   className={`rounded py-1 text-[11px] font-semibold transition-colors ${
                     orderType === t
                       ? "bg-background text-foreground shadow-xs"
@@ -893,6 +1034,22 @@ export function BattleTerminalView({
                 </button>
               ))}
             </div>
+
+            {orderType !== "MARKET" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs">
+                  {orderType === "LIMIT" ? "Limit Entry Price" : "Stop Trigger Price"}
+                </Label>
+                <Input
+                  type="number"
+                  step={activeQuote.tickSize}
+                  placeholder={String(activeQuote.bid)}
+                  className="font-mono tabular-nums"
+                  value={triggerPrice}
+                  onChange={(e) => setTriggerPrice(e.target.value)}
+                />
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label className="text-xs">Volume (Lots)</Label>

@@ -3026,6 +3026,26 @@ export function createOrMatchArenaRoom(input: {
     participants,
   };
 
+  const squadContext: BattleSquadContext | undefined =
+    modeMeta.isSquad && input.instantMatch
+      ? {
+          squadName: "Team A (Your Squad)",
+          rivalSquadName: "Rival Squad B",
+          rivalSquadReturnPct: 0,
+          members: participants
+            .filter((p) => p.team === "A")
+            .map((p) => ({
+              traderId: p.traderId,
+              handle: p.handle,
+              displayName: p.displayName,
+              returnPct: p.returnPct,
+              equityUsd: p.equity,
+              status: p.status === "BREACHED" ? "BREACHED" : "ACTIVE",
+              isCurrentUser: p.traderId === current.traderProfile.traderId,
+            })),
+        }
+      : undefined;
+
   const accountCode = generateBattleAccountCode();
   const account: BattleDemoAccount = {
     accountCode,
@@ -3053,6 +3073,7 @@ export function createOrMatchArenaRoom(input: {
         : participants[1]?.handle ?? "@rival"
       : "Awaiting opponent",
     opponentReturnPct: 0,
+    squadContext,
     currentRank: 1,
     totalParticipants: modeMeta.seats,
     positions: [],
@@ -3194,6 +3215,114 @@ export function joinArenaRoomById(
   });
 
   return { ok: true, account };
+}
+
+export function fillArenaSquadRoster(
+  roomId: string,
+): { ok: boolean; error?: string; room?: ArenaRoom; account?: BattleDemoAccount } {
+  const current = ensureStore();
+  const room = current.arenaRooms.find((r) => r.id === roomId);
+  if (!room) return { ok: false, error: "Arena room not found." };
+
+  const modeMeta = ARENA_MODE_CATALOG.find((m) => m.id === room.mode) ?? ARENA_MODE_CATALOG[0];
+  const rosterPool = [
+    { id: "tr-ally-1", handle: "@hana_quant", name: "Hana Sato", elo: current.traderProfile.eloRating - 18 },
+    { id: "tr-ally-2", handle: "@diego_gold", name: "Diego Cruz", elo: current.traderProfile.eloRating + 34 },
+    { id: "tr-ally-3", handle: "@chloe_nq", name: "Chloe Park", elo: current.traderProfile.eloRating - 26 },
+    { id: "tr-rival-a", handle: "@vortex_fx", name: "Vortex Vance", elo: current.traderProfile.eloRating + 22 },
+    { id: "tr-rival-b", handle: "@tarik_btc", name: "Tarik Nassar", elo: current.traderProfile.eloRating + 11 },
+    { id: "tr-rival-c", handle: "@leo_macro", name: "Leo Novak", elo: current.traderProfile.eloRating - 14 },
+    { id: "tr-rival-d", handle: "@zara_pips", name: "Zara Mensah", elo: current.traderProfile.eloRating + 41 },
+  ];
+
+  const existingIds = new Set(room.participants.map((p) => p.traderId));
+  const nextParticipants: ArenaParticipant[] = room.participants.map((p) => ({
+    ...p,
+    ready: true,
+    status: "ACTIVE",
+  }));
+
+  let teamACount = nextParticipants.filter((p) => p.team === "A").length;
+  let poolCursor = 0;
+
+  while (nextParticipants.length < modeMeta.seats && poolCursor < rosterPool.length) {
+    const cand = rosterPool[poolCursor];
+    poolCursor += 1;
+    if (existingIds.has(cand.id)) continue;
+    existingIds.add(cand.id);
+
+    const team: ArenaParticipant["team"] = modeMeta.isSquad
+      ? teamACount < modeMeta.teamSize
+        ? "A"
+        : "B"
+      : "FFA";
+    if (team === "A") teamACount += 1;
+
+    nextParticipants.push({
+      traderId: cand.id,
+      handle: cand.handle,
+      displayName: cand.name,
+      eloRating: cand.elo,
+      team,
+      ready: true,
+      returnPct: 0,
+      equity: room.startingBalanceUsd,
+      maxDrawdownPct: 0,
+      tradesCount: 0,
+      status: "ACTIVE",
+    });
+  }
+
+  const updatedRoom: ArenaRoom = {
+    ...room,
+    status: "live",
+    participants: nextParticipants,
+  };
+
+  const squadContext: BattleSquadContext | undefined = modeMeta.isSquad
+    ? {
+        squadName: "Team A (Your Squad)",
+        rivalSquadName: "Rival Squad B",
+        rivalSquadReturnPct: 0,
+        members: nextParticipants
+          .filter((p) => p.team === "A")
+          .map((p) => ({
+            traderId: p.traderId,
+            handle: p.handle,
+            displayName: p.displayName,
+            returnPct: p.returnPct,
+            equityUsd: p.equity,
+            status: "ACTIVE",
+            isCurrentUser: p.traderId === current.traderProfile.traderId,
+          })),
+      }
+    : undefined;
+
+  let targetAccount = current.demoAccounts.find(
+    (a) => a.battleType === "arena" && a.battleId === roomId,
+  );
+  if (targetAccount) {
+    targetAccount = {
+      ...targetAccount,
+      status: "ACTIVE",
+      opponentHandle: modeMeta.isSquad
+        ? "Rival Squad B"
+        : nextParticipants.find((p) => p.traderId !== current.traderProfile.traderId)?.handle ?? "@rival",
+      squadContext: squadContext ?? targetAccount.squadContext,
+    };
+  }
+
+  commitState({
+    ...current,
+    arenaRooms: current.arenaRooms.map((r) => (r.id === roomId ? updatedRoom : r)),
+    demoAccounts: targetAccount
+      ? current.demoAccounts.map((a) =>
+          a.accountCode === targetAccount!.accountCode ? targetAccount! : a,
+        )
+      : current.demoAccounts,
+  });
+
+  return { ok: true, room: updatedRoom, account: targetAccount };
 }
 
 export function placeBattleTerminalOrder(
@@ -3372,8 +3501,30 @@ export function simulateBattleMarketTick(
 
   const nextReturnPct = computeReturnPct(nextEquity, account.startingBalanceUsd);
   const rivalDrift = Math.round(((Math.random() - 0.48) * 0.45) * 100) / 100;
-  const nextOpponentReturn = Math.round(((account.opponentReturnPct ?? 1.2) + rivalDrift) * 100) / 100;
-  const nextRank =
+  let nextOpponentReturn = Math.round(((account.opponentReturnPct ?? 1.2) + rivalDrift) * 100) / 100;
+  let nextOpponentHandle = account.opponentHandle;
+  const nextHwmMs = nextEquity >= account.peakEquityUsd ? Date.now() : account.hwmTimestampMs;
+
+  // Live Squad Context sync on every tick
+  const updatedSquad: BattleSquadContext | undefined = account.squadContext
+    ? {
+        ...account.squadContext,
+        rivalSquadReturnPct: nextOpponentReturn,
+        members: account.squadContext.members.map((m) =>
+          m.isCurrentUser
+            ? {
+                ...m,
+                returnPct: nextReturnPct,
+                equityUsd: nextEquity,
+                status: nextStatus === "BREACHED" ? "BREACHED" : "ACTIVE",
+              }
+            : m,
+        ),
+      }
+    : undefined;
+
+  // Live Tournament Leaderboard sorted-set sync & re-ranking on every tick
+  let nextRank =
     account.battleType === "arena"
       ? nextReturnPct >= nextOpponentReturn
         ? 1
@@ -3382,16 +3533,62 @@ export function simulateBattleMarketTick(
         ? 1
         : Math.max(2, account.currentRank);
 
+  let nextTournaments = current.tournaments;
+  if (account.battleType === "tournament") {
+    const matchedTournament = current.tournaments.find((t) => t.id === account.battleId);
+    if (matchedTournament && matchedTournament.leaderboard.length > 0) {
+      const updatedRows = matchedTournament.leaderboard.map((row) =>
+        row.accountCode === accountCode || row.isCurrentUser
+          ? {
+              ...row,
+              currentEquity: nextEquity,
+              returnPct: nextReturnPct,
+              maxIntradayDrawdownPct: nextMaxDd,
+              tradesCount: finalPositions.length + finalClosed.length,
+              hwmTimestampMs: nextHwmMs,
+              status: nextStatus,
+            }
+          : row,
+      );
+      const ranked = rankBattleParticipants(
+        updatedRows,
+        matchedTournament.minTradesRequired,
+      );
+      const myIndex = ranked.findIndex(
+        (r) => r.accountCode === accountCode || r.isCurrentUser,
+      );
+      if (myIndex >= 0) {
+        nextRank = myIndex + 1;
+      }
+      const topRival = ranked.find(
+        (r) => r.accountCode !== accountCode && !r.isCurrentUser,
+      );
+      if (topRival) {
+        const rivalPos = ranked.indexOf(topRival) + 1;
+        nextOpponentHandle = `${topRival.handle} (#${rivalPos})`;
+        nextOpponentReturn = topRival.returnPct;
+      }
+      nextTournaments = current.tournaments.map((t) =>
+        t.id === matchedTournament.id ? { ...t, leaderboard: ranked } : t,
+      );
+    }
+  } else if (updatedSquad) {
+    const squadAgg = computeSquadAggregateReturn(updatedSquad.members);
+    nextRank = squadAgg.aggregateReturnPct >= updatedSquad.rivalSquadReturnPct ? 1 : 2;
+  }
+
   const updatedAccount: BattleDemoAccount = {
     ...account,
     status: nextStatus,
     balanceUsd: finalBalance,
     equityUsd: nextEquity,
     peakEquityUsd: nextPeak,
-    hwmTimestampMs: nextEquity >= account.peakEquityUsd ? Date.now() : account.hwmTimestampMs,
+    hwmTimestampMs: nextHwmMs,
     maxIntradayDrawdownPct: nextMaxDd,
     remainingSeconds: Math.max(0, account.remainingSeconds - 30),
+    opponentHandle: nextOpponentHandle,
     opponentReturnPct: nextOpponentReturn,
+    squadContext: updatedSquad,
     currentRank: nextRank,
     positions: finalPositions,
     closedTrades: finalClosed,
@@ -3400,6 +3597,7 @@ export function simulateBattleMarketTick(
   commitState({
     ...current,
     quotes: nextQuotes,
+    tournaments: nextTournaments,
     demoAccounts: current.demoAccounts.map((a) =>
       a.accountCode === accountCode ? updatedAccount : a,
     ),
@@ -3747,6 +3945,16 @@ export function advanceWithdrawalStatus(
             : `${baseDesc} — Paid On-Chain (USDT TRC20)`,
       };
     }),
+  };
+  commitState({ ...current, wallet: nextWallet });
+  return nextWallet;
+}
+
+export function setBattleWalletKycVerified(verified: boolean): BattleWalletState {
+  const current = ensureStore();
+  const nextWallet: BattleWalletState = {
+    ...current.wallet,
+    kycVerified: verified,
   };
   commitState({ ...current, wallet: nextWallet });
   return nextWallet;

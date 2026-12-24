@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
   Check,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   depositToBattleWallet,
+  setBattleWalletKycVerified,
   withdrawFromBattleWallet,
   type BattleReferralState,
   type BattleWalletState,
@@ -392,16 +394,52 @@ export function BattleWalletReferralsView({
                 )}
               </select>
             </div>
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <ShieldCheck className="h-4 w-4 text-emerald-500" />
-              KYC status verified. Instant voucher conversion incurs 0% fee.
-            </p>
+            {withdrawAmt >= tenantConfig.withdrawalKycThresholdUsd && !wallet.kycVerified ? (
+              <div className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3 text-xs">
+                <div className="flex items-start gap-2 text-amber-700 dark:text-amber-300">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Withdrawals of {formatUsd(tenantConfig.withdrawalKycThresholdUsd)}+ require
+                    verified KYC identity before payout release.
+                  </span>
+                </div>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="w-full"
+                  onClick={() => {
+                    setBattleWalletKycVerified(true);
+                    toast({
+                      title: "KYC Verification Approved",
+                      description: "Identity verified. You can now submit your withdrawal request.",
+                    });
+                  }}
+                >
+                  <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                  Complete Instant KYC Verification
+                </Button>
+              </div>
+            ) : (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <ShieldCheck className="h-4 w-4 text-emerald-500" />
+                {wallet.kycVerified
+                  ? "KYC identity verified. Instant voucher conversion incurs 0% fee."
+                  : `Below ${formatUsd(tenantConfig.withdrawalKycThresholdUsd)} KYC threshold — ready for instant submission.`}
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setWithdrawOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleWithdraw}>Confirm Withdrawal</Button>
+            <Button
+              disabled={
+                withdrawAmt >= tenantConfig.withdrawalKycThresholdUsd && !wallet.kycVerified
+              }
+              onClick={handleWithdraw}
+            >
+              Confirm Withdrawal
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

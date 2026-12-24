@@ -142,6 +142,9 @@ export function PropBattleArenaPage() {
   const [newPrizePool, setNewPrizePool] = useState(2500);
   const [newCapacity, setNewCapacity] = useState(200);
   const [newDuration, setNewDuration] = useState("2 Hours");
+  const [newDailyDd, setNewDailyDd] = useState(4);
+  const [newOverallDd, setNewOverallDd] = useState(6);
+  const [newScheduledStart, setNewScheduledStart] = useState("Today 14:00 UTC");
   const [newStatus, setNewStatus] = useState<"live" | "coming_soon">("live");
 
   const handleToggleFirmMaster = (nextOn: boolean) => {
@@ -255,9 +258,12 @@ export function PropBattleArenaPage() {
       entryFeeUsd: newTier === "rookie_cup" ? 0 : cappedEntry,
       prizePoolUsd: Math.max(100, newPrizePool),
       startingBalanceUsd: tenantConfig.defaultStartingBalanceUsd,
-      maxDrawdownPct: tenantConfig.defaultMaxDrawdownPct,
+      maxDrawdownPct: Math.max(2, newOverallDd),
+      maxDailyDrawdownPct: Math.max(1, Math.min(newOverallDd, newDailyDd)),
+      maxOverallDrawdownPct: Math.max(2, newOverallDd),
       leverage: tenantConfig.defaultLeverage,
       minTradesRequired: tenantConfig.antiAbuse.minTradesRequired,
+      scheduledStartLabel: newStatus === "live" ? "Live Now" : newScheduledStart,
       allowedSymbols: newMarketScope === "ALL" ? "ALL" : [newMarketScope],
       durationLabel: newDuration,
       maxCapacity: Math.min(tenantConfig.maxCustomCapacityCap, Math.max(10, newCapacity)),
@@ -797,6 +803,37 @@ export function PropBattleArenaPage() {
                         className="font-mono tabular-nums"
                         value={newCapacity}
                         onChange={(e) => setNewCapacity(Number(e.target.value))}
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Max Daily DD (%)</Label>
+                      <Input
+                        type="number"
+                        className="font-mono tabular-nums"
+                        min={1}
+                        max={20}
+                        value={newDailyDd}
+                        onChange={(e) => setNewDailyDd(Number(e.target.value))}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Max Overall DD (%)</Label>
+                      <Input
+                        type="number"
+                        className="font-mono tabular-nums"
+                        min={2}
+                        max={30}
+                        value={newOverallDd}
+                        onChange={(e) => setNewOverallDd(Number(e.target.value))}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs">Start Window</Label>
+                      <Input
+                        value={newScheduledStart}
+                        onChange={(e) => setNewScheduledStart(e.target.value)}
                       />
                     </div>
                   </div>

@@ -7,6 +7,7 @@ import {
   Eye,
   Lock,
   Play,
+  PlusCircle,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -52,12 +53,14 @@ export function BattlesLobbyView({
   policy,
   walletAvailableUsd,
   onOpenTerminal,
+  onOpenHost,
 }: {
   tournaments: ScheduledTournament[];
   demoAccounts: BattleDemoAccount[];
   policy: EffectiveBattlesPolicy;
   walletAvailableUsd: number;
   onOpenTerminal: (accountCode: string) => void;
+  onOpenHost?: () => void;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -199,6 +202,16 @@ export function BattlesLobbyView({
               {tier.label.split(" /")[0]}
             </button>
           ))}
+          {onOpenHost && (
+            <Button
+              size="sm"
+              className="ml-1 whitespace-nowrap shrink-0"
+              onClick={onOpenHost}
+            >
+              <PlusCircle className="mr-1.5 h-3.5 w-3.5" />
+              Host a Battle
+            </Button>
+          )}
         </div>
       </div>
 
@@ -245,7 +258,13 @@ export function BattlesLobbyView({
                         )}
                       </div>
                       <h3 className="text-base font-semibold leading-snug text-foreground">
-                        {tr.title}
+                        <button
+                          type="button"
+                          onClick={() => setDetailTournament(tr)}
+                          className="text-left transition-colors hover:text-primary hover:underline"
+                        >
+                          {tr.title}
+                        </button>
                       </h3>
                     </div>
                     <span

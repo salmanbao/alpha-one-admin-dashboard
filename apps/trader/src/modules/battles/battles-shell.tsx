@@ -230,6 +230,11 @@ export function BattlesShell({
           policy={policy}
           walletAvailableUsd={state.wallet.availableUsd}
           onOpenTerminal={handleOpenTerminal}
+          onOpenHost={
+            policy.subModules.community_host_battles
+              ? () => setActiveView("host")
+              : undefined
+          }
         />
       )}
 
@@ -247,6 +252,7 @@ export function BattlesShell({
         <BattleTerminalView
           account={activeAccount}
           allAccounts={tenantAccounts}
+          tournaments={tenantTournaments}
           quotes={state.quotes}
           policy={policy}
           onSelectAccount={(code) => {

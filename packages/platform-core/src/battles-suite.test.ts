@@ -9,8 +9,10 @@ import {
   computeReturnPct,
   computeSeasonPointsAward,
   computeSquadAggregateReturn,
+  createOrMatchArenaRoom,
   decideBattlesSubModuleRequest,
   evaluateBattleIntegrity,
+  fillArenaSquadRoster,
   finishAndSettleBattleAccount,
   getBattlesSuiteSnapshot,
   joinScheduledTournament,
@@ -19,11 +21,14 @@ import {
   rankBattleParticipants,
   resetBattlesSuiteStoreForTests,
   resolveEffectiveBattlesPolicy,
+  setBattleWalletKycVerified,
+  simulateBattleMarketTick,
   submitFirmBattlesRequest,
   triggerDrawdownBreachSimulation,
   updateFirmBattlesConfig,
   updatePlatformTenantBattlesProvisioning,
   validateBattleOrder,
+  withdrawFromBattleWallet,
   ensureTenantBattlesConfig,
 } from "./battles-suite";
 
@@ -299,4 +304,56 @@ test("OHLC candlesticks, 2v2 Squad breached teammate carry, STANDBY->ACTIVE, Bre
   assert.equal(afterApprove.transactions.find((tx) => tx.id === "btx-06")?.status, "approved");
   const afterPaid = advanceWithdrawalStatus("btx-06", "paid");
   assert.equal(afterPaid.transactions.find((tx) => tx.id === "btx-06")?.status, "paid");
+});
+
+test("Real-time tick syncs tournament leaderboard rank, squad roster fill locks seats, and KYC gate enforces threshold", () => {
+  resetBattlesSuiteStoreForTests();
+
+  // 1. Live tick updates tournament leaderboard entry for BTL-849201 and keeps squadContext in sync
+  const ticked = simulateBattleMarketTick("BTL-849201", "favorable");
+  assert.ok(ticked);
+  const snapAfterTick = getBattlesSuiteSnapshot();
+  const sprint = snapAfterTick.tournaments.find((t) => t.id === "tr-sprint-xau");
+  const myRow = sprint?.leaderboard.find((r) => r.accountCode === "BTL-849201");
+  assert.ok(myRow);
+  assert.equal(myRow.currentEquity, ticked.equityUsd);
+
+  const squadTick = simulateBattleMarketTick("BTL-620411", "favorable");
+  assert.ok(squadTick?.squadContext);
+  const myMember = squadTick.squadContext.members.find((m) => m.isCurrentUser);
+  assert.equal(myMember?.equityUsd, squadTick.equityUsd);
+
+  // 2. Squad lobby roster fill completes 4 seats for 2v2 squad and activates account
+  const created = createOrMatchArenaRoom({
+    tenantId: "tenant-alpha",
+    mode: "2v2_squad",
+    duration: "30m",
+    entryFeeUsd: 25,
+    allowedSymbols: "ALL",
+    instantMatch: false,
+  });
+  assert.equal(created.ok, true);
+  assert.ok(created.room);
+  assert.equal(created.room.participants.length, 1);
+  const filled = fillArenaSquadRoster(created.room.id);
+  assert.equal(filled.ok, true);
+  assert.equal(filled.room?.participants.length, 4);
+  assert.equal(filled.room?.status, "live");
+  assert.equal(filled.account?.status, "ACTIVE");
+  assert.equal(filled.account?.squadContext?.members.length, 2);
+
+  // 3. KYC verification gate on withdrawals >= tenant withdrawalKycThresholdUsd
+  const kycThreshold = ensureTenantBattlesConfig(
+    getBattlesSuiteSnapshot(),
+    "tenant-alpha",
+  ).withdrawalKycThresholdUsd;
+  const testAmt = Math.max(kycThreshold, 500);
+  setBattleWalletKycVerified(false);
+  const blockedWd = withdrawFromBattleWallet(testAmt, "USDT_TRC20", "tenant-alpha");
+  assert.equal(blockedWd.ok, false);
+  assert.match(blockedWd.error ?? "", /KYC verification/i);
+
+  setBattleWalletKycVerified(true);
+  const allowedWd = withdrawFromBattleWallet(testAmt, "USDT_TRC20", "tenant-alpha");
+  assert.equal(allowedWd.ok, true);
 });
