@@ -1463,7 +1463,7 @@ export function IntegrationsHubPage() {
                         />
                       </div>
 
-                      {/* 18-Category multiselect */}
+                      {/* 28-Category multiselect */}
                       <Popover>
                         <PopoverTrigger asChild>
                           <Button size="sm" variant="outline" className="h-9">

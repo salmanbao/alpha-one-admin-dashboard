@@ -334,7 +334,7 @@ export function AddConnectorWizard({
     if (test.status !== "idle") setTest({ status: "idle" });
   };
 
-  /* ── Step 1: catalog filtering across all 18 categories ── */
+  /* ── Step 1: catalog filtering across all 28 categories ── */
   const q = query.trim().toLowerCase();
   const groups = useMemo(() => {
     return groupDefinitionsByCategory()
@@ -846,6 +846,96 @@ export function AddConnectorWizard({
                   </div>
                 ) : (
                   <div className="space-y-3.5">
+                    {def.categoryId === "ai_support_voice" ? (
+                      <div className="rounded-lg border border-sky-500/30 bg-sky-500/5 p-3 text-xs space-y-1">
+                        <p className="font-semibold text-sky-800 dark:text-sky-300">
+                          Tenant-Direct LLM Billing &amp; Monthly Token Budget Cap
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          All prompt and completion tokens are billed directly to your vendor API key with zero PFaaS markup. Traffic automatically triggers failover or pauses once your configured monthly budget cap (currently{" "}
+                          <span className="font-mono font-medium text-foreground">
+                            ${values.monthlyTokenCapUsd || values.aiMonthlyBudgetUsd || "500"}/mo
+                          </span>
+                          ) is reached.
+                        </p>
+                      </div>
+                    ) : null}
+
+                    {def.categoryId === "dns_waf_links" ? (
+                      <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 text-xs space-y-2">
+                        <div>
+                          <p className="font-semibold text-foreground">
+                            Custom Domain CNAME Target (SSL for SaaS)
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            Point your custom portal or checkout subdomain CNAME record to the managed edge origin below before activating automated TLS provisioning.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            readOnly
+                            value="edge.pfaas-tenants.io"
+                            className="h-8 bg-background font-mono text-xs"
+                            aria-label="Custom domain CNAME target"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 shrink-0"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText("edge.pfaas-tenants.io");
+                              toast({
+                                title: "CNAME target copied",
+                                description: "edge.pfaas-tenants.io copied to clipboard.",
+                              });
+                            }}
+                          >
+                            <Copy className="me-1 h-3.5 w-3.5" />
+                            Copy
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+
+                    {def.categoryId === "cloud_storage_media" ? (
+                      <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs space-y-2">
+                        <div>
+                          <p className="font-semibold text-emerald-800 dark:text-emerald-300">
+                            Tenant Regulatory Archive Path Preview
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            KYC packets, signed contractor agreements, and payout certificates will be written under this tenant-isolated prefix with WORM compliance metadata.
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            readOnly
+                            value={`s3://${values.bucketName || values.containerName || "<bucket>"}/${(values.retentionPrefix || "archive").replace(/^\/+|\/+$/g, "")}/${tenantSlug}/kyc/`}
+                            className="h-8 bg-background font-mono text-[11px]"
+                            aria-label="Tenant regulatory archive path preview"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 shrink-0"
+                            onClick={() => {
+                              const path = `s3://${values.bucketName || values.containerName || "<bucket>"}/${(values.retentionPrefix || "archive").replace(/^\/+|\/+$/g, "")}/${tenantSlug}/kyc/`;
+                              void navigator.clipboard?.writeText(path);
+                              toast({
+                                title: "Archive path copied",
+                                description: path,
+                              });
+                            }}
+                          >
+                            <Copy className="me-1 h-3.5 w-3.5" />
+                            Copy
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+
                     {def.fields.map((f) => (
                       <ConfigFieldControl
                         key={f.key}
@@ -1343,7 +1433,7 @@ export function AddConnectorWizard({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Step-Up 2FA Confirmation Modal for Payout Rails */}
+      {/* Step-Up 2FA Confirmation Modal for High-Privilege Connectors */}
       <Dialog open={twoFaOpen} onOpenChange={setTwoFaOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1352,7 +1442,13 @@ export function AddConnectorWizard({
               Step-Up 2FA Verification Required
             </DialogTitle>
             <DialogDescription>
-              Activating payout treasury rail <strong>{def?.name}</strong> requires a 6-digit authenticator code. This action is recorded in the immutable security audit log.
+              Activating high-privilege connector <strong>{def?.name}</strong> (
+              {def?.categoryId === "payout_rails_treasury"
+                ? "payout treasury rail"
+                : def?.categoryId === "sso_kms_siem"
+                  ? "external HYOK encryption vault"
+                  : "live A-Book trade copier"}
+              ) requires a 6-digit authenticator code. This action is recorded in the immutable security audit log.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -1378,9 +1474,9 @@ export function AddConnectorWizard({
               disabled={twoFaCode.length !== 6 || finishing}
               onClick={() => {
                 recordAudit({
-                  action: "Verified Step-Up 2FA for Payout Rail",
+                  action: "Verified Step-Up 2FA for High-Privilege Connector",
                   entity: "integration_connector",
-                  entityId: def?.id ?? "payout",
+                  entityId: def?.id ?? "high-privilege",
                   module: "integrations",
                   summary: `Completed TOTP step-up verification before activating ${def?.name}.`,
                   severity: "warning",
@@ -1388,7 +1484,7 @@ export function AddConnectorWizard({
                 commitActivation();
               }}
             >
-              Verify &amp; Activate Rail
+              Verify &amp; Activate
             </Button>
           </DialogFooter>
         </DialogContent>

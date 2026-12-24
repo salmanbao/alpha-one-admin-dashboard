@@ -902,16 +902,16 @@ export function ConnectorDrawer({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Step-Up 2FA Confirmation Modal for Payout Rails */}
+      {/* Step-Up 2FA Confirmation Modal for High-Privilege Connectors */}
       <Dialog open={twoFaOpen} onOpenChange={setTwoFaOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-amber-600" />
-              Step-Up 2FA Required for Payout Rail
+              Step-Up 2FA Required
             </DialogTitle>
             <DialogDescription>
-              Saving credentials or disbursement limits on <strong>{name}</strong> requires 6-digit authenticator verification.
+              Saving credentials or security controls on high-privilege connector <strong>{name}</strong> requires 6-digit authenticator verification.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -937,9 +937,9 @@ export function ConnectorDrawer({
               disabled={twoFaCode.length !== 6 || saving}
               onClick={() => {
                 recordAudit({
-                  action: "Verified Step-Up 2FA on Payout Rail Save",
+                  action: "Verified Step-Up 2FA on High-Privilege Connector Save",
                   entity: "integration_connector",
-                  entityId: recordId ?? "payout",
+                  entityId: recordId ?? "high-privilege",
                   module: "integrations",
                   summary: `Completed TOTP verification before saving changes to ${name}.`,
                   severity: "warning",

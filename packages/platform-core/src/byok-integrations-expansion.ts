@@ -329,6 +329,7 @@ export const BYOK_EXPANSION_PROVIDERS: readonly CanonicalProviderDefinition[] = 
       { key: "bucketName", label: "R2 Bucket Name", type: "text", required: true, placeholder: "firm-compliance-vault" },
       { key: "accessKeyId", label: "R2 Access Key ID", type: "text", required: true },
       { key: "secretAccessKey", label: "R2 Secret Access Key", type: "secret", required: true, secret: true },
+      { key: "retentionPrefix", label: "Archive Retention Prefix", type: "text", defaultValue: "archive", placeholder: "archive/regulatory" },
       { key: "publicDomain", label: "Public Asset CDN Domain (Optional)", type: "url", placeholder: "https://assets.alphacapital.io" },
     ],
   },
@@ -350,6 +351,7 @@ export const BYOK_EXPANSION_PROVIDERS: readonly CanonicalProviderDefinition[] = 
     fields: [
       { key: "bucketName", label: "GCS Bucket Name", type: "text", required: true, placeholder: "propfirm-kyc-worm-eu" },
       { key: "region", label: "Bucket Region", type: "select", required: true, defaultValue: "europe-west4", options: opt(["us-central1", "europe-west4", "asia-southeast1"]) },
+      { key: "retentionPrefix", label: "Archive Retention Prefix", type: "text", defaultValue: "archive", placeholder: "archive/regulatory" },
       { key: "serviceAccountJson", label: "Service Account JSON", type: "textarea", required: true, secret: true, json: true, placeholder: '{"type":"service_account",...}' },
     ],
   },
@@ -371,6 +373,7 @@ export const BYOK_EXPANSION_PROVIDERS: readonly CanonicalProviderDefinition[] = 
     fields: [
       { key: "storageAccountName", label: "Storage Account Name", type: "text", required: true },
       { key: "containerName", label: "Blob Container Name", type: "text", required: true, placeholder: "trader-records" },
+      { key: "retentionPrefix", label: "Archive Retention Prefix", type: "text", defaultValue: "archive", placeholder: "archive/regulatory" },
       { key: "sasOrAccountKey", label: "Account Key / SAS Token", type: "secret", required: true, secret: true },
     ],
   },
@@ -393,6 +396,7 @@ export const BYOK_EXPANSION_PROVIDERS: readonly CanonicalProviderDefinition[] = 
       { key: "provider", label: "Archive Vendor", type: "select", required: true, defaultValue: "Backblaze B2", options: opt(["Backblaze B2", "Wasabi Hot Cloud"]) },
       { key: "endpointUrl", label: "S3 Endpoint URL", type: "url", required: true, placeholder: "https://s3.us-west-004.backblazeb2.com" },
       { key: "bucketName", label: "Bucket Name", type: "text", required: true },
+      { key: "retentionPrefix", label: "Archive Retention Prefix", type: "text", defaultValue: "archive", placeholder: "archive/cold" },
       { key: "keyId", label: "Application Key ID", type: "text", required: true },
       { key: "applicationKey", label: "Application Secret Key", type: "secret", required: true, secret: true },
     ],
@@ -847,6 +851,7 @@ export const BYOK_EXPANSION_PROVIDERS: readonly CanonicalProviderDefinition[] = 
     docsUrl: "https://www.trade-copier.com/api",
     supportsSandbox: true,
     supportsFailover: true,
+    requires2FaStepUp: true,
     webhookInbound: true,
     webhookEvents: ["copier.fill_mirrored", "copier.slippage_alert", "copier.master_paused"],
     dryRunProbeLabel: "Verify Duplikium Cockpit API & Master Slot Quota",
@@ -870,6 +875,7 @@ export const BYOK_EXPANSION_PROVIDERS: readonly CanonicalProviderDefinition[] = 
     docsUrl: "https://www.socialtradertools.com",
     supportsSandbox: true,
     supportsFailover: false,
+    requires2FaStepUp: true,
     dryRunProbeLabel: "Verify Social Trader Tools API Token",
     tags: ["copier", "social-trader-tools", "mt4", "mt5", "risk"],
     fields: [
@@ -2114,6 +2120,7 @@ export const BYOK_EXPANSION_PROVIDERS: readonly CanonicalProviderDefinition[] = 
     docsUrl: "https://docs.aws.amazon.com/kms",
     supportsSandbox: true,
     supportsFailover: false,
+    requires2FaStepUp: true,
     dryRunProbeLabel: "Execute Envelope Encrypt/Decrypt Dry-Run Probe",
     tags: ["kms", "hyok", "aws-kms", "hashicorp-vault", "encryption", "security"],
     fields: [

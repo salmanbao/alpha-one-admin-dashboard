@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * M1 — Connector store (Expanded 18-Category BYOK Catalog).
+ * M1 — Connector store (Expanded 28-Category BYOK Catalog).
  *
  * Single source of truth for configured connector records. The hub
  * table, the 4-tab configuration drawer, the 5-step BYOK onboarding

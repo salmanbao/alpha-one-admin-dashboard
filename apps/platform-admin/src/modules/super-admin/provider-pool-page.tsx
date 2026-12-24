@@ -55,6 +55,8 @@ import {
   getByokEntitlementsVersion,
   type IntegrationCategoryId,
   type OperationalPillarId,
+  type OwnershipPolicy,
+  type RolloutWave,
   type SaasPlanTier,
   type TierAccessMode,
 } from "@pfaas/platform-core";
@@ -491,6 +493,33 @@ export function ProviderPoolPage() {
   const [ovrReason, setOvrReason] = useState("");
   const [matrixFilter, setMatrixFilter] = useState("");
   const [matrixPillar, setMatrixPillar] = useState<"all" | OperationalPillarId>("all");
+  const [ownershipFilter, setOwnershipFilter] = useState<"all" | OwnershipPolicy>("all");
+  const [waveFilter, setWaveFilter] = useState<"all" | "1" | "2" | "3">("all");
+
+  const ownershipCounts = useMemo(() => {
+    let pure = 0;
+    let hybrid = 0;
+    let brokered = 0;
+    for (const c of INTEGRATION_CATEGORIES) {
+      if (c.ownershipPolicy === "pure_byok") pure += 1;
+      else if (c.ownershipPolicy === "hybrid_pool_or_byok") hybrid += 1;
+      else brokered += 1;
+    }
+    return { all: INTEGRATION_CATEGORIES.length, pure, hybrid, brokered };
+  }, []);
+
+  const categoryWavesMap = useMemo(() => {
+    const map = new Map<IntegrationCategoryId, Set<RolloutWave>>();
+    for (const p of BYOK_PROVIDER_CATALOG) {
+      let set = map.get(p.category);
+      if (!set) {
+        set = new Set<RolloutWave>();
+        map.set(p.category, set);
+      }
+      set.add(p.wave);
+    }
+    return map;
+  }, []);
 
   const filteredMatrixCategories = useMemo(() => {
     const pillarCatIds =
@@ -499,9 +528,12 @@ export function ProviderPoolPage() {
         : new Set(
             OPERATIONAL_PILLARS.find((p) => p.id === matrixPillar)?.categories ?? [],
           );
+    const waveNum = waveFilter === "all" ? null : (Number(waveFilter) as RolloutWave);
     const q = matrixFilter.trim().toLowerCase();
     return INTEGRATION_CATEGORIES.filter((c) => {
       if (pillarCatIds && !pillarCatIds.has(c.id)) return false;
+      if (ownershipFilter !== "all" && c.ownershipPolicy !== ownershipFilter) return false;
+      if (waveNum !== null && !categoryWavesMap.get(c.id)?.has(waveNum)) return false;
       if (!q) return true;
       return (
         c.label.toLowerCase().includes(q) ||
@@ -509,7 +541,7 @@ export function ProviderPoolPage() {
         c.ownershipPolicy.toLowerCase().includes(q)
       );
     });
-  }, [matrixFilter, matrixPillar]);
+  }, [matrixFilter, matrixPillar, ownershipFilter, waveFilter, categoryWavesMap]);
 
   const handleTierPolicyChange = (
     category: IntegrationCategoryId,
@@ -674,6 +706,48 @@ export function ProviderPoolPage() {
                       </Button>
                     ))}
                   </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2.5">
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter governance matrix by ownership policy">
+                      {(
+                        [
+                          { id: "all", label: `All (${ownershipCounts.all})` },
+                          { id: "pure_byok", label: `Pure BYOK (${ownershipCounts.pure})` },
+                          { id: "hybrid_pool_or_byok", label: `Hybrid Pool/BYOK (${ownershipCounts.hybrid})` },
+                          { id: "platform_brokered", label: `Platform Brokered (${ownershipCounts.brokered})` },
+                        ] as const
+                      ).map((opt) => (
+                        <Button
+                          key={opt.id}
+                          type="button"
+                          size="sm"
+                          variant={ownershipFilter === opt.id ? "secondary" : "outline"}
+                          className="h-7 px-2.5 text-[11px]"
+                          onClick={() => setOwnershipFilter(opt.id)}
+                        >
+                          {opt.label}
+                        </Button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Select
+                        value={waveFilter}
+                        onValueChange={(v) => setWaveFilter(v as "all" | "1" | "2" | "3")}
+                      >
+                        <SelectTrigger className="h-7 w-[132px] text-[11px]" aria-label="Filter governance matrix by rollout wave">
+                          <SelectValue placeholder="All Waves" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all" className="text-xs">All Waves</SelectItem>
+                          <SelectItem value="1" className="text-xs">Wave 1</SelectItem>
+                          <SelectItem value="2" className="text-xs">Wave 2</SelectItem>
+                          <SelectItem value="3" className="text-xs">Wave 3</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        Showing {filteredMatrixCategories.length} of {INTEGRATION_CATEGORIES.length}
+                      </span>
+                    </div>
+                  </div>
                 </CardHeader>
                 <CardContent className="p-0">
                   <div className="overflow-x-auto">
@@ -689,7 +763,9 @@ export function ProviderPoolPage() {
                       </thead>
                       <tbody className="divide-y">
                         {filteredMatrixCategories.map((cat) => {
-                          const count = BYOK_PROVIDER_CATALOG.filter((p) => p.category === cat.id).length;
+                          const catProviders = BYOK_PROVIDER_CATALOG.filter((p) => p.category === cat.id);
+                          const count = catProviders.length;
+                          const waves = Array.from(categoryWavesMap.get(cat.id) ?? []).sort();
                           const row = byokPolicy.tierMatrix[cat.id];
                           return (
                             <tr key={cat.id} className="hover:bg-muted/20 transition-colors">
@@ -699,7 +775,14 @@ export function ProviderPoolPage() {
                                     {String(cat.order).padStart(2, "0")}
                                   </span>
                                   <div>
-                                    <p className="font-medium text-foreground">{cat.label}</p>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <p className="font-medium text-foreground">{cat.label}</p>
+                                      {waves.map((w) => (
+                                        <Badge key={w} variant="outline" className="px-1 py-0 font-mono text-[9px]">
+                                          W{w}
+                                        </Badge>
+                                      ))}
+                                    </div>
                                     <p className="text-[11px] text-muted-foreground">
                                       {count} providers{cat.failoverGroup ? ` · Failover: ${cat.failoverGroup}` : ""}
                                     </p>

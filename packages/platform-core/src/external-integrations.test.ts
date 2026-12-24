@@ -19,6 +19,7 @@ import {
   removeTenantByokOverride,
   resetByokEntitlementPolicyForTests,
   readFailoverChains,
+  DEFAULT_FAILOVER_CHAINS,
   setCategoryFailoverOrder,
   rotateMasterVaultKey,
   toggleMasterCircuitBreaker,
@@ -28,6 +29,7 @@ import {
   evaluatePreCheckoutRisk,
   interpolateS2SPostbackUrl,
   evaluateSoftDeclineCascade,
+  type IntegrationCategoryId,
 } from "./external-integrations";
 
 describe("Canonical 28-Category BYOK External Integrations Catalog (240 Providers)", () => {
@@ -75,25 +77,73 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
     assert.equal(coveredCats.size, 28);
     assert.deepEqual(pillarCounts, [47, 35, 35, 41, 30, 34, 18]);
 
-    // Verify all 6 new payout rails require 2FA step-up
-    const newPayoutIds = [
+    // Exact 28-category provider count integrity check (sums to 240)
+    const expectedCounts: Record<IntegrationCategoryId, number> = {
+      transactional_email: 13,
+      sms_whatsapp_push: 9,
+      payment_gateways_apms: 22,
+      payout_rails_treasury: 18,
+      kyc_kyb_aml: 13,
+      crypto_kyt: 4,
+      trading_platforms: 20,
+      market_data_news: 9,
+      esign_tax: 7,
+      helpdesk_live_chat: 7,
+      fraud_chargeback: 7,
+      affiliate_tracking: 7,
+      reviews_social_proof: 4,
+      community_bots: 6,
+      ads_analytics: 9,
+      crm_automation: 9,
+      accounting_erp_bi: 6,
+      sso_kms_siem: 11,
+      ai_support_voice: 7,
+      dns_waf_links: 6,
+      cloud_storage_media: 6,
+      trader_lms_coaching: 6,
+      storefronts_subscriptions: 7,
+      journaling_copy_trading: 6,
+      gamification_referrals: 5,
+      privacy_sanctions_compliance: 6,
+      telephony_video_interviews: 5,
+      localization_fx_rates: 5,
+    };
+    let expectedTotal = 0;
+    for (const [catId, expected] of Object.entries(expectedCounts) as Array<[IntegrationCategoryId, number]>) {
+      const actual = getCanonicalProvidersByCategory(catId).length;
+      assert.equal(actual, expected, `Category ${catId} expected ${expected} providers, found ${actual}`);
+      expectedTotal += actual;
+    }
+    assert.equal(expectedTotal, 240);
+
+    // Verify all 6 new payout rails, A-Book trade copiers, and external HYOK KMS require 2FA step-up
+    const highPrivilegeIds = [
       "revolut-business",
       "mercury-bank",
       "bvnk-stablecoin",
       "bridge-xyz",
       "tazapay",
       "tipalti",
+      "duplikium-copier",
+      "social-trader-tools",
+      "aws-kms-vault-hyok",
     ];
-    for (const id of newPayoutIds) {
+    for (const id of highPrivilegeIds) {
       const def = getCanonicalProviderById(id);
-      assert.ok(def, `Missing payout rail ${id}`);
-      assert.equal(def.requires2FaStepUp, true, `Payout rail ${id} must require 2FA step-up`);
+      assert.ok(def, `Missing high-privilege provider ${id}`);
+      assert.equal(def.requires2FaStepUp, true, `Provider ${id} must require 2FA step-up`);
     }
 
     for (const provider of BYOK_PROVIDER_CATALOG) {
       assert.ok(provider.fields.length > 0, `Provider ${provider.id} must define config fields`);
       assert.ok(provider.dryRunProbeLabel.trim().length > 5, `Provider ${provider.id} needs dryRunProbeLabel`);
       assert.ok([1, 2, 3].includes(provider.wave), `Provider ${provider.id} wave must be 1, 2, or 3`);
+      for (const field of provider.fields) {
+        if (field.type === "secret") {
+          assert.equal(field.secret, true, `Secret field ${provider.id}.${field.key} must set secret: true`);
+          assert.equal(field.defaultValue, undefined, `Secret field ${provider.id}.${field.key} must not embed a defaultValue`);
+        }
+      }
     }
   });
 
@@ -195,6 +245,25 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
       serviceAccountJson: '{"type":"service_account"}',
     });
     assert.deepEqual(okErrs, {});
+
+    // Validate new expansion providers (AI budget numeric range + GCS JSON)
+    const openai = getCanonicalProviderById("openai-api");
+    assert.ok(openai);
+    const aiErrs = validateProviderConfig(openai, {
+      apiKey: "sk-proj-testkey123456",
+      defaultModel: "gpt-4o",
+      monthlyTokenCapUsd: "5",
+    });
+    assert.ok(aiErrs.monthlyTokenCapUsd?.includes("at least 10"));
+
+    const gcs = getCanonicalProviderById("google-cloud-storage");
+    assert.ok(gcs);
+    const gcsErrs = validateProviderConfig(gcs, {
+      bucketName: "propfirm-kyc-worm-eu",
+      region: "europe-west4",
+      serviceAccountJson: "invalid-json",
+    });
+    assert.equal(gcsErrs.serviceAccountJson, "Must be valid JSON.");
   });
 
   it("enforces SaaS tier BYOK governance matrix and per-tenant overrides", () => {
@@ -270,6 +339,28 @@ describe("Canonical 28-Category BYOK External Integrations Catalog (240 Provider
     assert.equal(tripped.circuitBreakerTripped, true);
     assert.equal(tripped.status, "down");
     assert.equal(readMasterVaultMap().stripe.circuitBreakerTripped, true);
+
+    assert.deepEqual(DEFAULT_FAILOVER_CHAINS.ai_support_voice, [
+      "openai-api",
+      "anthropic-claude",
+      "google-gemini-api",
+    ]);
+    assert.deepEqual(DEFAULT_FAILOVER_CHAINS.privacy_sanctions_compliance, [
+      "dow-jones-risk",
+      "lexisnexis-bridger",
+    ]);
+    assert.ok(
+      DEFAULT_FLEET_BYOK_ISSUES.some(
+        (i) => i.providerId === "openai-api" && i.category === "ai_support_voice",
+      ),
+      "Fleet telemetry must include OpenAI token budget warning",
+    );
+    assert.ok(
+      DEFAULT_FLEET_BYOK_ISSUES.some(
+        (i) => i.providerId === "cloudflare-dns-waf" && i.category === "dns_waf_links",
+      ),
+      "Fleet telemetry must include Cloudflare SSL DCV warning",
+    );
 
     const summary = computeFleetByokSummary(DEFAULT_FLEET_BYOK_ISSUES);
     assert.equal(summary.categoryBreakdown.length, 28);
