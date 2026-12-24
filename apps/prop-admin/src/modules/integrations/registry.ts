@@ -171,7 +171,7 @@ export function getConnectorDefinition(id: string): ConnectorDefinition | undefi
   return byId.get(id);
 }
 
-/** Catalog grouped in canonical 18-category order. */
+/** Catalog grouped in canonical 35-category order. */
 export function groupDefinitionsByCategory(): Array<{
   categoryId: IntegrationCategoryId;
   category: ConnectorCategory;

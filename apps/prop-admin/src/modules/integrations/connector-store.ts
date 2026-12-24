@@ -268,9 +268,63 @@ let records: ConnectorRecord[] = loadDemoState(
 const listeners = new Set<() => void>();
 let version = 0;
 
+/**
+ * Replace raw secret field values with non-reversible fingerprints before
+ * retaining in memory or persisting to `localStorage`. JSON secret fields
+ * are wrapped as `{"masked":"••••..."}` so they remain valid JSON and
+ * pass subsequent `JSON.parse()` / length checks. Idempotent.
+ */
+export function sanitizeConnectorConfig(
+  definitionId: string,
+  config: Record<string, string>,
+): Record<string, string> {
+  const def = getConnectorDefinition(definitionId);
+  const out: Record<string, string> = { ...config };
+  if (!def) return out;
+
+  for (const field of def.fields) {
+    if (!field.secret && field.type !== "secret") continue;
+    const raw = out[field.key];
+    if (!raw) continue;
+    const trimmed = raw.trim();
+    if (!trimmed) continue;
+
+    if (field.json) {
+      try {
+        const parsed = JSON.parse(trimmed) as unknown;
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          !Array.isArray(parsed) &&
+          Object.keys(parsed as Record<string, unknown>).length === 1 &&
+          typeof (parsed as Record<string, unknown>).masked === "string" &&
+          ((parsed as Record<string, unknown>).masked as string).includes("••••")
+        ) {
+          out[field.key] = trimmed;
+          continue;
+        }
+      } catch {
+        // Fall through to mask raw/invalid string safely.
+      }
+      out[field.key] = JSON.stringify({ masked: maskSecretFingerprint(trimmed) });
+    } else if (trimmed.includes("••••")) {
+      out[field.key] = trimmed;
+    } else {
+      out[field.key] = maskSecretFingerprint(trimmed);
+    }
+  }
+  return out;
+}
+
 function emit(): void {
   version += 1;
-  saveDemoState("connectors", records);
+  saveDemoState(
+    "connectors",
+    records.map((r) => ({
+      ...r,
+      config: sanitizeConnectorConfig(r.definitionId, r.config),
+    })),
+  );
   listeners.forEach((l) => l());
 }
 
@@ -491,7 +545,11 @@ export function saveConnectorConfig(
       ? ` · failover=#${patch.failoverPriority}`
       : "";
 
-  replace(id, patch);
+  const sanitizedPatch = patch.config
+    ? { ...patch, config: sanitizeConnectorConfig(rec.definitionId, patch.config) }
+    : patch;
+
+  replace(id, sanitizedPatch);
   audit(
     "Updated connector config",
     id,
@@ -714,13 +772,15 @@ export function addConnector(
   const ownershipMode = opts?.ownershipMode ?? "tenant_byok";
   const environment = opts?.environment ?? "live";
 
+  const sanitizedConfig = sanitizeConnectorConfig(def.id, config);
+
   const record: ConnectorRecord = {
     id: existing?.id ?? `con-${def.id}-${Date.now().toString(36)}`,
     definitionId: def.id,
     status: isDraft ? "disconnected" : "connected",
     active: !isDraft,
     eventLogging: opts?.eventLogging ?? true,
-    config,
+    config: sanitizedConfig,
     connectedAt: isDraft ? undefined : new Date().toISOString(),
     lastSync: isDraft ? undefined : new Date().toISOString(),
     events24h: existing?.events24h ?? 0,

@@ -1347,11 +1347,23 @@ export function AddConnectorWizard({
               </div>
             </div>
 
-            {def.requires2FaStepUp || def.categoryId === "payout_rails_treasury" ? (
+            {def.requires2FaStepUp ||
+            def.categoryId === "payout_rails_treasury" ||
+            def.categoryId === "prime_liquidity_abook" ? (
               <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
                 <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
                 <span>
-                  <strong>Step-Up 2FA Required:</strong> Activating a Payout Rail or modifying disbursement limits requires 6-digit authenticator verification on confirmation.
+                  <strong>Step-Up 2FA Required:</strong> Activating this{" "}
+                  {def.categoryId === "payout_rails_treasury"
+                    ? "payout treasury rail"
+                    : def.categoryId === "prime_liquidity_abook"
+                      ? "prime liquidity A-Book bridge"
+                      : def.categoryId === "corporate_treasury_etl"
+                        ? "institutional treasury custody vault"
+                        : def.categoryId === "sso_kms_siem"
+                          ? "external HYOK encryption vault"
+                          : "high-privilege connector"}{" "}
+                  or modifying sensitive limits requires 6-digit authenticator verification on confirmation.
                 </span>
               </div>
             ) : null}
