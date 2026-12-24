@@ -29,6 +29,8 @@ import {
   shouldRedirectOnRoleSwitch,
 } from "@/lib/platform/role-workspace";
 import { superAdminModule } from "@/modules/super-admin/super-admin-module";
+import { getUserGuideEntry } from "@/lib/platform/user-guide-data";
+import { USER_FLOW_GUIDES } from "@/lib/platform/user-guide-flows";
 import { users as allUsers } from "@/lib/platform/mock-data";
 import { DEMO_SCENARIOS, buildDemoScenarioUrl } from "@pfaas/platform-core";
 import { toast } from "@/hooks/use-toast";
@@ -116,14 +118,21 @@ export function CommandMenu() {
       }
       for (const c of item.children ?? []) {
         if (c.href) {
-          indexedViewIds.add(c.href);
+          const cleanView = c.href.split("?")[0];
+          const guide = getUserGuideEntry(cleanView);
+          indexedViewIds.add(cleanView);
           out.push({
             id: `nav-${c.id}`,
             label: `${item.label} › ${c.label}`,
             group: "Navigation",
             icon: c.icon ?? item.icon,
-            keywords: [c.href, c.label],
-            run: () => navigate(c.href!),
+            keywords: [
+              cleanView,
+              c.label,
+              c.group ?? "",
+              guide?.purpose ?? "",
+            ].filter(Boolean),
+            run: () => navigate(cleanView),
           });
         }
       }
@@ -133,14 +142,33 @@ export function CommandMenu() {
     for (const route of superAdminModule.routes ?? []) {
       if (!route.viewId || indexedViewIds.has(route.viewId)) continue;
       if (route.permission && !hasPermission(user, route.permission)) continue;
+      const guide = getUserGuideEntry(route.viewId);
       indexedViewIds.add(route.viewId);
       out.push({
         id: `route-${route.viewId}`,
         label: route.label,
         group: "All Console Views",
         icon: Compass,
-        keywords: [route.viewId, route.path, route.label],
+        keywords: [
+          route.viewId,
+          route.path,
+          route.label,
+          guide?.group ?? "",
+          guide?.purpose ?? "",
+        ].filter(Boolean),
         run: () => navigate(route.viewId),
+      });
+    }
+
+    // Index all 48 User-Flow Playbooks
+    for (const f of USER_FLOW_GUIDES) {
+      out.push({
+        id: `cmd-flow-${f.id}`,
+        label: f.title,
+        group: "User-Flow Playbooks",
+        icon: Compass,
+        keywords: [f.id, f.category, f.summary, "playbook", "guide"],
+        run: () => navigate("user-guide", { flow: f.id }),
       });
     }
 
@@ -364,9 +392,9 @@ export function CommandMenu() {
   }, [navigate]);
 
   return (
-    <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
-      <CommandInput placeholder="Search all views, actions, tenants, scenarios…" />
-      <CommandList>
+    <CommandDialog open={commandOpen} onOpenChange={setCommandOpen} className="sm:max-w-2xl">
+      <CommandInput placeholder="Search all views, playbooks, actions, tenants, scenarios…" />
+      <CommandList className="max-h-[65vh]">
         <CommandEmpty>No results found.</CommandEmpty>
         {groups.map(([group, acts]) => (
           <CommandGroup key={group} heading={group}>
