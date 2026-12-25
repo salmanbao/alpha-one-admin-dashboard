@@ -64,8 +64,10 @@ export function computeFleetRiskExposure(
   accounts: ReadonlyArray<AccountSnapshot>,
   breaches: ReadonlyArray<BreachSnapshot>,
   positions: ReadonlyArray<PositionSnapshot>,
+  riskProfiles?: ReadonlyArray<{ tenantId: string; fundedCapitalCapUsd: number }>,
 ): FleetRiskSummary {
   const firms = tenants.filter((t) => t.id !== "platform");
+  const profileMap = new Map((riskProfiles ?? []).map((p) => [p.tenantId, p]));
   const rows: TenantRiskExposureRow[] = firms.map((t) => {
     const tAcc = accounts.filter((a) => a.tenantId === t.id);
     const funded = tAcc.filter((a) => a.type === "funded");
@@ -81,7 +83,8 @@ export function computeFleetRiskExposure(
     const openBreachesList = breaches.filter((b) => b.tenantId === t.id && b.status !== "resolved");
     const criticalBreaches = openBreachesList.filter((b) => b.severity === "critical").length;
 
-    const capLimit = t.plan === "enterprise" ? 2_500_000 : t.plan === "scale" ? 1_200_000 : t.plan === "growth" ? 600_000 : 250_000;
+    const fallbackCap = t.plan === "enterprise" ? 2_500_000 : t.plan === "scale" ? 1_200_000 : t.plan === "growth" ? 600_000 : 250_000;
+    const capLimit = profileMap.get(t.id)?.fundedCapitalCapUsd ?? fallbackCap;
     const utilizationPct = capLimit > 0 ? Math.min(100, Math.round((fundedCapital / capLimit) * 100)) : 0;
 
     const riskTier: TenantRiskExposureRow["riskTier"] =

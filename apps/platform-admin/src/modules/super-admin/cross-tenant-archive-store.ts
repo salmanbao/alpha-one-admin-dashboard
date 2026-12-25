@@ -15,7 +15,7 @@
  *  • createCase / listCases / getCase — case folders with seal history
  *  • exportSelection / exportCaseBundle — sealed bundles (pdf | manifest)
  */
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
 import { readTenants } from "@/lib/platform/tenant-store";
 import { sha256Hex, buildPdf } from "./bundle-utils";
@@ -31,7 +31,7 @@ export interface ArchivedMsg {
   body: string;
 }
 
-const TENANTS = ["Alpha Funded", "Beta Prop", "Gamma"];
+const CANONICAL_TENANTS = ["Alpha Capital", "Beta Trading", "Gamma Futures", "Delta Equities"];
 
 /**
  * R13 TM-17 — source the tenant filter from the live roster instead of
@@ -40,14 +40,17 @@ const TENANTS = ["Alpha Funded", "Beta Prop", "Gamma"];
 function liveTenantNames(): string[] {
   try {
     const tenants = readTenants();
-    return tenants.filter((t: any) => t.id !== "platform").map((t: any) => t.name);
+    const names = tenants.filter((t) => t.id !== "platform").map((t) => t.name);
+    return names.length > 0 ? names : CANONICAL_TENANTS;
   } catch {
-    return TENANTS;
+    return CANONICAL_TENANTS;
   }
 }
 
+const ARCHIVE_BASE_MS = Date.UTC(2026, 11, 25, 9, 0, 0);
+
 const MSGS: ArchivedMsg[] = Array.from({ length: 30 }, (_, i) => {
-  const tenant = TENANTS[i % 3];
+  const tenant = CANONICAL_TENANTS[i % CANONICAL_TENANTS.length];
   const campaign = ["Q4 Scale", "Win-back"][i % 2];
   return {
     id: `xt-${100 + i}`,
@@ -57,19 +60,27 @@ const MSGS: ArchivedMsg[] = Array.from({ length: 30 }, (_, i) => {
     campaign,
     status: i % 5 === 0 ? "bounced" : "delivered",
     snapshot: `snp-${100 + i}`,
-    sentAt: new Date(Date.now() - i * 7200000).toISOString(),
-    legalHold: i === 4,
+    sentAt: new Date(ARCHIVE_BASE_MS - i * 7_200_000).toISOString(),
+    legalHold: i === 4 || i === 11,
     consentRef: `rcpt-xt-${100 + i}`,
     approvalRef: `appr-${campaign.toLowerCase().replace(/\s+/g, "-")}-v${(i % 3) + 1}`,
     body: `Exact rendered content for ${tenant} — ${campaign} (${["email", "sms", "push"][i % 3]} to u${i}@ex.com), snapshot snp-${100 + i}.`,
   };
 });
 
-export function listMessages(filter: { tenant?: string; text?: string } = {}): ArchivedMsg[] {
-  const t = (filter.text ?? "").toLowerCase();
-  return MSGS.filter(m =>
-    (!filter.tenant || m.tenant === filter.tenant) &&
-    (!t || `${m.to} ${m.campaign} ${m.tenant} ${m.id}`.toLowerCase().includes(t)),
+export function listMessages(filter: {
+  tenant?: string;
+  text?: string;
+  channel?: string;
+  legalHoldOnly?: boolean;
+} = {}): ArchivedMsg[] {
+  const t = (filter.text ?? "").trim().toLowerCase();
+  return MSGS.filter(
+    (m) =>
+      (!filter.tenant || m.tenant === filter.tenant) &&
+      (!filter.channel || m.channel === filter.channel) &&
+      (!filter.legalHoldOnly || m.legalHold) &&
+      (!t || `${m.to} ${m.campaign} ${m.tenant} ${m.id} ${m.body}`.toLowerCase().includes(t)),
   );
 }
 
@@ -100,6 +111,7 @@ export interface CaseFolder {
   id: string;
   name: string;
   ids: string[];
+  legalHold?: boolean;
   createdAt: string;
   createdBy: string;
   /** Last export of this case — what was handed over, and its seal. */
@@ -136,20 +148,72 @@ let CASES: CaseFolder[] = loadCases();
 export function listCases(): CaseFolder[] { return CASES; }
 export function getCase(id: string): CaseFolder | undefined { return CASES.find(c => c.id === id); }
 
-export function createCase(name: string, ids: string[], actor = "operator"): CaseFolder {
+export function createCase(
+  name: string,
+  ids: string[],
+  actor = "operator",
+  legalHold = true,
+): CaseFolder | null {
+  const cleanName = name.trim();
+  const cleanIds = Array.from(new Set(ids)).sort();
+  if (!cleanName || cleanIds.length === 0) return null;
   const rec: CaseFolder = {
     id: `case-${CASES.length + 1}-${Date.now().toString(36)}`,
-    name, ids: [...ids].sort(), createdAt: new Date().toISOString(), createdBy: actor,
+    name: cleanName,
+    ids: cleanIds,
+    legalHold,
+    createdAt: new Date().toISOString(),
+    createdBy: actor,
   };
-  CASES = [...CASES, rec];
+  CASES = [rec, ...CASES];
   saveCases(CASES);
   recordAudit({
-    actor, action: "archive.case.create", target: name,
-    detail: `e-discovery case folder "${name}" created with ${ids.length} message(s)`,
+    actor,
+    action: "archive.case.create",
+    target: cleanName,
+    detail: `e-discovery case folder "${cleanName}" created with ${cleanIds.length} message(s)${legalHold ? " under legal hold" : ""}`,
     severity: "info",
   });
   emit();
   return rec;
+}
+
+export function toggleCaseLegalHold(caseId: string, actor = "operator"): CaseFolder | undefined {
+  const existing = getCase(caseId);
+  if (!existing) return undefined;
+  const nextHold = !(existing.legalHold ?? false);
+  const updated: CaseFolder = { ...existing, legalHold: nextHold };
+  CASES = CASES.map((c) => (c.id === caseId ? updated : c));
+  saveCases(CASES);
+  recordAudit({
+    actor,
+    action: nextHold ? "archive.case.hold_enabled" : "archive.case.hold_released",
+    target: existing.name,
+    severity: nextHold ? "warning" : "critical",
+    detail: `${nextHold ? "Enabled" : "Released"} legal hold on e-discovery case "${existing.name}" (${existing.ids.length} message(s))`,
+  });
+  emit();
+  return updated;
+}
+
+export function deleteCase(caseId: string, actor = "operator"): boolean {
+  const existing = getCase(caseId);
+  if (!existing) return false;
+  CASES = CASES.filter((c) => c.id !== caseId);
+  saveCases(CASES);
+  recordAudit({
+    actor,
+    action: "archive.case.delete",
+    target: existing.name,
+    severity: "warning",
+    detail: `Removed e-discovery case folder "${existing.name}"`,
+  });
+  emit();
+  return true;
+}
+
+export function isMessageUnderLegalHold(msg: ArchivedMsg, cases = CASES): boolean {
+  return msg.legalHold || cases.some((c) => c.legalHold && c.ids.includes(msg.id));
 }
 
 /* ------------------------------------------------------------------ */
@@ -292,18 +356,35 @@ export function exportCaseBundle(caseId: string, format: BundleFormat, actor = "
 
 const listeners = new Set<() => void>();
 let version = 0;
+let storageBound = false;
+function bindStorage() {
+  if (storageBound || typeof window === "undefined") return;
+  storageBound = true;
+  window.addEventListener("storage", (e) => {
+    if (e.key === CASES_STORAGE_KEY || e.key === null) {
+      CASES = loadCases();
+      version += 1;
+      listeners.forEach((l) => l());
+    }
+  });
+}
 function emit() {
   version += 1;
-  listeners.forEach(l => l());
+  listeners.forEach((l) => l());
+}
+function subscribe(listener: () => void): () => void {
+  bindStorage();
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
 /** Subscribe the calling component to archive-store mutations (cases/seals). */
 export function useArchiveStoreVersion(): number {
-  const [v, setV] = useState(version);
-  useEffect(() => {
-    const l = () => setV(version);
-    listeners.add(l);
-    return () => { listeners.delete(l); };
-  }, []);
-  return v;
+  return useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => 0,
+  );
 }

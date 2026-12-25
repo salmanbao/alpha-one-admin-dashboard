@@ -114,19 +114,19 @@ function getServerSnapshot(): TenantSessionsState {
 /* ------------------------------------------------------------------ */
 
 /** Revoke a single session. */
-export function revokeSession(id: string) {
+export function revokeSession(id: string, actor = "Super Admin") {
   const session = state.sessions.find((s) => s.id === id);
   if (!session) return;
-  
+
   recordAudit({
-    actor: "Super Admin",
+    actor,
     action: "console.tenant_session_revoked",
     target: session.userId,
     severity: "warning",
-    detail: `Revoked session from ${session.device} (${session.location})`,
+    detail: `Revoked session from ${session.device} (${session.location}, IP ${session.ip})`,
     tenantId: session.tenantId,
   });
-  
+
   emit({
     ...state,
     sessions: state.sessions.filter((s) => s.id !== id),
@@ -137,14 +137,45 @@ export function revokeSession(id: string) {
  * Revoke all sessions for a tenant. Returns the count of revoked sessions.
  * Called by the lifecycle cascade when a tenant is suspended or terminated.
  */
-export function revokeTenantSessions(tenantId: string): number {
-  const count = state.sessions.filter((s) => s.tenantId === tenantId).length;
-  if (count === 0) return 0;
+export function revokeTenantSessions(tenantId: string, actor = "System"): number {
+  const targets = state.sessions.filter((s) => s.tenantId === tenantId);
+  if (targets.length === 0) return 0;
+  recordAudit({
+    actor,
+    action: "console.tenant_sessions_revoked_bulk",
+    target: tenantId,
+    tenantId,
+    severity: "warning",
+    detail: `Revoked all ${targets.length} active session(s) for tenant ${tenantId}`,
+  });
   emit({
     ...state,
     sessions: state.sessions.filter((s) => s.tenantId !== tenantId),
   });
-  return count;
+  return targets.length;
+}
+
+/** Revoke all stale sessions (>= 24h idle) optionally scoped to a tenant. */
+export function revokeStaleSessions(actor = "Super Admin", tenantId?: string): number {
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  const targets = state.sessions.filter(
+    (s) => s.lastSeenAt <= cutoff && (!tenantId || s.tenantId === tenantId),
+  );
+  if (targets.length === 0) return 0;
+  const ids = new Set(targets.map((t) => t.id));
+  recordAudit({
+    actor,
+    action: "console.tenant_sessions_revoked_stale",
+    target: tenantId ?? "all-tenants",
+    tenantId,
+    severity: "warning",
+    detail: `Revoked ${targets.length} stale tenant session(s) (>=24h idle)`,
+  });
+  emit({
+    ...state,
+    sessions: state.sessions.filter((s) => !ids.has(s.id)),
+  });
+  return targets.length;
 }
 
 /** Test/demo helper — restore the seeded state. */

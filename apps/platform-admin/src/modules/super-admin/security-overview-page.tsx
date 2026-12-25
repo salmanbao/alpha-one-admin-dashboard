@@ -1,24 +1,38 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+/**
+ * Security Overview — Terra Operations Control Plane.
+ *
+ * Powered by persistent `security-store.ts` (WAF deny rules, credential
+ * rotation timestamps + fingerprints, ISO-sorted security event stream).
+ * Edge WAF blocks/unblocks and credential rotations are 2FA-gated, with
+ * optional two-operator Maker-Checker approval for rotations.
+ */
+
+import { useMemo, useState } from "react";
+import { Page, PageContent } from "@/components/platform/page";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { StatusBadge } from "@/components/platform/status";
-import { DataTable, type Column } from "@/components/platform/data-table";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetContent,
@@ -26,229 +40,284 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { recordAudit } from "@/lib/platform/console-store";
-import { usePlatform } from "@/lib/platform/platform-context";
+import { StatusBadge } from "@/components/platform/status";
+import { DataTable, type Column } from "@/components/platform/data-table";
+import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
+import { initiateApproval, recordAudit } from "@/lib/platform/console-store";
+import {
+  blockWafIp,
+  rotateSecurityCredential,
+  unblockWafIp,
+  useSecurityStore,
+  type SecurityEventItem,
+} from "@/lib/platform/security-store";
+import { usePlatform, useUserOverrides } from "@/lib/platform/platform-context";
 import { can } from "@/lib/platform/permission-engine";
-import { useStaff } from "@/lib/platform/staff-store";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { users as seededUsers } from "@/lib/platform/mock-data";
+import { timeAgo } from "@/hooks/use-countdown";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import {
-  Lock,
-  AlertTriangle,
-  CheckCircle2,
-  XCircle,
-  KeyRound,
-  Clock,
-  Eye,
-  ShieldAlert,
   Ban,
+  CheckCircle2,
+  Clock,
+  Download,
+  Eye,
+  KeyRound,
+  Lock,
+  Plus,
   RefreshCw,
+  ShieldAlert,
+  ShieldOff,
+  Sparkles,
   Undo2,
   Users,
-  ShieldOff,
+  XCircle,
 } from "lucide-react";
-
-interface SecurityEvent {
-  id: string;
-  type: string;
-  severity: "critical" | "warning" | "info";
-  actor: string;
-  detail: string;
-  ip: string;
-  timestamp: string;
-}
 
 interface CredentialRecord {
   id: string;
   name: string;
-  status: "Current" | "Expiring (14d)" | "Rotated";
-  age: string;
+  status: "Current" | "Expiring (14d)";
+  baselineAge: string;
   tone: "success" | "warning";
 }
 
-const BLOCKED_IPS_KEY = "pfaas:platform-admin:security-blocked-ips";
-const ROTATED_CREDS_KEY = "pfaas:platform-admin:security-rotated-creds";
-const LEGACY_BLOCKED_IPS_KEY = "pfaas.security.blockedIps";
-const LEGACY_ROTATED_CREDS_KEY = "pfaas.security.rotatedCreds";
-
 const INITIAL_CREDENTIALS: CredentialRecord[] = [
-  { id: "metaapi", name: "MetaApi key", status: "Current", age: "12 days", tone: "success" },
-  { id: "veriff", name: "Veriff key", status: "Current", age: "45 days", tone: "success" },
-  { id: "nowpayments", name: "NOWPayments key", status: "Current", age: "8 days", tone: "success" },
-  { id: "postmark", name: "Postmark key", status: "Current", age: "30 days", tone: "success" },
-  { id: "mt5-ssl", name: "MT5 SSL cert", status: "Expiring (14d)", age: "351 days", tone: "warning" },
+  { id: "metaapi", name: "MetaApi key", status: "Current", baselineAge: "12 days", tone: "success" },
+  { id: "veriff", name: "Veriff key", status: "Current", baselineAge: "45 days", tone: "success" },
+  { id: "nowpayments", name: "NOWPayments key", status: "Current", baselineAge: "8 days", tone: "success" },
+  { id: "postmark", name: "Postmark key", status: "Current", baselineAge: "30 days", tone: "success" },
+  { id: "mt5-ssl", name: "MT5 SSL cert", status: "Expiring (14d)", baselineAge: "351 days", tone: "warning" },
 ];
 
-const demoEvents: SecurityEvent[] = [
-  { id: "SE-001", type: "Failed login", severity: "warning", actor: "unknown@example.com", detail: "3 failed attempts from new IP", ip: "203.0.113.10", timestamp: "15m ago" },
-  { id: "SE-002", type: "Suspicious login", severity: "critical", actor: "admin@gammafutures.com", detail: "Login from anomalous location — flagged for edge block", ip: "198.51.100.42", timestamp: "1h ago" },
-  { id: "SE-003", type: "MFA challenge", severity: "warning", actor: "sarah@alphacapital.com", detail: "TOTP verification required after device change", ip: "192.168.1.1", timestamp: "2h ago" },
-  { id: "SE-004", type: "Session revoked", severity: "info", actor: "marcus@betatrading.com", detail: "Admin revoked stale session from London, UK", ip: "203.0.113.5", timestamp: "5h ago" },
-  { id: "SE-005", type: "Credential rotation", severity: "info", actor: "system", detail: "Postmark API key rotated — fingerprint changed to ••••C2D5", ip: "—", timestamp: "1d ago" },
-  { id: "SE-006", type: "Certificate expiry", severity: "warning", actor: "system", detail: "MT5 Bridge SSL certificate expires in 14 days", ip: "—", timestamp: "1d ago" },
-];
+type EventFilter = "all" | SecurityEventItem["severity"] | "blocked";
 
-const sevTone = (s: SecurityEvent["severity"]) =>
+type Pending2FA =
+  | { kind: "block"; ip: string; reason: string; ttlHours: number }
+  | { kind: "unblock"; ip: string; reason: string }
+  | { kind: "rotate_direct"; cred: CredentialRecord; reason: string }
+  | { kind: "rotate_approval"; cred: CredentialRecord; reason: string };
+
+const sevTone = (s: SecurityEventItem["severity"]) =>
   s === "critical" ? "danger" : s === "warning" ? "warning" : "info";
+
+const IP_OR_CIDR_RE =
+  /^(?:(?:\d{1,3}\.){3}\d{1,3}(?:\/(?:[0-9]|[12][0-9]|3[0-2]))?|[0-9a-fA-F:]+(?:\/(?:[0-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))?)$/;
 
 export function SecurityOverviewPage() {
   const { user, navigate } = usePlatform();
-  const staff = useStaff();
-  const canManageSecurity = can(["*", "platform.audit.*", "platform.security.manage"], user);
+  const overrides = useUserOverrides();
+  const { events: rawEvents, blockedRules, rotations } = useSecurityStore();
+
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const canManageSecurity =
+    !isReadOnly && can(["*", "platform.audit.*", "platform.security.manage"], user);
   const canReadAudit = can("platform.audit.read", user);
-  const activeStaffCount = staff.filter((s) => s.status === "active").length;
+
   const {
-    data: loadedData,
+    data: hydrated,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => demoEvents, { delayMs: 350 }), []);
+  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 280 }), []);
 
-  const [blockedIps, setBlockedIps] = useState<string[]>([]);
-  const [rotatedCreds, setRotatedCreds] = useState<Record<string, string>>({});
-  const [extraEvents, setExtraEvents] = useState<SecurityEvent[]>([]);
-  const [blockTarget, setBlockTarget] = useState<{ ip: string; actor: string } | null>(null);
-  const [rotateTarget, setRotateTarget] = useState<CredentialRecord | null>(null);
-  const [selectedEvent, setSelectedEvent] = useState<SecurityEvent | null>(null);
-  const [severityFilter, setSeverityFilter] = useState<"all" | SecurityEvent["severity"]>("all");
+  const [eventFilter, setEventFilter] = useState<EventFilter>("all");
+  const [selectedEvent, setSelectedEvent] = useState<SecurityEventItem | null>(null);
+  const [manualBlockOpen, setManualBlockOpen] = useState(false);
+  const [blockIpInput, setBlockIpInput] = useState("");
+  const [blockReason, setBlockReason] = useState("");
+  const [blockTtlHours, setBlockTtlHours] = useState("24");
+  const [rotateDialogCred, setRotateDialogCred] = useState<CredentialRecord | null>(null);
+  const [rotateReason, setRotateReason] = useState("");
+  const [rotateMode, setRotateMode] = useState<"direct" | "two_operator">("direct");
+  const [pending2FA, setPending2FA] = useState<Pending2FA | null>(null);
 
-  useEffect(() => {
-    try {
-      const rawIps =
-        localStorage.getItem(BLOCKED_IPS_KEY) ?? localStorage.getItem(LEGACY_BLOCKED_IPS_KEY);
-      if (rawIps) {
-        setBlockedIps(JSON.parse(rawIps));
-        if (!localStorage.getItem(BLOCKED_IPS_KEY)) {
-          localStorage.setItem(BLOCKED_IPS_KEY, rawIps);
-        }
-      }
-      const rawCreds =
-        localStorage.getItem(ROTATED_CREDS_KEY) ?? localStorage.getItem(LEGACY_ROTATED_CREDS_KEY);
-      if (rawCreds) {
-        setRotatedCreds(JSON.parse(rawCreds));
-        if (!localStorage.getItem(ROTATED_CREDS_KEY)) {
-          localStorage.setItem(ROTATED_CREDS_KEY, rawCreds);
-        }
-      }
-    } catch {
-      /* ignore malformed storage */
-    }
-  }, []);
+  const events = useMemo(
+    () =>
+      [...rawEvents].sort(
+        (a, b) => Date.parse(b.occurredAtIso) - Date.parse(a.occurredAtIso),
+      ),
+    [rawEvents],
+  );
 
-  const events = [...extraEvents, ...(loadedData ?? [])];
+  const blockedIpSet = useMemo(
+    () => new Set(blockedRules.map((r) => r.ip)),
+    [blockedRules],
+  );
+
+  const mfaStats = useMemo(() => {
+    const merged = seededUsers.map((u) => ({ ...u, ...(overrides[u.id] ?? {}) }));
+    const operators = merged.filter(
+      (u) => u.application === "super-admin" && u.status !== "suspended",
+    );
+    const operatorsWithMfa = operators.filter((u) => (u.mfa ?? "enabled") === "enabled").length;
+    const operatorPct = operators.length > 0 ? Math.round((operatorsWithMfa / operators.length) * 100) : 100;
+
+    const tenantAdmins = merged.filter((u) => u.application === "prop-admin");
+    const tenantAdminsWithMfa = tenantAdmins.filter((u) => (u.mfa ?? "enabled") === "enabled").length;
+    const tenantPct =
+      tenantAdmins.length > 0 ? Math.round((tenantAdminsWithMfa / tenantAdmins.length) * 100) : 100;
+
+    return {
+      operatorsTotal: operators.length,
+      operatorsWithMfa,
+      operatorPct,
+      tenantAdminsTotal: tenantAdmins.length,
+      tenantAdminsWithMfa,
+      tenantPct,
+    };
+  }, [overrides]);
+
   const failedLogins = events.filter((e) => e.type === "Failed login").length;
   const suspiciousEvents = events.filter((e) => e.type === "Suspicious login");
-  const unblockedSuspicious = suspiciousEvents.filter((e) => !blockedIps.includes(e.ip));
-  const anomalyBlocks = events.filter((e) => e.severity === "critical").length + blockedIps.length;
+  const unblockedSuspicious = suspiciousEvents.filter((e) => !blockedIpSet.has(e.ip));
+  const anomalyBlocks = blockedRules.length;
+  const lastMfaEvent = events.find((e) => e.type === "MFA challenge");
 
-  const blockIp = (ip: string, actor: string) => {
-    if (!ip || ip === "—" || blockedIps.includes(ip)) return;
-    const next = [...blockedIps, ip];
-    setBlockedIps(next);
-    try {
-      localStorage.setItem(BLOCKED_IPS_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
+  const filteredEvents = useMemo(() => {
+    if (eventFilter === "all") return events;
+    if (eventFilter === "blocked") {
+      return events.filter((e) => e.ip !== "—" && blockedIpSet.has(e.ip));
     }
-    const newEvt: SecurityEvent = {
-      id: `SE-${Date.now().toString().slice(-4)}`,
-      type: "Edge IP block",
-      severity: "info",
-      actor: user.name,
-      detail: `Blocked suspicious IP ${ip} (${actor}) at WAF edge`,
-      ip,
-      timestamp: "Just now",
-    };
-    setExtraEvents((prev) => [newEvt, ...prev]);
+    return events.filter((e) => e.severity === eventFilter);
+  }, [events, eventFilter, blockedIpSet]);
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      filteredEvents,
+      [
+        { key: "id", header: "ID", value: (e) => e.id },
+        { key: "type", header: "Event", value: (e) => e.type },
+        { key: "severity", header: "Severity", value: (e) => e.severity },
+        { key: "actor", header: "Actor", value: (e) => e.actor },
+        { key: "ip", header: "IP", value: (e) => e.ip },
+        { key: "detail", header: "Detail", value: (e) => e.detail },
+        { key: "occurredAtIso", header: "Occurred At", value: (e) => e.occurredAtIso },
+      ],
+      `security-events-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
     recordAudit({
       actor: user.name,
-      action: "security.ip_blocked",
-      target: ip,
-      severity: "warning",
-      detail: `Blocked IP ${ip} associated with ${actor}`,
+      action: "security.events_exported",
+      target: "security-overview",
+      severity: "info",
+      detail: `Exported ${filteredEvents.length} security event(s) to CSV (filter: ${eventFilter}).`,
     });
-    toast({ title: `Blocked ${ip}`, description: "Edge WAF deny rule deployed and recorded in audit log." });
   };
 
-  const unblockIp = (ip: string) => {
-    if (!blockedIps.includes(ip)) return;
-    const next = blockedIps.filter((item) => item !== ip);
-    setBlockedIps(next);
-    try {
-      localStorage.setItem(BLOCKED_IPS_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
+  const openBlockModal = (prefillIp = "", prefillReason = "") => {
+    setBlockIpInput(prefillIp);
+    setBlockReason(prefillReason);
+    setBlockTtlHours("24");
+    setManualBlockOpen(true);
+  };
+
+  const submitManualBlock = () => {
+    const cleanIp = blockIpInput.trim();
+    if (!cleanIp || !IP_OR_CIDR_RE.test(cleanIp)) {
+      toast({
+        title: "Invalid IP or CIDR",
+        description: "Enter a valid IPv4/IPv6 address or CIDR range (e.g. 198.51.100.42 or 203.0.113.0/24).",
+        variant: "destructive",
+      });
+      return;
     }
-    const newEvt: SecurityEvent = {
-      id: `SE-${Date.now().toString().slice(-4)}`,
-      type: "Edge IP unblocked",
-      severity: "info",
-      actor: user.name,
-      detail: `Removed WAF edge deny rule for ${ip}`,
-      ip,
-      timestamp: "Just now",
-    };
-    setExtraEvents((prev) => [newEvt, ...prev]);
-    recordAudit({
-      actor: user.name,
-      action: "security.ip_unblocked",
-      target: ip,
-      severity: "info",
-      detail: `Unblocked IP ${ip} from WAF edge`,
-    });
-    toast({ title: `Unblocked ${ip}`, description: "Edge WAF deny rule removed and audited." });
-  };
-
-  const filteredEvents = severityFilter === "all" ? events : events.filter((e) => e.severity === severityFilter);
-
-  const rotateCredential = (cred: CredentialRecord) => {
-    const nowLabel = "Just rotated";
-    const next = { ...rotatedCreds, [cred.id]: nowLabel };
-    setRotatedCreds(next);
-    try {
-      localStorage.setItem(ROTATED_CREDS_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore */
+    if (blockedIpSet.has(cleanIp)) {
+      toast({
+        title: "Already blocked",
+        description: `${cleanIp} already has an active edge WAF deny rule.`,
+        variant: "destructive",
+      });
+      return;
     }
-    setExtraEvents((prev) => [
-      {
-        id: `SE-${Date.now().toString().slice(-4)}`,
-        type: "Credential rotation",
-        severity: "info",
-        actor: user.name,
-        detail: `Rotated ${cred.name} — active sessions invalidated cleanly`,
-        ip: "—",
-        timestamp: "Just now",
-      },
-      ...prev,
-    ]);
-    recordAudit({
-      actor: user.name,
-      action: "security.credential_rotated",
-      target: cred.name,
-      severity: "info",
-      detail: `Rotated ${cred.name} from security overview`,
+    const ttlHours = Math.max(0, Number(blockTtlHours) || 0);
+    setManualBlockOpen(false);
+    setPending2FA({
+      kind: "block",
+      ip: cleanIp,
+      reason: blockReason.trim() || "Anomalous access pattern blocked via Security Overview",
+      ttlHours,
     });
-    toast({ title: `${cred.name} rotated`, description: "New key version active across platform workers." });
   };
 
-  const columns: Column<SecurityEvent>[] = [
-    { key: "type", header: "Event", cell: (e) => <span className="font-medium">{e.type}</span>, sortValue: (e) => e.type },
-    { key: "severity", header: "Severity", cell: (e) => <StatusBadge tone={sevTone(e.severity)}>{e.severity}</StatusBadge>, sortValue: (e) => e.severity },
-    { key: "actor", header: "Actor", cell: (e) => <span className="text-xs">{e.actor}</span>, sortValue: (e) => e.actor },
-    { key: "detail", header: "Detail", cell: (e) => <span className="text-xs text-muted-foreground">{e.detail}</span> },
-    { key: "ip", header: "IP", cell: (e) => <span className="font-mono text-xs tabular-nums">{e.ip}</span>, sortValue: (e) => e.ip },
-    { key: "timestamp", header: "Time", cell: (e) => <span className="text-xs text-muted-foreground tabular-nums">{e.timestamp}</span>, sortValue: (e) => e.timestamp },
+  const openRotateModal = (cred: CredentialRecord) => {
+    setRotateDialogCred(cred);
+    setRotateReason("");
+    setRotateMode("direct");
+  };
+
+  const submitRotateModal = () => {
+    if (!rotateDialogCred) return;
+    const reason = rotateReason.trim() || "Scheduled security rotation";
+    const cred = rotateDialogCred;
+    setRotateDialogCred(null);
+    setPending2FA({
+      kind: rotateMode === "two_operator" ? "rotate_approval" : "rotate_direct",
+      cred,
+      reason,
+    });
+  };
+
+  const columns: Column<SecurityEventItem>[] = [
     {
-      key: "action",
+      key: "type",
+      header: "Event",
+      sortValue: (e) => e.type,
+      cell: (e) => <span className="font-medium">{e.type}</span>,
+    },
+    {
+      key: "severity",
+      header: "Severity",
+      sortValue: (e) => e.severity,
+      cell: (e) => <StatusBadge tone={sevTone(e.severity)}>{e.severity}</StatusBadge>,
+    },
+    {
+      key: "actor",
+      header: "Actor",
+      sortValue: (e) => e.actor,
+      cell: (e) => <span className="text-xs">{e.actor}</span>,
+    },
+    {
+      key: "detail",
+      header: "Detail",
+      cell: (e) => (
+        <span className="block max-w-[220px] whitespace-normal text-xs text-muted-foreground">
+          {e.detail}
+        </span>
+      ),
+    },
+    {
+      key: "ip",
+      header: "IP",
+      sortValue: (e) => e.ip,
+      cell: (e) => <span className="font-mono text-xs tabular-nums">{e.ip}</span>,
+    },
+    {
+      key: "occurredAtIso",
+      header: "Time",
+      sortValue: (e) => Date.parse(e.occurredAtIso),
+      cell: (e) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {timeAgo(Date.parse(e.occurredAtIso))}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
       header: "",
       cell: (e) => {
         if (e.ip === "—") return null;
-        const isBlocked = blockedIps.includes(e.ip);
+        const isBlocked = blockedIpSet.has(e.ip);
         if (isBlocked) {
           return (
             <div className="flex items-center gap-1.5">
-              <Badge variant="secondary" className="text-[10px]">Blocked</Badge>
+              <Badge variant="secondary" className="text-[10px]">
+                Blocked
+              </Badge>
               {canManageSecurity ? (
                 <Button
                   size="sm"
@@ -256,7 +325,11 @@ export function SecurityOverviewPage() {
                   className="h-7 px-2 text-xs"
                   onClick={(ev) => {
                     ev.stopPropagation();
-                    unblockIp(e.ip);
+                    setPending2FA({
+                      kind: "unblock",
+                      ip: e.ip,
+                      reason: `Manual unblock from event ${e.id}`,
+                    });
                   }}
                 >
                   <Undo2 className="me-1 h-3 w-3" /> Unblock
@@ -273,7 +346,7 @@ export function SecurityOverviewPage() {
             className="h-7 px-2 text-xs"
             onClick={(ev) => {
               ev.stopPropagation();
-              setBlockTarget({ ip: e.ip, actor: e.actor });
+              openBlockModal(e.ip, `Flagged from ${e.type} (${e.actor})`);
             }}
           >
             <Ban className="me-1 h-3 w-3" /> Block IP
@@ -283,109 +356,291 @@ export function SecurityOverviewPage() {
     },
   ];
 
+  const twoFactorMeta = useMemo(() => {
+    if (!pending2FA) return { title: "", description: "", submitLabel: "Verify & continue" };
+    switch (pending2FA.kind) {
+      case "block":
+        return {
+          title: `Block ${pending2FA.ip} at edge WAF`,
+          description: `Deploys an edge deny rule (${pending2FA.ttlHours === 0 ? "permanent" : `${pending2FA.ttlHours}h TTL`}) across platform and tenant gateways. Reason: ${pending2FA.reason}`,
+          submitLabel: "Verify & block IP",
+        };
+      case "unblock":
+        return {
+          title: `Unblock ${pending2FA.ip}`,
+          description: `Removes the edge WAF deny rule for ${pending2FA.ip} and records the change in the audit trail.`,
+          submitLabel: "Verify & unblock",
+        };
+      case "rotate_direct":
+        return {
+          title: `Rotate ${pending2FA.cred.name}`,
+          description: `Issues a new secret fingerprint for ${pending2FA.cred.name} across platform workers. Reason: ${pending2FA.reason}`,
+          submitLabel: "Verify & rotate",
+        };
+      case "rotate_approval":
+        return {
+          title: `Request peer approval: rotate ${pending2FA.cred.name}`,
+          description: `Submits a two-operator Maker-Checker request to Approval Center. A second operator must approve within 10 minutes.`,
+          submitLabel: "Verify & submit request",
+        };
+    }
+  }, [pending2FA]);
+
   return (
-    <Page>
-      <PageHeader
-        title="Security Overview"
-        description="Edge anomaly containment, credential rotation, MFA compliance, and certificate health."
-        icon={Lock}
-        actions={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {canManageSecurity && unblockedSuspicious.length > 0 && (
-              <Button
-                size="sm"
-                variant="destructive"
-                className="whitespace-nowrap"
-                onClick={() => setBlockTarget({ ip: unblockedSuspicious[0].ip, actor: unblockedSuspicious[0].actor })}
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  unblockedSuspicious.length > 0
+                    ? "border-rose-600/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
+                    : anomalyBlocks > 0
+                      ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                      : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
               >
-                <Ban className="me-1.5 h-3.5 w-3.5" /> Block IP ({unblockedSuspicious[0].ip})
-              </Button>
-            )}
-            {!canManageSecurity ? (
-              <Badge variant="outline" className="text-xs">Read-only review</Badge>
-            ) : null}
-            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("tenant-sessions")}>
-              <Users className="me-1.5 h-3.5 w-3.5" /> Sessions
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    unblockedSuspicious.length > 0
+                      ? "bg-rose-600 dark:bg-rose-400"
+                      : anomalyBlocks > 0
+                        ? "bg-amber-600 dark:bg-amber-400"
+                        : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {unblockedSuspicious.length > 0
+                  ? `${unblockedSuspicious.length} suspicious IP uncontained`
+                  : anomalyBlocks > 0
+                    ? `${anomalyBlocks} active WAF deny rule${anomalyBlocks === 1 ? "" : "s"}`
+                    : "Edge posture nominal"}
+              </span>
+              {!canManageSecurity ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Security Overview
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Edge WAF containment, credential &amp; certificate rotation, live MFA compliance derived from directory overrides, and ISO-ordered security telemetry.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
             </Button>
-            <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("abuse-signals")}>
-              <ShieldOff className="me-1.5 h-3.5 w-3.5" /> Abuse
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("tenant-sessions")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Users className="h-3.5 w-3.5" /> Sessions
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("abuse-signals")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <ShieldOff className="h-3.5 w-3.5" /> Abuse
             </Button>
             {canReadAudit ? (
-              <Button size="sm" variant="outline" className="whitespace-nowrap" onClick={() => navigate("audit-log")}>
-                Audit Trail
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("platform-audit")}
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              >
+                Platform Audit
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+            </Button>
+            {canManageSecurity ? (
+              <Button
+                size="sm"
+                variant={unblockedSuspicious.length > 0 ? "destructive" : "default"}
+                onClick={() =>
+                  openBlockModal(
+                    unblockedSuspicious[0]?.ip ?? "",
+                    unblockedSuspicious[0]
+                      ? `Anomalous login (${unblockedSuspicious[0].actor})`
+                      : "",
+                  )
+                }
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {unblockedSuspicious.length > 0
+                  ? `Block ${unblockedSuspicious[0].ip}`
+                  : "Block IP / CIDR"}
               </Button>
             ) : null}
           </div>
-        }
-      />
-      <PageContent>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
           onRetry={retry}
-          hasData={loadedData !== undefined}
+          hasData={hydrated !== undefined}
           loadingLabel="Loading security events…"
         >
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard
-              label="Failed Logins (24h)"
-              value={failedLogins}
-              icon={XCircle}
-              tone={failedLogins > 2 ? "warning" : "positive"}
-              onClick={() => setSeverityFilter((prev) => (prev === "warning" ? "all" : "warning"))}
-              className={cn(severityFilter === "warning" && "ring-1 ring-primary/60")}
-            />
-            <MetricCard
-              label="Uncontained Suspicious"
-              value={unblockedSuspicious.length}
-              icon={ShieldAlert}
-              tone={unblockedSuspicious.length > 0 ? "negative" : "positive"}
-              onClick={() => setSeverityFilter((prev) => (prev === "critical" ? "all" : "critical"))}
-              className={cn(severityFilter === "critical" && "ring-1 ring-primary/60")}
-            />
-            <MetricCard
-              label="Edge Blocks Active"
-              value={anomalyBlocks}
-              icon={AlertTriangle}
-              tone={anomalyBlocks > 0 ? "warning" : "positive"}
-              onClick={() => setSeverityFilter((prev) => (prev === "info" ? "all" : "info"))}
-              className={cn(severityFilter === "info" && "ring-1 ring-primary/60")}
-            />
-            <MetricCard
-              label="Operator MFA"
-              value="100%"
-              deltaLabel={`${activeStaffCount} active operators`}
-              icon={KeyRound}
-              tone="positive"
-              onClick={() => setSeverityFilter("all")}
-              className={cn(severityFilter === "all" && "ring-1 ring-primary/30")}
-            />
-          </div>
+          {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+          <section
+            aria-label="Security metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <button
+              type="button"
+              onClick={() => setEventFilter((prev) => (prev === "warning" ? "all" : "warning"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                eventFilter === "warning" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Failed Logins (24h)</span>
+                <XCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {failedLogins}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Click to filter warning events
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEventFilter((prev) => (prev === "critical" ? "all" : "critical"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                eventFilter === "critical" ? "border-rose-500 ring-1 ring-rose-500/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Uncontained Suspicious</span>
+                <ShieldAlert
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    unblockedSuspicious.length > 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {unblockedSuspicious.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Click to filter critical alerts
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEventFilter((prev) => (prev === "blocked" ? "all" : "blocked"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                eventFilter === "blocked" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Edge Blocks Active</span>
+                <Ban className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {anomalyBlocks}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Click to filter blocked IP events
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setEventFilter("all")}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                eventFilter === "all" ? "border-border/80" : "border-border/80 opacity-85",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Operator MFA</span>
+                <KeyRound className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {mfaStats.operatorPct}%
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {mfaStats.operatorsWithMfa} / {mfaStats.operatorsTotal} active operators
+              </p>
+            </button>
+          </section>
 
           <div className="grid gap-4 lg:grid-cols-2">
+            {/* Credential Rotation Card */}
             <Card>
-              <CardHeader className="pb-2"><span className="text-sm font-medium">Credential &amp; certificate rotation</span></CardHeader>
+              <CardHeader className="pb-2">
+                <span className="text-sm font-medium">Credential &amp; certificate rotation</span>
+              </CardHeader>
               <CardContent className="space-y-2.5">
                 {INITIAL_CREDENTIALS.map((c) => {
-                  const rotated = Boolean(rotatedCreds[c.id]);
-                  const effectiveStatus = rotated ? "Rotated" : c.status;
-                  const effectiveTone = rotated ? "success" : c.tone;
-                  const effectiveAge = rotated ? rotatedCreds[c.id] : c.age;
+                  const rot = rotations[c.id];
+                  const effectiveStatus = rot ? "Rotated" : c.status;
+                  const effectiveTone = rot ? "success" : c.tone;
+                  const effectiveAge = rot
+                    ? `${timeAgo(Date.parse(rot.rotatedAtIso))} · ${rot.fingerprint}`
+                    : c.baselineAge;
                   return (
-                    <div key={c.id} className="flex items-center justify-between text-xs">
-                      <span className="flex items-center gap-1.5 font-medium"><KeyRound className="h-3.5 w-3.5 text-muted-foreground" />{c.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-muted-foreground tabular-nums">{effectiveAge}</span>
+                    <div
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <span className="flex items-center gap-1.5 font-medium">
+                        <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
+                        {c.name}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                          {effectiveAge}
+                        </span>
                         <StatusBadge tone={effectiveTone}>{effectiveStatus}</StatusBadge>
                         {canManageSecurity ? (
                           <Button
                             size="sm"
                             variant="ghost"
                             className="h-6 px-2 text-[11px]"
-                            onClick={() => setRotateTarget(c)}
-                            disabled={rotated}
+                            onClick={() => openRotateModal(c)}
                           >
-                            <RefreshCw className="me-1 h-3 w-3" /> {rotated ? "Done" : "Rotate"}
+                            <RefreshCw className="me-1 h-3 w-3" />
+                            {rot ? "Rotate again" : "Rotate"}
                           </Button>
                         ) : null}
                       </div>
@@ -395,44 +650,86 @@ export function SecurityOverviewPage() {
               </CardContent>
             </Card>
 
+            {/* MFA & WAF Posture Card */}
             <Card>
-              <CardHeader className="pb-2"><span className="text-sm font-medium">MFA &amp; session posture</span></CardHeader>
+              <CardHeader className="pb-2">
+                <span className="text-sm font-medium">MFA &amp; session posture</span>
+              </CardHeader>
               <CardContent className="space-y-2.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />Platform operators with MFA</span>
-                  <span className="font-medium tabular-nums">{activeStaffCount} / {activeStaffCount} (100%)</span>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Platform operators with MFA
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {mfaStats.operatorsWithMfa} / {mfaStats.operatorsTotal} ({mfaStats.operatorPct}%)
+                  </span>
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5"><CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />Tenant admins with MFA (avg)</span>
-                  <span className="font-medium tabular-nums">89%</span>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Tenant admins with MFA
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {mfaStats.tenantAdminsWithMfa} / {mfaStats.tenantAdminsTotal} ({mfaStats.tenantPct}%)
+                  </span>
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-amber-500" />Last MFA challenge</span>
-                  <span className="font-medium tabular-nums">2h ago</span>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    Last MFA challenge
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {lastMfaEvent ? timeAgo(Date.parse(lastMfaEvent.occurredAtIso)) : "None recorded"}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5"><Ban className="h-3.5 w-3.5 text-rose-500" />Edge WAF blocked IPs</span>
-                  <span className="font-medium tabular-nums">{blockedIps.length} active</span>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <Ban className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+                    Edge WAF blocked IPs
+                  </span>
+                  <span className="font-medium tabular-nums">{blockedRules.length} active</span>
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5"><Eye className="h-3.5 w-3.5 text-muted-foreground" />Security events (24h)</span>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="flex items-center gap-1.5">
+                    <Eye className="h-3.5 w-3.5 text-muted-foreground" />
+                    Security events tracked
+                  </span>
                   <span className="font-medium tabular-nums">{events.length}</span>
                 </div>
-                {blockedIps.length > 0 ? (
-                  <div className="mt-2 border-t pt-2.5 space-y-1.5">
-                    <p className="text-[11px] font-medium text-muted-foreground">Active WAF Deny Rules</p>
-                    <div className="flex flex-wrap gap-1.5">
-                      {blockedIps.map((ip) => (
-                        <div key={ip} className="inline-flex items-center gap-1.5 rounded-md border bg-muted/40 px-2 py-1 text-[11px]">
-                          <span className="font-mono">{ip}</span>
+
+                {blockedRules.length > 0 ? (
+                  <div className="mt-2 space-y-2 border-t pt-2.5">
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Active WAF Deny Rules
+                    </p>
+                    <div className="space-y-1.5">
+                      {blockedRules.map((rule) => (
+                        <div
+                          key={rule.ip}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/40 px-2.5 py-1.5 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono font-medium">{rule.ip}</span>
+                            <span className="ms-2 text-muted-foreground">
+                              {rule.ttlHours === 0 ? "Permanent" : `${rule.ttlHours}h TTL`} · {rule.reason}
+                            </span>
+                          </div>
                           {canManageSecurity ? (
-                            <button
-                              type="button"
-                              onClick={() => unblockIp(ip)}
-                              className="text-muted-foreground hover:text-foreground underline underline-offset-2"
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 px-2 text-[11px]"
+                              onClick={() =>
+                                setPending2FA({
+                                  kind: "unblock",
+                                  ip: rule.ip,
+                                  reason: "Removed from active WAF deny rules list",
+                                })
+                              }
                             >
                               Unblock
-                            </button>
+                            </Button>
                           ) : null}
                         </div>
                       ))}
@@ -443,85 +740,109 @@ export function SecurityOverviewPage() {
             </Card>
           </div>
 
+          {/* Security Events Table */}
           <Card>
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-sm font-medium">Security events</span>
-                <div className="flex items-center gap-1">
-                  {(["all", "critical", "warning", "info"] as const).map((sev) => (
+                <div className="flex flex-wrap items-center gap-1">
+                  {(["all", "critical", "warning", "info", "blocked"] as const).map((sev) => (
                     <Button
                       key={sev}
                       size="sm"
-                      variant={severityFilter === sev ? "default" : "outline"}
-                      onClick={() => setSeverityFilter(sev)}
+                      variant={eventFilter === sev ? "default" : "outline"}
+                      onClick={() => setEventFilter(sev)}
                       className="h-7 px-2.5 text-xs capitalize"
                     >
-                      {sev}
+                      {sev === "blocked" ? `Blocked (${blockedRules.length})` : sev}
                     </Button>
                   ))}
                 </div>
               </div>
             </CardHeader>
             <CardContent>
-              <DataTable
-                columns={columns}
-                data={filteredEvents}
-                rowKey={(e) => e.id}
-                onRowClick={(e) => setSelectedEvent(e)}
-                searchableText={(e) => `${e.type} ${e.actor} ${e.detail} ${e.ip}`}
-                searchPlaceholder="Search security events or IPs…"
-                pageSize={10}
-                emptyTitle="No matching events"
-                emptyDescription={severityFilter === "all" ? "Security events will appear here." : "Try clearing the severity filter."}
-              />
+              <div className="overflow-x-auto">
+                <DataTable
+                  columns={columns}
+                  data={filteredEvents}
+                  rowKey={(e) => e.id}
+                  onRowClick={(e) => setSelectedEvent(e)}
+                  searchableText={(e) => `${e.type} ${e.actor} ${e.detail} ${e.ip}`}
+                  searchPlaceholder="Search security events or IPs…"
+                  pageSize={10}
+                  emptyTitle="No matching events"
+                  emptyDescription={
+                    eventFilter === "all"
+                      ? "Security events will appear here."
+                      : "Try clearing the active filter."
+                  }
+                />
+              </div>
             </CardContent>
           </Card>
         </PageAsyncBoundary>
 
         {/* Event Inspector Sheet */}
         <Sheet open={selectedEvent !== null} onOpenChange={(o) => { if (!o) setSelectedEvent(null); }}>
-          <SheetContent className="sm:max-w-md">
+          <SheetContent className="overflow-y-auto sm:max-w-md">
             {selectedEvent ? (
               <>
                 <SheetHeader>
                   <SheetTitle>{selectedEvent.type}</SheetTitle>
                   <SheetDescription>
-                    Event {selectedEvent.id} · {selectedEvent.timestamp}
+                    Event {selectedEvent.id} · {new Date(selectedEvent.occurredAtIso).toLocaleString()}
                   </SheetDescription>
                 </SheetHeader>
                 <div className="mt-4 space-y-4 text-sm">
-                  <div className="rounded-md border p-3 space-y-2">
+                  <div className="space-y-2 rounded-lg border p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">Severity</span>
-                      <StatusBadge tone={sevTone(selectedEvent.severity)}>{selectedEvent.severity}</StatusBadge>
+                      <StatusBadge tone={sevTone(selectedEvent.severity)}>
+                        {selectedEvent.severity}
+                      </StatusBadge>
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-muted-foreground">Actor</span>
-                      <span className="font-mono text-xs">{selectedEvent.actor}</span>
+                      <span className="font-mono text-xs break-all">{selectedEvent.actor}</span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">Source IP</span>
                       <span className="font-mono text-xs">{selectedEvent.ip}</span>
                     </div>
                   </div>
-                  <div className="rounded-md border p-3">
-                    <p className="text-xs font-medium mb-1">Detail</p>
+                  <div className="rounded-lg border p-3">
+                    <p className="mb-1 text-xs font-medium">Detail</p>
                     <p className="text-xs text-muted-foreground">{selectedEvent.detail}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {canManageSecurity && selectedEvent.ip !== "—" && !blockedIps.includes(selectedEvent.ip) ? (
+                    {canManageSecurity &&
+                    selectedEvent.ip !== "—" &&
+                    !blockedIpSet.has(selectedEvent.ip) ? (
                       <Button
                         size="sm"
                         variant="destructive"
-                        onClick={() => setBlockTarget({ ip: selectedEvent.ip, actor: selectedEvent.actor })}
+                        onClick={() =>
+                          openBlockModal(
+                            selectedEvent.ip,
+                            `Flagged from ${selectedEvent.type} (${selectedEvent.actor})`,
+                          )
+                        }
                       >
                         <Ban className="me-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
                       </Button>
-                    ) : canManageSecurity && selectedEvent.ip !== "—" && blockedIps.includes(selectedEvent.ip) ? (
+                    ) : canManageSecurity &&
+                      selectedEvent.ip !== "—" &&
+                      blockedIpSet.has(selectedEvent.ip) ? (
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => unblockIp(selectedEvent.ip)}
+                        onClick={() =>
+                          setPending2FA({
+                            kind: "unblock",
+                            ip: selectedEvent.ip,
+                            reason: `Unblocked via event ${selectedEvent.id}`,
+                          })
+                        }
                       >
                         <Undo2 className="me-1.5 h-3.5 w-3.5" /> Unblock IP ({selectedEvent.ip})
                       </Button>
@@ -532,10 +853,10 @@ export function SecurityOverviewPage() {
                         variant="outline"
                         onClick={() => {
                           setSelectedEvent(null);
-                          navigate("audit-log");
+                          navigate("platform-audit");
                         }}
                       >
-                        Open Audit Trail
+                        Open Platform Audit
                       </Button>
                     ) : null}
                   </div>
@@ -545,51 +866,177 @@ export function SecurityOverviewPage() {
           </SheetContent>
         </Sheet>
 
-        {/* Block IP Confirmation */}
-        <AlertDialog open={blockTarget !== null} onOpenChange={(o) => { if (!o) setBlockTarget(null); }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Block IP {blockTarget?.ip} at WAF edge?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Deploying an edge deny rule drops all traffic from {blockTarget?.ip} ({blockTarget?.actor}) across platform and tenant gateways and writes an audit entry.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  if (blockTarget) blockIp(blockTarget.ip, blockTarget.actor);
-                  setBlockTarget(null);
-                }}
-              >
-                Block IP
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {/* Manual IP / CIDR Block Dialog */}
+        <Dialog open={manualBlockOpen} onOpenChange={setManualBlockOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Block IP or CIDR at Edge WAF</DialogTitle>
+              <DialogDescription>
+                Specify the IP/CIDR, retention TTL, and justification. Step-up 2FA is required before the deny rule activates.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="waf-ip-input">IP address or CIDR</Label>
+                <Input
+                  id="waf-ip-input"
+                  value={blockIpInput}
+                  onChange={(e) => setBlockIpInput(e.target.value)}
+                  placeholder="e.g. 198.51.100.42 or 203.0.113.0/24"
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="waf-ttl">Block duration (TTL)</Label>
+                <Select value={blockTtlHours} onValueChange={setBlockTtlHours}>
+                  <SelectTrigger id="waf-ttl">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1 hour</SelectItem>
+                    <SelectItem value="6">6 hours</SelectItem>
+                    <SelectItem value="24">24 hours</SelectItem>
+                    <SelectItem value="168">7 days (168h)</SelectItem>
+                    <SelectItem value="0">Permanent</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="waf-reason">Reason (audited)</Label>
+                <Input
+                  id="waf-reason"
+                  value={blockReason}
+                  onChange={(e) => setBlockReason(e.target.value)}
+                  placeholder="e.g. Credential stuffing spike from ASN 64500"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setManualBlockOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="destructive" onClick={submitManualBlock}>
+                Continue to 2FA
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
-        {/* Credential Rotation Confirmation */}
-        <AlertDialog open={rotateTarget !== null} onOpenChange={(o) => { if (!o) setRotateTarget(null); }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Rotate {rotateTarget?.name}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Rotating {rotateTarget?.name} issues a new secret version across platform workers and cleanly invalidates previous sessions using the old key.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  if (rotateTarget) rotateCredential(rotateTarget);
-                  setRotateTarget(null);
-                }}
-              >
-                Rotate Credential
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {/* Credential Rotation Dialog */}
+        <Dialog
+          open={rotateDialogCred !== null}
+          onOpenChange={(o) => { if (!o) setRotateDialogCred(null); }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Rotate {rotateDialogCred?.name}</DialogTitle>
+              <DialogDescription>
+                Rotate immediately with 2FA or route to the Approval Center for two-operator Maker-Checker sign-off.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="rotate-mode">Execution mode</Label>
+                <Select
+                  value={rotateMode}
+                  onValueChange={(v) => setRotateMode(v as "direct" | "two_operator")}
+                >
+                  <SelectTrigger id="rotate-mode">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="direct">Immediate rotation (2FA)</SelectItem>
+                    <SelectItem value="two_operator">Two-operator approval request</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="rotate-reason">Reason / ticket reference</Label>
+                <Input
+                  id="rotate-reason"
+                  value={rotateReason}
+                  onChange={(e) => setRotateReason(e.target.value)}
+                  placeholder="e.g. Quarterly key rotation · SEC-2026-14"
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setRotateDialogCred(null)}>
+                Cancel
+              </Button>
+              <Button onClick={submitRotateModal}>Continue to 2FA</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 2FA Step-Up Dialog */}
+        <TwoFactorDialog
+          open={pending2FA !== null}
+          onOpenChange={(o) => { if (!o) setPending2FA(null); }}
+          title={twoFactorMeta.title}
+          description={twoFactorMeta.description}
+          submitLabel={twoFactorMeta.submitLabel}
+          onVerify={(code) => {
+            if (code === "000000") return Promise.reject(new Error("Invalid code. Please try again."));
+            if (!pending2FA) return undefined;
+            if (pending2FA.kind === "block") {
+              const res = blockWafIp(
+                { ip: pending2FA.ip, reason: pending2FA.reason, ttlHours: pending2FA.ttlHours },
+                user.name,
+              );
+              if (!res.ok) {
+                toast({
+                  title: "Could not block IP",
+                  description: res.error,
+                  variant: "destructive",
+                });
+              } else {
+                toast({
+                  title: `Blocked ${pending2FA.ip}`,
+                  description: `Edge WAF deny rule deployed (${pending2FA.ttlHours === 0 ? "permanent" : `${pending2FA.ttlHours}h TTL`}).`,
+                });
+              }
+            } else if (pending2FA.kind === "unblock") {
+              unblockWafIp(pending2FA.ip, user.name, pending2FA.reason);
+              toast({
+                title: `Unblocked ${pending2FA.ip}`,
+                description: "Edge WAF deny rule removed and recorded in the audit trail.",
+              });
+            } else if (pending2FA.kind === "rotate_direct") {
+              const info = rotateSecurityCredential(
+                pending2FA.cred.id,
+                pending2FA.cred.name,
+                user.name,
+                pending2FA.reason,
+              );
+              toast({
+                title: `${pending2FA.cred.name} rotated`,
+                description: `New fingerprint ${info.fingerprint} active across platform workers.`,
+              });
+            } else if (pending2FA.kind === "rotate_approval") {
+              const req = initiateApproval({
+                actionKey: "security.credential_rotate",
+                actionLabel: `Rotate ${pending2FA.cred.name}`,
+                blastRadius: [
+                  `Issues a new secret version for ${pending2FA.cred.name}`,
+                  "Active workers roll over to the new fingerprint upon approval",
+                ],
+                initiator: { id: user.id, name: user.name },
+                detail: pending2FA.reason,
+                payload: {
+                  credId: pending2FA.cred.id,
+                  credName: pending2FA.cred.name,
+                },
+              });
+              toast({
+                title: "Approval request submitted",
+                description: `${req.id} queued in Approval Center for a second operator.`,
+              });
+            }
+            setPending2FA(null);
+            return undefined;
+          }}
+        />
       </PageContent>
     </Page>
   );

@@ -51,7 +51,8 @@ export function ImpersonationBanner() {
       <ShieldAlert className="h-4 w-4 shrink-0" />
       <span className="font-medium">View-As session active — read-only.</span>
       <span className="text-xs opacity-80 tabular-nums">
-        Tenant: {impersonationSession.tenantName ?? impersonationSession.tenantId} ·{" "}
+        Tenant: {impersonationSession.tenantName ?? impersonationSession.tenantId}
+        {impersonationSession.persona?.name ? ` · As ${impersonationSession.persona.name}` : ""} ·{" "}
         {remaining > 0 ? `${Math.floor(remaining / 60)}m ${remaining % 60}s left` : "expiring"}
       </span>
       <div className="ms-auto flex flex-wrap items-center gap-2">

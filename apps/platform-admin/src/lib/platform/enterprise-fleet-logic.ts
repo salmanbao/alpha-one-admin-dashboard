@@ -367,7 +367,7 @@ export function evaluateDsarLegalHold(input: {
   currentYear?: number;
   hasActiveDispute: boolean;
 }): DsarRetentionDecision {
-  const nowYear = input.currentYear ?? 2026;
+  const nowYear = input.currentYear ?? new Date().getFullYear();
   const anchorYear = input.lastPayoutYear ?? nowYear;
   const legalHoldExpiresYear = anchorYear + 7;
   const withinSevenYearAmlWindow = input.lastPayoutYear !== undefined && nowYear < legalHoldExpiresYear;

@@ -16,9 +16,10 @@ import { applyApiKeyApproval } from "@/lib/platform/api-key-store";
 import { applyStaffApproval } from "@/lib/platform/staff-store";
 import { applyOperatorApproval } from "@/lib/platform/platform-context";
 import { applyPlatformApproval } from "@/lib/platform/deployments-store";
-import { applyTenantApproval, applyControlApproval } from "@/lib/platform/tenant-approvals";
+import { applyTenantApproval, applyControlApproval, applyRiskApproval } from "@/lib/platform/tenant-approvals";
 import { applyMarketingApproval } from "@/lib/platform/marketing-approvals";
-import { applyDealDeskApproval } from "@/lib/platform/enterprise-fleet-store";
+import { applyDealDeskApproval, applyFleetGovernanceApproval } from "@/lib/platform/enterprise-fleet-store";
+import { applySecurityApproval } from "@/lib/platform/security-store";
 
 registerApprovalHandler("role.", applyRoleApproval);
 registerApprovalHandler("apikey.", applyApiKeyApproval);
@@ -35,6 +36,12 @@ registerApprovalHandler("control.", applyControlApproval);
 registerApprovalHandler("marketing.", applyMarketingApproval);
 // Deal Desk >20% discount overrides -> auto-advance quote to sent_for_esign.
 registerApprovalHandler("deal_desk.", applyDealDeskApproval);
+// Pillar 3: fleet risk, market calendar halts, jurisdiction overrides, DSAR erasures, security rotations.
+registerApprovalHandler("risk.", applyRiskApproval);
+registerApprovalHandler("market_calendar.", applyFleetGovernanceApproval);
+registerApprovalHandler("jurisdiction.", applyFleetGovernanceApproval);
+registerApprovalHandler("dsar.", applyFleetGovernanceApproval);
+registerApprovalHandler("security.", applySecurityApproval);
 
 export function ApprovalBridge() {
   useApprovalApplier();

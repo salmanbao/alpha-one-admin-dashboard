@@ -104,13 +104,23 @@ export interface PlatformContextValue {
    * while navigation, widgets and permission guards keep reading `user`. */
   isImpersonating: boolean;
   viewAsUser: AuthUser | null;
-  impersonationSession: { tenantId: string; tenantName?: string; started: number; expires: number } | null;
+  impersonationSession: {
+    tenantId: string;
+    tenantName?: string;
+    persona?: { id: string; name: string };
+    reason?: string;
+    ticketId?: string;
+    started: number;
+    expires: number;
+  } | null;
   startImpersonation: (session: {
     tenantId: string;
     tenantName?: string;
     operator?: { id: string; name: string };
     /** Persona being viewed — display/audit only, never authorization. */
     persona?: AuthUser;
+    reason?: string;
+    ticketId?: string;
   }) => void;
   endImpersonation: () => void;
   renewImpersonation: () => void;
@@ -597,14 +607,30 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
   const activeImpersonation =
     consoleState.impersonations.find((i) => !i.endedAt) ?? null;
   const isImpersonating = activeImpersonation !== null;
-  const impersonationSession = activeImpersonation
-    ? {
-        tenantId: activeImpersonation.tenantId,
-        tenantName: activeImpersonation.tenantName,
-        started: activeImpersonation.startedAt,
-        expires: activeImpersonation.expiresAt,
-      }
-    : null;
+  const impersonationSession = useMemo(
+    () =>
+      activeImpersonation
+        ? {
+            tenantId: activeImpersonation.tenantId,
+            tenantName: activeImpersonation.tenantName,
+            persona: activeImpersonation.persona,
+            reason: activeImpersonation.reason,
+            ticketId: activeImpersonation.ticketId,
+            started: activeImpersonation.startedAt,
+            expires: activeImpersonation.expiresAt,
+          }
+        : null,
+    [
+      activeImpersonation?.tenantId,
+      activeImpersonation?.tenantName,
+      activeImpersonation?.persona?.id,
+      activeImpersonation?.persona?.name,
+      activeImpersonation?.reason,
+      activeImpersonation?.ticketId,
+      activeImpersonation?.startedAt,
+      activeImpersonation?.expiresAt,
+    ],
+  );
   /* Operator identity captured the moment a session starts — restored
    * automatically when it ends (manual, from any surface, or by the
    * deadline sweeper). */
@@ -848,6 +874,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
     tenantName?: string;
     operator?: { id: string; name: string };
     persona?: AuthUser;
+    reason?: string;
+    ticketId?: string;
   }) => {
     if (!activeImpersonation) {
       preImpersonationRef.current = { user, tenant };
@@ -862,6 +890,8 @@ export function PlatformProvider({ children }: { children: React.ReactNode }) {
       tenantId: session.tenantId,
       tenantName: session.tenantName ?? session.tenantId,
       operator: session.operator ?? { id: user.id, name: user.name },
+      reason: session.reason,
+      ticketId: session.ticketId,
       persona: session.persona ? { id: session.persona.id, name: session.persona.name } : undefined,
     });
   };

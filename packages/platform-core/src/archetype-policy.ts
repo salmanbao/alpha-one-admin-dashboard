@@ -1125,7 +1125,8 @@ export interface ArchetypeOpsState {
     spreadCircuitBreakerBps: number;
     weekendLeverageCap: number;
     fundingAttributionMode: "gross_and_net" | "net_only";
-    whitelistedCooldownHours: 24;
+    whitelistedCooldownHours: number;
+    maxKytRiskScore?: number;
   };
   cryptoWallets: CryptoWhitelistWallet[];
   corporateActions: CorporateActionItem[];
@@ -1243,6 +1244,7 @@ export const DEFAULT_ARCHETYPE_OPS_STATE: ArchetypeOpsState = {
     weekendLeverageCap: 10,
     fundingAttributionMode: "gross_and_net",
     whitelistedCooldownHours: 24,
+    maxKytRiskScore: 70,
   },
   cryptoWallets: [
     {
@@ -1350,6 +1352,7 @@ export function writeArchetypeOpsState(
   eventTitle = "Archetype Operations Updated",
   eventDetail = "Policy parameters synced across apps",
   actor = "Prop Operator",
+  options?: { source?: "prop-admin" | "platform-admin" },
 ): ArchetypeOpsState {
   const prev = readArchetypeOpsState();
   const next = updater(prev);
@@ -1371,7 +1374,7 @@ export function writeArchetypeOpsState(
 
   publishCrossAppEvent({
     type: "archetype.ops-updated",
-    source: "prop-admin",
+    source: options?.source ?? "prop-admin",
     actor,
     title: eventTitle,
     detail: eventDetail,

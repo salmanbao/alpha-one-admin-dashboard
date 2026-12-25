@@ -573,6 +573,7 @@ export const users: AuthUser[] = [
     roles: ["security-officer"],
     permissions: [
       "platform.audit.*",
+      "platform.security.manage",
       "platform.health.read",
       "platform.system-health.read",
       "platform.emergency.read",
@@ -596,6 +597,7 @@ export const users: AuthUser[] = [
     permissions: [
       "platform.tenants.read",
       "platform.tenants.manage",
+      "platform.tenants.impersonate",
       "platform.operations.read",
       "platform.queues.read",
       "platform.support-assist.read",
@@ -630,6 +632,7 @@ export const users: AuthUser[] = [
     roles: ["platform-support-agent"],
     permissions: [
       "platform.tenants.read",
+      "platform.tenants.impersonate",
       "platform.support-assist.read",
       "platform.queues.read",
       "support.*",

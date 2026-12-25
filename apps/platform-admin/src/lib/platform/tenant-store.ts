@@ -273,14 +273,14 @@ export const DATA_CLASSES: DataClass[] = [
   "backups",
 ];
 
-export const DATA_CLASS_MAP: Record<DataClass, { label: string; description: string }> = {
-  core: { label: "Core tenant data", description: "Identity, branding, settings, plan" },
-  billing: { label: "Billing & invoices", description: "Subscription records, payment methods" },
-  kyc: { label: "KYC documents", description: "Identity verification, compliance docs" },
-  payouts: { label: "Payout records", description: "Funded trader payouts, settlements" },
-  analytics: { label: "Analytics events", description: "Usage, performance, conversion data" },
-  audit: { label: "Audit log", description: "Operator actions, consent records" },
-  backups: { label: "Backups & DR", description: "Point-in-time snapshots, recovery points" },
+export const DATA_CLASS_MAP: Record<DataClass, { label: string; description: string; followsPin: boolean }> = {
+  core: { label: "Core tenant data", description: "Identity, branding, settings, plan", followsPin: true },
+  billing: { label: "Billing & invoices", description: "Subscription records, payment methods", followsPin: true },
+  kyc: { label: "KYC documents", description: "Identity verification, compliance docs", followsPin: true },
+  payouts: { label: "Payout records", description: "Funded trader payouts, settlements", followsPin: true },
+  analytics: { label: "Analytics events", description: "Usage, performance, conversion data", followsPin: true },
+  audit: { label: "Audit log", description: "Operator actions, consent records", followsPin: true },
+  backups: { label: "Backups & DR", description: "Point-in-time snapshots, recovery points", followsPin: true },
 };
 
 export function dataLocationFor(tenant: TenantContext, cls: DataClass): { location: string; pinned: boolean } {

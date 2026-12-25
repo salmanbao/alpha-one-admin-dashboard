@@ -116,6 +116,8 @@ export interface ImpersonationSession {
   tenantName: string;
   /** S2/F3 — display persona being viewed (never the authorization identity). */
   persona?: { id: string; name: string };
+  reason?: string;
+  ticketId?: string;
   startedBy: OperatorRef;
   startedAt: number;
   /** 15 minutes per docs/21 CON-07. */
@@ -388,7 +390,13 @@ function loadState(): ConsoleState {
     if (!raw) return seedState();
     const parsed = JSON.parse(raw) as ConsoleState;
     if (!parsed || !Array.isArray(parsed.audit)) return seedState();
-    return parsed;
+    const currentNow = now();
+    return {
+      ...parsed,
+      sessions: Array.isArray(parsed.sessions)
+        ? parsed.sessions.map((s) => (s.current ? { ...s, lastSeenAt: currentNow } : s))
+        : seedState().sessions,
+    };
   } catch {
     return seedState();
   }
@@ -860,6 +868,36 @@ export function revokeSession(id: string, by: OperatorRef) {
   });
 }
 
+/** Atomically revoke all non-current console sessions. */
+export function revokeOtherSessions(by: OperatorRef): number {
+  const others = state.sessions.filter((s) => !s.current);
+  if (others.length === 0) return 0;
+  emit({
+    ...state,
+    sessions: state.sessions.filter((s) => s.current),
+    audit: pushAudit({
+      actor: by.name,
+      action: "console.sessions_revoked_bulk",
+      target: "my-sessions",
+      severity: "warning",
+      detail: `Revoked ${others.length} other console session(s): ${others.map((s) => s.device).join(", ")}`,
+    }),
+  });
+  return others.length;
+}
+
+/** Refresh current session heartbeat timestamp. */
+export function touchCurrentSession(): void {
+  const current = state.sessions.find((s) => s.current);
+  if (!current) return;
+  const t = now();
+  if (t - current.lastSeenAt < 60_000) return;
+  emit({
+    ...state,
+    sessions: state.sessions.map((s) => (s.current ? { ...s, lastSeenAt: t } : s)),
+  });
+}
+
 /** CON-07 — start a 15-minute impersonation (view-as) session. */
 export function startImpersonation(input: {
   tenantId: string;
@@ -869,6 +907,8 @@ export function startImpersonation(input: {
    * the operator (initiator, `operator`) and the persona so the trail
    * stays complete even though runtime.user never swaps. */
   persona?: { id: string; name: string };
+  reason?: string;
+  ticketId?: string;
 }): ImpersonationSession {
   const t = now();
   const session: ImpersonationSession = {
@@ -876,11 +916,19 @@ export function startImpersonation(input: {
     tenantId: input.tenantId,
     tenantName: input.tenantName,
     persona: input.persona,
+    reason: input.reason?.trim() || undefined,
+    ticketId: input.ticketId?.trim() || undefined,
     startedBy: input.operator,
     startedAt: t,
     expiresAt: t + IMPERSONATION_TTL_MS,
     renewCount: 0,
   };
+  const reasonSuffix = [
+    session.reason ? `Reason: ${session.reason}` : null,
+    session.ticketId ? `Ticket: ${session.ticketId}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   emit({
     ...state,
     impersonations: [session, ...state.impersonations],
@@ -889,22 +937,28 @@ export function startImpersonation(input: {
       action: "console.impersonation_started",
       target: input.tenantName,
       severity: "critical",
-      detail: input.persona
-        ? `View-as session opened as ${input.persona.name} on ${input.tenantName} (15-minute limit, read-only) — operator ${input.operator.name} retains authorization`
-        : "View-as session opened (15-minute limit, read-only)",
+      detail: `${
+        input.persona
+          ? `View-as session opened as ${input.persona.name} on ${input.tenantName} (15-minute limit, read-only) — operator ${input.operator.name} retains authorization`
+          : "View-as session opened (15-minute limit, read-only)"
+      }${reasonSuffix ? ` · ${reasonSuffix}` : ""}`,
     }),
   });
   return session;
 }
 
-/** CON-07 — renew for another 15 minutes (tracked for audit). */
+const IMPERSONATION_MAX_MS = 24 * 60 * 60 * 1000;
+
+/** CON-07 — renew for another 15 minutes (capped at 24h cumulative max). */
 export function renewImpersonation(id: string): ImpersonationSession | null {
   const session = state.impersonations.find((s) => s.id === id && !s.endedAt);
   if (!session) return null;
   const t = now();
+  if (t - session.startedAt >= IMPERSONATION_MAX_MS) return null;
+  const nextExpires = Math.min(t + IMPERSONATION_TTL_MS, session.startedAt + IMPERSONATION_MAX_MS);
   const renewed: ImpersonationSession = {
     ...session,
-    expiresAt: t + IMPERSONATION_TTL_MS,
+    expiresAt: nextExpires,
     renewCount: session.renewCount + 1,
   };
   emit({

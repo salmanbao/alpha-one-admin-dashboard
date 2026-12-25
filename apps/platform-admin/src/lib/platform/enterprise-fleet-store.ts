@@ -8,10 +8,13 @@
 
 import { useSyncExternalStore } from "react";
 import {
+  computeSaltedAuditHash,
   publishCrossAppEvent,
   publishGlobalIncidentBanner,
-  resolveGlobalIncidentBanner,
+  readFraudConsortium,
   readGlobalIncidentBanners,
+  resolveGlobalIncidentBanner,
+  writeFraudConsortium,
 } from "@pfaas/platform-core";
 import {
   initiateApproval,
@@ -290,7 +293,10 @@ export interface DsarRequest {
   slaDueAt: string;
   lastPayoutYear?: number;
   hasActiveDispute: boolean;
-  downstreamSystems: Array<{ system: string; status: "pending" | "erased" | "legal_hold_preserved" }>;
+  downstreamSystems: Array<{
+    system: string;
+    status: "pending" | "erased" | "legal_hold_preserved" | "exported" | "rectified";
+  }>;
   status: "intake" | "verifying" | "completed" | "legal_hold_partial";
   certificateHash?: string;
   completedAt?: string;
@@ -1215,8 +1221,12 @@ function hydrateOnce(): EnterpriseFleetState {
         ...parsed,
         blueprints: mergeById(SEED_STATE.blueprints, parsed.blueprints),
         symbolExposures: mergeById(SEED_STATE.symbolExposures, parsed.symbolExposures),
+        syndicates: mergeById(SEED_STATE.syndicates, parsed.syndicates),
         marketEvents: mergeById(SEED_STATE.marketEvents, parsed.marketEvents),
         symbolHalts: mergeById(SEED_STATE.symbolHalts, parsed.symbolHalts),
+        cmeAudits: mergeById(SEED_STATE.cmeAudits, parsed.cmeAudits),
+        jurisdictions: mergeById(SEED_STATE.jurisdictions, parsed.jurisdictions),
+        dsarRequests: mergeById(SEED_STATE.dsarRequests, parsed.dsarRequests),
       };
     }
   } catch {
@@ -2018,6 +2028,46 @@ export function escalateSyndicateCluster(
     ...s,
     syndicates: s.syndicates.map((x) => (x.id === syndicateId ? { ...x, status: nextStatus } : x)),
   });
+  if (nextStatus === "escalated_consortium") {
+    const fc = readFraudConsortium();
+    const digest = computeSaltedAuditHash(syn.sharedFingerprint);
+    const existing = fc.signals.find((sig) => sig.hash === digest);
+    const nextSignals = existing
+      ? fc.signals.map((sig) =>
+          sig.hash === digest
+            ? {
+                ...sig,
+                confirmedIncidents: sig.confirmedIncidents + syn.accountCount,
+                notes: `${sig.notes} | Escalated syndicate ${syn.id} (${syn.symbol}, ${syn.affectedTenantNames.join(", ")})`,
+              }
+            : sig,
+        )
+      : [
+          {
+            id: `FC-${Date.now().toString(36).slice(-4).toUpperCase()}`,
+            hash: digest,
+            identifierType: "device_fp" as const,
+            category: "multi_account_hedging" as const,
+            severity: "critical" as const,
+            reportedByTenantId: "platform",
+            reportedByTenantLabel: `Platform Risk (${syn.affectedTenantNames.length} firms)`,
+            confirmedIncidents: syn.accountCount,
+            createdAt: new Date().toISOString(),
+            notes: `Escalated from Systemic Symbol Radar ${syn.id} (${syn.symbol}, $${syn.estimatedExposureUsd.toLocaleString()} exposure).`,
+          },
+          ...fc.signals,
+        ];
+    writeFraudConsortium({ ...fc, signals: nextSignals });
+    publishCrossAppEvent({
+      type: "consortium.flagged",
+      source: "platform-admin",
+      tenantId: "all",
+      actor,
+      title: `Syndicate Escalated to Consortium: ${syn.symbol}`,
+      detail: `Shared fingerprint from ${syn.id} (${syn.accountCount} accounts across ${syn.affectedTenantNames.length} firms) added to consortium shield.`,
+      severity: "critical",
+    });
+  }
   recordAudit({
     actor,
     action: `fleet_risk.syndicate_${nextStatus}`,
@@ -2043,28 +2093,123 @@ function syncMarketCalendarToSharedStorage(events: MarketScheduleEvent[], halts:
   }
 }
 
+function formatEmbargoWindow(before: number, after: number): string {
+  return before === after ? `±${before}m` : `-${before}m / +${after}m`;
+}
+
 export function addMarketScheduleEvent(
   input: Omit<MarketScheduleEvent, "id" | "broadcasted" | "broadcastedAt">,
   actor: string,
+  options?: { draft?: boolean },
 ): MarketScheduleEvent {
   const s = hydrateOnce();
+  const isDraft = options?.draft === true;
+  const nowIso = new Date().toISOString();
   const ev: MarketScheduleEvent = {
     ...input,
     id: `mkt-${Date.now().toString(36)}`,
-    broadcasted: true,
-    broadcastedAt: new Date().toISOString(),
+    broadcasted: !isDraft,
+    broadcastedAt: isDraft ? undefined : nowIso,
   };
   const nextEvents = [ev, ...s.marketEvents];
   writeState({ ...s, marketEvents: nextEvents });
   syncMarketCalendarToSharedStorage(nextEvents, s.symbolHalts);
+  if (!isDraft) {
+    publishGlobalIncidentBanner({
+      incidentId: `MKT-${ev.id}`,
+      title: `Market Schedule Notice: ${ev.title}`,
+      message: `${ev.venue} · Affected symbols: ${ev.affectedSymbols.join(", ")}. Embargo window: ${formatEmbargoWindow(ev.embargoMinutesBefore, ev.embargoMinutesAfter)}.`,
+      category: "maintenance",
+      severity: "info",
+      target: "all",
+      publishedBy: actor,
+    });
+  }
   recordAudit({
     actor,
-    action: "market_calendar.event_broadcasted",
+    action: isDraft ? "market_calendar.event_drafted" : "market_calendar.event_broadcasted",
     target: ev.title,
     severity: "info",
-    detail: `Published & broadcasted ${ev.venue} ${ev.category} event "${ev.title}" (${ev.affectedSymbols.join(", ")}).`,
+    detail: `${isDraft ? "Saved draft" : "Published & broadcasted"} ${ev.venue} ${ev.category} event "${ev.title}" (${ev.affectedSymbols.join(", ")}).`,
   });
   return ev;
+}
+
+export function updateMarketScheduleEvent(
+  eventId: string,
+  patch: Partial<Omit<MarketScheduleEvent, "id">>,
+  actor: string,
+): MarketScheduleEvent | null {
+  const s = hydrateOnce();
+  const target = s.marketEvents.find((e) => e.id === eventId);
+  if (!target) return null;
+  const updated: MarketScheduleEvent = { ...target, ...patch };
+  const nextEvents = s.marketEvents.map((e) => (e.id === eventId ? updated : e));
+  writeState({ ...s, marketEvents: nextEvents });
+  syncMarketCalendarToSharedStorage(nextEvents, s.symbolHalts);
+  recordAudit({
+    actor,
+    action: "market_calendar.event_updated",
+    target: updated.title,
+    severity: "info",
+    detail: `Updated ${updated.venue} ${updated.category} event "${updated.title}".`,
+  });
+  return updated;
+}
+
+export function deleteMarketScheduleEvent(eventId: string, actor: string): void {
+  const s = hydrateOnce();
+  const target = s.marketEvents.find((e) => e.id === eventId);
+  if (!target) return;
+  const nextEvents = s.marketEvents.filter((e) => e.id !== eventId);
+  writeState({ ...s, marketEvents: nextEvents });
+  syncMarketCalendarToSharedStorage(nextEvents, s.symbolHalts);
+  recordAudit({
+    actor,
+    action: "market_calendar.event_deleted",
+    target: target.title,
+    severity: "warning",
+    detail: `Removed market schedule event "${target.title}" (${target.venue}).`,
+  });
+}
+
+export function addEmergencySymbolHalt(
+  input: { symbol: string; scope: SymbolHaltRule["scope"]; reason: string; halted?: boolean },
+  actor: string,
+): SymbolHaltRule {
+  const s = hydrateOnce();
+  const cleanSymbol = input.symbol.trim().toUpperCase();
+  const rule: SymbolHaltRule = {
+    id: `halt-${Date.now().toString(36)}`,
+    symbol: cleanSymbol,
+    scope: input.scope,
+    reason: input.reason.trim() || "Emergency halt rule created",
+    halted: Boolean(input.halted),
+    updatedBy: actor,
+    updatedAt: new Date().toISOString(),
+  };
+  const nextHalts = [rule, ...s.symbolHalts];
+  writeState({ ...s, symbolHalts: nextHalts });
+  syncMarketCalendarToSharedStorage(s.marketEvents, nextHalts);
+  if (rule.halted) {
+    publishGlobalIncidentBanner({
+      incidentId: `HALT-${rule.symbol}`,
+      title: `Emergency Symbol Halt: ${rule.symbol}`,
+      message: `Trading on ${rule.symbol} (${rule.scope.replace(/_/g, " ")}) is halted by Platform Risk Ops. Reason: ${rule.reason}`,
+      category: "security",
+      severity: "critical",
+      target: "all",
+      publishedBy: actor,
+    });
+  }
+  recordAudit({
+    actor,
+    action: "market_calendar.symbol_rule_added",
+    target: rule.symbol,
+    severity: rule.halted ? "critical" : "info",
+    detail: `Added emergency symbol halt rule for ${rule.symbol} (${rule.scope.replace(/_/g, " ")}), initial state=${rule.halted ? "HALTED" : "LIVE"}.`,
+  });
+  return rule;
 }
 
 export function broadcastMarketScheduleEvent(eventId: string, actor: string): void {
@@ -2080,7 +2225,7 @@ export function broadcastMarketScheduleEvent(eventId: string, actor: string): vo
   publishGlobalIncidentBanner({
     incidentId: `MKT-${ev.id}`,
     title: `Market Schedule Notice: ${ev.title}`,
-    message: `${ev.venue} · Affected symbols: ${ev.affectedSymbols.join(", ")}. Embargo window: ±${ev.embargoMinutesBefore}m.`,
+    message: `${ev.venue} · Affected symbols: ${ev.affectedSymbols.join(", ")}. Embargo window: ${formatEmbargoWindow(ev.embargoMinutesBefore, ev.embargoMinutesAfter)}.`,
     category: "maintenance",
     severity: "info",
     target: "all",
@@ -2118,7 +2263,7 @@ export function toggleEmergencySymbolHalt(symbolId: string, reason: string, acto
     publishGlobalIncidentBanner({
       incidentId: `HALT-${target.symbol}`,
       title: `Emergency Symbol Halt: ${target.symbol}`,
-      message: `Trading on ${target.symbol} (${target.scope.replace("_", " ")}) is halted by Platform Risk Ops. Reason: ${reason || target.reason}`,
+      message: `Trading on ${target.symbol} (${target.scope.replace(/_/g, " ")}) is halted by Platform Risk Ops. Reason: ${reason || target.reason}`,
       category: "security",
       severity: "critical",
       target: "all",
@@ -2137,7 +2282,7 @@ export function toggleEmergencySymbolHalt(symbolId: string, reason: string, acto
     action: nextHalted ? "market_calendar.symbol_halted" : "market_calendar.symbol_resumed",
     target: target.symbol,
     severity: nextHalted ? "critical" : "info",
-    detail: `${target.symbol} ${nextHalted ? "HALTED" : "RESUMED"} (${target.scope}): ${reason || target.reason}`,
+    detail: `${target.symbol} ${nextHalted ? "HALTED" : "RESUMED"} (${target.scope.replace(/_/g, " ")}): ${reason || target.reason}`,
   });
 }
 
@@ -2149,8 +2294,17 @@ export function flagCmeTenantAuditNotice(auditId: string, actor: string): void {
   writeState({
     ...s,
     cmeAudits: s.cmeAudits.map((r) =>
-      r.id === auditId ? { ...r, auditNotifiedAt: nowIso, flaggedProDiscrepancies: 0 } : r,
+      r.id === auditId ? { ...r, auditNotifiedAt: nowIso } : r,
     ),
+  });
+  publishCrossAppEvent({
+    type: "risk.rule-updated",
+    source: "platform-admin",
+    tenantId: row.tenantId,
+    actor,
+    title: `CME Pro-Status Re-Attestation Required`,
+    detail: `${row.flaggedProDiscrepancies} trader seat(s) on ${row.feedVendor} require Professional status re-attestation.`,
+    severity: "warning",
   });
   recordAudit({
     actor,
@@ -2158,8 +2312,55 @@ export function flagCmeTenantAuditNotice(auditId: string, actor: string): void {
     target: row.tenantName,
     tenantId: row.tenantId,
     severity: "warning",
-    detail: `Issued CME Professional-status re-attestation notice to ${row.tenantName} (${row.flaggedProDiscrepancies} flagged traders).`,
+    detail: `Issued CME Professional-status re-attestation notice to ${row.tenantName} (${row.flaggedProDiscrepancies} flagged traders; discrepancies remain open until verified).`,
   });
+}
+
+export function resolveCmeTenantDiscrepancy(
+  auditId: string,
+  mode: "converted_to_pro" | "verified_non_pro",
+  actor: string,
+): void {
+  const s = hydrateOnce();
+  const row = s.cmeAudits.find((r) => r.id === auditId);
+  if (!row || row.flaggedProDiscrepancies <= 0) return;
+  const resolvedCount = row.flaggedProDiscrepancies;
+  writeState({
+    ...s,
+    cmeAudits: s.cmeAudits.map((r) =>
+      r.id === auditId
+        ? {
+            ...r,
+            flaggedProDiscrepancies: 0,
+            nonProSeats:
+              mode === "converted_to_pro"
+                ? Math.max(0, r.nonProSeats - resolvedCount)
+                : r.nonProSeats,
+            proSeats:
+              mode === "converted_to_pro" ? r.proSeats + resolvedCount : r.proSeats,
+            lastAttestationSyncAt: new Date().toISOString(),
+          }
+        : r,
+    ),
+  });
+  recordAudit({
+    actor,
+    action: "cme_compliance.discrepancy_resolved",
+    target: row.tenantName,
+    tenantId: row.tenantId,
+    severity: "info",
+    detail:
+      mode === "converted_to_pro"
+        ? `Converted ${resolvedCount} flagged ${row.feedVendor} seat(s) to Professional status for ${row.tenantName}.`
+        : `Verified ${resolvedCount} flagged ${row.feedVendor} seat(s) as eligible Non-Professional for ${row.tenantName}.`,
+  });
+}
+
+function bumpLegalVersion(ver: string): string {
+  if (/\d+$/.test(ver)) {
+    return ver.replace(/(\d+)$/, (n) => String(Number(n) + 1));
+  }
+  return `${ver}.1`;
 }
 
 export function updateJurisdictionPolicy(
@@ -2170,7 +2371,7 @@ export function updateJurisdictionPolicy(
   const s = hydrateOnce();
   const jur = s.jurisdictions.find((j) => j.id === id);
   if (!jur) return;
-  const nextVer = jur.legalVersion.replace(/(\d+)$/, (n) => String(Number(n) + 1));
+  const nextVer = bumpLegalVersion(jur.legalVersion);
   writeState({
     ...s,
     jurisdictions: s.jurisdictions.map((j) =>
@@ -2179,6 +2380,15 @@ export function updateJurisdictionPolicy(
         : j,
     ),
   });
+  publishCrossAppEvent({
+    type: "risk.rule-updated",
+    source: "platform-admin",
+    tenantId: "all",
+    actor,
+    title: `Jurisdiction Geo-Fence Updated: ${jur.regionCode}`,
+    detail: `${jur.regionName} policy bumped to ${nextVer}${patch.nonOverridableCheckoutBlock !== undefined ? ` (hard lock: ${patch.nonOverridableCheckoutBlock ? "ON" : "OFF"})` : ""}.`,
+    severity: patch.nonOverridableCheckoutBlock === false ? "critical" : "warning",
+  });
   recordAudit({
     actor,
     action: "jurisdiction.policy_updated",
@@ -2186,6 +2396,39 @@ export function updateJurisdictionPolicy(
     severity: "warning",
     detail: `Updated regulatory geo-fence for ${jur.regionName} to version ${nextVer}.`,
   });
+}
+
+export function addJurisdictionPolicy(
+  input: Omit<JurisdictionPolicy, "id" | "lastUpdatedAt" | "updatedBy">,
+  actor: string,
+): JurisdictionPolicy {
+  const s = hydrateOnce();
+  const code = input.regionCode.trim().toUpperCase();
+  const policy: JurisdictionPolicy = {
+    ...input,
+    id: `jur-${code.toLowerCase()}-${Date.now().toString(36).slice(-4)}`,
+    regionCode: code,
+    lastUpdatedAt: new Date().toISOString().slice(0, 10),
+    updatedBy: actor,
+  };
+  writeState({ ...s, jurisdictions: [policy, ...s.jurisdictions] });
+  publishCrossAppEvent({
+    type: "risk.rule-updated",
+    source: "platform-admin",
+    tenantId: "all",
+    actor,
+    title: `Jurisdiction Added: ${policy.regionCode}`,
+    detail: `Added regulatory geo-fence policy for ${policy.regionName} (${policy.regulator}).`,
+    severity: policy.nonOverridableCheckoutBlock ? "warning" : "info",
+  });
+  recordAudit({
+    actor,
+    action: "jurisdiction.policy_created",
+    target: `${policy.regionCode} (${policy.regionName})`,
+    severity: "info",
+    detail: `Added jurisdiction policy for ${policy.regionName} (${policy.legalVersion}).`,
+  });
+  return policy;
 }
 
 /* ------------------------------------------------------------------ */
@@ -2433,10 +2676,19 @@ export function executeDsarWorkflow(requestId: string, actor: string): DsarReque
 
   const updated: DsarRequest = {
     ...req,
-    status: decision.mustPreserveAmlTaxLedger ? "legal_hold_partial" : "completed",
+    status:
+      req.requestType === "erasure" && decision.mustPreserveAmlTaxLedger
+        ? "legal_hold_partial"
+        : "completed",
     certificateHash: decision.certificateHash,
     completedAt: new Date().toISOString(),
     downstreamSystems: req.downstreamSystems.map((sys) => {
+      if (req.requestType === "access_export") {
+        return { ...sys, status: "exported" };
+      }
+      if (req.requestType === "rectification") {
+        return { ...sys, status: "rectified" };
+      }
       const isAmlOrTax = /aml|tax|payout|kyc/i.test(sys.system);
       return {
         ...sys,
@@ -2473,9 +2725,12 @@ export function createDsarRequest(
 ): DsarRequest {
   const s = hydrateOnce();
   const today = new Date();
-  const due = new Date(today.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const slaDays = input.regulation === "CCPA" ? 45 : 30;
+  const due = new Date(today.getTime() + slaDays * 24 * 60 * 60 * 1000);
+  const year = today.getFullYear();
+  const nextSeq = String(83 + s.dsarRequests.length).padStart(3, "0");
   const req: DsarRequest = {
-    id: `DSAR-2026-0${83 + s.dsarRequests.length}`,
+    id: `DSAR-${year}-${nextSeq}`,
     ...input,
     submittedAt: today.toISOString().slice(0, 10),
     slaDueAt: due.toISOString().slice(0, 10),
@@ -2539,4 +2794,63 @@ export function moveTenantReleaseRing(
     severity: "info",
     detail: `Moved ${rec.tenantName} from ${rec.ring} to ${nextRing} (${v.trader}). Reason: ${reason}`,
   });
+}
+
+/**
+ * Approval-bridge handler for `market_calendar.*`, `jurisdiction.*`, and `dsar.*`
+ * two-operator requests.
+ */
+export function applyFleetGovernanceApproval(
+  request: ApprovalRequest,
+): { title: string; description: string } | void {
+  const payload = (request.payload ?? {}) as Record<string, unknown>;
+  const actor = request.approver?.name ?? "Two-operator approval";
+
+  if (request.actionKey === "market_calendar.symbol_halt") {
+    const symbolId = typeof payload.symbolId === "string" ? payload.symbolId : undefined;
+    const reason =
+      typeof payload.reason === "string" && payload.reason.trim()
+        ? payload.reason.trim()
+        : request.detail ?? "Approved via two-operator maker-checker";
+    if (!symbolId) return;
+    toggleEmergencySymbolHalt(symbolId, reason, actor);
+    return {
+      title: "Symbol halt state updated",
+      description: `${request.actionLabel} executed by ${actor}.`,
+    };
+  }
+
+  if (request.actionKey === "jurisdiction.policy_override") {
+    const id = typeof payload.id === "string" ? payload.id : undefined;
+    const patch = payload.patch as
+      | Partial<
+          Pick<
+            JurisdictionPolicy,
+            | "cfdStatus"
+            | "futuresStatus"
+            | "equitiesOptionsStatus"
+            | "cryptoStatus"
+            | "nonOverridableCheckoutBlock"
+            | "mandatoryDisclaimer"
+          >
+        >
+      | undefined;
+    if (!id || !patch) return;
+    updateJurisdictionPolicy(id, patch, actor);
+    return {
+      title: "Jurisdiction geo-fence updated",
+      description: `${request.actionLabel} applied after two-operator approval.`,
+    };
+  }
+
+  if (request.actionKey === "dsar.hard_erasure") {
+    const requestId = typeof payload.requestId === "string" ? payload.requestId : undefined;
+    if (!requestId) return;
+    const updated = executeDsarWorkflow(requestId, actor);
+    if (!updated) return;
+    return {
+      title: "DSAR workflow executed",
+      description: `${updated.id} completed with status "${updated.status}" (${updated.certificateHash}).`,
+    };
+  }
 }

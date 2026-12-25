@@ -1,6 +1,7 @@
 "use client";
 
 import { updateTenant, readTenants } from "@/lib/platform/tenant-store";
+import { updateTenantRiskProfile } from "@/lib/platform/tenant-risk-store";
 import { recordAudit, type ApprovalRequest } from "@/lib/platform/console-store";
 import type { TenantContext } from "@/lib/platform/types";
 import type { AppliedOutcome } from "@/lib/platform/approval-apply";
@@ -301,4 +302,55 @@ export function applyControlApproval(request: ApprovalRequest): AppliedOutcome {
     title: "Control escalation executed",
     description: `${request.actionLabel} approved by ${approverName} and logged to Platform Audit.`,
   };
+}
+
+/**
+ * Handles approved `risk.*` maker-checker actions (halt/resume evaluations).
+ */
+export function applyRiskApproval(request: ApprovalRequest): AppliedOutcome | void {
+  const payload = (request.payload ?? {}) as Record<string, unknown>;
+  const approverName = request.approver?.name ?? "Two-operator approval";
+  const tenantId =
+    request.tenantId || (typeof payload.tenantId === "string" ? payload.tenantId : undefined);
+  if (!tenantId) return;
+  const tenant = readTenants().find((t) => t.id === tenantId);
+  if (!tenant) return;
+
+  if (request.actionKey === "risk.evaluations_halted") {
+    const features = tenant.enabledFeatures.includes("evaluations.halted")
+      ? tenant.enabledFeatures
+      : [...tenant.enabledFeatures, "evaluations.halted"];
+    updateTenant(tenantId, { enabledFeatures: features });
+    updateTenantRiskProfile(tenantId, { status: "Frozen" }, approverName);
+    recordAudit({
+      actor: approverName,
+      action: "risk.evaluations_halted",
+      target: tenant.name,
+      tenantId,
+      severity: "critical",
+      detail: `Halted new evaluations for ${tenant.name} after two-operator approval.${request.detail ? ` ${request.detail}` : ""}`,
+    });
+    return {
+      title: "New evaluations halted",
+      description: `${tenant.name} is now Frozen and blocked from issuing new challenges.`,
+    };
+  }
+
+  if (request.actionKey === "risk.evaluations_resumed") {
+    const features = tenant.enabledFeatures.filter((f) => f !== "evaluations.halted");
+    updateTenant(tenantId, { enabledFeatures: features });
+    updateTenantRiskProfile(tenantId, { status: "Normal" }, approverName);
+    recordAudit({
+      actor: approverName,
+      action: "risk.evaluations_resumed",
+      target: tenant.name,
+      tenantId,
+      severity: "info",
+      detail: `Resumed new evaluations for ${tenant.name} after two-operator approval.`,
+    });
+    return {
+      title: "New evaluations resumed",
+      description: `${tenant.name} restored to Active evaluation intake.`,
+    };
+  }
 }

@@ -141,6 +141,7 @@ export interface PayoutMutationResult {
  */
 const SEED_PAYOUTS: PlatformPayout[] = (() => {
   let heldSeeded = 0;
+  let paidEvidenced = 0;
   return seedPayouts.map((p): PlatformPayout => {
     if (p.status === "pending" && heldSeeded < 3) {
       heldSeeded += 1;
@@ -192,8 +193,23 @@ const SEED_PAYOUTS: PlatformPayout[] = (() => {
         status: "on-hold",
         holdReason: reason,
         docRequests: seededDocReq,
-        evidenceAttachments: [],
+        evidenceAttachments:
+          heldSeeded === 2
+            ? [
+                {
+                  id: `cevid-seed-${p.id}`,
+                  docType: "kyc-reverification",
+                  filename: `kyc-proof-${p.reference.toLowerCase()}.pdf`,
+                  summary: "Updated residence & IBAN ownership attestation uploaded by trader.",
+                  uploadedBy: "Trader Portal",
+                  uploadedAt: holdAt,
+                  fileSize: "412 KB",
+                  checksum: "sha256:4f8d9c2a1b3e7f06",
+                },
+              ]
+            : [],
         resolutionTimeline: timeline,
+        notes: `Compliance review active: ${reason}`,
         history: [
           {
             from: "pending",
@@ -203,6 +219,21 @@ const SEED_PAYOUTS: PlatformPayout[] = (() => {
             reason,
           },
         ],
+      };
+    }
+    if (p.status === "paid" && paidEvidenced < 4) {
+      paidEvidenced += 1;
+      const isCrypto = p.method === "crypto";
+      return {
+        ...p,
+        evidence: {
+          type: isCrypto ? "transaction-hash" : p.method === "bank-transfer" ? "bank-confirmation" : "psp-receipt",
+          reference: isCrypto
+            ? `0x9a4f${p.id.replace(/[^a-z0-9]/gi, "").slice(-6)}c8b2e7100a44f12e`
+            : `SWIFT-${p.reference}-CLR`,
+          attachedAt: p.processedAt ?? p.createdAt,
+        },
+        notes: `Settlement confirmed via ${p.method.toUpperCase()} rail; reconciled against ledger.`,
       };
     }
     return { ...p };
@@ -228,7 +259,15 @@ function readRaw(): PlatformPayout[] {
       : [];
     const byId = new Map<string, PlatformPayout>();
     for (const s of SEED_PAYOUTS) byId.set(s.id, { ...s });
-    for (const p of persisted) byId.set(p.id, { ...byId.get(p.id) ?? {}, ...p });
+    for (const p of persisted) {
+      const seed = byId.get(p.id);
+      byId.set(p.id, {
+        ...seed,
+        ...p,
+        evidence: p.evidence ?? seed?.evidence,
+        notes: p.notes ?? seed?.notes,
+      });
+    }
     return [...byId.values()];
   } catch {
     return SEED_PAYOUTS;
@@ -248,22 +287,34 @@ function writeRaw(next: PlatformPayout[]): void {
 
 /** Subscribe/unsubscribe pattern for useSyncExternalStore */
 const listeners = new Set<() => void>();
+let payoutsCache: PlatformPayout[] | null = null;
+const SERVER_PAYOUTS_CACHE: PlatformPayout[] = SEED_PAYOUTS;
 function notify() {
+  payoutsCache = null;
   listeners.forEach((cb) => cb());
 }
 function subscribe(cb: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) {
+      payoutsCache = null;
+      cb();
+    }
+  };
   listeners.add(cb);
-  window.addEventListener("storage", cb);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", cb);
+    window.removeEventListener("storage", onStorage);
   };
 }
-function getSnapshot() {
-  return JSON.stringify(readPayouts());
+function getSnapshot(): PlatformPayout[] {
+  if (!payoutsCache) {
+    payoutsCache = readPayouts();
+  }
+  return payoutsCache;
 }
-function getServerSnapshot() {
-  return JSON.stringify(readPayouts());
+function getServerSnapshot(): PlatformPayout[] {
+  return SERVER_PAYOUTS_CACHE;
 }
 
 /** Read all payouts with tenant names enriched */
@@ -288,8 +339,7 @@ export function getPayout(id: string): PlatformPayout | undefined {
 
 /** React hook for all payouts */
 export function usePayouts(): PlatformPayout[] {
-  const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return JSON.parse(raw) as PlatformPayout[];
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
 /** React hook for tenant-scoped payouts */
