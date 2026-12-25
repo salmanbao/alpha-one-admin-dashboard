@@ -24,6 +24,7 @@ export type TransactionStatus =
 export interface Transaction {
   id: string;
   tenant: string;
+  tenantId?: string;
   type: TransactionType;
   amount: number;
   currency: string;
@@ -83,28 +84,41 @@ function readRaw(): Transaction[] {
 }
 
 function writeRaw(next: Transaction[]): void {
+  cachedTx = next;
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore quota errors */
+  }
   notify();
 }
 
 const listeners = new Set<() => void>();
+let cachedTx: Transaction[] | null = null;
 function notify() {
   listeners.forEach((l) => l());
 }
 function subscribe(cb: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) {
+      cachedTx = null;
+      cb();
+    }
+  };
   listeners.add(cb);
-  window.addEventListener("storage", cb);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", cb);
+    window.removeEventListener("storage", onStorage);
   };
 }
-function getSnapshot(): string {
-  return JSON.stringify(readRaw());
+function getSnapshot(): Transaction[] {
+  if (!cachedTx) cachedTx = readRaw();
+  return cachedTx;
 }
-function getServerSnapshot(): string {
-  return JSON.stringify(SEED_TRANSACTIONS);
+function getServerSnapshot(): Transaction[] {
+  return SEED_TRANSACTIONS;
 }
 
 export function readTransactions(): Transaction[] {
@@ -112,8 +126,7 @@ export function readTransactions(): Transaction[] {
 }
 
 export function useTransactions(): Transaction[] {
-  const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return JSON.parse(raw) as Transaction[];
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
 export function getTransaction(id: string): Transaction | undefined {
@@ -123,6 +136,7 @@ export function getTransaction(id: string): Transaction | undefined {
 /** Create a new transaction entry. */
 export function createTransaction(
   tx: Omit<Transaction, "id">,
+  actor = "Platform Operator",
 ): { title: string; description: string } {
   const transactions = readRaw();
   const nextTx: Transaction = {
@@ -132,9 +146,10 @@ export function createTransaction(
   const next = [...transactions, nextTx];
   writeRaw(next);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "transactions.created",
     target: tx.tenant,
+    tenantId: tx.tenantId,
     severity: "info",
     detail: `Transaction ${nextTx.id} created for ${tx.tenant}: ${tx.type} ${tx.currency} ${tx.amount}.`,
   });

@@ -11,6 +11,7 @@
 
 import { useSyncExternalStore } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
+import { writeLedgerEntry } from "@/lib/platform/payout-ledger";
 import { payouts as seedPayouts, type Payout } from "@/lib/platform/mock-data";
 import { readTenants } from "@/lib/platform/tenant-store";
 
@@ -122,6 +123,7 @@ export type PayoutOperationAction =
   | "hold"
   | "reject"
   | "release"
+  | "retry"
   | "cancel"
   | "compliance-hold";
 
@@ -142,7 +144,7 @@ export interface PayoutMutationResult {
 const SEED_PAYOUTS: PlatformPayout[] = (() => {
   let heldSeeded = 0;
   let paidEvidenced = 0;
-  return seedPayouts.map((p): PlatformPayout => {
+  const baseRows = seedPayouts.map((p): PlatformPayout => {
     if (p.status === "pending" && heldSeeded < 3) {
       heldSeeded += 1;
       const reason =
@@ -226,6 +228,10 @@ const SEED_PAYOUTS: PlatformPayout[] = (() => {
       const isCrypto = p.method === "crypto";
       return {
         ...p,
+        beneficiary:
+          paidEvidenced <= 2
+            ? { name: "Cluster Shared Wallet", walletAddress: "TX9kL8mQ2pR7vN4xW6yZ1cB5fH3jK8sM2e", type: "crypto" }
+            : { name: p.traderName, accountLast4: "4421", type: isCrypto ? "crypto" : "bank" },
         evidence: {
           type: isCrypto ? "transaction-hash" : p.method === "bank-transfer" ? "bank-confirmation" : "psp-receipt",
           reference: isCrypto
@@ -238,6 +244,59 @@ const SEED_PAYOUTS: PlatformPayout[] = (() => {
     }
     return { ...p };
   });
+
+  const now = Date.UTC(2026, 11, 25, 10, 0, 0);
+  const failedSeeds: PlatformPayout[] = [
+    {
+      id: "pay-fail-1",
+      tenantId: "tenant-alpha",
+      traderId: "trader-alpha-1",
+      traderName: "Ethan Brooks",
+      amount: 4250,
+      currency: "USD",
+      method: "bank-transfer",
+      status: "failed",
+      failureReason: "rail-declined",
+      profitSplit: 80,
+      createdAt: new Date(now - 3 * 86_400_000).toISOString(),
+      reference: "WD-F1001",
+      beneficiary: { name: "Ethan Brooks", accountLast4: "8812", type: "bank" },
+      history: [{ from: "processing", to: "failed", at: new Date(now - 2 * 86_400_000).toISOString(), actor: "SWIFT Rail", reason: "Beneficiary bank declined transfer (code AC04)" }],
+    },
+    {
+      id: "pay-fail-2",
+      tenantId: "tenant-beta",
+      traderId: "trader-beta-1",
+      traderName: "Chloe Davies",
+      amount: 2180,
+      currency: "GBP",
+      method: "crypto",
+      status: "failed",
+      failureReason: "timeout",
+      profitSplit: 85,
+      createdAt: new Date(now - 4 * 86_400_000).toISOString(),
+      reference: "WD-F1002",
+      beneficiary: { name: "Cluster Shared Wallet", walletAddress: "TX9kL8mQ2pR7vN4xW6yZ1cB5fH3jK8sM2e", type: "crypto" },
+      history: [{ from: "processing", to: "failed", at: new Date(now - 3 * 86_400_000).toISOString(), actor: "NOWPayments API", reason: "Gateway timeout awaiting confirmation" }],
+    },
+    {
+      id: "pay-fail-3",
+      tenantId: "tenant-gamma",
+      traderId: "trader-gamma-1",
+      traderName: "Kenji Sato",
+      amount: 6400,
+      currency: "USD",
+      method: "paypal",
+      status: "failed",
+      failureReason: "invalid-beneficiary",
+      profitSplit: 80,
+      createdAt: new Date(now - 5 * 86_400_000).toISOString(),
+      reference: "WD-F1003",
+      beneficiary: { name: "Kenji Sato", accountLast4: "1940", type: "paypal" },
+      history: [{ from: "processing", to: "failed", at: new Date(now - 4 * 86_400_000).toISOString(), actor: "PayPal Payouts", reason: "Unverified recipient email address" }],
+    },
+  ];
+  return [...failedSeeds, ...baseRows];
 })();
 
 function isValidPayout(v: unknown): v is PlatformPayout {
@@ -261,12 +320,20 @@ function readRaw(): PlatformPayout[] {
     for (const s of SEED_PAYOUTS) byId.set(s.id, { ...s });
     for (const p of persisted) {
       const seed = byId.get(p.id);
-      byId.set(p.id, {
+      const merged: PlatformPayout = {
         ...seed,
         ...p,
         evidence: p.evidence ?? seed?.evidence,
         notes: p.notes ?? seed?.notes,
-      });
+      };
+      // Prevent seed.holdReason from resurrecting after a hold is released.
+      if (p.status !== "on-hold" && !("holdReason" in p)) {
+        delete merged.holdReason;
+      }
+      if (p.status !== "failed" && !("failureReason" in p)) {
+        delete merged.failureReason;
+      }
+      byId.set(p.id, merged);
     }
     return [...byId.values()];
   } catch {
@@ -423,10 +490,25 @@ export function approvePayout(id: string, actor: string, reason: string): { ok: 
   payouts[idx] = updated;
   writeRaw(payouts);
   
+  writeLedgerEntry({
+    payoutId: p.id,
+    reference: p.reference,
+    tenantId: p.tenantId,
+    traderName: p.traderName,
+    amount: p.amount,
+    currency: p.currency,
+    type: "approve",
+    fromStatus: "pending",
+    toStatus: "approved",
+    actor,
+    reason,
+    signedAmount: 0,
+  });
   recordAudit({
     actor,
     action: "payout.approve",
     target: id,
+    tenantId: p.tenantId,
     detail: `Approved payout ${p.reference} (${p.amount} ${p.currency}) for ${p.traderName} — ${reason}`,
     severity: "info",
   });
@@ -461,10 +543,25 @@ export function holdPayout(id: string, actor: string, reason: string): { ok: boo
   payouts[idx] = updated;
   writeRaw(payouts);
   
+  writeLedgerEntry({
+    payoutId: p.id,
+    reference: p.reference,
+    tenantId: p.tenantId,
+    traderName: p.traderName,
+    amount: p.amount,
+    currency: p.currency,
+    type: "hold",
+    fromStatus: p.status,
+    toStatus: "on-hold",
+    actor,
+    reason,
+    signedAmount: 0,
+  });
   recordAudit({
     actor,
     action: "payout.hold",
     target: id,
+    tenantId: p.tenantId,
     detail: `Held payout ${p.reference} (${p.amount} ${p.currency}) for ${p.traderName} — ${reason}`,
     severity: "warning",
   });
@@ -488,10 +585,25 @@ export function releasePayout(id: string, actor: string, reason: string): { ok: 
   payouts[idx] = updated;
   writeRaw(payouts);
   
+  writeLedgerEntry({
+    payoutId: p.id,
+    reference: p.reference,
+    tenantId: p.tenantId,
+    traderName: p.traderName,
+    amount: p.amount,
+    currency: p.currency,
+    type: "release",
+    fromStatus: "on-hold",
+    toStatus: prevStatus,
+    actor,
+    reason,
+    signedAmount: 0,
+  });
   recordAudit({
     actor,
     action: "payout.release",
     target: id,
+    tenantId: p.tenantId,
     detail: `Released payout ${p.reference} (${p.amount} ${p.currency}) for ${p.traderName} — ${reason}`,
     severity: "info",
   });
@@ -570,10 +682,25 @@ export function completePayout(id: string, actor: string, evidenceRef?: string):
   payouts[idx] = updated;
   writeRaw(payouts);
   
+  writeLedgerEntry({
+    payoutId: p.id,
+    reference: p.reference,
+    tenantId: p.tenantId,
+    traderName: p.traderName,
+    amount: p.amount,
+    currency: p.currency,
+    type: "execute",
+    fromStatus: "processing",
+    toStatus: "paid",
+    actor,
+    reason: evidenceRef || "Payment completed",
+    signedAmount: -p.amount,
+  });
   recordAudit({
     actor,
     action: "payout.complete",
     target: id,
+    tenantId: p.tenantId,
     detail: `Completed payout ${p.reference} (${p.amount} ${p.currency}) for ${p.traderName} — ${evidenceRef || "Payment completed"}`,
     severity: "info",
   });
@@ -602,10 +729,25 @@ export function failPayout(
   payouts[idx] = updated;
   writeRaw(payouts);
   
+  writeLedgerEntry({
+    payoutId: p.id,
+    reference: p.reference,
+    tenantId: p.tenantId,
+    traderName: p.traderName,
+    amount: p.amount,
+    currency: p.currency,
+    type: "fail",
+    fromStatus: p.status,
+    toStatus: "failed",
+    actor,
+    reason: `${failureReason}: ${reason}`,
+    signedAmount: 0,
+  });
   recordAudit({
     actor,
     action: "payout.fail",
     target: id,
+    tenantId: p.tenantId,
     detail: `Failed payout ${p.reference} (${p.amount} ${p.currency}) for ${p.traderName} — ${failureReason}: ${reason}`,
     severity: "critical",
   });
@@ -627,10 +769,25 @@ export function retryPayout(id: string, actor: string, reason: string): { ok: bo
   payouts[idx] = updated;
   writeRaw(payouts);
   
+  writeLedgerEntry({
+    payoutId: p.id,
+    reference: p.reference,
+    tenantId: p.tenantId,
+    traderName: p.traderName,
+    amount: p.amount,
+    currency: p.currency,
+    type: "retry",
+    fromStatus: "failed",
+    toStatus: "pending",
+    actor,
+    reason,
+    signedAmount: 0,
+  });
   recordAudit({
     actor,
     action: "payout.retry",
     target: id,
+    tenantId: p.tenantId,
     detail: `Retry payout ${p.reference} (${p.amount} ${p.currency}) for ${p.traderName} — ${reason}`,
     severity: "info",
   });
@@ -675,12 +832,19 @@ export function runPayoutOperation(
     case "approve":
       return approvePayout(id, actor, reason);
     case "hold":
-    case "compliance-hold":
       return holdPayout(id, actor, reason);
+    case "compliance-hold": {
+      const tagged = /compliance|kyc|aml|source of funds/i.test(reason)
+        ? reason
+        : `[Compliance Hold] ${reason}`;
+      return holdPayout(id, actor, tagged);
+    }
     case "reject":
       return rejectPayout(id, actor, reason);
     case "release":
       return releasePayout(id, actor, reason);
+    case "retry":
+      return retryPayout(id, actor, reason);
     case "cancel":
       return cancelPayout(id, actor, reason);
   }

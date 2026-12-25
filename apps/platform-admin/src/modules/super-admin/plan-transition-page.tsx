@@ -1,30 +1,12 @@
 "use client";
 
 /**
- * Plan Transition Workflow — findings #2 & #4 (HIGH / MEDIUM).
+ * Plan Transition Workflow — Terra Operations Control Plane.
  *
- * "Plan changes have a clear path including proration" was the missing
- * success-path step of the Plan & entitlement management journey. The
- * plans page has a per-tenant migrate dialog, but the journey-map probe
- * looks for a dedicated upgrade/downgrade path — this is it:
- *
- *   1. Tenant + target plan selection (deep-linkable via router params)
- *   2. Before → after comparison: feature gains/losses (bundle markers
- *      filtered) plus a limits table with today's usage against both
- *      the current and the target ceilings
- *   3. Proration math for immediate changes (deterministic fixture:
- *      day 12 of a 30-day cycle → 18 days remaining, net = charge − credit)
- *   4. Transition rules — effective timing, entitlement cascade, grace
- *      period, and the tenant notification template
- *   5. Tenant-facing preview — exactly what the tenant will see
- *   6. Confirm → writes the tenant store via `updateTenant` (R3-04:
- *      immediate moves `plan`, next-cycle persists `scheduledPlan`) +
- *      toast + audit record (console.plan_transition_applied)
- *
- * The plan catalog is the persisted plan-catalog-store (shared with the
- * plans page — this page used to hardcode its own copy); tenants read
- * tenant-store reactively so the before/after comparison reflects a
- * confirmed transition immediately. Usage mirrors tenantUsage. No Math.random.
+ * Guided upgrade/downgrade workflow with usage ceiling validation,
+ * mid-cycle proration & add-on simulator, tenant-facing preview,
+ * scheduled-change cancellation, invoice creation on immediate applies,
+ * and two-operator approval routing for Enterprise/high-value transitions.
  */
 
 import { useEffect, useMemo, useState } from "react";
@@ -36,8 +18,11 @@ import {
 import { usePlatform } from "@/lib/platform/platform-context";
 import { applyDueScheduledPlans, updateTenant, useTenants } from "@/lib/platform/tenant-store";
 import { type PlanId, usePlans } from "@/lib/platform/plan-catalog-store";
+import { createInvoice, type InvoiceLine } from "@/lib/platform/invoice-store";
 import { recordAudit } from "@/lib/platform/console-store";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { Page, PageContent } from "@/components/platform/page";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { formatCurrency, formatCompact } from "@/components/platform/status";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -56,9 +41,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
   ArrowRight,
-  ArrowRightLeft,
   ArrowUp,
   ArrowDown,
   Bell,
@@ -70,26 +55,43 @@ import {
   DollarSign,
   Eye,
   Layers,
+  Lock,
   Receipt,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
 
-/* ------------------------------------------------------------------ */
-/* Plan presentation fixtures — tier order/tone + deterministic usage.  */
-/* The catalog itself lives in lib/platform/plan-catalog-store.        */
-/* ------------------------------------------------------------------ */
+function getPlanStyle(planId: PlanId): { text: string; badge: string } {
+  switch (planId) {
+    case "starter":
+      return {
+        text: "text-stone-700 dark:text-stone-300",
+        badge: "border-stone-500/40 text-stone-700 dark:border-stone-400/40 dark:text-stone-300",
+      };
+    case "growth":
+      return {
+        text: "text-teal-700 dark:text-teal-400",
+        badge: "border-teal-600/40 text-teal-700 dark:border-teal-400/40 dark:text-teal-400",
+      };
+    case "scale":
+      return {
+        text: "text-amber-700 dark:text-amber-400",
+        badge: "border-amber-600/40 text-amber-700 dark:border-amber-400/40 dark:text-amber-400",
+      };
+    case "enterprise":
+      return {
+        text: "text-violet-700 dark:text-violet-400",
+        badge: "border-violet-600/40 text-violet-700 dark:border-violet-400/40 dark:text-violet-400",
+      };
+    default:
+      return {
+        text: "text-primary",
+        badge: "border-primary/40 text-primary",
+      };
+  }
+}
 
-const PLAN_ORDER: PlanId[] = ["starter", "growth", "scale", "enterprise"];
-
-const PLAN_TONE: Record<PlanId, string> = {
-  starter: "#6b6358",
-  growth: "#0f766e",
-  scale: "#b45309",
-  enterprise: "#7c3aed",
-};
-
-/** Deterministic per-tenant usage vs plan limits (mirrors plans-page). */
 function tenantUsage(tenantId: string) {
   const seed = tenantId.split("").reduce((s, c) => s + c.charCodeAt(0), 0);
   return {
@@ -100,15 +102,9 @@ function tenantUsage(tenantId: string) {
   };
 }
 
-const pct = (used: number, limit: number) => Math.min(100, Math.round((used / limit) * 100));
+const pct = (used: number, limit: number) =>
+  limit <= 0 ? 100 : Math.min(100, Math.round((used / limit) * 100));
 
-/** Next tier up — falls back to the tier below at the top of the stack. */
-function neighborPlan(plan: PlanId): PlanId {
-  const i = PLAN_ORDER.indexOf(plan);
-  return PLAN_ORDER[i + 1] ?? PLAN_ORDER[i - 1];
-}
-
-/** Transition-rule fixtures — deterministic demo options. */
 const NOTIFICATION_TEMPLATES = [
   {
     id: "upgrade-notice",
@@ -165,45 +161,49 @@ const MODULE_ADDON_CATALOG = [
   },
 ] as const;
 
-/* ------------------------------------------------------------------ */
-/* Page                                                                */
-/* ------------------------------------------------------------------ */
-
 export function PlanTransitionPage({ params }: { params: Record<string, string> }) {
   const { user, navigate } = usePlatform();
 
-  // Tenants on file — from the store (R3-04), so a transition confirmed
-  // here re-renders the before/after comparison immediately (the page
-  // used to read the mock-data seed once at module load).
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const canManage =
+    !isReadOnly && can(["*", "platform.billing.manage", "platform.billing.*"], user);
+
   const storedTenants = useTenants();
   const tenantRows = useMemo(
     () => storedTenants.filter((t) => t.id !== "platform"),
     [storedTenants],
   );
 
-  // Persisted catalog (shared with the plans page) + apply any scheduled
-  // plan transitions whose effective time has passed.
   const plans = usePlans();
+  const orderedPlanIds = useMemo(
+    () => [...plans].sort((a, b) => a.priceMonthly - b.priceMonthly).map((p) => p.id),
+    [plans],
+  );
+
+  const neighborPlan = (plan: PlanId): PlanId => {
+    const i = orderedPlanIds.indexOf(plan);
+    return orderedPlanIds[i + 1] ?? orderedPlanIds[i - 1] ?? orderedPlanIds[0] ?? "growth";
+  };
+
   useEffect(() => {
     const applied = applyDueScheduledPlans();
     if (applied.length > 0) {
       toast({
         title: "Scheduled plan change applied",
         description: applied
-          .map((t) => `${t.name} → ${plans.find((p) => p.id === t.plan)?.name ?? t.plan}`)
+          .map((t) => `${t.name} to ${plans.find((p) => p.id === t.plan)?.name ?? t.plan}`)
           .join(", "),
       });
     }
-    // plans is read once on mount — a due schedule applies before edits matter.
+    // plans is read once on mount before edits occur.
   }, []);
 
-  // Deep-linkable selection — navigate("plan-transition", { tenant, target })
-  // pre-seeds the workflow (e.g. from the plans table).
   const seededTenant = tenantRows.find((t) => t.id === params.tenant) ?? tenantRows[0];
   const [tenantId, setTenantId] = useState(seededTenant?.id ?? "");
   const [targetId, setTargetId] = useState<PlanId>(() => {
     const seeded = params.target as PlanId | undefined;
-    if (seeded && PLAN_ORDER.includes(seeded)) return seeded;
+    if (seeded && orderedPlanIds.includes(seeded)) return seeded;
     return seededTenant ? neighborPlan(seededTenant.plan) : "growth";
   });
 
@@ -211,24 +211,41 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
   const currentPlan = tenant ? plans.find((p) => p.id === tenant.plan) : undefined;
   const targetPlan = targetId ? plans.find((p) => p.id === targetId) : undefined;
 
-  // Transition rules (section 4)
   const [effective, setEffective] = useState<"immediate" | "cycle">("immediate");
   const [cascade, setCascade] = useState(true);
   const [graceDays, setGraceDays] = useState<number>(7);
   const [templateId, setTemplateId] = useState<string>(NOTIFICATION_TEMPLATES[0].id);
   const [acknowledged, setAcknowledged] = useState(false);
 
-  // Interactive Mid-Cycle Proration & Add-On Simulator state
   const [cycleDayOverride, setCycleDayOverride] = useState<number | null>(null);
   const [seatOverageCount, setSeatOverageCount] = useState<number>(0);
   const [accountOverageBlocks, setAccountOverageBlocks] = useState<number>(0);
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([]);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
 
+  // Sync deep-link route params whenever params.tenant or params.target updates.
+  useEffect(() => {
+    if (params.tenant) {
+      const match = tenantRows.find((t) => t.id === params.tenant);
+      if (match) {
+        setTenantId(match.id);
+        if (!params.target) {
+          setTargetId(neighborPlan(match.plan));
+        }
+        setCycleDayOverride(null);
+        setAcknowledged(false);
+      }
+    }
+    if (params.target && plans.some((p) => p.id === params.target)) {
+      setTargetId(params.target);
+      setAcknowledged(false);
+    }
+  }, [params.tenant, params.target]);
+
   if (!tenant || !currentPlan || !targetPlan) {
     return (
-      <Page>
-        <PageContent>
+      <Page className="gap-5">
+        <PageContent className="gap-5">
           <p className="text-sm text-muted-foreground">No tenants on file.</p>
         </PageContent>
       </Page>
@@ -237,11 +254,10 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
 
   const usage = tenantUsage(tenant.id);
   const isCurrent = targetPlan.id === currentPlan.id;
-  const curIdx = PLAN_ORDER.indexOf(currentPlan.id);
-  const tgtIdx = PLAN_ORDER.indexOf(targetPlan.id);
+  const curIdx = orderedPlanIds.indexOf(currentPlan.id);
+  const tgtIdx = orderedPlanIds.indexOf(targetPlan.id);
   const direction = tgtIdx > curIdx ? "upgrade" : tgtIdx < curIdx ? "downgrade" : "none";
 
-  /* 2 · Limits: today's usage vs both ceilings */
   const checks: Array<{ label: string; used: number; current: number; target: number }> = [
     { label: "Traders", used: usage.traders, current: currentPlan.limits.traders, target: targetPlan.limits.traders },
     { label: "API calls/day", used: usage.apiCallsPerDay, current: currentPlan.limits.apiCallsPerDay, target: targetPlan.limits.apiCallsPerDay },
@@ -250,14 +266,15 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
   ];
   const violations = checks.filter((c) => c.used > c.target);
 
-  /* 2 · Feature delta — bundle markers ("Everything in X") are nav
-   *  shorthand, not user-visible features, so they're filtered out. */
   const bundle = (f: string) => f.startsWith("Everything in ");
   const gained = targetPlan.features.filter((f) => !currentPlan.features.includes(f) && !bundle(f));
   const lost = currentPlan.features.filter((f) => !targetPlan.features.includes(f) && !bundle(f));
   const priceDelta = targetPlan.priceMonthly - currentPlan.priceMonthly;
+  const priceDeltaPct =
+    currentPlan.priceMonthly > 0
+      ? Math.round((priceDelta / currentPlan.priceMonthly) * 100)
+      : null;
 
-  /* 3 · Proration — computed from the tenant's billing cycle anchor + simulator overrides. */
   const proration = computeProration({
     fromPrice: currentPlan.priceMonthly,
     toPrice: targetPlan.priceMonthly,
@@ -299,15 +316,24 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
   };
 
   const worstTargetPct = Math.max(...checks.map((c) => pct(c.used, c.target)));
-  const canConfirm = !isCurrent && violations.length === 0 && acknowledged;
-  // R3-04 — a scheduled change already on file for this tenant.
+  const canConfirm = canManage && !isCurrent && violations.length === 0 && acknowledged;
   const scheduled = tenant.scheduledPlan;
+
+  const requiresTwoOperator =
+    targetPlan.id === "enterprise" ||
+    currentPlan.id === "enterprise" ||
+    Math.abs(priceDelta) >= 3_000 ||
+    Math.abs(netProration) >= 3_000;
+
+  const mergedEnabledModules = Array.from(
+    new Set([...(tenant.enabledModules ?? []), ...selectedAddonIds]),
+  );
 
   const beforeStateSnapshot: Record<string, unknown> = {
     tenant: tenant.name,
     plan: `${currentPlan.name} (${formatCurrency(currentPlan.priceMonthly)}/mo)`,
     billingTiming: `Day ${proration.cycleDay} of ${cycleDays}-day cycle`,
-    moduleAddOns: "None",
+    moduleAddOns: tenant.enabledModules?.length ? tenant.enabledModules.join(", ") : "None",
     seatOverage: "0 seats ($0/mo)",
     traderAccountOverage: "0 blocks ($0/mo)",
     recurringMonthlyTotal: formatCurrency(currentPlan.priceMonthly),
@@ -318,12 +344,12 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
     plan: `${targetPlan.name} (${formatCurrency(targetPlan.priceMonthly)}/mo)`,
     billingTiming:
       effective === "immediate"
-        ? `Immediate (Simulated Day ${cycleDay} of ${cycleDays}, ${daysRemaining}d remaining)`
+        ? `Immediate (Day ${cycleDay} of ${cycleDays}, ${daysRemaining}d remaining)`
         : "Next billing cycle",
     moduleAddOns:
       selectedAddons.length > 0
         ? selectedAddons.map((a) => `${a.label} ($${a.monthlyUsd}/mo)`).join(", ")
-        : "None",
+        : "Unchanged",
     seatOverage: `${seatOverageCount} seats (${formatCurrency(seatOverageCount * SEAT_OVERAGE_RATE_USD)}/mo)`,
     traderAccountOverage: `${accountOverageBlocks} × ${ACCOUNT_OVERAGE_BLOCK_SIZE} accounts (${formatCurrency(accountOverageBlocks * ACCOUNT_OVERAGE_RATE_USD)}/mo)`,
     netImmediateInvoice:
@@ -333,7 +359,6 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
     recurringMonthlyTotal: formatCurrency(simulation.projectedNextMonthlyTotal),
   };
 
-  /* 5 · Tenant-facing preview copy — composed from the rules above. */
   const template = NOTIFICATION_TEMPLATES.find((t) => t.id === templateId) ?? NOTIFICATION_TEMPLATES[0];
   const subject =
     direction === "upgrade"
@@ -346,7 +371,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
     effective === "immediate"
       ? `Your ${currentPlan.name} plan changes to ${targetPlan.name} today.`
       : `Your ${currentPlan.name} plan changes to ${targetPlan.name} at your next billing cycle.`,
-    `Monthly base price: ${formatCurrency(currentPlan.priceMonthly)} → ${formatCurrency(targetPlan.priceMonthly)}/mo.`,
+    `Monthly base price: ${formatCurrency(currentPlan.priceMonthly)} to ${formatCurrency(targetPlan.priceMonthly)}/mo.`,
     selectedAddons.length > 0
       ? `Selected module add-ons: ${selectedAddons.map((a) => `${a.label} ($${a.monthlyUsd}/mo)`).join(", ")}.`
       : null,
@@ -368,22 +393,89 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
 
   const pickTenant = (id: string) => {
     setTenantId(id);
-    // Keep a valid target when the tenant (and therefore the current
-    // plan) changes — no effects, the reset happens in the handler.
     const next = tenantRows.find((t) => t.id === id);
     if (next) setTargetId(neighborPlan(next.plan));
     setCycleDayOverride(null);
     setAcknowledged(false);
   };
 
+  const handleCancelScheduledPlan = () => {
+    if (!canManage || !scheduled) return;
+    const scheduledName = plans.find((p) => p.id === scheduled.plan)?.name ?? scheduled.plan;
+    updateTenant(tenant.id, { scheduledPlan: undefined });
+    recordAudit({
+      actor: user.name,
+      action: "plans.scheduled_transition_cancelled",
+      target: tenant.id,
+      tenantId: tenant.id,
+      severity: "warning",
+      detail: `Cancelled scheduled plan transition for ${tenant.name} (was moving to ${scheduledName} on ${new Date(scheduled.scheduledFor).toLocaleDateString()}).`,
+    });
+    toast({
+      title: "Scheduled transition cancelled",
+      description: `${tenant.name} remains on ${currentPlan.name}.`,
+    });
+  };
+
   const executePlanTransition = (reason?: string) => {
     if (!canConfirm) return;
-    // R3-04: the workflow now WRITES the tenant store — it used to toast
-    // + audit only, so the transition never happened. Immediate → plan
-    // moves now (clearing any earlier schedule); next cycle → persisted
-    // as a scheduled record the store applies when due.
+    let createdInvoiceNumber: string | undefined;
+
     if (effective === "immediate") {
-      updateTenant(tenant.id, { plan: targetPlan.id, scheduledPlan: undefined });
+      updateTenant(tenant.id, {
+        plan: targetPlan.id as "starter" | "growth" | "scale" | "enterprise",
+        scheduledPlan: undefined,
+        ...(selectedAddonIds.length > 0 ? { enabledModules: mergedEnabledModules } : {}),
+      });
+
+      const lines: InvoiceLine[] = [
+        {
+          id: `l-credit-${Date.now().toString(36)}`,
+          description: `Prorated credit — unused ${currentPlan.name} (${daysRemaining}d)`,
+          quantity: 1,
+          unitPrice: -Math.round(creditUnused * 100) / 100,
+          amount: -Math.round(creditUnused * 100) / 100,
+        },
+        {
+          id: `l-charge-${Date.now().toString(36)}`,
+          description: `Prorated charge — ${targetPlan.name} (${daysRemaining}d)`,
+          quantity: 1,
+          unitPrice: Math.round(chargeRemaining * 100) / 100,
+          amount: Math.round(chargeRemaining * 100) / 100,
+        },
+        ...simulation.addonLineItems.map((item) => ({
+          id: `l-addon-${item.id}`,
+          description: `Add-on — ${item.label} (${daysRemaining}d prorated)`,
+          quantity: 1,
+          unitPrice: Math.round(item.proratedUsd * 100) / 100,
+          amount: Math.round(item.proratedUsd * 100) / 100,
+        })),
+        ...simulation.overageLineItems.map((item) => ({
+          id: `l-ovg-${item.id}`,
+          description: `Overage — ${item.label}`,
+          quantity: 1,
+          unitPrice: Math.round(item.totalUsd * 100) / 100,
+          amount: Math.round(item.totalUsd * 100) / 100,
+        })),
+      ];
+      const subtotal = Math.round(lines.reduce((s, l) => s + l.amount, 0) * 100) / 100;
+      const taxableSubtotal = Math.max(0, subtotal);
+      const tax = Math.round(taxableSubtotal * 0.18);
+      const total = Math.round(subtotal + tax);
+
+      const invRes = createInvoice(
+        tenant.id,
+        {
+          status: total <= 0 ? "paid" : "sent",
+          lines,
+          subtotal,
+          tax,
+          total,
+          notes: `Mid-cycle transition: ${currentPlan.name} to ${targetPlan.name}${reason ? ` · ${reason}` : ""}`,
+        },
+        user.name,
+      );
+      createdInvoiceNumber = invRes.invoice.invoiceNumber;
     } else {
       const nextCycle = nextBillingCycleStart(
         tenant.billingCycleAnchor ?? tenant.createdAt,
@@ -391,11 +483,12 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
       );
       updateTenant(tenant.id, {
         scheduledPlan: {
-          plan: targetPlan.id,
+          plan: targetPlan.id as "starter" | "growth" | "scale" | "enterprise",
           scheduledFor: nextCycle,
         },
       });
     }
+
     const addonSummary =
       selectedAddons.length > 0
         ? `; add-ons: ${selectedAddons.map((a) => a.label).join(", ")}`
@@ -408,10 +501,10 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
 
     toast({
       title: effective === "immediate" ? "Plan transition applied" : "Plan transition scheduled",
-      description: `${tenant.name}: ${currentPlan.name} → ${targetPlan.name} — effective ${
+      description: `${tenant.name}: ${currentPlan.name} to ${targetPlan.name} — effective ${
         effective === "immediate"
-          ? `immediately (net invoice ${netProration >= 0 ? "charge" : "credit"} of ${formatCurrency(Math.abs(netProration))})`
-          : "at the next billing cycle (saved on the tenant record)"
+          ? `immediately${createdInvoiceNumber ? ` (invoice ${createdInvoiceNumber} issued)` : ""}`
+          : "at the next billing cycle"
       }${addonSummary}${overageSummary}; "${template.label}" queued.`,
     });
     recordAudit({
@@ -420,78 +513,184 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
       target: tenant.id,
       tenantId: tenant.id,
       severity: "info",
-      detail: `${tenant.name}: ${currentPlan.name} → ${targetPlan.name} (effective ${
+      detail: `${tenant.name}: ${currentPlan.name} to ${targetPlan.name} (effective ${
         effective === "immediate"
-          ? `immediately, Day ${cycleDay}/${cycleDays}, net invoice ${netProration >= 0 ? "+" : "−"}${formatCurrency(Math.abs(netProration))}`
-          : "next billing cycle — scheduled record persisted on the tenant"
+          ? `immediately, Day ${cycleDay}/${cycleDays}, net invoice ${netProration >= 0 ? "+" : "-"}${formatCurrency(Math.abs(netProration))}${createdInvoiceNumber ? `, ${createdInvoiceNumber}` : ""}`
+          : "next billing cycle"
       }${addonSummary}${overageSummary}; cascade ${cascade ? "on" : "off"}; grace ${graceDays}d; template "${template.id}"; acknowledged by ${user.name}${reasonSuffix})`,
     });
     setAcknowledged(false);
   };
 
   return (
-    <Page>
-      <PageHeader
-        title="Plan Transition"
-        description="Upgrade or downgrade a tenant's plan with a full before/after comparison, proration math, transition rules, and a tenant-facing preview."
-        icon={ArrowRightLeft}
-        actions={
-          <Button variant="outline" size="sm" onClick={() => navigate("plans")}>
-            <CreditCard className="me-1.5 h-4 w-4" /> Plans &amp; Subscriptions
-            <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
-          </Button>
-        }
-      />
-      <PageContent>
-        {/* Status metrics — the numbers that drive the decision */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard
-            label="Monthly price change"
-            value={`${priceDelta > 0 ? "+" : priceDelta < 0 ? "−" : ""}${formatCurrency(Math.abs(priceDelta))}`}
-            delta={priceDelta}
-            deltaLabel={`${currentPlan.name} → ${targetPlan.name}`}
-            icon={DollarSign}
-            tone={priceDelta > 0 ? "positive" : priceDelta < 0 ? "warning" : "default"}
-          />
-          <MetricCard
-            label="Net proration (immediate)"
-            value={effective === "immediate" ? formatCurrency(Math.abs(netProration)) : "—"}
-            deltaLabel={
-              effective === "immediate"
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  violations.length > 0
+                    ? "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
+                    : requiresTwoOperator
+                      ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                      : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    violations.length > 0
+                      ? "bg-rose-600 dark:bg-rose-400"
+                      : requiresTwoOperator
+                        ? "bg-amber-600 dark:bg-amber-400"
+                        : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {violations.length > 0
+                  ? `${violations.length} limit violation${violations.length === 1 ? "" : "s"}`
+                  : requiresTwoOperator
+                    ? "Two-operator approval required"
+                    : "Ready for transition"}
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Plan Transition Workflow
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Upgrade or downgrade a tenant&apos;s plan with limit validation, mid-cycle proration, add-on entitlements, and peer sign-off for high-value changes.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("plans")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              Plans &amp; Subscriptions
+              <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" />
+            </Button>
+          </div>
+        </header>
+
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Plan transition metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Monthly Price Change</span>
+              <DollarSign
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  priceDelta > 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : priceDelta < 0
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-muted-foreground",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {priceDelta > 0 ? "+" : priceDelta < 0 ? "−" : ""}
+              {formatCurrency(Math.abs(priceDelta))}
+            </p>
+            <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+              <span className="font-mono font-medium">
+                {priceDeltaPct !== null ? `${priceDeltaPct >= 0 ? "+" : ""}${priceDeltaPct}%` : "Custom"}
+              </span>
+              <span>· {currentPlan.name}</span>
+              <ArrowRight className="h-2.5 w-2.5 rtl:rotate-180" aria-hidden="true" />
+              <span>{targetPlan.name}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Net Proration (Immediate)</span>
+              <CreditCard className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {effective === "immediate" ? formatCurrency(Math.abs(netProration)) : "—"}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {effective === "immediate"
                 ? netProration >= 0
-                  ? "tenant is charged"
-                  : "tenant is credited"
-                : "no proration at cycle"
-            }
-            icon={CreditCard}
-            tone={effective === "immediate" ? (netProration >= 0 ? "default" : "positive") : "default"}
-          />
-          <MetricCard
-            label="Days left in cycle"
-            value={`${daysRemaining} of ${cycleDays}`}
-            deltaLabel={`proration basis · day ${cycleDay}`}
-            icon={Clock}
-          />
-          <MetricCard
-            label="Usage vs target"
-            value={`${worstTargetPct}%`}
-            deltaLabel={
-              violations.length > 0
+                  ? "Tenant is charged on confirm"
+                  : "Tenant is credited on confirm"
+                : "No proration at next cycle"}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Days Left in Cycle</span>
+              <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {daysRemaining} / {cycleDays}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Proration basis · day {cycleDay}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Usage vs Target</span>
+              <Bell
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  violations.length > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : worstTargetPct >= 80
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-emerald-600 dark:text-emerald-400",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {worstTargetPct}%
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {violations.length > 0
                 ? `${violations.length} limit${violations.length === 1 ? "" : "s"} exceeded — blocked`
-                : "worst-case ceiling usage"
-            }
-            icon={Bell}
-            tone={violations.length > 0 ? "negative" : worstTargetPct >= 80 ? "warning" : "positive"}
-          />
-        </div>
+                : "Worst-case ceiling usage"}
+            </p>
+          </div>
+        </section>
 
         {/* 1 · Tenant + target plan */}
-        <Card>
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
             <span className="text-sm font-medium">1 · Tenant &amp; target plan</span>
             <p className="text-xs text-muted-foreground">
-              Pick who changes and where they land. Deep-linkable —{" "}
-              <code className="text-[11px]">navigate("plan-transition", &#123; tenant, target &#125;)</code>.
+              Select the prop firm and destination tier to preview entitlements, limits, and prorated billing impact.
             </p>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -508,16 +707,37 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                   ))}
                 </SelectContent>
               </Select>
-              <Badge variant="outline" className="capitalize" style={{ borderColor: PLAN_TONE[currentPlan.id], color: PLAN_TONE[currentPlan.id] }}>
+              <Badge
+                variant="outline"
+                className={cn("capitalize", getPlanStyle(currentPlan.id).badge)}
+              >
                 Current: {currentPlan.name}
               </Badge>
               <Badge
-                variant={direction === "upgrade" ? "default" : direction === "downgrade" ? "secondary" : "outline"}
+                variant={
+                  direction === "upgrade"
+                    ? "default"
+                    : direction === "downgrade"
+                      ? "secondary"
+                      : "outline"
+                }
                 className="gap-1 capitalize"
               >
-                {direction === "upgrade" ? <ArrowUp className="h-3 w-3" /> : direction === "downgrade" ? <ArrowDown className="h-3 w-3" /> : null}
+                {direction === "upgrade" ? (
+                  <ArrowUp className="h-3 w-3" />
+                ) : direction === "downgrade" ? (
+                  <ArrowDown className="h-3 w-3" />
+                ) : null}
                 {direction}
               </Badge>
+              {requiresTwoOperator ? (
+                <Badge
+                  variant="outline"
+                  className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-800 dark:text-amber-300"
+                >
+                  Maker-Checker Required
+                </Badge>
+              ) : null}
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {plans.map((p) => {
@@ -533,12 +753,14 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                       setTargetId(p.id);
                       setAcknowledged(false);
                     }}
-                    className={`rounded-md border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      selected ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60"
-                    } ${current ? "opacity-60" : ""}`}
+                    className={cn(
+                      "rounded-md border p-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      selected ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60",
+                      current && "opacity-60",
+                    )}
                   >
                     <span className="flex items-center justify-between gap-1">
-                      <span className="font-medium" style={{ color: PLAN_TONE[p.id] }}>
+                      <span className={cn("font-medium", getPlanStyle(p.id).text)}>
                         {p.name}
                       </span>
                       {current ? (
@@ -547,7 +769,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                         </Badge>
                       ) : null}
                     </span>
-                    <span className="block text-xs text-muted-foreground">
+                    <span className="block font-mono text-xs tabular-nums text-muted-foreground">
                       {formatCurrency(p.priceMonthly)}/mo
                     </span>
                   </button>
@@ -557,13 +779,16 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
           </CardContent>
         </Card>
 
-        {/* 2 · Before → after comparison */}
-        <Card>
+        {/* 2 · Before / after comparison */}
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
-            <span className="text-sm font-medium">2 · Before → after</span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+              2 · Before
+              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground rtl:rotate-180" aria-hidden="true" />
+              after comparison
+            </span>
             <p className="text-xs text-muted-foreground">
-              Feature delta (bundle markers filtered) and today&apos;s usage against both plan
-              ceilings — amber at 80% of the target, red when it exceeds it.
+              Feature delta (bundle markers filtered) and today&apos;s usage against both plan ceilings — amber at 80% of the target, red when it exceeds it.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -578,7 +803,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                   <ul className="space-y-0.5">
                     {gained.map((f) => (
                       <li key={f} className="flex items-start gap-1">
-                        <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />
+                        <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         {f}
                       </li>
                     ))}
@@ -595,7 +820,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                   <ul className="space-y-0.5">
                     {lost.map((f) => (
                       <li key={f} className="flex items-start gap-1">
-                        <X className="mt-0.5 h-3 w-3 shrink-0 text-rose-600" aria-hidden="true" />
+                        <X className="mt-0.5 h-3 w-3 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                         {f}
                       </li>
                     ))}
@@ -608,11 +833,11 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
               <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b text-muted-foreground">
-                    <th className="py-1.5 pe-3 font-medium">Limit</th>
-                    <th className="py-1.5 pe-3 font-medium">Today&apos;s usage</th>
-                    <th className="py-1.5 pe-3 font-medium">{currentPlan.name} ceiling</th>
-                    <th className="py-1.5 pe-3 font-medium">{targetPlan.name} ceiling</th>
-                    <th className="py-1.5 font-medium">After transition</th>
+                    <th className="py-1.5 pe-3 text-start font-medium">Limit</th>
+                    <th className="py-1.5 pe-3 text-start font-medium">Today&apos;s usage</th>
+                    <th className="py-1.5 pe-3 text-start font-medium">{currentPlan.name} ceiling</th>
+                    <th className="py-1.5 pe-3 text-start font-medium">{targetPlan.name} ceiling</th>
+                    <th className="py-1.5 text-start font-medium">After transition</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -623,18 +848,18 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     return (
                       <tr key={c.label} className="border-b border-border/50">
                         <td className="py-1.5 pe-3 font-medium">{c.label}</td>
-                        <td className="py-1.5 pe-3 tabular-nums">{formatCompact(c.used)}</td>
-                        <td className="py-1.5 pe-3 tabular-nums text-muted-foreground">
+                        <td className="py-1.5 pe-3 font-mono tabular-nums">{formatCompact(c.used)}</td>
+                        <td className="py-1.5 pe-3 font-mono tabular-nums text-muted-foreground">
                           {formatCompact(c.current)}
                         </td>
-                        <td className="py-1.5 pe-3 tabular-nums text-muted-foreground">
+                        <td className="py-1.5 pe-3 font-mono tabular-nums text-muted-foreground">
                           {formatCompact(c.target)}
                         </td>
                         <td className="py-1.5">
                           <span
                             className={
                               over
-                                ? "font-medium text-red-600 dark:text-red-400"
+                                ? "font-medium text-rose-600 dark:text-rose-400"
                                 : near
                                   ? "font-medium text-amber-600 dark:text-amber-400"
                                   : "text-emerald-600 dark:text-emerald-400"
@@ -652,7 +877,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
             {violations.length > 0 && (
               <p
                 role="alert"
-                className="rounded-md border border-red-500/40 bg-red-50/60 p-2 text-xs font-medium text-red-700 dark:bg-red-950/20 dark:text-red-400"
+                className="rounded-md border border-rose-500/40 bg-rose-50/60 p-2 text-xs font-medium text-rose-700 dark:bg-rose-950/20 dark:text-rose-400"
               >
                 Transition blocked —{" "}
                 {violations
@@ -665,21 +890,22 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
               </p>
             )}
             {priceDelta !== 0 && (
-              <p className="text-xs text-muted-foreground">
+              <p className="inline-flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                 Price change:{" "}
-                <span className="font-medium text-foreground">
+                <span className="font-mono font-medium tabular-nums text-foreground">
                   {priceDelta > 0 ? "+" : "−"}
                   {formatCurrency(Math.abs(priceDelta))}/mo
                 </span>{" "}
-                ({currentPlan.name} {formatCurrency(currentPlan.priceMonthly)} → {targetPlan.name}{" "}
-                {formatCurrency(targetPlan.priceMonthly)})
+                ({currentPlan.name} {formatCurrency(currentPlan.priceMonthly)}
+                <ArrowRight className="inline h-3 w-3 rtl:rotate-180" aria-hidden="true" />
+                {targetPlan.name} {formatCurrency(targetPlan.priceMonthly)})
               </p>
             )}
           </CardContent>
         </Card>
 
         {/* 3 · Interactive Mid-Cycle Proration & Add-On Simulator */}
-        <Card>
+        <Card className="border-border/80">
           <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="flex items-center gap-1.5 text-sm font-medium">
@@ -687,8 +913,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 3 · Interactive Mid-Cycle Proration &amp; Add-On Simulator
               </span>
               <p className="text-xs text-muted-foreground">
-                Model mid-cycle plan upgrades, operator seat &amp; trader account overages, and
-                modular add-ons with live itemized invoice proration.
+                Model mid-cycle plan upgrades, operator seat &amp; trader account overages, and modular add-ons with live itemized invoice proration.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -710,15 +935,13 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
             </div>
           </CardHeader>
           <CardContent className="grid gap-5 lg:grid-cols-12">
-            {/* Left column: Simulator Controls */}
             <div className="space-y-4 lg:col-span-7">
-              {/* Cycle Day Override */}
-              <div className="rounded-lg border bg-muted/20 p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
+              <div className="space-y-2.5 rounded-lg border bg-muted/20 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label htmlFor="sim-cycle-day" className="text-xs font-medium">
                     Cycle Day Override (Day 1 – {cycleDays})
                   </Label>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {[1, 10, 15, 22, cycleDays].map((preset) => (
                       <Button
                         key={preset}
@@ -767,10 +990,9 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 </p>
               </div>
 
-              {/* Overages Grid */}
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                  <div className="flex items-center justify-between gap-2">
                     <Label htmlFor="sim-seat-overage" className="text-xs font-medium">
                       Projected Seat Overage
                     </Label>
@@ -811,8 +1033,8 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                   </p>
                 </div>
 
-                <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                  <div className="flex items-center justify-between gap-2">
                     <Label htmlFor="sim-account-overage" className="text-xs font-medium">
                       Active Trader Accounts
                     </Label>
@@ -846,7 +1068,8 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     />
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    {accountOverageBlocks} blocks ({(accountOverageBlocks * ACCOUNT_OVERAGE_BLOCK_SIZE).toLocaleString()} accts) ={" "}
+                    {accountOverageBlocks} blocks (
+                    {(accountOverageBlocks * ACCOUNT_OVERAGE_BLOCK_SIZE).toLocaleString()} accts) ={" "}
                     <span className="font-mono font-medium text-foreground">
                       {formatCurrency(accountOverageBlocks * ACCOUNT_OVERAGE_RATE_USD)}/mo
                     </span>
@@ -854,7 +1077,6 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 </div>
               </div>
 
-              {/* Toggleable Module Add-Ons */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label className="flex items-center gap-1.5 text-xs font-medium">
@@ -871,9 +1093,10 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     return (
                       <div
                         key={addon.id}
-                        className={`flex items-start justify-between gap-2.5 rounded-lg border p-2.5 transition-colors ${
-                          checked ? "border-primary bg-primary/5" : "bg-card"
-                        }`}
+                        className={cn(
+                          "flex items-start justify-between gap-2.5 rounded-lg border p-2.5 transition-colors",
+                          checked ? "border-primary bg-primary/5" : "bg-card",
+                        )}
                       >
                         <div className="min-w-0 space-y-0.5">
                           <Label
@@ -891,6 +1114,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                         </div>
                         <Switch
                           id={`addon-${addon.id}`}
+                          aria-label={`Toggle ${addon.label}`}
                           checked={checked}
                           onCheckedChange={(v) => toggleAddon(addon.id, v)}
                         />
@@ -901,15 +1125,17 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
               </div>
             </div>
 
-            {/* Right column: Live Itemized Invoice Preview & Entitlements Delta */}
             <div className="space-y-3 lg:col-span-5">
-              <div className="rounded-lg border border-primary/25 bg-muted/30 p-4 space-y-3 text-xs">
+              <div className="space-y-3 rounded-lg border border-primary/25 bg-muted/30 p-4 text-xs">
                 <div className="flex items-center justify-between border-b pb-2">
                   <span className="flex items-center gap-1.5 font-semibold text-foreground">
                     <Receipt className="h-3.5 w-3.5 text-primary" />
                     Live Itemized Invoice Preview
                   </span>
-                  <Badge variant={effective === "immediate" ? "default" : "secondary"} className="text-[10px]">
+                  <Badge
+                    variant={effective === "immediate" ? "default" : "secondary"}
+                    className="text-[10px]"
+                  >
                     {effective === "immediate" ? "Immediate Proration" : "Simulated Preview"}
                   </Badge>
                 </div>
@@ -925,7 +1151,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     <dt className="text-muted-foreground">
                       Unused Plan Credit ({currentPlan.name} · {daysRemaining}d)
                     </dt>
-                    <dd className="tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
+                    <dd className="font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                       −{formatCurrency(creditUnused)}
                     </dd>
                   </div>
@@ -933,21 +1159,28 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     <dt className="text-muted-foreground">
                       Prorated New Tier Charge ({targetPlan.name} · {daysRemaining}d)
                     </dt>
-                    <dd className="tabular-nums font-medium">+{formatCurrency(chargeRemaining)}</dd>
+                    <dd className="font-mono font-medium tabular-nums">
+                      +{formatCurrency(chargeRemaining)}
+                    </dd>
                   </div>
 
                   {simulation.addonLineItems.length > 0 ? (
                     <div className="space-y-1 border-t border-border/60 pt-1.5">
                       <div className="flex justify-between gap-3 font-medium text-muted-foreground">
                         <span>Prorated Add-Ons ({daysRemaining}d)</span>
-                        <span className="tabular-nums text-foreground">
+                        <span className="font-mono tabular-nums text-foreground">
                           +{formatCurrency(simulation.proratedAddonsTotal)}
                         </span>
                       </div>
                       {simulation.addonLineItems.map((item) => (
-                        <div key={item.id} className="flex justify-between gap-3 ps-2 text-[11px] text-muted-foreground">
+                        <div
+                          key={item.id}
+                          className="flex justify-between gap-3 ps-2 text-[11px] text-muted-foreground"
+                        >
                           <span className="truncate">{item.label}</span>
-                          <span className="tabular-nums">+{formatCurrency(item.proratedUsd)}</span>
+                          <span className="font-mono tabular-nums">
+                            +{formatCurrency(item.proratedUsd)}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -957,14 +1190,19 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     <div className="space-y-1 border-t border-border/60 pt-1.5">
                       <div className="flex justify-between gap-3 font-medium text-muted-foreground">
                         <span>Overage Charges</span>
-                        <span className="tabular-nums text-foreground">
+                        <span className="font-mono tabular-nums text-foreground">
                           +{formatCurrency(simulation.overagesTotal)}
                         </span>
                       </div>
                       {simulation.overageLineItems.map((item) => (
-                        <div key={item.id} className="flex justify-between gap-3 ps-2 text-[11px] text-muted-foreground">
+                        <div
+                          key={item.id}
+                          className="flex justify-between gap-3 ps-2 text-[11px] text-muted-foreground"
+                        >
                           <span className="truncate">{item.label}</span>
-                          <span className="tabular-nums">+{formatCurrency(item.totalUsd)}</span>
+                          <span className="font-mono tabular-nums">
+                            +{formatCurrency(item.totalUsd)}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -975,11 +1213,12 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                       Net Immediate Invoice {netProration >= 0 ? "Total" : "Credit"}
                     </dt>
                     <dd
-                      className={`font-mono tabular-nums font-bold ${
+                      className={cn(
+                        "font-mono font-bold tabular-nums",
                         netProration >= 0
                           ? "text-foreground"
-                          : "text-emerald-700 dark:text-emerald-400"
-                      }`}
+                          : "text-emerald-700 dark:text-emerald-400",
+                      )}
                     >
                       {netProration < 0 ? "−" : ""}
                       {formatCurrency(Math.abs(netProration))}
@@ -987,7 +1226,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                   </div>
                   <div className="flex justify-between gap-3 text-[11px] text-muted-foreground">
                     <dt>Projected Next Full Monthly Cycle</dt>
-                    <dd className="font-mono tabular-nums font-medium text-foreground">
+                    <dd className="font-mono font-medium tabular-nums text-foreground">
                       {formatCurrency(simulation.projectedNextMonthlyTotal)}/mo
                     </dd>
                   </div>
@@ -995,7 +1234,8 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
 
                 {effective === "cycle" ? (
                   <p className="rounded border bg-background/70 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-                    Transition timing is currently set to <span className="font-medium text-foreground">Next billing cycle</span> ($0 immediate proration). Switch timing to{" "}
+                    Transition timing is set to{" "}
+                    <span className="font-medium text-foreground">Next billing cycle</span> ($0 immediate proration). Switch to{" "}
                     <button
                       type="button"
                       onClick={() => setEffective("immediate")}
@@ -1008,8 +1248,7 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 ) : null}
               </div>
 
-              {/* Module Entitlements Delta */}
-              <div className="rounded-lg border bg-card p-3.5 text-xs space-y-2">
+              <div className="space-y-2 rounded-lg border bg-card p-3.5 text-xs">
                 <p className="flex items-center gap-1.5 font-semibold">
                   <Sparkles className="h-3.5 w-3.5 text-primary" />
                   Module Entitlements Delta
@@ -1021,7 +1260,10 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 ) : (
                   <ul className="space-y-1 text-[11px]">
                     {selectedAddons.map((a) => (
-                      <li key={a.id} className="flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400">
+                      <li
+                        key={a.id}
+                        className="flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400"
+                      >
                         <Check className="mt-0.5 h-3 w-3 shrink-0" />
                         <span>
                           <span className="font-medium">[Add-On] {a.label}:</span> {a.entitlement}
@@ -1029,13 +1271,19 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                       </li>
                     ))}
                     {gained.slice(0, 3).map((f) => (
-                      <li key={f} className="flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400">
+                      <li
+                        key={f}
+                        className="flex items-start gap-1.5 text-emerald-700 dark:text-emerald-400"
+                      >
                         <Check className="mt-0.5 h-3 w-3 shrink-0" />
                         <span>[Tier Gain] {f}</span>
                       </li>
                     ))}
                     {lost.slice(0, 2).map((f) => (
-                      <li key={f} className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400">
+                      <li
+                        key={f}
+                        className="flex items-start gap-1.5 text-rose-600 dark:text-rose-400"
+                      >
                         <X className="mt-0.5 h-3 w-3 shrink-0" />
                         <span>[Tier Removed] {f}</span>
                       </li>
@@ -1048,12 +1296,11 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
         </Card>
 
         {/* 4 · Transition rules */}
-        <Card>
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
             <span className="text-sm font-medium">4 · Transition rules</span>
             <p className="text-xs text-muted-foreground">
-              When it applies, how entitlements cascade, how long removed features linger, and
-              which notification the tenant receives.
+              When it applies, how entitlements cascade, how long removed features linger, and which notification the tenant receives.
             </p>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -1065,11 +1312,12 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     type="button"
                     aria-pressed={effective === "immediate"}
                     onClick={() => setEffective("immediate")}
-                    className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    className={cn(
+                      "rounded-md border px-3 py-2 text-start text-xs font-medium transition-colors",
                       effective === "immediate"
                         ? "border-primary bg-primary/5 text-foreground"
-                        : "border-border text-muted-foreground hover:bg-muted/60"
-                    }`}
+                        : "border-border text-muted-foreground hover:bg-muted/60",
+                    )}
                   >
                     Immediately (prorated)
                   </button>
@@ -1077,11 +1325,12 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                     type="button"
                     aria-pressed={effective === "cycle"}
                     onClick={() => setEffective("cycle")}
-                    className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                    className={cn(
+                      "rounded-md border px-3 py-2 text-start text-xs font-medium transition-colors",
                       effective === "cycle"
                         ? "border-primary bg-primary/5 text-foreground"
-                        : "border-border text-muted-foreground hover:bg-muted/60"
-                    }`}
+                        : "border-border text-muted-foreground hover:bg-muted/60",
+                    )}
                   >
                     Next billing cycle
                   </button>
@@ -1092,7 +1341,12 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                   <Label htmlFor="cascade-switch" className="text-xs text-muted-foreground">
                     Entitlement cascade
                   </Label>
-                  <Switch id="cascade-switch" checked={cascade} onCheckedChange={setCascade} />
+                  <Switch
+                    id="cascade-switch"
+                    aria-label="Toggle entitlement cascade"
+                    checked={cascade}
+                    onCheckedChange={setCascade}
+                  />
                 </div>
                 <p className="text-[11px] text-muted-foreground">
                   {cascade
@@ -1141,12 +1395,11 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
         </Card>
 
         {/* 5 · Tenant-facing preview */}
-        <Card>
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
             <span className="text-sm font-medium">5 · Tenant-facing preview</span>
             <p className="text-xs text-muted-foreground">
-              Exactly what {tenant.name} will see, rendered with their branding — review before
-              confirming.
+              Preview of what {tenant.name} receives, rendered with their branding.
             </p>
           </CardHeader>
           <CardContent>
@@ -1175,29 +1428,48 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
               </p>
               <Separator className="my-3" />
               <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                <Bell className="h-3 w-3" /> Sent via “{template.label}” ·{" "}
+                <Bell className="h-3 w-3" /> Sent via &ldquo;{template.label}&rdquo; ·{" "}
                 {effective === "immediate" ? "on confirm" : "at cycle rollover"}
               </p>
             </div>
           </CardContent>
         </Card>
 
-        {/* R3-04 — scheduled change already on file for this tenant */}
+        {/* Scheduled change already on file */}
         {scheduled ? (
-          <div className="rounded-lg border bg-muted/40 px-4 py-3 text-xs text-muted-foreground">
-            Scheduled: {currentPlan.name} →{" "}
-            {plans.find((p) => p.id === scheduled.plan)?.name ?? scheduled.plan} on{" "}
-            {new Date(scheduled.scheduledFor).toLocaleDateString()} — applies automatically
-            when due (saved on the tenant record).
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center gap-1.5 text-amber-900 dark:text-amber-200">
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              <span>Scheduled:</span>
+              <span className="font-medium">{currentPlan.name}</span>
+              <ArrowRight className="h-3 w-3 rtl:rotate-180" aria-hidden="true" />
+              <span className="font-medium">
+                {plans.find((p) => p.id === scheduled.plan)?.name ?? scheduled.plan}
+              </span>
+              <span>
+                on {new Date(scheduled.scheduledFor).toLocaleDateString()} — applies automatically when due.
+              </span>
+            </div>
+            {canManage ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 border-amber-600/40 text-xs"
+                onClick={handleCancelScheduledPlan}
+              >
+                <Trash2 className="h-3 w-3" /> Cancel scheduled plan
+              </Button>
+            ) : null}
           </div>
         ) : null}
 
         {/* 6 · Confirm */}
-        <Card>
+        <Card className="border-border/80">
           <CardContent className="flex flex-col gap-3 pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <label className="flex max-w-2xl items-start gap-2 text-xs cursor-pointer">
+            <label className="flex max-w-2xl cursor-pointer items-start gap-2 text-xs">
               <Checkbox
                 checked={acknowledged}
+                disabled={!canManage}
                 onCheckedChange={(v) => setAcknowledged(v === true)}
                 className="mt-0.5 shrink-0"
               />
@@ -1205,17 +1477,17 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 I understand this changes {tenant.name} from {currentPlan.name} to{" "}
                 {targetPlan.name}
                 {effective === "immediate"
-                  ? `, takes effect immediately, and applies a net ${
+                  ? `, takes effect immediately, generates a prorated invoice (${
                       netProration >= 0 ? "charge" : "credit"
-                    } of ${formatCurrency(Math.abs(netProration))} on the next invoice`
-                  : ", and takes effect at the next billing cycle"}
+                    } of ${formatCurrency(Math.abs(netProration))}),`
+                  : ", takes effect at the next billing cycle,"}
                 {direction === "downgrade" && graceDays > 0
-                  ? `. Removed features stay available for ${graceDays} days`
-                  : ""}
-                . Entitlements re-provision {cascade ? "automatically" : "manually"}.
+                  ? ` keeps removed features active for ${graceDays} days,`
+                  : ""}{" "}
+                and re-provisions entitlements {cascade ? "automatically" : "manually"}.
               </span>
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => navigate("plans")}>
                 Cancel
               </Button>
@@ -1223,13 +1495,15 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
                 disabled={!canConfirm}
                 onClick={() => setConfirmDialogOpen(true)}
                 title={
-                  isCurrent
-                    ? "That is already the current plan"
-                    : violations.length > 0
-                      ? "Usage exceeds the target plan's limits"
-                      : !acknowledged
-                        ? "Tick the acknowledgment to confirm you understand the change"
-                        : undefined
+                  !canManage
+                    ? "Read-only access — billing manage permission required"
+                    : isCurrent
+                      ? "That is already the current plan"
+                      : violations.length > 0
+                        ? "Usage exceeds the target plan's limits"
+                        : !acknowledged
+                          ? "Tick the acknowledgment to confirm you understand the change"
+                          : undefined
                 }
               >
                 {isCurrent
@@ -1245,18 +1519,21 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
         <SensitiveActionDialog
           open={confirmDialogOpen}
           onOpenChange={setConfirmDialogOpen}
-          actionKey="console.plan_transition_applied"
+          actionKey={requiresTwoOperator ? "plans.transition_apply" : "console.plan_transition_applied"}
+          twoOperator={requiresTwoOperator}
           tenantId={tenant.id}
           title={`${effective === "immediate" ? "Apply" : "Schedule"} plan transition — ${tenant.name}`}
           consequence={
             effective === "immediate"
               ? `Moves ${tenant.name} from ${currentPlan.name} to ${targetPlan.name} immediately with net invoice ${
                   netProration >= 0 ? "charge" : "credit"
-                } of ${formatCurrency(Math.abs(netProration))}.`
+                } of ${formatCurrency(Math.abs(netProration))}.${
+                  requiresTwoOperator ? " Requires peer Finance approval before executing." : ""
+                }`
               : `Schedules ${tenant.name} to move from ${currentPlan.name} to ${targetPlan.name} at the next billing cycle.`
           }
           blastRadius={[
-            `Plan tier: ${currentPlan.name} (${formatCurrency(currentPlan.priceMonthly)}/mo) → ${targetPlan.name} (${formatCurrency(targetPlan.priceMonthly)}/mo)`,
+            `Plan tier: ${currentPlan.name} (${formatCurrency(currentPlan.priceMonthly)}/mo) to ${targetPlan.name} (${formatCurrency(targetPlan.priceMonthly)}/mo)`,
             selectedAddons.length > 0
               ? `Module add-ons enabled: ${selectedAddons.map((a) => a.label).join(", ")}`
               : "No extra module add-ons attached",
@@ -1265,6 +1542,11 @@ export function PlanTransitionPage({ params }: { params: Record<string, string> 
           ]}
           beforeState={beforeStateSnapshot}
           afterState={afterStateSnapshot}
+          approvalPayload={{
+            tenantId: tenant.id,
+            targetPlanId: targetPlan.id,
+            enabledModules: mergedEnabledModules,
+          }}
           requireReason
           onExecute={(reason) => executePlanTransition(reason)}
         />

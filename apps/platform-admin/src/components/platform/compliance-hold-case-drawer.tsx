@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Clock,
@@ -98,6 +98,7 @@ interface ComplianceHoldCaseDrawerProps {
   onOpenChange: (open: boolean) => void;
   actorName: string;
   onReleased?: (payout: PlatformPayout) => void;
+  readOnly?: boolean;
 }
 
 export function ComplianceHoldCaseDrawer({
@@ -106,6 +107,7 @@ export function ComplianceHoldCaseDrawer({
   onOpenChange,
   actorName,
   onReleased,
+  readOnly = false,
 }: ComplianceHoldCaseDrawerProps) {
   const payouts = usePayouts();
   const payout = payoutId ? payouts.find((p) => p.id === payoutId) ?? null : null;
@@ -118,6 +120,18 @@ export function ComplianceHoldCaseDrawer({
   const [previewedIds, setPreviewedIds] = useState<Set<string>>(() => new Set());
   const [releaseNote, setReleaseNote] = useState("");
   const [holdNote, setHoldNote] = useState("Compliance KYC/AML verification required");
+
+  // Reset case-local state whenever the active payout changes to prevent cross-case leaks.
+  useEffect(() => {
+    setDocType("bank-proof");
+    setReqMessage(DOC_TYPE_OPTIONS[0].defaultMessage);
+    setUploadFilename(DOC_TYPE_OPTIONS[0].sampleFile);
+    setUploadSummary(DOC_TYPE_OPTIONS[0].sampleSummary);
+    setPreviewDoc(null);
+    setPreviewedIds(new Set());
+    setReleaseNote("");
+    setHoldNote("Compliance KYC/AML verification required");
+  }, [payoutId]);
 
   const handleDocTypeChange = (next: ComplianceDocType) => {
     setDocType(next);
@@ -132,7 +146,7 @@ export function ComplianceHoldCaseDrawer({
   if (!payout) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="w-full sm:max-w-xl overflow-y-auto">
+        <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
           <SheetHeader>
             <SheetTitle>Compliance Case Resolution</SheetTitle>
             <SheetDescription>Select a payout case to review compliance evidence.</SheetDescription>
@@ -268,7 +282,7 @@ export function ComplianceHoldCaseDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-full sm:max-w-xl overflow-y-auto">
+      <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
         <SheetHeader className="pb-3">
           <div className="flex flex-wrap items-center gap-2 pe-6">
             <Gavel className="h-4 w-4 text-primary" />

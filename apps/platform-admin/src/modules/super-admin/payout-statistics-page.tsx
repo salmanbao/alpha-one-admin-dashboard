@@ -1,54 +1,42 @@
 "use client";
 
 /**
- * Payout Statistics — R9 W6 UC-P2.
- *
- * Verifiable cross-tenant payout aggregates, computed from the same
- * payout intake rows every other platform surface reads (`payouts` in
- * lib/platform/mock-data) — nothing is entered by hand, so the numbers
- * reconcile: the page recomputes the grand totals two independent ways
- * (row-wise vs per-tenant) and shows the tie-out explicitly.
- *
- * Contents:
- *   • headline cards — total paid per currency, on-time %, paid count;
- *   • per-tenant table — paid count/total, on-time %, avg days to pay,
- *     in-flight and rejected rows;
- *   • published methodology note — what is counted, what is excluded,
- *     how "on-time" is defined (≤ 7 days from request to payment);
- *   • print action — opens the browser print dialog (no fake file
- *     download); the action writes a Platform Audit Log row (R10: the
- *     UI claims it is logged, so it IS logged).
- *
- * Currency honesty: amounts are reported in their payout currency —
- * no FX conversion is invented for a demo. Footer labels the figures
- * as simulated aggregates.
+ * Payout Statistics — Terra Operations Control Plane.
+ * Verifiable cross-tenant payout aggregates derived live from the payout
+ * and tenant stores, with dynamic per-currency tie-out, audited CSV export,
+ * and cleaned print handling.
  */
 
-import { useMemo, useState } from "react";
-import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { PageAsyncBoundary } from "@/components/platform/guards";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Page, PageContent } from "@/components/platform/page";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { formatCurrency } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { toast } from "@/hooks/use-toast";
 import { usePayouts, type PlatformPayout } from "@/lib/platform/payout-store";
 import { useTenants } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
+import { cn } from "@/lib/utils";
 import {
-  DollarSign,
-  Printer,
-  CheckCircle2,
-  Timer,
-  ClipboardList,
   AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardList,
+  DollarSign,
+  Download,
+  Lock,
+  Printer,
+  Sparkles,
+  Timer,
 } from "lucide-react";
 
-/** On-time definition: paid within 7 days of the request. */
 const ON_TIME_DAYS = 7;
 const DAY_MS = 86_400_000;
 
@@ -62,21 +50,28 @@ const isOnTime = (p: PlatformPayout): boolean => {
   return p.status === "paid" && d !== null && d <= ON_TIME_DAYS;
 };
 
+function formatCurrencyTotals(totals: Record<string, number>): string {
+  const entries = Object.entries(totals).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length === 0) return "—";
+  return entries.map(([cur, amt]) => formatCurrency(amt, cur)).join(" · ");
+}
+
 interface TenantStat {
   tenantId: string;
   name: string;
   plan: string;
-  currency: string;
   paid: number;
-  paidTotal: number;
+  paidByCurrency: Record<string, number>;
+  primaryPaidSort: number;
   onTime: number;
   onTimePct: number | null;
   avgDays: number | null;
   inFlight: number;
   rejected: number;
+  failed: number;
+  cancelled: number;
 }
 
-/** Per-tenant aggregates — derived reactively from the live payout & tenant stores. */
 function buildStats(
   activePayouts: PlatformPayout[],
   activeTenants: TenantContext[],
@@ -85,99 +80,168 @@ function buildStats(
     .filter((t) => t.id !== "platform")
     .map((t) => {
       const rows = activePayouts.filter((p) => p.tenantId === t.id);
-    const paid = rows.filter((p) => p.status === "paid");
-    const onTime = paid.filter(isOnTime);
-    const days = paid.map(processingDays).filter((d): d is number => d !== null);
-    const currency = paid[0]?.currency ?? rows[0]?.currency ?? "USD";
-    return {
-      tenantId: t.id,
-      name: t.name,
-      plan: t.plan,
-      currency,
-      paid: paid.length,
-      paidTotal: paid.reduce((s, p) => s + p.amount, 0),
-      onTime: onTime.length,
-      onTimePct: paid.length > 0 ? Math.round((onTime.length / paid.length) * 100) : null,
-      avgDays:
-        days.length > 0
-        ? Math.round((days.reduce((s, d) => s + d, 0) / days.length) * 10) / 10
-        : null,
-      inFlight: rows.filter(
-        (p) => p.status === "pending" || p.status === "approved" || p.status === "processing",
-      ).length,
-      rejected: rows.filter((p) => p.status === "rejected").length,
-    };
-  });
+      const paid = rows.filter((p) => p.status === "paid");
+      const onTime = paid.filter(isOnTime);
+      const days = paid.map(processingDays).filter((d): d is number => d !== null);
+      const paidByCurrency: Record<string, number> = {};
+      for (const p of paid) {
+        paidByCurrency[p.currency] = (paidByCurrency[p.currency] ?? 0) + p.amount;
+      }
+      const primaryPaidSort = paidByCurrency.USD ?? Object.values(paidByCurrency)[0] ?? 0;
+
+      return {
+        tenantId: t.id,
+        name: t.name,
+        plan: t.plan,
+        paid: paid.length,
+        paidByCurrency,
+        primaryPaidSort,
+        onTime: onTime.length,
+        onTimePct: paid.length > 0 ? Math.round((onTime.length / paid.length) * 100) : null,
+        avgDays:
+          days.length > 0
+            ? Math.round((days.reduce((s, d) => s + d, 0) / days.length) * 10) / 10
+            : null,
+        inFlight: rows.filter(
+          (p) =>
+            p.status === "pending" ||
+            p.status === "approved" ||
+            p.status === "processing" ||
+            p.status === "on-hold",
+        ).length,
+        rejected: rows.filter((p) => p.status === "rejected").length,
+        failed: rows.filter((p) => p.status === "failed").length,
+        cancelled: rows.filter((p) => p.status === "cancelled").length,
+      };
+    });
 }
 
 export function PayoutStatisticsPage() {
-  const {
-    data: hydrated,
-    loading,
-    error,
-    retry,
-  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 350 }), []);
   const { user, navigate } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const canApprove = !isReadOnly && can(["*", "payout.approve", "payout.*"], user);
+  const canReadTenants = can(["*", "platform.tenants.read", "platform.tenants.manage"], user);
+
   const [printing, setPrinting] = useState(false);
+  const printTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (printTimerRef.current !== null) {
+        window.clearTimeout(printTimerRef.current);
+      }
+    };
+  }, []);
+
   const payouts = usePayouts();
   const tenants = useTenants();
 
   const stats = useMemo(() => buildStats(payouts, tenants), [payouts, tenants]);
 
-  /* Headline aggregates — computed row-wise, then re-derived per tenant
-   * for the tie-out (the acceptance: stats reconcile with intake rows). */
   const totals = useMemo(() => {
     const paidRows = payouts.filter((p) => p.status === "paid");
-    const usd = paidRows.filter((p) => p.currency === "USD");
-    const gbp = paidRows.filter((p) => p.currency === "GBP");
     const onTime = paidRows.filter(isOnTime);
+
     const statusCounts = {
       paid: paidRows.length,
       approved: payouts.filter((p) => p.status === "approved").length,
       processing: payouts.filter((p) => p.status === "processing").length,
       pending: payouts.filter((p) => p.status === "pending").length,
+      onHold: payouts.filter((p) => p.status === "on-hold").length,
       rejected: payouts.filter((p) => p.status === "rejected").length,
+      failed: payouts.filter((p) => p.status === "failed").length,
+      cancelled: payouts.filter((p) => p.status === "cancelled").length,
     };
-    const rowWiseUsd = usd.reduce((s, p) => s + p.amount, 0);
-    const rowWiseGbp = gbp.reduce((s, p) => s + p.amount, 0);
-    const tenantWiseUsd = stats
-      .filter((s) => s.currency === "USD")
-      .reduce((s, x) => s + x.paidTotal, 0);
-    const tenantWiseGbp = stats
-      .filter((s) => s.currency === "GBP")
-      .reduce((s, x) => s + x.paidTotal, 0);
+
+    const rowWiseByCurrency: Record<string, number> = {};
+    for (const p of paidRows) {
+      rowWiseByCurrency[p.currency] = (rowWiseByCurrency[p.currency] ?? 0) + p.amount;
+    }
+
+    const tenantWiseByCurrency: Record<string, number> = {};
+    for (const s of stats) {
+      for (const [cur, amt] of Object.entries(s.paidByCurrency)) {
+        tenantWiseByCurrency[cur] = (tenantWiseByCurrency[cur] ?? 0) + amt;
+      }
+    }
+
+    const currencies = [
+      ...new Set([...Object.keys(rowWiseByCurrency), ...Object.keys(tenantWiseByCurrency)]),
+    ].sort((a, b) => a.localeCompare(b));
+
+    const totalsMatch = currencies.every(
+      (cur) => Math.abs((rowWiseByCurrency[cur] ?? 0) - (tenantWiseByCurrency[cur] ?? 0)) < 0.01,
+    );
+
+    const sumStatusCounts =
+      statusCounts.paid +
+      statusCounts.approved +
+      statusCounts.processing +
+      statusCounts.pending +
+      statusCounts.onHold +
+      statusCounts.rejected +
+      statusCounts.failed +
+      statusCounts.cancelled;
+
+    const rowsMatch =
+      stats.reduce((s, x) => s + x.paid, 0) === statusCounts.paid &&
+      sumStatusCounts === payouts.length;
+
+    const inFlightTotal =
+      statusCounts.pending + statusCounts.approved + statusCounts.processing + statusCounts.onHold;
+
     return {
       statusCounts,
-      paidTotalUsd: rowWiseUsd,
-      paidTotalGbp: rowWiseGbp,
+      currencies,
+      rowWiseByCurrency,
       onTimePct:
-        paidRows.length > 0
-          ? Math.round((onTime.length / paidRows.length) * 100)
-          : null,
+        paidRows.length > 0 ? Math.round((onTime.length / paidRows.length) * 100) : null,
       paidCount: paidRows.length,
+      inFlightTotal,
+      exceptionsTotal: statusCounts.failed + statusCounts.onHold,
       intakeRows: payouts.length,
-      /* Tie-out: both derivations must agree (and rows must add up). */
-      totalsMatch:
-        Math.abs(rowWiseUsd - tenantWiseUsd) < 0.01 &&
-        Math.abs(rowWiseGbp - tenantWiseGbp) < 0.01,
-      rowsMatch:
-        stats.reduce((s, x) => s + x.paid, 0) === statusCounts.paid &&
-        statusCounts.paid +
-          statusCounts.approved +
-          statusCounts.processing +
-          statusCounts.pending +
-          statusCounts.rejected +
-          payouts.filter(
-            (p) =>
-              p.status === "on-hold" ||
-              p.status === "failed" ||
-              p.status === "cancelled",
-          ).length ===
-          payouts.length,
+      totalsMatch,
+      rowsMatch,
+      reconciled: totalsMatch && rowsMatch,
     };
   }, [stats, payouts]);
 
+  const handleExport = () => {
+    exportToCsv(
+      stats,
+      [
+        { key: "tenantId", header: "Tenant ID", value: (r) => r.tenantId },
+        { key: "tenant", header: "Tenant", value: (r) => r.name },
+        { key: "plan", header: "Plan", value: (r) => r.plan },
+        { key: "paid", header: "Paid Count", value: (r) => r.paid },
+        ...totals.currencies.map((cur) => ({
+          key: `paid_${cur}`,
+          header: `Total Paid (${cur})`,
+          value: (r: TenantStat) => r.paidByCurrency[cur] ?? 0,
+        })),
+        { key: "onTimePct", header: `On-Time % (<= ${ON_TIME_DAYS}d)`, value: (r) => r.onTimePct ?? "n/a" },
+        { key: "avgDays", header: "Avg Days to Pay", value: (r) => r.avgDays ?? "n/a" },
+        { key: "inFlight", header: "In Flight (incl. on-hold)", value: (r) => r.inFlight },
+        { key: "rejected", header: "Rejected", value: (r) => r.rejected },
+        { key: "failed", header: "Failed", value: (r) => r.failed },
+        { key: "cancelled", header: "Cancelled", value: (r) => r.cancelled },
+      ],
+      `payout-statistics-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    if (stats.length === 0) return;
+    recordAudit({
+      actor: user.name,
+      action: "payout-stats.csv_exported",
+      target: "payout-statistics",
+      severity: "info",
+      detail: `Exported payout statistics for ${stats.length} tenant(s) across ${totals.currencies.join(", ") || "no currencies"}.`,
+    });
+  };
+
   const printReport = () => {
+    if (printTimerRef.current !== null) {
+      window.clearTimeout(printTimerRef.current);
+    }
     setPrinting(true);
     recordAudit({
       actor: user.name,
@@ -186,18 +250,19 @@ export function PayoutStatisticsPage() {
       severity: "info",
       detail:
         `Printed cross-tenant payout statistics — ${stats.length} tenants, ` +
-        `${totals.intakeRows} intake rows, paid ${totals.paidCount} ` +
-        `(${totals.statusCounts.paid} paid / ${totals.statusCounts.pending} pending / ` +
-        `${totals.statusCounts.rejected} rejected), on-time ${totals.onTimePct ?? "n/a"}%.`,
+        `${totals.intakeRows} intake rows (${totals.statusCounts.paid} paid / ${totals.inFlightTotal} in-flight / ` +
+        `${totals.statusCounts.rejected} rejected / ${totals.statusCounts.failed} failed / ` +
+        `${totals.statusCounts.cancelled} cancelled), on-time ${totals.onTimePct ?? "n/a"}%.`,
     });
     toast({
       title: "Print view ready",
-      description: "Opening your browser print dialog — choose “Save as PDF” to keep a copy.",
+      description: "Opening your browser print dialog — choose Save as PDF to keep a copy.",
     });
-    window.setTimeout(() => {
+    printTimerRef.current = window.setTimeout(() => {
+      printTimerRef.current = null;
       window.print();
       setPrinting(false);
-    }, 350);
+    }, 250);
   };
 
   const columns: Column<TenantStat>[] = [
@@ -207,7 +272,7 @@ export function PayoutStatisticsPage() {
       cell: (r) => (
         <div>
           <p className="text-sm font-medium">{r.name}</p>
-          <p className="text-[11px] text-muted-foreground">{r.tenantId}</p>
+          <p className="font-mono text-[11px] text-muted-foreground">{r.tenantId}</p>
         </div>
       ),
       sortValue: (r) => r.name,
@@ -215,34 +280,44 @@ export function PayoutStatisticsPage() {
     {
       key: "plan",
       header: "Plan",
-      cell: (r) => <Badge variant="outline">{r.plan}</Badge>,
+      cell: (r) => <Badge variant="outline" className="text-[10px] capitalize">{r.plan}</Badge>,
       sortValue: (r) => r.plan,
     },
     {
       key: "paid",
       header: "Paid",
       numeric: true,
-      cell: (r) => r.paid,
+      cell: (r) => <span className="font-mono tabular-nums">{r.paid}</span>,
       sortValue: (r) => r.paid,
     },
     {
       key: "total",
-      header: "Total paid",
+      header: "Total Paid",
       numeric: true,
       cell: (r) => (
-        <span className="font-medium">{formatCurrency(r.paidTotal, r.currency)}</span>
+        <span className="font-mono text-xs font-medium tabular-nums">
+          {formatCurrencyTotals(r.paidByCurrency)}
+        </span>
       ),
-      sortValue: (r) => r.paidTotal,
+      sortValue: (r) => r.primaryPaidSort,
     },
     {
       key: "ontime",
-      header: `On-time (≤${ON_TIME_DAYS}d)`,
+      header: `On-time (<= ${ON_TIME_DAYS}d)`,
       numeric: true,
       cell: (r) =>
         r.onTimePct === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          <Badge variant={r.onTimePct >= 90 ? "default" : "outline"}>
+          <Badge
+            variant="outline"
+            className={cn(
+              "font-mono text-[10px] tabular-nums",
+              r.onTimePct >= 90
+                ? "border-emerald-600/30 bg-emerald-500/10 text-emerald-800 dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-300"
+                : "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
+            )}
+          >
             {r.onTimePct}%
           </Badge>
         ),
@@ -250,169 +325,291 @@ export function PayoutStatisticsPage() {
     },
     {
       key: "avg",
-      header: "Avg days to pay",
+      header: "Avg Days",
       numeric: true,
       cell: (r) =>
         r.avgDays === null ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          `${r.avgDays} d`
+          <span className="font-mono text-xs tabular-nums">{r.avgDays} d</span>
         ),
       sortValue: (r) => r.avgDays ?? -1,
     },
     {
       key: "inflight",
-      header: "In flight",
+      header: "In Flight",
       numeric: true,
-      cell: (r) => r.inFlight,
+      cell: (r) => <span className="font-mono tabular-nums">{r.inFlight}</span>,
       sortValue: (r) => r.inFlight,
     },
     {
-      key: "rejected",
-      header: "Rejected",
+      key: "exceptions",
+      header: "Rej / Fail / Cxl",
       numeric: true,
-      cell: (r) => r.rejected,
-      sortValue: (r) => r.rejected,
+      cell: (r) => (
+        <span className="font-mono text-xs tabular-nums text-muted-foreground">
+          {r.rejected} /{" "}
+          <span className={r.failed > 0 ? "font-semibold text-rose-700 dark:text-rose-400" : ""}>
+            {r.failed}
+          </span>{" "}
+          / {r.cancelled}
+        </span>
+      ),
+      sortValue: (r) => r.rejected + r.failed + r.cancelled,
     },
   ];
 
   const sc = totals.statusCounts;
 
   return (
-    <Page>
-      <PageHeader
-        title="Payout Statistics"
-        description="Cross-tenant payout aggregates computed from the payout intake rows — published methodology, tie-out included."
-        icon={DollarSign}
-        actions={
-          <Button onClick={printReport} disabled={printing} aria-label="Print payout statistics">
-            <Printer className="me-2 h-4 w-4" />
-            {printing ? "Opening print dialog…" : "Print report"}
-          </Button>
-        }
-      />
-      <PageContent>
-        <PageAsyncBoundary
-          loading={loading}
-          error={error}
-          onRetry={retry}
-          hasData={hydrated !== undefined}
-          loadingLabel="Loading payout statistics…"
-        >
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard
-              label="Total paid (USD)"
-              value={formatCurrency(totals.paidTotalUsd, "USD")}
-              icon={DollarSign}
-              tone="positive"
-            />
-            <MetricCard
-              label="Total paid (GBP)"
-              value={formatCurrency(totals.paidTotalGbp, "GBP")}
-              icon={DollarSign}
-            />
-            <MetricCard
-              label={`On-time (≤${ON_TIME_DAYS} days)`}
-              value={totals.onTimePct === null ? "n/a" : `${totals.onTimePct}%`}
-              icon={Timer}
-              tone={
-                totals.onTimePct === null
-                  ? "default"
-                  : totals.onTimePct >= 90
-                    ? "positive"
-                    : "warning"
-              }
-            />
-            <MetricCard
-              label="Paid payouts"
-              value={`${totals.paidCount} / ${totals.intakeRows}`}
-              icon={ClipboardList}
-            />
-          </div>
-
-          {/* Reconciliation — the aggregates are re-derived per tenant and
-              must tie back to the intake rows before we publish them. */}
-          <Card>
-            <CardContent className="p-4">
-              <div className="flex flex-wrap items-start gap-3">
-                <CheckCircle2
-                  className={`mt-0.5 h-4 w-4 shrink-0 ${
-                    totals.totalsMatch && totals.rowsMatch
-                      ? "text-emerald-600"
-                      : "text-rose-600"
-                  }`}
-                  aria-hidden
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  totals.reconciled
+                    ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+                    : "border-rose-600/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    totals.reconciled
+                      ? "bg-emerald-600 dark:bg-emerald-400"
+                      : "bg-rose-600 dark:bg-rose-400",
+                  )}
                 />
-                <div className="min-w-0 flex-1 text-xs">
-                  <p className="font-semibold">
-                    Reconciles with intake rows
-                    {totals.totalsMatch && totals.rowsMatch ? " ✓" : " — mismatch"}
-                  </p>
-                  <p className="mt-1 text-muted-foreground">
-                    {totals.intakeRows} intake rows = {sc.paid} paid + {sc.approved}{" "}
-                    approved + {sc.processing} processing + {sc.pending} pending +{" "}
-                    {sc.rejected} rejected. Row-wise totals vs per-tenant totals:{" "}
-                    {formatCurrency(totals.paidTotalUsd, "USD")} /{" "}
-                    {formatCurrency(totals.paidTotalGbp, "GBP")} both ways
-                    {totals.totalsMatch ? " ✓" : " ✗"}; {totals.paidCount} paid rows
-                    distributed across {stats.filter((s) => s.paid > 0).length} tenant(s)
-                    {totals.rowsMatch ? " ✓" : " ✗"}.
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                {totals.reconciled
+                  ? `Reconciled across ${totals.intakeRows} rows`
+                  : "Reconciliation mismatch detected"}
+              </span>
+              {!canApprove ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
 
-          <DataTable<TenantStat>
-            columns={columns}
-            data={stats}
-            rowKey={(r) => r.tenantId}
-            onRowClick={(r) => navigate("tenant-detail", { id: r.tenantId })}
-            searchableText={(r) => `${r.name} ${r.tenantId} ${r.plan}`}
-            searchPlaceholder="Search tenants…"
-            pageSize={10}
-            emptyTitle="No payout rows"
-            emptyDescription="No intake rows match the current filters."
-          />
-
-          {/* Published methodology — what is and is not counted. */}
-          <Card>
-            <CardHeader className="pb-2">
-              <p className="text-sm font-semibold">Methodology (published)</p>
-            </CardHeader>
-            <CardContent className="space-y-2 text-xs text-muted-foreground">
-              <p>
-                <span className="font-medium text-foreground">Counted:</span> every payout
-                intake row on this platform ({totals.intakeRows} rows across{" "}
-                {stats.length} tenants). “Total paid” sums rows with status{" "}
-                <code>paid</code> only. “On-time” counts paid rows whose payment landed{" "}
-                <code>{ON_TIME_DAYS} days or less</code> after the request
-                (createdAt → processedAt); the denominator is paid rows only.
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Payout Statistics
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Live cross-tenant payout aggregates with dynamic native-currency tie-out, on-time SLA rates, and published methodology.
               </p>
-              <p>
-                <span className="font-medium text-foreground">Excluded:</span> pending,
-                approved, processing and rejected rows (never settled — they appear in
-                “In flight” / “Rejected” columns instead); trader profit-split
-                percentages; fees, refunds and chargebacks; affiliate commissions.
-                Amounts are reported in their payout currency — no FX conversion is
-                applied, so USD and GBP totals are never added together.
-              </p>
-              <p>
-                <span className="font-medium text-foreground">Verification:</span> totals
-                are computed twice — once row-by-row, once per tenant — and the tie-out
-                above must agree before the figures are shown. Average days-to-pay is the
-                mean of paid rows&apos; processing time, rounded to one decimal.
-              </p>
-            </CardContent>
-          </Card>
-
-          <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3 text-xs text-muted-foreground">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden />
-            <span>
-              Totals and tie-out checks above are computed live from all cross-tenant payout intake records.
-            </span>
+            </div>
           </div>
-        </PageAsyncBoundary>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExport}
+              disabled={stats.length === 0}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={printReport}
+              disabled={printing}
+              aria-label="Print payout statistics"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              {printing ? "Preparing…" : "Print report"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+            </Button>
+          </div>
+        </header>
+
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Payout statistics summary"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Total Paid (By Currency)</span>
+              <DollarSign className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {formatCurrencyTotals(totals.rowWiseByCurrency)}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {totals.currencies.length} active currenc{totals.currencies.length === 1 ? "y" : "ies"} (no FX sum)
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">On-Time ({ON_TIME_DAYS}d SLA)</span>
+              <Timer
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  totals.onTimePct === null
+                    ? "text-muted-foreground"
+                    : totals.onTimePct >= 90
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-amber-600 dark:text-amber-400",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {totals.onTimePct === null ? "n/a" : `${totals.onTimePct}%`}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Denominator: {totals.paidCount} settled payout{totals.paidCount === 1 ? "" : "s"}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Paid / Total Intake</span>
+              <ClipboardList className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {totals.paidCount} / {totals.intakeRows}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Across {stats.length} active tenant{stats.length === 1 ? "" : "s"}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">In-Flight &amp; Failed</span>
+              <AlertTriangle
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  totals.exceptionsTotal > 0
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-muted-foreground",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {totals.inFlightTotal} · {sc.failed}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {sc.onHold} on hold · {sc.rejected} rejected · {sc.cancelled} cancelled
+            </p>
+          </div>
+        </section>
+
+        {/* ══ ZONE 3: Reconciliation Tie-Out Banner ══ */}
+        <Card className="border-border/80">
+          <CardContent className="p-4">
+            <div className="flex flex-wrap items-start gap-3">
+              <CheckCircle2
+                className={cn(
+                  "mt-0.5 h-4 w-4 shrink-0",
+                  totals.reconciled
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-rose-600 dark:text-rose-400",
+                )}
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1 text-xs">
+                <p className="font-semibold text-foreground">
+                  {totals.reconciled
+                    ? "Reconciles with live intake rows"
+                    : "Reconciliation mismatch — review intake data"}
+                </p>
+                <p className="mt-1 font-mono tabular-nums text-muted-foreground">
+                  {totals.intakeRows} = {sc.paid} paid + {sc.approved} approved + {sc.processing}{" "}
+                  processing + {sc.pending} pending + {sc.onHold} on-hold + {sc.rejected} rejected
+                  + {sc.failed} failed + {sc.cancelled} cancelled.
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Dynamic currency tie-out ({totals.currencies.join(", ") || "none"}):{" "}
+                  <span className="font-mono tabular-nums">
+                    {formatCurrencyTotals(totals.rowWiseByCurrency)}
+                  </span>{" "}
+                  row-wise vs per-tenant {totals.totalsMatch ? "(matched)" : "(mismatch)"};{" "}
+                  {totals.paidCount} paid rows across {stats.filter((s) => s.paid > 0).length}{" "}
+                  tenant(s) {totals.rowsMatch ? "(matched)" : "(mismatch)"}.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* ══ ZONE 4: Per-Tenant Breakdown Table ══ */}
+        <Card className="border-border/80">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">Per-tenant payout performance</CardTitle>
+            <CardDescription className="text-xs">
+              {canReadTenants
+                ? "Select a tenant row to inspect tenant billing and payout details."
+                : "Read-only aggregate table (tenant drill-through requires tenant read permission)."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="min-w-0">
+            <DataTable<TenantStat>
+              columns={columns}
+              data={stats}
+              rowKey={(r) => r.tenantId}
+              onRowClick={
+                canReadTenants ? (r) => navigate("tenant-detail", { id: r.tenantId }) : undefined
+              }
+              searchableText={(r) => `${r.name} ${r.tenantId} ${r.plan}`}
+              searchPlaceholder="Search tenants…"
+              pageSize={10}
+              emptyTitle="No payout rows"
+              emptyDescription="No intake rows match the current dataset."
+            />
+          </CardContent>
+        </Card>
+
+        {/* ══ ZONE 5: Published Methodology ══ */}
+        <Card className="border-border/80">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-semibold">Methodology (published)</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs text-muted-foreground">
+            <p>
+              <span className="font-medium text-foreground">Counted:</span> every payout intake row
+              on this platform ({totals.intakeRows} rows across {stats.length} tenants). Total paid
+              sums rows with status <code>paid</code> only. On-time counts paid rows whose payment
+              landed within <code>{ON_TIME_DAYS} days</code> (
+              <span className="inline-flex items-center gap-1 font-mono">
+                createdAt
+                <ArrowRight className="inline h-3 w-3 rtl:rotate-180" aria-hidden="true" />
+                processedAt
+              </span>
+              ); the denominator is paid rows only.
+            </p>
+            <p>
+              <span className="font-medium text-foreground">In-flight &amp; exceptions:</span>{" "}
+              pending, approved, processing, and on-hold rows are counted under In Flight. Rejected
+              (operator decision), failed (rail outcome), and cancelled (operator cancellation) are
+              tracked separately so denominators stay accurate.
+            </p>
+            <p>
+              <span className="font-medium text-foreground">Currency integrity:</span> amounts are
+              grouped per native payout currency across both row-wise and per-tenant calculations —
+              no synthetic FX conversion is applied.
+            </p>
+          </CardContent>
+        </Card>
       </PageContent>
     </Page>
   );

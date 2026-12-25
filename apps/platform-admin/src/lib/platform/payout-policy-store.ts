@@ -12,8 +12,8 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { recordAudit } from "./console-store";
-import { tenants } from "./mock-data";
+import { recordAudit, type ApprovalRequest } from "./console-store";
+import { readTenants } from "./tenant-store";
 
 /** Global default payout policy (applies to all tenants unless overridden). */
 export interface GlobalPayoutPolicy {
@@ -136,18 +136,39 @@ function readSnapshot(): { global: GlobalPayoutPolicy; overrides: TenantPayoutPo
 }
 
 /** Write state to localStorage. */
-function writeSnapshot(state: { global: GlobalPayoutPolicy; overrides: TenantPayoutPolicyOverride[] }) {
+function writeSnapshot(next: { global: GlobalPayoutPolicy; overrides: TenantPayoutPolicyOverride[] }) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore quota errors */
+  }
 }
+
+const SERVER_POLICY_SNAPSHOT: { global: GlobalPayoutPolicy; overrides: TenantPayoutPolicyOverride[] } = {
+  global: DEFAULT_GLOBAL_POLICY,
+  overrides: SEED_OVERRIDES,
+};
 
 /** Subscribe/unsubscribe pattern for useSyncExternalStore. */
 const subscribers: Set<() => void> = new Set();
 let state: { global: GlobalPayoutPolicy; overrides: TenantPayoutPolicyOverride[] } = readSnapshot();
+let storageBound = false;
 
 function subscribe(cb: () => void) {
+  if (!storageBound && typeof window !== "undefined") {
+    storageBound = true;
+    window.addEventListener("storage", (e) => {
+      if (e.key === STORAGE_KEY || e.key === null) {
+        state = readSnapshot();
+        notify();
+      }
+    });
+  }
   subscribers.add(cb);
-  return () => subscribers.delete(cb);
+  return () => {
+    subscribers.delete(cb);
+  };
 }
 
 function notify() {
@@ -155,8 +176,10 @@ function notify() {
 }
 
 export function usePayoutPolicyStore(): PayoutPolicyStore {
-  const snapshot = useSyncExternalStore(subscribe, () => state, () =>
-    readSnapshot(),
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    () => state,
+    () => SERVER_POLICY_SNAPSHOT,
   );
 
   return {
@@ -238,6 +261,57 @@ export function useTenantPayoutPolicy(tenantId: string): GlobalPayoutPolicy {
 
 /** Get the tenant name for display. */
 export function getTenantName(tenantId: string): string {
-  const tenant = tenants.find((t) => t.id === tenantId);
+  const tenant = readTenants().find((t) => t.id === tenantId);
   return tenant ? tenant.name : tenantId;
+}
+
+/** Approval-bridge handler for `payout_policy.*` maker-checker actions. */
+export function applyPayoutPolicyApproval(
+  request: ApprovalRequest,
+): { title: string; description: string } | void {
+  const payload = (request.payload ?? {}) as Record<string, unknown>;
+  const actor = request.approver?.name ?? "Two-operator approval";
+  if (request.actionKey === "payout_policy.global_update") {
+    const patch = payload.patch as Partial<GlobalPayoutPolicy> | undefined;
+    if (!patch) return;
+    const previous = state.global;
+    const next = { ...previous, ...patch };
+    state = { ...state, global: next };
+    writeSnapshot(state);
+    notify();
+    recordAudit({
+      actor,
+      action: "payout.policy.global.update",
+      target: "payout-policy:global",
+      severity: "warning",
+      detail: `Applied approved global payout policy update (${Object.keys(patch).join(", ")}).`,
+    });
+    return {
+      title: "Global payout policy updated",
+      description: `${request.actionLabel} executed after peer approval.`,
+    };
+  }
+  if (request.actionKey === "payout_policy.tenant_override") {
+    const override = payload.override as TenantPayoutPolicyOverride | undefined;
+    if (!override?.tenantId) return;
+    const existing = state.overrides.find((o) => o.tenantId === override.tenantId);
+    const nextOverrides = existing
+      ? state.overrides.map((o) => (o.tenantId === override.tenantId ? override : o))
+      : [...state.overrides, override];
+    state = { ...state, overrides: nextOverrides };
+    writeSnapshot(state);
+    notify();
+    recordAudit({
+      actor,
+      action: "payout.policy.tenant.update",
+      target: `payout-policy:tenant:${override.tenantId}`,
+      tenantId: override.tenantId,
+      severity: "info",
+      detail: `Applied approved tenant payout policy override for ${override.tenantId}.`,
+    });
+    return {
+      title: "Tenant payout policy updated",
+      description: `Override for ${getTenantName(override.tenantId)} applied.`,
+    };
+  }
 }

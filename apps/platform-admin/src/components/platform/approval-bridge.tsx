@@ -20,6 +20,17 @@ import { applyTenantApproval, applyControlApproval, applyRiskApproval } from "@/
 import { applyMarketingApproval } from "@/lib/platform/marketing-approvals";
 import { applyDealDeskApproval, applyFleetGovernanceApproval } from "@/lib/platform/enterprise-fleet-store";
 import { applySecurityApproval } from "@/lib/platform/security-store";
+import { applyPayoutPolicyApproval } from "@/lib/platform/payout-policy-store";
+import { applyTreasuryApproval } from "@/lib/platform/crypto-treasury-store";
+import { applyRevShareApproval } from "@/lib/platform/rev-share-store";
+import { applyChurnApproval } from "@/lib/platform/churn-rules-store";
+import {
+  applyPlansApproval,
+  applyDunningApproval,
+  applyVampApproval,
+  applyVendorApApproval,
+  applyPayoutApproval,
+} from "@/lib/platform/treasury-approvals";
 
 registerApprovalHandler("role.", applyRoleApproval);
 registerApprovalHandler("apikey.", applyApiKeyApproval);
@@ -42,6 +53,16 @@ registerApprovalHandler("market_calendar.", applyFleetGovernanceApproval);
 registerApprovalHandler("jurisdiction.", applyFleetGovernanceApproval);
 registerApprovalHandler("dsar.", applyFleetGovernanceApproval);
 registerApprovalHandler("security.", applySecurityApproval);
+// Pillar 4: Treasury, Billing & Payouts maker-checker handlers.
+registerApprovalHandler("plans.", applyPlansApproval);
+registerApprovalHandler("dunning.", applyDunningApproval);
+registerApprovalHandler("vamp.", applyVampApproval);
+registerApprovalHandler("vendor_ap.", applyVendorApApproval);
+registerApprovalHandler("payout_policy.", applyPayoutPolicyApproval);
+registerApprovalHandler("payout.", applyPayoutApproval);
+registerApprovalHandler("treasury.", applyTreasuryApproval);
+registerApprovalHandler("rev_share.", applyRevShareApproval);
+registerApprovalHandler("churn.", applyChurnApproval);
 
 export function ApprovalBridge() {
   useApprovalApplier();

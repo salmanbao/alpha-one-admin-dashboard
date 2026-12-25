@@ -1,35 +1,29 @@
 "use client";
 
 /**
- * Payout Exception Console — R10 PS-03 + PW-03.
- *
- * Failed and stuck payouts, which the console literally could not
- * represent before PW-03 added `failed` as a first-class state
- * (rejected = an approval decision; failed = a rail outcome — conflating
- * them corrupts both the on-time methodology and provider SLA reporting).
- *
- * Contents:
- *   • failure reason-code breakdown (rail declined, invalid beneficiary,
- *     insufficient float, timeout, …) with counts and money exposure;
- *   • exception table — failed rows with age, retry history and a
- *     typed-reason retry; stuck in-flight rows (7d+) surfaced alongside;
- *   • per-reason bulk retry (PS-03 minimum scope);
- *   • escalation — logs an audit row flagging the tenant's operators.
+ * Payout Exception Console — Terra Operations Control Plane.
+ * Failed (rail outcome) and stuck in-flight (>= 7d) payouts with clickable
+ * reason-code filter pills, accurate retry counts across all payouts,
+ * audited CSV export, RBAC gating, readOnly Case Drawer, and 2FA Bulk Retry.
  */
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { DestructiveActionDialog } from "@/components/platform/destructive-action-dialog";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { PromptDialog } from "@/components/platform/prompt-dialog";
 import { ComplianceHoldCaseDrawer } from "@/components/platform/compliance-hold-case-drawer";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   usePayouts,
   retryPayout,
@@ -37,15 +31,21 @@ import {
   type PlatformPayout,
   type PayoutFailureReason,
 } from "@/lib/platform/payout-store";
+import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
-  RotateCcw,
   BellRing,
-  Clock,
   CheckCircle2,
-  PauseCircle,
+  Clock,
+  Download,
   ExternalLink,
   Gavel,
+  Lock,
+  PauseCircle,
+  RotateCcw,
+  Sparkles,
+  Wallet,
+  X,
 } from "lucide-react";
 
 const FAILURE_LABELS: Record<PayoutFailureReason, string> = {
@@ -63,25 +63,35 @@ const FAILURE_LABELS: Record<PayoutFailureReason, string> = {
 const STUCK_DAYS = 7;
 
 function ageDays(iso: string): number {
-  return Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000));
+}
+
+function countRetries(p: PlatformPayout): number {
+  return (p.history ?? []).filter((h) => h.from === "failed" && h.to === "pending").length;
 }
 
 export function PayoutExceptionsPage() {
   const { navigate, user } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const canApprove = !isReadOnly && can(["*", "payout.approve", "payout.*"], user);
+
   const payouts = usePayouts();
 
+  const [reasonFilter, setReasonFilter] = useState<PayoutFailureReason | "all">("all");
   const [retryTarget, setRetryTarget] = useState<PlatformPayout | null>(null);
   const [bulkRetryReason, setBulkRetryReason] = useState<PayoutFailureReason | null>(null);
   const [escalateTarget, setEscalateTarget] = useState<PlatformPayout | null>(null);
   const [holdTarget, setHoldTarget] = useState<PlatformPayout | null>(null);
   const [casePayoutId, setCasePayoutId] = useState<string | null>(null);
 
-  const failed = useMemo(
-    () => payouts.filter((p) => p.status === "failed"),
-    [payouts],
-  );
+  const failed = useMemo(() => payouts.filter((p) => p.status === "failed"), [payouts]);
 
-  /** Stuck = still in flight and older than the 7-day exception threshold. */
+  const filteredFailed = useMemo(() => {
+    if (reasonFilter === "all") return failed;
+    return failed.filter((p) => (p.failureReason ?? "other") === reasonFilter);
+  }, [failed, reasonFilter]);
+
   const stuck = useMemo(
     () =>
       payouts.filter(
@@ -92,7 +102,6 @@ export function PayoutExceptionsPage() {
     [payouts],
   );
 
-  /** PS-03 — failure reason-code breakdown with money exposure. */
   const byReason = useMemo(() => {
     const map = new Map<
       PayoutFailureReason,
@@ -101,16 +110,17 @@ export function PayoutExceptionsPage() {
     for (const p of failed) {
       const key = p.failureReason ?? "other";
       const entry = map.get(key) ?? { count: 0, byCurrency: {} };
-      entry.count++;
+      entry.count += 1;
       entry.byCurrency[p.currency] = (entry.byCurrency[p.currency] ?? 0) + p.amount;
       map.set(key, entry);
     }
     return [...map.entries()].sort((a, b) => b[1].count - a[1].count);
   }, [failed]);
 
-  const totalRetries = failed.reduce(
-    (s, p) => s + (p.history ?? []).filter((h) => h.to === "pending").length,
-    0,
+  // Count historical failed->pending retries across ALL payouts (not only currently failed).
+  const totalRetries = useMemo(
+    () => payouts.reduce((s, p) => s + countRetries(p), 0),
+    [payouts],
   );
 
   function retry(p: PlatformPayout, reason: string) {
@@ -118,7 +128,7 @@ export function PayoutExceptionsPage() {
     if (res.ok) {
       toast({
         title: `Retry queued for ${p.reference}`,
-        description: `${formatCurrency(p.amount, p.currency)} returned to pending — transition + audit written.`,
+        description: `${formatCurrency(p.amount, p.currency)} returned to pending — transition, ledger, and audit written.`,
       });
     } else {
       toast({
@@ -130,24 +140,23 @@ export function PayoutExceptionsPage() {
     setRetryTarget(null);
   }
 
-  /** PS-03 — per-reason bulk retry with required audit reason. */
   function bulkRetry(reasonCode: PayoutFailureReason, auditReason: string) {
     const targets = failed.filter((p) => (p.failureReason ?? "other") === reasonCode);
     let ok = 0;
     for (const p of targets) {
-      if (retryPayout(p.id, user.name, auditReason).ok) ok++;
+      if (retryPayout(p.id, user.name, auditReason).ok) ok += 1;
+    }
+    if (ok === 0) {
+      throw new Error("No matching failed payouts could be retried.");
     }
     toast({
-      title: `Retried ${ok} of ${targets.length} “${FAILURE_LABELS[reasonCode]}” failures`,
-      description: ok
-        ? "Each retry wrote a failed → pending transition and an audit row."
-        : "Nothing was retried.",
-      variant: ok ? undefined : "destructive",
+      title: `Retried ${ok} of ${targets.length} ${FAILURE_LABELS[reasonCode]} failures`,
+      description: "Each retry wrote a failed-to-pending transition, ledger row, and audit entry.",
     });
+    if (reasonFilter === reasonCode) setReasonFilter("all");
     setBulkRetryReason(null);
   }
 
-  /** Escalation — flag the tenant's operators via the audit trail with an operator note. */
   function escalate(p: PlatformPayout, note: string) {
     recordAudit({
       actor: user.name,
@@ -183,6 +192,42 @@ export function PayoutExceptionsPage() {
     setHoldTarget(null);
   }
 
+  function handleExportCsv() {
+    const rows = [
+      ...filteredFailed.map((p) => ({ kind: "failed" as const, p })),
+      ...stuck.map((p) => ({ kind: "stuck" as const, p })),
+    ];
+    exportToCsv(
+      rows,
+      [
+        { key: "kind", header: "Exception Type", value: (r) => r.kind },
+        { key: "reference", header: "Reference", value: (r) => r.p.reference },
+        { key: "tenant", header: "Tenant", value: (r) => r.p.tenantName ?? r.p.tenantId },
+        { key: "trader", header: "Trader", value: (r) => r.p.traderName },
+        { key: "amount", header: "Amount", value: (r) => r.p.amount },
+        { key: "currency", header: "Currency", value: (r) => r.p.currency },
+        { key: "status", header: "Status", value: (r) => r.p.status },
+        {
+          key: "reason",
+          header: "Failure Reason",
+          value: (r) =>
+            r.p.failureReason ? FAILURE_LABELS[r.p.failureReason] ?? r.p.failureReason : "",
+        },
+        { key: "ageDays", header: "Age (days)", value: (r) => ageDays(r.p.createdAt) },
+        { key: "retries", header: "Retries (failed->pending)", value: (r) => countRetries(r.p) },
+      ],
+      `payout-exceptions-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    if (rows.length === 0) return;
+    recordAudit({
+      actor: user.name,
+      action: "payout-exceptions.csv_exported",
+      target: "payout-exceptions",
+      severity: "info",
+      detail: `Exported ${filteredFailed.length} failed and ${stuck.length} stuck payout exception(s) to CSV.`,
+    });
+  }
+
   const failedCols: Column<PlatformPayout>[] = [
     {
       key: "reference",
@@ -200,6 +245,7 @@ export function PayoutExceptionsPage() {
       key: "trader",
       header: "Trader",
       cell: (p) => <span className="text-sm">{p.traderName}</span>,
+      sortValue: (p) => p.traderName,
     },
     {
       key: "amount",
@@ -216,7 +262,10 @@ export function PayoutExceptionsPage() {
       key: "reason",
       header: "Reason code",
       cell: (p) => (
-        <Badge variant="outline" className="text-[10px] text-destructive border-destructive/40">
+        <Badge
+          variant="outline"
+          className="border-rose-600/30 bg-rose-500/10 text-[10px] text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
+        >
           {FAILURE_LABELS[p.failureReason ?? "other"]}
         </Badge>
       ),
@@ -225,35 +274,66 @@ export function PayoutExceptionsPage() {
     {
       key: "age",
       header: "Age",
-      cell: (p) => (
-        <span className="font-mono text-xs tabular-nums">{ageDays(p.createdAt)}d</span>
-      ),
+      numeric: true,
+      cell: (p) => <span className="font-mono text-xs tabular-nums">{ageDays(p.createdAt)}d</span>,
       sortValue: (p) => ageDays(p.createdAt),
     },
     {
       key: "retries",
       header: "Retries",
+      numeric: true,
       cell: (p) => {
-        const n = (p.history ?? []).filter((h) => h.to === "pending").length;
+        const n = countRetries(p);
         return (
-          <span className={`font-mono text-xs ${n >= 3 ? "text-rose-600 font-semibold" : ""}`}>
+          <span
+            className={cn(
+              "font-mono text-xs tabular-nums",
+              n >= 3 && "font-semibold text-rose-600 dark:text-rose-400",
+            )}
+          >
             {n}
           </span>
         );
       },
-      sortValue: (p) => (p.history ?? []).filter((h) => h.to === "pending").length,
+      sortValue: (p) => countRetries(p),
     },
     {
       key: "actions",
       header: "Actions",
       cell: (p) => (
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setRetryTarget(p)}>
-            <RotateCcw className="me-1 h-3 w-3" /> Retry
-          </Button>
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => setEscalateTarget(p)}>
-            <BellRing className="me-1 h-3 w-3" /> Escalate
-          </Button>
+        <div
+          className="flex flex-wrap items-center gap-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {canApprove ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-[10px]"
+                onClick={() => setRetryTarget(p)}
+              >
+                <RotateCcw className="me-1 h-3 w-3" /> Retry
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-[10px]"
+                onClick={() => setEscalateTarget(p)}
+              >
+                <BellRing className="me-1 h-3 w-3" /> Escalate
+              </Button>
+            </>
+          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-[10px]"
+              onClick={() => navigate("payout-detail", { payoutId: p.id })}
+            >
+              <ExternalLink className="me-1 h-3 w-3" /> Inspect
+            </Button>
+          )}
         </div>
       ),
     },
@@ -264,11 +344,19 @@ export function PayoutExceptionsPage() {
       key: "reference",
       header: "Reference",
       cell: (p) => <span className="font-mono text-xs">{p.reference}</span>,
+      sortValue: (p) => p.reference,
     },
     {
       key: "tenant",
       header: "Tenant",
       cell: (p) => <span className="text-sm font-medium">{p.tenantName ?? p.tenantId}</span>,
+      sortValue: (p) => p.tenantName ?? p.tenantId,
+    },
+    {
+      key: "trader",
+      header: "Trader",
+      cell: (p) => <span className="text-sm">{p.traderName}</span>,
+      sortValue: (p) => p.traderName,
     },
     {
       key: "amount",
@@ -284,13 +372,17 @@ export function PayoutExceptionsPage() {
     {
       key: "status",
       header: "Status",
-      cell: (p) => <StatusBadge tone={p.status === "on-hold" ? "warning" : "info"}>{p.status}</StatusBadge>,
+      cell: (p) => (
+        <StatusBadge tone={p.status === "on-hold" ? "warning" : "info"}>{p.status}</StatusBadge>
+      ),
+      sortValue: (p) => p.status,
     },
     {
       key: "age",
       header: "Age",
+      numeric: true,
       cell: (p) => (
-        <span className="font-mono text-xs font-semibold text-rose-600 tabular-nums">
+        <span className="font-mono text-xs font-semibold tabular-nums text-rose-600 dark:text-rose-400">
           {ageDays(p.createdAt)}d
         </span>
       ),
@@ -300,28 +392,43 @@ export function PayoutExceptionsPage() {
       key: "stage",
       header: "Stuck in",
       cell: (p) => (
-        <span className="text-xs text-muted-foreground capitalize">{p.status} stage</span>
+        <span className="text-xs capitalize text-muted-foreground">{p.status} stage</span>
       ),
+      sortValue: (p) => p.status,
     },
     {
       key: "actions",
       header: "Actions",
       cell: (p) => (
-        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="flex flex-wrap items-center gap-1"
+          onClick={(e) => e.stopPropagation()}
+        >
           <Button
             size="sm"
             variant="outline"
             className="h-7 px-2 text-[10px]"
             onClick={() => setCasePayoutId(p.id)}
           >
-            <Gavel className="me-1 h-3 w-3" /> {p.status === "on-hold" ? "Resolve Hold" : "Case Drawer"}
+            <Gavel className="me-1 h-3 w-3" />{" "}
+            {p.status === "on-hold" ? (canApprove ? "Resolve Hold" : "View Case") : "Case Drawer"}
           </Button>
-          {p.status !== "on-hold" && (
-            <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => setHoldTarget(p)}>
+          {canApprove && p.status !== "on-hold" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-[10px]"
+              onClick={() => setHoldTarget(p)}
+            >
               <PauseCircle className="me-1 h-3 w-3" /> Hold
             </Button>
-          )}
-          <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" onClick={() => navigate("payout-detail", { payoutId: p.id })}>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-[10px]"
+            onClick={() => navigate("payout-detail", { payoutId: p.id })}
+          >
             <ExternalLink className="me-1 h-3 w-3" /> Inspect
           </Button>
         </div>
@@ -329,39 +436,185 @@ export function PayoutExceptionsPage() {
     },
   ];
 
-  return (
-    <Page>
-      <PageHeader
-        title="Payout Exception Console"
-        description="Failed and stuck payouts with reason codes, aging, retry history, and per-reason bulk retry."
-        icon={AlertTriangle}
-      />
-      <PageContent>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-          <MetricCard
-            label="Failed payouts"
-            value={failed.length}
-            icon={AlertTriangle}
-            tone={failed.length > 0 ? "negative" : "default"}
-          />
-          <MetricCard
-            label={`Stuck ≥ ${STUCK_DAYS}d (in flight)`}
-            value={stuck.length}
-            icon={Clock}
-            tone={stuck.length > 0 ? "warning" : "default"}
-          />
-          <MetricCard label="Reason codes seen" value={byReason.length} icon={AlertTriangle} />
-          <MetricCard label="Total retries" value={totalRetries} icon={RotateCcw} />
-        </div>
+  const bulkTargetCount = bulkRetryReason
+    ? failed.filter((p) => (p.failureReason ?? "other") === bulkRetryReason).length
+    : 0;
 
-        {/* Reason-code breakdown + per-reason bulk retry */}
-        <Card className="mb-6">
-          <CardHeader className="pb-2">
-            <CardTitle>Failure reason codes</CardTitle>
-            <CardDescription>
-              Rail outcomes, kept distinct from approval rejections — each code can be retried in
-              bulk.
-            </CardDescription>
+  return (
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  failed.length > 0
+                    ? "border-rose-600/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
+                    : stuck.length > 0
+                      ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                      : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    failed.length > 0
+                      ? "bg-rose-600 dark:bg-rose-400"
+                      : stuck.length > 0
+                        ? "bg-amber-600 dark:bg-amber-400"
+                        : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {failed.length > 0
+                  ? `${failed.length} failed · ${stuck.length} stuck`
+                  : stuck.length > 0
+                    ? `${stuck.length} payout${stuck.length === 1 ? "" : "s"} stuck >= ${STUCK_DAYS}d`
+                    : "All payment rails clear"}
+              </span>
+              {!canApprove ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Payout Exception Console
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Rail failures and stuck in-flight payouts ({STUCK_DAYS}d+ aging) with clickable reason filters, retry history, and 2FA-protected bulk retry.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              disabled={filteredFailed.length === 0 && stuck.length === 0}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("payout-operations")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Wallet className="h-3.5 w-3.5" /> Payout Ops
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+            </Button>
+          </div>
+        </header>
+
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Payout exception metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Failed Payouts</span>
+              <AlertTriangle
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  failed.length > 0
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-emerald-600 dark:text-emerald-400",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {failed.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Distinct from operator rejections
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                Stuck &gt;= {STUCK_DAYS}d
+              </span>
+              <Clock
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  stuck.length > 0
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-muted-foreground",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {stuck.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              In-flight rows exceeding SLA threshold
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Reason Codes Seen</span>
+              <AlertTriangle className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {byReason.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Active rail failure categories
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Total Retries</span>
+              <RotateCcw className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {totalRetries}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Failed-to-pending transitions (all payouts)
+            </p>
+          </div>
+        </section>
+
+        {/* ══ ZONE 3: Clickable Reason-Code Filter Cards + Bulk Retry ══ */}
+        <Card className="border-border/80">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+            <div>
+              <CardTitle className="text-sm font-semibold">Failure reason codes</CardTitle>
+              <CardDescription className="text-xs">
+                Click a code card to filter the failed queue below. Each code can be retried in bulk with 2FA verification.
+              </CardDescription>
+            </div>
+            {reasonFilter !== "all" ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 gap-1 px-2 text-xs"
+                onClick={() => setReasonFilter("all")}
+              >
+                <X className="h-3 w-3" /> Clear filter
+              </Button>
+            ) : null}
           </CardHeader>
           <CardContent>
             {byReason.length === 0 ? (
@@ -369,66 +622,120 @@ export function PayoutExceptionsPage() {
                 No failed payouts — all payment rails are clear.
               </p>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {byReason.map(([reason, data]) => (
-                  <div key={reason} className="rounded-lg border bg-muted/30 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium">{FAILURE_LABELS[reason]}</span>
-                      <Badge variant="secondary">{data.count}</Badge>
-                    </div>
-                    <p className="mt-1 font-mono text-xs text-muted-foreground">
-                      {Object.entries(data.byCurrency)
-                        .map(([cur, amt]) => formatCurrency(amt, cur))
-                        .join(" · ")}
-                    </p>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant={reasonFilter === "all" ? "default" : "outline"}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setReasonFilter("all")}
+                  >
+                    All ({failed.length})
+                  </Button>
+                  {byReason.map(([reason, data]) => (
                     <Button
+                      key={`pill-${reason}`}
                       size="sm"
-                      variant="outline"
-                      className="mt-2 h-7 w-full text-[10px]"
-                      onClick={() => setBulkRetryReason(reason)}
+                      variant={reasonFilter === reason ? "default" : "outline"}
+                      className="h-7 px-2.5 text-xs"
+                      onClick={() =>
+                        setReasonFilter((prev) => (prev === reason ? "all" : reason))
+                      }
                     >
-                      <RotateCcw className="me-1 h-3 w-3" /> Retry all ({data.count})
+                      {FAILURE_LABELS[reason]} ({data.count})
                     </Button>
-                  </div>
-                ))}
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {byReason.map(([reason, data]) => {
+                    const isSelected = reasonFilter === reason;
+                    return (
+                      <div
+                        key={reason}
+                        className={cn(
+                          "rounded-lg border bg-muted/25 p-3 transition-colors",
+                          isSelected ? "border-primary ring-1 ring-primary/30" : "border-border/70",
+                        )}
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReasonFilter((prev) => (prev === reason ? "all" : reason))
+                          }
+                          className="w-full text-start"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-medium">{FAILURE_LABELS[reason]}</span>
+                            <Badge variant="secondary" className="font-mono tabular-nums">
+                              {data.count}
+                            </Badge>
+                          </div>
+                          <p className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">
+                            {Object.entries(data.byCurrency)
+                              .sort(([a], [b]) => a.localeCompare(b))
+                              .map(([cur, amt]) => formatCurrency(amt, cur))
+                              .join(" · ")}
+                          </p>
+                        </button>
+                        {canApprove ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="mt-2.5 h-7 w-full text-[10px]"
+                            onClick={() => setBulkRetryReason(reason)}
+                          >
+                            <RotateCcw className="me-1 h-3 w-3" /> Retry all ({data.count})
+                          </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </CardContent>
         </Card>
 
-        {/* Failed table */}
-        <Card className="mb-6">
+        {/* ══ ZONE 4: Failed Payouts Table ══ */}
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
-            <CardTitle>Failed payouts</CardTitle>
-            <CardDescription>
-              Reason code, aging and retry history per row — retry and escalate both write audit
-              rows.
+            <CardTitle className="text-sm font-semibold">
+              Failed payouts ({filteredFailed.length}
+              {reasonFilter !== "all" ? ` of ${failed.length}` : ""})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Reason code, aging, and retry history per row — retry and escalate both write audit entries.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="min-w-0 p-3.5">
             <DataTable
               columns={failedCols}
-              data={failed}
+              data={filteredFailed}
               rowKey={(p) => p.id}
               pageSize={10}
               onRowClick={(p) => navigate("payout-detail", { payoutId: p.id })}
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
+              searchPlaceholder="Search failed payouts…"
               emptyTitle="No failed payouts"
-              emptyDescription="Failed payouts appear here automatically when a payment rail returns a rejection code."
+              emptyDescription={
+                reasonFilter === "all"
+                  ? "Failed payouts appear here automatically when a payment rail returns a rejection code."
+                  : "No failed payouts match the selected reason code."
+              }
             />
           </CardContent>
         </Card>
 
-        {/* Stuck table */}
-        <Card>
+        {/* ══ ZONE 5: Stuck In-Flight Table ══ */}
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
-            <CardTitle>Stuck in flight</CardTitle>
-            <CardDescription>
-              Pending, approved, processing or held rows older than {STUCK_DAYS} days — the
-              exception counterpart to the aging buckets.
+            <CardTitle className="text-sm font-semibold">Stuck in flight ({stuck.length})</CardTitle>
+            <CardDescription className="text-xs">
+              Pending, approved, processing, or held rows older than {STUCK_DAYS} days.
             </CardDescription>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="min-w-0 p-3.5">
             <DataTable
               columns={stuckCols}
               data={stuck}
@@ -440,25 +747,27 @@ export function PayoutExceptionsPage() {
                   : navigate("payout-detail", { payoutId: p.id })
               }
               searchableText={(p) => `${p.reference} ${p.traderName} ${p.tenantName ?? ""}`}
+              searchPlaceholder="Search stuck payouts…"
               emptyTitle="Nothing stuck"
               emptyDescription={`No in-flight payout has exceeded ${STUCK_DAYS} days.`}
             />
           </CardContent>
         </Card>
 
-        <div className="mt-4 rounded-lg border bg-muted/40 p-4 text-sm text-muted-foreground">
-          <p className="font-medium mb-1 flex items-center gap-1">
-            <CheckCircle2 className="h-4 w-4" /> Why rejected ≠ failed
+        <div className="rounded-lg border border-border/80 bg-muted/30 p-4 text-xs text-muted-foreground">
+          <p className="mb-1 flex items-center gap-1.5 font-medium text-foreground">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" /> Why
+            rejected differs from failed
           </p>
           <p>
-            <strong>Rejected</strong> is an approval decision made by an operator; <strong>failed</strong>{" "}
-            is an outcome the rail returned. Keeping them apart means the on-time methodology and
-            any future provider SLA reporting count the right denominators.
+            <strong>Rejected</strong> is an approval decision made by an operator;{" "}
+            <strong>failed</strong> is an outcome returned by a payment rail. Keeping them separate
+            preserves accurate on-time SLA and provider reliability denominators.
           </p>
         </div>
       </PageContent>
 
-      {/* Typed-reason retry dialog */}
+      {/* Routine Typed-Reason Single Retry Dialog */}
       <DestructiveActionDialog
         dialogId="payout-retry-reason"
         open={retryTarget !== null}
@@ -467,14 +776,14 @@ export function PayoutExceptionsPage() {
         title={`Retry payout ${retryTarget?.reference ?? ""}?`}
         consequence={
           retryTarget
-            ? `${formatCurrency(retryTarget.amount, retryTarget.currency)} for ${retryTarget.traderName} returns to the pending queue for a fresh execution attempt. The failed → pending transition and your reason are written to the payout history and the Platform Audit Log.`
+            ? `${formatCurrency(retryTarget.amount, retryTarget.currency)} for ${retryTarget.traderName} returns to the pending queue for a fresh execution attempt. The failed-to-pending transition and your reason are written to history, ledger, and audit log.`
             : ""
         }
         context={
           retryTarget ? (
             <span className="block text-xs">
               Reason code: <strong>{FAILURE_LABELS[retryTarget.failureReason ?? "other"]}</strong> ·
-              Prior retries: {(retryTarget.history ?? []).filter((h) => h.to === "pending").length}
+              Prior retries: {countRetries(retryTarget)}
             </span>
           ) : null
         }
@@ -484,25 +793,38 @@ export function PayoutExceptionsPage() {
         }}
       />
 
-      {/* Typed-reason bulk retry dialog */}
-      <DestructiveActionDialog
-        dialogId="payout-bulk-retry-reason"
+      {/* 2FA-Protected Bulk Retry Dialog */}
+      <SensitiveActionDialog
         open={bulkRetryReason !== null}
-        onOpenChange={(o) => !o && setBulkRetryReason(null)}
-        variant="custom"
-        title={bulkRetryReason ? `Bulk retry all “${FAILURE_LABELS[bulkRetryReason]}” payouts?` : ""}
+        onOpenChange={(o) => {
+          if (!o) setBulkRetryReason(null);
+        }}
+        actionKey="payout.bulk_retry"
+        title={
+          bulkRetryReason
+            ? `Bulk retry ${bulkTargetCount} ${FAILURE_LABELS[bulkRetryReason]} failure(s)?`
+            : "Bulk retry failed payouts"
+        }
         consequence={
           bulkRetryReason
-            ? `Every failed payout with reason code “${FAILURE_LABELS[bulkRetryReason]}” will return to pending for re-execution and record an audit row.`
+            ? `Returns every failed payout with code ${FAILURE_LABELS[bulkRetryReason]} back to pending for re-approval and rail re-dispatch.`
             : ""
         }
-        reasonLabel="Bulk retry reason (required)"
-        onConfirm={(reason) => {
+        blastRadius={
+          bulkRetryReason
+            ? [
+                `${bulkTargetCount} failed payout(s) targeted`,
+                "Writes failed-to-pending history, ledger entry, and audit log per payout.",
+              ]
+            : undefined
+        }
+        requireReason
+        onExecute={(reason) => {
           if (bulkRetryReason) bulkRetry(bulkRetryReason, reason);
         }}
       />
 
-      {/* Typed-reason hold dialog for stuck payouts */}
+      {/* Routine Hold Dialog for Stuck Payouts */}
       <DestructiveActionDialog
         dialogId="payout-stuck-hold"
         open={holdTarget !== null}
@@ -520,7 +842,7 @@ export function PayoutExceptionsPage() {
         }}
       />
 
-      {/* Escalation note dialog */}
+      {/* Escalation Note Dialog */}
       <PromptDialog
         open={escalateTarget !== null}
         onOpenChange={(o) => !o && setEscalateTarget(null)}
@@ -537,6 +859,7 @@ export function PayoutExceptionsPage() {
           if (escalateTarget) escalate(escalateTarget, note);
         }}
       />
+
       <ComplianceHoldCaseDrawer
         payoutId={casePayoutId}
         open={casePayoutId !== null}
@@ -544,6 +867,7 @@ export function PayoutExceptionsPage() {
           if (!open) setCasePayoutId(null);
         }}
         actorName={user.name}
+        readOnly={!canApprove}
       />
     </Page>
   );

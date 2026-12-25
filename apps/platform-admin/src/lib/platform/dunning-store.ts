@@ -9,7 +9,8 @@
 
 import { useSyncExternalStore } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
-import { readTenants } from "@/lib/platform/tenant-store";
+import { readTenants, updateTenant } from "@/lib/platform/tenant-store";
+import { publishCrossAppEvent } from "@pfaas/platform-core";
 
 const STORAGE_KEY = "pfaas:platform-admin:dunning";
 
@@ -57,7 +58,7 @@ const SEED_RECORDS: DunningRecord[] = [
     tenantName: "Beta Trading",
     invoiceId: "inv-2",
     invoiceNumber: "INV-2026-11-002",
-    amount: 1925,
+    amount: Math.round(1925 * 1.18),
     status: "pastDue",
     daysOverdue: 7,
     lastReminderAt: "2026-11-10",
@@ -69,7 +70,7 @@ const SEED_RECORDS: DunningRecord[] = [
     tenantName: "Gamma Futures",
     invoiceId: "inv-3",
     invoiceNumber: "INV-2026-11-003",
-    amount: 4900,
+    amount: Math.round(4900 * 1.18),
     status: "overdue",
     daysOverdue: 14,
     lastReminderAt: "2026-11-05",
@@ -145,13 +146,23 @@ export function useDunningForTenant(tenantId: string): DunningRecord | undefined
   return useDunningRecords().find((r) => r.tenantId === tenantId);
 }
 
-export function escalateDunning(id: string): { title: string; description: string } {
+export function escalateDunning(
+  id: string,
+  actor = "Platform Operator",
+): { title: string; description: string; blocked?: boolean } {
   const records = readRaw();
   const idx = records.findIndex((r) => r.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Dunning record not found." };
+    return { title: "Record not found", description: "Dunning record not found." };
   }
   const record = records[idx];
+  if (record.dunningPaused) {
+    return {
+      title: "Dunning paused",
+      description: `Automated escalation is paused for ${record.invoiceNumber}: ${record.pauseReason ?? "dispute under review"}.`,
+      blocked: true,
+    };
+  }
   let nextStatus: DunningStatus;
   let nextAction: "none" | "remind" | "suspend" | "finalNotice";
   let suspensionDueAt: string | undefined;
@@ -197,25 +208,41 @@ export function escalateDunning(id: string): { title: string; description: strin
   });
 
   writeRaw(next);
+  if (nextStatus === "suspended") {
+    updateTenant(record.tenantId, { status: "suspended" });
+    publishCrossAppEvent({
+      type: "tenant.suspended",
+      source: "platform-admin",
+      tenantId: record.tenantId,
+      actor,
+      title: `Tenant Suspended for Non-Payment: ${record.tenantName}`,
+      detail: `Invoice ${record.invoiceNumber} ($${record.amount.toLocaleString()}) escalated to suspended.`,
+      severity: "critical",
+    });
+  }
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: `dunning.${record.status}_escalated_to_${nextStatus}`,
     target: record.tenantId,
-    severity: "warning",
-    detail: `Dunning escalated from ${record.status} to ${nextStatus} for invoice ${record.invoiceNumber}.`,
+    tenantId: record.tenantId,
+    severity: nextStatus === "suspended" ? "critical" : "warning",
+    detail: `Dunning escalated from ${record.status} to ${nextStatus} for invoice ${record.invoiceNumber} ($${record.amount.toLocaleString()}).`,
   });
 
   return {
     title: `Dunning escalated to ${nextStatus}`,
-    description: `Dunning for ${record.tenantName} escalated from ${record.status} to ${nextStatus}: ${record.amount}.`,
+    description: `Dunning for ${record.tenantName} escalated from ${record.status} to ${nextStatus} ($${record.amount.toLocaleString()}).`,
   };
 }
 
-export function sendReminder(id: string): { title: string; description: string } {
+export function sendReminder(
+  id: string,
+  actor = "Platform Operator",
+): { title: string; description: string } {
   const records = readRaw();
   const idx = records.findIndex((r) => r.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Dunning record not found." };
+    return { title: "Record not found", description: "Dunning record not found." };
   }
   const record = records[idx];
   const next = [...records];
@@ -226,11 +253,12 @@ export function sendReminder(id: string): { title: string; description: string }
   };
   writeRaw(next);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "dunning.reminder_sent",
     target: record.tenantId,
+    tenantId: record.tenantId,
     severity: "info",
-    detail: `Reminder sent for invoice ${record.invoiceNumber} (${record.daysOverdue}d overdue).`,
+    detail: `Reminder sent for invoice ${record.invoiceNumber} (${record.daysOverdue}d overdue, $${record.amount.toLocaleString()}).`,
   });
   return {
     title: "Reminder sent",
@@ -238,13 +266,24 @@ export function sendReminder(id: string): { title: string; description: string }
   };
 }
 
-export function suspendTenant(id: string, reason: string): { title: string; description: string } {
+export function suspendTenant(
+  id: string,
+  reason: string,
+  actor = "Platform Operator",
+): { title: string; description: string; blocked?: boolean } {
   const records = readRaw();
   const idx = records.findIndex((r) => r.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Dunning record not found." };
+    return { title: "Record not found", description: "Dunning record not found." };
   }
   const record = records[idx];
+  if (record.dunningPaused) {
+    return {
+      title: "Dunning paused",
+      description: `Cannot suspend while dunning is paused for ${record.invoiceNumber}: ${record.pauseReason ?? "dispute under review"}.`,
+      blocked: true,
+    };
+  }
   const next = [...records];
   next[idx] = {
     ...record,
@@ -257,24 +296,42 @@ export function suspendTenant(id: string, reason: string): { title: string; desc
     ).toISOString(),
   };
   writeRaw(next);
+  updateTenant(record.tenantId, {
+    status: "suspended",
+    suspensionReason: reason,
+    suspendedAt: new Date().toISOString(),
+  });
+  publishCrossAppEvent({
+    type: "tenant.suspended",
+    source: "platform-admin",
+    tenantId: record.tenantId,
+    actor,
+    title: `Tenant Suspended for Non-Payment: ${record.tenantName}`,
+    detail: `Invoice ${record.invoiceNumber} ($${record.amount.toLocaleString()}). Reason: ${reason}`,
+    severity: "critical",
+  });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "dunning.tenant_suspended",
     target: record.tenantId,
+    tenantId: record.tenantId,
     severity: "critical",
-    detail: `Tenant ${record.tenantName} suspended for non-payment: invoice ${record.invoiceNumber} ${record.amount}. Reason: ${reason}.`,
+    detail: `Tenant ${record.tenantName} suspended for non-payment: invoice ${record.invoiceNumber} ($${record.amount.toLocaleString()}). Reason: ${reason}.`,
   });
   return {
     title: "Tenant suspended",
-    description: `Tenant ${record.tenantName} suspended for non-payment: invoice ${record.invoiceNumber} ${record.amount}. Reason: ${reason}.`,
+    description: `Tenant ${record.tenantName} suspended for non-payment: invoice ${record.invoiceNumber} ($${record.amount.toLocaleString()}). Reason: ${reason}.`,
   };
 }
 
-export function reinstateTenant(id: string): { title: string; description: string } {
+export function reinstateTenant(
+  id: string,
+  actor = "Platform Operator",
+): { title: string; description: string } {
   const records = readRaw();
   const idx = records.findIndex((r) => r.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Dunning record not found." };
+    return { title: "Record not found", description: "Dunning record not found." };
   }
   const record = records[idx];
   const next = [...records];
@@ -285,18 +342,31 @@ export function reinstateTenant(id: string): { title: string; description: strin
     lastReminderAt: "",
     nextAction: "none",
     suspensionDueAt: undefined,
+    dunningPaused: false,
+    pauseReason: undefined,
   };
   writeRaw(next);
+  updateTenant(record.tenantId, { status: "active" });
+  publishCrossAppEvent({
+    type: "tenant.reactivated",
+    source: "platform-admin",
+    tenantId: record.tenantId,
+    actor,
+    title: `Tenant Reinstated: ${record.tenantName}`,
+    detail: `Billing suspension lifted for invoice ${record.invoiceNumber}.`,
+    severity: "info",
+  });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "dunning.tenant_reinstated",
     target: record.tenantId,
+    tenantId: record.tenantId,
     severity: "info",
-    detail: `Tenant ${record.tenantName} reinstated after suspension.`,
+    detail: `Tenant ${record.tenantName} reinstated after billing suspension.`,
   });
   return {
     title: "Tenant reinstated",
-    description: `Tenant ${record.tenantName} reinstated after suspension.`,
+    description: `Tenant ${record.tenantName} reinstated after billing suspension.`,
   };
 }
 

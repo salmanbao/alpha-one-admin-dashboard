@@ -16,7 +16,8 @@
 
 import { useSyncExternalStore } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
-import { tenants as allTenants } from "@/lib/platform/mock-data";
+import { payouts as seedPayouts } from "@/lib/platform/mock-data";
+import { readTenants } from "@/lib/platform/tenant-store";
 
 const STORAGE_KEY = "pfaas:platform-admin:payout-ledger";
 
@@ -54,10 +55,47 @@ export interface PayoutLedgerEntry {
   signedAmount: number;
 }
 
-/** Seed ledger entries mirroring the initial payout state. */
+/** Seed ledger entries mirroring the initial payout history so the ledger reconciles out of the box. */
 function seedLedger(): PayoutLedgerEntry[] {
-  // The ledger starts empty; entries are written as payouts are acted on.
-  return [];
+  const entries: PayoutLedgerEntry[] = [];
+  for (const p of seedPayouts.slice(0, 10)) {
+    entries.push({
+      id: `ledger-seed-req-${p.id}`,
+      payoutId: p.id,
+      reference: p.reference,
+      tenantId: p.tenantId,
+      traderName: p.traderName,
+      amount: p.amount,
+      currency: p.currency,
+      type: "request",
+      fromStatus: "intake",
+      toStatus: "pending",
+      actor: "Trader Portal",
+      reason: `Initial payout request via ${p.method}`,
+      at: p.createdAt,
+      signedAmount: p.amount,
+    });
+    if (p.status === "paid") {
+      entries.push({
+        id: `ledger-seed-exec-${p.id}`,
+        payoutId: p.id,
+        reference: p.reference,
+        tenantId: p.tenantId,
+        traderName: p.traderName,
+        amount: p.amount,
+        currency: p.currency,
+        type: "execute",
+        fromStatus: "processing",
+        toStatus: "paid",
+        actor: "Settlement Engine",
+        reason: `Disbursed via ${p.method}`,
+        at: p.processedAt ?? p.createdAt,
+        signedAmount: -p.amount,
+      });
+    }
+  }
+  entries.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+  return entries;
 }
 
 function isValidEntry(v: unknown): v is PayoutLedgerEntry {
@@ -70,19 +108,25 @@ function isValidEntry(v: unknown): v is PayoutLedgerEntry {
 }
 
 function readRaw(): PayoutLedgerEntry[] {
-  if (typeof window === "undefined") return seedLedger();
+  if (typeof window === "undefined") return SERVER_LEDGER;
   try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "[]");
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return SERVER_LEDGER;
+    const stored = JSON.parse(raw);
     const persisted: PayoutLedgerEntry[] = Array.isArray(stored)
       ? stored.filter(isValidEntry)
       : [];
-    return persisted;
+    return persisted.length > 0 ? persisted : SERVER_LEDGER;
   } catch {
-    return seedLedger();
+    return SERVER_LEDGER;
   }
 }
 
+const SERVER_LEDGER: PayoutLedgerEntry[] = seedLedger();
+let cachedLedger: PayoutLedgerEntry[] | null = null;
+
 function writeRaw(next: PayoutLedgerEntry[]): void {
+  cachedLedger = next;
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -97,18 +141,25 @@ function notify() {
   listeners.forEach((cb) => cb());
 }
 function subscribe(cb: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) {
+      cachedLedger = null;
+      cb();
+    }
+  };
   listeners.add(cb);
-  window.addEventListener("storage", cb);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", cb);
+    window.removeEventListener("storage", onStorage);
   };
 }
-function getSnapshot() {
-  return JSON.stringify(readRaw());
+function getSnapshot(): PayoutLedgerEntry[] {
+  if (!cachedLedger) cachedLedger = readRaw();
+  return cachedLedger;
 }
-function getServerSnapshot() {
-  return JSON.stringify(seedLedger());
+function getServerSnapshot(): PayoutLedgerEntry[] {
+  return SERVER_LEDGER;
 }
 
 /** Append an entry to the ledger. */
@@ -196,8 +247,7 @@ export function readLedgerForTenant(tenantId: string): PayoutLedgerEntry[] {
 
 /** React hook for all ledger entries. */
 export function useLedger(): PayoutLedgerEntry[] {
-  const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return JSON.parse(raw) as PayoutLedgerEntry[];
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
 /** React hook for tenant-scoped ledger entries. */
@@ -232,6 +282,6 @@ export function getLedgerTotals(tenantId?: string): {
 
 /** Get tenant name for display. */
 export function getLedgerTenantName(tenantId: string): string {
-  const tenant = allTenants.find((t) => t.id === tenantId);
+  const tenant = readTenants().find((t) => t.id === tenantId);
   return tenant ? tenant.name : tenantId;
 }

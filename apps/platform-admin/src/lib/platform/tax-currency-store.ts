@@ -79,16 +79,30 @@ function writeRaw(next: { currencies: Currency[]; taxRules: TaxRule[]; lastSynce
   notify();
 }
 
+const SERVER_TAX_SNAPSHOT = {
+  currencies: SEED_CURRENCIES,
+  taxRules: SEED_TAX_RULES,
+  lastSyncedAt: "2026-11-29T08:00:00.000Z",
+};
 const listeners = new Set<() => void>();
+let cachedTaxSnapshot: { currencies: Currency[]; taxRules: TaxRule[]; lastSyncedAt?: string } | null = null;
 function notify() {
+  cachedTaxSnapshot = null;
   listeners.forEach((l) => l());
 }
 function subscribe(cb: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) {
+      cachedTaxSnapshot = null;
+      cb();
+    }
+  };
   listeners.add(cb);
-  window.addEventListener("storage", cb);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", cb);
+    window.removeEventListener("storage", onStorage);
   };
 }
 
@@ -97,47 +111,53 @@ export function readTaxCurrency() {
 }
 
 export function useTaxCurrency() {
-  const snapshot = useSyncExternalStore(
+  return useSyncExternalStore(
     subscribe,
-    () => JSON.stringify(readRaw()),
-    () => JSON.stringify({ currencies: SEED_CURRENCIES, taxRules: SEED_TAX_RULES, lastSyncedAt: "2026-11-29T08:00:00.000Z" }),
+    () => {
+      if (!cachedTaxSnapshot) cachedTaxSnapshot = readRaw();
+      return cachedTaxSnapshot;
+    },
+    () => SERVER_TAX_SNAPSHOT,
   );
-  return useMemo(() => {
-    try {
-      return JSON.parse(snapshot) as { currencies: Currency[]; taxRules: TaxRule[]; lastSyncedAt?: string };
-    } catch {
-      return { currencies: SEED_CURRENCIES, taxRules: SEED_TAX_RULES, lastSyncedAt: "2026-11-29T08:00:00.000Z" };
-    }
-  }, [snapshot]);
 }
 
 // Mutations
-export function saveExchangeRate(code: string, rate: number): { title: string; description: string } {
+export function saveExchangeRate(
+  code: string,
+  rate: number,
+  actor = "Platform Operator",
+): { ok: boolean; title: string; description: string } {
   const state = readRaw();
   const idx = state.currencies.findIndex((c) => c.code === code);
   if (idx < 0 || !Number.isFinite(rate) || rate <= 0) {
-    return { title: "Invalid rate", description: `Enter a positive exchange rate for ${code}.` };
+    return { ok: false, title: "Invalid rate", description: `Enter a positive exchange rate for ${code}.` };
+  }
+  if (state.currencies[idx].isDefault && rate !== 1) {
+    return { ok: false, title: "Base currency locked", description: `${code} is the base settlement currency and must remain pegged at 1.0.` };
   }
   const updated = { ...state.currencies[idx], rate };
   const currencies = [...state.currencies.slice(0, idx), updated, ...state.currencies.slice(idx + 1)];
   writeRaw({ ...state, currencies });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "tax.exchange_rate_saved",
     target: code,
     severity: "info",
     detail: `${code} rate updated to ${rate}.`,
   });
-  return { title: "Exchange rate saved", description: `${code} rate updated to ${rate}.` };
+  return { ok: true, title: "Exchange rate saved", description: `${code} rate updated to ${rate}.` };
 }
 
-export function addCurrency(input: {
-  code: string;
-  name: string;
-  symbol: string;
-  rate: number;
-  precision: number;
-}): { title: string; description: string; ok: boolean } {
+export function addCurrency(
+  input: {
+    code: string;
+    name: string;
+    symbol: string;
+    rate: number;
+    precision: number;
+  },
+  actor = "Platform Operator",
+): { title: string; description: string; ok: boolean } {
   const code = input.code.trim().toUpperCase();
   const name = input.name.trim();
   const symbol = input.symbol.trim() || code;
@@ -160,7 +180,7 @@ export function addCurrency(input: {
   };
   writeRaw({ ...state, currencies: [...state.currencies, created] });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "tax.currency_added",
     target: code,
     severity: "info",
@@ -169,10 +189,12 @@ export function addCurrency(input: {
   return { ok: true, title: "Currency added", description: `${code} (${name}) is now active in the registry.` };
 }
 
-export function refreshExchangeRates(): { title: string; description: string; updatedCount: number } {
+export function refreshExchangeRates(
+  actor = "Platform Operator",
+): { title: string; description: string; updatedCount: number } {
   const state = readRaw();
   const nowIso = new Date().toISOString();
-  // Apply small deterministic micro-tick to non-default rates to mirror live FX feed sync
+  const nonDefaultCount = state.currencies.filter((c) => !c.isDefault).length;
   const currencies = state.currencies.map((cur) => {
     if (cur.isDefault) return cur;
     const step = cur.precision === 0 ? 0.1 : 0.002;
@@ -181,48 +203,66 @@ export function refreshExchangeRates(): { title: string; description: string; up
   });
   writeRaw({ ...state, currencies, lastSyncedAt: nowIso });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "tax.exchange_rates_refreshed",
     target: "FX Registry",
     severity: "info",
-    detail: `Refreshed ${currencies.length - 1} FX pairs against USD at ${nowIso}.`,
+    detail: `Refreshed ${nonDefaultCount} FX pairs against USD at ${nowIso}.`,
   });
   return {
     title: "Exchange rates synced",
-    description: `${currencies.length - 1} currency pairs refreshed against USD.`,
-    updatedCount: currencies.length - 1,
+    description: `${nonDefaultCount} currency pairs refreshed against USD.`,
+    updatedCount: nonDefaultCount,
   };
 }
 
-export function toggleCurrency(code: string, enabled: boolean): { title: string; description: string } {
+export function toggleCurrency(
+  code: string,
+  enabled: boolean,
+  actor = "Platform Operator",
+): { ok: boolean; title: string; description: string } {
   const state = readRaw();
   const idx = state.currencies.findIndex((c) => c.code === code);
   if (idx < 0) {
-    return { title: "Currency not found", description: `${code} is not in the registry.` };
+    return { ok: false, title: "Currency not found", description: `${code} is not in the registry.` };
+  }
+  if (state.currencies[idx].isDefault && !enabled) {
+    return { ok: false, title: "Base currency locked", description: `${code} is the default settlement currency and cannot be disabled.` };
   }
   const updated = { ...state.currencies[idx], enabled };
   const currencies = [...state.currencies.slice(0, idx), updated, ...state.currencies.slice(idx + 1)];
   writeRaw({ ...state, currencies });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: enabled ? "tax.currency_enabled" : "tax.currency_disabled",
     target: code,
     severity: enabled ? "info" : "warning",
     detail: `${code} ${enabled ? "enabled" : "disabled"}.`,
   });
   return {
+    ok: true,
     title: enabled ? "Currency enabled" : "Currency disabled",
     description: `${code} ${enabled ? "enabled" : "disabled"}.`,
   };
 }
 
-export function addTaxRule(input: Omit<TaxRule, "id" | "status">): { title: string; description: string; ok: boolean } {
+export function addTaxRule(
+  input: Omit<TaxRule, "id" | "status">,
+  actor = "Platform Operator",
+): { title: string; description: string; ok: boolean } {
   const region = input.region.trim();
   const type = input.type.trim();
   if (!region || !type || !Number.isFinite(input.rate) || input.rate < 0 || input.rate > 100) {
     return { ok: false, title: "Validation failed", description: "Provide region, tax type, and a rate between 0% and 100%." };
   }
   const state = readRaw();
+  if (
+    state.taxRules.some(
+      (r) => r.region.toLowerCase() === region.toLowerCase() && r.type.toLowerCase() === type.toLowerCase(),
+    )
+  ) {
+    return { ok: false, title: "Duplicate tax rule", description: `${region} (${type}) already exists in the tax schedule.` };
+  }
   const created: TaxRule = {
     id: `tax-${String(state.taxRules.length + 1).padStart(3, "0")}-${Date.now().toString(36).slice(-3)}`,
     region,
@@ -234,7 +274,7 @@ export function addTaxRule(input: Omit<TaxRule, "id" | "status">): { title: stri
   };
   writeRaw({ ...state, taxRules: [created, ...state.taxRules] });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "tax.rule_created",
     target: created.id,
     severity: "info",
@@ -243,43 +283,71 @@ export function addTaxRule(input: Omit<TaxRule, "id" | "status">): { title: stri
   return { ok: true, title: "Tax rule created", description: `${created.region} ${created.type} (${created.rate}%) added.` };
 }
 
-export function saveTaxRule(rule: TaxRule): { title: string; description: string } {
+export function saveTaxRule(
+  rule: TaxRule,
+  actor = "Platform Operator",
+): { ok: boolean; title: string; description: string } {
   const state = readRaw();
   const idx = state.taxRules.findIndex((r) => r.id === rule.id);
   if (idx < 0) {
-    return { title: "Rule not found", description: `Tax rule for ${rule.region} was not found.` };
+    return { ok: false, title: "Rule not found", description: `Tax rule for ${rule.region} was not found.` };
   }
   const updated = { ...rule };
   const taxRules = [...state.taxRules.slice(0, idx), updated, ...state.taxRules.slice(idx + 1)];
   writeRaw({ ...state, taxRules });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "tax.rule_saved",
     target: rule.id,
     severity: "warning",
     detail: `${rule.region} ${rule.type}: ${rule.rate}% ${rule.inclusive ? "inclusive" : "exclusive"}.`,
   });
-  return { title: "Tax rule saved", description: `${rule.region} ${rule.type} updated to ${rule.rate}%.` };
+  return { ok: true, title: "Tax rule saved", description: `${rule.region} ${rule.type} updated to ${rule.rate}%.` };
 }
 
-export function toggleTaxRule(ruleId: string, status: "active" | "disabled"): { title: string; description: string } {
+export function toggleTaxRule(
+  ruleId: string,
+  status: "active" | "disabled",
+  actor = "Platform Operator",
+): { ok: boolean; title: string; description: string } {
   const state = readRaw();
   const idx = state.taxRules.findIndex((r) => r.id === ruleId);
   if (idx < 0) {
-    return { title: "Rule not found", description: `Tax rule ${ruleId} was not found.` };
+    return { ok: false, title: "Rule not found", description: `Tax rule ${ruleId} was not found.` };
   }
   const updated = { ...state.taxRules[idx], status };
   const taxRules = [...state.taxRules.slice(0, idx), updated, ...state.taxRules.slice(idx + 1)];
   writeRaw({ ...state, taxRules });
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: status === "active" ? "tax.rule_enabled" : "tax.rule_disabled",
     target: ruleId,
     severity: status === "active" ? "info" : "warning",
     detail: `${updated.region} ${updated.type} ${status}.`,
   });
   return {
+    ok: true,
     title: status === "active" ? "Tax rule enabled" : "Tax rule disabled",
     description: `${updated.region} ${updated.type} ${status}.`,
   };
+}
+
+export function deleteTaxRule(
+  ruleId: string,
+  actor = "Platform Operator",
+): { ok: boolean; title: string; description: string } {
+  const state = readRaw();
+  const target = state.taxRules.find((r) => r.id === ruleId);
+  if (!target) {
+    return { ok: false, title: "Rule not found", description: `Tax rule ${ruleId} was not found.` };
+  }
+  writeRaw({ ...state, taxRules: state.taxRules.filter((r) => r.id !== ruleId) });
+  recordAudit({
+    actor,
+    action: "tax.rule_deleted",
+    target: ruleId,
+    severity: "warning",
+    detail: `Deleted tax rule ${target.region} ${target.type} (${target.rate}%).`,
+  });
+  return { ok: true, title: "Tax rule deleted", description: `Removed ${target.region} ${target.type}.` };
 }

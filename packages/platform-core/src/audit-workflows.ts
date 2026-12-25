@@ -936,6 +936,26 @@ export function submitSaasUpgradeRequest(
   return created;
 }
 
+export function updateSaasUpgradeRequestStatus(
+  id: string,
+  status: SaasUpgradeRequest["status"],
+): SaasUpgradeRequest | null {
+  const all = listSaasUpgradeRequests();
+  const target = all.find((r) => r.id === id);
+  if (!target) return null;
+  const updated: SaasUpgradeRequest = { ...target, status };
+  const next = all.map((r) => (r.id === id ? updated : r));
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(SAAS_UPGRADE_REQUESTS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  }
+  saasReqChannel.notify();
+  return updated;
+}
+
 /* -------------------------------------------------------------------------- */
 /* 9. Shared Futures Billing, Subscriptions & CME Attestation Bridge          */
 /* -------------------------------------------------------------------------- */

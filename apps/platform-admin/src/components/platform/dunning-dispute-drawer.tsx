@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Sheet,
   SheetContent,
@@ -58,12 +58,14 @@ export interface DunningDisputeDrawerProps {
   invoiceId: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  readOnly?: boolean;
 }
 
 export function DunningDisputeDrawer({
   invoiceId,
   open,
   onOpenChange,
+  readOnly = false,
 }: DunningDisputeDrawerProps) {
   const { user } = usePlatform();
   const invoices = useInvoices();
@@ -97,10 +99,20 @@ export function DunningDisputeDrawer({
     "Dispute reconciled with partial SLA credit; balance settled via wire/card.",
   );
 
+  // Reset form state whenever the selected invoice changes to avoid cross-invoice leaks.
+  useEffect(() => {
+    setCategory("sla-outage");
+    setDisputeSummary("");
+    setPauseReason("Billing dispute under finance review");
+    setCreditAmount("250");
+    setCreditReason("Provider downtime SLA credit offset");
+    setSettlementNote("Dispute reconciled with partial SLA credit; balance settled via wire/card.");
+  }, [invoiceId]);
+
   if (!invoice) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent side="right" className="w-full sm:max-w-lg">
+        <SheetContent className="w-full sm:max-w-lg">
           <SheetHeader>
             <SheetTitle>Dunning &amp; Invoice Dispute Resolution</SheetTitle>
             <SheetDescription>Select an invoice to inspect dunning holds, SLA credits, and settlement controls.</SheetDescription>
@@ -162,7 +174,7 @@ export function DunningDisputeDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full flex-col overflow-y-auto sm:max-w-lg">
+      <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-lg">
         <SheetHeader className="pb-3">
           <SheetTitle className="flex items-center gap-2 text-base">
             <Scale className="h-4 w-4 text-primary" />

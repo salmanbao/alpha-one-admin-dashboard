@@ -36,6 +36,7 @@ import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 
 export interface UsageNoticePrefill {
+  tenantId?: string;
   tenantName: string;
   /** Where the notice goes — demo recipient derived by the caller. */
   recipient: string;
@@ -45,9 +46,11 @@ export interface UsageNoticePrefill {
 
 export function UsageNoticeDialog({
   prefill,
+  actorName = "Platform Operator",
   onClose,
 }: {
   prefill: UsageNoticePrefill;
+  actorName?: string;
   onClose: () => void;
 }) {
   const [subject, setSubject] = useState(prefill.subject);
@@ -63,15 +66,16 @@ export function UsageNoticeDialog({
       return;
     }
     recordAudit({
-      actor: "operator",
+      actor: actorName,
       action: "usage.tenant_notice",
       target: prefill.tenantName,
+      tenantId: prefill.tenantId,
       detail: `Overage/upgrade notice queued for ${prefill.tenantName} (${prefill.recipient}): "${subject.trim()}"`,
       severity: "warning",
     });
     toast({
       title: `Notice queued for ${prefill.tenantName}`,
-      description: `"${subject.trim()}" → ${prefill.recipient} — audit row written; delivery happens at the next notification sweep.`,
+      description: `"${subject.trim()}" queued for ${prefill.recipient} — audit row written; delivery happens at the next notification sweep.`,
     });
     onClose();
   };

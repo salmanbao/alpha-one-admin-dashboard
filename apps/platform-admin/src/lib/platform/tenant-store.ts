@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { publishCrossAppEvent, updatePlatformGovernance } from "@pfaas/platform-core";
+import { recordAudit } from "./console-store";
 import type { TenantContext } from "./types";
 import { tenants as SEED_TENANTS } from "./mock-data";
 import { UNPINNED_DEFAULT_EU_REGION, UNPINNED_DEFAULT_REGION } from "./regions";
@@ -130,7 +131,11 @@ export function updateTenant(id: string, partial: Partial<TenantContext>) {
   tenantState = next;
   if (SEED_IDS.has(id)) {
     const ov = readOverrides();
-    ov[id] = { ...(ov[id] ?? {}), ...compact(partial as Record<string, unknown>) } as Partial<TenantContext>;
+    const merged = { ...(ov[id] ?? {}), ...compact(partial as Record<string, unknown>) } as Partial<TenantContext>;
+    if ("scheduledPlan" in partial && partial.scheduledPlan === undefined) {
+      delete merged.scheduledPlan;
+    }
+    ov[id] = merged;
     writeOverrides(ov);
   } else {
     const custom = readPersistedCustomTenants();
@@ -208,19 +213,42 @@ export function useTenants(): TenantContext[] {
 
 export function applyDueScheduledPlans(): TenantContext[] {
   const now = new Date();
-  let changed = false;
+  const applied: TenantContext[] = [];
   const next = tenantState.map((t) => {
     if (t.scheduledPlan && new Date(t.scheduledPlan.scheduledFor) <= now) {
-      changed = true;
-      return { ...t, plan: t.scheduledPlan.plan, scheduledPlan: undefined };
+      const prevPlan = t.plan;
+      const updated: TenantContext = {
+        ...t,
+        plan: t.scheduledPlan.plan,
+        scheduledPlan: undefined,
+      };
+      applied.push(updated);
+      if (SEED_IDS.has(t.id)) {
+        const ov = readOverrides();
+        const entry = { ...(ov[t.id] ?? {}), plan: updated.plan } as Partial<TenantContext>;
+        delete entry.scheduledPlan;
+        ov[t.id] = entry;
+        writeOverrides(ov);
+      }
+      recordAudit({
+        actor: "System Scheduler",
+        action: "plan.scheduled_change_applied",
+        target: t.id,
+        tenantId: t.id,
+        severity: "info",
+        detail: `Scheduled plan transition applied for ${t.name}: ${prevPlan} to ${updated.plan}.`,
+      });
+      return updated;
     }
     return t;
   });
-  if (changed) {
+  if (applied.length > 0) {
     tenantState = next;
+    const customNext = next.filter((t) => !SEED_IDS.has(t.id));
+    if (customNext.length > 0) persistCustom(customNext);
     notify();
   }
-  return tenantState;
+  return applied;
 }
 
 /** P1-e: Sweep expired trials → invited (mirrors applyDueScheduledPlans pattern).

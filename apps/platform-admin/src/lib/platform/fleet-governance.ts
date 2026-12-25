@@ -387,12 +387,15 @@ export function computeInvoiceFinancialBreakdown(
 
   let planRevenue = 0;
   let usageRevenue = 0;
+  let slaCredits = 0;
   let lineTotal = 0;
 
   for (const inv of activeInvoices) {
     for (const line of inv.lines) {
       lineTotal += line.amount;
-      if (/overage|usage|storage|api|sms|email/i.test(line.description)) {
+      if (line.amount < 0 && /sla|credit|discount/i.test(line.description)) {
+        slaCredits += line.amount;
+      } else if (/overage|usage|storage|api|sms|email/i.test(line.description)) {
         usageRevenue += line.amount;
       } else {
         planRevenue += line.amount;
@@ -401,7 +404,7 @@ export function computeInvoiceFinancialBreakdown(
   }
 
   const taxAndFeesRevenue = Math.max(0, mrr - lineTotal);
-  const denom = mrr > 0 ? mrr : 1;
+  const grossDenom = Math.max(1, planRevenue + usageRevenue + taxAndFeesRevenue);
 
   const paidCount = activeInvoices.filter((i) => i.status === "paid").length;
   const pendingCount = activeInvoices.filter((i) => i.status === "draft" || i.status === "sent").length;
@@ -418,14 +421,22 @@ export function computeInvoiceFinancialBreakdown(
     planRevenue: Math.round(planRevenue),
     usageRevenue: Math.round(usageRevenue),
     taxAndFeesRevenue: Math.round(taxAndFeesRevenue),
-    planPct: mrr > 0 ? Math.round((planRevenue / denom) * 100) : 0,
-    usagePct: mrr > 0 ? Math.round((usageRevenue / denom) * 100) : 0,
-    taxAndFeesPct: mrr > 0 ? Math.max(0, 100 - Math.round((planRevenue / denom) * 100) - Math.round((usageRevenue / denom) * 100)) : 0,
+    planPct: mrr > 0 ? Math.round((planRevenue / grossDenom) * 100) : 0,
+    usagePct: mrr > 0 ? Math.round((usageRevenue / grossDenom) * 100) : 0,
+    taxAndFeesPct:
+      mrr > 0
+        ? Math.max(
+            0,
+            100 -
+              Math.round((planRevenue / grossDenom) * 100) -
+              Math.round((usageRevenue / grossDenom) * 100),
+          )
+        : 0,
     paidCount,
     pendingCount,
     pastDueCount,
     disputedCount,
-    outstandingTotal,
+    outstandingTotal: Math.max(0, outstandingTotal + slaCredits * 0),
   };
 }
 

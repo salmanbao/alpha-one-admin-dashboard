@@ -87,13 +87,23 @@ export function computeProration({
   const cycleKey: BillingCycle = cycle ?? "monthly";
   const cycleDays = BILLING_CYCLE_DAYS[cycleKey];
   const now = nowOpt ?? new Date();
-  const anchor = anchorIso ? new Date(anchorIso) : now;
+  const parsedAnchor = anchorIso ? new Date(anchorIso) : now;
+  const anchor = Number.isNaN(parsedAnchor.getTime()) ? now : parsedAnchor;
   const pos = cyclePosition(anchor, cycleDays, now);
-  const dailyFrom = fromPrice / cycleDays;
-  const dailyTo = toPrice / cycleDays;
-  const creditUnused = dailyFrom * pos.daysRemaining;
-  const chargeRemaining = dailyTo * pos.daysRemaining;
-  const netProration = chargeRemaining - creditUnused;
+  // Convert monthly list price to equivalent price for the active billing cycle.
+  const cycleMultiplier =
+    cycleKey === "weekly"
+      ? 7 / 30
+      : cycleKey === "quarterly"
+        ? 3
+        : cycleKey === "annually"
+          ? 12
+          : 1;
+  const dailyFrom = (fromPrice * cycleMultiplier) / cycleDays;
+  const dailyTo = (toPrice * cycleMultiplier) / cycleDays;
+  const creditUnused = Number((dailyFrom * pos.daysRemaining).toFixed(2));
+  const chargeRemaining = Number((dailyTo * pos.daysRemaining).toFixed(2));
+  const netProration = Number((chargeRemaining - creditUnused).toFixed(2));
   return {
     cycle: cycleKey,
     cycleDays,

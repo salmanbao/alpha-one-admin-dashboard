@@ -478,6 +478,7 @@ export {
   getSaasUpgradeRequestsVersion,
   listSaasUpgradeRequests,
   submitSaasUpgradeRequest,
+  updateSaasUpgradeRequestStatus,
   FUTURES_BILLING_STORAGE_KEY,
   FUTURES_BILLING_EVENT,
   DEFAULT_FUTURES_BILLING_STATE,

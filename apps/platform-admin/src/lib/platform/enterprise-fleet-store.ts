@@ -238,7 +238,9 @@ export interface VendorPayableEntry {
   dueDate: string;
   status: "pending_review" | "approved" | "paid" | "disputed";
   approvedBy?: string;
+  paidBy?: string;
   paidAt?: string;
+  disputeReason?: string;
 }
 
 export interface DunningSoftLockMeta {
@@ -1226,6 +1228,8 @@ function hydrateOnce(): EnterpriseFleetState {
         symbolHalts: mergeById(SEED_STATE.symbolHalts, parsed.symbolHalts),
         cmeAudits: mergeById(SEED_STATE.cmeAudits, parsed.cmeAudits),
         jurisdictions: mergeById(SEED_STATE.jurisdictions, parsed.jurisdictions),
+        vampRecords: mergeById(SEED_STATE.vampRecords, parsed.vampRecords),
+        vendorPayables: mergeById(SEED_STATE.vendorPayables, parsed.vendorPayables),
         dsarRequests: mergeById(SEED_STATE.dsarRequests, parsed.dsarRequests),
       };
     }
@@ -2448,6 +2452,17 @@ export function toggleVampCardThrottle(vampId: string, actor: string): void {
         : r,
     ),
   });
+  publishCrossAppEvent({
+    type: "risk.rule-updated",
+    source: "platform-admin",
+    tenantId: rec.tenantId,
+    actor,
+    title: nextThrottled
+      ? `Card Checkout Throttled: ${rec.tenantName}`
+      : `Card Checkout Restored: ${rec.tenantName}`,
+    detail: `${nextThrottled ? "Card checkout rails routed to crypto/wire fallback" : "Card checkout rails restored"} due to Visa VAMP / Mastercard ECP reserve monitoring.`,
+    severity: nextThrottled ? "critical" : "info",
+  });
   recordAudit({
     actor,
     action: nextThrottled ? "vamp.card_checkout_throttled" : "vamp.card_checkout_restored",
@@ -2463,11 +2478,13 @@ export function adjustTenantRollingReserve(
   deltaUsd: number,
   nextRatePct: number,
   actor: string,
-): void {
+): number {
   const s = hydrateOnce();
   const rec = s.vampRecords.find((r) => r.id === vampId);
-  if (!rec) return;
+  if (!rec) return 0;
+  const clampedRate = Math.max(0, Math.min(50, Number.isFinite(nextRatePct) ? nextRatePct : rec.reserveRatePct));
   const nextHeld = Math.max(0, rec.reserveHeldUsd + deltaUsd);
+  const actualDelta = nextHeld - rec.reserveHeldUsd;
   writeState({
     ...s,
     vampRecords: s.vampRecords.map((r) =>
@@ -2475,7 +2492,7 @@ export function adjustTenantRollingReserve(
         ? {
             ...r,
             reserveHeldUsd: nextHeld,
-            reserveRatePct: nextRatePct,
+            reserveRatePct: clampedRate,
             lastActionAt: new Date().toISOString(),
           }
         : r,
@@ -2483,18 +2500,20 @@ export function adjustTenantRollingReserve(
   });
   recordAudit({
     actor,
-    action: deltaUsd >= 0 ? "vamp.reserve_held" : "vamp.reserve_released",
+    action: actualDelta >= 0 ? "vamp.reserve_held" : "vamp.reserve_released",
     target: rec.tenantName,
     tenantId: rec.tenantId,
     severity: "info",
-    detail: `${deltaUsd >= 0 ? "Held" : "Released"} $${Math.abs(deltaUsd).toLocaleString()} rolling reserve for ${rec.tenantName} (new balance $${nextHeld.toLocaleString()} at ${nextRatePct}%).`,
+    detail: `${actualDelta >= 0 ? "Held" : "Released"} $${Math.abs(actualDelta).toLocaleString()} rolling reserve for ${rec.tenantName} (new balance $${nextHeld.toLocaleString()} at ${clampedRate}%).`,
   });
+  return actualDelta;
 }
 
 export function updateVendorPayableStatus(
   apId: string,
   status: VendorPayableEntry["status"],
   actor: string,
+  disputeReason?: string,
 ): void {
   const s = hydrateOnce();
   const bill = s.vendorPayables.find((b) => b.id === apId);
@@ -2507,8 +2526,10 @@ export function updateVendorPayableStatus(
         ? {
             ...b,
             status,
-            approvedBy: status === "approved" || status === "paid" ? actor : b.approvedBy,
+            approvedBy: status === "approved" ? actor : b.approvedBy,
+            paidBy: status === "paid" ? actor : b.paidBy,
             paidAt: status === "paid" ? today : b.paidAt,
+            disputeReason: status === "disputed" ? (disputeReason?.trim() || "Under reconciliation review") : undefined,
           }
         : b,
     ),
@@ -2518,8 +2539,29 @@ export function updateVendorPayableStatus(
     action: `vendor_ap.${status}`,
     target: `${bill.vendor} (${bill.invoiceNumber})`,
     severity: status === "disputed" ? "warning" : "info",
-    detail: `Wholesale AP bill ${bill.invoiceNumber} ($${bill.wholesaleInvoiceUsd.toLocaleString()}) marked ${status}.`,
+    detail: `Wholesale AP bill ${bill.invoiceNumber} ($${bill.wholesaleInvoiceUsd.toLocaleString()}) marked ${status}${disputeReason ? ` — ${disputeReason}` : ""}.`,
   });
+}
+
+export function addVendorPayable(
+  input: Omit<VendorPayableEntry, "id" | "status">,
+  actor: string,
+): VendorPayableEntry {
+  const s = hydrateOnce();
+  const created: VendorPayableEntry = {
+    ...input,
+    id: `ap-${Date.now().toString(36)}`,
+    status: "pending_review",
+  };
+  writeState({ ...s, vendorPayables: [created, ...s.vendorPayables] });
+  recordAudit({
+    actor,
+    action: "vendor_ap.created",
+    target: `${created.vendor} (${created.invoiceNumber})`,
+    severity: "info",
+    detail: `Logged vendor payable ${created.invoiceNumber} for $${created.wholesaleInvoiceUsd.toLocaleString()} (recovery $${created.meteredTenantRecoveryUsd.toLocaleString()}).`,
+  });
+  return created;
 }
 
 export function updateDunningSoftLock(

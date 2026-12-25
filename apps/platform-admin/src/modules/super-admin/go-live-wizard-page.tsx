@@ -1409,7 +1409,7 @@ export function GoLiveWizardPage() {
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => setPlanChoice(p.id)}
+                  onClick={() => setPlanChoice(p.id as "starter" | "growth" | "scale" | "enterprise")}
                   aria-pressed={planValue === p.id}
                   className={cn(
                     "rounded-lg border p-3 text-start transition-colors",

@@ -11,6 +11,7 @@
 import { useSyncExternalStore } from "react";
 import { recordAudit } from "@/lib/platform/console-store";
 import { readTenants } from "@/lib/platform/tenant-store";
+import { readPlans } from "@/lib/platform/plan-catalog-store";
 
 const STORAGE_KEY = "pfaas:platform-admin:invoices";
 
@@ -127,7 +128,7 @@ const SEED_INVOICES: Invoice[] = [
     invoiceNumber: "INV-2026-11-003",
     issueDate: "2026-11-01",
     dueDate: "2026-11-20",
-    status: "draft",
+    status: "past due",
     currency: "USD",
     lines: [
       { id: "l-5", description: "Scale subscription", quantity: 1, unitPrice: 4900, amount: 4900 },
@@ -135,6 +136,22 @@ const SEED_INVOICES: Invoice[] = [
     subtotal: 4900,
     tax: Math.round(4900 * 0.18),
     total: Math.round(4900 * 1.18),
+  },
+  {
+    id: "inv-4",
+    tenantId: "tenant-delta",
+    tenantName: "Delta Equities",
+    invoiceNumber: "INV-2026-10-001",
+    issueDate: "2026-10-01",
+    dueDate: "2026-10-15",
+    status: "paid",
+    currency: "USD",
+    lines: [
+      { id: "l-6", description: "Enterprise subscription", quantity: 1, unitPrice: 12000, amount: 12000 },
+    ],
+    subtotal: 12000,
+    tax: Math.round(12000 * 0.18),
+    total: Math.round(12000 * 1.18),
   },
 ];
 
@@ -179,22 +196,31 @@ function writeRaw(next: Invoice[]): void {
 }
 
 const listeners = new Set<() => void>();
+let cachedInvoices: Invoice[] | null = null;
 function notify() {
+  cachedInvoices = null;
   listeners.forEach((l) => l());
 }
 function subscribe(cb: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) {
+      cachedInvoices = null;
+      cb();
+    }
+  };
   listeners.add(cb);
-  window.addEventListener("storage", cb);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", cb);
+    window.removeEventListener("storage", onStorage);
   };
 }
-function getSnapshot(): string {
-  return JSON.stringify(readRaw());
+function getSnapshot(): Invoice[] {
+  if (!cachedInvoices) cachedInvoices = readRaw();
+  return cachedInvoices;
 }
-function getServerSnapshot(): string {
-  return JSON.stringify(SEED_INVOICES);
+function getServerSnapshot(): Invoice[] {
+  return SEED_INVOICES;
 }
 
 export function readInvoices(): Invoice[] {
@@ -206,49 +232,40 @@ export function getInvoice(id: string): Invoice | undefined {
 }
 
 export function useInvoices(): Invoice[] {
-  const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return JSON.parse(raw) as Invoice[];
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }
 
 /** Create a new invoice for a tenant. */
 export function createInvoice(
   tenantId: string,
   overides?: Partial<Invoice>,
+  actor = "Platform Operator",
 ): { title: string; description: string; invoice: Invoice } {
   const invoices = readRaw();
-  // Find the tenant
   const tenant = readTenants().find((t) => t.id === tenantId);
   if (!tenant) {
     return {
-      title: "(Demo)",
+      title: "Tenant not found",
       description: `Tenant ${tenantId} not found.`,
       invoice: {} as Invoice,
     };
   }
 
-  // Generate invoice number based on current date cycle
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
 
-  // Count existing invoices for this tenant in this month
   const existingCount = invoices.filter(
     (i) => i.tenantId === tenantId && i.invoiceNumber.includes(`INV-${year}-${month}`),
   ).length;
 
-  const invoiceNumber = `INV-${year}-${month}-${String(
-    existingCount + 1,
-  ).padStart(3, "0")}`;
+  const invoiceNumber = `INV-${year}-${month}-${String(existingCount + 1).padStart(3, "0")}`;
 
-  // Determine plan price and calculate line items
+  const matchedPlan = readPlans().find((p) => p.id === tenant.plan);
   const planPrice =
-    tenant.plan === "enterprise"
-      ? 12000
-      : tenant.plan === "scale"
-        ? 4900
-        : tenant.plan === "growth"
-          ? 1900
-          : 890;
+    tenant.priceOverride ??
+    matchedPlan?.priceMonthly ??
+    (tenant.plan === "enterprise" ? 12000 : tenant.plan === "scale" ? 4900 : tenant.plan === "growth" ? 1900 : 890);
 
   const newInvoice: Invoice = {
     id: `inv-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
@@ -256,9 +273,7 @@ export function createInvoice(
     tenantName: tenant.name,
     invoiceNumber,
     issueDate: now.toISOString().split("T")[0],
-    dueDate: new Date(
-      now.getTime() + 14 * 24 * 60 * 60 * 1000,
-    ).toISOString().split("T")[0],
+    dueDate: new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
     status: "draft",
     currency: "USD",
     lines: [
@@ -277,19 +292,20 @@ export function createInvoice(
     ...overides,
   };
 
-  const next = [...invoices, newInvoice];
+  const next = [newInvoice, ...invoices];
   writeRaw(next);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "billing.invoice_created",
     target: tenantId,
+    tenantId,
     severity: "info",
-    detail: `Invoice ${invoiceNumber} created for ${tenant.name}: $${planPrice}.`,
+    detail: `Invoice ${invoiceNumber} created for ${tenant.name}: ${newInvoice.currency} ${newInvoice.total.toLocaleString()}.`,
   });
 
   return {
     title: "Invoice created",
-    description: `Invoice ${invoiceNumber} created for ${tenant.name}: $${planPrice}.`,
+    description: `Invoice ${invoiceNumber} created for ${tenant.name}: ${newInvoice.currency} ${newInvoice.total.toLocaleString()}.`,
     invoice: newInvoice,
   };
 }
@@ -298,19 +314,21 @@ export function createInvoice(
 export function updateInvoiceStatus(
   id: string,
   status: Invoice["status"],
+  actor = "Platform Operator",
 ): { title: string; description: string } {
   const invoices = readRaw();
   const idx = invoices.findIndex((i) => i.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Invoice not found." };
+    return { title: "Invoice not found", description: "Invoice not found." };
   }
   const next = [...invoices];
   next[idx] = { ...next[idx], status };
   writeRaw(next);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "billing.invoice_status_updated",
     target: next[idx].tenantId,
+    tenantId: next[idx].tenantId,
     severity: "info",
     detail: `Invoice ${next[idx].invoiceNumber} status updated to ${status}.`,
   });
@@ -324,44 +342,48 @@ export function updateInvoiceStatus(
 export function recordPayment(
   id: string,
   amount: number,
+  actor = "Platform Operator",
 ): { title: string; description: string } {
   const invoices = readRaw();
   const idx = invoices.findIndex((i) => i.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Invoice not found." };
+    return { title: "Invoice not found", description: "Invoice not found." };
   }
   const next = [...invoices];
   next[idx] = { ...next[idx], status: "paid" };
   writeRaw(next);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "billing.invoice_paid",
     target: next[idx].tenantId,
+    tenantId: next[idx].tenantId,
     severity: "info",
-    detail: `Payment of $${amount} recorded for invoice ${next[idx].invoiceNumber}.`,
+    detail: `Payment of ${next[idx].currency} ${amount.toLocaleString()} recorded for invoice ${next[idx].invoiceNumber}.`,
   });
   return {
     title: "Payment recorded",
-    description: `Payment of $${amount} recorded for invoice ${next[idx].invoiceNumber}.`,
+    description: `Payment of ${next[idx].currency} ${amount.toLocaleString()} recorded for invoice ${next[idx].invoiceNumber}.`,
   };
 }
 
 /** Cancel an invoice. */
 export function cancelInvoice(
   id: string,
+  actor = "Platform Operator",
 ): { title: string; description: string } {
   const invoices = readRaw();
   const idx = invoices.findIndex((i) => i.id === id);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Invoice not found." };
+    return { title: "Invoice not found", description: "Invoice not found." };
   }
   const next = [...invoices];
   next[idx] = { ...next[idx], status: "cancelled" };
   writeRaw(next);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "billing.invoice_cancelled",
     target: next[idx].tenantId,
+    tenantId: next[idx].tenantId,
     severity: "warning",
     detail: `Invoice ${next[idx].invoiceNumber} cancelled.`,
   });
@@ -544,7 +566,10 @@ export function applyInvoiceSlaCredit(
     return { title: "Invoice not found", description: "Unable to issue SLA credit." };
   }
   const existing = invoices[idx];
-  const credit = Math.max(1, Math.min(Math.round(input.amount), Math.max(1, existing.subtotal)));
+  if (existing.subtotal <= 0) {
+    return { title: "No balance to credit", description: `Invoice ${existing.invoiceNumber} has $0 subtotal.` };
+  }
+  const credit = Math.max(0.01, Math.min(Number(input.amount.toFixed(2)), existing.subtotal));
   const creditLine: InvoiceLine = {
     id: `l-sla-${Date.now().toString(36)}`,
     description: `SLA Credit — ${input.reason.trim()}`,

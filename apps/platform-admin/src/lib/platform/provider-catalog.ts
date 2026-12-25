@@ -50,8 +50,8 @@ function parseErrorRate(s: string): number {
   return parseFloat(s.replace("%", ""));
 }
 
-/** Fixed demo timestamps for reproducible demo data (anchored to a base time) */
-const BASE_TIME = new Date("2026-01-15T10:00:00Z").getTime();
+/** Fixed demo timestamps for reproducible demo data (anchored near current build time) */
+const BASE_TIME = Date.UTC(2026, 11, 25, 14, 0, 0);
 const daysAgo = (n: number) => BASE_TIME - n * 24 * 60 * 60 * 1000;
 const hoursAgo = (n: number) => BASE_TIME - n * 60 * 60 * 1000;
 const minutesAgo = (n: number) => BASE_TIME - n * 60 * 1000;
@@ -74,6 +74,23 @@ export const PROVIDERS: Provider[] = [
     config: "Configured",
     payoutCapability: "riseworks",
     payoutsInFlight: 18,
+  },
+  {
+    id: "swift-sepa-wire",
+    name: "SWIFT / SEPA Bank Wire",
+    type: "Payout Provider",
+    icon: DollarSign,
+    status: "operational",
+    latencyMs: parseLatency("620ms"),
+    errorRatePct: parseErrorRate("0.3%"),
+    tenantsUsing: 4,
+    credentialFingerprint: "••••W1R3",
+    lastRotatedAt: daysAgo(18),
+    lastSuccessAt: minutesAgo(4),
+    checkedAt: BASE_TIME,
+    config: "Configured",
+    payoutCapability: "bank-transfer",
+    payoutsInFlight: 6,
   },
   {
     id: "sumsub",
@@ -253,7 +270,7 @@ export const PROVIDERS: Provider[] = [
     status: "operational",
     latencyMs: parseLatency("1.2s"),
     errorRatePct: parseErrorRate("0.8%"),
-    tenantsUsing: 4,
+    tenantsUsing: 3,
     credentialFingerprint: "••••G7H2",
     lastRotatedAt: daysAgo(5),
     lastSuccessAt: secondsAgo(45),

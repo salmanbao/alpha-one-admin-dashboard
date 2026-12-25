@@ -13,8 +13,9 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { recordAudit } from "@/lib/platform/console-store";
 
-export type PlanId = "starter" | "growth" | "scale" | "enterprise";
+export type PlanId = string;
 
 export interface PlanLimits {
   traders: number;
@@ -148,38 +149,74 @@ function writeRaw(next: Plan[]): void {
 }
 
 const listeners = new Set<() => void>();
+let cachedPlans: Plan[] | null = null;
 function notify() {
+  cachedPlans = null;
   listeners.forEach((l) => l());
 }
 function subscribe(cb: () => void) {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) {
+      cachedPlans = null;
+      cb();
+    }
+  };
   listeners.add(cb);
-  window.addEventListener("storage", cb);
+  window.addEventListener("storage", onStorage);
   return () => {
     listeners.delete(cb);
-    window.removeEventListener("storage", cb);
+    window.removeEventListener("storage", onStorage);
   };
 }
-function getSnapshot(): string {
-  return JSON.stringify(readRaw());
+function getSnapshot(): Plan[] {
+  if (!cachedPlans) cachedPlans = readRaw();
+  return cachedPlans;
 }
-function getServerSnapshot(): string {
-  return JSON.stringify(DEFAULT_PLANS);
+function getServerSnapshot(): Plan[] {
+  return DEFAULT_PLANS;
 }
 
 export function readPlans(): Plan[] {
   return readRaw();
 }
 
-/** Persist one plan (create or replace) — the plans page's save. */
-export function updatePlan(plan: Plan): void {
+/** Persist one plan (create or replace) with audit logging. */
+export function updatePlan(plan: Plan, actor = "Platform Operator"): void {
   const next = readRaw();
   const i = next.findIndex((p) => p.id === plan.id);
+  const isNew = i < 0;
   if (i >= 0) next[i] = plan;
   else next.push(plan);
   writeRaw(next);
+  recordAudit({
+    actor,
+    action: isNew ? "plans.created" : "plans.updated",
+    target: plan.id,
+    severity: "warning",
+    detail: `${isNew ? "Created" : "Updated"} plan "${plan.name}" ($${plan.priceMonthly}/mo, ${plan.trialDays}d trial).`,
+  });
+}
+
+/** Delete a custom (non-canonical) plan tier. */
+export function deletePlan(planId: string, actor = "Platform Operator"): { ok: boolean; error?: string } {
+  const canonical = new Set(DEFAULT_PLANS.map((p) => p.id));
+  if (canonical.has(planId)) {
+    return { ok: false, error: "Core platform tiers cannot be deleted." };
+  }
+  const current = readRaw();
+  const target = current.find((p) => p.id === planId);
+  if (!target) return { ok: false, error: "Plan not found." };
+  writeRaw(current.filter((p) => p.id !== planId));
+  recordAudit({
+    actor,
+    action: "plans.deleted",
+    target: planId,
+    severity: "warning",
+    detail: `Deleted custom plan tier "${target.name}" (${planId}).`,
+  });
+  return { ok: true };
 }
 
 export function usePlans(): Plan[] {
-  const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return JSON.parse(raw) as Plan[];
+  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

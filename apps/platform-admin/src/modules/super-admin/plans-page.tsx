@@ -1,28 +1,23 @@
 "use client";
 
 /**
- * Plans & Subscription Management — audit #3 fix #1 (CRITICAL).
+ * Plans & Subscription Management — Terra Operations Control Plane.
  *
- * The monetization control panel the platform was missing: CRUD for the
- * platform's own pricing tiers (Starter → Enterprise), with per-plan
- * features, limits (traders, API calls, storage, events), pricing,
- * trial configuration, tenant↔plan assignment, usage-vs-limit meters,
- * and upgrade/downgrade paths. The catalog itself lives in
- * plan-catalog-store (persisted, shared with the Plan Transition
- * workflow); tenant rows read tenant-store reactively, so a migration
- * confirmed here re-renders MRR, badges and meters without a reload.
+ * Manages platform pricing tiers (canonical + custom CRUD), feature lists,
+ * entitlement limits, tenant plan assignment, usage-vs-limit monitoring,
+ * proactive alerts, hard caps, and guided upgrades/downgrades.
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -41,28 +36,38 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Textarea } from "@pfaas/ui";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { formatCurrency } from "@/components/platform/status";
 import { getTenantTraders } from "@/lib/platform/mock-data";
 import { applyDueScheduledPlans, updateTenant, useTenants } from "@/lib/platform/tenant-store";
 import {
   DEFAULT_PLANS,
-  usePlans,
+  deletePlan,
   updatePlan,
+  usePlans,
   type Plan,
   type PlanId,
   type PlanLimits,
 } from "@/lib/platform/plan-catalog-store";
+import {
+  areUsageAlertsArmed,
+  toggleUsageAlerts,
+  useUsageAlertsVersion,
+} from "@/lib/platform/usage-alerts-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { toast } from "@/hooks/use-toast";
 import { computeProration, nextBillingCycleStart } from "@/lib/platform/proration";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import type { TenantContext } from "@/lib/platform/types";
 import { usageGrowth30d, daysToLimit } from "@/lib/platform/usage-forecast";
 import {
   UsageNoticeDialog,
   type UsageNoticePrefill,
 } from "@/modules/super-admin/usage-notice-dialog";
+import { cn } from "@/lib/utils";
 import {
   CreditCard,
   DollarSign,
@@ -70,9 +75,11 @@ import {
   Sparkles,
   Pencil,
   Plus,
+  Trash2,
   ArrowUp,
   ArrowDown,
   ArrowUpRight,
+  ArrowRight,
   Check,
   X,
   FlaskConical,
@@ -82,16 +89,63 @@ import {
   Bell,
   BellRing,
   Lock,
+  Unlock,
   Send,
   ArrowRightLeft,
+  Download,
 } from "lucide-react";
 
-const PLAN_TONE: Record<PlanId, string> = {
-  starter: "#6b6358",
-  growth: "#0f766e",
-  scale: "#b45309",
-  enterprise: "#7c3aed",
-};
+const CANONICAL_IDS = new Set(DEFAULT_PLANS.map((p) => p.id));
+
+interface PlanStyle {
+  bar: string;
+  text: string;
+  badge: string;
+}
+
+function getPlanStyle(planId: PlanId): PlanStyle {
+  switch (planId) {
+    case "starter":
+      return {
+        bar: "bg-stone-500 dark:bg-stone-400",
+        text: "text-stone-700 dark:text-stone-300",
+        badge: "border-stone-500/40 text-stone-700 dark:border-stone-400/40 dark:text-stone-300",
+      };
+    case "growth":
+      return {
+        bar: "bg-teal-600 dark:bg-teal-400",
+        text: "text-teal-700 dark:text-teal-400",
+        badge: "border-teal-600/40 text-teal-700 dark:border-teal-400/40 dark:text-teal-400",
+      };
+    case "scale":
+      return {
+        bar: "bg-amber-600 dark:bg-amber-400",
+        text: "text-amber-700 dark:text-amber-400",
+        badge: "border-amber-600/40 text-amber-700 dark:border-amber-400/40 dark:text-amber-400",
+      };
+    case "enterprise":
+      return {
+        bar: "bg-violet-600 dark:bg-violet-400",
+        text: "text-violet-700 dark:text-violet-400",
+        badge: "border-violet-600/40 text-violet-700 dark:border-violet-400/40 dark:text-violet-400",
+      };
+    default:
+      return {
+        bar: "bg-primary",
+        text: "text-primary",
+        badge: "border-primary/40 text-primary",
+      };
+  }
+}
+
+function slugifyPlanId(input: string): string {
+  return input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+}
 
 /* Deterministic per-tenant usage vs plan limits (mirrors usage-metering). */
 function tenantUsage(tenantId: string) {
@@ -107,115 +161,328 @@ function tenantUsage(tenantId: string) {
 const compact = (n: number) =>
   n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : `${n}`;
 
-const pct = (used: number, limit: number) => Math.min(100, Math.round((used / limit) * 100));
+const pct = (used: number, limit: number) =>
+  limit <= 0 ? 100 : Math.min(100, Math.round((used / limit) * 100));
 
-const usageTone = (p: number) => (p >= 100 ? "bg-destructive" : p >= 80 ? "bg-amber-500" : "bg-emerald-500");
+const usageTone = (p: number) =>
+  p >= 100 ? "bg-destructive" : p >= 80 ? "bg-amber-500 dark:bg-amber-400" : "bg-emerald-500 dark:bg-emerald-400";
 
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
 export function PlansPage() {
-  const { navigate } = usePlatform();
-  // R3-04: catalog + tenants are store-backed, so a migration confirmed
-  // from this page updates MRR/badges/meters live (no reload).
+  const { navigate, user } = usePlatform();
   const plans = usePlans();
+
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const canManage =
+    !isReadOnly && can(["*", "platform.billing.manage", "platform.billing.*"], user);
+
   const [editing, setEditing] = useState<Plan | null>(null);
   const [creating, setCreating] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Plan | null>(null);
+  const [pendingPriceUpdate, setPendingPriceUpdate] = useState<{
+    previous: Plan;
+    next: Plan;
+  } | null>(null);
 
-  // Apply any scheduled plan transitions whose effective time has passed.
   useEffect(() => {
     const applied = applyDueScheduledPlans();
     if (applied.length > 0) {
       toast({
         title: "Scheduled plan change applied",
         description: applied
-          .map((t) => `${t.name} → ${plans.find((p) => p.id === t.plan)?.name ?? t.plan}`)
+          .map((t) => `${t.name} to ${plans.find((p) => p.id === t.plan)?.name ?? t.plan}`)
           .join(", "),
       });
     }
-    // plans is read once on mount — a due schedule applies before edits matter.
   }, []);
 
-  // Tenants on file (exclude the internal platform pseudo-tenant).
   const tenantRows = useTenants().filter((t) => t.id !== "platform");
 
-  const mrr = tenantRows.reduce((s, t) => s + (plans.find((p) => p.id === t.plan)?.priceMonthly ?? 0), 0);
+  const mrr = tenantRows.reduce(
+    (s, t) => s + (plans.find((p) => p.id === t.plan)?.priceMonthly ?? 0),
+    0,
+  );
   const trialCount = plans.filter((p) => p.trialDays > 0).length;
-  const tenantsOnScalePlus = tenantRows.filter((t) => t.plan === "scale" || t.plan === "enterprise").length;
+  const tenantsOnScalePlus = tenantRows.filter(
+    (t) => t.plan === "scale" || t.plan === "enterprise",
+  ).length;
+  const customTierCount = plans.filter((p) => !CANONICAL_IDS.has(p.id)).length;
 
-  const savePlan = (plan: Plan) => {
-    updatePlan(plan); // R3-04: persisted catalog (was session-only useState)
+  const handleSavePlan = (plan: Plan, isNew: boolean) => {
+    if (!canManage) return;
+    if (!isNew && editing && editing.priceMonthly !== plan.priceMonthly) {
+      setEditing(null);
+      setCreating(false);
+      setPendingPriceUpdate({ previous: editing, next: plan });
+      return;
+    }
+    updatePlan(plan, user.name);
     setEditing(null);
     setCreating(false);
-    toast({ title: "Plan saved", description: `${plan.name} — ${formatCurrency(plan.priceMonthly)}/mo, ${plan.trialDays}-day trial.` });
+    toast({
+      title: isNew ? "Plan tier created" : "Plan saved",
+      description: `${plan.name} — ${formatCurrency(plan.priceMonthly)}/mo, ${plan.trialDays}-day trial.`,
+    });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteTarget || !canManage) return;
+    const assignedCount = tenantRows.filter((t) => t.plan === deleteTarget.id).length;
+    if (assignedCount > 0) {
+      toast({
+        title: "Cannot delete active plan",
+        description: `${assignedCount} tenant(s) are assigned to ${deleteTarget.name}. Migrate them first.`,
+        variant: "destructive",
+      });
+      setDeleteTarget(null);
+      return;
+    }
+    const res = deletePlan(deleteTarget.id, user.name);
+    if (!res.ok) {
+      toast({
+        title: "Deletion blocked",
+        description: res.error ?? "Unable to delete this plan.",
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Custom plan deleted",
+        description: `Removed ${deleteTarget.name} (${deleteTarget.id}) from the catalog.`,
+      });
+    }
+    setDeleteTarget(null);
+  };
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      plans,
+      [
+        { key: "id", header: "Plan ID", value: (p) => p.id },
+        { key: "name", header: "Name", value: (p) => p.name },
+        { key: "type", header: "Tier Type", value: (p) => (CANONICAL_IDS.has(p.id) ? "Core" : "Custom") },
+        { key: "priceMonthly", header: "Price Monthly (USD)", value: (p) => p.priceMonthly },
+        { key: "trialDays", header: "Trial Days", value: (p) => p.trialDays },
+        { key: "traders", header: "Max Traders", value: (p) => p.limits.traders },
+        { key: "apiCallsPerDay", header: "API Calls / Day", value: (p) => p.limits.apiCallsPerDay },
+        { key: "storageGb", header: "Storage (GB)", value: (p) => p.limits.storageGb },
+        { key: "eventsPerDay", header: "Events / Day", value: (p) => p.limits.eventsPerDay },
+        {
+          key: "tenants",
+          header: "Assigned Tenants",
+          value: (p) => tenantRows.filter((t) => t.plan === p.id).length,
+        },
+        { key: "features", header: "Features", value: (p) => p.features.join("; ") },
+      ],
+      `platform-plans-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    if (plans.length > 0) {
+      recordAudit({
+        actor: user.name,
+        action: "plans.csv_exported",
+        target: "plan-catalog",
+        severity: "info",
+        detail: `Exported ${plans.length} plan tier(s) to CSV.`,
+      });
+    }
   };
 
   return (
-    <Page>
-      <PageHeader
-        title="Plans & Subscriptions"
-        description="Pricing tiers, feature entitlements, limits, and tenant plan assignment."
-        icon={CreditCard}
-        actions={
-          <div className="flex gap-2">
-            {/* Dedicated upgrade/downgrade workflow (findings #2 & #4) */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => navigate("plan-transition")}
-              className="gap-1.5"
-            >
-              <ArrowRightLeft className="h-4 w-4" /> Plan transition
-            </Button>
-            <Button size="sm" onClick={() => setCreating(true)} className="gap-1.5">
-              <Plus className="h-4 w-4" /> New plan
-            </Button>
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+              >
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                {plans.length} active tiers · {tenantRows.length} tenant{tenantRows.length === 1 ? "" : "s"}
+              </span>
+              {customTierCount > 0 ? (
+                <Badge variant="outline" className="text-[10px]">
+                  {customTierCount} custom tier{customTierCount === 1 ? "" : "s"}
+                </Badge>
+              ) : null}
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Plans &amp; Subscriptions
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Configure SaaS pricing tiers, feature entitlements, usage ceilings, and tenant plan assignments.
+              </p>
+            </div>
           </div>
-        }
-      />
-      <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Plan MRR" value={formatCurrency(mrr)} icon={DollarSign} tone="positive" />
-          <MetricCard label="Active plans" value={plans.length} icon={CreditCard} />
-          <MetricCard label="Trials enabled" value={trialCount} icon={FlaskConical} />
-          <MetricCard label="Tenants on Scale+" value={tenantsOnScalePlus} icon={Users} />
-        </div>
 
-        {/* Overage monitoring — audit #4 fix #4 (MEDIUM): proactive limit watch */}
-        <OverageMonitoringPanel tenantRows={tenantRows} plans={plans} />
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("plan-transition")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" />
+              Plan Transition
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
+            </Button>
+            {canManage ? (
+              <Button
+                size="sm"
+                onClick={() => setCreating(true)}
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                New Plan
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Subscription plan metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Plan MRR</span>
+              <DollarSign className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {formatCurrency(mrr)}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Recurring base across {tenantRows.length} prop firms
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Plans</span>
+              <CreditCard className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {plans.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {CANONICAL_IDS.size} core · {customTierCount} custom
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Trials Enabled</span>
+              <FlaskConical className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {trialCount}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Tiers with onboarding trial windows
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Tenants on Scale+</span>
+              <Users className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {tenantsOnScalePlus}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              High-volume &amp; Enterprise accounts
+            </p>
+          </div>
+        </section>
+
+        {/* Overage monitoring */}
+        <OverageMonitoringPanel tenantRows={tenantRows} plans={plans} canManage={canManage} />
 
         {/* Plan cards — pricing, trial, limits, feature list */}
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           {plans.map((plan) => {
+            const style = getPlanStyle(plan.id);
+            const isCore = CANONICAL_IDS.has(plan.id);
             const tenantsOnPlan = tenantRows.filter((t) => t.plan === plan.id);
-            const traderTotal = tenantsOnPlan.reduce((s, t) => s + getTenantTraders(t.id).length, 0);
+            const traderTotal = tenantsOnPlan.reduce(
+              (s, t) => s + getTenantTraders(t.id).length,
+              0,
+            );
             return (
-              <Card key={plan.id} className="relative flex flex-col gap-3 p-4">
+              <Card key={plan.id} className="relative flex flex-col gap-3 border-border/80 p-4">
                 <span
-                  className="absolute inset-x-0 top-0 h-1 rounded-t-lg"
-                  style={{ background: PLAN_TONE[plan.id] }}
-                  aria-hidden
+                  className={cn("absolute inset-x-0 top-0 h-1 rounded-t-lg", style.bar)}
+                  aria-hidden="true"
                 />
                 <div className="flex items-start justify-between gap-2 pt-2">
-                  <div>
-                    <p className="font-semibold" style={{ color: PLAN_TONE[plan.id] }}>
-                      {plan.name}
-                    </p>
-                    <p className="text-xs text-muted-foreground">{plan.tagline}</p>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className={cn("font-semibold", style.text)}>{plan.name}</p>
+                      {!isCore ? (
+                        <Badge variant="secondary" className="text-[9px] uppercase">
+                          Custom
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{plan.tagline}</p>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 w-7 p-0"
-                    aria-label={`Edit ${plan.name} plan`}
-                    onClick={() => setEditing(plan)}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
+                  {canManage ? (
+                    <div className="flex shrink-0 items-center gap-0.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0"
+                        aria-label={`Edit ${plan.name} plan`}
+                        onClick={() => setEditing(plan)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      {!isCore ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                          aria-label={`Delete ${plan.name} plan`}
+                          onClick={() => setDeleteTarget(plan)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex items-baseline gap-1">
-                  <span className="font-headline text-2xl font-bold tabular-nums">
+                  <span className="font-mono text-2xl font-bold tabular-nums text-foreground">
                     {formatCurrency(plan.priceMonthly)}
                   </span>
                   <span className="text-xs text-muted-foreground">/mo</span>
@@ -225,7 +492,7 @@ export function PlansPage() {
                     {plan.trialDays > 0 ? `${plan.trialDays}-day trial` : "No trial"}
                   </Badge>
                   <Badge variant="outline" className="text-[10px]">
-                    ≤{compact(plan.limits.traders)} traders
+                    Up to {compact(plan.limits.traders)} traders
                   </Badge>
                   <Badge variant="outline" className="text-[10px]">
                     {tenantsOnPlan.length} tenant{tenantsOnPlan.length === 1 ? "" : "s"}
@@ -235,18 +502,20 @@ export function PlansPage() {
                 <ul className="space-y-1">
                   {plan.features.map((f) => (
                     <li key={f} className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                      <Check className="mt-0.5 h-3 w-3 shrink-0" style={{ color: PLAN_TONE[plan.id] }} />
-                      {f}
+                      <Check className={cn("mt-0.5 h-3 w-3 shrink-0", style.text)} aria-hidden="true" />
+                      <span>{f}</span>
                     </li>
                   ))}
                 </ul>
                 {tenantsOnPlan.length > 0 ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    {compact(traderTotal)} {traderTypeLabel(traderTotal)} across {tenantsOnPlan.length} tenant
-                    {tenantsOnPlan.length === 1 ? "" : "s"}
+                  <p className="mt-auto text-[11px] text-muted-foreground">
+                    {compact(traderTotal)} {traderTypeLabel(traderTotal)} across {tenantsOnPlan.length}{" "}
+                    tenant{tenantsOnPlan.length === 1 ? "" : "s"}
                   </p>
                 ) : (
-                  <p className="text-[11px] italic text-muted-foreground/70">No tenants on this plan yet</p>
+                  <p className="mt-auto text-[11px] italic text-muted-foreground/70">
+                    No tenants on this plan yet
+                  </p>
                 )}
               </Card>
             );
@@ -254,7 +523,7 @@ export function PlansPage() {
         </div>
 
         {/* Tenant ↔ plan assignment + usage vs limits */}
-        <Card>
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
             <span className="text-sm font-medium">Tenant plans &amp; usage vs limits</span>
             <p className="text-xs text-muted-foreground">
@@ -265,6 +534,7 @@ export function PlansPage() {
             {tenantRows.map((t) => {
               const plan = plans.find((p) => p.id === t.plan);
               if (!plan) return null;
+              const style = getPlanStyle(t.plan);
               const scheduled = t.scheduledPlan;
               const usage = tenantUsage(t.id);
               const meters: Array<{ label: string; used: number; limit: number }> = [
@@ -276,19 +546,19 @@ export function PlansPage() {
               return (
                 <div key={t.id} className="rounded-lg border p-3">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="text-sm font-medium">{t.name}</span>
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] capitalize"
-                        style={{ borderColor: PLAN_TONE[t.plan], color: PLAN_TONE[t.plan] }}
-                      >
+                      <Badge variant="outline" className={cn("text-[10px] capitalize", style.badge)}>
                         {plan.name}
                       </Badge>
                       {scheduled ? (
-                        <Badge variant="secondary" className="text-[10px]" title={`Scheduled for ${new Date(scheduled.scheduledFor).toLocaleDateString()}`}>
-                          → {plans.find((p) => p.id === scheduled.plan)?.name ?? scheduled.plan}{" "}
-                          scheduled
+                        <Badge
+                          variant="secondary"
+                          className="inline-flex items-center gap-1 text-[10px]"
+                          title={`Scheduled for ${new Date(scheduled.scheduledFor).toLocaleDateString()}`}
+                        >
+                          <ArrowRight className="h-2.5 w-2.5 rtl:rotate-180" aria-hidden="true" />
+                          {plans.find((p) => p.id === scheduled.plan)?.name ?? scheduled.plan} scheduled
                         </Badge>
                       ) : null}
                       <span className="text-xs text-muted-foreground">
@@ -296,7 +566,7 @@ export function PlansPage() {
                         {plan.trialDays > 0 ? ` · ${plan.trialDays}-day trial` : ""}
                       </span>
                     </div>
-                    <PlanChangeButtons tenant={t} plans={plans} />
+                    <PlanChangeButtons tenant={t} plans={plans} canManage={canManage} />
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {meters.map((m) => {
@@ -305,13 +575,13 @@ export function PlansPage() {
                         <div key={m.label} className="space-y-1">
                           <div className="flex items-baseline justify-between text-[11px]">
                             <span className="text-muted-foreground">{m.label}</span>
-                            <span className="tabular-nums font-medium">
+                            <span className="font-mono font-medium tabular-nums">
                               {compact(m.used)} / {compact(m.limit)}
                             </span>
                           </div>
                           <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
                             <span
-                              className={`absolute inset-y-0 start-0 rounded-full ${usageTone(p)}`}
+                              className={cn("absolute inset-y-0 start-0 rounded-full", usageTone(p))}
                               style={{ width: `${p}%` }}
                               role="progressbar"
                               aria-valuenow={p}
@@ -331,11 +601,11 @@ export function PlansPage() {
         </Card>
 
         {/* Plan comparison matrix */}
-        <Card>
+        <Card className="border-border/80">
           <CardHeader className="pb-2">
             <span className="text-sm font-medium">Plan comparison</span>
             <p className="text-xs text-muted-foreground">
-              Limits and pricing across all tiers. Tenants are billed monthly; upgrade/downgrade takes effect at the next billing cycle.
+              Limits and pricing across all tiers. Tenants are billed monthly; upgrade/downgrade takes effect at the next billing cycle unless applied immediately.
             </p>
           </CardHeader>
           <CardContent>
@@ -343,29 +613,29 @@ export function PlansPage() {
               <table className="w-full text-start text-xs">
                 <thead>
                   <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
-                    <th className="py-2 pe-4 font-medium">Plan</th>
-                    <th className="py-2 px-4 font-medium">Price /mo</th>
-                    <th className="py-2 px-4 font-medium">Trial</th>
-                    <th className="py-2 px-4 font-medium">Traders</th>
-                    <th className="py-2 px-4 font-medium">API calls/day</th>
-                    <th className="py-2 px-4 font-medium">Storage</th>
-                    <th className="py-2 ps-4 font-medium">Events/day</th>
+                    <th className="py-2 pe-4 text-start font-medium">Plan</th>
+                    <th className="px-4 py-2 text-start font-medium">Price /mo</th>
+                    <th className="px-4 py-2 text-start font-medium">Trial</th>
+                    <th className="px-4 py-2 text-start font-medium">Traders</th>
+                    <th className="px-4 py-2 text-start font-medium">API calls/day</th>
+                    <th className="px-4 py-2 text-start font-medium">Storage</th>
+                    <th className="py-2 ps-4 text-start font-medium">Events/day</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
                   {plans.map((p) => (
                     <tr key={p.id} className="hover:bg-muted/40">
                       <td className="py-2 pe-4">
-                        <span className="font-medium" style={{ color: PLAN_TONE[p.id] }}>
+                        <span className={cn("font-medium", getPlanStyle(p.id).text)}>
                           {p.name}
                         </span>
                       </td>
-                      <td className="py-2 px-4 tabular-nums">{formatCurrency(p.priceMonthly)}</td>
-                      <td className="py-2 px-4">{p.trialDays > 0 ? `${p.trialDays} days` : "—"}</td>
-                      <td className="py-2 px-4 tabular-nums">{compact(p.limits.traders)}</td>
-                      <td className="py-2 px-4 tabular-nums">{compact(p.limits.apiCallsPerDay)}</td>
-                      <td className="py-2 px-4 tabular-nums">{compact(p.limits.storageGb)} GB</td>
-                      <td className="py-2 ps-4 tabular-nums">{compact(p.limits.eventsPerDay)}</td>
+                      <td className="px-4 py-2 font-mono tabular-nums">{formatCurrency(p.priceMonthly)}</td>
+                      <td className="px-4 py-2">{p.trialDays > 0 ? `${p.trialDays} days` : "—"}</td>
+                      <td className="px-4 py-2 font-mono tabular-nums">{compact(p.limits.traders)}</td>
+                      <td className="px-4 py-2 font-mono tabular-nums">{compact(p.limits.apiCallsPerDay)}</td>
+                      <td className="px-4 py-2 font-mono tabular-nums">{compact(p.limits.storageGb)} GB</td>
+                      <td className="py-2 ps-4 font-mono tabular-nums">{compact(p.limits.eventsPerDay)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -376,6 +646,7 @@ export function PlansPage() {
 
         <PlanDialog
           plan={creating ? null : editing}
+          existingIds={plans.map((p) => p.id)}
           open={creating || editing !== null}
           onOpenChange={(o) => {
             if (!o) {
@@ -383,8 +654,92 @@ export function PlansPage() {
               setCreating(false);
             }
           }}
-          onSave={savePlan}
+          onSave={handleSavePlan}
         />
+
+        <SensitiveActionDialog
+          open={pendingPriceUpdate !== null}
+          onOpenChange={(o) => {
+            if (!o) setPendingPriceUpdate(null);
+          }}
+          actionKey="plans.price_update"
+          twoOperator
+          requireReason
+          title={
+            pendingPriceUpdate
+              ? `Update ${pendingPriceUpdate.next.name} pricing (${formatCurrency(pendingPriceUpdate.previous.priceMonthly)} to ${formatCurrency(pendingPriceUpdate.next.priceMonthly)}/mo)`
+              : "Update plan pricing"
+          }
+          consequence={
+            pendingPriceUpdate
+              ? `Changes the monthly base price for the ${pendingPriceUpdate.next.name} tier across future billing cycles. Requires peer Finance sign-off.`
+              : ""
+          }
+          blastRadius={
+            pendingPriceUpdate
+              ? [
+                  `Affected tenants currently on ${pendingPriceUpdate.next.name}: ${tenantRows.filter((t) => t.plan === pendingPriceUpdate.next.id).length}`,
+                  `Price delta: ${pendingPriceUpdate.next.priceMonthly >= pendingPriceUpdate.previous.priceMonthly ? "+" : "-"}${formatCurrency(Math.abs(pendingPriceUpdate.next.priceMonthly - pendingPriceUpdate.previous.priceMonthly))}/mo per tenant`,
+                  `Trial window: ${pendingPriceUpdate.next.trialDays} day(s)`,
+                ]
+              : []
+          }
+          beforeState={
+            pendingPriceUpdate
+              ? {
+                  name: pendingPriceUpdate.previous.name,
+                  priceMonthly: pendingPriceUpdate.previous.priceMonthly,
+                  trialDays: pendingPriceUpdate.previous.trialDays,
+                  traders: pendingPriceUpdate.previous.limits.traders,
+                }
+              : undefined
+          }
+          afterState={
+            pendingPriceUpdate
+              ? {
+                  name: pendingPriceUpdate.next.name,
+                  priceMonthly: pendingPriceUpdate.next.priceMonthly,
+                  trialDays: pendingPriceUpdate.next.trialDays,
+                  traders: pendingPriceUpdate.next.limits.traders,
+                }
+              : undefined
+          }
+          approvalPayload={pendingPriceUpdate ? { plan: pendingPriceUpdate.next } : undefined}
+          onExecute={() => {
+            if (!pendingPriceUpdate) return;
+            updatePlan(pendingPriceUpdate.next, user.name);
+            toast({
+              title: "Plan updated",
+              description: `${pendingPriceUpdate.next.name} set to ${formatCurrency(pendingPriceUpdate.next.priceMonthly)}/mo.`,
+            });
+            setPendingPriceUpdate(null);
+          }}
+        />
+
+        <AlertDialog
+          open={deleteTarget !== null}
+          onOpenChange={(o) => {
+            if (!o) setDeleteTarget(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete custom tier &ldquo;{deleteTarget?.name}&rdquo;?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Removes this custom plan from the platform catalog and writes an audit record. Core platform tiers cannot be deleted.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                onClick={handleConfirmDelete}
+              >
+                Delete Plan
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </PageContent>
     </Page>
   );
@@ -395,24 +750,44 @@ function traderTypeLabel(n: number) {
 }
 
 /* Upgrade/downgrade buttons per tenant → guided migration dialog. */
-function PlanChangeButtons({ tenant, plans }: { tenant: TenantContext; plans: Plan[] }) {
+function PlanChangeButtons({
+  tenant,
+  plans,
+  canManage,
+}: {
+  tenant: TenantContext;
+  plans: Plan[];
+  canManage: boolean;
+}) {
   const { navigate } = usePlatform();
-  const order: PlanId[] = ["starter", "growth", "scale", "enterprise"];
-  const idx = order.indexOf(tenant.plan);
+  const sorted = useMemo(
+    () => [...plans].sort((a, b) => a.priceMonthly - b.priceMonthly),
+    [plans],
+  );
+  const idx = sorted.findIndex((p) => p.id === tenant.plan);
   const [target, setTarget] = useState<PlanId | null>(null);
   return (
-    <div className="flex gap-1">
-      {idx > 0 ? (
-        <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setTarget(order[idx - 1])}>
+    <div className="flex flex-wrap gap-1">
+      {canManage && idx > 0 ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 gap-1 text-xs"
+          onClick={() => setTarget(sorted[idx - 1].id)}
+        >
           <ArrowDown className="h-3 w-3" /> Downgrade
         </Button>
       ) : null}
-      {idx < order.length - 1 ? (
-        <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => setTarget(order[idx + 1])}>
+      {canManage && idx >= 0 && idx < sorted.length - 1 ? (
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 gap-1 text-xs"
+          onClick={() => setTarget(sorted[idx + 1].id)}
+        >
           <ArrowUp className="h-3 w-3" /> Upgrade
         </Button>
       ) : null}
-      {/* Full transition workflow (findings #2 & #4) — same tenant pre-seeded */}
       <Button
         size="sm"
         variant="ghost"
@@ -422,35 +797,18 @@ function PlanChangeButtons({ tenant, plans }: { tenant: TenantContext; plans: Pl
       >
         <ArrowRightLeft className="h-3 w-3" /> Workflow
       </Button>
-      {target !== null && (
+      {target !== null && canManage ? (
         <PlanMigrationDialog
           tenant={tenant}
           plans={plans}
           initialTarget={target}
           onOpenChange={(o) => !o && setTarget(null)}
         />
-      )}
+      ) : null}
     </div>
   );
 }
 
-/**
- * Guided tenant migration workflow — audit X #6 (MEDIUM).
- *
- * Replaces the toast-only upgrade/downgrade buttons with the full
- * four-step workflow the finding asked for:
- *   1. plan selection — every tier, current one marked and locked;
- *   2. limit validation — the tenant's live usage is checked against
- *      the target plan's ceilings; over-limit downgrades are blocked
- *      with the offending metric named (the "data migration preview");
- *   3. feature delta — what the tenant gains and loses, filtered of
- *      the "Everything in …" bundle lines;
- *   4. effective date — immediately (prorated) or next billing cycle.
- * Confirming WRITES the tenant store via `updateTenant` (R3-04 — the
- * immediate branch moves `plan`; the cycle branch persists a
- * `scheduledPlan` record), then toasts + records the
- * `console.plan_migration_*` audit entry.
- */
 function PlanMigrationDialog({
   tenant,
   plans,
@@ -465,8 +823,6 @@ function PlanMigrationDialog({
   const { user } = usePlatform();
   const [targetId, setTargetId] = useState<PlanId>(initialTarget);
   const [effective, setEffective] = useState<"immediate" | "cycle">("cycle");
-  // Required acknowledgment (audit #1/#9) — the operator must tick the
-  // summary of what the change does before Confirm unlocks.
   const [acknowledged, setAcknowledged] = useState(false);
 
   const currentPlan = plans.find((p) => p.id === tenant.plan);
@@ -495,31 +851,25 @@ function PlanMigrationDialog({
   const priceDelta =
     targetPlan && currentPlan ? targetPlan.priceMonthly - currentPlan.priceMonthly : 0;
 
-  // Proration calculation (audit #1/#9) — deterministic fixture: the
-  // tenant's billing cycle is day 12 of 30, so 18 days remain. An
-  // immediate migration credits unused time on the current plan and
-  // charges the target plan for the remaining days; the net is what the
-  // tenant sees on the next invoice.
   const prorationInput = {
     fromPrice: currentPlan?.priceMonthly ?? 0,
     toPrice: targetPlan?.priceMonthly ?? 0,
     anchorIso: tenant.billingCycleAnchor,
     cycle: tenant.billingCycle,
   };
-  const { creditUnused, chargeRemaining, netProration, cycleDay, daysRemaining, cycleDays } = computeProration(prorationInput);
+  const { creditUnused, chargeRemaining, netProration, cycleDay, daysRemaining, cycleDays } =
+    computeProration(prorationInput);
 
   const canMigrate =
     Boolean(targetPlan) && !isCurrent && violations.length === 0 && acknowledged;
 
   const confirm = () => {
     if (!canMigrate || !targetPlan) return;
-    // R3-04: the guided workflow now WRITES the tenant store — it used to
-    // toast + audit only, so the migration never happened. Immediate →
-    // plan moves now (clearing any earlier schedule); next cycle → the
-    // change is persisted as a scheduled record the store applies when
-    // its effective time passes.
     if (effective === "immediate") {
-      updateTenant(tenant.id, { plan: targetPlan.id, scheduledPlan: undefined });
+      updateTenant(tenant.id, {
+        plan: targetPlan.id as TenantContext["plan"],
+        scheduledPlan: undefined,
+      });
     } else {
       const nextCycle = nextBillingCycleStart(
         tenant.billingCycleAnchor ?? tenant.createdAt,
@@ -527,14 +877,14 @@ function PlanMigrationDialog({
       );
       updateTenant(tenant.id, {
         scheduledPlan: {
-          plan: targetPlan.id,
+          plan: targetPlan.id as TenantContext["plan"],
           scheduledFor: nextCycle,
         },
       });
     }
     toast({
       title: effective === "immediate" ? "Migration started" : "Plan change scheduled",
-      description: `${tenant.name}: ${tenant.plan} → ${targetPlan.id} ${
+      description: `${tenant.name}: ${tenant.plan} to ${targetPlan.id} ${
         effective === "immediate"
           ? `immediately — net proration ${netProration >= 0 ? "charge" : "credit"} of ${formatCurrency(Math.abs(netProration))} (${daysRemaining} days remaining)`
           : "at the next billing cycle (saved on the tenant record)"
@@ -546,9 +896,9 @@ function PlanMigrationDialog({
       target: tenant.id,
       tenantId: tenant.id,
       severity: "info",
-      detail: `${tenant.name}: ${tenant.plan} → ${targetPlan.id} (effective ${
+      detail: `${tenant.name}: ${tenant.plan} to ${targetPlan.id} (effective ${
         effective === "immediate"
-          ? `immediately, proration ${netProration >= 0 ? "+" : "−"}${formatCurrency(Math.abs(netProration))}`
+          ? `immediately, proration ${netProration >= 0 ? "+" : "-"}${formatCurrency(Math.abs(netProration))}`
           : "next billing cycle — scheduled record persisted on the tenant"
       }; acknowledged by ${user.name})`,
     });
@@ -561,8 +911,7 @@ function PlanMigrationDialog({
         <DialogHeader>
           <DialogTitle>Migrate {tenant.name} to a different plan</DialogTitle>
           <DialogDescription>
-            Guided workflow — pick the target plan, validate today&apos;s usage against its
-            limits, review the feature delta, and choose when it takes effect.
+            Pick the target plan, validate today&apos;s usage against its limits, review the feature delta, and choose when it takes effect.
           </DialogDescription>
         </DialogHeader>
 
@@ -583,14 +932,14 @@ function PlanMigrationDialog({
                     disabled={current}
                     aria-pressed={selected}
                     onClick={() => setTargetId(p.id)}
-                    className={`rounded-md border p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      selected
-                        ? "border-primary bg-primary/5"
-                        : "border-border hover:bg-muted/60"
-                    } ${current ? "opacity-60" : ""}`}
+                    className={cn(
+                      "rounded-md border p-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      selected ? "border-primary bg-primary/5" : "border-border hover:bg-muted/60",
+                      current && "opacity-60",
+                    )}
                   >
                     <span className="flex items-center justify-between gap-1">
-                      <span className="font-medium" style={{ color: PLAN_TONE[p.id] }}>
+                      <span className={cn("font-medium", getPlanStyle(p.id).text)}>
                         {p.name}
                       </span>
                       {current ? (
@@ -620,25 +969,26 @@ function PlanMigrationDialog({
                 return (
                   <div
                     key={c.label}
-                    className={`rounded-md border p-2 text-xs ${
+                    className={cn(
+                      "rounded-md border p-2 text-xs",
                       over
-                        ? "border-red-500/40 bg-red-50/60 dark:bg-red-950/20"
+                        ? "border-rose-500/40 bg-rose-50/60 dark:bg-rose-950/20"
                         : near
                           ? "border-amber-500/40 bg-amber-50/60 dark:bg-amber-950/20"
-                          : "border-border"
-                    }`}
+                          : "border-border",
+                    )}
                   >
                     <span className="block text-muted-foreground">{c.label}</span>
-                    <span className="tabular-nums font-medium">
+                    <span className="font-mono font-medium tabular-nums">
                       {compact(c.used)} / {compact(c.limit)}
                     </span>
                     {over ? (
-                      <span className="mt-0.5 block font-medium text-red-700 dark:text-red-400">
+                      <span className="mt-0.5 block font-medium text-rose-700 dark:text-rose-400">
                         Exceeds target limit
                       </span>
                     ) : near ? (
                       <span className="mt-0.5 block text-amber-700 dark:text-amber-400">
-                        ≥80% of target limit
+                        At or above 80% of target limit
                       </span>
                     ) : null}
                   </div>
@@ -648,11 +998,16 @@ function PlanMigrationDialog({
             {violations.length > 0 && (
               <p
                 role="alert"
-                className="rounded-md border border-red-500/40 bg-red-50/60 p-2 text-xs font-medium text-red-700 dark:bg-red-950/20 dark:text-red-400"
+                className="rounded-md border border-rose-500/40 bg-rose-50/60 p-2 text-xs font-medium text-rose-700 dark:bg-rose-950/20 dark:text-rose-400"
               >
-                Migration blocked — {violations
-                  .map((v) => `${compact(v.used)} ${v.label.toLowerCase()} exceed the ${targetPlan?.name} limit of ${compact(v.limit)}`)
-                  .join("; ")}. Free capacity or upgrade instead.
+                Migration blocked —{" "}
+                {violations
+                  .map(
+                    (v) =>
+                      `${compact(v.used)} ${v.label.toLowerCase()} exceed the ${targetPlan?.name} limit of ${compact(v.limit)}`,
+                  )
+                  .join("; ")}
+                . Free capacity or upgrade instead.
               </p>
             )}
           </div>
@@ -673,7 +1028,7 @@ function PlanMigrationDialog({
                   <ul className="space-y-0.5">
                     {gained.map((f) => (
                       <li key={f} className="flex items-start gap-1">
-                        <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />
+                        <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         {f}
                       </li>
                     ))}
@@ -690,7 +1045,7 @@ function PlanMigrationDialog({
                   <ul className="space-y-0.5">
                     {lost.map((f) => (
                       <li key={f} className="flex items-start gap-1">
-                        <X className="mt-0.5 h-3 w-3 shrink-0 text-rose-600" aria-hidden="true" />
+                        <X className="mt-0.5 h-3 w-3 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
                         {f}
                       </li>
                     ))}
@@ -699,33 +1054,35 @@ function PlanMigrationDialog({
               </div>
             </div>
             {priceDelta !== 0 && currentPlan && targetPlan && (
-              <p className="text-xs text-muted-foreground">
+              <p className="inline-flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                 Price change:{" "}
                 <span className="font-medium text-foreground">
                   {priceDelta > 0 ? "+" : ""}
                   {formatCurrency(priceDelta)}/mo
                 </span>{" "}
-                ({currentPlan.name} {formatCurrency(currentPlan.priceMonthly)} →{" "}
+                ({currentPlan.name} {formatCurrency(currentPlan.priceMonthly)}
+                <ArrowRight className="inline h-3 w-3 rtl:rotate-180" aria-hidden="true" />
                 {targetPlan.name} {formatCurrency(targetPlan.priceMonthly)})
               </p>
             )}
           </div>
 
-          {/* 4. Effective date + proration calculation + acknowledgment */}
+          {/* 4. Effective date + proration */}
           <div className="space-y-1.5">
             <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              4 · Effective date & proration
+              4 · Effective date &amp; proration
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 aria-pressed={effective === "immediate"}
                 onClick={() => setEffective("immediate")}
-                className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                className={cn(
+                  "rounded-md border px-3 py-2 text-start text-xs font-medium transition-colors",
                   effective === "immediate"
                     ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border text-muted-foreground hover:bg-muted/60"
-                }`}
+                    : "border-border text-muted-foreground hover:bg-muted/60",
+                )}
               >
                 Immediately (prorated)
               </button>
@@ -733,29 +1090,28 @@ function PlanMigrationDialog({
                 type="button"
                 aria-pressed={effective === "cycle"}
                 onClick={() => setEffective("cycle")}
-                className={`rounded-md border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                className={cn(
+                  "rounded-md border px-3 py-2 text-start text-xs font-medium transition-colors",
                   effective === "cycle"
                     ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border text-muted-foreground hover:bg-muted/60"
-                }`}
+                    : "border-border text-muted-foreground hover:bg-muted/60",
+                )}
               >
                 Next billing cycle
               </button>
             </div>
 
-            {/* Proration calculation (audit #1/#9) — what the change costs today */}
             {effective === "immediate" && currentPlan && targetPlan && !isCurrent && (
               <div className="rounded-md border border-border bg-muted/40 p-2.5 text-xs">
                 <p className="mb-1.5 font-medium text-muted-foreground">
-                  Proration — {daysRemaining} of {cycleDays} days remaining in the current cycle
-                  (day {cycleDay})
+                  Proration — {daysRemaining} of {cycleDays} days remaining in the current cycle (day {cycleDay})
                 </p>
                 <dl className="space-y-1">
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">
                       Unused time on {currentPlan.name} (credited)
                     </dt>
-                    <dd className="tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
+                    <dd className="font-mono font-medium tabular-nums text-emerald-700 dark:text-emerald-400">
                       −{formatCurrency(creditUnused)}
                     </dd>
                   </div>
@@ -763,7 +1119,7 @@ function PlanMigrationDialog({
                     <dt className="text-muted-foreground">
                       {targetPlan.name} for {daysRemaining} days (charged)
                     </dt>
-                    <dd className="tabular-nums font-medium">
+                    <dd className="font-mono font-medium tabular-nums">
                       +{formatCurrency(chargeRemaining)}
                     </dd>
                   </div>
@@ -772,11 +1128,12 @@ function PlanMigrationDialog({
                       Net {netProration >= 0 ? "charge" : "credit"} on next invoice
                     </dt>
                     <dd
-                      className={`tabular-nums font-semibold ${
+                      className={cn(
+                        "font-mono font-semibold tabular-nums",
                         netProration >= 0
                           ? "text-foreground"
-                          : "text-emerald-700 dark:text-emerald-400"
-                      }`}
+                          : "text-emerald-700 dark:text-emerald-400",
+                      )}
                     >
                       {formatCurrency(Math.abs(netProration))}
                     </dd>
@@ -786,13 +1143,11 @@ function PlanMigrationDialog({
             )}
             {effective === "cycle" && (
               <p className="text-xs text-muted-foreground">
-                No proration — the current plan runs to the end of its cycle, then the new plan&apos;s
-                full price applies.
+                No proration — the current plan runs to the end of its cycle, then the new plan&apos;s full price applies.
               </p>
             )}
 
-            {/* Required acknowledgment (audit #1) — explicit confirmation before applying */}
-            <label className="flex items-start gap-2 rounded-md border border-border p-2.5 text-xs cursor-pointer">
+            <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5 text-xs">
               <Checkbox
                 checked={acknowledged}
                 onCheckedChange={(v) => setAcknowledged(v === true)}
@@ -842,20 +1197,8 @@ function PlanMigrationDialog({
 }
 
 /* ------------------------------------------------------------------ */
-/* Overage monitoring — audit #4 fix #4 (MEDIUM) + finding #1 (HIGH)    */
-/*                                                                     */
-/* The usage meters below are reactive (current state only). This      */
-/* panel is proactive: it projects each tenant's usage trend against   */
-/* their plan ceilings, flags tenants that are over-limit, ≥80%, or    */
-/* projected to hit a limit within 90 days, and offers three quick     */
-/* actions per flagged tenant — upgrade to the smallest tier that      */
-/* clears the binding metric, enforce the cap (throttle at the plan    */
-/* ceiling), or arm 80%/95% usage-alert notifications so overages are  */
-/* caught before they impact service.                                  */
+/* Overage monitoring                                                  */
 /* ------------------------------------------------------------------ */
-
-/** Plan tier order for upgrade suggestions. */
-const PLAN_ORDER: PlanId[] = ["starter", "growth", "scale", "enterprise"];
 
 const METRIC_LABELS: Array<{ key: keyof PlanLimits; label: string }> = [
   { key: "traders", label: "Traders" },
@@ -864,16 +1207,12 @@ const METRIC_LABELS: Array<{ key: keyof PlanLimits; label: string }> = [
   { key: "eventsPerDay", label: "Events/day" },
 ];
 
-/** Forecast math now lives in lib/platform/usage-forecast.ts (finding #4)
- *  so this panel and the Tenant Usage & Overage dashboard project the
- *  same trend from the same formulas. */
-
 interface OverageMetric {
   key: keyof PlanLimits;
   label: string;
   used: number;
   limit: number;
-  pctUsed: number; // uncapped — can exceed 100 when over the ceiling
+  pctUsed: number;
   growth: number;
   days: number;
 }
@@ -882,8 +1221,8 @@ interface TenantOverage {
   tenant: TenantContext;
   plan: Plan;
   status: "critical" | "approaching";
-  binding: OverageMetric; // the metric closest to its ceiling
-  upgrade: { plan: Plan; headroomPct: number } | null; // smallest tier that clears it
+  binding: OverageMetric;
+  upgrade: { plan: Plan; headroomPct: number } | null;
 }
 
 const CAPS_STORAGE_KEY = "pfaas:platform-admin:enforced-caps";
@@ -891,13 +1230,17 @@ const CAPS_STORAGE_KEY = "pfaas:platform-admin:enforced-caps";
 function OverageMonitoringPanel({
   tenantRows,
   plans,
+  canManage,
 }: {
   tenantRows: TenantContext[];
   plans: Plan[];
+  canManage: boolean;
 }) {
   const { navigate, user } = usePlatform();
-  const [alertsArmed, setAlertsArmed] = useState<Record<string, boolean>>({});
-  const [enforcedCaps, setEnforcedCaps] = useState<Record<string, { metric: string; limit: string }>>(() => {
+  const alertsVersion = useUsageAlertsVersion();
+  const [enforcedCaps, setEnforcedCaps] = useState<
+    Record<string, { metric: string; limit: string }>
+  >(() => {
     if (typeof window === "undefined") return {};
     try {
       const raw = window.localStorage.getItem(CAPS_STORAGE_KEY);
@@ -906,14 +1249,24 @@ function OverageMonitoringPanel({
       return {};
     }
   });
-  const [migrationTarget, setMigrationTarget] = useState<{ tenant: TenantContext; initialTarget: PlanId } | null>(null);
+  const [migrationTarget, setMigrationTarget] = useState<{
+    tenant: TenantContext;
+    initialTarget: PlanId;
+  } | null>(null);
   const [enforceTarget, setEnforceTarget] = useState<TenantOverage | null>(null);
-  // finding #4 — tenant-facing notice (mounted fresh per open)
   const [notice, setNotice] = useState<UsageNoticePrefill | null>(null);
-  // Enterprise bespoke quota expansion dialog
   const [expansionTarget, setExpansionTarget] = useState<TenantOverage | null>(null);
   const [proposedLimit, setProposedLimit] = useState<string>("");
   const [expansionNotes, setExpansionNotes] = useState<string>("");
+
+  const persistCaps = (next: Record<string, { metric: string; limit: string }>) => {
+    setEnforcedCaps(next);
+    try {
+      window.localStorage.setItem(CAPS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      /* ignore quota */
+    }
+  };
 
   const openEnterpriseExpansion = (f: TenantOverage) => {
     setExpansionTarget(f);
@@ -922,7 +1275,7 @@ function OverageMonitoringPanel({
   };
 
   const submitEnterpriseExpansion = () => {
-    if (!expansionTarget) return;
+    if (!expansionTarget || !canManage) return;
     const numericLimit = Number(proposedLimit);
     if (!Number.isFinite(numericLimit) || numericLimit <= expansionTarget.binding.limit) {
       toast({
@@ -937,8 +1290,9 @@ function OverageMonitoringPanel({
       actor: user?.name ?? "Console operator",
       action: "plans.enterprise_quota_expansion_proposed",
       target: expansionTarget.tenant.id,
+      tenantId: expansionTarget.tenant.id,
       severity: "info",
-      detail: `${expansionTarget.tenant.name} ${expansionTarget.binding.label}: ${compact(expansionTarget.binding.limit)}${unit} → ${compact(numericLimit)}${unit}${expansionNotes.trim() ? ` · ${expansionNotes.trim()}` : ""}`,
+      detail: `${expansionTarget.tenant.name} ${expansionTarget.binding.label}: ${compact(expansionTarget.binding.limit)}${unit} to ${compact(numericLimit)}${unit}${expansionNotes.trim() ? ` · ${expansionNotes.trim()}` : ""}`,
     });
     toast({
       title: "Enterprise quota expansion logged",
@@ -952,19 +1306,21 @@ function OverageMonitoringPanel({
     const healthy: TenantContext[] = [];
     let upsellMrr = 0;
 
+    const sortedPlans = [...plans].sort((a, b) => a.priceMonthly - b.priceMonthly);
+
     for (const t of tenantRows) {
       const plan = plans.find((p) => p.id === t.plan);
       if (!plan) continue;
       const usage = tenantUsage(t.id);
       const metrics: OverageMetric[] = METRIC_LABELS.map(({ key, label }) => {
         const used = usage[key];
-        const limit = plan.limits[key];
+        const limit = Math.max(1, plan.limits[key]);
         const growth = usageGrowth30d(t.id, key);
         return {
           key,
           label,
           used,
-          limit,
+          limit: plan.limits[key],
           pctUsed: Math.round((used / limit) * 100),
           growth,
           days: daysToLimit(used, limit, growth),
@@ -979,18 +1335,19 @@ function OverageMonitoringPanel({
         continue;
       }
 
-      // Binding metric: worst current overage, else the soonest projected limit.
       const binding =
         overNow.sort((a, b) => b.pctUsed - a.pctUsed)[0] ??
         approaching.sort((a, b) => a.days - b.days)[0];
 
-      // Smallest upgrade tier that gives the binding metric ≥2× headroom.
-      const curIdx = PLAN_ORDER.indexOf(t.plan);
+      const curIdx = sortedPlans.findIndex((p) => p.id === plan.id);
       let upgrade: TenantOverage["upgrade"] = null;
-      for (let i = curIdx + 1; i < PLAN_ORDER.length && !upgrade; i++) {
-        const candidate = plans.find((p) => p.id === PLAN_ORDER[i]);
+      for (let i = curIdx + 1; i < sortedPlans.length && !upgrade; i++) {
+        const candidate = sortedPlans[i];
         if (!candidate) continue;
-        const headroomPct = Math.round((candidate.limits[binding.key] / binding.used) * 100) - 100;
+        const headroomPct =
+          binding.used > 0
+            ? Math.round((candidate.limits[binding.key] / binding.used) * 100) - 100
+            : 100;
         if (headroomPct >= 100) upgrade = { plan: candidate, headroomPct };
       }
 
@@ -1001,46 +1358,32 @@ function OverageMonitoringPanel({
         binding,
         upgrade,
       });
-      upsellMrr += plan.priceMonthly;
+      upsellMrr += upgrade ? Math.max(0, upgrade.plan.priceMonthly - plan.priceMonthly) : 0;
     }
 
     flagged.sort((a, b) => (a.status === b.status ? 0 : a.status === "critical" ? -1 : 1));
     return { flagged, healthy, upsellMrr };
   }, [tenantRows, plans]);
 
-  const toggleAlerts = (tenant: TenantContext) => {
-    setAlertsArmed((prev) => {
-      const next = !prev[tenant.name];
-      recordAudit({
-        actor: user?.name ?? "Console operator",
-        action: next ? "plans.usage_alerts_armed" : "plans.usage_alerts_muted",
-        target: tenant.id,
-        tenantId: tenant.id,
-        severity: "info",
-        detail: `${tenant.name}: usage alerts ${next ? "armed (80%/95%)" : "muted"}`,
-      });
-      toast({
-        title: next ? "Usage alerts armed" : "Usage alerts muted",
-        description: next
-          ? `${tenant.name} will be notified at 80% and 95% of each plan limit.`
-          : `No more limit notifications for ${tenant.name}.`,
-      });
-      return { ...prev, [tenant.name]: next };
+  const handleToggleAlerts = (tenant: TenantContext) => {
+    if (!canManage) return;
+    const next = toggleUsageAlerts(tenant.name, tenant.id, user?.name ?? "Console operator");
+    toast({
+      title: next ? "Usage alerts armed" : "Usage alerts muted",
+      description: next
+        ? `${tenant.name} will be notified at 80% and 95% of each plan limit.`
+        : `No more limit notifications for ${tenant.name}.`,
     });
   };
 
-  /** Enforcement path (finding #1): cap the binding metric via confirmation + persistence. */
   const confirmEnforceCap = () => {
-    if (!enforceTarget) return;
+    if (!enforceTarget || !canManage) return;
     const { tenant, binding } = enforceTarget;
     const limitLabel = `${compact(binding.limit)}${binding.key === "storageGb" ? " GB" : ""}`;
-    const next = { ...enforcedCaps, [tenant.id]: { metric: binding.label, limit: limitLabel } };
-    setEnforcedCaps(next);
-    try {
-      window.localStorage.setItem(CAPS_STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      /* ignore quota */
-    }
+    persistCaps({
+      ...enforcedCaps,
+      [tenant.id]: { metric: binding.label, limit: limitLabel },
+    });
     recordAudit({
       actor: user?.name ?? "Console operator",
       action: "plans.hard_cap_enforced",
@@ -1057,26 +1400,43 @@ function OverageMonitoringPanel({
     setEnforceTarget(null);
   };
 
-  /**
-   * finding #4 (HIGH) — tenant-facing notification tool: pre-filled
-   * overage notice carrying utilization, forecast, and the upgrade
-   * recommendation, editable before sending.
-   */
+  const handleLiftCap = (tenant: TenantContext) => {
+    if (!canManage) return;
+    const existing = enforcedCaps[tenant.id];
+    if (!existing) return;
+    const next = { ...enforcedCaps };
+    delete next[tenant.id];
+    persistCaps(next);
+    recordAudit({
+      actor: user?.name ?? "Console operator",
+      action: "plans.hard_cap_lifted",
+      target: tenant.id,
+      tenantId: tenant.id,
+      severity: "info",
+      detail: `${tenant.name}: lifted ${existing.metric} hard cap (${existing.limit}).`,
+    });
+    toast({
+      title: "Hard cap lifted",
+      description: `${tenant.name}: ${existing.metric} throttling removed.`,
+    });
+  };
+
   const notifyTenant = (f: TenantOverage) => {
     const b = f.binding;
     const unit = b.key === "storageGb" ? " GB" : "";
     const forecast =
       b.days === 0
         ? "is already over the ceiling"
-      : Number.isFinite(b.days)
-        ? `is forecast to reach its limit in ~${b.days} days at the current ~${b.growth}% monthly trend`
-        : "is not projected to reach its limit at the current trend";
+        : Number.isFinite(b.days)
+          ? `is forecast to reach its limit in ~${b.days} days at the current ~${b.growth}% monthly trend`
+          : "is not projected to reach its limit at the current trend";
     const upgradeText = f.upgrade
       ? f.upgrade.plan.priceMonthly > f.plan.priceMonthly
         ? `Recommended: upgrade to the ${f.upgrade.plan.name} plan for ${f.upgrade.headroomPct}%+ ${b.label.toLowerCase()} headroom (+${formatCurrency(f.upgrade.plan.priceMonthly - f.plan.priceMonthly)}/mo).`
         : `Recommended: upgrade to the ${f.upgrade.plan.name} plan for ${f.upgrade.headroomPct}%+ ${b.label.toLowerCase()} headroom.`
       : `You are on our top tier — our team will reach out to negotiate bespoke ${b.label.toLowerCase()} limits before enforcement.`;
     setNotice({
+      tenantId: f.tenant.id,
       tenantName: f.tenant.name,
       recipient: `admin@${f.tenant.slug}.example`,
       subject: `${f.tenant.name}: ${b.label} at ${b.pctUsed}% of the ${f.plan.name} plan limit`,
@@ -1097,23 +1457,30 @@ function OverageMonitoringPanel({
   const criticalCount = flagged.filter((f) => f.status === "critical").length;
   const approachingCount = flagged.length - criticalCount;
 
+  // Keep alertsVersion referenced so alert toggles re-render immediately.
+  void alertsVersion;
+
   return (
-    <Card>
+    <Card className="border-border/80">
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-medium">Plan overage monitoring</span>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${
-                criticalCount > 0 ? "bg-destructive/10 text-destructive" : "text-muted-foreground"
-              }`}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
+                criticalCount > 0 ? "bg-destructive/10 text-destructive" : "text-muted-foreground",
+              )}
             >
               <AlertTriangle className="h-3 w-3" /> {criticalCount} over limit
             </span>
             <span
-              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ${
-                approachingCount > 0 ? "bg-amber-500/10 text-amber-600" : "text-muted-foreground"
-              }`}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
+                approachingCount > 0
+                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                  : "text-muted-foreground",
+              )}
             >
               <TrendingUp className="h-3 w-3" /> {approachingCount} approaching
             </span>
@@ -1122,112 +1489,139 @@ function OverageMonitoringPanel({
             </span>
             {upsellMrr > 0 ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary">
-                {formatCurrency(upsellMrr)}/mo upsell pipeline
+                +{formatCurrency(upsellMrr)}/mo upsell delta
               </span>
             ) : null}
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          Usage trends projected against plan ceilings — tenants are flagged at ≥80% utilization or
-          when a limit is forecast within 90 days, so overages are addressed before they impact service.
+          Usage trends projected against plan ceilings — tenants are flagged at 80%+ utilization or when a limit is forecast within 90 days.
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
         {flagged.length === 0 ? (
           <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs text-muted-foreground">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600" />
+            <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
             All tenants are comfortably within their plan limits — no upgrades or alerts needed right now.
           </div>
         ) : (
           flagged.map((f) => {
             const b = f.binding;
             const isCritical = f.status === "critical";
-            const armed = !!alertsArmed[f.tenant.name];
+            const armed = areUsageAlertsArmed(f.tenant.name);
             const barPct = Math.min(100, b.pctUsed);
+            const activeCap = enforcedCaps[f.tenant.id];
             return (
               <div
                 key={f.tenant.id}
-                className={`rounded-lg border p-3 ${
-                  isCritical ? "border-destructive/40 bg-destructive/5" : "border-amber-500/40 bg-amber-500/5"
-                }`}
+                className={cn(
+                  "rounded-lg border p-3",
+                  isCritical
+                    ? "border-destructive/40 bg-destructive/5"
+                    : "border-amber-500/40 bg-amber-500/5",
+                )}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     {isCritical ? (
                       <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" aria-label="Over limit" />
                     ) : (
-                      <TrendingUp className="h-4 w-4 shrink-0 text-amber-600" aria-label="Approaching limit" />
+                      <TrendingUp
+                        className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                        aria-label="Approaching limit"
+                      />
                     )}
                     <span className="text-sm font-medium">{f.tenant.name}</span>
                     <Badge
                       variant="outline"
-                      className="text-[10px] capitalize"
-                      style={{ borderColor: PLAN_TONE[f.tenant.plan], color: PLAN_TONE[f.tenant.plan] }}
+                      className={cn("text-[10px] capitalize", getPlanStyle(f.tenant.plan).badge)}
                     >
                       {f.plan.name}
                     </Badge>
                     <Badge
                       variant="outline"
-                      className={`text-[10px] ${
-                        isCritical ? "border-destructive/50 text-destructive" : "border-amber-500/50 text-amber-600"
-                      }`}
+                      className={cn(
+                        "text-[10px]",
+                        isCritical
+                          ? "border-destructive/50 text-destructive"
+                          : "border-amber-500/50 text-amber-700 dark:text-amber-400",
+                      )}
                     >
                       {isCritical ? "Over limit" : "Approaching"}
                     </Badge>
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
-                    {enforcedCaps[f.tenant.id] && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {activeCap ? (
                       <Badge variant="destructive" className="text-[10px]">
-                        Hard-capped ({enforcedCaps[f.tenant.id].limit})
+                        Hard-capped ({activeCap.limit})
                       </Badge>
-                    )}
-                    {f.upgrade ? (
+                    ) : null}
+                    {canManage && f.upgrade ? (
                       <Button
                         size="sm"
                         variant="outline"
                         className="h-7 gap-1 text-xs"
-                        onClick={() => setMigrationTarget({ tenant: f.tenant, initialTarget: f.upgrade!.plan.id })}
+                        onClick={() =>
+                          setMigrationTarget({ tenant: f.tenant, initialTarget: f.upgrade!.plan.id })
+                        }
                       >
-                        <ArrowUpRight className="h-3 w-3" /> Upgrade to {f.upgrade.plan.name}
+                        <ArrowUpRight className="h-3 w-3 rtl:-scale-x-100" /> Upgrade to{" "}
+                        {f.upgrade.plan.name}
                       </Button>
-                    ) : (
+                    ) : canManage ? (
                       <Button
                         size="sm"
                         variant="outline"
                         className="h-7 gap-1 text-xs"
                         onClick={() => openEnterpriseExpansion(f)}
                       >
-                        <ArrowUpRight className="h-3 w-3" /> Expand Enterprise Quota
+                        <ArrowUpRight className="h-3 w-3 rtl:-scale-x-100" /> Expand Enterprise Quota
                       </Button>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={Boolean(enforcedCaps[f.tenant.id])}
-                      className="h-7 gap-1 border-destructive/40 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-                      onClick={() => setEnforceTarget(f)}
-                    >
-                      <Lock className="h-3 w-3" /> {enforcedCaps[f.tenant.id] ? "Cap enforced" : "Enforce cap"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant={armed ? "default" : "outline"}
-                      className="h-7 gap-1 text-xs"
-                      aria-pressed={armed}
-                      onClick={() => toggleAlerts(f.tenant)}
-                    >
-                      {armed ? <BellRing className="h-3 w-3" /> : <Bell className="h-3 w-3" />}
-                      {armed ? "Alerts armed" : "Arm alerts"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 gap-1 text-xs"
-                      title="Send this tenant a pre-filled notice with utilization, forecast, and the upgrade recommendation"
-                      onClick={() => notifyTenant(f)}
-                    >
-                      <Send className="h-3 w-3" /> Notify tenant
-                    </Button>
+                    ) : null}
+                    {canManage ? (
+                      activeCap ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 text-xs"
+                          onClick={() => handleLiftCap(f.tenant)}
+                        >
+                          <Unlock className="h-3 w-3" /> Lift cap
+                        </Button>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 gap-1 border-destructive/40 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setEnforceTarget(f)}
+                        >
+                          <Lock className="h-3 w-3" /> Enforce cap
+                        </Button>
+                      )
+                    ) : null}
+                    {canManage ? (
+                      <Button
+                        size="sm"
+                        variant={armed ? "default" : "outline"}
+                        className="h-7 gap-1 text-xs"
+                        aria-pressed={armed}
+                        onClick={() => handleToggleAlerts(f.tenant)}
+                      >
+                        {armed ? <BellRing className="h-3 w-3" /> : <Bell className="h-3 w-3" />}
+                        {armed ? "Alerts armed" : "Arm alerts"}
+                      </Button>
+                    ) : null}
+                    {canManage ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 text-xs"
+                        title="Send this tenant a pre-filled notice with utilization, forecast, and the upgrade recommendation"
+                        onClick={() => notifyTenant(f)}
+                      >
+                        <Send className="h-3 w-3" /> Notify tenant
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
                 <div className="mt-2 space-y-1">
@@ -1236,28 +1630,38 @@ function OverageMonitoringPanel({
                       {b.label}: {compact(b.used)} / {compact(b.limit)}
                       {b.key === "storageGb" ? " GB" : ""}
                     </span>
-                    <span className={`tabular-nums font-medium ${isCritical ? "text-destructive" : "text-amber-600"}`}>
+                    <span
+                      className={cn(
+                        "font-mono font-medium tabular-nums",
+                        isCritical
+                          ? "text-destructive"
+                          : "text-amber-700 dark:text-amber-400",
+                      )}
+                    >
                       {b.pctUsed}%
                     </span>
                   </div>
                   <div className="relative h-1.5 overflow-hidden rounded-full bg-muted">
                     <span
-                      className={`absolute inset-y-0 start-0 rounded-full ${usageTone(b.pctUsed)}`}
+                      className={cn("absolute inset-y-0 start-0 rounded-full", usageTone(b.pctUsed))}
                       style={{ width: `${barPct}%` }}
                       role="progressbar"
-                      aria-valuenow={b.pctUsed}
+                      aria-valuenow={barPct}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-label={`${b.label}: ${b.pctUsed}% of ${f.plan.name} plan limit`}
                     />
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    ↑ {b.growth}% per 30d ·{" "}
-                    {b.days === 0
-                      ? "over the ceiling now"
-                      : Number.isFinite(b.days)
-                        ? `limit forecast in ~${b.days} days`
-                        : "no limit in sight at current trend"}
+                  <p className="inline-flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+                    <ArrowUp className="h-3 w-3 shrink-0" aria-hidden="true" />
+                    <span>{b.growth}% per 30d ·</span>
+                    <span>
+                      {b.days === 0
+                        ? "over the ceiling now"
+                        : Number.isFinite(b.days)
+                          ? `limit forecast in ~${b.days} days`
+                          : "no limit in sight at current trend"}
+                    </span>
                   </p>
                   <p className="text-[11px] text-foreground/80">
                     Recommended:{" "}
@@ -1271,7 +1675,9 @@ function OverageMonitoringPanel({
                         .{" "}
                       </>
                     ) : (
-                      <>already on the top tier — negotiate bespoke {b.label.toLowerCase()} limits with sales.{" "}</>
+                      <>
+                        already on the top tier — negotiate bespoke {b.label.toLowerCase()} limits with sales.{" "}
+                      </>
                     )}
                     Alert suggestion: notify at 80% and 95% of each limit.
                   </p>
@@ -1286,9 +1692,18 @@ function OverageMonitoringPanel({
           </p>
         ) : null}
         {notice ? (
-          <UsageNoticeDialog prefill={notice} onClose={() => setNotice(null)} />
+          <UsageNoticeDialog
+            prefill={notice}
+            actorName={user?.name ?? "Platform Operator"}
+            onClose={() => setNotice(null)}
+          />
         ) : null}
-        <Dialog open={expansionTarget !== null} onOpenChange={(open) => { if (!open) setExpansionTarget(null); }}>
+        <Dialog
+          open={expansionTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setExpansionTarget(null);
+          }}
+        >
           <DialogContent className="max-w-lg">
             {expansionTarget && (
               <>
@@ -1299,14 +1714,25 @@ function OverageMonitoringPanel({
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
-                  <div className="rounded-md border bg-muted/40 p-3 text-xs space-y-1">
+                  <div className="space-y-1 rounded-md border bg-muted/40 p-3 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground">{expansionTarget.binding.label}</span>
-                      <span className="tabular-nums font-medium">{expansionTarget.binding.pctUsed}% utilized</span>
+                      <span className="font-semibold text-foreground">
+                        {expansionTarget.binding.label}
+                      </span>
+                      <span className="font-mono font-medium tabular-nums">
+                        {expansionTarget.binding.pctUsed}% utilized
+                      </span>
                     </div>
-                    <p className="text-muted-foreground">
-                      Current usage: {compact(expansionTarget.binding.used)} / {compact(expansionTarget.binding.limit)}
-                      {expansionTarget.binding.key === "storageGb" ? " GB" : ""} (↑ {expansionTarget.binding.growth}% / 30d)
+                    <p className="inline-flex flex-wrap items-center gap-1 text-muted-foreground">
+                      <span>
+                        Current usage: {compact(expansionTarget.binding.used)} /{" "}
+                        {compact(expansionTarget.binding.limit)}
+                        {expansionTarget.binding.key === "storageGb" ? " GB" : ""}
+                      </span>
+                      <span className="inline-flex items-center gap-0.5">
+                        (<ArrowUp className="h-3 w-3" aria-hidden="true" />
+                        {expansionTarget.binding.growth}% / 30d)
+                      </span>
                     </p>
                   </div>
                   <div className="space-y-1.5">
@@ -1322,7 +1748,9 @@ function OverageMonitoringPanel({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="ent-notes" className="text-xs">Commercial / contract addendum notes</Label>
+                    <Label htmlFor="ent-notes" className="text-xs">
+                      Commercial / contract addendum notes
+                    </Label>
                     <Textarea
                       id="ent-notes"
                       rows={3}
@@ -1344,8 +1772,12 @@ function OverageMonitoringPanel({
                     Open Contracts &amp; Quotas
                   </Button>
                   <div className="flex items-center gap-2">
-                    <Button variant="outline" size="sm" onClick={() => setExpansionTarget(null)}>Cancel</Button>
-                    <Button size="sm" onClick={submitEnterpriseExpansion}>Log Quota Proposal</Button>
+                    <Button variant="outline" size="sm" onClick={() => setExpansionTarget(null)}>
+                      Cancel
+                    </Button>
+                    <Button size="sm" onClick={submitEnterpriseExpansion}>
+                      Log Quota Proposal
+                    </Button>
                   </div>
                 </DialogFooter>
               </>
@@ -1362,7 +1794,10 @@ function OverageMonitoringPanel({
           />
         )}
 
-        <AlertDialog open={enforceTarget !== null} onOpenChange={(o) => !o && setEnforceTarget(null)}>
+        <AlertDialog
+          open={enforceTarget !== null}
+          onOpenChange={(o) => !o && setEnforceTarget(null)}
+        >
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>Enforce hard cap on {enforceTarget?.tenant.name}?</AlertDialogTitle>
@@ -1371,8 +1806,8 @@ function OverageMonitoringPanel({
                   <>
                     Throttles {enforceTarget.binding.label.toLowerCase()} strictly at{" "}
                     {compact(enforceTarget.binding.limit)}
-                    {enforceTarget.binding.key === "storageGb" ? " GB" : ""} ({enforceTarget.plan.name} plan ceiling).
-                    Requests exceeding this limit will be rejected until the tenant upgrades.
+                    {enforceTarget.binding.key === "storageGb" ? " GB" : ""} (
+                    {enforceTarget.plan.name} plan ceiling). Requests exceeding this limit will be rejected until the tenant upgrades or the cap is lifted.
                   </>
                 )}
               </AlertDialogDescription>
@@ -1399,69 +1834,151 @@ function OverageMonitoringPanel({
 
 function PlanDialog({
   plan,
+  existingIds,
   open,
   onOpenChange,
   onSave,
 }: {
   plan: Plan | null;
+  existingIds: string[];
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onSave: (p: Plan) => void;
+  onSave: (p: Plan, isNew: boolean) => void;
 }) {
   const isNew = plan === null;
   const [draft, setDraft] = useState<Plan>(plan ?? DEFAULT_PLANS[0]);
-  const [lastPlan, setLastPlan] = useState<Plan | null>(plan);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [featuresText, setFeaturesText] = useState("");
 
-  // Re-seed the draft when the target plan changes (edit vs create).
-  if (open && plan !== lastPlan) {
-    setLastPlan(plan);
-    setDraft(plan ?? { ...DEFAULT_PLANS[0], id: "starter", name: "New Plan" });
-  }
+  useEffect(() => {
+    if (!open) return;
+    if (plan) {
+      setDraft({ ...plan, limits: { ...plan.limits }, features: [...plan.features] });
+      setFeaturesText(plan.features.join("\n"));
+      setSlugTouched(true);
+    } else {
+      const baseSlug = `tier-${Date.now().toString(36).slice(-4)}`;
+      setDraft({
+        id: baseSlug,
+        name: "",
+        tagline: "",
+        priceMonthly: 2_900,
+        trialDays: 14,
+        limits: { traders: 10_000, apiCallsPerDay: 2_000_000, storageGb: 500, eventsPerDay: 200_000 },
+        features: ["Custom SLA & support"],
+      });
+      setFeaturesText("Custom SLA & support");
+      setSlugTouched(false);
+    }
+  }, [open, plan]);
 
   const patch = (p: Partial<Plan>) => setDraft((d) => ({ ...d, ...p }));
   const patchLimits = (p: Partial<PlanLimits>) =>
     setDraft((d) => ({ ...d, limits: { ...d.limits, ...p } }));
 
+  const normalizedId = isNew ? slugifyPlanId(draft.id) : draft.id;
+  const idTaken = isNew && normalizedId.length > 0 && existingIds.includes(normalizedId);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isNew ? "Create plan" : `Edit ${draft.name}`}</DialogTitle>
+          <DialogTitle>{isNew ? "Create custom plan" : `Edit ${draft.name}`}</DialogTitle>
           <DialogDescription>
-            Pricing, trial window, and entitlement ceilings. Changes apply to new billing cycles.
+            Configure pricing, trial window, tagline, entitlement features, and usage ceilings. Existing tier price changes route through peer approval.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Name</Label>
-              <Input value={draft.name} onChange={(e) => patch({ name: e.target.value })} className="h-9" />
+              <Label htmlFor="plan-name" className="text-xs">Name</Label>
+              <Input
+                id="plan-name"
+                value={draft.name}
+                placeholder="e.g. Institutional Pro"
+                onChange={(e) => {
+                  const name = e.target.value;
+                  setDraft((d) => ({
+                    ...d,
+                    name,
+                    id: isNew && !slugTouched ? slugifyPlanId(name) || d.id : d.id,
+                  }));
+                }}
+                className="h-9"
+              />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Price / month (USD)</Label>
+              <Label htmlFor="plan-slug" className="text-xs">Plan Slug ID</Label>
               <Input
+                id="plan-slug"
+                value={draft.id}
+                disabled={!isNew}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  patch({ id: slugifyPlanId(e.target.value) });
+                }}
+                className="h-9 font-mono text-xs"
+              />
+              {idTaken ? (
+                <p className="text-[11px] text-destructive">Slug already exists. Pick a unique ID.</p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="plan-tagline" className="text-xs">Tagline</Label>
+            <Input
+              id="plan-tagline"
+              value={draft.tagline}
+              placeholder="Short summary shown on the tier card"
+              onChange={(e) => patch({ tagline: e.target.value })}
+              className="h-9"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="plan-price" className="text-xs">Price / month (USD)</Label>
+              <Input
+                id="plan-price"
                 type="number"
                 min={0}
                 value={draft.priceMonthly}
                 onChange={(e) => patch({ priceMonthly: Math.max(0, Number(e.target.value) || 0) })}
-                className="h-9"
+                className="h-9 font-mono tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="plan-trial" className="text-xs">Trial days (0 disables trial)</Label>
+              <Input
+                id="plan-trial"
+                type="number"
+                min={0}
+                max={90}
+                value={draft.trialDays}
+                onChange={(e) =>
+                  patch({ trialDays: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })
+                }
+                className="h-9 font-mono tabular-nums"
               />
             </div>
           </div>
+
           <div className="space-y-1.5">
-            <Label className="text-xs">Trial days (0 disables the trial)</Label>
-            <Input
-              type="number"
-              min={0}
-              max={90}
-              value={draft.trialDays}
-              onChange={(e) => patch({ trialDays: Math.min(90, Math.max(0, Number(e.target.value) || 0)) })}
-              className="h-9"
+            <Label htmlFor="plan-features" className="text-xs">Features (one per line)</Label>
+            <Textarea
+              id="plan-features"
+              rows={4}
+              value={featuresText}
+              onChange={(e) => setFeaturesText(e.target.value)}
+              placeholder={"Dedicated CSM\nPriority API rate limits\nCustom data residency"}
+              className="text-xs"
             />
           </div>
+
           <Separator />
           <div>
-            <Label className="mb-2 block text-xs">Limits</Label>
+            <Label className="mb-2 block text-xs">Entitlement Limits</Label>
             <div className="grid gap-3 sm:grid-cols-2">
               {(
                 [
@@ -1472,13 +1989,20 @@ function PlanDialog({
                 ] as Array<[keyof PlanLimits, string]>
               ).map(([key, label]) => (
                 <div key={key} className="space-y-1.5">
-                  <Label className="text-[11px] text-muted-foreground">{label}</Label>
+                  <Label htmlFor={`limit-${key}`} className="text-[11px] text-muted-foreground">
+                    {label}
+                  </Label>
                   <Input
+                    id={`limit-${key}`}
                     type="number"
                     min={0}
                     value={draft.limits[key]}
-                    onChange={(e) => patchLimits({ [key]: Math.max(0, Number(e.target.value) || 0) } as Partial<PlanLimits>)}
-                    className="h-9"
+                    onChange={(e) =>
+                      patchLimits({
+                        [key]: Math.max(0, Number(e.target.value) || 0),
+                      } as Partial<PlanLimits>)
+                    }
+                    className="h-9 font-mono tabular-nums"
                   />
                 </div>
               ))}
@@ -1495,11 +2019,32 @@ function PlanDialog({
                 toast({ title: "Name required", variant: "destructive" });
                 return;
               }
-              onSave(draft);
+              if (isNew && (!normalizedId || idTaken)) {
+                toast({
+                  title: "Unique slug required",
+                  description: "Provide a unique lowercase slug identifier.",
+                  variant: "destructive",
+                });
+                return;
+              }
+              const features = featuresText
+                .split("\n")
+                .map((s) => s.trim())
+                .filter(Boolean);
+              onSave(
+                {
+                  ...draft,
+                  id: normalizedId,
+                  name: draft.name.trim(),
+                  tagline: draft.tagline.trim() || "Custom SaaS plan tier.",
+                  features: features.length > 0 ? features : ["Standard platform access"],
+                },
+                isNew,
+              );
             }}
             className="gap-1.5"
           >
-            <Sparkles className="h-4 w-4" /> Save plan
+            <Sparkles className="h-4 w-4" /> {isNew ? "Create plan" : "Save plan"}
           </Button>
         </DialogFooter>
       </DialogContent>
