@@ -216,6 +216,7 @@ export {
   getCopilotHistoryVersion,
   getCopilotHistorySnapshot,
   recordCopilotRun,
+  redactSecretsInPrompt,
   setCopilotRunFeedback,
   togglePinnedCopilotPrompt,
   clearCopilotHistoryForRole,

@@ -2,16 +2,45 @@
 
 import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import {
+  BYOK_PROVIDER_CATALOG,
+  INTEGRATION_CATEGORY_MAP,
+  TIER_ACCESS_LABELS,
+  buildTenantConnectorSetupUrl,
+  computeFleetByokSummary,
   decideArenaAccessRequest,
   decideCheckoutMethodAccessRequest,
+  generateHmacSigningSecret,
   getBattleArenaSnapshot,
+  getCanonicalProviderById,
+  getPropAdminBaseUrl,
+  maskSecretFingerprint,
+  notifyTenantAdminOfIssue,
+  readByokEntitlementPolicy,
   readCheckoutAccessRequests,
+  readExternalProviders,
+  readFailoverChains,
+  readFleetByokIssues,
+  readMasterVaultMap,
+  readTenantDelegatedConnectors,
+  readWebhookDiagnostics,
+  removeTenantDelegatedConnector,
+  replayAllQuarantinedWebhooks,
+  rotateMasterVaultKey,
+  setCategoryFailoverOrder,
+  setTenantByokOverride,
+  toggleMasterCircuitBreaker,
   updatePlatformMethodConfig,
+  updatePlatformPoolGovernance,
   updatePlatformTenantArenaConfig,
+  updateTierByokPolicy,
+  upsertTenantDelegatedConnector,
   type CheckoutMethodId,
   type CopilotModeId,
   type CopilotPlan,
   type CopilotPlanningContext,
+  type IntegrationCategoryId,
+  type SaasPlanTier,
+  type TierAccessMode,
 } from "@pfaas/platform-core";
 import type {
   AiCopilotSurfaceProps,
@@ -1915,6 +1944,508 @@ export function usePlatformCopilotSurfaceProps(): Omit<
           };
         }
 
+        case "platform_configure_tenant_integration": {
+          const action = String(vals.action ?? "configure_and_sync");
+          const rawProvId = String(vals.providerId ?? "sendgrid").trim();
+          const prov = getCanonicalProviderById(rawProvId);
+          if (!prov) {
+            return {
+              ok: false,
+              headline: `Unknown provider "${rawProvId}"`,
+              detail: `Provide any valid canonical or legacy ID across the ${BYOK_PROVIDER_CATALOG.length}-provider catalog (e.g., sendgrid, stripe, sumsub, onezero-ecosystem).`,
+            };
+          }
+          const provId = prov.legacyRegistryId ?? prov.id;
+          const tenantSlug = targetTenant?.slug ?? targetTenantId;
+          const setupUrl = buildTenantConnectorSetupUrl(
+            getPropAdminBaseUrl(),
+            tenantSlug,
+            provId,
+          );
+
+          if (action === "copy_setup_link") {
+            if (typeof navigator !== "undefined" && navigator.clipboard) {
+              void navigator.clipboard.writeText(setupUrl);
+            }
+            toast({
+              title: "Self-service setup link copied",
+              description: `Opens ${prov.name} directly on Step 2 in ${targetTenantName}'s Prop Admin.`,
+            });
+            return {
+              ok: true,
+              headline: `Generated setup link for ${prov.name} (${targetTenantName})`,
+              detail: setupUrl,
+              metrics: [
+                { label: "Provider", value: prov.name },
+                { label: "Tenant", value: targetTenantName },
+                { label: "Landing Step", value: "Step 2 (Credentials)" },
+              ],
+              destinationLabel: "Open Integrations Tenant Setup",
+              destinationTarget: "integrations",
+            };
+          }
+
+          if (action === "disconnect_provider") {
+            removeTenantDelegatedConnector(targetTenantId, provId);
+            recordAudit({
+              actor: user.name,
+              action: "Disconnected tenant external integration via AI Copilot",
+              target: `integration_connector:${targetTenantId}:${provId}`,
+              tenantId: targetTenantId,
+              severity: "warning",
+              detail: `Disconnected ${prov.name} for ${targetTenantName} and synced via pfaas-integrations-sync.`,
+            });
+            toast({
+              title: `${prov.name} disconnected`,
+              description: `Removed delegated setup for ${targetTenantName}.`,
+              variant: "destructive",
+            });
+            return {
+              ok: true,
+              headline: `Disconnected ${prov.name} for ${targetTenantName}`,
+              detail: "Broadcasted removal over pfaas-integrations-sync and logged audit entry.",
+              metrics: [
+                { label: "Provider", value: prov.name },
+                { label: "Status", value: "Disconnected" },
+              ],
+              destinationLabel: "Open Integrations Tenant Setup",
+              destinationTarget: "integrations",
+            };
+          }
+
+          const ownershipMode =
+            String(vals.ownershipMode ?? "tenant_byok") === "platform_pool" &&
+            prov.ownershipPolicy !== "pure_byok"
+              ? "platform_pool"
+              : "tenant_byok";
+          const environment = String(vals.environment ?? "live") === "sandbox" ? "sandbox" : "live";
+          const rawApiKey = String(vals.apiKey ?? "").trim();
+          const primaryVal = String(vals.primaryConfigValue ?? "").trim();
+          const secondaryVal = String(vals.secondaryConfigValue ?? "").trim();
+
+          const builtConfig: Record<string, string> = {};
+          const secretField = prov.fields.find((f) => f.secret || f.type === "secret");
+          const nonSecretFields = prov.fields.filter(
+            (f) => !f.secret && f.type !== "secret" && f.type !== "readonly_copy" && f.type !== "boolean",
+          );
+          if (secretField && rawApiKey) {
+            builtConfig[secretField.key] = rawApiKey;
+          }
+          if (nonSecretFields[0] && primaryVal) {
+            builtConfig[nonSecretFields[0].key] = primaryVal;
+          }
+          if (nonSecretFields[1] && secondaryVal) {
+            builtConfig[nonSecretFields[1].key] = secondaryVal;
+          }
+
+          const saved = upsertTenantDelegatedConnector({
+            tenantId: targetTenantId,
+            tenantName: targetTenantName,
+            providerId: provId,
+            category: prov.category,
+            ownershipMode,
+            environment,
+            config: builtConfig,
+            webhookSecretFingerprint: maskSecretFingerprint(
+              generateHmacSigningSecret(`${tenantSlug}:${provId}`),
+            ),
+            configuredBy: "platform_super_admin",
+            configuredByName: user.name,
+            dryRunPassed: true,
+            dryRunLatencyMs: 118,
+            status: "connected",
+          });
+          const keyFp = secretField && saved.config[secretField.key]
+            ? saved.config[secretField.key]
+            : ownershipMode === "platform_pool"
+              ? "PFaaS Pooled KMS"
+              : "No key supplied";
+
+          recordAudit({
+            actor: user.name,
+            action: "Configured tenant external integration via AI Copilot",
+            target: `integration_connector:${targetTenantId}:${provId}`,
+            tenantId: targetTenantId,
+            severity: "info",
+            detail: `Enabled ${prov.name} for ${targetTenantName} (${ownershipMode}, ${environment}, fingerprint: ${keyFp}). Synced via pfaas-integrations-sync.`,
+          });
+          toast({
+            title: `${prov.name} synced to ${targetTenantName}`,
+            description: `${environment.toUpperCase()} · ${keyFp}`,
+          });
+
+          return {
+            ok: true,
+            headline: `Enabled ${prov.name} for ${targetTenantName} (${environment.toUpperCase()})`,
+            detail: `Masked fingerprint: ${keyFp} · Synced live to Prop Admin via pfaas-integrations-sync.`,
+            metrics: [
+              { label: "Provider", value: prov.name },
+              { label: "Mode", value: ownershipMode === "platform_pool" ? "Platform Pool" : "Tenant BYOK" },
+              { label: "Fingerprint", value: keyFp },
+              { label: "Synced Count", value: String(readTenantDelegatedConnectors().length) },
+            ],
+            destinationLabel: "Open Integrations Tenant Setup",
+            destinationTarget: "integrations",
+          };
+        }
+
+        case "platform_govern_byok_tier_matrix": {
+          const action = String(vals.action ?? "update_tier_policy");
+          const catId = String(vals.categoryId ?? "payment_gateways_apms") as IntegrationCategoryId;
+          const planTier = String(vals.planTier ?? "growth") as SaasPlanTier;
+          const accessMode = String(vals.accessMode ?? "byok_allowed") as TierAccessMode;
+          const reason = String(vals.reason ?? "").trim();
+          const catLabel = INTEGRATION_CATEGORY_MAP[catId]?.label ?? catId;
+
+          if (action === "inspect_matrix") {
+            const pol = readByokEntitlementPolicy();
+            return {
+              ok: true,
+              headline: `35-category BYOK matrix · ${pol.tenantOverrides.length} per-tenant override(s)`,
+              detail: `${catLabel}: Starter=${TIER_ACCESS_LABELS[pol.tierMatrix[catId].starter]}, Growth=${TIER_ACCESS_LABELS[pol.tierMatrix[catId].growth]}, Enterprise=${TIER_ACCESS_LABELS[pol.tierMatrix[catId].enterprise]}.`,
+              metrics: [
+                { label: "Categories", value: String(Object.keys(pol.tierMatrix).length) },
+                { label: "Overrides", value: String(pol.tenantOverrides.length) },
+                { label: "Growth Mode", value: TIER_ACCESS_LABELS[pol.tierMatrix[catId].growth] },
+              ],
+              destinationLabel: "Open Provider Pool & BYOK Matrix",
+              destinationTarget: "provider-pool",
+            };
+          }
+
+          if (action === "set_tenant_override") {
+            if (!reason) {
+              return {
+                ok: false,
+                headline: "Audit justification required",
+                detail: "Enter a reason before saving a per-tenant BYOK override.",
+              };
+            }
+            setTenantByokOverride({
+              tenantId: targetTenantId,
+              tenantName: targetTenantName,
+              tenantTier: (targetTenant?.plan?.toLowerCase().includes("enterprise")
+                ? "enterprise"
+                : targetTenant?.plan?.toLowerCase().includes("starter")
+                  ? "starter"
+                  : "growth") as SaasPlanTier,
+              category: catId,
+              accessMode,
+              reason,
+              updatedBy: user.name,
+            });
+            recordAudit({
+              actor: user.name,
+              action: "Updated per-tenant BYOK override via AI Copilot",
+              target: `integration_connector:${targetTenantId}:${catId}`,
+              tenantId: targetTenantId,
+              severity: "warning",
+              detail: `${catLabel} for ${targetTenantName} → ${TIER_ACCESS_LABELS[accessMode]} (${reason})`,
+            });
+            toast({ title: "BYOK override saved", description: `${targetTenantName} · ${catLabel} → ${TIER_ACCESS_LABELS[accessMode]}` });
+            return {
+              ok: true,
+              headline: `Overrode ${catLabel} for ${targetTenantName}`,
+              detail: `Set to ${TIER_ACCESS_LABELS[accessMode]} and synced via pfaas-integrations-sync.`,
+              metrics: [
+                { label: "Tenant", value: targetTenantName },
+                { label: "Access Mode", value: TIER_ACCESS_LABELS[accessMode] },
+              ],
+              destinationLabel: "Open Provider Pool & BYOK Matrix",
+              destinationTarget: "provider-pool",
+            };
+          }
+
+          updateTierByokPolicy(catId, planTier, accessMode);
+          recordAudit({
+            actor: user.name,
+            action: "Updated BYOK tier policy via AI Copilot",
+            target: `integration_connector:${catId}`,
+            severity: "info",
+            detail: `${catLabel} (${planTier}) → ${TIER_ACCESS_LABELS[accessMode]}`,
+          });
+          toast({ title: "Tier policy updated", description: `${catLabel} (${planTier}) → ${TIER_ACCESS_LABELS[accessMode]}` });
+          return {
+            ok: true,
+            headline: `Updated ${catLabel} on ${planTier.toUpperCase()}`,
+            detail: `Access mode set to ${TIER_ACCESS_LABELS[accessMode]} and broadcast to Prop Admin.`,
+            metrics: [
+              { label: "Plan Tier", value: planTier.toUpperCase() },
+              { label: "Access Mode", value: TIER_ACCESS_LABELS[accessMode] },
+            ],
+            destinationLabel: "Open Provider Pool & BYOK Matrix",
+            destinationTarget: "provider-pool",
+          };
+        }
+
+        case "platform_master_vault_rotation_breaker": {
+          const action = String(vals.action ?? "rotate_key");
+          const provId = String(vals.providerId ?? "stripe").trim();
+          const newSecret = String(vals.newMasterSecret ?? "").trim();
+          const graceHours = Number(vals.graceHours ?? 24) as 0 | 24 | 72;
+
+          if (action === "inspect_vault") {
+            const map = readMasterVaultMap();
+            const entries = Object.values(map);
+            const tripped = entries.filter((e) => e.circuitBreakerTripped).length;
+            return {
+              ok: true,
+              headline: `Master Vault · ${entries.length} pooled providers · ${tripped} breaker(s) open`,
+              detail: tripped > 0 ? "Review open circuit breakers in Provider Registry before restoring traffic." : "All pooled rails operational.",
+              metrics: [
+                { label: "Vault Entries", value: String(entries.length) },
+                { label: "Breakers Open", value: String(tripped) },
+              ],
+              destinationLabel: "Open Master Pooled Vault",
+              destinationTarget: "provider-registry",
+            };
+          }
+
+          if (action === "trip_breaker" || action === "restore_breaker") {
+            const tripped = action === "trip_breaker";
+            const updated = toggleMasterCircuitBreaker(provId, tripped, user.name);
+            updatePlatformPoolGovernance(provId, { circuitBreakerTripped: tripped });
+            recordAudit({
+              actor: user.name,
+              action: tripped ? "Tripped master circuit breaker via AI Copilot" : "Restored master circuit breaker via AI Copilot",
+              target: `master_vault:${provId}`,
+              severity: tripped ? "critical" : "info",
+              detail: `${provId} breaker ${tripped ? "OPEN (failover active)" : "CLOSED (traffic restored)"}.`,
+            });
+            toast({
+              title: tripped ? `Breaker tripped: ${provId}` : `Breaker restored: ${provId}`,
+              description: tripped ? "Dependent prop firms shifted to failover chain." : "Primary pooled traffic resumed.",
+              variant: tripped ? "destructive" : "default",
+            });
+            return {
+              ok: true,
+              headline: `${tripped ? "Tripped" : "Restored"} circuit breaker on ${provId}`,
+              detail: `Status: ${updated.status} · Dependent tenants updated live via pfaas-integrations-sync.`,
+              metrics: [
+                { label: "Provider", value: provId },
+                { label: "Breaker", value: tripped ? "OPEN" : "CLOSED" },
+                { label: "Status", value: updated.status },
+              ],
+              destinationLabel: "Open Master Pooled Vault",
+              destinationTarget: "provider-registry",
+            };
+          }
+
+          if (newSecret.length < 10) {
+            return {
+              ok: false,
+              headline: "Master secret key too short",
+              detail: "Enter at least 10 characters in New Write-Only Master Secret Key to perform dual-key rotation.",
+            };
+          }
+          const rotated = rotateMasterVaultKey(provId, newSecret, user.name, graceHours);
+          recordAudit({
+            actor: user.name,
+            action: "Rotated master pooled key via AI Copilot",
+            target: `master_vault:${provId}`,
+            severity: "warning",
+            detail: `Rotated ${provId} to ${rotated.fingerprint} (${graceHours}h dual-key grace period).`,
+          });
+          toast({ title: `Master key rotated: ${provId}`, description: `Fingerprint: ${rotated.fingerprint}` });
+          return {
+            ok: true,
+            headline: `Rotated master key for ${provId} (${graceHours}h grace)`,
+            detail: `New active fingerprint: ${rotated.fingerprint}${rotated.graceFingerprint ? ` · Grace: ${rotated.graceFingerprint}` : ""}.`,
+            metrics: [
+              { label: "New Fingerprint", value: rotated.fingerprint },
+              { label: "Grace Window", value: `${graceHours}h` },
+            ],
+            destinationLabel: "Open Master Pooled Vault",
+            destinationTarget: "provider-registry",
+          };
+        }
+
+        case "platform_manage_failover_chains": {
+          const action = String(vals.action ?? "set_order");
+          const catId = String(vals.categoryId ?? "transactional_email") as IntegrationCategoryId;
+          const catLabel = INTEGRATION_CATEGORY_MAP[catId]?.shortLabel ?? catId;
+
+          if (action === "inspect_chains") {
+            const chains = readFailoverChains();
+            return {
+              ok: true,
+              headline: `${Object.keys(chains).length} failover chains active`,
+              detail: `${catLabel}: ${(chains[catId] ?? []).join(" → ") || "none configured"}.`,
+              metrics: [
+                { label: "Active Chains", value: String(Object.keys(chains).length) },
+                { label: "Primary", value: (chains[catId] ?? [])[0] ?? "—" },
+              ],
+              destinationLabel: "Open Provider Pool & Failover",
+              destinationTarget: "provider-pool",
+            };
+          }
+
+          const order = String(vals.orderedProviderIds ?? "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (order.length === 0) {
+            return {
+              ok: false,
+              headline: "No provider IDs provided",
+              detail: "Enter at least one comma-separated canonical provider ID.",
+            };
+          }
+          const updated = setCategoryFailoverOrder(catId, order);
+          recordAudit({
+            actor: user.name,
+            action: "Updated failover chain via AI Copilot",
+            target: `failover_chain:${catId}`,
+            severity: "info",
+            detail: `${catLabel} cascade → ${order.join(" → ")}`,
+          });
+          toast({ title: "Failover chain updated", description: `${catLabel}: ${order.join(" → ")}` });
+          return {
+            ok: true,
+            headline: `Updated ${catLabel} failover cascade`,
+            detail: `New priority order: ${(updated[catId] ?? order).join(" → ")}.`,
+            metrics: [
+              { label: "Primary", value: order[0] },
+              { label: "Fallbacks", value: String(Math.max(0, order.length - 1)) },
+            ],
+            destinationLabel: "Open Provider Pool & Failover",
+            destinationTarget: "provider-pool",
+          };
+        }
+
+        case "platform_triage_byok_fleet_dlq": {
+          const action = String(vals.action ?? "inspect_fleet");
+          const severity = String(vals.severityFilter ?? "all");
+          const issues = readFleetByokIssues().filter((i) => severity === "all" || i.status === severity);
+          const summary = computeFleetByokSummary(readFleetByokIssues());
+          const quarantinedDlq = readWebhookDiagnostics().filter((e) => e.status === "quarantined_dlq").length;
+
+          if (action === "notify_degraded_tenants") {
+            for (const item of issues) {
+              notifyTenantAdminOfIssue(item.id);
+            }
+            recordAudit({
+              actor: user.name,
+              action: "Dispatched zero-knowledge BYOK alerts via AI Copilot",
+              target: "fleet_byok_telemetry",
+              severity: "warning",
+              detail: `Notified ${issues.length} tenant admin(s) of degraded/error connectors without accessing tenant secrets.`,
+            });
+            toast({ title: `Notified ${issues.length} tenant admin(s)`, description: "Zero-knowledge alerts sent with DLQ replay links." });
+            return {
+              ok: true,
+              headline: `Dispatched ${issues.length} zero-knowledge BYOK alert(s)`,
+              detail: "Tenant admins received error codes and self-service rotation guidance without exposing raw secrets.",
+              metrics: [
+                { label: "Alerts Sent", value: String(issues.length) },
+                { label: "Open DLQ Items", value: String(summary.openDlqItems) },
+              ],
+              destinationLabel: "Open Integrations Fleet Telemetry",
+              destinationTarget: "integrations",
+            };
+          }
+
+          if (action === "replay_all_dlq") {
+            replayAllQuarantinedWebhooks();
+            recordAudit({
+              actor: user.name,
+              action: "Replayed quarantined provider webhook DLQ via AI Copilot",
+              target: "provider_webhook_dlq",
+              severity: "info",
+              detail: `Chronologically replayed ${quarantinedDlq} quarantined external webhook event(s).`,
+            });
+            toast({ title: "Chronological DLQ replay complete", description: `Replayed ${quarantinedDlq} quarantined event(s).` });
+            return {
+              ok: true,
+              headline: `Replayed ${quarantinedDlq} quarantined webhook DLQ event(s)`,
+              detail: "External provider failure contracts reconciled chronologically.",
+              metrics: [
+                { label: "Events Replayed", value: String(quarantinedDlq) },
+                { label: "24h Success", value: `${summary.webhookSuccessRatePct}%` },
+              ],
+              destinationLabel: "Open Webhooks Diagnostics",
+              destinationTarget: "webhooks",
+            };
+          }
+
+          return {
+            ok: true,
+            headline: `${summary.totalActiveConnectors.toLocaleString()} active connectors · ${summary.byokSharePct}% BYOK · ${quarantinedDlq} quarantined DLQ`,
+            detail: `${issues.length} matching degraded/error tenant rail(s) across 35 categories.`,
+            metrics: [
+              { label: "Active Connectors", value: summary.totalActiveConnectors.toLocaleString() },
+              { label: "BYOK Share", value: `${summary.byokSharePct}%` },
+              { label: "Quarantined DLQ", value: String(quarantinedDlq) },
+              { label: "Degraded Rails", value: String(issues.length) },
+            ],
+            destinationLabel: "Open Integrations Fleet Telemetry",
+            destinationTarget: "integrations",
+          };
+        }
+
+        case "platform_two_tier_pool_pricing": {
+          const action = String(vals.action ?? "update_pricing");
+          const provId = String(vals.providerId ?? "sumsub");
+          const poolEnabled = Boolean(vals.poolEnabled);
+          const wholesale = Math.max(0, Number(vals.wholesaleUnitCostUsd) || 0);
+          const billed = Math.max(0, Number(vals.tenantBilledPriceUsd) || 0);
+
+          if (action === "inspect_margins") {
+            const list = readExternalProviders().filter((p) => p.poolSupported);
+            const avgMargin = list.length
+              ? (
+                  list.reduce(
+                    (s, p) =>
+                      s +
+                      (p.tenantBilledPriceUsd > 0
+                        ? ((p.tenantBilledPriceUsd - p.wholesaleUnitCostUsd) / p.tenantBilledPriceUsd) * 100
+                        : 0),
+                    0,
+                  ) / list.length
+                ).toFixed(1)
+              : "0.0";
+            return {
+              ok: true,
+              headline: `${list.length} pool-eligible enterprise providers · avg margin ${avgMargin}%`,
+              detail: "Edit COGS or tenant-billed markup inline here or inside Provider Registry.",
+              metrics: [
+                { label: "Pooled Providers", value: String(list.length) },
+                { label: "Avg Margin", value: `${avgMargin}%` },
+              ],
+              destinationLabel: "Open Two-Tier Control Plane",
+              destinationTarget: "provider-registry",
+            };
+          }
+
+          const marginPct = billed > 0 ? (((billed - wholesale) / billed) * 100).toFixed(0) : "0";
+          updatePlatformPoolGovernance(
+            provId,
+            action === "toggle_pool"
+              ? { poolEnabled }
+              : { wholesaleUnitCostUsd: wholesale, tenantBilledPriceUsd: billed, poolEnabled },
+          );
+          recordAudit({
+            actor: user.name,
+            action: "Updated Two-Tier pool pricing via AI Copilot",
+            target: `two_tier_pool:${provId}`,
+            severity: "info",
+            detail: `${provId}: pool=${poolEnabled ? "enabled" : "byok_only"}, COGS=$${wholesale.toFixed(2)}, Billed=$${billed.toFixed(2)} (${marginPct}% margin).`,
+          });
+          toast({ title: `Updated ${provId} pricing`, description: `Margin: ${marginPct}% · synced live.` });
+          return {
+            ok: true,
+            headline: `Updated ${provId} Two-Tier pool governance`,
+            detail: `Pool: ${poolEnabled ? "Enabled" : "BYOK Only"} · COGS $${wholesale.toFixed(2)} vs. Billed $${billed.toFixed(2)} (${marginPct}% margin).`,
+            metrics: [
+              { label: "Wholesale COGS", value: `$${wholesale.toFixed(2)}` },
+              { label: "Tenant Billed", value: `$${billed.toFixed(2)}` },
+              { label: "Gross Margin", value: `${marginPct}%` },
+            ],
+            destinationLabel: "Open Two-Tier Control Plane",
+            destinationTarget: "provider-registry",
+          };
+        }
+
         default:
           return {
             ok: false,
@@ -2019,10 +2550,22 @@ export function usePlatformCopilotSurfaceProps(): Omit<
       subtitle: "Inspect live provider incidents, failed background jobs, overdue dunning, approvals, and kill switches.",
       searchPlaceholder: "Search incidents, jobs, firms, approvals or kill switches...",
       sourceLabel: "Platform Super Admin telemetry, billing & governance stores",
-      categories: ["All", "Incidents", "Jobs", "Approvals", "Kill Switches", "Ops Tasks"],
+      categories: ["All", "Incidents", "External Integrations", "Jobs", "Approvals", "Kill Switches", "Ops Tasks"],
       externalLabel: "Open Incident Center",
       externalTarget: "incident-center",
       items: [
+        ...readFleetByokIssues().slice(0, 3).map((issue) => ({
+          id: `byok-${issue.id}`,
+          timeLabel: issue.status.toUpperCase(),
+          dateLabel: issue.tenantName,
+          category: "External Integrations",
+          badgeText: `${issue.dlqCount} DLQ`,
+          badgeTone: (issue.status === "error" ? "high" : "medium") as "high" | "medium",
+          title: `${issue.providerName} · ${issue.errorCode}`,
+          meta: issue.errorSummary,
+          actionLabel: "Triage in Copilot",
+          actionPrompt: "Triage degraded tenant BYOK connectors, notify tenant admins and replay quarantined provider webhook DLQ",
+        })),
         ...openIncidents.slice(0, 4).map((inc) => ({
           id: `inc-${inc.id}`,
           timeLabel: inc.currentSeverity.toUpperCase(),

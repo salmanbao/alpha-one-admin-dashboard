@@ -6,13 +6,27 @@
  * and Trader Portal — without calling any external LLM API.
  */
 
+import {
+  BYOK_PROVIDER_CATALOG,
+  DEFAULT_FAILOVER_CHAINS,
+  INTEGRATION_CATEGORIES,
+  INTEGRATION_CATEGORY_MAP,
+  TIER_ACCESS_LABELS,
+  getCanonicalProviderById,
+  maskSecretFingerprint,
+  type CanonicalProviderDefinition,
+  type IntegrationCategoryId,
+  type SaasPlanTier,
+  type TierAccessMode,
+} from "./byok-integrations-catalog";
+
 export type CopilotRole = "platform_admin" | "prop_admin" | "trader";
 
 export type CopilotModeId = "chat" | "analyze" | "briefing" | "review";
 
 export type CopilotImpactLevel = "read_only" | "operational" | "high_impact";
 
-export type CopilotParamType = "text" | "number" | "select" | "boolean";
+export type CopilotParamType = "text" | "number" | "select" | "boolean" | "secret";
 
 export interface CopilotModeDefinition {
   id: CopilotModeId;
@@ -655,6 +669,13 @@ export function getQuickActionsForMode(
   }
   return [
     {
+      id: "pa-qa-connect-integration",
+      label: "Configure Tenant Integration (290+)",
+      hint: "SendGrid, Stripe, Sumsub, keys & live sync",
+      prompt: "Configure SendGrid for Alpha Capital with sender noreply@alphacapital.io in live BYOK mode",
+      impact: "operational",
+    },
+    {
       id: "pa-qa-arena",
       label: "Configure Battle Arena",
       hint: "Allow Cross-Challenge & set stake cap",
@@ -673,13 +694,6 @@ export function getQuickActionsForMode(
       label: "Approve Checkout Rail",
       hint: "Provision Apple / Google Pay or Crypto",
       prompt: "Approve Apple / Google Pay checkout request for Alpha Capital",
-      impact: "operational",
-    },
-    {
-      id: "pa-qa-announce",
-      label: "Broadcast Notice",
-      hint: "Publish fleet-wide tenant announcement",
-      prompt: "Publish fleet-wide platform announcement or maintenance notice to all prop firms",
       impact: "operational",
     },
   ];
@@ -1065,6 +1079,96 @@ export const COPILOT_USER_STORIES: CopilotUserStory[] = [
     impact: "operational",
     destinationLabel: "Open Prop Firm Roles & Governance",
     destinationTarget: "platform-prop-firm-roles",
+  },
+  {
+    id: "pa-story-configure-tenant-integration",
+    intentId: "platform_configure_tenant_integration",
+    role: "platform_admin",
+    category: "External Integrations",
+    slashCommand: "/connect-provider",
+    title: "Configure External Integration for a Tenant (290+ Providers)",
+    summary:
+      "Write-only assisted setup for any of the 290 canonical providers (SendGrid, Stripe, Sumsub, Twilio, OneZero, OpenAI, etc.) — validates credentials, masks secrets to fingerprints, and syncs live to Prop Admin.",
+    samplePrompt:
+      "Configure SendGrid for Alpha Capital with sender noreply@alphacapital.io in live BYOK mode",
+    impact: "operational",
+    destinationLabel: "Open Integrations Tenant Setup",
+    destinationTarget: "integrations",
+  },
+  {
+    id: "pa-story-byok-tier-matrix",
+    intentId: "platform_govern_byok_tier_matrix",
+    role: "platform_admin",
+    category: "External Integrations",
+    slashCommand: "/byok-matrix",
+    title: "Govern 35-Category BYOK Tier Matrix & Per-Tenant Overrides",
+    summary:
+      "Update Starter, Growth, or Enterprise BYOK entitlements (Disabled, Pool Only, BYOK Allowed, Pool + BYOK Failover) across all 35 categories or issue audited per-tenant overrides.",
+    samplePrompt:
+      "Set Payment Gateways & Local APMs BYOK tier matrix on Growth tier to Pool + BYOK Failover",
+    impact: "operational",
+    destinationLabel: "Open Provider Pool & BYOK Matrix",
+    destinationTarget: "provider-pool",
+  },
+  {
+    id: "pa-story-master-vault",
+    intentId: "platform_master_vault_rotation_breaker",
+    role: "platform_admin",
+    category: "External Integrations",
+    slashCommand: "/vault-rotate",
+    title: "Rotate Master Pooled Vault Keys & Trip Circuit Breakers",
+    summary:
+      "Perform zero-downtime dual-key rotation (24h/72h/0h grace) with fingerprint masking across Hybrid and Platform-Brokered master credentials, or trip/restore circuit breakers.",
+    samplePrompt:
+      "Rotate master pooled vault key for Stripe with 24h dual-key grace period",
+    impact: "high_impact",
+    destinationLabel: "Open Master Pooled Vault",
+    destinationTarget: "provider-registry",
+  },
+  {
+    id: "pa-story-failover-chains",
+    intentId: "platform_manage_failover_chains",
+    role: "platform_admin",
+    category: "External Integrations",
+    slashCommand: "/failover-chain",
+    title: "Configure Multi-Provider Failover Chains (18 Failover Groups)",
+    summary:
+      "Reorder primary, secondary, and tertiary fallback providers across all 18 failover-enabled categories so critical emails, checkouts, payouts, and KYC checks never drop.",
+    samplePrompt:
+      "Update failover chain for Transactional Email to postmark, resend, aws-ses",
+    impact: "operational",
+    destinationLabel: "Open Provider Pool & Failover",
+    destinationTarget: "provider-pool",
+  },
+  {
+    id: "pa-story-byok-fleet-dlq",
+    intentId: "platform_triage_byok_fleet_dlq",
+    role: "platform_admin",
+    category: "External Integrations",
+    slashCommand: "/byok-dlq",
+    title: "Triage Fleet BYOK Health, Zero-Knowledge Alerts & Provider Webhook DLQ",
+    summary:
+      "Inspect 35-category Pool vs. BYOK fleet health, dispatch zero-knowledge alerts to tenant admins on degraded rails, and replay quarantined provider webhook DLQ events chronologically.",
+    samplePrompt:
+      "Triage degraded tenant BYOK connectors, notify tenant admins and replay quarantined provider webhook DLQ",
+    impact: "operational",
+    destinationLabel: "Open Integrations Fleet Telemetry",
+    destinationTarget: "integrations",
+  },
+  {
+    id: "pa-story-pool-pricing",
+    intentId: "platform_two_tier_pool_pricing",
+    role: "platform_admin",
+    category: "External Integrations",
+    slashCommand: "/pool-pricing",
+    title: "Configure Two-Tier Pool vs. BYOK Mode & Wholesale COGS/Markup Pricing",
+    summary:
+      "Toggle Shared Pool availability and adjust inline wholesale COGS vs. tenant-billed markup unit pricing across the 10 enterprise integration domains.",
+    samplePrompt:
+      "Update Two-Tier wholesale COGS and tenant billed markup pricing for Sumsub in shared pool",
+    impact: "operational",
+    destinationLabel: "Open Two-Tier Control Plane",
+    destinationTarget: "provider-registry",
   },
 
   // ── Prop Firm Admin User Stories ──
@@ -2021,6 +2125,48 @@ const INTENT_RULES: IntentMatcherRule[] = [
     primaryKeywords: ["prop firm role", "prop role", "sub-admin", "subadmin", "super admin role", "role template", "module access", "read write", "resource access", "prop admin role"],
     contextKeywords: ["create role", "permissions", "matrix", "firm", "tenant", "read", "write", "governance"],
   },
+  {
+    intentId: "platform_configure_tenant_integration",
+    role: "platform_admin",
+    slash: "/connect-provider",
+    primaryKeywords: ["configure sendgrid", "connect sendgrid", "enable sendgrid", "configure stripe", "configure sumsub", "configure twilio", "configure resend", "configure postmark", "configure openai", "configure onezero", "connect provider", "setup link", "byok mode", "external integration", "configure integration", "enable integration", "write-only"],
+    contextKeywords: ["api key", "sender", "from_email", "from email", "tenant", "sandbox", "live", "byok", "disconnect"],
+  },
+  {
+    intentId: "platform_govern_byok_tier_matrix",
+    role: "platform_admin",
+    slash: "/byok-matrix",
+    primaryKeywords: ["byok tier matrix", "tier matrix", "byok matrix", "byok entitlement", "byok override", "pool + byok failover", "byok allowed", "platform pool only", "35-category"],
+    contextKeywords: ["starter", "growth", "enterprise", "override", "disabled", "category", "payment gateways"],
+  },
+  {
+    intentId: "platform_master_vault_rotation_breaker",
+    role: "platform_admin",
+    slash: "/vault-rotate",
+    primaryKeywords: ["rotate master", "master pooled vault", "master vault", "dual-key grace", "dual-key rotation", "trip circuit breaker", "restore circuit breaker", "master key"],
+    contextKeywords: ["24h", "72h", "immediate", "stripe", "sumsub", "riseworks", "bridgerpay", "breaker"],
+  },
+  {
+    intentId: "platform_manage_failover_chains",
+    role: "platform_admin",
+    slash: "/failover-chain",
+    primaryKeywords: ["failover chain", "failover chains", "failover order", "fallback order", "reorder failover", "failover group"],
+    contextKeywords: ["transactional email", "postmark", "resend", "aws-ses", "primary", "secondary", "tertiary"],
+  },
+  {
+    intentId: "platform_triage_byok_fleet_dlq",
+    role: "platform_admin",
+    slash: "/byok-dlq",
+    primaryKeywords: ["byok connectors", "degraded tenant", "notify tenant admins", "provider webhook dlq", "quarantined provider", "replay quarantined", "fleet byok"],
+    contextKeywords: ["dlq", "zero-knowledge", "error", "degraded", "adoption", "webhook"],
+  },
+  {
+    intentId: "platform_two_tier_pool_pricing",
+    role: "platform_admin",
+    slash: "/pool-pricing",
+    primaryKeywords: ["wholesale cogs", "tenant billed", "markup pricing", "pool pricing", "two-tier wholesale", "gross margin", "two-tier control"],
+    contextKeywords: ["sumsub", "veriff", "riseworks", "wise", "bridgerpay", "shared pool", "cogs", "markup"],
+  },
 
   // Prop Firm Admin
   {
@@ -2364,6 +2510,109 @@ export function getUserStoriesForRole(role: CopilotRole): CopilotUserStory[] {
 
 function getAllStoriesForRole(role: CopilotRole): CopilotUserStory[] {
   return [...COPILOT_USER_STORIES, ...EXTRA_CONTEXT_STORIES].filter((s) => s.role === role);
+}
+
+function detectProviderFromPrompt(prompt: string): CanonicalProviderDefinition | null {
+  const lower = prompt.toLowerCase();
+  const aliasMap: Array<[string, string]> = [
+    ["sendgrid", "sendgrid"],
+    ["onezero", "onezero-ecosystem"],
+    ["primexm", "primexm-xcore"],
+    ["centroid", "centroid24-bridge"],
+    ["chainalysis", "chainalysis-kyt"],
+    ["riseworks", "riseworks"],
+    ["bridgerpay", "bridgerpay"],
+    ["postmark", "postmark"],
+    ["resend", "resend"],
+    ["openai", "openai-api"],
+    ["anthropic", "anthropic-claude"],
+    ["claude", "anthropic-claude"],
+    ["gemini", "google-gemini-api"],
+    ["statuspage", "atlassian-statuspage"],
+    ["sumsub", "sumsub"],
+    ["veriff", "veriff"],
+    ["docusign", "docusign"],
+    ["cloudflare", "cloudflare-dns-waf"],
+  ];
+
+  // Prefer longest exact id / legacyRegistryId / name match across all 290 providers
+  let best: { prov: CanonicalProviderDefinition; len: number } | null = null;
+  for (const prov of BYOK_PROVIDER_CATALOG) {
+    const candidates = [prov.id, prov.legacyRegistryId, prov.name].filter(
+      (c): c is string => Boolean(c && c.length >= 3),
+    );
+    for (const raw of candidates) {
+      const token = raw.toLowerCase();
+      if (lower.includes(token)) {
+        if (!best || token.length > best.len) {
+          best = { prov, len: token.length };
+        }
+      }
+    }
+  }
+  if (best) return best.prov;
+
+  for (const [needle, id] of aliasMap) {
+    if (lower.includes(needle)) {
+      return getCanonicalProviderById(id) ?? null;
+    }
+  }
+  return null;
+}
+
+function detectCategoryFromPrompt(prompt: string): IntegrationCategoryId | null {
+  const lower = prompt.toLowerCase();
+  let best: { id: IntegrationCategoryId; len: number } | null = null;
+  for (const cat of INTEGRATION_CATEGORIES) {
+    const candidates = [cat.id, cat.label, cat.shortLabel];
+    for (const raw of candidates) {
+      const token = raw.toLowerCase();
+      if (lower.includes(token)) {
+        if (!best || token.length > best.len) {
+          best = { id: cat.id, len: token.length };
+        }
+      }
+    }
+  }
+  if (best) return best.id;
+  if (lower.includes("email") || lower.includes("esp")) return "transactional_email";
+  if (lower.includes("payment") || lower.includes("psp")) return "payment_gateways_apms";
+  if (lower.includes("payout")) return "payout_rails_treasury";
+  if (lower.includes("kyc") || lower.includes("aml")) return "kyc_kyb_aml";
+  if (lower.includes("kyt")) return "crypto_kyt";
+  const matchedProv = detectProviderFromPrompt(prompt);
+  return matchedProv?.category ?? null;
+}
+
+function extractApiKeyFromPrompt(prompt: string): string {
+  const tokenMatch = prompt.match(/\b((?:SG|sk_live|sk_test|pk_live|re|whsec|xkeysib)[._-][A-Za-z0-9._-]{6,})\b/);
+  if (tokenMatch?.[1]) return tokenMatch[1];
+  const phraseMatch = prompt.match(/api[\s_-]*key\s+([A-Za-z0-9._-]{6,})/i);
+  if (phraseMatch?.[1]) return phraseMatch[1];
+  return "";
+}
+
+/**
+ * Redacts raw API keys / provider secret tokens from natural-language prompts
+ * so they are never echoed in visible plan summaries, run history, or localStorage.
+ * The unredacted key is kept only inside the write-only `secret` parameter in memory.
+ */
+export function redactSecretsInPrompt(prompt: string): string {
+  if (!prompt) return prompt;
+  const tokenPattern = /\b((?:SG|sk_live|sk_test|pk_live|re|whsec|xkeysib)[._-][A-Za-z0-9._-]{6,})\b/g;
+  const redactedTokens = prompt.replace(tokenPattern, (token) => maskSecretFingerprint(token));
+  return redactedTokens.replace(
+    /(api[\s_-]*key\s+)([A-Za-z0-9._-]{6,})/gi,
+    (full, prefix: string, candidate: string) => {
+      if (candidate.startsWith("•")) return full;
+      return `${prefix}${maskSecretFingerprint(candidate)}`;
+    },
+  );
+}
+
+function extractEmailFromPrompt(prompt: string): string {
+  const match = prompt.match(/\b([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\b/);
+  return match?.[1] ?? "";
 }
 
 function buildPlanFromStory(
@@ -3540,6 +3789,477 @@ function buildPlanFromStory(
         { id: "s1", title: "Analyze role classification & module scope", detail: `Validate ${roleType} structure across 12 core platform modules.`, status: "ready" },
         { id: "s2", title: "Configure granular Read/Write matrix", detail: "Assign read permissions and configure write capabilities.", status: "pending" },
         { id: "s3", title: "Publish role template & record governance audit", detail: "Save role to catalog, broadcast updates, and append immutable audit log.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "platform_configure_tenant_integration": {
+      const matchedProv = detectProviderFromPrompt(prompt);
+      const prov: CanonicalProviderDefinition =
+        matchedProv ?? getCanonicalProviderById("sendgrid") ?? BYOK_PROVIDER_CATALOG[0]!;
+      const provId = prov.legacyRegistryId ?? prov.id;
+      const tenantId =
+        lower.includes("beta")
+          ? "tenant-beta"
+          : lower.includes("gamma")
+            ? "tenant-gamma"
+            : context?.tenantId && context.tenantId !== "platform"
+              ? context.tenantId
+              : "tenant-alpha";
+      const action =
+        lower.includes("setup link") || lower.includes("self-service") || lower.includes("copy link")
+          ? "copy_setup_link"
+          : lower.includes("disconnect") || lower.includes("remove")
+            ? "disconnect_provider"
+            : "configure_and_sync";
+      const ownershipMode =
+        prov.ownershipPolicy === "platform_brokered" ||
+        (prov.ownershipPolicy !== "pure_byok" && lower.includes("shared pool"))
+          ? "platform_pool"
+          : "tenant_byok";
+      const environment = lower.includes("sandbox") || lower.includes("test mode") ? "sandbox" : "live";
+      const extractedKey = extractApiKeyFromPrompt(prompt);
+      const extractedEmail = extractEmailFromPrompt(prompt);
+
+      const nonSecretFields = prov.fields.filter(
+        (f) => !f.secret && f.type !== "secret" && f.type !== "readonly_copy" && f.type !== "boolean",
+      );
+      const primaryField = nonSecretFields[0];
+      const secondaryField = nonSecretFields[1];
+
+      parameters = [
+        {
+          key: "action",
+          label: "Setup Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "configure_and_sync", label: "Write-Only Configure & Sync to Tenant" },
+            { value: "copy_setup_link", label: "Generate 1-Click Tenant Self-Service Link" },
+            { value: "disconnect_provider", label: "Disconnect Provider for Tenant" },
+          ],
+        },
+        {
+          key: "tenantId",
+          label: "Target Tenant",
+          type: "select",
+          value: tenantId,
+          options: [
+            { value: "tenant-alpha", label: "Alpha Capital (Growth)" },
+            { value: "tenant-beta", label: "Beta Trading (Growth)" },
+            { value: "tenant-gamma", label: "Gamma Futures (Enterprise)" },
+          ],
+        },
+        {
+          key: "providerId",
+          label: "External Provider ID (290+ Catalog)",
+          type: "text",
+          value: provId,
+          presets: [
+            { label: "SendGrid", value: "sendgrid" },
+            { label: "Stripe", value: "stripe" },
+            { label: "Sumsub", value: "sumsub" },
+            { label: "Resend", value: "resend" },
+            { label: "OneZero", value: "onezero-ecosystem" },
+            { label: "OpenAI", value: "openai-api" },
+          ],
+          hint: `Accepts any canonical or legacy ID across ${INTEGRATION_CATEGORIES.length} categories (${BYOK_PROVIDER_CATALOG.length} providers). Matched: ${prov.name}.`,
+        },
+        {
+          key: "ownershipMode",
+          label: "Ownership Mode",
+          type: "select",
+          value: ownershipMode,
+          options: [
+            { value: "tenant_byok", label: "Tenant BYOK (API Key)" },
+            ...(prov.ownershipPolicy !== "pure_byok"
+              ? [{ value: "platform_pool", label: "Platform Shared Pool" }]
+              : []),
+          ],
+        },
+        {
+          key: "environment",
+          label: "Environment",
+          type: "select",
+          value: environment,
+          options: [
+            { value: "live", label: "Production / Live" },
+            { value: "sandbox", label: "Sandbox / Test" },
+          ],
+        },
+        {
+          key: "apiKey",
+          label: "Write-Only Secret / API Key",
+          type: "secret",
+          value: extractedKey,
+          hint: "Masked immediately via fingerprint before persistence or audit logging. Raw keys are never stored.",
+        },
+        ...(primaryField
+          ? [
+              {
+                key: "primaryConfigValue",
+                label: primaryField.label,
+                type: "text" as const,
+                value:
+                  primaryField.type === "text" &&
+                  primaryField.key.toLowerCase().includes("email") &&
+                  extractedEmail
+                    ? extractedEmail
+                    : extractedEmail && !primaryField.key.toLowerCase().includes("url")
+                      ? extractedEmail
+                      : primaryField.defaultValue ?? primaryField.placeholder ?? "",
+                hint: `Maps directly to schema field "${primaryField.key}" on ${prov.name}.`,
+              },
+            ]
+          : []),
+        ...(secondaryField
+          ? [
+              {
+                key: "secondaryConfigValue",
+                label: secondaryField.label,
+                type: "text" as const,
+                value:
+                  secondaryField.defaultValue ??
+                  (secondaryField.key.toLowerCase().includes("name") ? "Alpha Capital Desk" : ""),
+                hint: `Maps directly to schema field "${secondaryField.key}" on ${prov.name}.`,
+              },
+            ]
+          : []),
+      ];
+      steps = [
+        { id: "s1", title: `Resolve ${prov.name} schema & tenant entitlement`, detail: `Check ${prov.ownershipPolicy.replace(/_/g, " ")} policy across ${INTEGRATION_CATEGORY_MAP[prov.category]?.shortLabel ?? prov.category}.`, status: "ready" },
+        { id: "s2", title: `Validate credentials & run dry-run probe`, detail: `${prov.dryRunProbeLabel} with zero-plaintext fingerprint masking.`, status: "pending" },
+        { id: "s3", title: "Sync via BroadcastChannel & write audit log", detail: "Persist to pfaas:tenant-delegated-connectors:v1 and update Prop Admin live.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "platform_govern_byok_tier_matrix": {
+      const catId = detectCategoryFromPrompt(prompt) ?? "payment_gateways_apms";
+      const planTier: SaasPlanTier = lower.includes("enterprise")
+        ? "enterprise"
+        : lower.includes("starter")
+          ? "starter"
+          : "growth";
+      const accessMode: TierAccessMode =
+        lower.includes("disable")
+          ? "disabled"
+          : lower.includes("pool + byok") || lower.includes("failover")
+            ? "pool_and_byok"
+            : lower.includes("pool only")
+              ? "pool_only"
+              : "byok_allowed";
+      const action = lower.includes("override")
+        ? "set_tenant_override"
+        : lower.includes("inspect") || lower.includes("audit")
+          ? "inspect_matrix"
+          : "update_tier_policy";
+      const tenantId = lower.includes("beta")
+        ? "tenant-beta"
+        : lower.includes("gamma")
+          ? "tenant-gamma"
+          : "tenant-alpha";
+
+      parameters = [
+        {
+          key: "action",
+          label: "Governance Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "update_tier_policy", label: "Update SaaS Plan Tier Policy" },
+            { value: "set_tenant_override", label: "Grant Audited Per-Tenant Override" },
+            { value: "inspect_matrix", label: "Inspect 35-Category Matrix Summary" },
+          ],
+        },
+        {
+          key: "categoryId",
+          label: "Integration Category (35 Total)",
+          type: "select",
+          value: catId,
+          options: INTEGRATION_CATEGORIES.map((c) => ({
+            value: c.id,
+            label: `${c.order}. ${c.label}`,
+          })),
+        },
+        {
+          key: "planTier",
+          label: "SaaS Plan Tier",
+          type: "select",
+          value: planTier,
+          options: [
+            { value: "starter", label: "Starter" },
+            { value: "growth", label: "Growth" },
+            { value: "enterprise", label: "Enterprise" },
+          ],
+        },
+        {
+          key: "accessMode",
+          label: "Access Mode",
+          type: "select",
+          value: accessMode,
+          options: (Object.keys(TIER_ACCESS_LABELS) as TierAccessMode[]).map((k) => ({
+            value: k,
+            label: TIER_ACCESS_LABELS[k],
+          })),
+        },
+        {
+          key: "tenantId",
+          label: "Target Tenant (for Overrides)",
+          type: "select",
+          value: tenantId,
+          options: [
+            { value: "tenant-alpha", label: "Alpha Capital" },
+            { value: "tenant-beta", label: "Beta Trading" },
+            { value: "tenant-gamma", label: "Gamma Futures" },
+          ],
+        },
+        {
+          key: "reason",
+          label: "Audit Justification",
+          type: "text",
+          value: "Approved plan entitlement policy update via AI Task Copilot",
+          hint: "Required when granting a per-tenant BYOK exception.",
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Evaluate current 35-category tier matrix", detail: `Inspect ${INTEGRATION_CATEGORY_MAP[catId]?.label ?? catId} access across plans.`, status: "ready" },
+        { id: "s2", title: action === "inspect_matrix" ? "Summarize tier posture" : "Apply policy & broadcast live", detail: "Writes to pfaas-integrations-sync and logs audit record.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "platform_master_vault_rotation_breaker": {
+      const matched = detectProviderFromPrompt(prompt);
+      const provId = matched?.id ?? "stripe";
+      const extractedKey = extractApiKeyFromPrompt(prompt);
+      const action =
+        lower.includes("restore") || lower.includes("clear breaker")
+          ? "restore_breaker"
+          : lower.includes("trip") || lower.includes("kill switch")
+            ? "trip_breaker"
+            : lower.includes("inspect")
+              ? "inspect_vault"
+              : "rotate_key";
+      const graceHours = lower.includes("72h") || lower.includes("72 hour")
+        ? "72"
+        : lower.includes("immediate") || lower.includes("0h")
+          ? "0"
+          : "24";
+
+      parameters = [
+        {
+          key: "action",
+          label: "Vault / Breaker Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "rotate_key", label: "Rotate Master Pooled Key (Dual-Key Grace)" },
+            { value: "trip_breaker", label: "Trip Master Circuit Breaker (Failover All)" },
+            { value: "restore_breaker", label: "Restore Master Circuit Breaker" },
+            { value: "inspect_vault", label: "Inspect Vault Health & Tripped Breakers" },
+          ],
+        },
+        {
+          key: "providerId",
+          label: "Pooled Provider ID",
+          type: "text",
+          value: provId,
+          presets: [
+            { label: "Stripe", value: "stripe" },
+            { label: "Sumsub", value: "sumsub" },
+            { label: "Riseworks", value: "riseworks" },
+            { label: "BridgerPay", value: "bridgerpay" },
+            { label: "OneZero", value: "onezero-ecosystem" },
+            { label: "Chainalysis", value: "chainalysis-kyt" },
+          ],
+        },
+        {
+          key: "newMasterSecret",
+          label: "New Write-Only Master Secret Key",
+          type: "secret",
+          value: extractedKey,
+          hint: "Minimum 10 characters for key rotation. Stored as non-reversible fingerprint only.",
+        },
+        {
+          key: "graceHours",
+          label: "Dual-Key Grace Period",
+          type: "select",
+          value: graceHours,
+          options: [
+            { value: "24", label: "24 hours (Recommended zero-downtime)" },
+            { value: "72", label: "72 hours (Long webhook retry window)" },
+            { value: "0", label: "Immediate cutover (Incident revocation)" },
+          ],
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Verify pooled vault provider & dependent firms", detail: `Check active fingerprint and blast radius for ${provId}.`, status: "ready" },
+        { id: "s2", title: action === "rotate_key" ? "Run dry-run ping & dual-key swap" : `Execute ${action}`, detail: "High-impact action requires operator confirmation & critical audit event.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "platform_manage_failover_chains": {
+      const failoverKeys = Object.keys(DEFAULT_FAILOVER_CHAINS) as IntegrationCategoryId[];
+      const detected = detectCategoryFromPrompt(prompt);
+      const catId: IntegrationCategoryId =
+        detected && failoverKeys.includes(detected) ? detected : "transactional_email";
+      const action = lower.includes("inspect") ? "inspect_chains" : "set_order";
+      const defaultOrder = (DEFAULT_FAILOVER_CHAINS[catId] ?? []).join(", ");
+
+      parameters = [
+        {
+          key: "action",
+          label: "Failover Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "set_order", label: "Update Failover Priority Order" },
+            { value: "inspect_chains", label: "Inspect All 18 Failover Chains" },
+          ],
+        },
+        {
+          key: "categoryId",
+          label: "Failover Category (18 Groups)",
+          type: "select",
+          value: catId,
+          options: failoverKeys.map((cid) => ({
+            value: cid,
+            label: INTEGRATION_CATEGORY_MAP[cid]?.label ?? cid,
+          })),
+        },
+        {
+          key: "orderedProviderIds",
+          label: "Ordered Provider IDs (Primary → Secondary → Tertiary)",
+          type: "text",
+          value:
+            lower.includes("postmark") && lower.includes("resend")
+              ? "postmark, resend, aws-ses"
+              : defaultOrder,
+          hint: "Comma-separated canonical provider IDs in priority order.",
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Validate failover provider IDs", detail: `Ensure every vendor belongs to the ${INTEGRATION_CATEGORY_MAP[catId]?.shortLabel ?? catId} cascade.`, status: "ready" },
+        { id: "s2", title: action === "inspect_chains" ? "Report all 18 chains" : "Persist failover order & broadcast", detail: "Updates Prop Admin & runtime router immediately.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "platform_triage_byok_fleet_dlq": {
+      const action =
+        lower.includes("replay")
+          ? "replay_all_dlq"
+          : lower.includes("notify")
+            ? "notify_degraded_tenants"
+            : "inspect_fleet";
+      const severityFilter = lower.includes("error")
+        ? "error"
+        : lower.includes("degraded")
+          ? "degraded"
+          : "all";
+
+      parameters = [
+        {
+          key: "action",
+          label: "Fleet Triage Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "inspect_fleet", label: "Inspect 35-Category Pool vs. BYOK Summary" },
+            { value: "notify_degraded_tenants", label: "Zero-Knowledge Alert All Degraded Tenant Admins" },
+            { value: "replay_all_dlq", label: "Replay All Quarantined Provider Webhook DLQ Events" },
+          ],
+        },
+        {
+          key: "severityFilter",
+          label: "Connector Severity Filter",
+          type: "select",
+          value: severityFilter,
+          options: [
+            { value: "all", label: "All Degraded & Error Rails" },
+            { value: "degraded", label: "Degraded Only" },
+            { value: "error", label: "Error Only" },
+          ],
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Aggregate fleet BYOK adoption & DLQ counts", detail: "Zero-knowledge scan: tenant raw API secrets are never accessed.", status: "ready" },
+        { id: "s2", title: action === "inspect_fleet" ? "Summarize fleet health" : `Execute ${action}`, detail: "Dispatch alerts or replay quarantined webhooks chronologically.", status: "pending" },
+      ];
+      break;
+    }
+
+    case "platform_two_tier_pool_pricing": {
+      const enterpriseIds = [
+        "sumsub",
+        "veriff",
+        "riseworks",
+        "wise",
+        "bridgerpay",
+        "checkout_com",
+        "match2pay",
+        "ethoca_verifi",
+        "docusign",
+        "postmark",
+      ];
+      const matched = detectProviderFromPrompt(prompt);
+      const provId = matched && enterpriseIds.includes(matched.id) ? matched.id : "sumsub";
+      const action = lower.includes("toggle")
+        ? "toggle_pool"
+        : lower.includes("inspect") || lower.includes("margin")
+          ? "inspect_margins"
+          : "update_pricing";
+      parameters = [
+        {
+          key: "action",
+          label: "Two-Tier Action",
+          type: "select",
+          value: action,
+          options: [
+            { value: "update_pricing", label: "Update Wholesale COGS & Tenant Billed Price" },
+            { value: "toggle_pool", label: "Toggle Shared Pool Availability" },
+            { value: "inspect_margins", label: "Inspect All 10-Domain Margins" },
+          ],
+        },
+        {
+          key: "providerId",
+          label: "Enterprise Domain Provider",
+          type: "select",
+          value: provId,
+          options: enterpriseIds.map((id) => ({
+            value: id,
+            label: getCanonicalProviderById(id)?.name ?? id,
+          })),
+        },
+        {
+          key: "poolEnabled",
+          label: "Shared Pool Enabled",
+          type: "boolean",
+          value: !lower.includes("disable"),
+          hint: "When off, tenants must supply their own BYOK credentials.",
+        },
+        {
+          key: "wholesaleUnitCostUsd",
+          label: "Wholesale COGS (USD)",
+          type: "number",
+          value: 0.85,
+          min: 0,
+          step: 0.05,
+        },
+        {
+          key: "tenantBilledPriceUsd",
+          label: "Tenant Billed Price (USD)",
+          type: "number",
+          value: 1.4,
+          min: 0,
+          step: 0.05,
+        },
+      ];
+      steps = [
+        { id: "s1", title: "Calculate unit gross margin %", detail: "Compare wholesale vendor COGS against tenant-billed price.", status: "ready" },
+        { id: "s2", title: action === "inspect_margins" ? "Report gross margins" : "Persist & sync to Prop Admin", detail: "Updates Two-Tier Control Plane and records audit trail.", status: "pending" },
       ];
       break;
     }
@@ -5065,11 +5785,13 @@ function buildPlanFromStory(
   const sourcesChecked = deriveSourcesChecked(story, context);
   const followUpPrompts = deriveFollowUps(story);
 
+  const redactedPrompt = redactSecretsInPrompt(prompt);
+
   return {
     id: `plan-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     role: story.role,
     mode: context?.mode,
-    rawPrompt: prompt,
+    rawPrompt: redactedPrompt,
     matched: true,
     confidence,
     intentId: story.intentId,
@@ -5512,16 +6234,17 @@ export function planCopilotPrompt(
     .sort((a, b) => b.score - a.score);
 
   if (scored.length === 0) {
+    const safePrompt = redactSecretsInPrompt(prompt);
     return {
       id: `plan-clarify-${Date.now()}`,
       role,
       mode: context?.mode,
-      rawPrompt: prompt,
+      rawPrompt: safePrompt,
       matched: false,
       confidence: 28,
       intentId: "needs_clarification",
       title: "Need a bit more detail to build an action plan",
-      summary: `No direct task matched "${prompt}". Pick one of the closely related workflows below or refine with an account, symbol, tenant, or amount.`,
+      summary: `No direct task matched "${safePrompt}". Pick one of the closely related workflows below or refine with an account, symbol, tenant, or amount.`,
       category: "Clarification",
       slashCommand: "/help",
       impact: "read_only",
@@ -5805,6 +6528,7 @@ export function recordCopilotRun(
   const current = readPersistedState();
   const record: CopilotRunRecord = {
     ...input,
+    prompt: redactSecretsInPrompt(input.prompt),
     id: `run-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     executedAt: new Date().toISOString(),
   };
@@ -5840,7 +6564,7 @@ export function togglePinnedCopilotPrompt(input: {
         id: `pin-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         role: input.role,
         label: input.label.trim().slice(0, 48),
-        prompt: input.prompt.trim(),
+        prompt: redactSecretsInPrompt(input.prompt.trim()),
         createdAt: new Date().toISOString(),
       },
       ...current.pinnedPrompts,

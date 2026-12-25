@@ -15,6 +15,8 @@ import {
   Clock,
   Command,
   ExternalLink,
+  Eye,
+  EyeOff,
   History,
   Play,
   RotateCcw,
@@ -40,8 +42,10 @@ import {
   getCopilotModesForRole,
   getQuickActionsForMode,
   getUserStoriesForRole,
+  maskSecretFingerprint,
   planCopilotPrompt,
   recordCopilotRun,
+  redactSecretsInPrompt,
   setCopilotRunFeedback,
   subscribeCopilotHistory,
   togglePinnedCopilotPrompt,
@@ -258,6 +262,7 @@ export function AiCopilotSurface({
   const [highlightedIdx, setHighlightedIdx] = useState<number>(0);
   const [dismissedTriggerKey, setDismissedTriggerKey] = useState<string | null>(null);
   const [showCommandsMenu, setShowCommandsMenu] = useState<boolean>(false);
+  const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [storySearch, setStorySearch] = useState<string>("");
 
@@ -363,7 +368,7 @@ export function AiCopilotSurface({
       const saved = recordCopilotRun({
         role,
         mode: modeForRun,
-        prompt: promptText.trim() || planToRun.rawPrompt,
+        prompt: redactSecretsInPrompt(promptText.trim() || planToRun.rawPrompt),
         intentId: planToRun.intentId,
         title: planToRun.title,
         status: outcome.ok ? "completed" : "blocked",
@@ -394,8 +399,9 @@ export function AiCopilotSurface({
         mode: targetMode,
       });
       const initialVals = buildEditedMap(nextPlan);
-      setPromptInput(text);
-      setSubmittedPrompt(text.trim() || nextPlan.title);
+      const safeText = redactSecretsInPrompt(text);
+      setPromptInput(safeText);
+      setSubmittedPrompt(safeText.trim() || nextPlan.title);
       setActivePlan(nextPlan);
       setParamValues(initialVals);
       setConfirmChecked(false);
@@ -1512,6 +1518,65 @@ export function AiCopilotSurface({
                                   ))}
                                 </SelectContent>
                               </Select>
+                              {param.hint ? (
+                                <p className="break-words text-[11px] text-muted-foreground">
+                                  {param.hint}
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        }
+                        if (param.type === "secret") {
+                          const isRevealed = Boolean(revealedSecrets[param.key]);
+                          const strVal = String(val ?? "");
+                          return (
+                            <div
+                              key={param.key}
+                              className={cn("min-w-0 space-y-1.5", !compact && "sm:col-span-2")}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <Label
+                                  htmlFor={`param-${param.key}`}
+                                  className="block break-words text-xs font-medium"
+                                >
+                                  {param.label}
+                                </Label>
+                                {strVal.trim().length > 0 ? (
+                                  <span className="rounded border border-border/70 bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                                    {maskSecretFingerprint(strVal)}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  id={`param-${param.key}`}
+                                  type={isRevealed ? "text" : "password"}
+                                  autoComplete="off"
+                                  value={strVal}
+                                  onChange={(e) => handleParamChange(param.key, e.target.value)}
+                                  placeholder="Enter write-only secret key…"
+                                  className="h-9 w-full min-w-0 bg-background font-mono text-xs"
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-9 shrink-0 px-2.5"
+                                  onClick={() =>
+                                    setRevealedSecrets((prev) => ({
+                                      ...prev,
+                                      [param.key]: !prev[param.key],
+                                    }))
+                                  }
+                                  aria-label={isRevealed ? `Hide ${param.label}` : `Reveal ${param.label}`}
+                                >
+                                  {isRevealed ? (
+                                    <EyeOff className="h-3.5 w-3.5" />
+                                  ) : (
+                                    <Eye className="h-3.5 w-3.5" />
+                                  )}
+                                </Button>
+                              </div>
                               {param.hint ? (
                                 <p className="break-words text-[11px] text-muted-foreground">
                                   {param.hint}

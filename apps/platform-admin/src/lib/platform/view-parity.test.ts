@@ -135,7 +135,7 @@ test("every platform_admin AI Copilot destination target resolves in platform-ad
   const registryKeys = new Set(extractViewRegistryKeys(routerSrc));
 
   const stories = getUserStoriesForRole("platform_admin");
-  assert.equal(stories.length, 25);
+  assert.equal(stories.length, 31);
 
   for (const story of stories) {
     const cleanTarget = story.destinationTarget.split("?")[0];

@@ -20,7 +20,7 @@ import {
 
 test("each dashboard role has comprehensive distinct user stories covering its domain", () => {
   const expectedCounts = {
-    platform_admin: 25,
+    platform_admin: 31,
     prop_admin: 24,
     trader: 20,
   } as const;
@@ -43,7 +43,7 @@ test("each dashboard role has comprehensive distinct user stories covering its d
       assert.equal(quick.length, 4, `Expected 4 quick actions for ${role}/${m.id}`);
     }
   }
-  assert.equal(COPILOT_USER_STORIES.length, 69);
+  assert.equal(COPILOT_USER_STORIES.length, 75);
 });
 
 test("platform_admin prompt extracts kill-switch and cross-challenge parameters cleanly", () => {
@@ -76,9 +76,9 @@ test("platform_admin prompt extracts kill-switch and cross-challenge parameters 
   assert.equal(killPlan.parameters.find((p) => p.key === "action")?.value, "engage");
 });
 
-test("all 25 platform_admin task directory sample prompts and slash commands map without collisions", () => {
+test("all 31 platform_admin task directory sample prompts and slash commands map without collisions", () => {
   const platformStories = getUserStoriesForRole("platform_admin");
-  assert.equal(platformStories.length, 25);
+  assert.equal(platformStories.length, 31);
   for (const story of platformStories) {
     const fromSample = planCopilotPrompt("platform_admin", story.samplePrompt);
     assert.equal(fromSample.matched, true, `Sample failed to match: ${story.id}`);
@@ -199,6 +199,62 @@ test("all 25 platform_admin task directory sample prompts and slash commands map
   assert.equal(providerPlan.intentId, "platform_manage_marketplace_providers");
   assert.equal(providerPlan.parameters.find((p) => p.key === "action")?.value, "release_quarantine");
   assert.equal(providerPlan.parameters.find((p) => p.key === "tenantId")?.value, "tenant-gamma");
+
+  // External Integrations (290+ providers) Copilot tests
+  const sendgridPlan = planCopilotPrompt(
+    "platform_admin",
+    "Configure SendGrid for Alpha Capital with sender noreply@alphacapital.io and api key SG.TestDemoKey9988ZZ42",
+  );
+  assert.equal(sendgridPlan.matched, true);
+  assert.equal(sendgridPlan.intentId, "platform_configure_tenant_integration");
+  assert.equal(sendgridPlan.parameters.find((p) => p.key === "providerId")?.value, "sendgrid");
+  assert.equal(sendgridPlan.parameters.find((p) => p.key === "tenantId")?.value, "tenant-alpha");
+  assert.equal(sendgridPlan.parameters.find((p) => p.key === "apiKey")?.type, "secret");
+  assert.equal(sendgridPlan.parameters.find((p) => p.key === "apiKey")?.value, "SG.TestDemoKey9988ZZ42");
+  assert.equal(
+    sendgridPlan.parameters.find((p) => p.key === "primaryConfigValue")?.value,
+    "noreply@alphacapital.io",
+  );
+  assert.equal(sendgridPlan.rawPrompt.includes("SG.TestDemoKey9988ZZ42"), false);
+  assert.equal(sendgridPlan.rawPrompt.includes("ZZ42"), true);
+  resetCopilotHistoryStore();
+  const redactedRun = recordCopilotRun({
+    role: "platform_admin",
+    mode: "chat",
+    prompt: "Configure SendGrid with api key SG.TestDemoKey9988ZZ42",
+    intentId: "platform_configure_tenant_integration",
+    title: "Configure External Integration for a Tenant",
+    status: "completed",
+    impact: "operational",
+    resultHeadline: "Connected SendGrid",
+    resultDetail: "Stored fingerprint only.",
+  });
+  assert.equal(redactedRun.prompt.includes("SG.TestDemoKey9988ZZ42"), false);
+  assert.equal(redactedRun.prompt.includes("ZZ42"), true);
+  resetCopilotHistoryStore();
+
+  for (const [prompt, expectedId] of [
+    ["Configure stripe for Alpha Capital", "stripe"],
+    ["Configure onezero-ecosystem for Beta Trading", "onezero-ecosystem"],
+    ["Configure openai-api for Alpha Capital", "openai-api"],
+    ["Configure sumsub for Gamma Futures", "sumsub"],
+  ] as const) {
+    const p = planCopilotPrompt("platform_admin", prompt);
+    assert.equal(p.intentId, "platform_configure_tenant_integration");
+    assert.equal(p.parameters.find((x) => x.key === "providerId")?.value, expectedId);
+  }
+
+  assert.equal(planCopilotPrompt("platform_admin", "/byok-matrix").intentId, "platform_govern_byok_tier_matrix");
+  const vaultPlan = planCopilotPrompt("platform_admin", "/vault-rotate stripe");
+  assert.equal(vaultPlan.intentId, "platform_master_vault_rotation_breaker");
+  assert.equal(vaultPlan.requiresConfirmation, true);
+  assert.equal(planCopilotPrompt("platform_admin", "/failover-chain").intentId, "platform_manage_failover_chains");
+  assert.equal(planCopilotPrompt("platform_admin", "/byok-dlq").intentId, "platform_triage_byok_fleet_dlq");
+  assert.equal(planCopilotPrompt("platform_admin", "/pool-pricing").intentId, "platform_two_tier_pool_pricing");
+  assert.equal(
+    planCopilotPrompt("platform_admin", "@connect-provider SendGrid for Beta Trading").intentId,
+    "platform_configure_tenant_integration",
+  );
 });
 
 test("prop_admin slash command and natural language extract Battle Arena & checkout params", () => {
@@ -450,7 +506,7 @@ test("@ mention autocomplete detects, filters, inserts, and plans commands acros
   assert.equal(detectPromptCommandTrigger("@size ", 6), null);
 
   // 2. Filtering returns all role commands on `@` and narrows cleanly
-  assert.equal(filterMentionCommands("platform_admin", "").length, 25);
+  assert.equal(filterMentionCommands("platform_admin", "").length, 31);
   assert.equal(filterMentionCommands("prop_admin", "").length, 24);
   assert.equal(filterMentionCommands("trader", "").length, 20);
 
