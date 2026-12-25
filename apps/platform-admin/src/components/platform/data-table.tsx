@@ -53,6 +53,7 @@ import {
   Download,
   Inbox,
   Search,
+  X,
 } from "lucide-react";
 
 export interface Column<T> {
@@ -282,14 +283,24 @@ export function DataTable<T>({
 
   const searchBox = searchableText ? (
     <div className="relative w-full md:max-w-xs">
-      <Search className="absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={view.search}
         onChange={(e) => update({ search: e.target.value, page: 1 })}
         placeholder={searchPlaceholder}
-        className="ps-8"
+        className="ps-8 pe-8"
         aria-label={searchPlaceholder}
       />
+      {view.search ? (
+        <button
+          type="button"
+          onClick={() => update({ search: "", page: 1 })}
+          aria-label="Clear search"
+          className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      ) : null}
     </div>
   ) : (
     <div />

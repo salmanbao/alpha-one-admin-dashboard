@@ -17,11 +17,13 @@
  * exclusively from the reactive `tenant-store` (no mock-data imports).
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { can } from "@/lib/platform/permission-engine";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { Page, PageContent } from "@/components/platform/page";
+import { cn } from "@/lib/utils";
 import { resolveTermsInString } from "@/lib/platform/terminology";
 import { DataTable, downloadCsv, type Column, type TableState } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
@@ -83,23 +85,24 @@ import {
   type PropFirmArchetype,
   type PropFirmTypeId,
 } from "@pfaas/platform-core";
-import { useSyncExternalStore } from "react";
 import {
   Activity,
   AlertTriangle,
-  Ban,
   Bookmark,
   Building2,
-  CheckCircle2,
   ChevronDown,
   Clock,
   DollarSign,
   Download,
+  Lock,
   MoreHorizontal,
   Pause,
+  Pencil,
   Play,
   Plus,
   Server,
+  Sparkles,
+  Trash2,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -206,13 +209,19 @@ function readableFg(hex: string): string {
 function fmtDate(iso: string): string {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return "—";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 /** "12d" / "3mo" / "1.4y" — how long the tenant has been in its status. */
-function timeInStatus(t: TenantContext): string {
+function timeInStatus(t: TenantContext, nowMs: number | null): string {
+  if (nowMs === null) return "—";
   const at = t.statusHistory?.[t.statusHistory.length - 1]?.at ?? t.createdAt;
-  const ms = Date.now() - new Date(at).getTime();
+  const ms = nowMs - new Date(at).getTime();
   if (!Number.isFinite(ms) || ms < 0) return "—";
   const days = Math.floor(ms / 86_400_000);
   if (days < 1) {
@@ -225,9 +234,9 @@ function timeInStatus(t: TenantContext): string {
 }
 
 /** Whole days until an ISO date (negative = already past). */
-function daysUntil(iso?: string): number | null {
-  if (!iso) return null;
-  const ms = new Date(iso).getTime() - Date.now();
+function daysUntil(iso: string | undefined, nowMs: number | null): number | null {
+  if (!iso || nowMs === null) return null;
+  const ms = new Date(iso).getTime() - nowMs;
   if (!Number.isFinite(ms)) return null;
   return Math.ceil(ms / 86_400_000);
 }
@@ -314,10 +323,13 @@ export interface TenantCloneOptions {
  */
 export function buildTenantClone(source: TenantContext, opts: TenantCloneOptions): TenantContext {
   const name = opts.name.trim();
+  const slug = opts.slug.trim();
   return {
     ...source,
-    id: `tenant-${opts.slug}`,
-    slug: opts.slug,
+    id: `tenant-${slug}`,
+    slug,
+    domain: `${slug}.alpha1.io`,
+    subdomain: slug,
     name,
     branding: opts.copyBranding
       ? { ...source.branding, name }
@@ -333,8 +345,8 @@ export function buildTenantClone(source: TenantContext, opts: TenantCloneOptions
     enabledFeatures: opts.copyFeatures ? [...source.enabledFeatures] : [],
     moduleRollout: opts.copyModules ? { ...source.moduleRollout } : {},
     plan: opts.copyPlan ? source.plan : "starter",
-    priceOverride: opts.copyPlan ? source.priceOverride : undefined,
-    discountPct: opts.copyPlan ? source.discountPct : undefined,
+    priceOverride: undefined,
+    discountPct: undefined,
     status: "provisioning",
     createdAt: new Date().toISOString(),
     liveAt: undefined,
@@ -356,11 +368,19 @@ export function buildTenantClone(source: TenantContext, opts: TenantCloneOptions
 
 export function TenantsPage() {
   const { router, navigate, registerTenant, pushNotification, user, tenant } = usePlatform();
-  const canManageTenants = can("platform.tenants.manage", user);
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canManageTenants = !isReadOnlyRole && can("platform.tenants.manage", user);
   const canBilling = can("platform.billing.*", user);
   const canSupportAssist = can("platform.support-assist.read", user);
+  const canViewAs = canSupportAssist || can("platform.impersonation.*", user);
   const { views, saveView, deleteView, renameView, applyView } = useSavedViews("tenants", user?.id ?? "anon");
   const [saveSegmentOpen, setSaveSegmentOpen] = useState(false);
+  const [renameSegmentTarget, setRenameSegmentTarget] = useState<{ id: string; name: string } | null>(null);
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
   const tenants = useTenants();
   const plans = usePlans();
   const provisioning = useProvisioningStore();
@@ -468,7 +488,7 @@ export function TenantsPage() {
     const count = (...statuses: string[]) =>
       tenants.filter((t) => statuses.includes(t.status)).length;
     const trialSoon = tenants.filter(
-      (t) => t.status === "trial" && (daysUntil(t.trialEndsAt) ?? Infinity) <= 7,
+      (t) => t.status === "trial" && (daysUntil(t.trialEndsAt, nowMs) ?? Infinity) <= 7,
     ).length;
     const mrr = tenants
       .filter((t) => t.status === "active")
@@ -483,7 +503,7 @@ export function TenantsPage() {
       suspended: count("suspended", "terminated"),
       mrr,
     };
-  }, [tenants, plans]);
+  }, [tenants, plans, nowMs]);
 
   const attention = useMemo(() => {
     type Item = { key: string; label: string; action: () => void };
@@ -520,7 +540,7 @@ export function TenantsPage() {
       });
     }
     return items;
-  }, [tenants, kpi, provisioning.jobs, applyFilters, navigate]);
+  }, [tenants, kpi, provisioning.jobs, applyFilters, navigate, canManageTenants]);
 
   /* ---- page-level filtering (search is the DataTable's job) -------- */
   const filteredTenants = useMemo(
@@ -569,11 +589,17 @@ export function TenantsPage() {
     const names: string[] = [];
     for (const id of ids) {
       const t = tenants.find((x) => x.id === id);
-      if (!t || t.status === "suspended") continue;
+      if (!t || t.status === "suspended" || t.status === "terminated") continue;
       names.push(t.name);
       updateTenant(id, { status: "suspended", suspendedAt: nowIso, suspensionReason: reason });
     }
-    if (!names.length) return;
+    if (!names.length) {
+      toast({
+        title: "Nothing to suspend",
+        description: "Selected tenants are already suspended or terminated.",
+      });
+      return;
+    }
     recordAudit({
       actor: user.name,
       action: "console.operator_action",
@@ -739,7 +765,7 @@ export function TenantsPage() {
       module: "super-admin",
     });
     if (cloneSaga) {
-      startProvisioning({
+      const job = startProvisioning({
         tenantId: clone.id,
         tenantName: clone.name,
         slug: clone.slug,
@@ -749,10 +775,17 @@ export function TenantsPage() {
         ownerEmail: cloneSource.ownerEmail,
         createdBy: user.name,
       });
+      toast({
+        title: "Tenant cloned",
+        description: `${clone.name} — provisioning saga started.`,
+      });
+      setCloneSource(null);
+      navigate("provisioning-saga", { job: job.id });
+      return;
     }
     toast({
       title: "Tenant cloned",
-      description: cloneSaga ? `${clone.name} — provisioning saga started.` : `${clone.name} created.`,
+      description: `${clone.name} created.`,
     });
     setCloneSource(null);
     navigate("tenant-detail", { id: clone.id });
@@ -793,9 +826,11 @@ export function TenantsPage() {
           <DropdownMenuItem onClick={() => navigate("tenant-health", { tenant: t.id })}>
             Health &amp; diagnostics
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => navigate("tenant-view-as", { tenantId: t.id })}>
-            Read-only View-As…
-          </DropdownMenuItem>
+          {canViewAs ? (
+            <DropdownMenuItem onClick={() => navigate("tenant-view-as", { tenantId: t.id })}>
+              Read-only View-As…
+            </DropdownMenuItem>
+          ) : null}
           {canBilling ? (
             <DropdownMenuItem onClick={() => navigate("platform-billing", { tenant: t.id })}>
               Billing &amp; invoices
@@ -835,14 +870,14 @@ export function TenantsPage() {
               <DropdownMenuSeparator />
               {t.status === "suspended" ? (
                 <DropdownMenuItem onClick={() => activateTenants([t.id])}>Activate tenant</DropdownMenuItem>
-              ) : (
+              ) : t.status !== "terminated" ? (
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
                   onClick={() => setSuspendTarget(t)}
                 >
                   Suspend tenant…
                 </DropdownMenuItem>
-              )}
+              ) : null}
               <DropdownMenuItem onClick={() => openClone(t)}>Clone configuration…</DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate("tenant-offboarding", { tenant: t.id })}>
                 Offboard tenant…
@@ -869,8 +904,8 @@ export function TenantsPage() {
           </span>
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{t.name}</p>
-            <p className="truncate text-[10px] text-muted-foreground">{t.domain}</p>
-            <p className="truncate text-[10px] text-muted-foreground/80">
+            <p className="truncate text-[11px] text-muted-foreground">{t.domain}</p>
+            <p className="truncate text-[11px] text-muted-foreground/80">
               {t.enabledModules.length} module{t.enabledModules.length === 1 ? "" : "s"}
             </p>
           </div>
@@ -897,7 +932,7 @@ export function TenantsPage() {
             <div className="flex flex-wrap items-center gap-1">
               <span className="truncate text-xs font-medium text-foreground">{spec.shortLabel}</span>
               {extras.map((extra) => (
-                <Badge key={extra} variant="secondary" className="h-4 px-1.5 text-[9px] font-medium">
+                <Badge key={extra} variant="secondary" className="h-4 px-1.5 text-[11px] font-medium">
                   +{ARCHETYPE_SHORT_LABELS[extra]}
                 </Badge>
               ))}
@@ -917,7 +952,7 @@ export function TenantsPage() {
       cell: (t) => (
         <div className="flex flex-col gap-0.5">
           <StatusBadge tone={tenantStatusTone(t.status)}>{t.status.replace("_", " ")}</StatusBadge>
-          <span className="text-[10px] text-muted-foreground">{timeInStatus(t)} in status</span>
+          <span className="text-[11px] text-muted-foreground">{timeInStatus(t, nowMs)} in status</span>
         </div>
       ),
       sortValue: (t) => t.status,
@@ -945,11 +980,11 @@ export function TenantsPage() {
       className: "hidden md:table-cell",
       cell: (t) => (
         <div className="flex flex-col items-start gap-0.5">
-          <Badge variant="outline" className="text-[10px] capitalize">
+          <Badge variant="outline" className="text-[11px] capitalize">
             {t.plan}
           </Badge>
           {t.scheduledPlan ? (
-            <Badge variant="secondary" className="text-[9px]">
+            <Badge variant="secondary" className="text-[11px]">
               → {t.scheduledPlan.plan} {fmtDate(t.scheduledPlan.scheduledFor)}
             </Badge>
           ) : null}
@@ -976,7 +1011,7 @@ export function TenantsPage() {
       className: "hidden lg:table-cell",
       cell: (t) => {
         if (t.status === "trial" && t.trialEndsAt) {
-          const d = daysUntil(t.trialEndsAt);
+          const d = daysUntil(t.trialEndsAt, nowMs);
           const urgent = d !== null && d <= 7;
           return (
             <div className="flex flex-col gap-0.5">
@@ -985,7 +1020,7 @@ export function TenantsPage() {
                 {fmtDate(t.trialEndsAt)}
               </StatusBadge>
               {urgent ? (
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   {d < 0 ? `${-d}d ago` : `${d}d left`}
                 </span>
               ) : null}
@@ -1017,7 +1052,7 @@ export function TenantsPage() {
       className: "hidden lg:table-cell",
       cell: (t) =>
         t.region ? (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-[11px]">
             {t.region}
           </Badge>
         ) : (
@@ -1051,7 +1086,7 @@ export function TenantsPage() {
         t.tags?.length ? (
           <div className="flex flex-wrap gap-1">
             {t.tags.map((tag) => (
-              <Badge key={tag} variant="secondary" className="text-[9px]">
+              <Badge key={tag} variant="secondary" className="text-[11px]">
                 {tag}
               </Badge>
             ))}
@@ -1065,9 +1100,10 @@ export function TenantsPage() {
       key: "lastActivity",
       header: "Last activity",
       cell: (t) => {
+        if (nowMs === null) return <span className="text-xs text-muted-foreground">—</span>;
         const last = t.liveAt ? new Date(t.liveAt) : t.createdAt ? new Date(t.createdAt) : null;
         if (!last || isNaN(last.getTime())) return <span className="text-xs text-muted-foreground">—</span>;
-        const ms = Date.now() - last.getTime();
+        const ms = nowMs - last.getTime();
         const days = Math.floor(ms / 86_400_000);
         if (days > 0) return <span className="text-xs text-muted-foreground">{days}d ago</span>;
         const hours = Math.floor(ms / 3_600_000);
@@ -1136,65 +1172,57 @@ export function TenantsPage() {
     </Button>
   );
 
-  /* ---- KPI strip --------------------------------------------------- */
+  /* ---- KPI strip (4-column Terra executive strip) ------------------ */
   const kpis: {
     key: string;
     label: string;
     value: string | number;
-    deltaLabel?: string;
+    deltaLabel: string;
     icon: typeof Building2;
-    tone?: "default" | "positive" | "negative" | "warning";
+    accent?: string;
     onClick: () => void;
   }[] = [
     {
       key: "total",
-      label: "Total tenants",
-      value: kpi.total,
+      label: "Fleet size & active",
+      value: `${kpi.active} / ${kpi.total}`,
+      deltaLabel:
+        kpi.suspended > 0
+          ? `${kpi.suspended} suspended / terminated`
+          : "All fleet tenants healthy",
       icon: Building2,
+      accent: "text-emerald-600 dark:text-emerald-400",
       onClick: clearFilters,
     },
     {
-      key: "active",
-      label: "Active",
-      value: kpi.active,
-      icon: CheckCircle2,
-      tone: "positive",
-      onClick: () => applyFilters({ status: ["active"], page: 1 }),
-    },
-    {
       key: "trial",
-      label: "Trial",
+      label: "Active trials",
       value: kpi.trial,
-      deltaLabel: kpi.trialSoon > 0 ? `${kpi.trialSoon} expiring ≤7d` : undefined,
+      deltaLabel:
+        kpi.trialSoon > 0 ? `${kpi.trialSoon} expiring ≤7d` : "No urgent expirations",
       icon: Clock,
-      tone: kpi.trialSoon > 0 ? "warning" : "default",
+      accent: kpi.trialSoon > 0 ? "text-amber-600 dark:text-amber-400" : "text-primary",
       onClick: () => applyFilters({ status: ["trial"], page: 1 }),
     },
     {
       key: "provisioning",
       label: "In provisioning",
       value: kpi.inProvisioning,
-      deltaLabel: kpi.failed > 0 ? `${kpi.failed} failed` : undefined,
+      deltaLabel:
+        kpi.failed > 0 ? `${kpi.failed} provisioning failed` : "Onboarding pipeline clear",
       icon: Server,
-      tone: kpi.failed > 0 ? "negative" : "default",
+      accent: kpi.failed > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground",
       onClick: () =>
         applyFilters({ status: ["provisioning", "onboarding", "provisioning_failed"], page: 1 }),
-    },
-    {
-      key: "suspended",
-      label: "Suspended + terminated",
-      value: kpi.suspended,
-      icon: Ban,
-      tone: kpi.suspended > 0 ? "negative" : "default",
-      onClick: () => applyFilters({ status: ["suspended", "terminated"], page: 1 }),
     },
     {
       key: "mrr",
       label: "Platform MRR",
       value: formatCurrency(kpi.mrr),
+      deltaLabel: `Across ${kpi.active} active firm${kpi.active === 1 ? "" : "s"}`,
       icon: DollarSign,
-      tone: "positive",
-      onClick: clearFilters,
+      accent: "text-primary",
+      onClick: () => applyFilters({ status: ["active"], page: 1 }),
     },
   ];
   const visibleKpis = rosterEmpty ? kpis.slice(0, 1) : kpis;
@@ -1217,7 +1245,7 @@ export function TenantsPage() {
             onCheckedChange={() => applyFilters({ status: [], page: 1 })}
           >
             <span className="flex-1">All statuses</span>
-            <span className="text-[10px] text-muted-foreground">{tenants.length}</span>
+            <span className="text-[11px] text-muted-foreground">{tenants.length}</span>
           </DropdownMenuCheckboxItem>
           {ALL_STATUSES.map((s) => (
             <DropdownMenuCheckboxItem
@@ -1231,7 +1259,7 @@ export function TenantsPage() {
               }}
             >
               <span className="flex-1 capitalize">{s.replace("_", " ")}</span>
-              <span className="text-[10px] text-muted-foreground">{statusCounts.get(s) ?? 0}</span>
+              <span className="text-[11px] text-muted-foreground">{statusCounts.get(s) ?? 0}</span>
             </DropdownMenuCheckboxItem>
           ))}
         </DropdownMenuContent>
@@ -1336,7 +1364,7 @@ export function TenantsPage() {
             <ChevronDown className="h-3 w-3" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuContent align="end" className="w-80">
           <DropdownMenuLabel className="text-xs">Saved Segments</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {views.length === 0 ? (
@@ -1346,25 +1374,56 @@ export function TenantsPage() {
           ) : (
             <>
               {views.map((view) => (
-                <DropdownMenuItem
+                <div
                   key={view.id}
-                  className="text-xs flex items-center justify-between gap-2"
-                  onClick={() => {
-                    const params = applyView(view);
-                    navigate("tenants", params);
-                  }}
+                  className="flex items-center gap-1 rounded-sm px-2 py-1.5 text-xs hover:bg-accent"
                 >
-                  <span className="truncate">{view.name}</span>
-                  <span className="text-[10px] text-muted-foreground">
-                    {new Date(view.createdAt).toLocaleDateString()}
-                  </span>
-                </DropdownMenuItem>
+                  <button
+                    type="button"
+                    className="flex min-w-0 flex-1 items-center justify-between gap-2 text-start"
+                    onClick={() => {
+                      const params = applyView(view);
+                      navigate("tenants", params);
+                    }}
+                  >
+                    <span className="truncate font-medium">{view.name}</span>
+                    <span className="shrink-0 text-[11px] text-muted-foreground">
+                      {nowMs !== null ? fmtDate(new Date(view.createdAt).toISOString()) : ""}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Rename segment ${view.name}`}
+                    className="rounded p-1 text-muted-foreground hover:bg-background hover:text-foreground"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRenameSegmentTarget({ id: view.id, name: view.name });
+                    }}
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete segment ${view.name}`}
+                    className="rounded p-1 text-muted-foreground hover:bg-background hover:text-destructive"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteView(view.id);
+                      toast({
+                        title: "Segment deleted",
+                        description: `Removed saved segment "${view.name}".`,
+                      });
+                    }}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
               ))}
               <DropdownMenuSeparator />
             </>
           )}
           <DropdownMenuItem
-            className="text-xs flex items-center gap-1"
+            className="flex items-center gap-1 text-xs"
             onClick={() => setSaveSegmentOpen(true)}
           >
             <Plus className="h-3 w-3" /> Save current filters
@@ -1375,6 +1434,18 @@ export function TenantsPage() {
   );
 
   /* ---- bulk bar ----------------------------------------------------- */
+  const selectedTenants = useMemo(
+    () => tenants.filter((t) => selected.has(t.id)),
+    [tenants, selected],
+  );
+  const selectedStatuses = useMemo(
+    () => Array.from(new Set(selectedTenants.map((t) => t.status))),
+    [selectedTenants],
+  );
+  const suspendableCount = selectedTenants.filter(
+    (t) => t.status !== "suspended" && t.status !== "terminated",
+  ).length;
+
   const bulkBar = (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm font-medium text-foreground">
@@ -1386,9 +1457,10 @@ export function TenantsPage() {
             size="sm"
             variant="outline"
             className="h-7 gap-1 text-xs"
+            disabled={suspendableCount === 0}
             onClick={() => setBulkSuspendOpen(true)}
           >
-            <Pause className="h-3 w-3" /> Suspend
+            <Pause className="h-3 w-3" /> Suspend{suspendableCount < selected.size ? ` (${suspendableCount})` : ""}
           </Button>
           <Button
             size="sm"
@@ -1414,50 +1486,119 @@ export function TenantsPage() {
         ["Lifecycle", "tenant-lifecycle"],
         ["Health", "tenant-health"],
         ["Sessions", "tenant-sessions"],
-        ["View-As", "tenant-view-as"],
+        ...(canViewAs ? ([["View-As", "tenant-view-as"]] as [string, string][]) : []),
         ["Offboarding", "tenant-offboarding"],
         ["Benchmarking", "tenant-benchmarking"],
       ]
     : [
         ["Health", "tenant-health"],
-        ["View-As", "tenant-view-as"],
+        ...(canViewAs ? ([["View-As", "tenant-view-as"]] as [string, string][]) : []),
         ...(canBilling ? ([["Billing & Invoices", "platform-billing"], ["Contracts", "tenant-contracts"]] as [string, string][]) : []),
         ...(canSupportAssist ? ([["Support Assist", "support-assist"]] as [string, string][]) : []),
       ];
 
   return (
     <Page>
-      <PageHeader
-        title="Tenants"
-        description={
-          rosterEmpty
-            ? "No tenants on the platform yet."
-            : `${tenants.length} tenant${tenants.length === 1 ? "" : "s"} · ${kpi.active} active · ${formatCurrency(kpi.mrr)} MRR`
-        }
-        icon={Building2}
-        actions={
-          canManageTenants ? (
-            <>
-              <Button size="sm" variant="outline" onClick={() => navigate("tenant-lifecycle")}>
-                <Activity className="me-1.5 h-4 w-4" /> Lifecycle
-              </Button>
-              <Button size="sm" onClick={() => navigate("create-tenant")}>
-                <Plus className="me-1.5 h-4 w-4" /> Create Tenant
-              </Button>
-            </>
-          ) : canBilling ? (
-            <Button size="sm" variant="outline" onClick={() => navigate("platform-billing")}>
-              <DollarSign className="me-1.5 h-4 w-4" /> Billing &amp; Invoices
-            </Button>
-          ) : canSupportAssist ? (
-            <Button size="sm" variant="outline" onClick={() => navigate("support-assist")}>
-              <Activity className="me-1.5 h-4 w-4" /> Support Assist
-            </Button>
-          ) : undefined
-        }
-      />
       <PageContent>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-5">
+          {/* ══ ZONE 1: Terra Editorial Command Header ══ */}
+          <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                    kpi.failed > 0
+                      ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                      : kpi.trialSoon > 0
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                        : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      kpi.failed > 0
+                        ? "bg-rose-600 dark:bg-rose-400"
+                        : kpi.trialSoon > 0
+                          ? "bg-amber-600 dark:bg-amber-400"
+                          : "bg-emerald-600 dark:bg-emerald-400",
+                    )}
+                  />
+                  {rosterEmpty
+                    ? "Fleet empty"
+                    : kpi.failed > 0
+                      ? `${kpi.failed} provisioning failed`
+                      : `${kpi.active} active · ${formatCurrency(kpi.mrr)} MRR`}
+                </span>
+                {isReadOnlyRole ? (
+                  <Badge variant="outline" className="gap-1 text-[11px]">
+                    <Lock className="h-3 w-3" /> Read-only
+                  </Badge>
+                ) : null}
+              </div>
+              <div>
+                <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                  Tenants
+                </h1>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {rosterEmpty
+                    ? "No tenants on the platform yet."
+                    : `${tenants.length} prop firm tenant${tenants.length === 1 ? "" : "s"} across ${firmTypeMix.total} operating models · health, entitlements, and lifecycle control.`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("ai-copilot")}
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-primary" />
+                Ask Copilot
+              </Button>
+              {canManageTenants ? (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate("tenant-lifecycle")}
+                    className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                  >
+                    <Activity className="h-3.5 w-3.5" /> Lifecycle
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => navigate("create-tenant")}
+                    className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Create Tenant
+                  </Button>
+                </>
+              ) : canBilling ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate("platform-billing")}
+                  className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                >
+                  <DollarSign className="h-3.5 w-3.5" /> Billing &amp; Invoices
+                </Button>
+              ) : canSupportAssist ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate("support-assist")}
+                  className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                >
+                  <Activity className="h-3.5 w-3.5" /> Support Assist
+                </Button>
+              ) : null}
+            </div>
+          </header>
+
           {attention.length > 0 ? (
             <div
               role="region"
@@ -1483,19 +1624,33 @@ export function TenantsPage() {
             </div>
           ) : null}
 
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            {visibleKpis.map((k) => (
-              <button
-                key={k.key}
-                type="button"
-                onClick={k.onClick}
-                aria-label={`Filter tenants by ${k.label}`}
-                className="rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <MetricCard label={k.label} value={k.value} deltaLabel={k.deltaLabel} icon={k.icon} tone={k.tone} />
-              </button>
-            ))}
-          </div>
+          {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+          <section
+            aria-label="Fleet metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            {visibleKpis.map((k) => {
+              const Icon = k.icon;
+              return (
+                <button
+                  key={k.key}
+                  type="button"
+                  onClick={k.onClick}
+                  aria-label={`Filter tenants by ${k.label}`}
+                  className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
+                    <Icon className={cn("h-4 w-4 shrink-0", k.accent ?? "text-muted-foreground")} />
+                  </div>
+                  <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                    {k.value}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">{k.deltaLabel}</p>
+                </button>
+              );
+            })}
+          </section>
 
           {!rosterEmpty ? (
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b pb-3 text-xs text-muted-foreground">
@@ -1629,7 +1784,12 @@ export function TenantsPage() {
           ),
           "One audited suspension row per tenant (reason required)",
         ]}
-        beforeState={{ count: selected.size, tenantIds: [...selected], status: "active" }}
+        beforeState={{
+          count: selected.size,
+          tenantIds: [...selected],
+          status: selectedStatuses.length === 1 ? selectedStatuses[0] : "mixed",
+          statuses: selectedStatuses,
+        }}
         afterState={{ count: selected.size, tenantIds: [...selected], status: "suspended" }}
         approvalPayload={{ tenantIds: [...selected], targetStatus: "suspended" }}
         twoOperator
@@ -1697,7 +1857,7 @@ export function TenantsPage() {
                   ["modules", "Modules & rollout"],
                   ["features", "Features"],
                   ["branding", "Branding"],
-                  ["plan", "Plan & pricing"],
+                  ["plan", "Plan tier (overrides cleared)"],
                 ] as const
               ).map(([key, label]) => (
                 <div key={key} className="flex items-center gap-2">
@@ -1791,7 +1951,7 @@ export function TenantsPage() {
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-sm font-medium text-foreground">{entry.label}</span>
                           {isPrimary ? (
-                            <Badge variant="outline" className="text-[10px]">
+                            <Badge variant="outline" className="text-[11px]">
                               Primary
                             </Badge>
                           ) : null}
@@ -1826,20 +1986,27 @@ export function TenantsPage() {
         defaultValue={`Segment ${views.length + 1}`}
         confirmLabel="Save segment"
         onConfirm={(name) => {
-          const currentFilters: Record<string, string> = {};
-          if (filters.q) currentFilters.q = filters.q;
-          if (filters.status.length) currentFilters.status = filters.status.join(",");
-          if (filters.plan !== "all") currentFilters.plan = filters.plan;
-          if (filters.application !== "all") currentFilters.application = filters.application;
-          if (filters.region !== "all") currentFilters.region = filters.region;
-          if (filters.health !== "all") currentFilters.health = filters.health;
-          if (filters.tag !== "all") currentFilters.tag = filters.tag;
-          if (filters.sort) currentFilters.sort = filters.sort;
-          if (filters.dir) currentFilters.dir = filters.dir;
-          if (filters.pageSize !== DEFAULT_FILTERS.pageSize) currentFilters.pageSize = String(filters.pageSize);
-          if (filters.hidden.length) currentFilters.cols = filters.hidden.join(",");
+          const currentFilters = filtersToParams({ ...filters, page: 1 });
           saveView(name, currentFilters);
           toast({ title: "Segment saved", description: `Saved tenant segment "${name}".` });
+        }}
+      />
+
+      <PromptDialog
+        open={renameSegmentTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenameSegmentTarget(null);
+        }}
+        title="Rename tenant segment"
+        description="Choose a new name for this saved segment."
+        label="Segment name"
+        defaultValue={renameSegmentTarget?.name ?? ""}
+        confirmLabel="Rename"
+        onConfirm={(newName) => {
+          if (!renameSegmentTarget || !newName.trim()) return;
+          renameView(renameSegmentTarget.id, newName.trim());
+          toast({ title: "Segment renamed", description: `Renamed to "${newName.trim()}".` });
+          setRenameSegmentTarget(null);
         }}
       />
     </Page>

@@ -18,6 +18,7 @@ import { applyOperatorApproval } from "@/lib/platform/platform-context";
 import { applyPlatformApproval } from "@/lib/platform/deployments-store";
 import { applyTenantApproval, applyControlApproval } from "@/lib/platform/tenant-approvals";
 import { applyMarketingApproval } from "@/lib/platform/marketing-approvals";
+import { applyDealDeskApproval } from "@/lib/platform/enterprise-fleet-store";
 
 registerApprovalHandler("role.", applyRoleApproval);
 registerApprovalHandler("apikey.", applyApiKeyApproval);
@@ -32,6 +33,8 @@ registerApprovalHandler("tenant.", applyTenantApproval);
 registerApprovalHandler("control.", applyControlApproval);
 // P0-1: marketing quota adjustments (tenant-scoped).
 registerApprovalHandler("marketing.", applyMarketingApproval);
+// Deal Desk >20% discount overrides -> auto-advance quote to sent_for_esign.
+registerApprovalHandler("deal_desk.", applyDealDeskApproval);
 
 export function ApprovalBridge() {
   useApprovalApplier();

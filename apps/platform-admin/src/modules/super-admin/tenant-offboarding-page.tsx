@@ -1,12 +1,15 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
+import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -50,15 +53,18 @@ import { useSavedViews } from "@/lib/platform/saved-views";
 import { daysUntilPurge } from "@/lib/platform/retention";
 import { usageFor } from "@/lib/platform/usage-facts";
 import { TenantOffboardingWizard } from "./TenantOffboardingWizard";
+import { cn } from "@/lib/utils";
 import {
   Bookmark,
   ChevronDown,
+  Lock,
   PackageX,
   Download,
   AlertCircle,
   Clock,
   AlertTriangle,
   RotateCcw,
+  Sparkles,
   Trash2,
   Plus,
 } from "lucide-react";
@@ -71,10 +77,60 @@ interface OffboardingTenantRow {
   status: TenantContext["status"];
   plan: TenantContext["plan"];
   dataSize: string;
+  storageGbNum: number;
   retentionPeriod: string;
   purgeStatus: "none" | "scheduled" | "completed" | "blocked";
   daysUntilPurge?: number;
   lastExport?: string;
+}
+
+function tenantStatusTone(s: TenantContext["status"]): "success" | "warning" | "danger" | "info" | "muted" {
+  switch (s) {
+    case "active":
+      return "success";
+    case "trial":
+    case "invited":
+      return "info";
+    case "suspended":
+    case "offboarding":
+    case "provisioning_failed":
+      return "danger";
+    case "provisioning":
+    case "onboarding":
+    case "rolled_back":
+      return "warning";
+    case "terminated":
+    default:
+      return "muted";
+  }
+}
+
+function purgeStatusTone(s: OffboardingTenantRow["purgeStatus"]): "success" | "warning" | "danger" | "muted" {
+  switch (s) {
+    case "scheduled":
+      return "warning";
+    case "blocked":
+      return "danger";
+    case "completed":
+      return "muted";
+    case "none":
+    default:
+      return "success";
+  }
+}
+
+function formatUtcDateTime(iso: string, mounted: boolean): string {
+  if (!mounted) return iso.slice(0, 10);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.toLocaleString("en-US", {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })} UTC`;
 }
 
 const RETENTION_PERIODS: { label: string; value: string; days: number }[] = [
@@ -125,6 +181,12 @@ function readPersistedOffboarding(): PersistedOffboardingState {
 
 export function TenantOffboardingPage() {
   const { user, router, navigate } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canManageTenants = !isReadOnlyRole && can("platform.tenants.manage", user);
+  const canExportData =
+    !isReadOnlyRole && can(["platform.tenants.export", "platform.tenants.manage"], user);
+
   const tenants = useTenants();
   const { views, saveView, deleteView } = useSavedViews("tenant-offboarding", user?.id ?? "anon");
 
@@ -132,12 +194,45 @@ export function TenantOffboardingPage() {
   const [saveViewOpen, setSaveViewOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>(router.params.status ?? "all");
   const [purgeFilter, setPurgeFilter] = useState<string>(router.params.purge ?? "all");
-  const [retentionOverrides, setRetentionOverrides] = useState<Record<string, string>>(
-    () => readPersistedOffboarding().retentionOverrides,
-  );
-  const [purgedTenantIds] = useState<Set<string>>(
-    () => new Set(readPersistedOffboarding().purgedTenantIds),
-  );
+  // Hydrate persisted state inside useEffect so SSR and first client render match.
+  const [retentionOverrides, setRetentionOverrides] = useState<Record<string, string>>({});
+  const [purgedTenantIds, setPurgedTenantIds] = useState<Set<string>>(() => new Set());
+  const [exportedAtByTenant, setExportedAtByTenant] = useState<Record<string, string>>({});
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  const [mounted, setMounted] = useState(false);
+  const storageHydratedRef = useRef(false);
+
+  useEffect(() => {
+    setMounted(true);
+    setNowMs(Date.now());
+    const stored = readPersistedOffboarding();
+    setRetentionOverrides(stored.retentionOverrides);
+    setPurgedTenantIds(new Set(stored.purgedTenantIds));
+    setExportedAtByTenant(stored.exportedAtByTenant);
+    storageHydratedRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    setStatusFilter(router.params.status ?? "all");
+    setPurgeFilter(router.params.purge ?? "all");
+  }, [router.params.status, router.params.purge]);
+
+  const updateFilterParams = (nextStatus: string, nextPurge: string) => {
+    setStatusFilter(nextStatus);
+    setPurgeFilter(nextPurge);
+    const params: Record<string, string> = { ...router.params };
+    if (nextStatus === "all") delete params.status;
+    else params.status = nextStatus;
+    if (nextPurge === "all") delete params.purge;
+    else params.purge = nextPurge;
+    navigate("tenant-offboarding", params, { replace: true });
+  };
+
+  const resetFilters = () => {
+    setStatusFilter("all");
+    setPurgeFilter("all");
+    navigate("tenant-offboarding", {}, { replace: true });
+  };
 
   const [wizardOpen, setWizardOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -154,12 +249,8 @@ export function TenantOffboardingPage() {
     { keepPreviousData: true },
   );
 
-  const [exportedAtByTenant, setExportedAtByTenant] = useState<Record<string, string>>(
-    () => readPersistedOffboarding().exportedAtByTenant,
-  );
-
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!storageHydratedRef.current || typeof window === "undefined") return;
     try {
       const payload: PersistedOffboardingState = {
         retentionOverrides,
@@ -185,8 +276,20 @@ export function TenantOffboardingPage() {
             : "none";
 
       const usage = usageFor(t.id);
-      const dataSize = usage?.storageGb !== undefined ? `${usage.storageGb} GB` : "—";
+      const storageGbNum =
+        typeof usage?.storageGb === "number" && Number.isFinite(usage.storageGb)
+          ? usage.storageGb
+          : -1;
+      const dataSize = storageGbNum >= 0 ? `${storageGbNum} GB` : "—";
       const defaultRetention = isTerminatedOrOffboarding ? "90d" : "30d";
+      const retentionPeriod = retentionOverrides[t.id] ?? defaultRetention;
+      const retentionDays =
+        RETENTION_PERIODS.find((p) => p.value === retentionPeriod)?.days ?? 90;
+
+      const remaining =
+        isTerminatedOrOffboarding && nowMs !== null
+          ? daysUntilPurge(t, retentionDays, nowMs)
+          : null;
 
       return {
         id: `off-${t.id}`,
@@ -195,13 +298,14 @@ export function TenantOffboardingPage() {
         status: t.status,
         plan: t.plan,
         dataSize,
-        retentionPeriod: retentionOverrides[t.id] ?? defaultRetention,
+        storageGbNum,
+        retentionPeriod,
         purgeStatus,
-        daysUntilPurge: isTerminatedOrOffboarding ? daysUntilPurge(t) ?? undefined : undefined,
+        daysUntilPurge: remaining ?? undefined,
         lastExport: exportedAtByTenant[t.id],
       };
     });
-  }, [tenantRoster, exportedAtByTenant, retentionOverrides, purgedTenantIds]);
+  }, [tenantRoster, exportedAtByTenant, retentionOverrides, purgedTenantIds, nowMs]);
 
   const filteredRows = useMemo(() => {
     return allOffboardingRows.filter((r) => {
@@ -248,11 +352,7 @@ export function TenantOffboardingPage() {
     {
       key: "status",
       header: "Status",
-      cell: (r) => (
-        <Badge variant={r.status === "terminated" ? "destructive" : "outline"}>
-          {r.status}
-        </Badge>
-      ),
+      cell: (r) => <StatusBadge tone={tenantStatusTone(r.status)}>{r.status.replace(/_/g, " ")}</StatusBadge>,
       sortValue: (r) => r.status,
     },
     {
@@ -264,8 +364,9 @@ export function TenantOffboardingPage() {
     {
       key: "dataSize",
       header: "Data Size",
+      numeric: true,
       cell: (r) => <span className="text-sm tabular-nums">{r.dataSize}</span>,
-      sortValue: (r) => r.dataSize,
+      sortValue: (r) => r.storageGbNum,
     },
     {
       key: "retentionPeriod",
@@ -274,7 +375,9 @@ export function TenantOffboardingPage() {
         <div onClick={(e) => e.stopPropagation()}>
           <Select
             value={r.retentionPeriod}
+            disabled={!canManageTenants}
             onValueChange={(next) => {
+              if (!canManageTenants) return;
               setRetentionOverrides((prev) => ({ ...prev, [r.tenantId]: next }));
               recordAudit({
                 actor: user?.name ?? "Console operator",
@@ -310,19 +413,9 @@ export function TenantOffboardingPage() {
       header: "Purge Status",
       cell: (r) => (
         <div className="space-y-0.5 whitespace-nowrap">
-          <Badge
-            variant={
-              r.purgeStatus === "scheduled"
-                ? "secondary"
-                : r.purgeStatus === "completed"
-                  ? "outline"
-                  : r.purgeStatus === "blocked"
-                    ? "destructive"
-                    : "default"
-            }
-          >
+          <StatusBadge tone={purgeStatusTone(r.purgeStatus)}>
             {r.purgeStatus}
-          </Badge>
+          </StatusBadge>
           {typeof r.daysUntilPurge === "number" ? (
             <div className="text-[11px] text-muted-foreground tabular-nums">
               {r.daysUntilPurge}d {r.purgeStatus === "scheduled" ? "until purge" : "until eligible"}
@@ -338,11 +431,11 @@ export function TenantOffboardingPage() {
       cell: (r) => {
         const isTerminatedOrOffboarding = r.status === "terminated" || r.status === "offboarding";
         const canRestore =
-          isTerminatedOrOffboarding && r.purgeStatus !== "completed";
+          canManageTenants && isTerminatedOrOffboarding && r.purgeStatus !== "completed";
 
         return (
           <div className="flex items-center gap-1 whitespace-nowrap">
-            {isTerminatedOrOffboarding && r.purgeStatus !== "completed" ? (
+            {isTerminatedOrOffboarding && r.purgeStatus !== "completed" && canManageTenants ? (
               <Button
                 size="sm"
                 variant="destructive"
@@ -360,7 +453,7 @@ export function TenantOffboardingPage() {
               >
                 <Trash2 className="h-3 w-3 me-1" /> Schedule Purge
               </Button>
-            ) : (
+            ) : canExportData ? (
               <Button
                 size="sm"
                 variant="outline"
@@ -372,7 +465,7 @@ export function TenantOffboardingPage() {
               >
                 <Download className="h-3 w-3 me-1" /> Export
               </Button>
-            )}
+            ) : null}
             {canRestore ? (
               <Button
                 size="sm"
@@ -387,6 +480,19 @@ export function TenantOffboardingPage() {
                 <RotateCcw className="h-3 w-3 me-1" /> Restore
               </Button>
             ) : null}
+            {!canManageTenants && !canExportData ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-2 text-xs"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedRowId(r.tenantId);
+                }}
+              >
+                Inspect
+              </Button>
+            ) : null}
           </div>
         );
       },
@@ -395,6 +501,7 @@ export function TenantOffboardingPage() {
   ];
 
   const handleLaunchWizard = () => {
+    if (!canManageTenants) return;
     if (tenantFilterId) {
       setWizardTenantId(tenantFilterId);
       setWizardOpen(true);
@@ -404,36 +511,91 @@ export function TenantOffboardingPage() {
     }
   };
 
+  const hasActiveFilters =
+    statusFilter !== "all" || purgeFilter !== "all" || Boolean(tenantFilterId);
+
   return (
     <Page>
-      <PageHeader
-        title="Tenant Offboarding"
-        description="Manage tenant offboarding lifecycle: data export, retention window, two-operator purge scheduling, and restoration."
-        icon={PackageX}
-        actions={
-          <div className="flex items-center gap-2">
-            {tenantFilterId ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="whitespace-nowrap shrink-0"
-                onClick={() => navigate("tenant-offboarding")}
-              >
-                Show all tenants
-              </Button>
+      <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                stats.scheduledPurges > 0
+                  ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                  : stats.terminatedCount > 0 || stats.blockedPurges > 0
+                    ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  stats.scheduledPurges > 0
+                    ? "bg-rose-500"
+                    : stats.terminatedCount > 0 || stats.blockedPurges > 0
+                      ? "bg-amber-500"
+                      : "bg-emerald-500",
+                )}
+              />
+              {stats.scheduledPurges > 0
+                ? `${stats.scheduledPurges} purge${stats.scheduledPurges === 1 ? "" : "s"} scheduled`
+                : stats.terminatedCount > 0
+                  ? `${stats.terminatedCount} in retention`
+                  : "Retention nominal"}
+            </span>
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {tenantRoster.length} governed tenant{tenantRoster.length === 1 ? "" : "s"}
+            </span>
+            {!canManageTenants ? (
+              <Badge variant="outline" className="gap-1 text-[10px]">
+                <Lock className="h-3 w-3" /> Read-only
+              </Badge>
             ) : null}
+          </div>
+          <div>
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+              Tenant Offboarding
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Manage data export archives, retention windows, two-operator purge scheduling, and grace-period restoration.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+          {tenantFilterId ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-xs whitespace-nowrap shrink-0"
+              onClick={resetFilters}
+            >
+              Show all tenants
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("ai-copilot")}
+            className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+          </Button>
+          {canManageTenants ? (
             <Button
               size="sm"
               variant="destructive"
-              className="whitespace-nowrap shrink-0"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap shrink-0"
               onClick={handleLaunchWizard}
               disabled={tenantRoster.length === 0}
             >
-              <Plus className="h-3.5 w-3.5 me-1" /> Offboard tenant…
+              <Plus className="h-3.5 w-3.5" /> Offboard tenant…
             </Button>
-          </div>
-        }
-      />
+          ) : null}
+        </div>
+      </header>
       <PageContent>
         <PageAsyncBoundary
           loading={loading}
@@ -442,12 +604,75 @@ export function TenantOffboardingPage() {
           hasData={true}
           loadingLabel="Loading offboarding data…"
         >
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard label="Offboarding / Terminated" value={stats.terminatedCount} icon={AlertCircle} tone="negative" />
-            <MetricCard label="Scheduled Purges" value={stats.scheduledPurges} icon={Clock} tone="warning" />
-            <MetricCard label="Blocked (Suspended)" value={stats.blockedPurges} icon={AlertTriangle} tone="warning" />
-            <MetricCard label="Recent Exports" value={stats.lastExportCount} icon={Download} />
-          </div>
+          <section
+            aria-label="Tenant offboarding metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <button
+              type="button"
+              onClick={() => updateFilterParams(statusFilter === "offboarding" ? "all" : "offboarding", purgeFilter)}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                statusFilter === "offboarding" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Offboarding / Terminated</span>
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.terminatedCount}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Inside retention or archived</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateFilterParams(statusFilter, purgeFilter === "scheduled" ? "all" : "scheduled")}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                purgeFilter === "scheduled" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Scheduled Purges</span>
+                <Clock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.scheduledPurges}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Two-operator approved</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateFilterParams(statusFilter, purgeFilter === "blocked" ? "all" : "blocked")}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                purgeFilter === "blocked" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Blocked (Suspended)</span>
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.blockedPurges}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Holding retention lock</p>
+            </button>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Recent Exports</span>
+                <Download className="h-4 w-4 shrink-0 text-primary" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.lastExportCount}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Archive packages downloaded</p>
+            </div>
+          </section>
 
           <Card>
             <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
@@ -475,8 +700,10 @@ export function TenantOffboardingPage() {
                           key={view.id}
                           className="text-xs flex items-center justify-between gap-2"
                           onClick={() => {
-                            setStatusFilter(view.filters.status ?? "all");
-                            setPurgeFilter(view.filters.purge ?? "all");
+                            updateFilterParams(
+                              view.filters.status ?? "all",
+                              view.filters.purge ?? "all",
+                            );
                             toast({
                               title: "View applied",
                               description: `Loaded saved view "${view.name}".`,
@@ -522,7 +749,10 @@ export function TenantOffboardingPage() {
                 pageSize={10}
                 toolbar={
                   <div className="flex flex-wrap items-center gap-2">
-                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(next) => updateFilterParams(next, purgeFilter)}
+                    >
                       <SelectTrigger className="h-8 w-36 text-xs" aria-label="Filter by tenant status">
                         <SelectValue placeholder="All statuses" />
                       </SelectTrigger>
@@ -534,7 +764,10 @@ export function TenantOffboardingPage() {
                         <SelectItem value="terminated">Terminated</SelectItem>
                       </SelectContent>
                     </Select>
-                    <Select value={purgeFilter} onValueChange={setPurgeFilter}>
+                    <Select
+                      value={purgeFilter}
+                      onValueChange={(next) => updateFilterParams(statusFilter, next)}
+                    >
                       <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by purge status">
                         <SelectValue placeholder="All purge states" />
                       </SelectTrigger>
@@ -546,6 +779,16 @@ export function TenantOffboardingPage() {
                         <SelectItem value="none">None</SelectItem>
                       </SelectContent>
                     </Select>
+                    {hasActiveFilters ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-8 gap-1 px-2.5 text-xs"
+                        onClick={resetFilters}
+                      >
+                        <RotateCcw className="h-3 w-3" /> Reset
+                      </Button>
+                    ) : null}
                   </div>
                 }
                 exportCsv={{
@@ -593,6 +836,7 @@ export function TenantOffboardingPage() {
             open={true}
             onOpenChange={(o) => { if (!o) setPending(null); }}
             actionKey={`tenant.${pending.action}`}
+            tenantId={pending.tenantId}
             title={
               pending.action === "purge"
                 ? `Schedule Purge — ${pending.tenant}`
@@ -612,6 +856,7 @@ export function TenantOffboardingPage() {
             approvalPayload={
               pending.action === "purge"
                 ? {
+                    tenantId: pending.tenantId,
                     retentionDays:
                       RETENTION_PERIODS.find(
                         (policy) =>
@@ -785,6 +1030,7 @@ export function TenantOffboardingPage() {
             ? tenantRoster.find((t) => t.id === detailRow.tenantId) ?? null
             : null;
           const canRestore =
+            canManageTenants &&
             detailRow &&
             (detailRow.status === "terminated" || detailRow.status === "offboarding") &&
             detailRow.purgeStatus !== "completed";
@@ -829,7 +1075,7 @@ export function TenantOffboardingPage() {
                         <div className="rounded-md border p-3">
                           <p className="text-xs text-muted-foreground">Last Archive Export</p>
                           <p className="text-xs mt-0.5">
-                            {detailRow.lastExport ? new Date(detailRow.lastExport).toLocaleString() : "None in this session"}
+                            {detailRow.lastExport ? formatUtcDateTime(detailRow.lastExport, mounted) : "None in this session"}
                           </p>
                         </div>
                       </div>
@@ -862,24 +1108,28 @@ export function TenantOffboardingPage() {
                         >
                           View Tenant
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "export" })}
-                        >
-                          <Download className="h-3.5 w-3.5 me-1" /> Export Archive
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setWizardTenantId(detailRow.tenantId);
-                            setSelectedRowId(null);
-                            setWizardOpen(true);
-                          }}
-                        >
-                          Launch Offboarding Wizard
-                        </Button>
+                        {canExportData ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "export" })}
+                          >
+                            <Download className="h-3.5 w-3.5 me-1" /> Export Archive
+                          </Button>
+                        ) : null}
+                        {canManageTenants ? (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setWizardTenantId(detailRow.tenantId);
+                              setSelectedRowId(null);
+                              setWizardOpen(true);
+                            }}
+                          >
+                            Launch Offboarding Wizard
+                          </Button>
+                        ) : null}
                         {canRestore ? (
                           <Button
                             size="sm"

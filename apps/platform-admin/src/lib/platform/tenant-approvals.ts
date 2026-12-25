@@ -215,6 +215,24 @@ export function applyTenantApproval(request: ApprovalRequest): AppliedOutcome | 
       };
     }
 
+    case "tenant.reactivate": {
+      updateTenant(resolvedTenantId, {
+        status: "active",
+        suspendedAt: undefined,
+        suspensionReason: undefined,
+        terminatedAt: undefined,
+        purgeScheduledFor: undefined,
+        statusHistory: [
+          ...(tenant.statusHistory ?? []),
+          { status: "active", at: new Date().toISOString(), by: approverName, reason: detail ?? "Reactivated via two-operator approval" },
+        ],
+      });
+      return {
+        title: "Tenant reactivated",
+        description: `${actionLabel}`,
+      };
+    }
+
     case "tenant.contract_override": {
       const validPlans = new Set<TenantContext["plan"]>(["starter", "growth", "scale", "enterprise"]);
       const candidatePlan = (payload.plan ?? afterState.plan) as TenantContext["plan"] | undefined;

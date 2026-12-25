@@ -20,6 +20,7 @@ export type OutsideFunnelStage =
   | "provisioning_failed"
   | "rolled_back"
   | "suspended"
+  | "offboarding"
   | "terminated";
 
 /** All lifecycle statuses that exist on TenantContext, plus derived "engaged". */
@@ -42,7 +43,7 @@ export function funnelStageOf(t: TenantContext): FunnelStage | OutsideFunnelStag
   if (t.status === "trial") return "trial";
   if (t.status === "invited") return "invited";
   // Outside funnel statuses — keep their true identity
-  const outsideStatuses: OutsideFunnelStage[] = ["provisioning", "provisioning_failed", "rolled_back", "suspended", "terminated"];
+  const outsideStatuses: OutsideFunnelStage[] = ["provisioning", "provisioning_failed", "rolled_back", "suspended", "offboarding", "terminated"];
   if (outsideStatuses.includes(t.status as OutsideFunnelStage)) {
     return t.status as OutsideFunnelStage;
   }
@@ -57,7 +58,7 @@ export function isFunnelStage(stage: string): stage is FunnelStage {
 
 /** Check if a stage is an outside-funnel status. */
 export function isOutsideFunnelStage(stage: string): stage is OutsideFunnelStage {
-  return ["provisioning", "provisioning_failed", "rolled_back", "suspended", "terminated"].includes(stage);
+  return ["provisioning", "provisioning_failed", "rolled_back", "suspended", "offboarding", "terminated"].includes(stage);
 }
 
 /** Human-readable label for any lifecycle stage. */

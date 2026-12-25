@@ -14,7 +14,6 @@ import {
   Label,
   Page,
   PageContent,
-  PageHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -30,14 +29,28 @@ import {
   triggerTextFileDownload,
 } from "@pfaas/ui";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { MetricCard } from "@/components/platform/page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useAuth, usePlatform } from "@/lib/platform/platform-context";
 import { addTenant, readTenants, useTenants } from "@/lib/platform/tenant-store";
 import { updateTenantBranding } from "@/lib/platform/tenant-branding-store";
 import { openRun, stampStage } from "@/lib/platform/onboarding-runs-store";
-import { createIncident } from "@/lib/platform/incident-center-store";
+import { createIncident, setIncidentOverride } from "@/lib/platform/incident-center-store";
 import { recordAudit } from "@/lib/platform/console-store";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { cn } from "@/lib/utils";
 import {
   publishGlobalIncidentBanner,
   readGlobalIncidentBanners,
@@ -54,10 +67,12 @@ import {
   publishStatusIncident,
   resolveStatusIncident,
   subscribePlatformKybStatus,
+  unpinTenantFromEngineVersion,
   updateComponentHealth,
   type ComponentHealth,
   type IncidentSeverity,
   type KybApprovalAttestation,
+  type KybRiskTier,
   type KybStatus,
   type RolloutStage,
   type TenantKybCase,
@@ -73,10 +88,13 @@ import {
   FileCheck2,
   GitBranch,
   Globe,
+  Lock,
   Radio,
   Rocket,
   RotateCcw,
-  ShieldCheck,
+  Search,
+  Sparkles,
+  X,
 } from "lucide-react";
 
 const KYB_STATUS_META: Record<
@@ -102,10 +120,19 @@ const HEALTH_META: Record<
 export function PlatformKybStatusPage() {
   const { user } = useAuth();
   const { navigate } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canManageGovernance =
+    !isReadOnlyRole && can(["platform.tenants.manage", "platform.config.manage"], user);
+
   const allTenants = useTenants();
   const liveTenants = useMemo(
     () => allTenants.filter((t) => t.id !== "platform"),
     [allTenants],
+  );
+  const liveTenantIdSet = useMemo(
+    () => new Set(liveTenants.map((t) => t.id)),
+    [liveTenants],
   );
   const actor = user?.email ?? "superadmin@pfaas.io";
 
@@ -114,6 +141,20 @@ export function PlatformKybStatusPage() {
     getPlatformKybStatusSnapshot,
     getPlatformKybStatusServerSnapshot,
   );
+
+  // Filters for KYB tab
+  const [kybSearch, setKybSearch] = useState("");
+  const [kybStatusFilter, setKybStatusFilter] = useState<"all" | KybStatus>("all");
+  const [kybRiskFilter, setKybRiskFilter] = useState<"all" | KybRiskTier>("all");
+
+  // Filters for Audit trail card
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditDomainFilter, setAuditDomainFilter] = useState<
+    "all" | "kyb" | "engine_rollout" | "status_page"
+  >("all");
+
+  // Active tab (allows KPI cards to jump tabs)
+  const [activeTab, setActiveTab] = useState("kyb");
 
   // KYB review dialog state
   const [kybModal, setKybModal] = useState<{
@@ -125,17 +166,37 @@ export function PlatformKybStatusPage() {
     useState<KybApprovalAttestation | null>(null);
   const [rejectedDocIds, setRejectedDocIds] = useState<string[]>([]);
   const [docRejectionReason, setDocRejectionReason] = useState("");
+  const [confirmRejectOpen, setConfirmRejectOpen] = useState(false);
 
   // Rule Engine rollout dialog state
   const [rolloutVersion, setRolloutVersion] = useState<string | null>(null);
   const [rolloutStage, setRolloutStage] = useState<RolloutStage>("staged");
   const [rolloutPct, setRolloutPct] = useState("50");
   const [rolloutReason, setRolloutReason] = useState("");
+  const [rolloutError, setRolloutError] = useState<string | null>(null);
+  const [confirmRollbackOpen, setConfirmRollbackOpen] = useState(false);
+
+  // Unpin tenant dialog state
+  const [unpinTarget, setUnpinTarget] = useState<{
+    tenantId: string;
+    tenantLabel: string;
+    version: string;
+  } | null>(null);
+  const [unpinReason, setUnpinReason] = useState("");
 
   // Pin tenant to engine version
   const [pinTenantId, setPinTenantId] = useState<string>(liveTenants[0]?.id ?? "tenant-alpha");
-  const [pinVersion, setPinVersion] = useState<string>("v2.5.0-canary");
+  const [pinVersion, setPinVersion] = useState<string>(
+    state.engineReleases[0]?.version ?? "v2.5.0-canary",
+  );
   const [pinReason, setPinReason] = useState("");
+
+  // Component outage confirmation
+  const [pendingOutage, setPendingOutage] = useState<{
+    componentId: string;
+    componentName: string;
+    nextStatus: ComponentHealth;
+  } | null>(null);
 
   // Resolve tenant label from live store or KYB cases fallback
   const resolveTenantLabel = (tid: string): string => {
@@ -171,11 +232,51 @@ export function PlatformKybStatusPage() {
     return { pendingKyb, activeIncidents, degradedComponents, pinnedTenants };
   }, [state]);
 
+  const filteredKybCases = useMemo(() => {
+    const q = kybSearch.trim().toLowerCase();
+    return state.kybCases.filter((item) => {
+      if (kybStatusFilter !== "all" && item.status !== kybStatusFilter) return false;
+      if (kybRiskFilter !== "all" && item.riskTier !== kybRiskFilter) return false;
+      if (!q) return true;
+      return [
+        item.id,
+        item.applicationCode,
+        item.tenantName,
+        item.legalEntity,
+        item.jurisdiction,
+        item.registrationNumber,
+        item.customDomain ?? "",
+        item.contactEmail ?? "",
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [state.kybCases, kybSearch, kybStatusFilter, kybRiskFilter]);
+
+  const kybActiveFilters =
+    (kybSearch.trim() ? 1 : 0) +
+    (kybStatusFilter !== "all" ? 1 : 0) +
+    (kybRiskFilter !== "all" ? 1 : 0);
+
+  const filteredAudit = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    return state.auditLog.filter((entry) => {
+      if (auditDomainFilter !== "all" && entry.domain !== auditDomainFilter) return false;
+      if (!q) return true;
+      return `${entry.id} ${entry.domain} ${entry.action} ${entry.targetId} ${entry.actor} ${entry.reason}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [state.auditLog, auditSearch, auditDomainFilter]);
+
   const openKybDecision = (item: TenantKybCase, decision: KybStatus) => {
+    if (!canManageGovernance) return;
     setKybModal({ item, decision });
     setKybReason("");
     setRejectedDocIds([]);
     setDocRejectionReason("");
+    setConfirmRejectOpen(false);
     setKybVerification(
       decision === "approved"
         ? {
@@ -201,15 +302,14 @@ export function PlatformKybStatusPage() {
     }
   };
 
-  const handleKybSubmit = () => {
-    if (!kybModal) return;
+  const commitKybDecision = () => {
+    if (!canManageGovernance || !kybModal) return;
     try {
       const { item, decision } = kybModal;
       const reason = kybReason.trim();
       const verification =
         decision === "approved" ? kybVerification ?? undefined : undefined;
 
-      // Validate the decision before provisioning or writing any related state.
       decideTenantKyb(state, {
         caseId: item.id,
         decision,
@@ -224,7 +324,6 @@ export function PlatformKybStatusPage() {
       let provisionedTenantId: string | undefined;
 
       if (decision === "approved") {
-        // Ensure a live tenant record exists in tenant-store (onboarding stage)
         const existing = readTenants().find(
           (t) =>
             t.id === (item.provisionedTenantId ?? item.tenantId) ||
@@ -247,7 +346,7 @@ export function PlatformKybStatusPage() {
               .map((w) => w[0]?.toUpperCase() ?? "")
               .join("") || "PF";
           const nowIso = new Date().toISOString();
-          const domain = item.customDomain?.trim().toLowerCase() || `app.${slug}.pfaas.io`;
+          const domain = item.customDomain?.trim().toLowerCase() || `${slug}.alpha1.io`;
           const brandColor = item.brandColor || "#0f766e";
           addTenant({
             id: newId,
@@ -287,8 +386,9 @@ export function PlatformKybStatusPage() {
             ],
           });
 
-          // Seed tenant branding with custom domain & brand color
-          const rootHost = domain.includes(".") ? domain.split(".").slice(-2).join(".") : `${slug}.pfaas.io`;
+          const rootHost = domain.includes(".")
+            ? domain.split(".").slice(-2).join(".")
+            : `${slug}.alpha1.io`;
           updateTenantBranding(newId, {
             customDomain: domain,
             emailSenderDomain: `mail.${rootHost}`,
@@ -296,7 +396,6 @@ export function PlatformKybStatusPage() {
             portalTitle: `${item.tenantName} Portal`,
           });
 
-          // Start go-live onboarding run in onboarding-runs-store
           openRun("go-live");
           stampStage("go-live", "kyc", { tenantId: newId, tenantName: item.tenantName });
 
@@ -334,6 +433,7 @@ export function PlatformKybStatusPage() {
               ? `${item.tenantName} updated — ${rejectedDocIds.length} document(s) flagged for applicant re-upload on /apply.`
               : `${item.tenantName} updated with logged compliance audit entry.`,
       });
+      setConfirmRejectOpen(false);
       setKybModal(null);
       setKybReason("");
       setKybVerification(null);
@@ -349,24 +449,51 @@ export function PlatformKybStatusPage() {
     }
   };
 
-  const handleRolloutSubmit = () => {
-    if (!rolloutVersion) return;
+  const handleKybSubmit = () => {
+    if (!kybModal) return;
+    if (kybModal.decision === "rejected") {
+      setConfirmRejectOpen(true);
+      return;
+    }
+    commitKybDecision();
+  };
+
+  const validateRollout = (): number | null => {
+    const numPct = Number(rolloutPct);
+    if (rolloutStage !== "rolled_back" && (!Number.isFinite(numPct) || numPct < 0 || numPct > 100)) {
+      setRolloutError("Rollout percentage must be between 0 and 100.");
+      return null;
+    }
+    if (rolloutReason.trim().length < 5) {
+      setRolloutError("Enter a change justification of at least 5 characters.");
+      return null;
+    }
+    setRolloutError(null);
+    return rolloutStage === "rolled_back" ? 0 : Math.round(numPct);
+  };
+
+  const commitRolloutChange = () => {
+    if (!canManageGovernance || !rolloutVersion) return;
+    const effectivePct = validateRollout();
+    if (effectivePct === null) return;
     try {
       mutatePlatformKybStatus((prev) =>
         advanceEngineRollout(prev, {
           version: rolloutVersion,
           nextStage: rolloutStage,
-          rolloutPct: Number(rolloutPct) || 0,
+          rolloutPct: effectivePct,
           reason: rolloutReason,
           actor,
         }),
       );
       toast({
         title: `Rule engine ${rolloutVersion} updated`,
-        description: `Stage set to ${rolloutStage.toUpperCase()} (${rolloutStage === "rolled_back" ? 0 : rolloutPct}%).`,
+        description: `Stage set to ${rolloutStage.toUpperCase()} (${effectivePct}%).`,
       });
+      setConfirmRollbackOpen(false);
       setRolloutVersion(null);
       setRolloutReason("");
+      setRolloutError(null);
     } catch (err) {
       toast({
         title: "Cannot update rollout",
@@ -376,7 +503,18 @@ export function PlatformKybStatusPage() {
     }
   };
 
+  const handleRolloutSubmit = () => {
+    const effectivePct = validateRollout();
+    if (effectivePct === null) return;
+    if (rolloutStage === "rolled_back") {
+      setConfirmRollbackOpen(true);
+      return;
+    }
+    commitRolloutChange();
+  };
+
   const handlePinTenant = () => {
+    if (!canManageGovernance) return;
     try {
       mutatePlatformKybStatus((prev) =>
         pinTenantToEngineVersion(prev, {
@@ -401,7 +539,33 @@ export function PlatformKybStatusPage() {
     }
   };
 
+  const handleConfirmUnpin = () => {
+    if (!canManageGovernance || !unpinTarget) return;
+    try {
+      mutatePlatformKybStatus((prev) =>
+        unpinTenantFromEngineVersion(prev, {
+          tenantId: unpinTarget.tenantId,
+          reason: unpinReason,
+          actor,
+        }),
+      );
+      toast({
+        title: "Tenant unpinned",
+        description: `${unpinTarget.tenantLabel} removed from ${unpinTarget.version} and returned to fleet rollout.`,
+      });
+      setUnpinTarget(null);
+      setUnpinReason("");
+    } catch (err) {
+      toast({
+        title: "Reason required",
+        description: err instanceof Error ? err.message : "Enter an audit reason (min 5 chars).",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handlePublishIncident = () => {
+    if (!canManageGovernance) return;
     try {
       const nextState = mutatePlatformKybStatus((prev) =>
         publishStatusIncident(prev, {
@@ -443,7 +607,7 @@ export function PlatformKybStatusPage() {
         publishedBy: actor,
       });
 
-      createIncident(
+      const createdCenterIncident = createIncident(
         {
           title: incidentTitle.trim(),
           severity: centerSeverity,
@@ -455,6 +619,18 @@ export function PlatformKybStatusPage() {
         },
         actor,
       );
+
+      // Persist cross-store link so resolving here also resolves Incident Center.
+      if (published?.id && createdCenterIncident?.id) {
+        mutatePlatformKybStatus((prev) => ({
+          ...prev,
+          incidents: prev.incidents.map((inc) =>
+            inc.id === published.id
+              ? { ...inc, incidentCenterId: createdCenterIncident.id }
+              : inc,
+          ),
+        }));
+      }
 
       toast({
         title: "Status incident published",
@@ -473,7 +649,8 @@ export function PlatformKybStatusPage() {
   };
 
   const handleResolveIncident = () => {
-    if (!resolveIncidentId) return;
+    if (!canManageGovernance || !resolveIncidentId) return;
+    const targetIncident = state.incidents.find((i) => i.id === resolveIncidentId);
     try {
       mutatePlatformKybStatus((prev) =>
         resolveStatusIncident(prev, {
@@ -482,7 +659,9 @@ export function PlatformKybStatusPage() {
           actor,
         }),
       );
-      // Resolve any matching active global incident banner broadcast across apps
+      if (targetIncident?.incidentCenterId) {
+        setIncidentOverride(targetIncident.incidentCenterId, { severity: "resolved" });
+      }
       for (const banner of readGlobalIncidentBanners()) {
         if (banner.active && banner.incidentId === resolveIncidentId) {
           resolveGlobalIncidentBanner(banner.id);
@@ -490,7 +669,7 @@ export function PlatformKybStatusPage() {
       }
       toast({
         title: "Incident resolved",
-        description: "Affected components restored to Operational and global banner cleared.",
+        description: "Affected components restored to Operational, Incident Center updated, and global banner cleared.",
       });
       setResolveIncidentId(null);
       setResolveNote("");
@@ -503,7 +682,8 @@ export function PlatformKybStatusPage() {
     }
   };
 
-  const handleComponentStatusChange = (componentId: string, nextStatus: ComponentHealth) => {
+  const commitComponentStatusChange = (componentId: string, nextStatus: ComponentHealth) => {
+    if (!canManageGovernance) return;
     mutatePlatformKybStatus((prev) =>
       updateComponentHealth(prev, {
         componentId,
@@ -516,6 +696,19 @@ export function PlatformKybStatusPage() {
       title: "Component status updated",
       description: `Status page component set to ${HEALTH_META[nextStatus].label}.`,
     });
+  };
+
+  const handleComponentStatusChange = (
+    componentId: string,
+    componentName: string,
+    nextStatus: ComponentHealth,
+  ) => {
+    if (!canManageGovernance) return;
+    if (nextStatus === "partial_outage" || nextStatus === "major_outage") {
+      setPendingOutage({ componentId, componentName, nextStatus });
+      return;
+    }
+    commitComponentStatusChange(componentId, nextStatus);
   };
 
   const handleExportStatusFeed = () => {
@@ -531,60 +724,240 @@ export function PlatformKybStatusPage() {
     });
   };
 
+  const handleExportKybCsv = () => {
+    exportToCsv(
+      filteredKybCases,
+      [
+        { key: "id", header: "Case ID", value: (c) => c.id },
+        { key: "code", header: "Application Code", value: (c) => c.applicationCode },
+        { key: "tenant", header: "Brand Name", value: (c) => c.tenantName },
+        { key: "entity", header: "Legal Entity", value: (c) => c.legalEntity },
+        { key: "jurisdiction", header: "Jurisdiction", value: (c) => c.jurisdiction },
+        { key: "status", header: "Status", value: (c) => c.status },
+        { key: "risk", header: "Risk Tier", value: (c) => c.riskTier },
+        { key: "ubo", header: "UBO Verified", value: (c) => (c.uboVerified ? "Yes" : "No") },
+        { key: "sanctions", header: "Sanctions", value: (c) => c.sanctionsScreening },
+        { key: "updatedBy", header: "Updated By", value: (c) => c.updatedBy },
+      ],
+      "platform-kyb-queue.csv",
+    );
+    recordAudit({
+      actor,
+      action: "kyb.queue_exported",
+      target: "platform-kyb-queue.csv",
+      severity: "info",
+      detail: `Exported ${filteredKybCases.length} filtered KYB case(s) to CSV.`,
+    });
+  };
+
+  const handleExportAuditCsv = () => {
+    exportToCsv(
+      filteredAudit,
+      [
+        { key: "id", header: "Entry ID", value: (e) => e.id },
+        { key: "domain", header: "Domain", value: (e) => e.domain },
+        { key: "action", header: "Action", value: (e) => e.action },
+        { key: "target", header: "Target", value: (e) => e.targetId },
+        { key: "actor", header: "Actor", value: (e) => e.actor },
+        { key: "reason", header: "Reason", value: (e) => e.reason },
+        { key: "timestamp", header: "Timestamp (UTC)", value: (e) => e.timestamp },
+      ],
+      "kyb-rollout-audit-log.csv",
+    );
+    recordAudit({
+      actor,
+      action: "kyb.audit_exported",
+      target: "kyb-rollout-audit-log.csv",
+      severity: "info",
+      detail: `Exported ${filteredAudit.length} governance audit row(s) to CSV.`,
+    });
+  };
+
+  const navigateApprovedTenant = (
+    item: TenantKybCase,
+    targetView: "go-live-wizard" | "tenant-detail",
+  ) => {
+    const candidateId = item.provisionedTenantId ?? item.tenantId;
+    if (!liveTenantIdSet.has(candidateId)) {
+      toast({
+        title: "Tenant not in live roster",
+        description: `${item.tenantName} (${candidateId}) is a seeded/archived KYB record and has no active workspace in the current tenant store.`,
+        variant: "destructive",
+      });
+      return;
+    }
+    if (targetView === "go-live-wizard") {
+      navigate("go-live-wizard", { tenant: candidateId });
+    } else {
+      navigate("tenant-detail", { id: candidateId });
+    }
+  };
+
   return (
     <Page>
-      <PageHeader
-        title="Tenant KYB, Engine Rollouts & Status Page"
-        description="Underwrite onboarding prop firms (KYB/UBO), manage staged rule-engine rollouts per tenant, and publish live incidents to the tenant status page."
-        icon={ShieldCheck}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" asChild>
+      <PageContent className="space-y-6">
+        {/* ══ ZONE 1: Terra Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  kpis.activeIncidents > 0
+                    ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    : kpis.pendingKyb > 0
+                      ? "border-primary/30 bg-primary/10 text-primary"
+                      : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    kpis.activeIncidents > 0
+                      ? "bg-amber-600 dark:bg-amber-400"
+                      : kpis.pendingKyb > 0
+                        ? "bg-primary"
+                        : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {kpis.activeIncidents > 0
+                  ? `${kpis.activeIncidents} active status incident${kpis.activeIncidents === 1 ? "" : "s"}`
+                  : kpis.pendingKyb > 0
+                    ? `${kpis.pendingKyb} KYB review${kpis.pendingKyb === 1 ? "" : "s"} pending`
+                    : "All systems operational"}
+              </span>
+              {!canManageGovernance ? (
+                <Badge variant="outline" className="gap-1 text-[11px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                KYB, Engine Rollouts &amp; Status
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Underwrite onboarding prop firms (KYB/UBO), manage staged rule-engine rollouts per tenant, and publish live incidents to the tenant status page.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button variant="outline" size="sm" asChild className="h-8 text-xs">
               <Link href="/apply">
-                <ExternalLink className="me-1.5 h-3.5 w-3.5" /> Preview Founder Intake (/apply)
+                <ExternalLink className="me-1.5 h-3.5 w-3.5" /> Founder Intake (/apply)
               </Link>
             </Button>
-            <Button variant="outline" size="sm" onClick={handleExportStatusFeed}>
-              <Download className="me-1.5 h-3.5 w-3.5" /> Export Status JSON
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportStatusFeed}
+              className="h-8 text-xs"
+            >
+              <Download className="me-1.5 h-3.5 w-3.5" /> Status JSON
             </Button>
-            <Button size="sm" onClick={() => setIncidentOpen(true)}>
-              <Radio className="me-1.5 h-3.5 w-3.5" /> Publish Incident
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
             </Button>
+            {canManageGovernance ? (
+              <Button size="sm" onClick={() => setIncidentOpen(true)} className="h-8 text-xs">
+                <Radio className="me-1.5 h-3.5 w-3.5" /> Publish Incident
+              </Button>
+            ) : null}
           </div>
-        }
-      />
+        </header>
 
-      <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard
-            label="Pending Tenant KYB"
-            value={kpis.pendingKyb}
-            icon={FileCheck2}
-            tone={kpis.pendingKyb > 0 ? "warning" : "positive"}
-            deltaLabel="awaiting UBO / payment underwriting"
-          />
-          <MetricCard
-            label="Engine Releases"
-            value={state.engineReleases.length}
-            icon={Cpu}
-            deltaLabel={`${kpis.pinnedTenants} tenants explicitly pinned`}
-          />
-          <MetricCard
-            label="Active Status Incidents"
-            value={kpis.activeIncidents}
-            icon={AlertTriangle}
-            tone={kpis.activeIncidents > 0 ? "warning" : "positive"}
-            deltaLabel={`${kpis.degradedComponents} component(s) non-operational`}
-          />
-          <MetricCard
-            label="Governance Audit Events"
-            value={state.auditLog.length}
-            icon={Activity}
-            deltaLabel="immutable operator decisions"
-          />
-        </div>
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="KYB and status metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab("kyb")}
+            className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Pending Tenant KYB</span>
+              <FileCheck2
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  kpis.pendingKyb > 0
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-emerald-600 dark:text-emerald-400",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {kpis.pendingKyb}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              awaiting UBO / payment underwriting
+            </p>
+          </button>
 
-        <Tabs defaultValue="kyb" className="space-y-4">
+          <button
+            type="button"
+            onClick={() => setActiveTab("rollouts")}
+            className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Engine Releases</span>
+              <Cpu className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {state.engineReleases.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {kpis.pinnedTenants} tenant{kpis.pinnedTenants === 1 ? "" : "s"} explicitly pinned
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("status")}
+            className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Status Incidents</span>
+              <AlertTriangle
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  kpis.activeIncidents > 0
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-emerald-600 dark:text-emerald-400",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {kpis.activeIncidents}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {kpis.degradedComponents} component(s) non-operational
+            </p>
+          </button>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Governance Audit Events</span>
+              <Activity className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {state.auditLog.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              immutable operator decisions
+            </p>
+          </div>
+        </section>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList className="w-full justify-start overflow-x-auto">
             <TabsTrigger value="kyb">Tenant KYB Queue ({state.kybCases.length})</TabsTrigger>
             <TabsTrigger value="rollouts">Rule Engine Rollouts ({state.engineReleases.length})</TabsTrigger>
@@ -594,158 +967,259 @@ export function PlatformKybStatusPage() {
           {/* ── TAB 1: TENANT KYB ── */}
           <TabsContent value="kyb" className="space-y-4">
             <Card>
-              <CardHeader className="pb-2">
-                <div className="text-sm font-medium">Prop Firm KYB & Underwriting Queue</div>
-                <p className="text-xs text-muted-foreground">
-                  Verify corporate registration, beneficial owners (UBO), sanctions screening, and payout rail underwriting before lifting live tenant limits.
-                </p>
+              <CardHeader className="flex flex-col gap-3 pb-3 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <div className="text-sm font-medium">Prop Firm KYB &amp; Underwriting Queue</div>
+                  <p className="text-xs text-muted-foreground">
+                    Verify corporate registration, beneficial owners (UBO), sanctions screening, and payout rail underwriting before lifting live tenant limits.
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={handleExportKybCsv} className="h-8 text-xs">
+                  <Download className="me-1.5 h-3.5 w-3.5" /> Export KYB CSV
+                </Button>
               </CardHeader>
               <CardContent className="space-y-3">
-                {state.kybCases.map((item) => {
-                  const meta = KYB_STATUS_META[item.status];
-                  return (
-                    <div
-                      key={item.id}
-                      className="rounded-lg border p-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between"
+                {/* Search + filters */}
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 p-2.5">
+                  <div className="relative min-w-[200px] flex-1">
+                    <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      value={kybSearch}
+                      onChange={(e) => setKybSearch(e.target.value)}
+                      placeholder="Search case ID, brand, entity, or domain…"
+                      className="h-8 bg-background ps-8 pe-8 text-xs"
+                      aria-label="Search KYB cases"
+                    />
+                    {kybSearch ? (
+                      <button
+                        type="button"
+                        onClick={() => setKybSearch("")}
+                        aria-label="Clear KYB search"
+                        className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
+                  </div>
+                  <Select
+                    value={kybStatusFilter}
+                    onValueChange={(v) => setKybStatusFilter(v as typeof kybStatusFilter)}
+                  >
+                    <SelectTrigger className="h-8 w-[150px] bg-background text-xs">
+                      <SelectValue placeholder="Status" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All statuses</SelectItem>
+                      <SelectItem value="pending">Pending Review</SelectItem>
+                      <SelectItem value="docs_requested">Docs Requested</SelectItem>
+                      <SelectItem value="approved">Approved</SelectItem>
+                      <SelectItem value="rejected">Rejected</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={kybRiskFilter}
+                    onValueChange={(v) => setKybRiskFilter(v as typeof kybRiskFilter)}
+                  >
+                    <SelectTrigger className="h-8 w-[140px] bg-background text-xs">
+                      <SelectValue placeholder="Risk tier" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All risk tiers</SelectItem>
+                      <SelectItem value="high">High Risk</SelectItem>
+                      <SelectItem value="medium">Medium Risk</SelectItem>
+                      <SelectItem value="low">Low Risk</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {kybActiveFilters > 0 ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => {
+                        setKybSearch("");
+                        setKybStatusFilter("all");
+                        setKybRiskFilter("all");
+                      }}
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
-                          {item.brandColor ? (
-                            <span
-                              className="inline-block h-3 w-3 rounded-full border shrink-0"
-                              style={{ backgroundColor: item.brandColor }}
-                              title={`Brand color ${item.brandColor}`}
-                            />
+                      Clear ({kybActiveFilters})
+                    </Button>
+                  ) : null}
+                </div>
+
+                {filteredKybCases.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-10 text-center">
+                    <FileCheck2 className="h-7 w-7 text-muted-foreground/60" />
+                    <p className="text-sm font-medium text-foreground">No KYB cases match your filters</p>
+                    <p className="text-xs text-muted-foreground">
+                      Clear the search or adjust status/risk filters to see the full queue.
+                    </p>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setKybSearch("");
+                        setKybStatusFilter("all");
+                        setKybRiskFilter("all");
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  </div>
+                ) : (
+                  filteredKybCases.map((item) => {
+                    const meta = KYB_STATUS_META[item.status];
+                    const targetTenantId = item.provisionedTenantId ?? item.tenantId;
+                    const existsInRoster = liveTenantIdSet.has(targetTenantId);
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex flex-col gap-3 rounded-lg border p-4 lg:flex-row lg:items-center lg:justify-between"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs text-muted-foreground">{item.id}</span>
+                            {item.brandColor ? (
+                              <span
+                                className="inline-block h-3 w-3 shrink-0 rounded-full border"
+                                style={{ backgroundColor: item.brandColor }}
+                                title={`Brand color ${item.brandColor}`}
+                              />
+                            ) : null}
+                            <span className="text-sm font-semibold">{item.tenantName}</span>
+                            <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
+                            {item.saasPlan ? (
+                              <StatusBadge tone="info">{item.saasPlan.toUpperCase()} PLAN</StatusBadge>
+                            ) : null}
+                            <StatusBadge
+                              tone={
+                                item.riskTier === "high"
+                                  ? "danger"
+                                  : item.riskTier === "medium"
+                                    ? "warning"
+                                    : "success"
+                              }
+                            >
+                              {item.riskTier.toUpperCase()} RISK
+                            </StatusBadge>
+                            {item.status === "approved" && !existsInRoster ? (
+                              <Badge variant="outline" className="text-[11px] text-muted-foreground">
+                                Seeded · not in live roster
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            <span className="font-medium text-foreground">{item.legalEntity}</span> ·{" "}
+                            {item.jurisdiction} · Reg:{" "}
+                            <span className="font-mono">{item.registrationNumber}</span>
+                            {item.customDomain ? (
+                              <>
+                                {" "}·{" "}
+                                <span className="inline-flex items-center gap-1 font-mono text-foreground">
+                                  <Globe className="h-3 w-3" /> {item.customDomain}
+                                </span>
+                              </>
+                            ) : null}
+                          </div>
+                          {item.documents && item.documents.length > 0 ? (
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              {item.documents.map((doc) => (
+                                <span
+                                  key={doc.id}
+                                  className="inline-flex items-center gap-1 rounded border bg-muted/40 px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+                                  title={`SHA-256 ${doc.checksum} · ${doc.sizeLabel}`}
+                                >
+                                  <FileCheck2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                  {doc.filename} ({doc.sizeLabel})
+                                </span>
+                              ))}
+                            </div>
                           ) : null}
-                          <span className="font-semibold text-sm">{item.tenantName}</span>
-                          <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
-                          {item.saasPlan ? (
-                            <StatusBadge tone="info">{item.saasPlan.toUpperCase()} PLAN</StatusBadge>
-                          ) : null}
-                          <StatusBadge
-                            tone={
-                              item.riskTier === "high"
-                                ? "danger"
-                                : item.riskTier === "medium"
-                                  ? "warning"
-                                  : "success"
-                            }
-                          >
-                            {item.riskTier.toUpperCase()} RISK
-                          </StatusBadge>
+                          <div className="flex flex-wrap gap-3 text-xs">
+                            <span>
+                              UBO:{" "}
+                              <strong
+                                className={
+                                  item.uboVerified
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-amber-600 dark:text-amber-400"
+                                }
+                              >
+                                {item.uboVerified ? "Verified" : "Pending"}
+                              </strong>
+                            </span>
+                            <span>
+                              Sanctions:{" "}
+                              <strong
+                                className={
+                                  item.sanctionsScreening === "clear"
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-rose-600 dark:text-rose-400"
+                                }
+                              >
+                                {item.sanctionsScreening === "clear" ? "Clear" : "Manual Review"}
+                              </strong>
+                            </span>
+                            <span>
+                              Payment Rail:{" "}
+                              <strong className="capitalize">
+                                {item.paymentUnderwritingStatus.replace("_", " ")}
+                              </strong>
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            Latest note: {item.lastDecisionNote} ({item.updatedBy})
+                          </p>
                         </div>
-                        <div className="text-xs text-muted-foreground">
-                          <span className="font-medium text-foreground">{item.legalEntity}</span> ·{" "}
-                          {item.jurisdiction} · Reg: <span className="font-mono">{item.registrationNumber}</span>
-                          {item.customDomain ? (
+
+                        <div className="flex shrink-0 flex-wrap gap-2">
+                          {item.status === "approved" ? (
                             <>
-                              {" "}·{" "}
-                              <span className="inline-flex items-center gap-1 font-mono text-foreground">
-                                <Globe className="h-3 w-3" /> {item.customDomain}
-                              </span>
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => navigateApprovedTenant(item, "go-live-wizard")}
+                              >
+                                <Rocket className="me-1.5 h-3.5 w-3.5" /> Launch Go-Live Wizard
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => navigateApprovedTenant(item, "tenant-detail")}
+                              >
+                                <Building2 className="me-1.5 h-3.5 w-3.5" /> Open Tenant Detail
+                              </Button>
+                            </>
+                          ) : canManageGovernance ? (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="default"
+                                onClick={() => openKybDecision(item, "approved")}
+                              >
+                                <CheckCircle2 className="me-1.5 h-3.5 w-3.5" /> Approve KYB
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openKybDecision(item, "docs_requested")}
+                              >
+                                Request Docs
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                disabled={item.status === "rejected"}
+                                onClick={() => openKybDecision(item, "rejected")}
+                              >
+                                Reject
+                              </Button>
                             </>
                           ) : null}
                         </div>
-                        {item.documents && item.documents.length > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            {item.documents.map((doc) => (
-                              <span
-                                key={doc.id}
-                                className="inline-flex items-center gap-1 rounded border bg-muted/40 px-2 py-0.5 font-mono text-[10px] text-muted-foreground"
-                                title={`SHA-256 ${doc.checksum} · ${doc.sizeLabel}`}
-                              >
-                                <FileCheck2 className="h-3 w-3 text-emerald-600" />
-                                {doc.filename} ({doc.sizeLabel})
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                        <div className="flex flex-wrap gap-3 text-xs">
-                          <span>
-                            UBO:{" "}
-                            <strong className={item.uboVerified ? "text-emerald-600" : "text-amber-600"}>
-                              {item.uboVerified ? "Verified" : "Pending"}
-                            </strong>
-                          </span>
-                          <span>
-                            Sanctions:{" "}
-                            <strong
-                              className={
-                                item.sanctionsScreening === "clear" ? "text-emerald-600" : "text-rose-600"
-                              }
-                            >
-                              {item.sanctionsScreening === "clear" ? "Clear" : "Manual Review"}
-                            </strong>
-                          </span>
-                          <span>
-                            Payment Rail:{" "}
-                            <strong className="capitalize">
-                              {item.paymentUnderwritingStatus.replace("_", " ")}
-                            </strong>
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          Latest note: {item.lastDecisionNote} ({item.updatedBy})
-                        </p>
                       </div>
-
-                      <div className="flex flex-wrap gap-2 shrink-0">
-                        {item.status === "approved" ? (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() =>
-                                navigate("go-live-wizard", {
-                                  tenant: item.provisionedTenantId ?? item.tenantId,
-                                })
-                              }
-                            >
-                              <Rocket className="me-1.5 h-3.5 w-3.5" /> Launch Go-Live Wizard
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() =>
-                                navigate("tenant-detail", {
-                                  id: item.provisionedTenantId ?? item.tenantId,
-                                })
-                              }
-                            >
-                              <Building2 className="me-1.5 h-3.5 w-3.5" /> Open Tenant Detail
-                            </Button>
-                          </>
-                        ) : (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="default"
-                              onClick={() => openKybDecision(item, "approved")}
-                            >
-                              <CheckCircle2 className="me-1.5 h-3.5 w-3.5" /> Approve KYB
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openKybDecision(item, "docs_requested")}
-                            >
-                              Request Docs
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={item.status === "rejected"}
-                              onClick={() => openKybDecision(item, "rejected")}
-                            >
-                              Reject
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -759,7 +1233,7 @@ export function PlatformKybStatusPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <GitBranch className="h-4 w-4 text-primary" />
-                        <span className="font-mono font-semibold text-sm">{rel.version}</span>
+                        <span className="font-mono text-sm font-semibold">{rel.version}</span>
                       </div>
                       <StatusBadge
                         tone={
@@ -778,8 +1252,8 @@ export function PlatformKybStatusPage() {
                     </p>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    <p className="text-xs text-muted-foreground leading-relaxed">{rel.releaseNotes}</p>
-                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                    <p className="text-xs leading-relaxed text-muted-foreground">{rel.releaseNotes}</p>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                       <div
                         className="h-full bg-primary transition-all"
                         style={{ width: `${rel.rolloutPct}%` }}
@@ -789,7 +1263,7 @@ export function PlatformKybStatusPage() {
                       <div className="text-[11px] font-medium text-muted-foreground">
                         Pinned Tenants ({rel.pinnedTenantIds.length})
                       </div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="flex flex-wrap gap-1.5">
                         {rel.pinnedTenantIds.length === 0 ? (
                           <span className="text-xs text-muted-foreground">None pinned</span>
                         ) : (
@@ -800,41 +1274,63 @@ export function PlatformKybStatusPage() {
                                 key={tid}
                                 className="inline-flex items-center gap-1 rounded border bg-muted/40 px-2 py-0.5 text-[11px]"
                               >
-                                <Building2 className="h-3 w-3" />
+                                <Building2 className="h-3 w-3 text-muted-foreground" />
                                 {label}
+                                {canManageGovernance ? (
+                                  <button
+                                    type="button"
+                                    aria-label={`Unpin ${label} from ${rel.version}`}
+                                    onClick={() => {
+                                      setUnpinTarget({
+                                        tenantId: tid,
+                                        tenantLabel: label,
+                                        version: rel.version,
+                                      });
+                                      setUnpinReason("");
+                                    }}
+                                    className="ms-0.5 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                                  >
+                                    <X className="h-3 w-3" />
+                                  </button>
+                                ) : null}
                               </span>
                             );
                           })
                         )}
                       </div>
                     </div>
-                    <div className="flex gap-2 pt-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1"
-                        onClick={() => {
-                          setRolloutVersion(rel.version);
-                          setRolloutStage(rel.stage === "canary" ? "staged" : "ga");
-                          setRolloutPct(rel.stage === "canary" ? "25" : "100");
-                          setRolloutReason("");
-                        }}
-                      >
-                        Adjust Rollout
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => {
-                          setRolloutVersion(rel.version);
-                          setRolloutStage("rolled_back");
-                          setRolloutPct("0");
-                          setRolloutReason("");
-                        }}
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
+                    {canManageGovernance ? (
+                      <div className="flex gap-2 pt-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="flex-1"
+                          onClick={() => {
+                            setRolloutVersion(rel.version);
+                            setRolloutStage(rel.stage === "canary" ? "staged" : "ga");
+                            setRolloutPct(rel.stage === "canary" ? "25" : "100");
+                            setRolloutReason("");
+                            setRolloutError(null);
+                          }}
+                        >
+                          Adjust Rollout
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          aria-label={`Rollback ${rel.version}`}
+                          onClick={() => {
+                            setRolloutVersion(rel.version);
+                            setRolloutStage("rolled_back");
+                            setRolloutPct("0");
+                            setRolloutReason("");
+                            setRolloutError(null);
+                          }}
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    ) : null}
                   </CardContent>
                 </Card>
               ))}
@@ -847,10 +1343,14 @@ export function PlatformKybStatusPage() {
                   Safely enroll a single prop firm into a canary release or lock an enterprise tenant onto an LTS evaluator.
                 </p>
               </CardHeader>
-              <CardContent className="grid gap-3 md:grid-cols-4 items-end">
+              <CardContent className="grid items-end gap-3 md:grid-cols-4">
                 <div className="space-y-1.5">
                   <Label>Tenant</Label>
-                  <Select value={pinTenantId} onValueChange={setPinTenantId}>
+                  <Select
+                    value={pinTenantId}
+                    disabled={!canManageGovernance}
+                    onValueChange={setPinTenantId}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -865,7 +1365,11 @@ export function PlatformKybStatusPage() {
                 </div>
                 <div className="space-y-1.5">
                   <Label>Target Engine Version</Label>
-                  <Select value={pinVersion} onValueChange={setPinVersion}>
+                  <Select
+                    value={pinVersion}
+                    disabled={!canManageGovernance}
+                    onValueChange={setPinVersion}
+                  >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -881,12 +1385,15 @@ export function PlatformKybStatusPage() {
                 <div className="space-y-1.5">
                   <Label>Audit Reason</Label>
                   <Input
+                    disabled={!canManageGovernance}
                     value={pinReason}
                     onChange={(e) => setPinReason(e.target.value)}
                     placeholder="e.g. Tenant opted into Cobalt beta"
                   />
                 </div>
-                <Button onClick={handlePinTenant}>Pin Tenant Version</Button>
+                <Button disabled={!canManageGovernance} onClick={handlePinTenant}>
+                  Pin Tenant Version
+                </Button>
               </CardContent>
             </Card>
           </TabsContent>
@@ -910,7 +1417,7 @@ export function PlatformKybStatusPage() {
                     >
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm">{cmp.name}</span>
+                          <span className="text-sm font-medium">{cmp.name}</span>
                           <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
                         </div>
                         <div className="text-xs text-muted-foreground">
@@ -921,11 +1428,16 @@ export function PlatformKybStatusPage() {
                       </div>
                       <Select
                         value={cmp.status}
+                        disabled={!canManageGovernance}
                         onValueChange={(val) =>
-                          handleComponentStatusChange(cmp.id, val as ComponentHealth)
+                          handleComponentStatusChange(
+                            cmp.id,
+                            cmp.name,
+                            val as ComponentHealth,
+                          )
                         }
                       >
-                        <SelectTrigger className="w-44 h-8 text-xs">
+                        <SelectTrigger className="h-8 w-44 text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -942,94 +1454,160 @@ export function PlatformKybStatusPage() {
             </Card>
 
             <Card>
-              <CardHeader className="pb-2 flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
                 <div>
                   <div className="text-sm font-medium">Published Status Incidents</div>
                   <p className="text-xs text-muted-foreground">
                     Customer-facing incident advisories with resolution history.
                   </p>
                 </div>
-                <Button size="sm" variant="outline" onClick={() => setIncidentOpen(true)}>
-                  New Advisory
-                </Button>
+                {canManageGovernance ? (
+                  <Button size="sm" variant="outline" onClick={() => setIncidentOpen(true)}>
+                    New Advisory
+                  </Button>
+                ) : null}
               </CardHeader>
               <CardContent className="space-y-3">
-                {state.incidents.map((inc) => (
-                  <div key={inc.id} className="rounded-lg border p-4 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-muted-foreground">{inc.id}</span>
-                        <span className="font-semibold text-sm">{inc.title}</span>
-                        <StatusBadge
-                          tone={
-                            inc.status === "resolved"
-                              ? "success"
-                              : inc.severity === "critical"
-                                ? "danger"
-                                : "warning"
-                          }
-                        >
-                          {inc.status.toUpperCase()} · {inc.severity.toUpperCase()}
-                        </StatusBadge>
+                {state.incidents.length === 0 ? (
+                  <p className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
+                    No status incidents published.
+                  </p>
+                ) : (
+                  state.incidents.map((inc) => (
+                    <div key={inc.id} className="space-y-2 rounded-lg border p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-muted-foreground">{inc.id}</span>
+                          <span className="text-sm font-semibold">{inc.title}</span>
+                          <StatusBadge
+                            tone={
+                              inc.status === "resolved"
+                                ? "success"
+                                : inc.severity === "critical"
+                                  ? "danger"
+                                  : "warning"
+                            }
+                          >
+                            {inc.status.toUpperCase()} · {inc.severity.toUpperCase()}
+                          </StatusBadge>
+                          {inc.incidentCenterId ? (
+                            <Badge variant="outline" className="font-mono text-[11px]">
+                              Linked: {inc.incidentCenterId}
+                            </Badge>
+                          ) : null}
+                        </div>
+                        {inc.status !== "resolved" && canManageGovernance ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setResolveIncidentId(inc.id);
+                              setResolveNote("");
+                            }}
+                          >
+                            Mark Resolved
+                          </Button>
+                        ) : null}
                       </div>
-                      {inc.status !== "resolved" && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setResolveIncidentId(inc.id);
-                            setResolveNote("");
-                          }}
-                        >
-                          Mark Resolved
-                        </Button>
-                      )}
+                      <p className="whitespace-pre-line text-xs text-muted-foreground">{inc.message}</p>
+                      <div className="text-[11px] text-muted-foreground">
+                        Posted by {inc.author} · Created {inc.createdAt.slice(0, 16).replace("T", " ")} UTC
+                        {inc.resolvedAt
+                          ? ` · Resolved ${inc.resolvedAt.slice(0, 16).replace("T", " ")} UTC`
+                          : ""}
+                      </div>
                     </div>
-                    <p className="text-xs text-muted-foreground whitespace-pre-line">{inc.message}</p>
-                    <div className="text-[11px] text-muted-foreground">
-                      Posted by {inc.author} · Created {inc.createdAt.slice(0, 16).replace("T", " ")} UTC
-                      {inc.resolvedAt
-                        ? ` · Resolved ${inc.resolvedAt.slice(0, 16).replace("T", " ")} UTC`
-                        : ""}
-                    </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
 
-        {/* Recent governance audit trail */}
+        {/* Governance audit trail with search, domain filter & CSV export */}
         <Card>
-          <CardHeader className="pb-2">
-            <div className="text-sm font-medium">Recent KYB, Rollout & Status Audit Trail</div>
+          <CardHeader className="flex flex-col gap-3 pb-3 md:flex-row md:items-center md:justify-between">
+            <div className="text-sm font-medium">KYB, Rollout &amp; Status Audit Trail</div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-52">
+                <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={auditSearch}
+                  onChange={(e) => setAuditSearch(e.target.value)}
+                  placeholder="Filter audit trail…"
+                  className="h-8 ps-8 pe-7 text-xs"
+                  aria-label="Filter governance audit trail"
+                />
+                {auditSearch ? (
+                  <button
+                    type="button"
+                    onClick={() => setAuditSearch("")}
+                    aria-label="Clear audit search"
+                    className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+              <Select
+                value={auditDomainFilter}
+                onValueChange={(v) => setAuditDomainFilter(v as typeof auditDomainFilter)}
+              >
+                <SelectTrigger className="h-8 w-[145px] text-xs">
+                  <SelectValue placeholder="Domain" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All domains</SelectItem>
+                  <SelectItem value="kyb">KYB</SelectItem>
+                  <SelectItem value="engine_rollout">Engine Rollout</SelectItem>
+                  <SelectItem value="status_page">Status Page</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button variant="outline" size="sm" onClick={handleExportAuditCsv} className="h-8 text-xs">
+                <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {state.auditLog.slice(0, 8).map((entry) => (
-              <div
-                key={entry.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-2 text-xs"
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge tone="muted">{entry.domain}</StatusBadge>
-                  <span className="font-mono font-medium">{entry.action}</span>
-                  <span className="text-muted-foreground">on {entry.targetId}</span>
-                  <span>— {entry.reason}</span>
+            {filteredAudit.length === 0 ? (
+              <p className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">
+                No audit entries match the current filters.
+              </p>
+            ) : (
+              filteredAudit.slice(0, 20).map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-muted/20 px-3 py-2 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge tone="muted">{entry.domain}</StatusBadge>
+                    <span className="font-mono font-medium">{entry.action}</span>
+                    <span className="text-muted-foreground">on {entry.targetId}</span>
+                    <span>— {entry.reason}</span>
+                  </div>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {entry.actor} · {entry.timestamp.slice(0, 16).replace("T", " ")} UTC
+                  </span>
                 </div>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {entry.actor} · {entry.timestamp.slice(0, 16).replace("T", " ")} UTC
-                </span>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
       </PageContent>
 
       {/* KYB Decision Dialog */}
-      <Dialog open={!!kybModal} onOpenChange={(open) => !open && setKybModal(null)}>
+      <Dialog
+        open={!!kybModal}
+        onOpenChange={(open) => {
+          if (!open) {
+            setKybModal(null);
+            setConfirmRejectOpen(false);
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className="font-serif">
               {kybModal ? `${KYB_STATUS_META[kybModal.decision].label} — ${kybModal.item.tenantName}` : ""}
             </DialogTitle>
             <DialogDescription>
@@ -1124,7 +1702,7 @@ export function PlatformKybStatusPage() {
                         />
                         <Label
                           htmlFor={`kyb-doc-${doc.id}`}
-                          className="grid gap-0.5 text-xs font-normal leading-tight cursor-pointer"
+                          className="grid cursor-pointer gap-0.5 text-xs font-normal leading-tight"
                         >
                           <span className="font-medium text-foreground">{doc.label}</span>
                           <span className="font-mono text-[11px] text-muted-foreground">
@@ -1160,6 +1738,7 @@ export function PlatformKybStatusPage() {
               Cancel
             </Button>
             <Button
+              variant={kybModal?.decision === "rejected" ? "destructive" : "default"}
               onClick={handleKybSubmit}
               disabled={
                 kybReason.trim().length < 5 ||
@@ -1173,17 +1752,51 @@ export function PlatformKybStatusPage() {
                     )))
               }
             >
-              Confirm KYB Decision
+              {kybModal?.decision === "rejected" ? "Reject KYB Case…" : "Confirm KYB Decision"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
+      {/* Confirm KYB Reject AlertDialog */}
+      <AlertDialog open={confirmRejectOpen} onOpenChange={setConfirmRejectOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm KYB rejection?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {kybModal
+                ? `Rejecting ${kybModal.item.tenantName} (${kybModal.item.id}) blocks tenant provisioning and records an immutable compliance rejection entry.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep reviewing</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={commitKybDecision}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Confirm Rejection
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Rule Engine Rollout Dialog */}
-      <Dialog open={!!rolloutVersion} onOpenChange={(open) => !open && setRolloutVersion(null)}>
+      <Dialog
+        open={!!rolloutVersion}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRolloutVersion(null);
+            setRolloutError(null);
+            setConfirmRollbackOpen(false);
+          }
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Update Rule Engine Rollout — {rolloutVersion}</DialogTitle>
+            <DialogTitle className="font-serif">
+              Update Rule Engine Rollout — {rolloutVersion}
+            </DialogTitle>
             <DialogDescription>
               Control staged rollout percentage or trigger an immediate rollback to protect live tenant accounts.
             </DialogDescription>
@@ -1193,7 +1806,14 @@ export function PlatformKybStatusPage() {
               <Label>Rollout Stage</Label>
               <Select
                 value={rolloutStage}
-                onValueChange={(v) => setRolloutStage(v as RolloutStage)}
+                onValueChange={(v) => {
+                  const next = v as RolloutStage;
+                  setRolloutStage(next);
+                  if (next === "rolled_back") {
+                    setRolloutPct("0");
+                  }
+                  setRolloutError(null);
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -1213,34 +1833,146 @@ export function PlatformKybStatusPage() {
                 min={0}
                 max={100}
                 value={rolloutPct}
-                onChange={(e) => setRolloutPct(e.target.value)}
+                onChange={(e) => {
+                  setRolloutPct(e.target.value);
+                  setRolloutError(null);
+                }}
                 disabled={rolloutStage === "rolled_back"}
               />
             </div>
             <div className="space-y-1.5">
-              <Label>Change Justification</Label>
+              <Label>Change Justification (minimum 5 characters)</Label>
               <Textarea
                 value={rolloutReason}
-                onChange={(e) => setRolloutReason(e.target.value)}
+                onChange={(e) => {
+                  setRolloutReason(e.target.value);
+                  setRolloutError(null);
+                }}
                 placeholder="Explain soak-test results or rollback trigger..."
                 rows={3}
               />
             </div>
+            {rolloutError ? (
+              <p role="alert" className="text-[11px] font-medium text-destructive">
+                {rolloutError}
+              </p>
+            ) : null}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRolloutVersion(null)}>
               Cancel
             </Button>
-            <Button onClick={handleRolloutSubmit}>Apply Rollout Change</Button>
+            <Button
+              variant={rolloutStage === "rolled_back" ? "destructive" : "default"}
+              onClick={handleRolloutSubmit}
+            >
+              {rolloutStage === "rolled_back" ? "Rollback Engine…" : "Apply Rollout Change"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Confirm Engine Rollback AlertDialog */}
+      <AlertDialog open={confirmRollbackOpen} onOpenChange={setConfirmRollbackOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm rule engine rollback?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Rolling back {rolloutVersion} drops fleet traffic to 0% immediately and logs a rollback audit event.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={commitRolloutChange}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Confirm Rollback (0%)
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Unpin Tenant Dialog */}
+      <Dialog
+        open={!!unpinTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setUnpinTarget(null);
+            setUnpinReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="font-serif">
+              Unpin {unpinTarget?.tenantLabel}
+            </DialogTitle>
+            <DialogDescription>
+              Remove {unpinTarget?.tenantLabel} from {unpinTarget?.version} so it follows the standard fleet rollout stage.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Audit Reason (minimum 5 characters)</Label>
+            <Textarea
+              value={unpinReason}
+              onChange={(e) => setUnpinReason(e.target.value)}
+              placeholder="e.g. Canary verification complete, moving to GA fleet"
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setUnpinTarget(null)}>
+              Cancel
+            </Button>
+            <Button disabled={unpinReason.trim().length < 5} onClick={handleConfirmUnpin}>
+              Confirm Unpin
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Component Outage AlertDialog */}
+      <AlertDialog
+        open={!!pendingOutage}
+        onOpenChange={(open) => {
+          if (!open) setPendingOutage(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Declare component outage?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingOutage
+                ? `Setting "${pendingOutage.componentName}" to ${HEALTH_META[pendingOutage.nextStatus].label} updates the public status feed immediately for all tenant consoles and trader portals.`
+                : ""}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (pendingOutage) {
+                  commitComponentStatusChange(
+                    pendingOutage.componentId,
+                    pendingOutage.nextStatus,
+                  );
+                }
+                setPendingOutage(null);
+              }}
+            >
+              Confirm Outage Status
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Publish Status Incident Dialog */}
       <Dialog open={incidentOpen} onOpenChange={setIncidentOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Publish Status Page Incident</DialogTitle>
+            <DialogTitle className="font-serif">Publish Status Page Incident</DialogTitle>
             <DialogDescription>
               Post a customer-visible advisory to the platform status feed and automatically flag the impacted component.
             </DialogDescription>
@@ -1254,7 +1986,7 @@ export function PlatformKybStatusPage() {
                 placeholder="e.g. Delayed MT5 order-sync telemetry in EU-West"
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Severity</Label>
                 <Select
@@ -1313,7 +2045,7 @@ export function PlatformKybStatusPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Resolve Incident {resolveIncidentId}</DialogTitle>
+            <DialogTitle className="font-serif">Resolve Incident {resolveIncidentId}</DialogTitle>
             <DialogDescription>
               Provide a closing root-cause note for tenants and restore affected components to Operational.
             </DialogDescription>

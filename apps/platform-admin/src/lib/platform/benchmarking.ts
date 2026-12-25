@@ -30,7 +30,6 @@
  * empty cohort reads as "no data" rather than "instant pass".
  */
 
-import { formatCurrencyValue } from "@pfaas/platform-core";
 import {
   getTenantChallenges,
   getTenantPayouts,
@@ -100,8 +99,8 @@ export const BENCHMARK_METRICS: Record<BenchmarkMetricKey, BenchmarkMetricDef> =
     label: "Avg evaluation duration",
     unit: "days elapsed, in-progress",
     higherIsBetter: false,
-    industry: 45,
-    planTargets: { starter: 60, growth: 45, scale: 30, enterprise: 20 },
+    industry: 18,
+    planTargets: { starter: 24, growth: 18, scale: 14, enterprise: 10 },
     format: (v) => v.toFixed(1),
     gap: (v) => signed(v, 1),
     why: "Mean days elapsed on in-progress evaluations. Faster is not automatically better — very short runs can mean thin evaluation, very long runs mean capital sits locked up.",
@@ -259,7 +258,7 @@ function monthKey(iso: string): number {
 }
 
 function monthLabel(key: number): string {
-  return new Date(Math.floor(key / 12), key % 12, 1).toLocaleDateString(
+  return new Date(Date.UTC(Math.floor(key / 12), key % 12, 1)).toLocaleDateString(
     "en-US",
     { month: "short", timeZone: "UTC" },
   );

@@ -8,12 +8,14 @@
  * API/seat/storage SLA overrides. Persists directly to `tenant-store`.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { useTenants } from "@/lib/platform/tenant-store";
+import { usePlans } from "@/lib/platform/plan-catalog-store";
 import type { TenantContext } from "@/lib/platform/types";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +39,6 @@ import {
 } from "@/components/ui/dialog";
 import {
   PLAN_BASE_PRICES,
-  effectiveMonthlyPrice,
   daysUntilRenewal,
   renewalStatus,
   effectiveEntitlements,
@@ -50,15 +51,57 @@ import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
-  FileSpreadsheet,
   DollarSign,
   CalendarClock,
   ShieldCheck,
   Sliders,
   Plus,
   Building2,
+  Lock,
+  RotateCcw,
+  Sparkles,
 } from "lucide-react";
+
+const KYC_LABEL_MAP: Record<string, string> = {
+  "int-006": "Persona",
+  persona: "Persona",
+  "int-007": "Sumsub",
+  sumsub: "Sumsub",
+  veriff: "Veriff",
+  onfido: "Onfido",
+  manual: "Manual review",
+  none: "Unconfigured",
+  "": "Unconfigured",
+};
+
+function normalizeKycValue(raw?: string): string {
+  if (!raw) return "none";
+  const key = raw.toLowerCase();
+  if (key === "int-006") return "persona";
+  if (key === "int-007") return "sumsub";
+  if (key === "persona" || key === "sumsub" || key === "veriff" || key === "onfido" || key === "manual") {
+    return key;
+  }
+  return "none";
+}
+
+function formatKycLabel(raw?: string): string {
+  if (!raw) return "Unconfigured";
+  return KYC_LABEL_MAP[raw.toLowerCase()] ?? raw;
+}
+
+function formatUtcDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  return d.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 const RENEWAL_META: Record<
   RenewalStatus,
@@ -73,10 +116,30 @@ const RENEWAL_META: Record<
 
 export function TenantContractsPage() {
   const { router, navigate, user } = usePlatform();
-  const canEditContracts = can(["*", "platform.tenants.write", "platform.billing.*"], user);
-  const canCreateTenant = can(["*", "platform.tenants.write"], user);
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canEditContracts =
+    !isReadOnlyRole && can(["*", "platform.tenants.manage", "platform.billing.*"], user);
+  const canCreateTenant =
+    !isReadOnlyRole && can(["*", "platform.tenants.manage"], user);
+
   const tenants = useTenants();
+  const plans = usePlans();
   const tenantFilterId = router.params.tenant || "";
+
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
+
+  const catalogPriceOf = useMemo(() => {
+    const map: Record<string, number> = { ...PLAN_BASE_PRICES };
+    for (const p of plans) {
+      map[p.id] = p.priceMonthly;
+    }
+    return (planId: TenantContext["plan"]): number =>
+      map[planId] ?? PLAN_BASE_PRICES[planId] ?? 0;
+  }, [plans]);
 
   const { data: hydrated, loading, error, retry } = useAsyncMock(
     () => mockAsync(() => true, { delayMs: 250 }),
@@ -85,6 +148,7 @@ export function TenantContractsPage() {
 
   const [planFilter, setPlanFilter] = useState<string>("all");
   const [renewalFilter, setRenewalFilter] = useState<string>("all");
+  const [residencyFilter, setResidencyFilter] = useState<string>("all");
 
   const [editing, setEditing] = useState<TenantContext | null>(null);
   const [plan, setPlan] = useState<TenantContext["plan"]>("growth");
@@ -116,18 +180,55 @@ export function TenantContractsPage() {
     [tenants],
   );
 
-  const summary = useMemo(() => summarizeTenantContracts(tenants), [tenants]);
+  const summary = useMemo(
+    () => summarizeTenantContracts(tenants, nowMs ?? 0),
+    [tenants, nowMs],
+  );
+
+  const effectiveMrrOf = (t: Pick<TenantContext, "plan" | "priceOverride" | "discountPct">): number => {
+    const hasOverride =
+      typeof t.priceOverride === "number" &&
+      Number.isFinite(t.priceOverride) &&
+      t.priceOverride > 0;
+    const anchor = hasOverride ? (t.priceOverride as number) : catalogPriceOf(t.plan);
+    const pct =
+      typeof t.discountPct === "number" && Number.isFinite(t.discountPct)
+        ? Math.max(0, Math.min(100, t.discountPct))
+        : 0;
+    return Math.round(anchor * (1 - pct / 100));
+  };
+
+  const liveContractedMrr = useMemo(
+    () => roster.reduce((sum, t) => sum + effectiveMrrOf(t), 0),
+    [roster, catalogPriceOf],
+  );
 
   const rows = useMemo(() => {
     return roster.filter((t) => {
       if (tenantFilterId && t.id !== tenantFilterId) return false;
       if (planFilter !== "all" && t.plan !== planFilter) return false;
-      if (renewalFilter !== "all" && renewalStatus(t.contract?.renewsAt) !== renewalFilter) {
-        return false;
+      if (residencyFilter === "pinned" && !t.region) return false;
+      if (residencyFilter === "unpinned" && Boolean(t.region)) return false;
+      if (renewalFilter !== "all") {
+        const st = renewalStatus(t.contract?.renewsAt, nowMs ?? 0);
+        if (renewalFilter === "attention") {
+          if (st !== "expiring_soon" && st !== "expired") return false;
+        } else if (st !== renewalFilter) {
+          return false;
+        }
       }
       return true;
     });
-  }, [roster, tenantFilterId, planFilter, renewalFilter]);
+  }, [roster, tenantFilterId, planFilter, residencyFilter, renewalFilter, nowMs]);
+
+  const hasActiveFilters =
+    planFilter !== "all" || renewalFilter !== "all" || residencyFilter !== "all";
+
+  const resetFilters = () => {
+    setPlanFilter("all");
+    setRenewalFilter("all");
+    setResidencyFilter("all");
+  };
 
   const openEditor = (t: TenantContext) => {
     if (!canEditContracts) return;
@@ -142,7 +243,7 @@ export function TenantContractsPage() {
     setRenewsAt(t.contract?.renewsAt?.slice(0, 10) ?? "");
     setContractTerm(t.contract?.term ?? "Annual");
     setRegion(t.region ?? "unpinned");
-    setKycProvider(t.kycProvider ?? "none");
+    setKycProvider(normalizeKycValue(t.kycProvider));
     setSeats(String(eff.seats));
     setRateTier(eff.rateTier);
     setSupportTier(eff.supportTier);
@@ -170,6 +271,15 @@ export function TenantContractsPage() {
       toast({
         title: "Invalid commercial pricing",
         description: "Price override must be ≥ 0 and discount must be 0–100%.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (startedAt && renewsAt && new Date(renewsAt).getTime() < new Date(startedAt).getTime()) {
+      toast({
+        title: "Invalid contract dates",
+        description: "Renewal date must be on or after the contract start date.",
         variant: "destructive",
       });
       return;
@@ -228,9 +338,9 @@ export function TenantContractsPage() {
       contractTerm: editing.contract?.term ?? "Monthly",
       priceOverrideUsd: editing.priceOverride ?? 0,
       discountPct: editing.discountPct ?? 0,
-      effectiveMrrUsd: effectiveMonthlyPrice(editing),
+      effectiveMrrUsd: effectiveMrrOf(editing),
       region: editing.region ?? "unpinned",
-      kycProvider: editing.kycProvider ?? "none",
+      kycProvider: normalizeKycValue(editing.kycProvider),
       taxId: editing.taxId ?? "",
       renewsAt: editing.contract?.renewsAt?.slice(0, 10) ?? "",
       seats: currentEff.seats,
@@ -241,7 +351,7 @@ export function TenantContractsPage() {
       eventsPerDay: currentEff.eventsPerDay,
     };
 
-    const nextEffectiveMrr = effectiveMonthlyPrice({
+    const nextEffectiveMrr = effectiveMrrOf({
       plan,
       priceOverride: parsedOverride,
       discountPct: parsedDiscount,
@@ -314,9 +424,9 @@ export function TenantContractsPage() {
       key: "mrr",
       header: "Contracted MRR",
       numeric: true,
-      sortValue: (t) => effectiveMonthlyPrice(t),
+      sortValue: (t) => effectiveMrrOf(t),
       cell: (t) => {
-        const mrr = effectiveMonthlyPrice(t);
+        const mrr = effectiveMrrOf(t);
         const hasCustom = Boolean(t.priceOverride && t.priceOverride > 0);
         return (
           <div className="text-end whitespace-nowrap">
@@ -326,7 +436,7 @@ export function TenantContractsPage() {
             <div className="text-[11px] text-muted-foreground tabular-nums">
               {hasCustom
                 ? `Override${t.discountPct ? ` · −${t.discountPct}%` : ""}`
-                : `Catalog $${PLAN_BASE_PRICES[t.plan].toLocaleString()}`}
+                : `Catalog $${catalogPriceOf(t.plan).toLocaleString()}`}
             </div>
           </div>
         );
@@ -337,15 +447,15 @@ export function TenantContractsPage() {
       header: "Renewal",
       sortValue: (t) => (t.contract?.renewsAt ? new Date(t.contract.renewsAt).getTime() : 0),
       cell: (t) => {
-        const st = renewalStatus(t.contract?.renewsAt);
-        const days = daysUntilRenewal(t.contract?.renewsAt);
+        const st = nowMs !== null ? renewalStatus(t.contract?.renewsAt, nowMs) : (t.contract?.renewsAt ? "healthy" : "unconfigured");
+        const days = nowMs !== null ? daysUntilRenewal(t.contract?.renewsAt, nowMs) : null;
         const meta = RENEWAL_META[st];
         return (
           <div className="space-y-0.5 whitespace-nowrap">
             <StatusBadge tone={meta.tone}>{meta.label}</StatusBadge>
             <div className="text-[11px] text-muted-foreground tabular-nums">
               {t.contract?.renewsAt
-                ? `${new Date(t.contract.renewsAt).toLocaleDateString()}${
+                ? `${formatUtcDate(t.contract.renewsAt)}${
                     days !== null ? ` (${days >= 0 ? `${days}d left` : `${Math.abs(days)}d overdue`})` : ""
                   }`
                 : "No renewal date"}
@@ -381,8 +491,8 @@ export function TenantContractsPage() {
           <span className={t.region ? "text-foreground" : "text-amber-600 dark:text-amber-400"}>
             {t.region ? regionLabel(t.region) : "Unpinned"}
           </span>
-          <div className="text-[11px] text-muted-foreground capitalize">
-            KYC: {t.kycProvider || "Unconfigured"}
+          <div className="text-[11px] text-muted-foreground">
+            KYC: {formatKycLabel(t.kycProvider)}
             {t.taxId ? ` · Tax ${t.taxId}` : ""}
           </div>
         </div>
@@ -423,41 +533,89 @@ export function TenantContractsPage() {
     },
   ];
 
+  const attentionCount = nowMs !== null ? summary.expiringSoonCount + summary.expiredCount : 0;
+
   return (
     <Page>
-      <PageHeader
-        title="Contracts, Quotas & SLA Entitlements"
-        description="Govern master service agreements, custom pricing & discounts, renewal dates, data residency pins, and tenant API/seat quotas."
-        icon={FileSpreadsheet}
-        actions={
-          <div className="flex items-center gap-2">
+      <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                nowMs !== null && summary.expiredCount > 0
+                  ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                  : attentionCount > 0 || summary.unpinnedResidencyCount > 0
+                    ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                    : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  nowMs !== null && summary.expiredCount > 0
+                    ? "bg-rose-500"
+                    : attentionCount > 0 || summary.unpinnedResidencyCount > 0
+                      ? "bg-amber-500"
+                      : "bg-emerald-500",
+                )}
+              />
+              {nowMs !== null && summary.expiredCount > 0
+                ? `${summary.expiredCount} expired contract${summary.expiredCount === 1 ? "" : "s"}`
+                : attentionCount > 0
+                  ? `${attentionCount} renewal${attentionCount === 1 ? "" : "s"} due ≤30d`
+                  : "Contracts current"}
+            </span>
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {summary.totalTenants} governed firm{summary.totalTenants === 1 ? "" : "s"}
+            </span>
             {!canEditContracts ? (
-              <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-                Read-only view
+              <Badge variant="outline" className="gap-1 text-[10px]">
+                <Lock className="h-3 w-3" /> Read-only
               </Badge>
             ) : null}
-            {tenantFilterId ? (
-              <Button
-                variant="outline"
-                size="sm"
-                className="whitespace-nowrap shrink-0"
-                onClick={() => navigate("tenant-contracts")}
-              >
-                Show all tenants
-              </Button>
-            ) : null}
-            {canCreateTenant ? (
-              <Button
-                size="sm"
-                className="whitespace-nowrap shrink-0"
-                onClick={() => navigate("create-tenant")}
-              >
-                <Plus className="h-3.5 w-3.5 me-1" /> Provision firm
-              </Button>
-            ) : null}
           </div>
-        }
-      />
+          <div>
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+              Contracts, Quotas &amp; SLA Entitlements
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Govern master service agreements, custom pricing &amp; discounts, renewal dates, data residency pins, and tenant API/seat quotas.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+          {tenantFilterId ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs whitespace-nowrap shrink-0"
+              onClick={() => navigate("tenant-contracts")}
+            >
+              Show all tenants
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("ai-copilot")}
+            className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+          </Button>
+          {canCreateTenant ? (
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap shrink-0"
+              onClick={() => navigate("create-tenant")}
+            >
+              <Plus className="h-3.5 w-3.5" /> Provision firm
+            </Button>
+          ) : null}
+        </div>
+      </header>
+
       <PageContent>
         <PageAsyncBoundary
           loading={loading}
@@ -466,54 +624,100 @@ export function TenantContractsPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading tenant contracts…"
         >
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard
-              label="Contracted MRR"
-              value={formatCurrency(summary.contractedMrr)}
-              icon={DollarSign}
-              tone="positive"
-              deltaLabel={`${summary.customPricedCount} custom MSA pricing`}
-            />
-            <MetricCard
-              label="Renewals ≤30d / Expired"
-              value={summary.expiringSoonCount + summary.expiredCount}
-              icon={CalendarClock}
-              tone={
-                summary.expiredCount > 0
-                  ? "negative"
-                  : summary.expiringSoonCount > 0
-                    ? "warning"
-                    : "positive"
-              }
-              deltaLabel={`${summary.unconfiguredContractCount} without renewal date`}
+          <section
+            aria-label="Contract and entitlement metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Contracted MRR</span>
+                <DollarSign className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {formatCurrency(liveContractedMrr)}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {summary.customPricedCount} custom MSA pricing
+              </p>
+            </div>
+
+            <button
+              type="button"
               onClick={() =>
-                setRenewalFilter((prev) =>
-                  prev === "expiring_soon" ? "all" : "expiring_soon",
-                )
+                setRenewalFilter((prev) => (prev === "attention" ? "all" : "attention"))
               }
-            />
-            <MetricCard
-              label="Unpinned Residency"
-              value={summary.unpinnedResidencyCount}
-              icon={ShieldCheck}
-              tone={summary.unpinnedResidencyCount > 0 ? "warning" : "positive"}
-              deltaLabel={
-                summary.unpinnedResidencyCount > 0
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                renewalFilter === "attention" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Renewals ≤30d / Expired</span>
+                <CalendarClock
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    nowMs !== null && summary.expiredCount > 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : attentionCount > 0
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {nowMs !== null ? attentionCount : "—"}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {summary.unconfiguredContractCount} without renewal date
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setResidencyFilter((prev) => (prev === "unpinned" ? "all" : "unpinned"))
+              }
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+                residencyFilter === "unpinned" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Unpinned Residency</span>
+                <ShieldCheck
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    summary.unpinnedResidencyCount > 0
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {summary.unpinnedResidencyCount}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {summary.unpinnedResidencyCount > 0
                   ? "Requires region assignment"
-                  : "All firms pinned"
-              }
-            />
-            <MetricCard
-              label="Governed Firms"
-              value={summary.totalTenants}
-              icon={Building2}
-              deltaLabel="Across all lifecycle stages"
-              onClick={() => {
-                setPlanFilter("all");
-                setRenewalFilter("all");
-              }}
-            />
-          </div>
+                  : "All firms pinned"}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Governed Firms</span>
+                <Building2 className="h-4 w-4 shrink-0 text-primary" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {summary.totalTenants}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Across all lifecycle stages</p>
+            </button>
+          </section>
 
           <DataTable
             columns={columns}
@@ -521,10 +725,12 @@ export function TenantContractsPage() {
             rowKey={(t) => t.id}
             searchPlaceholder="Search firm, owner, tax ID, KYC provider…"
             searchableText={(t) =>
-              `${t.name} ${t.id} ${t.owner ?? ""} ${t.taxId ?? ""} ${t.kycProvider ?? ""} ${t.region ?? ""}`
+              `${t.name} ${t.id} ${t.owner ?? ""} ${t.taxId ?? ""} ${t.kycProvider ?? ""} ${formatKycLabel(t.kycProvider)} ${t.region ?? ""}`
             }
             pageSize={10}
-            onRowClick={(t) => openEditor(t)}
+            onRowClick={(t) =>
+              canEditContracts ? openEditor(t) : navigate("tenant-detail", { id: t.id })
+            }
             exportCsv={{
               filename: "tenant-contracts-entitlements",
               headers: [
@@ -554,7 +760,7 @@ export function TenantContractsPage() {
                   t.name,
                   t.plan,
                   t.billingCycle ?? "monthly",
-                  String(effectiveMonthlyPrice(t)),
+                  String(effectiveMrrOf(t)),
                   String(t.priceOverride ?? 0),
                   String(t.discountPct ?? 0),
                   t.contract?.startedAt ?? "",
@@ -579,10 +785,11 @@ export function TenantContractsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All plans</SelectItem>
-                    <SelectItem value="starter">Starter</SelectItem>
-                    <SelectItem value="growth">Growth</SelectItem>
-                    <SelectItem value="scale">Scale</SelectItem>
-                    <SelectItem value="enterprise">Enterprise</SelectItem>
+                    {plans.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
                 <Select value={renewalFilter} onValueChange={setRenewalFilter}>
@@ -591,6 +798,7 @@ export function TenantContractsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All renewal states</SelectItem>
+                    <SelectItem value="attention">Needs attention (≤30d / Expired)</SelectItem>
                     <SelectItem value="healthy">Active (&gt;60d)</SelectItem>
                     <SelectItem value="upcoming">60d window</SelectItem>
                     <SelectItem value="expiring_soon">Expiring ≤30d</SelectItem>
@@ -598,6 +806,26 @@ export function TenantContractsPage() {
                     <SelectItem value="unconfigured">Unconfigured</SelectItem>
                   </SelectContent>
                 </Select>
+                <Select value={residencyFilter} onValueChange={setResidencyFilter}>
+                  <SelectTrigger className="h-8 w-36 text-xs" aria-label="Filter by residency">
+                    <SelectValue placeholder="Residency" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All residency</SelectItem>
+                    <SelectItem value="pinned">Pinned</SelectItem>
+                    <SelectItem value="unpinned">Unpinned</SelectItem>
+                  </SelectContent>
+                </Select>
+                {hasActiveFilters ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-8 gap-1 px-2.5 text-xs"
+                    onClick={resetFilters}
+                  >
+                    <RotateCcw className="h-3 w-3" /> Reset
+                  </Button>
+                ) : null}
               </div>
             }
             emptyTitle="No contracts match filters"
@@ -628,10 +856,11 @@ export function TenantContractsPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="starter">Starter ($890/mo)</SelectItem>
-                    <SelectItem value="growth">Growth ($1,900/mo)</SelectItem>
-                    <SelectItem value="scale">Scale ($4,900/mo)</SelectItem>
-                    <SelectItem value="enterprise">Enterprise ($12,000/mo)</SelectItem>
+                    {plans.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name} (${p.priceMonthly.toLocaleString()}/mo)
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -676,7 +905,7 @@ export function TenantContractsPage() {
                   min={0}
                   value={priceOverride}
                   onChange={(e) => setPriceOverride(e.target.value)}
-                  placeholder={`0 = catalog ($${PLAN_BASE_PRICES[plan]})`}
+                  placeholder={`0 = catalog ($${catalogPriceOf(plan).toLocaleString()})`}
                 />
               </div>
               <div className="space-y-1.5">
@@ -750,6 +979,7 @@ export function TenantContractsPage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">Unconfigured</SelectItem>
+                    <SelectItem value="manual">Manual review</SelectItem>
                     <SelectItem value="persona">Persona</SelectItem>
                     <SelectItem value="sumsub">Sumsub</SelectItem>
                     <SelectItem value="veriff">Veriff</SelectItem>
@@ -872,16 +1102,18 @@ export function TenantContractsPage() {
         beforeState={pendingCommit?.beforeState}
         afterState={pendingCommit?.afterState}
         onExecute={(reason) => {
-          if (!pendingCommit) return;
+          const commit = pendingCommit;
+          if (!commit) return;
           saveTenantCommercialTerms(
-            pendingCommit.tenant,
-            pendingCommit.terms,
+            commit.tenant,
+            commit.terms,
             `${user.name}${reason ? ` (${reason})` : ""}`,
           );
           toast({
             title: "Contract & entitlements updated",
-            description: `Saved commercial terms and SLA quotas for ${pendingCommit.tenant.name} (2FA verified & audited).`,
+            description: `Saved commercial terms and SLA quotas for ${commit.tenant.name} (2FA verified & audited).`,
           });
+          setPendingCommit(null);
         }}
       />
     </Page>

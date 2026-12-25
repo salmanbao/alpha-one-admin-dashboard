@@ -54,6 +54,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { useTenants, updateTenant, readTenants } from "@/lib/platform/tenant-store";
 import { recordAudit } from "@/lib/platform/console-store";
 import { openRun, finishRun } from "@/lib/platform/onboarding-runs-store";
@@ -96,7 +98,7 @@ import { CURRENCIES } from "@/lib/platform/currency";
 import { TIMEZONES, LOCALES } from "@/lib/platform/timezones";
 import { useProvisioningStore } from "@/lib/platform/provisioning-saga";
 import type { TenantContext } from "@/lib/platform/types";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -140,7 +142,10 @@ import {
   Activity,
   Search,
   History,
+  Lock,
   Pencil,
+  Sparkles,
+  X,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -318,14 +323,46 @@ function ConfirmDialog({
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
 
+function formatUtcTimestamp(iso: string, mounted: boolean, mode: "datetime" | "time" = "datetime"): string {
+  if (!mounted) return mode === "time" ? "—" : iso.slice(0, 10);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  if (mode === "time") {
+    return `${d.toLocaleTimeString("en-US", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" })} UTC`;
+  }
+  return `${d.toLocaleString("en-US", {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })} UTC`;
+}
+
 export function GoLiveWizardPage() {
   const { navigate, registerTenant, pushNotification, user, router } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canManageTenants = !isReadOnlyRole && can("platform.tenants.manage", user);
+
   const progress = useGoLive();
   const tenants = useTenants();
   const overrides = useIntegrationOverrides();
   const riskMap = useRiskParams();
   const plans = usePlans();
   const { jobs } = useProvisioningStore();
+
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  const runOpenedRef = useRef(false);
+  const ensureRunOpened = () => {
+    if (!canManageTenants || runOpenedRef.current) return;
+    runOpenedRef.current = true;
+    openRun("go-live");
+  };
 
   const actor = user?.name ?? "Console operator";
   const tenant = progress.tenantId
@@ -380,16 +417,12 @@ export function GoLiveWizardPage() {
   /* ---- P1-a advanced plan overrides ---- */
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  // UC-P3 — open a time-to-value run so stage entries stamp; an
-  // unfinished run resumes with its original startedAt instead.
-  useEffect(() => {
-    openRun("go-live");
-  }, []);
-
   // P1-d — `?view=go-live-wizard&tenant=<id>` preselects existing mode
   // and parks the run on step ② (AGENTS #51). An explicit deep link is a
   // deliberate fresh start, so the Resume/Discard prompt stays
   // suppressed; without the param, a stored draft becomes that prompt.
+  // NOTE: Do NOT call openRun("go-live") on read-only mount — wait until
+  // the operator actually starts editing or saving.
   useEffect(() => {
     const deepTenantId = router.params.tenant;
     if (!deepTenantId) {
@@ -404,21 +437,21 @@ export function GoLiveWizardPage() {
       }
       return;
     }
-    const target = readTenants().find((t) => t.id === deepTenantId);
+    const target = readTenants().find((t) => t.id === deepTenantId && t.id !== "platform");
     if (!target) return;
     setMode("existing");
     setForm((f) => ({ ...f, existingId: target.id }));
-    const p = readGoLive();
-    if (p.tenantId === target.id) {
-      if (p.step === 0) patchGoLive({ tenantId: target.id, step: 1 });
-    } else {
-      // The run on record belongs to a different tenant (or none) — it
-      // cannot be resumed against this one.
-      resetGoLive();
-      patchGoLive({ tenantId: target.id, step: 1 });
+    if (canManageTenants) {
+      const p = readGoLive();
+      if (p.tenantId === target.id) {
+        if (p.step === 0) patchGoLive({ tenantId: target.id, step: 1 });
+      } else {
+        resetGoLive();
+        patchGoLive({ tenantId: target.id, step: 1 });
+      }
     }
     setPendingDraft(null);
-  }, [router.params.tenant]);
+  }, [router.params.tenant, canManageTenants]);
 
   const isDirty = useMemo(
     () =>
@@ -430,7 +463,8 @@ export function GoLiveWizardPage() {
   // typed input (P1-b). Best-effort: saveGoLiveDraft swallows storage
   // failures so typing never breaks in private-mode/quota browsers.
   useEffect(() => {
-    if (!isDirty || pendingDraft || progress.done) return;
+    if (!isDirty || pendingDraft || progress.done || !canManageTenants) return;
+    ensureRunOpened();
     const timer = window.setTimeout(() => {
       const savedAt = new Date().toISOString();
       saveGoLiveDraft<GoLiveForm, TenantRiskParams>({
@@ -515,6 +549,7 @@ export function GoLiveWizardPage() {
   );
 
   const filteredTenants = tenants.filter((t) => {
+    if (t.id === "platform") return false;
     if (!showAllTenants && (t.status === "active" || t.status === "terminated")) return false;
     const q = tenantSearch.trim().toLowerCase();
     return !q || t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q);
@@ -615,7 +650,8 @@ export function GoLiveWizardPage() {
   /* ---- P0-a idempotent save plumbing ---- */
 
   const guarded = (fn: () => void) => {
-    if (savingRef.current) return;
+    if (!canManageTenants || savingRef.current) return;
+    ensureRunOpened();
     savingRef.current = true;
     setIsSaving(true);
     try {
@@ -639,9 +675,7 @@ export function GoLiveWizardPage() {
   const resetRunState = () => {
     resetGoLive();
     clearGoLiveDraft();
-    // UC-P3 — if the previous attempt already finished, the next one
-    // gets its own time-to-value run (an unfinished one just resumes).
-    openRun("go-live");
+    runOpenedRef.current = false;
     setMode("new");
     setForm(INITIAL_FORM);
     clearDrafts();
@@ -656,6 +690,7 @@ export function GoLiveWizardPage() {
   };
 
   const restart = () => {
+    if (!canManageTenants) return;
     // P1-f — confirm only when there IS progress to destroy.
     if (progress.completed.length > 0 || progress.tenantId) {
       setConfirmRestart(true);
@@ -666,6 +701,7 @@ export function GoLiveWizardPage() {
   };
 
   const doRestart = () => {
+    if (!canManageTenants) return;
     setConfirmRestart(false);
     resetRunState();
     toast({ title: "Wizard restarted", description: "Progress reset — saved settings in the target stores are kept." });
@@ -674,6 +710,7 @@ export function GoLiveWizardPage() {
   /** Orphaned run — swap the dead tenant for a live one without a full
    *  three-click detour through Restart → mode toggle → search. */
   const pickAnotherTenant = () => {
+    if (!canManageTenants) return;
     resetRunState();
     setMode("existing");
     toast({ title: "Pick a tenant", description: "Progress reset — choose the firm this run should continue on." });
@@ -693,6 +730,7 @@ export function GoLiveWizardPage() {
   };
 
   const discardDraft = () => {
+    if (!canManageTenants) return;
     clearGoLiveDraft();
     setDraftSavedAt(null);
     setPendingDraft(null);
@@ -916,11 +954,21 @@ export function GoLiveWizardPage() {
     guarded(() => {
       if (!tenant || !kycValue) return;
       const before = kycValue !== "manual" ? integrationStatus(kycValue) : "connected";
-      if (kycValue !== "manual") {
-        const prev = overrides[kycValue]?.assignedTenants ?? [];
-        setIntegrationOverride(kycValue, {
-          assignedTenants: prev.includes(tenant.id) ? prev : [...prev, tenant.id],
-        });
+      // Unassign any previously assigned KYC provider when switching so the
+      // tenant never stays attached to two KYC providers at once.
+      const kycIntegrationIds = KYC_OPTIONS.filter((o) => o.id !== "manual").map((o) => o.id);
+      for (const kycId of kycIntegrationIds) {
+        const prev = overrides[kycId]?.assignedTenants ?? [];
+        const hasTenant = prev.includes(tenant.id);
+        if (kycId === kycValue && !hasTenant) {
+          setIntegrationOverride(kycId, {
+            assignedTenants: [...prev, tenant.id],
+          });
+        } else if (kycId !== kycValue && hasTenant) {
+          setIntegrationOverride(kycId, {
+            assignedTenants: prev.filter((id) => id !== tenant.id),
+          });
+        }
       }
       updateTenant(tenant.id, { kycProvider: kycValue });
       const recorded = recordOnce({
@@ -1077,7 +1125,8 @@ export function GoLiveWizardPage() {
 
   const executeGoLive = () => {
     setConfirmGoLive(false);
-    if (!tenant || goLiveLoggedRef.current) return;
+    if (!canManageTenants || !tenant || goLiveLoggedRef.current) return;
+    ensureRunOpened();
     goLiveLoggedRef.current = true;
     // liveAt is stamped once — first activation only — so days-to-live
     // measures the firm's FIRST go-live (UC-P3).
@@ -1092,7 +1141,7 @@ export function GoLiveWizardPage() {
       tenantId: tenant.id,
       // P2-2 — a firm going live is business-significant.
       severity: "warning",
-      detail: `Status → active · plan ${planLabel(tenant.plan)} · KYC ${integrationName(tenant.kycProvider || "manual")} · ${assignedIds.length} connector(s) · risk ${storedRisk.dailyLoss}/${storedRisk.maxDd}/${storedRisk.profitTarget}/${storedRisk.minDays}${
+      detail: `Status → active · plan ${planLabel(tenant.plan)} · KYC ${integrationName(tenant.kycProvider || "manual")} · ${assignedConnectorIds.length} connector(s) · risk ${storedRisk.dailyLoss}/${storedRisk.maxDd}/${storedRisk.profitTarget}/${storedRisk.minDays}${
         readinessGaps.length
           ? ` · readiness gaps accepted: ${readinessGaps.map((g) => g.label).join(", ")}`
           : ""
@@ -1281,9 +1330,19 @@ export function GoLiveWizardPage() {
                       value={tenantSearch}
                       onChange={(e) => setTenantSearch(e.target.value)}
                       placeholder="Search by name or slug…"
-                      className="h-9 ps-8"
+                      className="h-9 ps-8 pe-8"
                       aria-label="Search tenants"
                     />
+                    {tenantSearch ? (
+                      <button
+                        type="button"
+                        onClick={() => setTenantSearch("")}
+                        aria-label="Clear tenant search"
+                        className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    ) : null}
                   </div>
                   <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                     <Checkbox
@@ -1868,17 +1927,19 @@ export function GoLiveWizardPage() {
           <span className="font-medium">Unsaved draft found</span> —{" "}
           {pendingDraft.form.name || pendingDraft.form.existingId || "Untitled firm"}, step{" "}
           {Math.min(pendingDraft.step + 1, STEP_META.length)} of {STEP_META.length}, saved{" "}
-          {new Date(pendingDraft.savedAt).toLocaleString()}.
+          {formatUtcTimestamp(pendingDraft.savedAt, mounted)}.
         </p>
       </div>
-      <div className="flex items-center gap-2">
-        <Button size="sm" onClick={resumeDraft} className="gap-1">
-          <History className="h-3.5 w-3.5" aria-hidden /> Resume draft
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setConfirmDiscardDraft(true)}>
-          Discard
-        </Button>
-      </div>
+      {canManageTenants ? (
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={() => { ensureRunOpened(); resumeDraft(); }} className="gap-1">
+            <History className="h-3.5 w-3.5" aria-hidden /> Resume draft
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirmDiscardDraft(true)}>
+            Discard
+          </Button>
+        </div>
+      ) : null}
     </div>
   ) : draftSavedAt ? (
     <div
@@ -1888,38 +1949,150 @@ export function GoLiveWizardPage() {
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <History className="h-3.5 w-3.5" aria-hidden />
         Draft saved · step {step + 1} of {STEP_META.length} · last edited{" "}
-        {new Date(draftSavedAt).toLocaleTimeString()}
+        {formatUtcTimestamp(draftSavedAt, mounted, "time")}
       </p>
-      <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setConfirmDiscardDraft(true)}>
-        Discard draft
-      </Button>
+      {canManageTenants ? (
+        <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setConfirmDiscardDraft(true)}>
+          Discard draft
+        </Button>
+      ) : null}
     </div>
   ) : null;
 
+  const readinessPassed = readiness.filter((r) => r.ok).length;
+
   return (
     <Page>
-      <PageHeader
-        title="Go-Live Wizard"
-        description="Stand a firm up end to end — tenant, plan, KYC, connectors, risk defaults — and take it live. Progress persists across visits."
-        icon={Rocket}
-        actions={
-          <>
-            {/* P2-7 — run context chip: which firm, how far along. */}
-            {tenant && (
-              <Badge variant="outline" className="hidden font-normal sm:inline-flex">
-                {tenant.name} · step {step + 1}/{STEP_META.length}
+      <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                progress.done
+                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : orphaned
+                    ? "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                    : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  progress.done ? "bg-emerald-500" : orphaned ? "bg-rose-500" : "bg-amber-500",
+                )}
+              />
+              {progress.done ? "Tenant live" : orphaned ? "Orphaned run" : `Step ${step + 1} of ${STEP_META.length}`}
+            </span>
+            {tenant ? (
+              <Badge variant="outline" className="font-normal text-[11px]">
+                {tenant.name}
               </Badge>
-            )}
-            <Button variant="outline" size="sm" onClick={() => navigate("audit-log")}>
-              <Activity className="me-1.5 h-4 w-4" /> Audit Log
+            ) : null}
+            {!canManageTenants ? (
+              <Badge variant="outline" className="gap-1 text-[10px]">
+                <Lock className="h-3 w-3" /> Read-only
+              </Badge>
+            ) : null}
+          </div>
+          <div>
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+              Go-Live Wizard
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Stand a firm up end to end — tenant, plan, KYC, connectors, risk defaults — and take it live. Progress persists across visits.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("ai-copilot")}
+            className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("audit-log")}
+            className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+          >
+            <Activity className="h-3.5 w-3.5" /> Audit Log
+          </Button>
+          {canManageTenants ? (
+            <Button variant="ghost" size="sm" onClick={restart} className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap">
+              <RotateCcw className="h-3.5 w-3.5" /> Restart
             </Button>
-            <Button variant="ghost" size="sm" onClick={restart}>
-              <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Restart
-            </Button>
-          </>
-        }
-      />
+          ) : null}
+        </div>
+      </header>
       <PageContent>
+        <section
+          aria-label="Go-live wizard telemetry"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Steps Completed</span>
+              <Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {progress.completed.length}/{STEP_META.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Persisted to browser store</p>
+          </div>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Stage</span>
+              <Rocket className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 truncate text-2xl font-semibold tracking-tight text-foreground">
+              {STEP_META[step].label}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Stage {step + 1} of {STEP_META.length}
+            </p>
+          </div>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Readiness Checks</span>
+              <Shield
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  tenant && readinessGaps.length === 0
+                    ? "text-emerald-600 dark:text-emerald-400"
+                    : "text-amber-600 dark:text-amber-400",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {tenant ? `${readinessPassed}/${readiness.length}` : "—"}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {tenant ? `${readinessGaps.length} advisory gap${readinessGaps.length === 1 ? "" : "s"}` : "Select or register a firm"}
+            </p>
+          </div>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Assigned Connectors</span>
+              <Plug className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {assignedConnectorIds.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Non-KYC integrations linked</p>
+          </div>
+        </section>
+
+        {!canManageTenants ? (
+          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-4 py-2.5 text-xs text-muted-foreground">
+            <Lock className="h-3.5 w-3.5 shrink-0" />
+            Read-only review mode — you can inspect wizard state and readiness checks, but saving steps or taking a firm live requires <code className="font-mono">platform.tenants.manage</code>.
+          </div>
+        ) : null}
+
         {orphaned && (
           <div role="alert" className="flex items-start gap-2.5 rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1943,7 +2116,7 @@ export function GoLiveWizardPage() {
         {progress.updatedAt && !orphaned && !progress.done && (
           <p className="text-xs text-muted-foreground">
             Resumed run · tenant {tenant ? <span className="font-medium text-foreground">{tenant.name}</span> : "—"} ·
-            last saved {new Date(progress.updatedAt).toLocaleString()}
+            last saved {formatUtcTimestamp(progress.updatedAt, mounted)}
           </p>
         )}
 
@@ -1975,7 +2148,7 @@ export function GoLiveWizardPage() {
 
           <div className="flex items-center justify-between">
             <Button variant="ghost" size="sm" disabled={step === 0 || isSaving} onClick={back} className="gap-1">
-              <ChevronLeft className="h-4 w-4" /> Back
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" /> Back
             </Button>
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-xs text-muted-foreground">
@@ -1990,7 +2163,7 @@ export function GoLiveWizardPage() {
             {step < STEP_META.length - 1 ? (
               <Button
                 size="sm"
-                disabled={!canSave || isSaving}
+                disabled={!canManageTenants || !canSave || isSaving}
                 aria-busy={isSaving}
                 onClick={() => {
                   if (step === 0) saveTenant();
@@ -2001,14 +2174,14 @@ export function GoLiveWizardPage() {
                 }}
                 className="gap-1"
               >
-                Save &amp; continue <ChevronRight className="h-4 w-4" />
+                Save &amp; continue <ChevronRight className="h-4 w-4 rtl:rotate-180" />
               </Button>
             ) : progress.done ? (
-              <Button size="sm" variant="outline" onClick={restart} className="gap-1.5" disabled={isSaving}>
+              <Button size="sm" variant="outline" onClick={restart} className="gap-1.5" disabled={!canManageTenants || isSaving}>
                 <RotateCcw className="h-4 w-4" /> Start another run
               </Button>
             ) : (
-              <Button size="sm" disabled={!canSave || isSaving} onClick={() => setConfirmGoLive(true)} className="gap-1.5">
+              <Button size="sm" disabled={!canManageTenants || !canSave || isSaving} onClick={() => setConfirmGoLive(true)} className="gap-1.5">
                 <Rocket className="h-4 w-4" /> Go live
               </Button>
             )}
@@ -2031,7 +2204,7 @@ export function GoLiveWizardPage() {
             <div className="space-y-1.5 rounded-md border p-3 text-xs text-muted-foreground">
               <p>
                 Already saved: plan {tenant ? planLabel(tenant.plan) : "—"} · KYC{" "}
-                {tenant ? integrationName(tenant.kycProvider || "manual") : "—"} · {assignedIds.length} connector(s) ·
+                {tenant ? integrationName(tenant.kycProvider || "manual") : "—"} · {assignedConnectorIds.length} connector(s) ·
                 risk {storedRisk.dailyLoss}/{storedRisk.maxDd}/{storedRisk.profitTarget}/{storedRisk.minDays}.
               </p>
               {readinessGaps.length > 0 && (

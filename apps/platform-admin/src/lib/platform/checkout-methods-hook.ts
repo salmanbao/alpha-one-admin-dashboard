@@ -24,6 +24,14 @@ export function useTenantCheckoutMethods(
   }, [tenantId, version]);
 }
 
+export function useCheckoutMethodsVersion(): number {
+  return useSyncExternalStore(
+    subscribeCheckoutMethods,
+    getCheckoutMethodsVersion,
+    getCheckoutMethodsVersion,
+  );
+}
+
 export function useCheckoutAccessRequests(): CheckoutMethodAccessRequest[] {
   const version = useSyncExternalStore(
     subscribeCheckoutMethods,

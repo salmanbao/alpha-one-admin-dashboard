@@ -45,11 +45,13 @@ import {
   type PropFirmTypeId,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import type { TenantContext } from "@/lib/platform/types";
 import { startProvisioning } from "@/lib/platform/provisioning-saga";
 import { openRun, stampStage, finishRun } from "@/lib/platform/onboarding-runs-store";
-import { readTenants } from "@/lib/platform/tenant-store";
+import { useTenants } from "@/lib/platform/tenant-store";
 import { readPlans, usePlans } from "@/lib/platform/plan-catalog-store";
 import { recordAudit } from "@/lib/platform/console-store";
 import { formatCurrency } from "@/components/platform/status";
@@ -73,7 +75,7 @@ import {
   saveDraft,
   type CreateTenantDraft,
 } from "@/lib/platform/create-tenant-draft";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -278,13 +280,23 @@ const TENANT_BUSINESS_MODEL_RECOMMENDATIONS: Record<
 /* Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-function slugify(s: string): string {
+function sanitizeSlugInput(s: string): string {
   return s
     .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/-+/g, "-")
     .slice(0, 32);
+}
+
+function slugify(s: string): string {
+  return sanitizeSlugInput(s).replace(/^-+|-+$/g, "");
+}
+
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isHexColor(s: string): boolean {
+  return HEX_COLOR_RE.test(s.trim());
 }
 
 function initialsFromName(name: string): string {
@@ -300,7 +312,8 @@ function initialsFromName(name: string): string {
  * saga at its DNS step; there is no availability check at create time.
  */
 function domainFor(slug: string): string {
-  return `${slug}.${slug}1.io`;
+  const clean = slugify(slug);
+  return `${clean}.alpha1.io`;
 }
 
 const REQUIRED_ASTERISK = <span className="text-rose-500" aria-hidden>*</span>;
@@ -308,16 +321,32 @@ const REQUIRED_ASTERISK = <span className="text-rose-500" aria-hidden>*</span>;
 /** Why is the current step's Next button disabled? (audit #3 fix #5) */
 function stepValidationMessage(step: number, state?: WizardState, existingSlugs?: Set<string>): string {
   switch (step) {
-    case 0:
-      if (state && existingSlugs && state.slug && existingSlugs.has(state.slug)) {
-        return `Slug "${state.slug}" is already taken. Choose a different slug.`;
+    case 0: {
+      const clean = state ? slugify(state.slug) : "";
+      if (state && existingSlugs && clean && existingSlugs.has(clean)) {
+        return `Slug "${clean}" is already taken. Choose a different slug.`;
       }
       return "Tenant name and slug are required.";
+    }
     case 1:
-      return "Initials and primary color are required.";
+      if (state && !isHexColor(state.primaryColor)) {
+        return "Primary color must be a valid #rrggbb hex value.";
+      }
+      if (state && !isHexColor(state.accentColor)) {
+        return "Accent color must be a valid #rrggbb hex value.";
+      }
+      return "Initials and valid #rrggbb hex colors are required.";
     case 2:
       return "Select at least one module.";
     case 3:
+      if (
+        state &&
+        state.ownerEmail &&
+        state.ownerEmail.trim().length > 0 &&
+        !EMAIL_RE.test(state.ownerEmail.trim())
+      ) {
+        return "Custom owner email must be a valid email address.";
+      }
       return "Admin name and a valid email are required.";
     default:
       return "Complete the required fields to continue.";
@@ -487,11 +516,11 @@ function FieldRow({
       )}
       {children}
       {error ? (
-        <p id={errorId} role="alert" className="text-[10px] font-medium text-destructive">
+        <p id={errorId} role="alert" className="text-[11px] font-medium text-destructive">
           {error}
         </p>
       ) : null}
-      {hint ? <p className="text-[10px] text-muted-foreground/80">{hint}</p> : null}
+      {hint ? <p className="text-[11px] text-muted-foreground/80">{hint}</p> : null}
     </div>
   );
 }
@@ -548,57 +577,41 @@ function ConfirmAction({
 /* Component                                                          */
 /* ------------------------------------------------------------------ */
 
-function buildInitialWizardState(): WizardState {
+function buildSsrSafeWizardState(): WizardState {
   const gov = readPlatformGovernance();
-  let currency = INITIAL_STATE.currency;
-  let timezone = INITIAL_STATE.timezone;
-  if (typeof window !== "undefined") {
-    try {
-      const raw = window.localStorage.getItem("pfaas:platform-admin:global-defaults");
-      if (raw) {
-        const parsed = JSON.parse(raw) as Record<string, { value?: string }>;
-        if (parsed.d2?.value) currency = parsed.d2.value;
-        if (parsed.d3?.value) timezone = parsed.d3.value;
-      }
-    } catch {
-      /* ignore */
-    }
-  }
   return {
     ...INITIAL_STATE,
     plan: gov.globalDefaults.defaultPlan ?? INITIAL_STATE.plan,
-    currency,
-    timezone,
   };
 }
 
 export function CreateTenantPage() {
   const { navigate, registerTenant, pushNotification, user, router } = usePlatform();
-  const baseDefaults = useMemo(() => buildInitialWizardState(), []);
-  const [state, setState] = useState<WizardState>(baseDefaults);
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canCreateTenant = !isReadOnlyRole && can("platform.tenants.manage", user);
+
+  const tenants = useTenants();
+  const [baseDefaults, setBaseDefaults] = useState<WizardState>(() => buildSsrSafeWizardState());
+  const [state, setState] = useState<WizardState>(() => buildSsrSafeWizardState());
   const [step, setStep] = useState(0);
-  // Audit B #10 — which template (if any) seeded the current state. Purely
-  // a UI marker: manual edits keep the chip highlighted until another
-  // template (or a reset) is chosen, so the operator always knows the
-  // starting point of the form in front of them.
+  // Lifted field-mirroring flags so navigating between steps never loses manual overrides.
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [initialsTouched, setInitialsTouched] = useState(false);
+  const [ownerTouched, setOwnerTouched] = useState(false);
+  const [ownerEmailTouched, setOwnerEmailTouched] = useState(false);
+  // Audit B #10 — which template (if any) seeded the current state.
   const [activeTemplate, setActiveTemplate] = useState<string | null>(null);
 
   /* ---- Draft persistence (create-tenant report, P1-3) ---- */
-  /** A draft found on mount — Resume / Discard is answered first, so the
-   *  autosave never overwrites a prompt the operator hasn't seen. */
   const [pendingDraft, setPendingDraft] = useState<CreateTenantDraft<WizardState> | null>(null);
-  /** Timestamp of the last successful autosave — drives the status chip. */
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null);
-  /** Single confirm surface for the two "throw this work away" moments. */
   const [confirming, setConfirming] = useState<null | "cancel" | "discard-draft">(null);
 
   /* ---- Create guard (create-tenant report, P2-3) ---- */
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  /** The generated tenant id survives a failed create so a retry
-   *  re-registers the SAME roster entry instead of orphaning a second. */
   const pendingIdRef = useRef<string | null>(null);
-  /** `finishRun` / `recordAudit` fire once per create, even across retries. */
   const runClosedRef = useRef(false);
   const auditLoggedRef = useRef(false);
 
@@ -607,21 +620,38 @@ export function CreateTenantPage() {
     [state, baseDefaults],
   );
 
-  // UC-P3 — open a time-to-value run so stage entries stamp; an
-  // unfinished run resumes with its original startedAt instead.
-  // Mount also resolves the `?template=` deep link (P2-5). A stored draft
-  // only becomes the Resume/Discard prompt when no template was asked for
-  // — an explicit deep link is a deliberate fresh start.
+  // Hydrate global defaults from localStorage on client mount (SSR-safe),
+  // then resolve `?template=` deep link or offer to resume a saved draft.
   useEffect(() => {
     openRun("create-tenant");
+
+    let hydratedDefaults = buildSsrSafeWizardState();
+    try {
+      const raw = window.localStorage.getItem("pfaas:platform-admin:global-defaults");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, { value?: string }>;
+        hydratedDefaults = {
+          ...hydratedDefaults,
+          currency: parsed.d2?.value || hydratedDefaults.currency,
+          timezone: parsed.d3?.value || hydratedDefaults.timezone,
+        };
+      }
+    } catch {
+      /* ignore */
+    }
+    setBaseDefaults(hydratedDefaults);
+
     const deepLinked = tenantTemplateById(router.params.template);
     if (deepLinked) {
-      setState((s) => ({ ...s, ...deepLinked.patch }));
+      setState({ ...hydratedDefaults, ...deepLinked.patch });
       setActiveTemplate(deepLinked.id);
       return;
     }
+
+    setState(hydratedDefaults);
+
     const stored = loadDraft<WizardState>();
-    if (stored && JSON.stringify(stored.state) !== JSON.stringify(INITIAL_STATE)) {
+    if (stored && JSON.stringify(stored.state) !== JSON.stringify(hydratedDefaults)) {
       setPendingDraft(stored);
     }
   }, [router.params.template]);
@@ -662,6 +692,20 @@ export function CreateTenantPage() {
     setStep(Math.min(Math.max(pendingDraft.step, 0), STEPS.length - 1));
     setActiveTemplate(pendingDraft.activeTemplate);
     setDraftSavedAt(pendingDraft.savedAt);
+    setSlugTouched(Boolean(pendingDraft.state.slug));
+    setInitialsTouched(Boolean(pendingDraft.state.initials));
+    setOwnerTouched(
+      Boolean(
+        pendingDraft.state.owner &&
+          pendingDraft.state.owner !== pendingDraft.state.adminName,
+      ),
+    );
+    setOwnerEmailTouched(
+      Boolean(
+        pendingDraft.state.ownerEmail &&
+          pendingDraft.state.ownerEmail !== pendingDraft.state.adminEmail,
+      ),
+    );
     setPendingDraft(null);
     toast({
       title: "Draft resumed",
@@ -669,17 +713,22 @@ export function CreateTenantPage() {
     });
   };
 
+  const resetWizardState = () => {
+    setState(baseDefaults);
+    setStep(0);
+    setActiveTemplate(null);
+    setSlugTouched(false);
+    setInitialsTouched(false);
+    setOwnerTouched(false);
+    setOwnerEmailTouched(false);
+  };
+
   const discardDraft = () => {
     clearDraft();
     setDraftSavedAt(null);
     setPendingDraft(null);
     setConfirming(null);
-    // Reset the form too: a dirty state would re-trigger the debounced
-    // autosave (or resurrect it if a timer was already pending), bringing
-    // the just-discarded draft straight back.
-    setState(INITIAL_STATE);
-    setStep(0);
-    setActiveTemplate(null);
+    resetWizardState();
   };
 
   const applyTemplate = (t: TenantTemplate) => {
@@ -698,21 +747,33 @@ export function CreateTenantPage() {
     .filter((m) => m.manifest.id !== "super-admin");
 
   /* ---- Validation per step ---- */
-  const existingSlugs = useMemo(() => new Set(readTenants().map(t => t.slug)), []);
+  const existingSlugs = useMemo(() => new Set(tenants.map((t) => t.slug)), [tenants]);
   const stepValid = (i: number): boolean => {
     switch (i) {
-      case 0:
-        // TM-11: slug uniqueness check.
-        return state.name.trim().length > 1 && state.slug.trim().length > 0 && !existingSlugs.has(state.slug);
+      case 0: {
+        const cleanSlug = slugify(state.slug);
+        return (
+          state.name.trim().length > 1 &&
+          cleanSlug.length > 0 &&
+          !existingSlugs.has(cleanSlug)
+        );
+      }
       case 1:
-        return state.initials.trim().length > 0 && state.primaryColor.length > 0;
+        return (
+          state.initials.trim().length > 0 &&
+          isHexColor(state.primaryColor) &&
+          isHexColor(state.accentColor)
+        );
       case 2:
         return state.enabledModules.length > 0;
-      case 3:
+      case 3: {
+        const customOwnerEmail = state.ownerEmail?.trim() ?? "";
         return (
           state.adminName.trim().length > 1 &&
-          /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.adminEmail)
+          EMAIL_RE.test(state.adminEmail.trim()) &&
+          (customOwnerEmail.length === 0 || EMAIL_RE.test(customOwnerEmail))
         );
+      }
       case 4:
         return true;
       default:
@@ -736,41 +797,43 @@ export function CreateTenantPage() {
 
   /* ---- Create tenant ---- */
   const createTenant = () => {
+    if (!canCreateTenant) {
+      toast({
+        title: "Read-only access",
+        description: "Your role cannot provision new tenants.",
+        variant: "destructive",
+      });
+      return;
+    }
     // Double-click guard (P2-3) — a second click before navigation would
     // race the roster write and the saga start.
     if (isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      // Idempotency: reuse the id generated by a previous failed attempt
-      // so a retry cannot orphan a second roster entry (`addTenant` is a
-      // no-op for an id that already exists).
+      const cleanSlug = slugify(state.slug);
       const id =
         pendingIdRef.current ??
-        `tenant-${state.slug}-${Math.random().toString(36).slice(2, 6)}`;
+        `tenant-${cleanSlug}-${Math.random().toString(36).slice(2, 6)}`;
       pendingIdRef.current = id;
 
       const actor = user?.name ?? "Console operator";
-      // P0-1 — owner never lands empty: it derives from the first admin
-      // unless the operator set a different owner on the Admin step.
-      const owner = state.owner?.trim() || state.adminName;
-      const ownerEmail = state.ownerEmail?.trim() || state.adminEmail;
+      const owner = state.owner?.trim() || state.adminName.trim();
+      const ownerEmail = state.ownerEmail?.trim() || state.adminEmail.trim();
       const createdAt = new Date().toISOString();
-      // P1-2 — structural parity with the seed roster: feature flags
-      // implied by the module selection, full rollout per enabled module.
       const enabledFeatures = deriveEnabledFeatures(state.enabledModules);
       const moduleRollout = deriveModuleRollout(state.enabledModules);
       const planDef = readPlans().find((p) => p.id === state.plan);
 
       const newTenant: TenantContext = {
         id,
-        slug: state.slug,
-        name: state.name,
+        slug: cleanSlug,
+        name: state.name.trim(),
         application: "prop-admin",
-        domain: domainFor(state.slug),
-        subdomain: state.slug,
+        domain: domainFor(cleanSlug),
+        subdomain: cleanSlug,
         branding: {
-          name: state.name,
+          name: state.name.trim(),
           tagline: state.tagline,
           logoUrl: state.logoUrl || undefined,
           initials: state.initials.toUpperCase(),
@@ -900,9 +963,13 @@ export function CreateTenantPage() {
       pendingIdRef.current = null;
       runClosedRef.current = false;
       auditLoggedRef.current = false;
-      setState(INITIAL_STATE);
+      setState(baseDefaults);
       setStep(0);
       setActiveTemplate(null);
+      setSlugTouched(false);
+      setInitialsTouched(false);
+      setOwnerTouched(false);
+      setOwnerEmailTouched(false);
       navigate("provisioning-saga", { job: job.id, tenant: id });
     } catch (err) {
       // Saga start failed. The tenant may already be registered — Retry
@@ -933,19 +1000,39 @@ export function CreateTenantPage() {
           <BasicsStep
             state={state}
             setState={setState}
+            baseDefaults={baseDefaults}
             templates={TENANT_TEMPLATES}
             activeTemplate={activeTemplate}
             onApplyTemplate={applyTemplate}
-            onClearTemplate={() => setActiveTemplate(null)}
+            onResetForm={resetWizardState}
             existingSlugs={existingSlugs}
+            slugTouched={slugTouched}
+            setSlugTouched={setSlugTouched}
+            initialsTouched={initialsTouched}
+            setInitialsTouched={setInitialsTouched}
           />
         );
       case 1:
-        return <BrandingStep state={state} setState={setState} />;
+        return (
+          <BrandingStep
+            state={state}
+            setState={setState}
+            setInitialsTouched={setInitialsTouched}
+          />
+        );
       case 2:
         return <ModulesStep state={state} setState={setState} allModules={allModules} />;
       case 3:
-        return <AdminStep state={state} setState={setState} />;
+        return (
+          <AdminStep
+            state={state}
+            setState={setState}
+            ownerTouched={ownerTouched}
+            setOwnerTouched={setOwnerTouched}
+            ownerEmailTouched={ownerEmailTouched}
+            setOwnerEmailTouched={setOwnerEmailTouched}
+          />
+        );
       case 4:
         return <ReviewStep state={state} setState={setState} allModules={allModules} />;
       default:
@@ -1007,25 +1094,68 @@ export function CreateTenantPage() {
 
   return (
     <Page>
-      <PageHeader
-        title="Create Tenant"
-        description="Guided wizard to provision a new tenant on the platform."
-        icon={Sparkles}
-        actions={
-          // §17 state-first — a dirty form confirms before it throws work
-          // away; the draft itself survives so Resume can bring it back.
-          isDirty ? (
-            <Button variant="ghost" size="sm" onClick={() => setConfirming("cancel")}>
-              Cancel
+      <PageContent className="space-y-5">
+        {/* ══ ZONE 1: Terra Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                Step {step + 1} of {STEPS.length} · {STEPS[step].label}
+              </span>
+              {!canCreateTenant ? (
+                <Badge variant="outline" className="gap-1 text-[11px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Create Tenant
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Guided 5-step onboarding wizard to provision a new prop firm tenant, assign branding, license market packs, and launch the provisioning saga.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
             </Button>
-          ) : (
-            <Button variant="ghost" size="sm" onClick={() => navigate("tenants")}>
-              Cancel
-            </Button>
-          )
-        }
-      />
-      <PageContent>
+            {isDirty ? (
+              <Button variant="ghost" size="sm" onClick={() => setConfirming("cancel")} className="h-8 text-xs">
+                Cancel
+              </Button>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={() => navigate("tenants")} className="h-8 text-xs">
+                Cancel
+              </Button>
+            )}
+          </div>
+        </header>
+
+        {!canCreateTenant ? (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs text-amber-900 dark:text-amber-200"
+          >
+            <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <p className="font-semibold">Read-only role — provisioning disabled</p>
+              <p className="mt-0.5 opacity-90">
+                Your current role ({roleProfile.title}) does not have <span className="font-mono">platform.tenants.manage</span> permission. You can preview the wizard steps, but submitting a new tenant is disabled.
+              </p>
+            </div>
+          </div>
+        ) : null}
+
         {draftBar}
 
         {/* Step indicator */}
@@ -1076,7 +1206,7 @@ export function CreateTenantPage() {
                   </div>
                   <span
                     className={cn(
-                      "text-[10px] font-medium",
+                      "text-[11px] font-medium",
                       active ? "text-foreground" : "text-muted-foreground",
                     )}
                   >
@@ -1142,7 +1272,7 @@ export function CreateTenantPage() {
               <Button
                 size="sm"
                 onClick={createTenant}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !canCreateTenant}
                 aria-busy={isSubmitting}
                 className="gap-1.5"
               >
@@ -1194,43 +1324,53 @@ export function CreateTenantPage() {
 function BasicsStep({
   state,
   setState,
+  baseDefaults,
   templates,
   activeTemplate,
   onApplyTemplate,
-  onClearTemplate,
+  onResetForm,
   existingSlugs,
+  slugTouched,
+  setSlugTouched,
+  initialsTouched,
+  setInitialsTouched,
 }: {
   state: WizardState;
   setState: React.Dispatch<React.SetStateAction<WizardState>>;
+  baseDefaults: WizardState;
   templates: TenantTemplate[];
   activeTemplate: string | null;
   onApplyTemplate: (t: TenantTemplate) => void;
-  onClearTemplate: () => void;
+  onResetForm: () => void;
   /** Roster slugs — drives the inline "already taken" error (P1 target). */
   existingSlugs: Set<string>;
+  slugTouched: boolean;
+  setSlugTouched: (v: boolean) => void;
+  initialsTouched: boolean;
+  setInitialsTouched: (v: boolean) => void;
 }) {
   const update = (patch: Partial<WizardState>) =>
     setState((s) => ({ ...s, ...patch }));
   // Canonical validation timing (audit U #8): real-time once a field has
   // been blurred — before that, stay quiet so the wizard isn't noisy.
   const [touched, setTouched] = useState({ name: false, slug: false });
-  // Plan costs come from the operator-editable catalog (P1-5) — the
-  // hardcoded PLAN_COST record went stale the moment a price changed.
+  // Plan costs come from the operator-editable catalog (P1-5).
   const plans = usePlans();
+  const cleanSlug = slugify(state.slug);
   const nameError =
     touched.name && !state.name.trim() ? "Tenant name is required." : undefined;
-  const slugTaken = touched.slug && state.slug.length > 0 && existingSlugs.has(state.slug);
-  const slugError = !state.slug.trim() && touched.slug
+  const slugTaken = touched.slug && cleanSlug.length > 0 && existingSlugs.has(cleanSlug);
+  const slugError = !cleanSlug && touched.slug
     ? "Slug is required."
     : slugTaken
       ? "Slug already taken — choose a different one."
       : undefined;
 
-  // SSO is a contracted entitlement (P2-2): below Scale the checkbox is
-  // disabled with the reason inline instead of only flagging it at Review.
   const ssoAllowed = state.plan === "scale" || state.plan === "enterprise";
-
   const active = templates.find((t) => t.id === activeTemplate);
+  const recommendation = activeTemplate
+    ? TENANT_BUSINESS_MODEL_RECOMMENDATIONS[activeTemplate]
+    : undefined;
 
   return (
     <div className="space-y-4">
@@ -1270,11 +1410,8 @@ function BasicsStep({
           })}
           <button
             type="button"
-            aria-pressed={activeTemplate === null && state.name === "" && state.slug === ""}
-            onClick={() => {
-              setState(INITIAL_STATE);
-              onClearTemplate();
-            }}
+            aria-pressed={activeTemplate === null && JSON.stringify(state) === JSON.stringify(baseDefaults)}
+            onClick={onResetForm}
             className="flex items-center gap-1.5 rounded-full border border-dashed border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
           >
             <Eraser className="h-3.5 w-3.5" aria-hidden />
@@ -1289,14 +1426,14 @@ function BasicsStep({
       </div>
 
       {/* Business-model personalization (audit B #6) — shown when a template is active */}
-      {activeTemplate && (
+      {recommendation ? (
         <div className="mt-3 rounded-lg border bg-muted/30 p-3">
           <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
             <Sparkles className="h-3 w-3 text-primary" aria-hidden />
-            {TENANT_BUSINESS_MODEL_RECOMMENDATIONS[activeTemplate].title}
+            {recommendation.title}
           </p>
           <ul className="mt-1.5 space-y-1">
-            {TENANT_BUSINESS_MODEL_RECOMMENDATIONS[activeTemplate].tips.map((tip) => (
+            {recommendation.tips.map((tip) => (
               <li key={tip} className="flex items-start gap-1.5 text-xs text-muted-foreground">
                 <span className="mt-px text-primary" aria-hidden>•</span>
                 {tip}
@@ -1304,7 +1441,7 @@ function BasicsStep({
             ))}
           </ul>
         </div>
-      )}
+      ) : null}
 
       <div>
         <RequiredLabel>Prop firm type</RequiredLabel>
@@ -1342,7 +1479,7 @@ function BasicsStep({
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {spec.defaultPlatforms.slice(0, 2).join(" · ")}
               </p>
-              <p className="mt-0.5 text-[10px] text-muted-foreground/80">
+              <p className="mt-0.5 text-[11px] text-muted-foreground/80">
                 {DRAWDOWN_MODEL_LABELS[spec.defaultDrawdownModel]}
               </p>
             </button>
@@ -1382,12 +1519,12 @@ function BasicsStep({
                 />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium text-foreground">{ARCHETYPE_SHORT_LABELS[arch]}</p>
-                  <p className="truncate text-[10px] text-muted-foreground">
+                  <p className="truncate text-[11px] text-muted-foreground">
                     {entry.propAdminDesks.length} admin · {entry.traderRoutes.length} trader
                   </p>
                 </div>
                 {isPrimary ? (
-                  <span className="text-[10px] font-semibold text-primary">Primary</span>
+                  <span className="text-[11px] font-semibold text-primary">Primary</span>
                 ) : null}
               </label>
             );
@@ -1408,11 +1545,12 @@ function BasicsStep({
             value={state.name}
             onChange={(e) => {
               const name = e.target.value;
-              update({
+              setState((s) => ({
+                ...s,
                 name,
-                slug: slugify(name),
-                initials: initialsFromName(name),
-              });
+                slug: slugTouched ? s.slug : slugify(name),
+                initials: initialsTouched ? s.initials : initialsFromName(name),
+              }));
             }}
             onBlur={() => setTouched((t) => ({ ...t, name: true }))}
             aria-invalid={nameError ? true : undefined}
@@ -1423,18 +1561,24 @@ function BasicsStep({
         <FieldRow label="Slug" required error={slugError} hint="URL-safe identifier; auto-generated from the name.">
           <Input
             value={state.slug}
-            onChange={(e) => update({ slug: slugify(e.target.value) })}
-            onBlur={() => setTouched((t) => ({ ...t, slug: true }))}
+            onChange={(e) => {
+              setSlugTouched(true);
+              update({ slug: sanitizeSlugInput(e.target.value) });
+            }}
+            onBlur={() => {
+              setTouched((t) => ({ ...t, slug: true }));
+              setState((s) => ({ ...s, slug: slugify(s.slug) }));
+            }}
             aria-invalid={slugError ? true : undefined}
             aria-describedby={slugError ? "slug-error" : undefined}
             placeholder="acme-trading"
           />
           {/* Resolved domain preview — assigned by the saga at its DNS
               step, so the operator sees the URL before committing. */}
-          <p className="text-[10px] text-muted-foreground">
-            {state.slug ? (
+          <p className="text-[11px] text-muted-foreground">
+            {cleanSlug ? (
               <>
-                <span className="font-mono text-foreground/80">{domainFor(state.slug)}</span> —
+                <span className="font-mono text-foreground/80">{domainFor(cleanSlug)}</span> —
                 assigned at provisioning
               </>
             ) : (
@@ -1474,7 +1618,7 @@ function BasicsStep({
               ))}
             </SelectContent>
           </Select>
-          <p className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+          <p className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
             <span>Live plan-catalog price — edit it on the plans page.</span>
             <SeePlanLimitsLink />
           </p>
@@ -1601,15 +1745,17 @@ function SeePlanLimitsLink() {
 function BrandingStep({
   state,
   setState,
+  setInitialsTouched,
 }: {
   state: WizardState;
   setState: React.Dispatch<React.SetStateAction<WizardState>>;
+  setInitialsTouched: (v: boolean) => void;
 }) {
   const update = (patch: Partial<WizardState>) =>
     setState((s) => ({ ...s, ...patch }));
-  // Progressive disclosure (audit #3 fix #4) — most firms pick a preset
-  // and initials; fine-grained tuning stays available but out of the way.
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const primaryHexValid = isHexColor(state.primaryColor);
+  const accentHexValid = isHexColor(state.accentColor);
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -1649,17 +1795,24 @@ function BrandingStep({
         </div>
         <Separator />
         <div className="grid gap-4 md:grid-cols-2">
-          <FieldRow label="Primary color" required>
+          <FieldRow
+            label="Primary color"
+            required
+            error={!primaryHexValid ? "Enter a valid #rrggbb hex color." : undefined}
+          >
             <div className="flex gap-2">
               <input
                 type="color"
-                value={state.primaryColor}
+                aria-label="Primary color picker"
+                value={primaryHexValid ? state.primaryColor : "#4a7c59"}
                 onChange={(e) => update({ primaryColor: e.target.value })}
                 className="h-9 w-12 rounded-md border"
               />
               <Input
                 value={state.primaryColor}
                 onChange={(e) => update({ primaryColor: e.target.value })}
+                placeholder="#4a7c59"
+                aria-invalid={!primaryHexValid ? true : undefined}
               />
             </div>
           </FieldRow>
@@ -1667,7 +1820,10 @@ function BrandingStep({
             <Input
               value={state.initials}
               maxLength={3}
-              onChange={(e) => update({ initials: e.target.value.toUpperCase() })}
+              onChange={(e) => {
+                setInitialsTouched(true);
+                update({ initials: e.target.value.toUpperCase() });
+              }}
             />
           </FieldRow>
         </div>
@@ -1686,17 +1842,24 @@ function BrandingStep({
         </button>
         {showAdvanced ? (
           <div className="grid gap-4 md:grid-cols-2">
-            <FieldRow label="Accent color" required>
+            <FieldRow
+              label="Accent color"
+              required
+              error={!accentHexValid ? "Enter a valid #rrggbb hex color." : undefined}
+            >
               <div className="flex gap-2">
                 <input
                   type="color"
-                  value={state.accentColor}
+                  aria-label="Accent color picker"
+                  value={accentHexValid ? state.accentColor : "#705c30"}
                   onChange={(e) => update({ accentColor: e.target.value })}
                   className="h-9 w-12 rounded-md border"
                 />
                 <Input
                   value={state.accentColor}
                   onChange={(e) => update({ accentColor: e.target.value })}
+                  placeholder="#705c30"
+                  aria-invalid={!accentHexValid ? true : undefined}
                 />
               </div>
             </FieldRow>
@@ -1862,7 +2025,7 @@ function ModulesStep({
                   </div>
                   <div>
                     <p className="text-sm font-medium leading-tight">{m.manifest.name}</p>
-                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
                       {m.manifest.category ?? "module"}
                     </p>
                   </div>
@@ -1873,7 +2036,7 @@ function ModulesStep({
                 {m.manifest.description ?? "No description available."}
               </p>
               {isCore ? (
-                <Badge variant="secondary" className="gap-1 text-[9px]">
+                <Badge variant="secondary" className="gap-1 text-[11px]">
                   <Lock className="h-2.5 w-2.5" aria-hidden /> Core · required
                 </Badge>
               ) : null}
@@ -1892,40 +2055,48 @@ function ModulesStep({
 function AdminStep({
   state,
   setState,
+  ownerTouched,
+  setOwnerTouched,
+  ownerEmailTouched,
+  setOwnerEmailTouched,
 }: {
   state: WizardState;
   setState: React.Dispatch<React.SetStateAction<WizardState>>;
+  ownerTouched: boolean;
+  setOwnerTouched: (v: boolean) => void;
+  ownerEmailTouched: boolean;
+  setOwnerEmailTouched: (v: boolean) => void;
 }) {
   const update = (patch: Partial<WizardState>) =>
     setState((s) => ({ ...s, ...patch }));
 
   /**
-   * P0-1 — `owner` / `ownerEmail` had no inputs anywhere in the wizard, so
-   * every created tenant was written with `owner: ""` (and the Tenants
-   * screen's Owner column showed a blank). They now follow the admin
-   * until the operator explicitly overrides them below.
+   * P0-1 — mirror the full Admin Name / Email string into Owner / Owner Email
+   * until the operator explicitly edits those override fields.
    */
   const updateAdmin = (patch: Partial<WizardState>) =>
     setState((s) => {
       const next = { ...s, ...patch };
-      if (patch.adminName !== undefined && !next.owner?.trim()) next.owner = patch.adminName;
-      if (patch.adminEmail !== undefined && !next.ownerEmail?.trim()) {
+      if (patch.adminName !== undefined && !ownerTouched) {
+        next.owner = patch.adminName;
+      }
+      if (patch.adminEmail !== undefined && !ownerEmailTouched) {
         next.ownerEmail = patch.adminEmail;
       }
       return next;
     });
 
-  // Progressive disclosure — the extra fields stay out of the way until
-  // the owner really is someone other than the first admin.
   const [showOwner, setShowOwner] = useState(false);
   const ownerDiffers =
-    !!state.owner?.trim() &&
-    (state.owner.trim() !== state.adminName.trim() ||
-      (state.ownerEmail?.trim() ?? "") !== state.adminEmail.trim());
+    (ownerTouched && (state.owner?.trim() ?? "") !== state.adminName.trim()) ||
+    (ownerEmailTouched && (state.ownerEmail?.trim() ?? "") !== state.adminEmail.trim());
 
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(state.adminEmail);
-  // Canonical validation timing (audit U #8): real-time after blur, and
-  // the moment a partial email stops being valid as the user types.
+  const emailValid = EMAIL_RE.test(state.adminEmail.trim());
+  const customOwnerEmail = state.ownerEmail?.trim() ?? "";
+  const ownerEmailError =
+    ownerEmailTouched && customOwnerEmail.length > 0 && !EMAIL_RE.test(customOwnerEmail)
+      ? "Enter a valid owner email address."
+      : undefined;
   const [touched, setTouched] = useState({ adminName: false, adminEmail: false });
   const nameError =
     touched.adminName && state.adminName.trim().length <= 1
@@ -1991,9 +2162,9 @@ function AdminStep({
           />
           Owner differs from admin?
           {ownerDiffers ? (
-            <Badge variant="secondary" className="ms-auto text-[9px]">Custom owner</Badge>
+            <Badge variant="secondary" className="ms-auto text-[11px]">Custom owner</Badge>
           ) : (
-            <span className="ms-auto text-[10px] font-normal text-muted-foreground">
+            <span className="ms-auto text-[11px] font-normal text-muted-foreground">
               defaults to the admin
             </span>
           )}
@@ -2014,15 +2185,26 @@ function AdminStep({
             <FieldRow label="Owner name" hint="Primary contact of the firm. Leave as-is to keep the admin.">
               <Input
                 value={state.owner ?? ""}
-                onChange={(e) => update({ owner: e.target.value })}
+                onChange={(e) => {
+                  setOwnerTouched(e.target.value.length > 0);
+                  update({ owner: e.target.value });
+                }}
                 placeholder="Firm owner"
               />
             </FieldRow>
-            <FieldRow label="Owner email" hint="Leave blank to reuse the admin email.">
+            <FieldRow
+              label="Owner email"
+              error={ownerEmailError}
+              hint="Leave blank to reuse the admin email."
+            >
               <Input
                 type="email"
                 value={state.ownerEmail ?? ""}
-                onChange={(e) => update({ ownerEmail: e.target.value })}
+                onChange={(e) => {
+                  setOwnerEmailTouched(e.target.value.length > 0);
+                  update({ ownerEmail: e.target.value });
+                }}
+                aria-invalid={ownerEmailError ? true : undefined}
                 placeholder="owner@acme.io"
               />
             </FieldRow>
@@ -2035,10 +2217,10 @@ function AdminStep({
           <p>
             <strong className="text-foreground">What happens next?</strong> Creating starts the
             provisioning workflow: the tenant enters{" "}
-            <Badge variant="outline" className="text-[9px]">provisioning</Badge> status and you're
+            <Badge variant="outline" className="text-[11px]">provisioning</Badge> status and you're
             taken to the live saga view. Any step can block (e.g. DNS at step 5) — the view
             surfaces the blocker with a Retry that resumes idempotently. On completion the tenant
-            becomes <Badge variant="outline" className="text-[9px]">onboarding</Badge>, the admin
+            becomes <Badge variant="outline" className="text-[11px]">onboarding</Badge>, the admin
             user is invited, and you can refine configuration, billing, and modules from the
             tenant detail page.
           </p>
@@ -2131,13 +2313,30 @@ function ReviewStep({
           <ReviewRow label="Name" value={state.name} />
           <ReviewRow label="Slug" value={state.slug} mono />
           <ReviewRow label="Tagline" value={state.tagline || "—"} />
-          <ReviewRow label="Plan" value={<Badge variant="outline" className="text-[10px] capitalize">{state.plan}</Badge>} />
+          <ReviewRow label="Plan" value={<Badge variant="outline" className="text-[11px] capitalize">{state.plan}</Badge>} />
           <ReviewRow
             label="Firm type"
             value={
               <span className="text-xs font-medium">
                 {PROP_FIRM_TYPE_CATALOG[state.firmType].label}
               </span>
+            }
+          />
+          <ReviewRow
+            label="Market packs"
+            value={
+              <div className="flex flex-wrap justify-end gap-1">
+                {Array.from(
+                  new Set<PropFirmArchetype>([
+                    mapPropFirmTypeToArchetype(state.firmType),
+                    ...(state.enabledArchetypes ?? []),
+                  ]),
+                ).map((arch) => (
+                  <Badge key={arch} variant="secondary" className="text-[11px]">
+                    {ARCHETYPE_SHORT_LABELS[arch]}
+                  </Badge>
+                ))}
+              </div>
             }
           />
           <ReviewRow label="Currency" value={state.currency} />
@@ -2149,7 +2348,7 @@ function ReviewStep({
             label="Initials"
             value={
               <span
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[10px] font-bold text-white"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[11px] font-bold text-white"
                 style={{ background: state.primaryColor }}
               >
                 {state.initials || "TN"}
@@ -2191,7 +2390,7 @@ function ReviewStep({
           <ReviewRow
             label="SSO"
             value={
-              <Badge variant="outline" className="text-[10px]">
+              <Badge variant="outline" className="text-[11px]">
                 {state.contractSso ? "Contracted (sub-step 3a)" : "Local credentials only"}
               </Badge>
             }
@@ -2200,7 +2399,7 @@ function ReviewStep({
         <ReviewCard title={`Modules (${selectedModules.length})`}>
           <div className="flex flex-wrap gap-1">
             {selectedModules.map((m) => (
-              <Badge key={m.manifest.id} variant="secondary" className="text-[9px]">
+              <Badge key={m.manifest.id} variant="secondary" className="text-[11px]">
                 {m.manifest.name}
               </Badge>
             ))}
@@ -2220,7 +2419,7 @@ function ReviewStep({
             label="Region"
             value={
               state.region ? (
-                <Badge variant="outline" className="text-[10px]">
+                <Badge variant="outline" className="text-[11px]">
                   {regionLabel(state.region)}
                 </Badge>
               ) : (
@@ -2294,8 +2493,8 @@ function ReviewStep({
       {/* §23 — one primary action per step: the Create button lives in the
           footer nav only; the duplicate that used to sit here is gone. */}
       <p className="text-xs text-muted-foreground">
-        Provisioning starts in <Badge variant="outline" className="text-[9px]">provisioning</Badge>{" "}
-        status and moves to <Badge variant="outline" className="text-[9px]">onboarding</Badge> once
+        Provisioning starts in <Badge variant="outline" className="text-[11px]">provisioning</Badge>{" "}
+        status and moves to <Badge variant="outline" className="text-[11px]">onboarding</Badge> once
         the saga completes.
       </p>
     </div>

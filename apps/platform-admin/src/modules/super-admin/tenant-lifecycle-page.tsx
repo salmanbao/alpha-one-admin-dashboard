@@ -22,18 +22,28 @@
  * before the status change applies.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -62,11 +72,16 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
-  markApprovalExecuted,
   recordAudit,
   useConsoleStore,
 } from "@/lib/platform/console-store";
 import { runLifecycleCascade, formatCascadeSummary } from "@/lib/platform/lifecycle-cascade";
+import {
+  RETENTION_DAYS,
+  purgeEligibleAt,
+  daysUntilPurge,
+} from "@/lib/platform/retention";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   useProvisioningStore,
   isStaleProvisioning,
@@ -74,12 +89,12 @@ import {
   reattachProvisioning,
   deleteProvisioningDraft,
   resumeJob,
+  type ProvisioningJob,
 } from "@/lib/platform/provisioning-saga";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { useSavedViews } from "@/lib/platform/saved-views";
 import {
-  Building2,
   Mail,
   Clock,
   CheckCircle2,
@@ -89,10 +104,7 @@ import {
   ArrowRight,
   Users,
   Database,
-  ShieldAlert,
   AlertTriangle,
-  FileText,
-  Check,
   X,
   ChevronRight,
   ChevronDown,
@@ -103,16 +115,29 @@ import {
   Bookmark,
   Redo,
   Trash2,
+  PackageX,
+  Download,
+  Lock,
+  Sparkles,
 } from "lucide-react";
 import { hashStr } from "@/lib/platform/mock-data";
 import { healthOf, tenantHealthScore, type Health } from "@/lib/platform/tenant-health";
-import { formatCurrencyValue } from "@pfaas/platform-core";
 
 /* ------------------------------------------------------------------ */
 /* Lifecycle stages                                                   */
 /* ------------------------------------------------------------------ */
 
-type LifecycleStage = "invited" | "trial" | "active" | "suspended" | "terminated" | "onboarding" | "provisioning" | "provisioning_failed" | "rolled_back";
+type LifecycleStage =
+  | "invited"
+  | "trial"
+  | "active"
+  | "suspended"
+  | "offboarding"
+  | "terminated"
+  | "onboarding"
+  | "provisioning"
+  | "provisioning_failed"
+  | "rolled_back";
 type LifecycleAction = "suspend" | "reactivate" | "terminate" | "convert" | "expire" | "start_trial" | "resend_invite";
 
 interface PendingAction {
@@ -137,6 +162,7 @@ const STAGES: {
   { id: "provisioning", label: "Provisioning", tone: "warning", color: "#d97706", icon: Upload, description: "Tenant being provisioned — resources being allocated." },
   { id: "provisioning_failed", label: "Provisioning Failed", tone: "danger", color: "#e11d48", icon: AlertCircle, description: "Tenant provisioning was rolled back or failed." },
   { id: "rolled_back", label: "Rolled Back", tone: "warning", color: "#d97706", icon: Undo2, description: "Provisioning saga compensated — restart or delete the draft." },
+  { id: "offboarding", label: "Offboarding", tone: "danger", color: "#c2410c", icon: PackageX, description: "Grace period active — awaiting final archive or purge." },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -175,17 +201,29 @@ const HEALTH_META: Record<
 /* Suspension data handling (audit fix #7)                            */
 /* ------------------------------------------------------------------ */
 
-/** Retention window after suspension before data becomes purge-eligible. */
-const RETENTION_DAYS = 90;
+function formatUtcDate(iso: string | Date): string {
+  const d = iso instanceof Date ? iso : new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
 
 /**
  * What happens to a suspended tenant's data — the retention policy in
- * plain language plus a per-tenant status table (deterministic demo
- * figures from the tenant id). Answers the operational question the
- * lifecycle pipeline alone couldn't: "if we suspend, what happens to
- * their data and for how long is it recoverable?"
+ * plain language plus a per-tenant status table using shared retention.ts
+ * helpers and a mounted timestamp so SSR and client never disagree.
  */
-function SuspensionDataHandlingPanel({ tenants }: { tenants: TenantContext[] }) {
+function SuspensionDataHandlingPanel({
+  tenants,
+  nowMs,
+}: {
+  tenants: TenantContext[];
+  nowMs: number | null;
+}) {
   const suspended = tenants.filter((t) => t.status === "suspended");
 
   const policy: { label: string; value: string }[] = [
@@ -217,70 +255,73 @@ function SuspensionDataHandlingPanel({ tenants }: { tenants: TenantContext[] }) 
             No suspended tenants — nothing currently in the retention window.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-start text-xs">
-              <thead>
-                <tr className="border-b text-muted-foreground">
-                  <th className="py-1.5 pe-4 font-medium">Tenant</th>
-                  <th className="py-1.5 pe-4 font-medium">Traders</th>
-                  <th className="py-1.5 pe-4 font-medium">Trade history</th>
-                  <th className="py-1.5 pe-4 font-medium">Payout records</th>
-                  <th className="py-1.5 pe-4 font-medium">Last backup</th>
-                  <th className="py-1.5 pe-4 font-medium">Retention</th>
-                  <th className="py-1.5 font-medium">Purge-eligible</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suspended.map((t) => {
-                  const h = hashStr(t.id);
-                  const traders = 40 + (h % 320);
-                  const trades = traders * (18 + (h % 40));
-                  const payouts = 6 + (h % 40);
-                  const hoursSinceBackup = 1 + (h % 9);
-                  const suspendedDays = t.suspendedAt
-                    ? Math.max(0, Math.ceil((Date.now() - new Date(t.suspendedAt).getTime()) / 86_400_000))
+          <Table className="text-xs">
+            <TableHeader>
+              <TableRow className="text-muted-foreground">
+                <TableHead className="h-8 ps-0 font-medium">Tenant</TableHead>
+                <TableHead className="h-8 font-medium">Traders</TableHead>
+                <TableHead className="h-8 font-medium">Trade history</TableHead>
+                <TableHead className="h-8 font-medium">Payout records</TableHead>
+                <TableHead className="h-8 font-medium">Last backup</TableHead>
+                <TableHead className="h-8 font-medium">Retention</TableHead>
+                <TableHead className="h-8 pe-0 font-medium">Purge-eligible</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {suspended.map((t) => {
+                const h = hashStr(t.id);
+                const traders = 40 + (h % 320);
+                const trades = traders * (18 + (h % 40));
+                const payouts = 6 + (h % 40);
+                const hoursSinceBackup = 1 + (h % 9);
+                const eligibleDate = purgeEligibleAt(t, RETENTION_DAYS);
+                const remaining =
+                  nowMs !== null ? daysUntilPurge(t, RETENTION_DAYS, nowMs) : null;
+                const retentionPct =
+                  remaining !== null
+                    ? Math.max(
+                        0,
+                        Math.min(
+                          100,
+                          Math.round(((RETENTION_DAYS - remaining) / RETENTION_DAYS) * 100),
+                        ),
+                      )
                     : 0;
-                  const daysUntilPurge = Math.max(0, RETENTION_DAYS - suspendedDays);
-                  const retentionPct = Math.max(
-                    0,
-                    Math.min(100, Math.round(((RETENTION_DAYS - daysUntilPurge) / RETENTION_DAYS) * 100)),
-                  );
-                  const purgeDate = new Date(
-                    Date.now() + daysUntilPurge * 86_400_000 - hoursSinceBackup * 3_600_000,
-                  );
-                  return (
-                    <tr key={t.id} className="border-b last:border-0">
-                      <td className="py-1.5 pe-4 font-medium text-foreground">{t.name}</td>
-                      <td className="py-1.5 pe-4 tabular-nums">{traders}</td>
-                      <td className="py-1.5 pe-4 tabular-nums">{trades.toLocaleString("en-US")}</td>
-                      <td className="py-1.5 pe-4 tabular-nums">{payouts}</td>
-                      <td className="py-1.5 pe-4 text-muted-foreground tabular-nums">{hoursSinceBackup}h ago</td>
-                      <td className="py-1.5 pe-4">
-                        <div className="flex items-center gap-2">
-                          <div className="w-20 h-1.5 bg-muted rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-primary transition-all duration-500"
-                              style={{ width: `${retentionPct}%` }}
-                            />
-                          </div>
-                          <span className="text-[10px] text-muted-foreground tabular-nums">
-                            {retentionPct}%
-                          </span>
+                return (
+                  <TableRow key={t.id}>
+                    <TableCell className="py-2 ps-0 font-medium text-foreground">
+                      {t.name}
+                    </TableCell>
+                    <TableCell className="py-2 tabular-nums">{traders}</TableCell>
+                    <TableCell className="py-2 tabular-nums">
+                      {trades.toLocaleString("en-US")}
+                    </TableCell>
+                    <TableCell className="py-2 tabular-nums">{payouts}</TableCell>
+                    <TableCell className="py-2 text-muted-foreground tabular-nums">
+                      {hoursSinceBackup}h ago
+                    </TableCell>
+                    <TableCell className="py-2">
+                      <div className="flex items-center gap-2">
+                        <div className="h-1.5 w-20 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full bg-primary transition-all duration-500"
+                            style={{ width: `${retentionPct}%` }}
+                          />
                         </div>
-                      </td>
-                      <td className="py-1.5 text-muted-foreground tabular-nums">
-                        {purgeDate.toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <span className="text-[10px] text-muted-foreground tabular-nums">
+                          {retentionPct}%
+                        </span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-2 pe-0 text-muted-foreground tabular-nums">
+                      {eligibleDate ? formatUtcDate(eligibleDate) : "—"}
+                      {remaining !== null ? ` (${remaining}d)` : ""}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         )}
       </CardContent>
     </Card>
@@ -294,6 +335,15 @@ function SuspensionDataHandlingPanel({ tenants }: { tenants: TenantContext[] }) 
 export function TenantLifecyclePage() {
   const tenants = useTenants();
   const { router: appRouter, pushNotification, user, navigate } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canManageTenants = !isReadOnlyRole && can("platform.tenants.manage", user);
+
+  const [nowMs, setNowMs] = useState<number | null>(null);
+  useEffect(() => {
+    setNowMs(Date.now());
+  }, []);
+
   const urlStage = appRouter.params.stage as LifecycleStage | undefined;
   const [activeFilter, setActiveFilter] = useState<LifecycleStage | "all">(
     urlStage ?? "all",
@@ -331,6 +381,7 @@ export function TenantLifecyclePage() {
       trial: [],
       active: [],
       suspended: [],
+      offboarding: [],
       terminated: [],
       onboarding: [],
       provisioning: [],
@@ -367,54 +418,81 @@ export function TenantLifecyclePage() {
   const bottlenecks = useMemo(() => {
     const n = (s: LifecycleStage) => buckets[s].length;
     const pctOf = (c: number) => (total > 0 ? Math.round((c / total) * 100) : 0);
-    const out: { stage: LifecycleStage; title: string; detail: string }[] = [];
+    const out: { id: string; stage: LifecycleStage; title: string; detail: string }[] = [];
     const heavy = (c: number) => c >= 2 || (total >= 5 && c / total >= 0.2);
 
     if (heavy(n("suspended"))) {
       out.push({
+        id: "suspended-buildup",
         stage: "suspended",
         title: `Suspended buildup — ${n("suspended")} tenant${n("suspended") === 1 ? "" : "s"} held`,
-        detail: `${pctOf(n("suspended"))}% of tenantRoster sit in the retention window — review for reactivation or schedule a purge.`,
+        detail: `${pctOf(n("suspended"))}% of the tenant fleet sit in the retention window — review for reactivation or schedule a purge.`,
       });
     }
     if (heavy(n("terminated"))) {
       out.push({
+        id: "elevated-terminations",
         stage: "terminated",
         title: `Elevated terminations — ${n("terminated")} archived`,
-        detail: `${pctOf(n("terminated"))}% of the roster has churned — check exit reasons and whether trials convert before termination.`,
+        detail: `${pctOf(n("terminated"))}% of the fleet has churned — check exit reasons and whether trials convert before termination.`,
       });
     }
     if (heavy(n("invited"))) {
       out.push({
+        id: "stalling-invitations",
         stage: "invited",
         title: `Invitations stalling — ${n("invited")} awaiting first login`,
-        detail: `${pctOf(n("invited"))}% of tenantRoster never started — send a reminder or review onboarding friction.`,
+        detail: `${pctOf(n("invited"))}% of the tenant fleet never started — send a reminder or review onboarding friction.`,
       });
     }
     if (n("trial") >= 2 && n("trial") >= n("active")) {
       out.push({
+        id: "trial-backlog",
         stage: "trial",
         title: `Trial backlog — ${n("trial")} in trial vs ${n("active")} active`,
         detail: "Trials are not converting to active billing at the expected rate.",
       });
     }
-    // P1-e: trials expiring within 7 days
-    const expiringSoon = buckets.trial.filter((t) => t.trialEndsAt && new Date(t.trialEndsAt) <= new Date(Date.now() + 7 * 86_400_000)).length;
-    if (expiringSoon > 0) {
-      out.push({
-        stage: "trial",
-        title: `Trials expiring soon — ${expiringSoon} tenant${expiringSoon === 1 ? "" : "s"} within 7 days`,
-        detail: "These trials will auto-expire to invited if not converted. Review and convert or extend.",
-      });
+    // P1-e: trials expiring within 7 days (hydrated timestamp only)
+    if (nowMs !== null) {
+      const expiringSoon = buckets.trial.filter(
+        (t) =>
+          t.trialEndsAt &&
+          new Date(t.trialEndsAt).getTime() <= nowMs + 7 * 86_400_000,
+      ).length;
+      if (expiringSoon > 0) {
+        out.push({
+          id: "trial-expiring-soon",
+          stage: "trial",
+          title: `Trials expiring soon — ${expiringSoon} tenant${expiringSoon === 1 ? "" : "s"} within 7 days`,
+          detail: "These trials will auto-expire to invited if not converted. Review and convert or extend.",
+        });
+      }
     }
     return out;
-  }, [buckets, total]);
+  }, [buckets, total, nowMs]);
 
-  /* ---- TM-06: stale provisioning (orphaned tenants) ----
-   * A tenant whose status claims an in-flight provisioning but has no
-   * live saga behind it (the pre-persistence orphan). One-click
-   * re-attach restarts the job; the stuck draft can be deleted. */
+  /* ---- TM-06: stale provisioning & shared store lookups ---- */
+  const consoleStore = useConsoleStore();
   const provisioningStore = useProvisioningStore();
+  const liveJobByTenant = useMemo(() => {
+    const map = new Map<string, ProvisioningJob>();
+    for (const j of provisioningStore.jobs) {
+      if (isLiveJob(j) && !map.has(j.tenantId)) {
+        map.set(j.tenantId, j);
+      }
+    }
+    return map;
+  }, [provisioningStore.jobs]);
+  const pendingApprovalTenants = useMemo(() => {
+    const set = new Set<string>();
+    for (const a of consoleStore.approvals) {
+      if (a.tenantId && a.status === "pending_approval") {
+        set.add(a.tenantId);
+      }
+    }
+    return set;
+  }, [consoleStore.approvals]);
   const staleProvisioning = useMemo(
     () => tenantRoster.filter((t) => isStaleProvisioning(t)),
     [tenantRoster, provisioningStore.jobs],
@@ -619,34 +697,26 @@ export function TenantLifecyclePage() {
     });
   };
 
-  /* ---- Two-operator closure (CON-06): apply approved tenant actions ---- */
-  const consoleStore = useConsoleStore();
-  const appliedApprovals = useRef<Set<string>>(new Set());
-  const TENANT_APPROVAL_ALLOWLIST = new Set([
-    "tenant.suspend",
-    "tenant.terminate",
-    "tenant.reactivate",
-  ]);
-  useEffect(() => {
-    for (const a of consoleStore.approvals) {
-      if (!a.actionKey.startsWith("tenant.")) continue;
-      if (!TENANT_APPROVAL_ALLOWLIST.has(a.actionKey)) continue;
-      if (a.status !== "approved" && a.status !== "executed") continue;
-      if (appliedApprovals.current.has(a.id)) continue;
-      const tenant = tenantRoster.find((t) => t.id === a.tenantId);
-      if (!tenant) continue;
-      appliedApprovals.current.add(a.id);
-      const status: TenantContext["status"] =
-        a.actionKey === "tenant.suspend" ? "suspended"
-          : a.actionKey === "tenant.terminate" ? "terminated"
-          : "active";
-      const verb =
-        status === "suspended" ? "suspended" : status === "terminated" ? "terminated" : "reactivated";
-      applyStatus(tenant, status, verb, "", a.approver?.name);
-      markApprovalExecuted(a.id);
-    }
-     
-  }, [consoleStore.approvals, tenantRoster]);
+  /* NOTE: Two-operator approvals (tenant.suspend / tenant.terminate / tenant.reactivate)
+   * are applied once globally by ApprovalBridge — no duplicate page-level useEffect. */
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      filteredTenants,
+      [
+        { key: "id", header: "Tenant ID", value: (t) => t.id },
+        { key: "name", header: "Tenant", value: (t) => t.name },
+        { key: "slug", header: "Slug", value: (t) => t.slug },
+        { key: "status", header: "Stage", value: (t) => t.status },
+        { key: "health", header: "Health Score", value: (t) => tenantHealthScore(t).score },
+        { key: "plan", header: "Plan", value: (t) => t.plan },
+        { key: "modules", header: "Modules", value: (t) => t.enabledModules.length },
+        { key: "createdAt", header: "Created At", value: (t) => t.createdAt },
+        { key: "trialEndsAt", header: "Trial Ends", value: (t) => t.trialEndsAt ?? "" },
+      ],
+      `tenant-lifecycle-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
 
   /* ---- Table columns ---- */
   const columns: Column<TenantContext>[] = [
@@ -727,7 +797,7 @@ export function TenantLifecyclePage() {
     {
       key: "created",
       header: "Created",
-      cell: (t) => <span className="text-xs text-muted-foreground">{new Date(t.createdAt).toLocaleDateString()}</span>,
+      cell: (t) => <span className="text-xs text-muted-foreground tabular-nums">{formatUtcDate(t.createdAt)}</span>,
       sortValue: (t) => t.createdAt,
     },
     {
@@ -735,9 +805,11 @@ export function TenantLifecyclePage() {
       header: "Trial ends",
       cell: (t) => {
         if (t.status === "trial" && t.trialEndsAt) {
+          if (nowMs === null) {
+            return <span className="text-xs text-muted-foreground tabular-nums">{formatUtcDate(t.trialEndsAt)}</span>;
+          }
           const trialDate = new Date(t.trialEndsAt);
-          const today = new Date();
-          const diffTime = trialDate.getTime() - today.getTime();
+          const diffTime = trialDate.getTime() - nowMs;
           const diffDays = Math.ceil(diffTime / (1000 * 3600 * 24));
           return (
             <Badge
@@ -759,6 +831,9 @@ export function TenantLifecyclePage() {
       cell: (t) => (
         <RowActions
           tenant={t}
+          canManage={canManageTenants}
+          liveJob={liveJobByTenant.get(t.id)}
+          hasPendingApproval={pendingApprovalTenants.has(t.id)}
           onAction={(action) => setPending({ tenant: t, action })}
           onView={() => navigate("tenant-detail", { id: t.id })}
           onResume={() => resumeStuckJob(t)}
@@ -766,29 +841,68 @@ export function TenantLifecyclePage() {
           onDeleteDraft={() => setDeleteDraftTarget(t)}
           onTrialAction={(action) => handleTrialAction(t, action)}
           onExtendTrial={(duration) => extendTrial(t, duration)}
-          onStartTrial={(t) => startTrial(t)}
-          onResendInvite={(t) => resendInvite(t)}
+          onStartTrial={(tenantArg) => startTrial(tenantArg)}
+          onResendInvite={(tenantArg) => resendInvite(tenantArg)}
         />
       ),
     },
   ];
 
+  const riskCount =
+    buckets.suspended.length +
+    buckets.provisioning_failed.length +
+    buckets.offboarding.length;
+
   return (
     <Page>
-      <PageHeader
-        title="Tenant Lifecycle"
-        description="Pipeline of tenants across lifecycle stages."
-        icon={Building2}
-        actions={
+      <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                riskCount > 0
+                  ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+              )}
+            >
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  riskCount > 0 ? "bg-amber-500" : "bg-emerald-500",
+                )}
+              />
+              {riskCount > 0 ? `${riskCount} need attention` : "Pipeline healthy"}
+            </span>
+            <span className="text-[11px] text-muted-foreground tabular-nums">
+              {total} tenant{total === 1 ? "" : "s"} managed
+            </span>
+            {!canManageTenants ? (
+              <Badge variant="outline" className="gap-1 text-[10px]">
+                <Lock className="h-3 w-3" /> Read-only
+              </Badge>
+            ) : null}
+          </div>
+          <div>
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+              Tenant Lifecycle
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pipeline of prop firms across invitation, trial, active billing, suspension, offboarding, and recovery states.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
           <Select
             value={activeFilter}
             onValueChange={(v) => setStageFilter(v as LifecycleStage | "all")}
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="h-8 w-[170px] text-xs" aria-label="Filter by lifecycle stage">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All stages</SelectItem>
+              <SelectItem value="all">All stages ({total})</SelectItem>
               {STAGES.map((s) => (
                 <SelectItem key={s.id} value={s.id}>
                   {s.label} ({buckets[s.id].length})
@@ -796,8 +910,25 @@ export function TenantLifecyclePage() {
               ))}
             </SelectContent>
           </Select>
-        }
-      />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleExportCsv}
+            disabled={filteredTenants.length === 0}
+            className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => navigate("ai-copilot")}
+            className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+          </Button>
+        </div>
+      </header>
       <PageContent>
         <PageAsyncBoundary
           loading={loading}
@@ -806,33 +937,97 @@ export function TenantLifecyclePage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading tenants…"
         >
-        {/* Core Lifecycle KPIs (5 core states) */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          {STAGES.slice(0, 5).map((s) => {
-            const StageIcon = s.icon;
-            return (
-              <MetricCard
-                key={s.id}
-                label={s.label}
-                value={buckets[s.id].length}
-                icon={StageIcon}
-                tone={
-                  s.tone === "success"
-                    ? "positive"
-                    : s.tone === "danger"
-                      ? "negative"
-                      : s.tone === "warning"
-                        ? "warning"
-                        : "default"
-                }
-                onClick={() => setStageFilter(activeFilter === s.id ? "all" : s.id)}
-              />
-            );
-          })}
-        </div>
+        {/* Executive 4-column KPI strip */}
+        <section
+          aria-label="Tenant lifecycle summary"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <button
+            type="button"
+            onClick={() => setStageFilter(activeFilter === "active" ? "all" : "active")}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+              activeFilter === "active" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Firms</span>
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {buckets.active.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {shareOf(buckets.active.length)}% of tenant fleet
+            </p>
+          </button>
 
-        {/* Provisioning & Recovery KPIs */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <button
+            type="button"
+            onClick={() => setStageFilter(activeFilter === "trial" ? "all" : "trial")}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+              activeFilter === "trial" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">In Trial / Invited</span>
+              <Clock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {buckets.trial.length + buckets.invited.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {buckets.trial.length} trial · {buckets.invited.length} invited
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStageFilter(activeFilter === "suspended" ? "all" : "suspended")}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+              activeFilter === "suspended" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Suspended</span>
+              <Pause
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  buckets.suspended.length > 0 ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {buckets.suspended.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Held inside {RETENTION_DAYS}d retention</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStageFilter(activeFilter === "offboarding" ? "all" : "offboarding")}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-muted/30",
+              activeFilter === "offboarding" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Offboarding / Archived</span>
+              <PackageX className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {buckets.offboarding.length + buckets.terminated.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {buckets.offboarding.length} offboarding · {buckets.terminated.length} terminated
+            </p>
+          </button>
+        </section>
+
+        {/* Provisioning & Recovery Stage Counters */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
           {STAGES.slice(5).map((s) => {
             const StageIcon = s.icon;
             return (
@@ -883,21 +1078,25 @@ export function TenantLifecyclePage() {
                       Re-attach restarts the provisioning saga; a stuck draft can be removed instead.
                     </p>
                   </div>
-                  <Button
-                    size="sm"
-                    className="h-7 gap-1 text-xs"
-                    onClick={() => reattachStale(t)}
-                  >
-                    <Upload className="h-3 w-3" /> Re-attach
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
-                    onClick={() => setDeleteDraftTarget(t)}
-                  >
-                    <X className="h-3 w-3" /> Delete draft
-                  </Button>
+                  {canManageTenants ? (
+                    <>
+                      <Button
+                        size="sm"
+                        className="h-7 gap-1 text-xs"
+                        onClick={() => reattachStale(t)}
+                      >
+                        <Upload className="h-3 w-3" /> Re-attach
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 text-xs text-destructive hover:text-destructive"
+                        onClick={() => setDeleteDraftTarget(t)}
+                      >
+                        <X className="h-3 w-3" /> Delete draft
+                      </Button>
+                    </>
+                  ) : null}
                 </div>
               ))}
             </div>
@@ -909,7 +1108,7 @@ export function TenantLifecyclePage() {
                 const stage = STAGES.find((s) => s.id === b.stage)!;
                 return (
                   <div
-                    key={b.stage}
+                    key={b.id}
                     className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/40 px-3 py-2"
                     style={{ borderColor: `${stage.color}50` }}
                   >
@@ -928,7 +1127,7 @@ export function TenantLifecyclePage() {
                       className="h-7 gap-0.5 text-xs"
                       onClick={() => setStageFilter(b.stage)}
                     >
-                      Focus <ChevronRight className="h-3 w-3" />
+                      Focus <ChevronRight className="h-3 w-3 rtl:rotate-180" />
                     </Button>
                   </div>
                 );
@@ -1034,7 +1233,7 @@ export function TenantLifecyclePage() {
                     </div>
                   </button>
                   {i < 4 ? (
-                    <ArrowRight className="hidden h-4 w-4 self-center shrink-0 text-muted-foreground lg:block" />
+                    <ArrowRight className="hidden h-4 w-4 self-center shrink-0 text-muted-foreground lg:block rtl:rotate-180" />
                   ) : null}
                 </div>
               );
@@ -1153,7 +1352,7 @@ export function TenantLifecyclePage() {
           </CardContent>
         </Card>
 
-        <SuspensionDataHandlingPanel tenants={tenantRoster} />
+        <SuspensionDataHandlingPanel tenants={tenantRoster} nowMs={nowMs} />
         </PageAsyncBoundary>
       </PageContent>
 
@@ -1233,34 +1432,89 @@ export function TenantLifecyclePage() {
           if (p.action === "convert") {
             const now = new Date().toISOString();
             const updated: TenantContext = {
-              ...pending.tenant,
+              ...p.tenant,
               status: "active",
               trialEndsAt: undefined,
-              statusHistory: [...(pending.tenant.statusHistory ?? []), { status: "active", at: now, by: user.name, reason: reason || "Trial converted to active" }],
+              statusHistory: [
+                ...(p.tenant.statusHistory ?? []),
+                {
+                  status: "active",
+                  at: now,
+                  by: user.name,
+                  reason: reason || "Trial converted to active",
+                },
+              ],
             };
-            updateTenant(pending.tenant.id, updated);
-            recordAudit({ actor: user.name, action: "console.operator_action", target: "tenant.convert_trial", tenantId: pending.tenant.id, severity: "warning", detail: `Converted trial ${pending.tenant.name} to active — ${reason}` });
-            pushNotification({ title: "Trial converted", message: `${pending.tenant.name} is now active.`, severity: "success", module: "super-admin" });
-            toast({ title: "Trial converted", description: `${pending.tenant.name} is now an active tenant.` });
-          } else if (pending.action === "expire") {
+            updateTenant(p.tenant.id, updated);
+            recordAudit({
+              actor: user.name,
+              action: "console.operator_action",
+              target: "tenant.convert_trial",
+              tenantId: p.tenant.id,
+              severity: "warning",
+              detail: `Converted trial ${p.tenant.name} to active — ${reason}`,
+            });
+            pushNotification({
+              title: "Trial converted",
+              message: `${p.tenant.name} is now active.`,
+              severity: "success",
+              module: "super-admin",
+            });
+            toast({
+              title: "Trial converted",
+              description: `${p.tenant.name} is now an active tenant.`,
+            });
+          } else if (p.action === "expire") {
             const now = new Date().toISOString();
             const updated: TenantContext = {
-              ...pending.tenant,
+              ...p.tenant,
               status: "invited",
               trialEndsAt: now,
-              statusHistory: [...(pending.tenant.statusHistory ?? []), { status: "invited", at: now, by: user.name, reason: reason || "Trial expired" }],
+              statusHistory: [
+                ...(p.tenant.statusHistory ?? []),
+                {
+                  status: "invited",
+                  at: now,
+                  by: user.name,
+                  reason: reason || "Trial expired",
+                },
+              ],
             };
-            updateTenant(pending.tenant.id, updated);
-            recordAudit({ actor: user.name, action: "console.operator_action", target: "tenant.expire_trial", tenantId: pending.tenant.id, severity: "warning", detail: `Expired trial for ${pending.tenant.name} — ${reason}` });
-            pushNotification({ title: "Trial expired", message: `${pending.tenant.name} trial has ended.`, severity: "warning", module: "super-admin" });
-            toast({ title: "Trial expired", description: `${pending.tenant.name} trial has ended — tenant is now in invited state.` });
+            updateTenant(p.tenant.id, updated);
+            recordAudit({
+              actor: user.name,
+              action: "console.operator_action",
+              target: "tenant.expire_trial",
+              tenantId: p.tenant.id,
+              severity: "warning",
+              detail: `Expired trial for ${p.tenant.name} — ${reason}`,
+            });
+            pushNotification({
+              title: "Trial expired",
+              message: `${p.tenant.name} trial has ended.`,
+              severity: "warning",
+              module: "super-admin",
+            });
+            toast({
+              title: "Trial expired",
+              description: `${p.tenant.name} trial has ended — tenant is now in invited state.`,
+            });
           } else {
             const verb =
-              pending.action === "suspend" ? "suspended" : pending.action === "terminate" ? "terminated" : "reactivated";
+              p.action === "suspend"
+                ? "suspended"
+                : p.action === "terminate"
+                  ? "terminated"
+                  : "reactivated";
             const status: TenantContext["status"] =
-              pending.action === "suspend" ? "suspended" : pending.action === "terminate" ? "terminated" : "active";
-            applyStatus(pending.tenant, status, verb, reason);
+              p.action === "suspend"
+                ? "suspended"
+                : p.action === "terminate"
+                  ? "terminated"
+                  : "active";
+            applyStatus(p.tenant, status, verb, reason);
           }
+          setPending(null);
         }}
         onApprovalInitiated={(request) => {
           setPending(null);
@@ -1323,6 +1577,9 @@ export function TenantLifecyclePage() {
 
 function RowActions({
   tenant,
+  canManage,
+  liveJob,
+  hasPendingApproval,
   onAction,
   onView,
   onResume,
@@ -1334,6 +1591,9 @@ function RowActions({
   onResendInvite,
 }: {
   tenant: TenantContext;
+  canManage: boolean;
+  liveJob?: ProvisioningJob;
+  hasPendingApproval: boolean;
   onAction: (action: LifecycleAction) => void;
   onView: () => void;
   /** TM-06 — retry the blocked step of this tenant's live saga. */
@@ -1359,16 +1619,29 @@ function RowActions({
   const isRolledBack = tenant.status === "rolled_back";
   const isFailed = tenant.status === "provisioning_failed";
   const isProvisioning = tenant.status === "provisioning";
-  const provisioning = useProvisioningStore();
-  const consoleStore = useConsoleStore();
-  const liveJob = provisioning.jobs.find(
-    (j) => j.tenantId === tenant.id && isLiveJob(j),
-  );
   const canReattach = isProvisioning || isFailed || isRolledBack;
   const canDeleteDraft = isFailed || isRolledBack;
-  const pendingApproval = consoleStore.approvals.find(
-    (a) => a.tenantId === tenant.id && a.status === "pending_approval"
-  );
+
+  if (!canManage) {
+    return (
+      <div className="flex items-center justify-end gap-1">
+        {hasPendingApproval ? (
+          <Badge variant="outline" className="text-[10px]">Pending approval</Badge>
+        ) : null}
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 gap-1 text-xs"
+          onClick={(e) => {
+            e.stopPropagation();
+            onView();
+          }}
+        >
+          View
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center justify-end gap-1">

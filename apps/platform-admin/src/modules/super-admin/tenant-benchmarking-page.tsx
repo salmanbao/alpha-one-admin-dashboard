@@ -1,49 +1,22 @@
 "use client";
 
 /**
- * Tenant Performance Benchmarking — audit finding #2 (LOW).
+ * Tenant Performance Benchmarking — Terra Operations Control Plane.
  *
- * Platform Analytics compares tenants to *each other*; this sub-screen
- * compares them to the outside world and to the bar their plan tier is
- * sold on:
+ * Compares every prop firm tenant (excluding the internal platform record)
+ * to industry benchmarks and the bar its plan tier is sold on:
+ *   • Trader pass rate
+ *   • Avg evaluation duration (lower is better)
+ *   • Payout frequency
+ *   • Revenue per trader
  *
- *   • Trader pass rate — funded traders ÷ traders
- *   • Avg evaluation duration — mean days elapsed across in-progress
- *     evaluations (30-day window)
- *   • Payout frequency — paid payouts per funded trader (seeded window)
- *   • Revenue per trader — challenge-fee + subscription income ÷ traders,
- *     FX-normalised to USD so tenants billing in GBP compare fairly
- *
- * Every tenant row carries two reference points: the **industry
- * benchmark** (one constant per metric) and the **plan-tier target**
- * (higher tiers are held to a higher bar). Both are deterministic
- * fixtures — a fixed table, no `Math.random()` — so screenshots and
- * tests stay stable; swap them for the benchmark feed at integration.
- *
- * Drill-down filters live in the URL (`?plan=&region=`): plan tier
- * (segment) and region (the tenant's data-residency pin — canonical
- * ids from `lib/platform/regions.ts`, matched by equality). Both
- * default to an explicit `"all"` sentinel and intersect (AND) — a
- * region filter never masks the plan filter. Shareable links, back
- * button, and refresh all restore the exact cohort.
- *
- * Two tabs, also URL-driven (`?metric=`): **Comparison** (the table)
- * and **Trend** — a cumulative area chart per metric, bucketed from
- * the same seed dates the table derives from. A valid `?metric` param
- * selects the trend tab, so chart links are shareable too; an
- * unknown/stale metric falls back to the comparison tab.
- *
- * Row click opens the benchmark drawer: the tenant's four values vs
- * both reference points, each with a "why this matters" hint, plus
- * jumps to the tenant detail and the fleet view.
- *
- * All derivations live in `lib/platform/benchmarking.ts`: null-safe
- * (a metric with no cohort data renders "—", never a fake 0) and
- * seed-derived — no per-screen metric maps.
+ * Supports URL-driven filters (?plan=&region=&metric=&tenant=),
+ * interactive KPI cards jumping straight to Trend metric tabs,
+ * deep-link drawer opening, and RBAC-gated cross-links.
  */
 
-import { useMemo, useState } from "react";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { useEffect, useMemo, useState } from "react";
+import { Page, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,6 +34,7 @@ import {
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { can } from "@/lib/platform/permission-engine";
 import {
   TENANT_REGIONS,
   TENANT_REGION_IDS,
@@ -87,7 +61,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { DollarSign, Timer, Users, Wallet, Building2 } from "lucide-react";
+import {
+  DollarSign,
+  Timer,
+  Users,
+  Wallet,
+  Building2,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 
 const PLAN_TIERS: PlanTier[] = ["starter", "growth", "scale", "enterprise"];
 
@@ -101,16 +83,16 @@ const METRIC_ICONS: Record<
   revenuePerTrader: DollarSign,
 };
 
-/** URL params → view state; unknown/stale values fall back to defaults. */
 function parseParams(params: Record<string, string>): {
   plan: PlanTier | "all";
   region: string;
-  /** null = comparison tab; a valid `?metric` selects the trend tab. */
   metric: BenchmarkMetricKey | null;
+  tenant: string | null;
 } {
   const plan = params.plan;
   const region = params.region;
   const metric = params.metric;
+  const tenant = params.tenant;
   return {
     plan: plan && (PLAN_TIERS as string[]).includes(plan) ? (plan as PlanTier) : "all",
     region: region && TENANT_REGION_IDS.includes(region) ? region : "all",
@@ -118,18 +100,15 @@ function parseParams(params: Record<string, string>): {
       metric && (BENCHMARK_METRIC_KEYS as string[]).includes(metric)
         ? (metric as BenchmarkMetricKey)
         : null,
+    tenant: tenant || null,
   };
 }
 
-/** Value + signed gap vs the row's plan target (null-safe, P0). */
 function MetricCell({ row, def }: { row: TenantBenchmarkRow; def: BenchmarkMetricDef }) {
   const value = row[def.key];
   if (value === null) {
     return (
-      <span
-        className="text-sm text-muted-foreground"
-        title="No data for this cohort"
-      >
+      <span className="text-sm text-muted-foreground" title="No data for this cohort">
         —
       </span>
     );
@@ -138,11 +117,11 @@ function MetricCell({ row, def }: { row: TenantBenchmarkRow; def: BenchmarkMetri
   const good = meetsPlanTarget(def, value, row.plan);
   return (
     <div className="flex flex-col items-end gap-0.5">
-      <span className="font-mono tabular-nums text-sm">{def.format(value)}</span>
+      <span className="font-mono text-sm tabular-nums">{def.format(value)}</span>
       <span
         title={`Plan target: ${def.format(def.planTargets[row.plan])}`}
         className={cn(
-          "text-[10px] font-medium",
+          "text-[11px] font-medium",
           good
             ? "text-emerald-600 dark:text-emerald-400"
             : "text-rose-600 dark:text-rose-400",
@@ -155,20 +134,37 @@ function MetricCell({ row, def }: { row: TenantBenchmarkRow; def: BenchmarkMetri
 }
 
 export function TenantBenchmarkingPage() {
-  const { router, navigate } = usePlatform();
+  const { router, navigate, user } = usePlatform();
   const { data: hydrated, loading, error, retry } = useAsyncMock(
-    () => mockAsync(() => true, { delayMs: 400 }),
+    () => mockAsync(() => true, { delayMs: 320 }),
     [],
   );
   const tenants = useTenants();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const { plan: filterPlan, region: filterRegion, metric } = useMemo(
-    () => parseParams(router.params),
-    [router.params],
+  const canReadTenants = can(["platform.tenants.read", "platform.tenants.manage"], user);
+  const canReadHealth = can(["platform.tenants.read", "platform.health.read"], user);
+  const canReadAnalytics = can(["platform.tenants.read", "platform.audit.read"], user);
+
+  const {
+    plan: filterPlan,
+    region: filterRegion,
+    metric,
+    tenant: tenantParam,
+  } = useMemo(() => parseParams(router.params), [router.params]);
+
+  const rows = useMemo(
+    () => tenants.filter((t) => t.id !== "platform").map(tenantBenchmarkRow),
+    [tenants],
   );
 
-  /** Tab state derives from `?metric`: present ⇒ trend tab. */
+  // Deep-link ?tenant= opens drawer automatically when matching row exists
+  useEffect(() => {
+    if (tenantParam && rows.some((r) => r.tenantId === tenantParam)) {
+      setSelectedId(tenantParam);
+    }
+  }, [tenantParam, rows]);
+
   const activeTab = metric ? "trend" : "comparison";
 
   const setTab = (tab: string) => {
@@ -191,7 +187,23 @@ export function TenantBenchmarkingPage() {
     navigate("tenant-benchmarking", next, { replace: true });
   };
 
-  const rows = useMemo(() => tenants.map(tenantBenchmarkRow), [tenants]);
+  const clearFilters = () => {
+    const next: Record<string, string> = { ...router.params };
+    delete next.plan;
+    delete next.region;
+    delete next.tenant;
+    setSelectedId(null);
+    navigate("tenant-benchmarking", next, { replace: true });
+  };
+
+  const closeDrawer = () => {
+    setSelectedId(null);
+    if (tenantParam) {
+      const next: Record<string, string> = { ...router.params };
+      delete next.tenant;
+      navigate("tenant-benchmarking", next, { replace: true });
+    }
+  };
 
   const filtered = useMemo(
     () =>
@@ -220,23 +232,47 @@ export function TenantBenchmarkingPage() {
     [filtered, metric],
   );
 
+  const meetingPassRate = useMemo(() => {
+    const def = BENCHMARK_METRICS.passRate;
+    return filtered.filter(
+      (r) => r.passRate !== null && meetsPlanTarget(def, r.passRate, r.plan),
+    ).length;
+  }, [filtered]);
+
+  const postureTone: "success" | "warning" =
+    filtered.length > 0 && meetingPassRate === filtered.length ? "success" : "warning";
+  const postureLabel =
+    filtered.length === 0
+      ? "No cohort selected"
+      : `${meetingPassRate}/${filtered.length} meeting pass-rate target`;
+
   const columns: Column<TenantBenchmarkRow>[] = [
     {
       key: "tenant",
       header: "Tenant",
-      cell: (r) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-sm">{r.name}</span>
-          <span className="text-xs text-muted-foreground">{r.tenantId}</span>
-        </div>
-      ),
+      cell: (r) => {
+        const isHighlighted = r.tenantId === tenantParam || r.tenantId === selectedId;
+        return (
+          <div className="flex flex-col">
+            <span
+              className={cn(
+                "text-sm font-medium",
+                isHighlighted && "text-primary underline underline-offset-2",
+              )}
+            >
+              {r.name}
+            </span>
+            <span className="font-mono text-[11px] text-muted-foreground">{r.tenantId}</span>
+          </div>
+        );
+      },
       sortValue: (r) => r.name,
     },
     {
       key: "plan",
       header: "Plan",
       cell: (r) => (
-        <Badge variant="outline" className="text-[10px] capitalize">
+        <Badge variant="outline" className="text-[11px] capitalize">
           {r.plan}
         </Badge>
       ),
@@ -257,29 +293,80 @@ export function TenantBenchmarkingPage() {
         header: def.label,
         numeric: true,
         cell: (r: TenantBenchmarkRow) => <MetricCell row={r} def={def} />,
-        sortValue: (r: TenantBenchmarkRow) => r[key] ?? -Infinity,
+        // Nulls sink properly for both higher-is-better and lower-is-better (evalDays)
+        sortValue: (r: TenantBenchmarkRow) =>
+          r[key] ?? (def.higherIsBetter ? -Infinity : Infinity),
       } satisfies Column<TenantBenchmarkRow>;
     }),
   ];
 
-  const hasFilter = filterPlan !== "all" || filterRegion !== "all";
+  const hasFilter = filterPlan !== "all" || filterRegion !== "all" || Boolean(tenantParam);
 
   return (
-    <Page>
-      <PageHeader
-        title="Tenant Performance Benchmarking"
-        description="Compares every tenant to industry benchmarks and the bar its plan tier is sold on."
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => navigate("tenant-contracts")}
-          >
-            Contracts &amp; SLA
-          </Button>
-        }
-      />
-      <PageContent>
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  postureTone === "success"
+                    ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+                    : "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    postureTone === "success"
+                      ? "bg-emerald-600 dark:bg-emerald-400"
+                      : "bg-amber-600 dark:bg-amber-400",
+                  )}
+                />
+                {postureLabel}
+              </span>
+              <span className="font-mono text-[11px] text-muted-foreground">
+                {filtered.length}/{rows.length} tenants
+              </span>
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Tenant Performance Benchmarking
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Compares every prop firm tenant to industry benchmarks and the bar its plan tier is sold on.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("ai-copilot")}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
+            </Button>
+            {canReadTenants ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs whitespace-nowrap"
+                onClick={() => navigate("tenant-contracts")}
+              >
+                Contracts &amp; SLA
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -287,52 +374,8 @@ export function TenantBenchmarkingPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading benchmark data…"
         >
-          {/* Drill-down filters — plan and region intersect (AND), both
-              defaulting to an explicit "all" sentinel, both persisted
-              in the URL so the cohort is shareable. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={filterPlan}
-              onValueChange={(v) => setFilter("plan", v)}
-            >
-              <SelectTrigger className="h-9 w-44 text-xs" aria-label="Filter by plan tier">
-                <SelectValue placeholder="Plan tier" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All plans</SelectItem>
-                {PLAN_TIERS.map((p) => (
-                  <SelectItem key={p} value={p}>
-                    <span className="capitalize">{p}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={filterRegion}
-              onValueChange={(v) => setFilter("region", v)}
-            >
-              <SelectTrigger className="h-9 w-56 text-xs" aria-label="Filter by region">
-                <SelectValue placeholder="Region" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All regions</SelectItem>
-                {TENANT_REGIONS.map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <span className="text-xs text-muted-foreground">
-              {filtered.length} of {rows.length} tenant{rows.length === 1 ? "" : "s"} in view
-            </span>
-          </div>
-
-          {/* Cohort-mean overview — one card per metric, each carrying its
-              delta vs the industry benchmark and a sentiment tone. */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {/* 4-col Interactive KPI Strip (click jumps to matching Trend metric tab) */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {BENCHMARK_METRIC_KEYS.map((key) => {
               const def = BENCHMARK_METRICS[key];
               const mean = cohortMean(filtered, key);
@@ -358,26 +401,68 @@ export function TenantBenchmarkingPage() {
                   delta={delta}
                   deltaLabel={
                     mean !== null
-                      ? `industry ${def.format(def.industry)}`
+                      ? `industry ${def.format(def.industry)} · view trend`
                       : key === "evalDays"
                         ? "no in-progress evaluations"
                         : "no data for this cohort"
                   }
                   tone={mean === null ? "default" : beats ? "positive" : "negative"}
+                  onClick={() => setMetric(key)}
                 />
               );
             })}
           </div>
 
-          {/* Two tabs: the comparison table and the cumulative trend
-              chart. Tab state lives in the URL (`?metric=`), so a
-              chart view is shareable like the filters. */}
+          {/* Drill-down filter bar */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={filterPlan} onValueChange={(v) => setFilter("plan", v)}>
+              <SelectTrigger className="h-9 w-44 text-xs" aria-label="Filter by plan tier">
+                <SelectValue placeholder="Plan tier" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All plans</SelectItem>
+                {PLAN_TIERS.map((p) => (
+                  <SelectItem key={p} value={p}>
+                    <span className="capitalize">{p}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={filterRegion} onValueChange={(v) => setFilter("region", v)}>
+              <SelectTrigger className="h-9 w-56 text-xs" aria-label="Filter by region">
+                <SelectValue placeholder="Region" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All regions</SelectItem>
+                {TENANT_REGIONS.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {hasFilter ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-9 gap-1 text-xs"
+                onClick={clearFilters}
+              >
+                <RotateCcw className="h-3.5 w-3.5" /> Clear filters
+              </Button>
+            ) : null}
+
+            <span className="text-xs text-muted-foreground">
+              {filtered.length} of {rows.length} tenant{rows.length === 1 ? "" : "s"} in view
+            </span>
+          </div>
+
           {filtered.length === 0 ? (
             <EmptyState
               icon={hasFilter ? Building2 : Users}
-              title={
-                hasFilter ? "No tenants match these filters" : "No tenants yet"
-              }
+              title={hasFilter ? "No tenants match these filters" : "No tenants yet"}
               description={
                 hasFilter
                   ? "The current plan/region combination excludes every tenant in the roster."
@@ -386,16 +471,7 @@ export function TenantBenchmarkingPage() {
               hint={hasFilter ? undefined : "Provision a tenant to benchmark it."}
               action={
                 hasFilter ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const next = { ...router.params };
-                      delete next.plan;
-                      delete next.region;
-                      navigate("tenant-benchmarking", next, { replace: true });
-                    }}
-                  >
+                  <Button size="sm" variant="outline" onClick={clearFilters}>
                     Clear filters
                   </Button>
                 ) : undefined
@@ -408,17 +484,12 @@ export function TenantBenchmarkingPage() {
                 <TabsTrigger value="trend">Trend</TabsTrigger>
               </TabsList>
 
-              {/* Comparison table — four metrics, each with its signed
-                  gap vs the row's plan target (hover the gap for the
-                  target value). Click a row for the benchmark drawer. */}
               <TabsContent value="comparison">
                 <Card>
                   <CardHeader className="pb-2">
-                    <span className="text-sm font-medium">Tenant comparison</span>
+                    <span className="font-serif text-sm font-semibold">Tenant comparison</span>
                     <p className="text-xs text-muted-foreground">
-                      Each tenant against its plan-tier target — the signed gap sits under every
-                      value: green meets or beats the bar, red misses it. Sort or search the
-                      table, export it as CSV, or click a row for the full benchmark breakdown.
+                      Each tenant against its plan-tier target — green meets or beats the bar, red misses it. Sort, search, export CSV, or click a row for the full breakdown.
                     </p>
                   </CardHeader>
                   <CardContent>
@@ -426,7 +497,6 @@ export function TenantBenchmarkingPage() {
                       columns={columns}
                       data={filtered}
                       rowKey={(r) => r.tenantId}
-                      loading={loading}
                       onRowClick={(r) => setSelectedId(r.tenantId)}
                       searchableText={(r) =>
                         `${r.name} ${r.tenantId} ${r.plan} ${regionLabel(r.region)}`
@@ -459,24 +529,18 @@ export function TenantBenchmarkingPage() {
                 </Card>
               </TabsContent>
 
-              {/* Trend — cumulative series per metric from the same
-                  seed dates; the last point equals the table value for
-                  this cohort. Empty cohorts render ChartEmpty. */}
               <TabsContent value="trend">
                 <Card>
                   <CardHeader className="pb-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm font-medium">
+                      <span className="font-serif text-sm font-semibold">
                         {trendDef?.label} over time
                       </span>
                       <Select
                         value={metric ?? BENCHMARK_METRIC_KEYS[0]}
                         onValueChange={setMetric}
                       >
-                        <SelectTrigger
-                          className="h-8 w-56 text-xs"
-                          aria-label="Trend metric"
-                        >
+                        <SelectTrigger className="h-8 w-56 text-xs" aria-label="Trend metric">
                           <SelectValue placeholder="Metric" />
                         </SelectTrigger>
                         <SelectContent>
@@ -488,15 +552,14 @@ export function TenantBenchmarkingPage() {
                         </SelectContent>
                       </Select>
                     </div>
-                    <p className="text-xs text-muted-foreground">
-                      {trendDef?.trendNote}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{trendDef?.trendNote}</p>
                   </CardHeader>
                   <CardContent>
                     <AreaSeries
                       data={trend}
                       xKey="period"
                       yKey="value"
+                      color="var(--chart-1)"
                       height={240}
                       formatValue={trendDef?.format}
                       label={`Cumulative ${trendDef?.label ?? "metric"} for the current cohort`}
@@ -508,14 +571,13 @@ export function TenantBenchmarkingPage() {
           )}
         </PageAsyncBoundary>
 
-        {/* Benchmark drawer — values vs both reference points, with
-            why-hints and cross-links (P1). */}
-        <Sheet open={!!selected} onOpenChange={(open) => !open && setSelectedId(null)}>
+        {/* Benchmark Drawer */}
+        <Sheet open={!!selected} onOpenChange={(open) => !open && closeDrawer()}>
           <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
             {selected ? (
               <>
                 <SheetHeader>
-                  <SheetTitle>{selected.name}</SheetTitle>
+                  <SheetTitle className="font-serif">{selected.name}</SheetTitle>
                   <SheetDescription>
                     {selected.tenantId} · {selected.plan} plan ·{" "}
                     {regionLabel(selected.region)}
@@ -524,8 +586,7 @@ export function TenantBenchmarkingPage() {
 
                 <div className="mt-4 space-y-3">
                   <p className="text-xs text-muted-foreground">
-                    Each value against the industry benchmark and this tenant's
-                    plan-tier target:
+                    Each value against the industry benchmark and this tenant&apos;s plan-tier target:
                   </p>
                   {BENCHMARK_METRIC_KEYS.map((key) => {
                     const def = BENCHMARK_METRICS[key];
@@ -539,12 +600,12 @@ export function TenantBenchmarkingPage() {
                           {value === null ? (
                             <span className="text-sm text-muted-foreground">—</span>
                           ) : (
-                            <span className="font-mono tabular-nums text-sm">
+                            <span className="font-mono text-sm tabular-nums">
                               {def.format(value)}
                             </span>
                           )}
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
                           <span>Industry {def.format(def.industry)}</span>
                           <span>
                             Plan target {def.format(def.planTargets[selected.plan])}
@@ -558,62 +619,67 @@ export function TenantBenchmarkingPage() {
                                   : "text-rose-600 dark:text-rose-400",
                               )}
                             >
-                              {def.gap(planTargetGap(def, value, selected.plan))} vs
-                              target
+                              {def.gap(planTargetGap(def, value, selected.plan))} vs target
                             </span>
                           ) : null}
                         </div>
-                        <p className="mt-1.5 text-[11px] text-muted-foreground">
-                          {def.why}
-                        </p>
+                        <p className="mt-1.5 text-[11px] text-muted-foreground">{def.why}</p>
                       </div>
                     );
                   })}
                 </div>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const id = selected.tenantId;
-                      setSelectedId(null);
-                      navigate("tenant-detail", { id });
-                    }}
-                  >
-                    Open tenant detail
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const id = selected.tenantId;
-                      setSelectedId(null);
-                      navigate("tenant-health", { tenant: id });
-                    }}
-                  >
-                    Tenant health
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      const id = selected.tenantId;
-                      setSelectedId(null);
-                      navigate("tenant-risk", { tenant: id });
-                    }}
-                  >
-                    Risk limits
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setSelectedId(null);
-                      navigate("platform-analytics");
-                    }}
-                  >
-                    Compare in fleet view
-                  </Button>
+                  {canReadTenants ? (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        const id = selected.tenantId;
+                        closeDrawer();
+                        navigate("tenant-detail", { id });
+                      }}
+                    >
+                      Open tenant detail
+                    </Button>
+                  ) : null}
+                  {canReadHealth ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const id = selected.tenantId;
+                        closeDrawer();
+                        navigate("tenant-health", { tenant: id });
+                      }}
+                    >
+                      Tenant health
+                    </Button>
+                  ) : null}
+                  {canReadTenants ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const id = selected.tenantId;
+                        closeDrawer();
+                        navigate("tenant-risk", { tenant: id });
+                      }}
+                    >
+                      Risk limits
+                    </Button>
+                  ) : null}
+                  {canReadAnalytics ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        closeDrawer();
+                        navigate("platform-analytics");
+                      }}
+                    >
+                      Compare in fleet view
+                    </Button>
+                  ) : null}
                 </div>
               </>
             ) : null}

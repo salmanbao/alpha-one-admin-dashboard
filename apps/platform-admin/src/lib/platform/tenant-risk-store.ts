@@ -193,6 +193,7 @@ export function useTenantRiskProfiles(): TenantRiskProfile[] {
 export function updateTenantRiskProfile(
   tenantId: string,
   patch: Partial<TenantRiskProfile>,
+  actor: string = "Console operator",
 ): { ok: boolean; title: string; description: string } {
   const tenants = readTenants();
   const tenant = tenants.find((t) => t.id === tenantId);
@@ -239,6 +240,13 @@ export function updateTenantRiskProfile(
       description: "Funded capital cap must be a positive USD amount.",
     };
   }
+  if (candidate.dailyLossLimitUsd > candidate.fundedCapitalCapUsd) {
+    return {
+      ok: false,
+      title: "Daily loss exceeds funded cap",
+      description: "Daily loss limit cannot exceed the funded capital cap.",
+    };
+  }
   if (
     !Number.isFinite(candidate.maxLeverage) ||
     candidate.maxLeverage < 1 ||
@@ -275,7 +283,7 @@ export function updateTenantRiskProfile(
         : "info";
 
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "tenant.risk_profile_updated",
     target: tenant.id,
     tenantId: tenant.id,

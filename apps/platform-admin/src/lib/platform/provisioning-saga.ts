@@ -21,7 +21,7 @@
  */
 
 import { useSyncExternalStore } from "react";
-import { updateTenant, removeTenant } from "./tenant-store";
+import { readTenants, updateTenant, removeTenant } from "./tenant-store";
 import { recordAudit } from "./console-store";
 
 /* ------------------------------------------------------------------ */
@@ -305,9 +305,11 @@ function runNext(jobId: string) {
     // All steps done → completed, and advance the tenant to "onboarding" directly
     // inside the store timer so navigating away never leaves a tenant stuck in "provisioning".
     updateJob(jobId, (j) => ({ ...j, state: "completed", completedAt: Date.now() }));
+    const currentTenant = readTenants().find((t) => t.id === job.tenantId);
     updateTenant(job.tenantId, {
       status: "onboarding",
       statusHistory: [
+        ...(currentTenant?.statusHistory ?? []),
         {
           status: "onboarding",
           at: new Date().toISOString(),
@@ -469,6 +471,29 @@ export function compensateJob(jobId: string) {
       return s;
     }),
   }));
+  const currentTenant = readTenants().find((t) => t.id === job.tenantId);
+  if (currentTenant) {
+    updateTenant(job.tenantId, {
+      status: "rolled_back",
+      statusHistory: [
+        ...(currentTenant.statusHistory ?? []),
+        {
+          status: "rolled_back",
+          at: new Date().toISOString(),
+          by: "provisioning-saga",
+          reason: `Provisioning saga ${job.id} compensated`,
+        },
+      ],
+    });
+  }
+  recordAudit({
+    actor: "Provisioning Saga",
+    action: "tenant.provisioning_compensated",
+    target: job.tenantId,
+    tenantId: job.tenantId,
+    severity: "warning",
+    detail: `Compensated provisioning job ${job.id} for ${job.tenantName}; tenant marked rolled_back.`,
+  });
 }
 
 export function getJob(jobId: string | undefined): ProvisioningJob | undefined {
@@ -547,7 +572,8 @@ export function deleteProvisioningDraft(
   // At least one saga job or a live tenant row must exist; otherwise
   // there's nothing to delete (tenant already removed by another page).
   const job = jobForTenant(tenantId);
-  if (!job && !state.jobs.some((x) => x.tenantId === tenantId)) return false;
+  const tenantExists = readTenants().some((t) => t.id === tenantId);
+  if (!job && !state.jobs.some((x) => x.tenantId === tenantId) && !tenantExists) return false;
   for (const j of state.jobs.filter((x) => x.tenantId === tenantId)) {
     const t = timers.get(j.id);
     if (t) clearTimeout(t);

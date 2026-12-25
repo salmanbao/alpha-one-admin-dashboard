@@ -97,6 +97,7 @@ export interface StatusIncident {
   updatedAt: string;
   resolvedAt?: string;
   author: string;
+  incidentCenterId?: string;
 }
 
 export interface GovernanceAuditEntry {
@@ -807,21 +808,22 @@ export function advanceEngineRollout(
   if (!found) {
     throw new Error(`Rule engine release ${input.version} not found.`);
   }
+  const effectivePct = input.nextStage === "rolled_back" ? 0 : clampedPct;
   const nextReleases = state.engineReleases.map((r) =>
     r.version === input.version
       ? {
           ...r,
           stage: input.nextStage,
-          rolloutPct: input.nextStage === "rolled_back" ? 0 : clampedPct,
+          rolloutPct: effectivePct,
           updatedBy: input.actor,
         }
       : r,
   );
   const entry: GovernanceAuditEntry = {
-    id: `AUD-${Date.now()}`,
+    id: `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     domain: "engine_rollout",
     targetId: input.version,
-    action: `ROLLOUT_${input.nextStage.toUpperCase()}_${clampedPct}%`,
+    action: `ROLLOUT_${input.nextStage.toUpperCase()}_${effectivePct}%`,
     actor: input.actor,
     reason,
     timestamp: now,
@@ -1109,9 +1111,54 @@ function writeClientState(next: PlatformKybStatusState) {
   listeners.forEach((l) => l());
 }
 
+export function unpinTenantFromEngineVersion(
+  state: PlatformKybStatusState,
+  input: {
+    tenantId: string;
+    reason: string;
+    actor: string;
+    now?: string;
+  },
+): PlatformKybStatusState {
+  const reason = validateReason(input.reason);
+  const now = input.now ?? new Date().toISOString();
+  const nextReleases = state.engineReleases.map((r) => ({
+    ...r,
+    pinnedTenantIds: r.pinnedTenantIds.filter((id) => id !== input.tenantId),
+  }));
+  const entry: GovernanceAuditEntry = {
+    id: `AUD-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    domain: "engine_rollout",
+    targetId: input.tenantId,
+    action: `TENANT_UNPINNED`,
+    actor: input.actor,
+    reason,
+    timestamp: now,
+  };
+  return {
+    ...state,
+    engineReleases: nextReleases,
+    auditLog: [entry, ...state.auditLog],
+  };
+}
+
 export function subscribePlatformKybStatus(listener: () => void): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  const handleStorage = (ev: StorageEvent) => {
+    if (!ev.key || ev.key === STORAGE_KEY) {
+      memoryState = null;
+      listener();
+    }
+  };
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", handleStorage);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("storage", handleStorage);
+    }
+  };
 }
 
 export function getPlatformKybStatusSnapshot(): PlatformKybStatusState {

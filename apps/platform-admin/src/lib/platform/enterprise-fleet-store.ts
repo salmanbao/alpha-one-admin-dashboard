@@ -13,7 +13,12 @@ import {
   resolveGlobalIncidentBanner,
   readGlobalIncidentBanners,
 } from "@pfaas/platform-core";
-import { initiateApproval, recordAudit, type OperatorRef } from "@/lib/platform/console-store";
+import {
+  initiateApproval,
+  recordAudit,
+  type ApprovalRequest,
+  type OperatorRef,
+} from "@/lib/platform/console-store";
 import { addTenant, readTenants } from "@/lib/platform/tenant-store";
 import type { TenantContext } from "@/lib/platform/types";
 import {
@@ -1330,10 +1335,10 @@ export function toggleHoldingGroupSetting(
   });
 }
 
-export function assignTenantToHoldingGroup(groupId: string, tenantId: string, actor: string): void {
+export function assignTenantToHoldingGroup(groupId: string, tenantId: string, actor: string): boolean {
   const s = hydrateOnce();
   const target = s.holdingGroups.find((g) => g.id === groupId);
-  if (!target || target.childTenantIds.includes(tenantId)) return;
+  if (!target || target.childTenantIds.includes(tenantId)) return false;
   writeState({
     ...s,
     holdingGroups: s.holdingGroups.map((g) =>
@@ -1361,6 +1366,33 @@ export function assignTenantToHoldingGroup(groupId: string, tenantId: string, ac
     severity: "info",
     detail: `Assigned tenant ${tenantId} under parent holding group ${target.name}.`,
   });
+  return true;
+}
+
+export function removeTenantFromHoldingGroup(groupId: string, tenantId: string, actor: string): boolean {
+  const s = hydrateOnce();
+  const target = s.holdingGroups.find((g) => g.id === groupId);
+  if (!target || !target.childTenantIds.includes(tenantId)) return false;
+  writeState({
+    ...s,
+    holdingGroups: s.holdingGroups.map((g) =>
+      g.id === groupId
+        ? {
+            ...g,
+            childTenantIds: g.childTenantIds.filter((id) => id !== tenantId),
+          }
+        : g,
+    ),
+  });
+  recordAudit({
+    actor,
+    action: "holding_group.tenant_removed",
+    target: target.name,
+    tenantId,
+    severity: "warning",
+    detail: `Removed tenant ${tenantId} from parent holding group ${target.name}.`,
+  });
+  return true;
 }
 
 export function createResellerPartner(
@@ -1425,16 +1457,64 @@ export function settleResellerCommission(partnerId: string, actor: string): numb
   return paid;
 }
 
+export function updateResellerPartner(
+  partnerId: string,
+  patch: Partial<Pick<ResellerPartner, "tier" | "feeSharePct" | "gmvBps" | "contactEmail" | "status">>,
+  actor: string,
+): ResellerPartner | null {
+  const s = hydrateOnce();
+  const partner = s.resellers.find((r) => r.id === partnerId);
+  if (!partner) return null;
+  const updated: ResellerPartner = { ...partner, ...patch };
+  writeState({
+    ...s,
+    resellers: s.resellers.map((r) => (r.id === partnerId ? updated : r)),
+  });
+  recordAudit({
+    actor,
+    action: "reseller.updated",
+    target: updated.name,
+    severity: "info",
+    detail: `Updated reseller ${updated.name}: tier=${updated.tier}, feeShare=${updated.feeSharePct}%, gmvBps=${updated.gmvBps}, status=${updated.status}.`,
+  });
+  return updated;
+}
+
+export function assignSubTenantToReseller(partnerId: string, tenantId: string, actor: string): boolean {
+  const s = hydrateOnce();
+  const partner = s.resellers.find((r) => r.id === partnerId);
+  if (!partner || partner.subTenantIds.includes(tenantId)) return false;
+  writeState({
+    ...s,
+    resellers: s.resellers.map((r) =>
+      r.id === partnerId ? { ...r, subTenantIds: [...r.subTenantIds, tenantId] } : r,
+    ),
+  });
+  recordAudit({
+    actor,
+    action: "reseller.sub_tenant_assigned",
+    target: partner.name,
+    tenantId,
+    severity: "info",
+    detail: `Attributed tenant ${tenantId} to reseller partner ${partner.name}.`,
+  });
+  return true;
+}
+
 export function createDealDeskQuote(
   input: Omit<EnterpriseQuote, "id" | "msaStatus" | "createdAt" | "approvalRequestId" | "provisionedTenantId">,
   initiator: OperatorRef,
+  options?: { saveAsDraft?: boolean },
 ): EnterpriseQuote {
   const s = hydrateOnce();
+  const quoteId = `Q-2026-${403 + s.quotes.length}`;
   const evalRes = evaluateDealDeskQuote(input);
   let approvalRequestId: string | undefined;
-  let msaStatus: EnterpriseQuote["msaStatus"] = "sent_for_esign";
+  let msaStatus: EnterpriseQuote["msaStatus"] = options?.saveAsDraft
+    ? "draft"
+    : "sent_for_esign";
 
-  if (evalRes.requiresApprovalCenter) {
+  if (!options?.saveAsDraft && evalRes.requiresApprovalCenter) {
     msaStatus = "pending_approval";
     const req = initiateApproval({
       actionKey: "deal_desk.discount_override",
@@ -1445,6 +1525,7 @@ export function createDealDeskQuote(
         `ACV $${evalRes.annualContractValueUsd.toLocaleString()} with ${input.gmvRevShareBps} bps GMV share`,
       ],
       initiator,
+      payload: { quoteId },
       detail: evalRes.approvalReason,
       beforeState: {
         listSetupFeeUsd: input.listSetupFeeUsd,
@@ -1461,7 +1542,7 @@ export function createDealDeskQuote(
 
   const quote: EnterpriseQuote = {
     ...input,
-    id: `Q-2026-${403 + s.quotes.length}`,
+    id: quoteId,
     msaStatus,
     approvalRequestId,
     createdAt: new Date().toISOString(),
@@ -1470,12 +1551,130 @@ export function createDealDeskQuote(
   writeState({ ...s, quotes: [quote, ...s.quotes] });
   recordAudit({
     actor: initiator.name,
-    action: "deal_desk.quote_created",
+    action: options?.saveAsDraft ? "deal_desk.draft_saved" : "deal_desk.quote_created",
     target: quote.id,
-    severity: evalRes.requiresApprovalCenter ? "warning" : "info",
-    detail: `Created enterprise quote ${quote.id} for ${quote.prospectName} (${evalRes.blendedDiscountPct}% discount, status: ${msaStatus}).`,
+    severity: !options?.saveAsDraft && evalRes.requiresApprovalCenter ? "warning" : "info",
+    detail: options?.saveAsDraft
+      ? `Saved draft enterprise quote ${quote.id} for ${quote.prospectName} (${evalRes.blendedDiscountPct}% discount).`
+      : `Created enterprise quote ${quote.id} for ${quote.prospectName} (${evalRes.blendedDiscountPct}% discount, status: ${msaStatus}).`,
   });
   return quote;
+}
+
+export function submitDraftQuote(quoteId: string, initiator: OperatorRef): EnterpriseQuote | null {
+  const s = hydrateOnce();
+  const q = s.quotes.find((item) => item.id === quoteId);
+  if (!q || q.msaStatus !== "draft") return null;
+
+  const evalRes = evaluateDealDeskQuote(q);
+  let approvalRequestId: string | undefined;
+  let msaStatus: EnterpriseQuote["msaStatus"] = "sent_for_esign";
+
+  if (evalRes.requiresApprovalCenter) {
+    msaStatus = "pending_approval";
+    const req = initiateApproval({
+      actionKey: "deal_desk.discount_override",
+      actionLabel: `Approve ${evalRes.blendedDiscountPct}% Deal Desk quote — ${q.prospectName}`,
+      blastRadius: [
+        `Setup fee discounted ${evalRes.setupDiscountPct}% ($${q.listSetupFeeUsd.toLocaleString()} → $${q.quotedSetupFeeUsd.toLocaleString()})`,
+        `Monthly fee discounted ${evalRes.monthlyDiscountPct}% ($${q.listMonthlyFeeUsd.toLocaleString()} → $${q.quotedMonthlyFeeUsd.toLocaleString()})`,
+        `ACV $${evalRes.annualContractValueUsd.toLocaleString()} with ${q.gmvRevShareBps} bps GMV share`,
+      ],
+      initiator,
+      payload: { quoteId: q.id },
+      detail: evalRes.approvalReason,
+      beforeState: {
+        listSetupFeeUsd: q.listSetupFeeUsd,
+        listMonthlyFeeUsd: q.listMonthlyFeeUsd,
+      },
+      afterState: {
+        quotedSetupFeeUsd: q.quotedSetupFeeUsd,
+        quotedMonthlyFeeUsd: q.quotedMonthlyFeeUsd,
+        blendedDiscountPct: evalRes.blendedDiscountPct,
+      },
+    });
+    approvalRequestId = req.id;
+  }
+
+  const updated: EnterpriseQuote = { ...q, msaStatus, approvalRequestId };
+  writeState({
+    ...s,
+    quotes: s.quotes.map((item) => (item.id === quoteId ? updated : item)),
+  });
+  recordAudit({
+    actor: initiator.name,
+    action: "deal_desk.draft_submitted",
+    target: q.id,
+    severity: evalRes.requiresApprovalCenter ? "warning" : "info",
+    detail: `Submitted draft quote ${q.id} (${q.prospectName}) — status: ${msaStatus}.`,
+  });
+  return updated;
+}
+
+export function updateDealDeskQuote(
+  quoteId: string,
+  patch: Partial<Omit<EnterpriseQuote, "id" | "createdAt" | "provisionedTenantId">>,
+  actor: string,
+): EnterpriseQuote | null {
+  const s = hydrateOnce();
+  const existing = s.quotes.find((item) => item.id === quoteId);
+  if (!existing || existing.msaStatus === "provisioned") return null;
+
+  const updated: EnterpriseQuote = {
+    ...existing,
+    ...patch,
+    msaStatus: patch.msaStatus ?? "draft",
+    approvalRequestId:
+      patch.msaStatus === "draft" ? undefined : (patch.approvalRequestId ?? existing.approvalRequestId),
+  };
+  writeState({
+    ...s,
+    quotes: s.quotes.map((item) => (item.id === quoteId ? updated : item)),
+  });
+  recordAudit({
+    actor,
+    action: "deal_desk.quote_revised",
+    target: quoteId,
+    severity: "info",
+    detail: `Revised enterprise quote ${quoteId} (${updated.prospectName}) — $${updated.quotedMonthlyFeeUsd.toLocaleString()}/mo, ${updated.termMonths}m term.`,
+  });
+  return updated;
+}
+
+export function applyDealDeskApproval(
+  request: ApprovalRequest,
+): { title: string; description: string } | void {
+  const s = hydrateOnce();
+  const payloadQuoteId =
+    request.payload && typeof request.payload === "object"
+      ? (request.payload as { quoteId?: unknown }).quoteId
+      : undefined;
+  const target = s.quotes.find(
+    (q) =>
+      (typeof payloadQuoteId === "string" && q.id === payloadQuoteId) ||
+      q.approvalRequestId === request.id,
+  );
+  if (!target) return;
+
+  if (target.msaStatus === "pending_approval") {
+    writeState({
+      ...s,
+      quotes: s.quotes.map((item) =>
+        item.id === target.id ? { ...item, msaStatus: "sent_for_esign" } : item,
+      ),
+    });
+  }
+  recordAudit({
+    actor: request.approver?.name ?? "Peer Operator",
+    action: "deal_desk.approval_applied",
+    target: target.id,
+    severity: "info",
+    detail: `Approved Deal Desk discount override for ${target.id} (${target.prospectName}); quote advanced to sent_for_esign.`,
+  });
+  return {
+    title: "Deal Desk quote approved",
+    description: `${target.id} (${target.prospectName}) is now sent for MSA e-signature.`,
+  };
 }
 
 export function advanceQuoteStatus(quoteId: string, nextStatus: EnterpriseQuote["msaStatus"], actor: string): void {
@@ -1613,22 +1812,47 @@ export function cloneGoldenBlueprintToBrand(
   if (!existing) addTenant(newTenant);
 
   const nowIso = new Date().toISOString();
+  const alreadySibling = bp.siblings.some((sib) => sib.tenantId === tenantId);
+  const nextHoldingGroups = s.holdingGroups.map((g) => {
+    if (
+      g.name.toLowerCase() === input.holdingGroupName.trim().toLowerCase() &&
+      !g.childTenantIds.includes(tenantId)
+    ) {
+      return {
+        ...g,
+        childTenantIds: [...g.childTenantIds, tenantId],
+        childFinancials: {
+          ...g.childFinancials,
+          [tenantId]: g.childFinancials[tenantId] ?? {
+            monthlyGmvUsd: 980_000,
+            monthlyFeeUsd: 3_500,
+            activeTraders: 890,
+          },
+        },
+      };
+    }
+    return g;
+  });
+
   writeState({
     ...s,
+    holdingGroups: nextHoldingGroups,
     blueprints: s.blueprints.map((b) =>
       b.id === blueprintId
         ? {
             ...b,
-            siblings: [
-              {
-                tenantId,
-                tenantName: input.brandName.trim(),
-                holdingGroupName: input.holdingGroupName,
-                currentConfig: { ...bp.goldenConfig, checkoutStack: [...bp.goldenConfig.checkoutStack] },
-                lastReconciledAt: nowIso,
-              },
-              ...b.siblings,
-            ],
+            siblings: alreadySibling
+              ? b.siblings
+              : [
+                  {
+                    tenantId,
+                    tenantName: input.brandName.trim(),
+                    holdingGroupName: input.holdingGroupName,
+                    currentConfig: { ...bp.goldenConfig, checkoutStack: [...bp.goldenConfig.checkoutStack] },
+                    lastReconciledAt: nowIso,
+                  },
+                  ...b.siblings,
+                ],
           }
         : b,
     ),
@@ -1676,6 +1900,77 @@ export function reconcileSiblingDrift(blueprintId: string, tenantId: string, act
     severity: "warning",
     detail: `Reconciled configuration drift on ${tenantId} to golden blueprint ${bp.name} (${bp.version}).`,
   });
+}
+
+export function reconcileAllBlueprintDrift(blueprintId: string, actor: string): number {
+  const s = hydrateOnce();
+  const bp = s.blueprints.find((b) => b.id === blueprintId);
+  if (!bp || bp.siblings.length === 0) return 0;
+  const nowIso = new Date().toISOString();
+  writeState({
+    ...s,
+    blueprints: s.blueprints.map((b) =>
+      b.id === blueprintId
+        ? {
+            ...b,
+            siblings: b.siblings.map((sib) => ({
+              ...sib,
+              currentConfig: { ...bp.goldenConfig, checkoutStack: [...bp.goldenConfig.checkoutStack] },
+              lastReconciledAt: nowIso,
+            })),
+          }
+        : b,
+    ),
+  });
+  recordAudit({
+    actor,
+    action: "blueprint.all_drift_reconciled",
+    target: bp.name,
+    severity: "warning",
+    detail: `Reconciled configuration drift across ${bp.siblings.length} sibling brand(s) to ${bp.name} (${bp.version}).`,
+  });
+  return bp.siblings.length;
+}
+
+export function attachSiblingToBlueprint(
+  blueprintId: string,
+  tenant: { id: string; name: string },
+  holdingGroupName: string,
+  actor: string,
+): boolean {
+  const s = hydrateOnce();
+  const bp = s.blueprints.find((b) => b.id === blueprintId);
+  if (!bp || bp.siblings.some((sib) => sib.tenantId === tenant.id)) return false;
+  const nowIso = new Date().toISOString();
+  writeState({
+    ...s,
+    blueprints: s.blueprints.map((b) =>
+      b.id === blueprintId
+        ? {
+            ...b,
+            siblings: [
+              {
+                tenantId: tenant.id,
+                tenantName: tenant.name,
+                holdingGroupName,
+                currentConfig: { ...bp.goldenConfig, checkoutStack: [...bp.goldenConfig.checkoutStack] },
+                lastReconciledAt: nowIso,
+              },
+              ...b.siblings,
+            ],
+          }
+        : b,
+    ),
+  });
+  recordAudit({
+    actor,
+    action: "blueprint.sibling_attached",
+    target: tenant.name,
+    tenantId: tenant.id,
+    severity: "info",
+    detail: `Attached existing tenant ${tenant.name} to golden blueprint ${bp.name} (${bp.version}).`,
+  });
+  return true;
 }
 
 /* ------------------------------------------------------------------ */

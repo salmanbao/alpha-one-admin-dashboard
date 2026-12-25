@@ -233,7 +233,7 @@ export function PendingTasksPage() {
 
   const handleTakeAction = (task: PendingTask) => {
     startTask(task.id, user.name);
-    navigate(task.route);
+    navigate(task.route, task.routeParams);
   };
 
   const handleStartInline = (task: PendingTask) => {

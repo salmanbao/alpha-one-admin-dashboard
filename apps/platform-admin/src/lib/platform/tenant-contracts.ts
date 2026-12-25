@@ -86,9 +86,9 @@ export function effectiveMonthlyPrice(
     typeof tenant.priceOverride === "number" &&
     Number.isFinite(tenant.priceOverride) &&
     tenant.priceOverride > 0;
-  if (!hasOverride) return base;
   const pct = clampDiscountPct(tenant.discountPct);
-  return Math.round((tenant.priceOverride as number) * (1 - pct / 100));
+  const anchor = hasOverride ? (tenant.priceOverride as number) : base;
+  return Math.round(anchor * (1 - pct / 100));
 }
 
 export function daysUntilRenewal(
@@ -208,9 +208,7 @@ export function saveTenantCommercialTerms(
       ? patch.priceOverride
       : undefined;
   const nextDiscountPct =
-    nextPriceOverride !== undefined && patch.discountPct !== undefined
-      ? clampDiscountPct(patch.discountPct)
-      : undefined;
+    patch.discountPct !== undefined ? clampDiscountPct(patch.discountPct) : undefined;
 
   const partial: Partial<TenantContext> = {
     plan: patch.plan ?? tenant.plan,

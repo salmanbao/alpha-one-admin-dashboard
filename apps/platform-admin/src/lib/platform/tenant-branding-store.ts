@@ -204,6 +204,7 @@ const HEX_COLOR_RE = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 export function updateTenantBranding(
   tenantId: string,
   patch: Partial<TenantBrandingConfig>,
+  actor: string = "Console operator",
 ): { ok: boolean; title: string; description: string } {
   const tenants = readTenants();
   const tenant = tenants.find((t) => t.id === tenantId);
@@ -288,7 +289,7 @@ export function updateTenantBranding(
   }));
 
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "tenant.branding_updated",
     target: tenant.id,
     tenantId: tenant.id,
@@ -303,29 +304,43 @@ export function updateTenantBranding(
   };
 }
 
-export function verifyTenantDnsAndSsl(tenantId: string): {
+export function verifyTenantDnsAndSsl(
+  tenantId: string,
+  actor: string = "Console operator",
+): {
   ok: boolean;
   title: string;
   description: string;
 } {
   const nextExpiry = new Date();
   nextExpiry.setFullYear(nextExpiry.getFullYear() + 1);
-  return updateTenantBranding(tenantId, {
-    cnameVerified: true,
-    sslStatus: "Issued",
-    sslExpiresAt: nextExpiry.toISOString().slice(0, 10),
-  });
+  return updateTenantBranding(
+    tenantId,
+    {
+      cnameVerified: true,
+      sslStatus: "Issued",
+      sslExpiresAt: nextExpiry.toISOString().slice(0, 10),
+    },
+    actor,
+  );
 }
 
-export function verifyTenantEmailAuth(tenantId: string): {
+export function verifyTenantEmailAuth(
+  tenantId: string,
+  actor: string = "Console operator",
+): {
   ok: boolean;
   title: string;
   description: string;
 } {
-  return updateTenantBranding(tenantId, {
-    emailDkimVerified: true,
-    emailSpfVerified: true,
-  });
+  return updateTenantBranding(
+    tenantId,
+    {
+      emailDkimVerified: true,
+      emailSpfVerified: true,
+    },
+    actor,
+  );
 }
 
 export interface TenantDnsRecordSpec {
@@ -401,21 +416,26 @@ export function completeDomainDnsDkimSslWizard(
     dmarcPolicy: DmarcPolicy;
     sslIssuer?: string;
   },
+  actor: string = "Console operator",
 ): { ok: boolean; title: string; description: string; sslExpiresAt: string } {
   const nextExpiry = new Date();
   nextExpiry.setFullYear(nextExpiry.getFullYear() + 1);
   const sslExpiresAt = nextExpiry.toISOString().slice(0, 10);
-  const res = updateTenantBranding(tenantId, {
-    customDomain: input.customDomain,
-    cnameTarget: input.cnameTarget,
-    cnameVerified: true,
-    emailSenderDomain: input.emailSenderDomain,
-    emailDkimVerified: true,
-    emailSpfVerified: true,
-    dmarcPolicy: input.dmarcPolicy,
-    sslStatus: "Issued",
-    sslIssuer: input.sslIssuer ?? "Let's Encrypt Authority X3 (TLS 1.3)",
-    sslExpiresAt,
-  });
+  const res = updateTenantBranding(
+    tenantId,
+    {
+      customDomain: input.customDomain,
+      cnameTarget: input.cnameTarget,
+      cnameVerified: true,
+      emailSenderDomain: input.emailSenderDomain,
+      emailDkimVerified: true,
+      emailSpfVerified: true,
+      dmarcPolicy: input.dmarcPolicy,
+      sslStatus: "Issued",
+      sslIssuer: input.sslIssuer ?? "Let's Encrypt Authority X3 (TLS 1.3)",
+      sslExpiresAt,
+    },
+    actor,
+  );
   return { ...res, sslExpiresAt };
 }

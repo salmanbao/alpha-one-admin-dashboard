@@ -29,6 +29,8 @@ export interface PendingTask {
   status: TaskStatus;
   /** View id the "Take action" button navigates to. */
   route: string;
+  /** Optional query params forwarded to `navigate(route, routeParams)`. */
+  routeParams?: Record<string, string>;
 }
 
 const STORAGE_KEY = "pfaas:platform-admin:pending-tasks";
@@ -150,6 +152,7 @@ export interface CreatePendingTaskInput {
   category: TaskCategory;
   priority: TaskPriority;
   route: string;
+  routeParams?: Record<string, string>;
   dueDate?: string;
   actor?: string;
 }
@@ -182,6 +185,7 @@ export function createPendingTask(input: CreatePendingTaskInput): { task: Pendin
     dueDate: due,
     status: "pending",
     route: input.route,
+    routeParams: input.routeParams,
   };
   tasks = [task, ...tasks];
   persist(tasks);
