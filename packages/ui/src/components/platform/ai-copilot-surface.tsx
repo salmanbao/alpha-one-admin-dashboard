@@ -9,11 +9,13 @@ import {
   AtSign,
   Bookmark,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
   Command,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
@@ -89,6 +91,7 @@ export interface CopilotExecutionOutcome {
   sourcesChecked?: string[];
   destinationLabel?: string;
   destinationTarget?: string;
+  copyableValue?: { label: string; value: string };
 }
 
 export interface CopilotContextSelector {
@@ -233,6 +236,22 @@ export function AiCopilotSurface({
     () => ["All", ...Array.from(new Set(stories.map((s) => s.category)))],
     [stories],
   );
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: stories.length };
+    for (const s of stories) {
+      counts[s.category] = (counts[s.category] ?? 0) + 1;
+    }
+    return counts;
+  }, [stories]);
+  const taskSearchPlaceholder = useMemo(() => {
+    if (role === "platform_admin") {
+      return "Search tasks (e.g. sendgrid, incident, kill-switch, vault, payout)...";
+    }
+    if (role === "prop_admin") {
+      return "Search tasks (e.g. payout, duel, fraud, checkout, challenge)...";
+    }
+    return "Search tasks (e.g. lot size, duel, positions, news, payout)...";
+  }, [role]);
 
   const history = useCopilotHistoryStore();
   const roleRuns = useMemo(
@@ -263,6 +282,7 @@ export function AiCopilotSurface({
   const [dismissedTriggerKey, setDismissedTriggerKey] = useState<string | null>(null);
   const [showCommandsMenu, setShowCommandsMenu] = useState<boolean>(false);
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
+  const [copiedOutcomeKey, setCopiedOutcomeKey] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [storySearch, setStorySearch] = useState<string>("");
 
@@ -608,6 +628,16 @@ export function AiCopilotSurface({
     }
   };
 
+  const handleCopyOutcomeValue = (key: string, value: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(value);
+    }
+    setCopiedOutcomeKey(key);
+    window.setTimeout(() => {
+      setCopiedOutcomeKey((prev) => (prev === key ? null : prev));
+    }, 2000);
+  };
+
   const handleNavigate = (target: string) => {
     onNavigateDestination(target, activePlan, paramValues);
     onCloseAfterNavigate?.();
@@ -663,11 +693,16 @@ export function AiCopilotSurface({
           </div>
 
           {!compact && contextChips.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-4 border-t border-border/60 pt-2 sm:border-t-0 sm:pt-0">
+            <div className="grid shrink-0 grid-cols-3 gap-1.5 border-t border-border/60 pt-2 sm:border-t-0 sm:pt-0">
               {contextChips.map((chip) => (
-                <div key={chip.label} className="min-w-0 text-left sm:text-right">
-                  <div className="text-[11px] text-muted-foreground">{chip.label}</div>
-                  <div className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                <div
+                  key={chip.label}
+                  className="min-w-[82px] rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 text-start sm:text-end"
+                >
+                  <div className="whitespace-nowrap text-[10px] font-medium text-muted-foreground">
+                    {chip.label}
+                  </div>
+                  <div className="whitespace-nowrap font-mono text-xs font-semibold tabular-nums text-foreground">
                     {chip.value}
                   </div>
                 </div>
@@ -823,20 +858,20 @@ export function AiCopilotSurface({
 
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <div className="relative min-w-[200px] flex-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={briefingSearch}
                   onChange={(e) => setBriefingSearch(e.target.value)}
                   placeholder={briefingView.searchPlaceholder}
                   aria-label={briefingView.searchPlaceholder}
-                  className="h-8 bg-background pl-8 pr-8 text-xs"
+                  className="h-8 bg-background ps-8 pe-8 text-xs"
                 />
                 {briefingSearch ? (
                   <button
                     type="button"
                     aria-label="Clear search"
                     onClick={() => setBriefingSearch("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -1095,7 +1130,7 @@ export function AiCopilotSurface({
                   id={commandListboxId}
                   role="listbox"
                   aria-label={`${roleLabel} available commands`}
-                  className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
+                  className="absolute inset-x-0 top-full z-50 mt-1.5 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/35 px-3 py-2 text-[11px] text-muted-foreground">
                     <div className="flex items-center gap-2 font-medium text-foreground">
@@ -1157,7 +1192,7 @@ export function AiCopilotSurface({
                             }}
                             onClick={() => handleSelectCommandItem(item)}
                             className={cn(
-                              "flex w-full min-w-0 items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition",
+                              "flex w-full min-w-0 items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-start text-xs transition",
                               isActive
                                 ? "bg-primary/10 text-foreground"
                                 : "hover:bg-muted/70 text-foreground",
@@ -1231,7 +1266,7 @@ export function AiCopilotSurface({
                 <div className="text-[11px] font-medium text-muted-foreground">
                   Quick tasks ({activeModeDef.label}):
                 </div>
-                <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                <div className={cn("grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2", !compact && "lg:grid-cols-4")}>
                   {quickActions.map((qa) => (
                     <button
                       key={qa.id}
@@ -1241,7 +1276,7 @@ export function AiCopilotSurface({
                           autoRunIfSafe: qa.autoRunIfSafe,
                         })
                       }
-                      className="flex min-w-0 flex-col items-start gap-0.5 rounded-lg border border-border/80 bg-background px-3 py-2 text-left transition hover:border-primary/60 hover:bg-muted/40"
+                      className="flex min-w-0 flex-col items-start gap-0.5 rounded-lg border border-border/80 bg-background px-3 py-2 text-start transition hover:border-primary/60 hover:bg-muted/40"
                     >
                       <div className="flex w-full min-w-0 items-center justify-between gap-1.5">
                         <span className="truncate text-xs font-semibold text-foreground">
@@ -1311,7 +1346,7 @@ export function AiCopilotSurface({
                         {activePlan.slashCommand}
                       </code>
                     </div>
-                    <CardTitle className="break-words text-base font-semibold">
+                    <CardTitle className="break-words font-serif text-base font-semibold">
                       {activePlan.title}
                     </CardTitle>
                   </div>
@@ -1387,6 +1422,43 @@ export function AiCopilotSurface({
                         >
                           Re-run for current selection
                         </button>
+                      </div>
+                    ) : null}
+
+                    {lastOutcome.copyableValue ? (
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-background/90 px-3 py-2">
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="text-[11px] font-medium text-muted-foreground">
+                            {lastOutcome.copyableValue.label}
+                          </div>
+                          <code className="block truncate font-mono text-[11px] text-foreground">
+                            {lastOutcome.copyableValue.value}
+                          </code>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-7 shrink-0 gap-1 px-2.5 text-[11px]"
+                          onClick={() =>
+                            handleCopyOutcomeValue(
+                              lastOutcome.copyableValue!.label,
+                              lastOutcome.copyableValue!.value,
+                            )
+                          }
+                        >
+                          {copiedOutcomeKey === lastOutcome.copyableValue.label ? (
+                            <>
+                              <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              Copy
+                            </>
+                          )}
+                        </Button>
                       </div>
                     ) : null}
 
@@ -1648,6 +1720,29 @@ export function AiCopilotSurface({
                               onChange={(e) => handleParamChange(param.key, e.target.value)}
                               className="h-9 w-full min-w-0 bg-background text-xs"
                             />
+                            {param.presets && param.presets.length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                                {param.presets.map((preset) => {
+                                  const isActive =
+                                    String(val).toLowerCase() === String(preset.value).toLowerCase();
+                                  return (
+                                    <button
+                                      key={preset.label}
+                                      type="button"
+                                      onClick={() => handleParamChange(param.key, preset.value)}
+                                      className={cn(
+                                        "rounded border px-2 py-0.5 font-mono text-[11px] transition",
+                                        isActive
+                                          ? "border-primary bg-primary/10 font-semibold text-primary"
+                                          : "border-border/70 bg-background text-muted-foreground hover:border-border hover:text-foreground",
+                                      )}
+                                    >
+                                      {preset.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
                             {param.hint ? (
                               <p className="break-words text-[11px] text-muted-foreground">
                                 {param.hint}
@@ -1770,7 +1865,7 @@ export function AiCopilotSurface({
                         key={sug.intentId}
                         type="button"
                         onClick={() => analyzePromptText(sug.samplePrompt)}
-                        className="max-w-full rounded-md border border-border/70 bg-muted/40 px-2 py-1 text-left text-[11px] font-medium text-foreground hover:bg-muted"
+                        className="max-w-full rounded-md border border-border/70 bg-muted/40 px-2 py-1 text-start text-[11px] font-medium text-foreground hover:bg-muted"
                       >
                         {sug.title}
                       </button>
@@ -1792,7 +1887,7 @@ export function AiCopilotSurface({
                     key={sug.intentId}
                     type="button"
                     onClick={() => analyzePromptText(sug.samplePrompt, { autoRunIfSafe: true })}
-                    className="flex w-full min-w-0 items-start justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 p-3 text-left transition hover:border-primary/50 hover:bg-muted/60"
+                    className="flex w-full min-w-0 items-start justify-between gap-3 rounded-lg border border-border/70 bg-muted/30 p-3 text-start transition hover:border-primary/50 hover:bg-muted/60"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-foreground">
@@ -1836,20 +1931,20 @@ export function AiCopilotSurface({
                 Pick any task to pre-fill options, or click Run on safe checks.
               </CardDescription>
               <div className="relative mt-2">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={storySearch}
                   onChange={(e) => setStorySearch(e.target.value)}
-                  placeholder="Search tasks (e.g. payout, duel, positions, simulate)..."
+                  placeholder={taskSearchPlaceholder}
                   aria-label="Search assistant tasks"
-                  className="h-8 bg-background pl-8 pr-8 text-xs"
+                  className="h-8 bg-background ps-8 pe-8 text-xs"
                 />
                 {storySearch ? (
                   <button
                     type="button"
                     aria-label="Clear task search"
                     onClick={() => setStorySearch("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -1868,16 +1963,40 @@ export function AiCopilotSurface({
                         : "border-border/80 bg-muted/40 text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {cat}
+                    {cat}{" "}
+                    <span
+                      className={cn(
+                        "font-mono text-[10px] tabular-nums",
+                        selectedCategory === cat
+                          ? "text-primary-foreground/80"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {categoryCounts[cat] ?? 0}
+                    </span>
                   </button>
                 ))}
               </div>
             </CardHeader>
-            <CardContent className="max-h-[760px] space-y-2 overflow-y-auto pr-2">
+            <CardContent className="max-h-[760px] space-y-2 overflow-y-auto pe-2">
               {filteredStories.length === 0 ? (
-                <p className="py-4 text-center text-xs text-muted-foreground">
-                  No tasks match &ldquo;{storySearch}&rdquo;. Try clearing your search filter.
-                </p>
+                <div className="space-y-2 py-4 text-center">
+                  <p className="text-xs text-muted-foreground">
+                    No tasks match {storySearch ? <>&ldquo;{storySearch}&rdquo;</> : "this filter"}.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 text-[11px]"
+                    onClick={() => {
+                      setStorySearch("");
+                      setSelectedCategory("All");
+                    }}
+                  >
+                    Reset filters
+                  </Button>
+                </div>
               ) : (
                 filteredStories.map((story) => {
                   const selected = activePlan.intentId === story.intentId;
@@ -1940,7 +2059,7 @@ function StoryCard({
         <button
           type="button"
           onClick={onSelect}
-          className="min-w-0 flex-1 text-left"
+          className="min-w-0 flex-1 text-start"
         >
           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
             <span>{story.category}</span>
@@ -2000,6 +2119,8 @@ function HistorySection({
   onClear: () => void;
   formatTimestamp: (iso: string) => string;
 }) {
+  const [showAllRuns, setShowAllRuns] = useState(false);
+  const visibleRuns = showAllRuns ? runs : runs.slice(0, 6);
   return (
     <Card className="min-w-0 overflow-hidden border-border/80">
       <CardHeader className="min-w-0 grid-cols-1 pb-2">
@@ -2028,7 +2149,8 @@ function HistorySection({
             No tasks run yet. Pick a task above to get started.
           </p>
         ) : (
-          runs.slice(0, 6).map((run) => (
+          <>
+          {visibleRuns.map((run) => (
             <div
               key={run.id}
               className="min-w-0 space-y-1.5 overflow-hidden rounded-lg border border-border/70 bg-muted/20 p-2.5"
@@ -2076,7 +2198,19 @@ function HistorySection({
                 ) : null}
               </div>
             </div>
-          ))
+          ))}
+          {runs.length > 6 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 w-full text-[11px] text-muted-foreground hover:text-foreground"
+              onClick={() => setShowAllRuns((v) => !v)}
+            >
+              {showAllRuns ? "Show recent 6" : `Show all (${runs.length})`}
+            </Button>
+          ) : null}
+          </>
         )}
       </CardContent>
     </Card>
@@ -2115,7 +2249,7 @@ export function AiCopilotDrawer({
         className="w-full overflow-y-auto sm:max-w-xl md:max-w-2xl"
       >
         <SheetHeader className="border-b border-border/70 pb-3">
-          <div className="flex items-center justify-between gap-2 pr-6">
+          <div className="flex items-center justify-between gap-2 pe-8">
             <div>
               <SheetTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-primary" />

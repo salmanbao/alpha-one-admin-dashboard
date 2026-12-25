@@ -16,7 +16,7 @@ export function PlatformAiCopilotDrawer() {
     <AiCopilotDrawer
       open={open}
       onOpenChange={setOpen}
-      roleLabel="Platform Super Admin"
+      roleLabel={surfaceProps.roleLabel}
       surfaceProps={surfaceProps}
       onOpenFullWorkspace={() => navigate("ai-copilot")}
     />

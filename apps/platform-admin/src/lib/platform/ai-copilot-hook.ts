@@ -12,7 +12,10 @@ import {
   generateHmacSigningSecret,
   getBattleArenaSnapshot,
   getCanonicalProviderById,
+  getFleetByokTelemetryVersion,
+  getMasterVaultVersion,
   getPropAdminBaseUrl,
+  getTenantDelegatedConnectorsVersion,
   maskSecretFingerprint,
   notifyTenantAdminOfIssue,
   readByokEntitlementPolicy,
@@ -28,6 +31,9 @@ import {
   rotateMasterVaultKey,
   setCategoryFailoverOrder,
   setTenantByokOverride,
+  subscribeFleetByokTelemetry,
+  subscribeMasterVault,
+  subscribeTenantDelegatedConnectors,
   toggleMasterCircuitBreaker,
   updatePlatformMethodConfig,
   updatePlatformPoolGovernance,
@@ -50,6 +56,8 @@ import type {
   CopilotLiveSnapshot,
 } from "@pfaas/ui";
 import { usePlatform } from "./platform-context";
+import { can } from "./permission-engine";
+import { getRoleWorkspaceProfile } from "./role-workspace";
 import { useBattleArenaState } from "./battle-arena-hook";
 import {
   decideApproval,
@@ -195,6 +203,37 @@ export function usePlatformCopilotSurfaceProps(): Omit<
   const invoicesList = useInvoices();
   const dunningList = useDunningRecords();
   const provisioningState = useProvisioningStore();
+
+  const roleProfile = useMemo(() => getRoleWorkspaceProfile(user), [user]);
+
+  const byokTelemetryVersion = useSyncExternalStore(
+    subscribeFleetByokTelemetry,
+    getFleetByokTelemetryVersion,
+    () => 0,
+  );
+  const masterVaultVersion = useSyncExternalStore(
+    subscribeMasterVault,
+    getMasterVaultVersion,
+    () => 0,
+  );
+  const delegatedVersion = useSyncExternalStore(
+    subscribeTenantDelegatedConnectors,
+    getTenantDelegatedConnectorsVersion,
+    () => 0,
+  );
+  const byokIssues = useMemo(() => {
+    void byokTelemetryVersion;
+    return readFleetByokIssues();
+  }, [byokTelemetryVersion]);
+  const byokSummary = useMemo(() => computeFleetByokSummary(byokIssues), [byokIssues]);
+  const delegatedConnectors = useMemo(() => {
+    void delegatedVersion;
+    return readTenantDelegatedConnectors();
+  }, [delegatedVersion]);
+  const trippedBreakers = useMemo(() => {
+    void masterVaultVersion;
+    return Object.values(readMasterVaultMap()).filter((v) => v.circuitBreakerTripped).length;
+  }, [masterVaultVersion]);
 
   const [selectedTenantId, setSelectedTenantId] = useState<string>(
     tenant.id === "platform" ? "tenant-alpha" : tenant.id,
@@ -388,6 +427,13 @@ export function usePlatformCopilotSurfaceProps(): Omit<
         }
 
         case "platform_toggle_kill_switch": {
+          if (!can("platform.emergency.manage", user)) {
+            return {
+              ok: false,
+              headline: "Permission required",
+              detail: "Emergency kill-switches require platform.emergency.manage permission.",
+            };
+          }
           const moduleId = String(vals.moduleId ?? "battle-arena");
           const engage = String(vals.action ?? "engage") === "engage";
           const reason = String(vals.reason ?? "Emergency control via Copilot").trim();
@@ -1982,6 +2028,10 @@ export function usePlatformCopilotSurfaceProps(): Omit<
               ],
               destinationLabel: "Open Integrations Tenant Setup",
               destinationTarget: "integrations",
+              copyableValue: {
+                label: "Tenant 1-Click Setup Link",
+                value: setupUrl,
+              },
             };
           }
 
@@ -2010,6 +2060,10 @@ export function usePlatformCopilotSurfaceProps(): Omit<
               ],
               destinationLabel: "Open Integrations Tenant Setup",
               destinationTarget: "integrations",
+              copyableValue: {
+                label: "Tenant 1-Click Setup Link",
+                value: setupUrl,
+              },
             };
           }
 
@@ -2202,6 +2256,17 @@ export function usePlatformCopilotSurfaceProps(): Omit<
           }
 
           if (action === "trip_breaker" || action === "restore_breaker") {
+            if (
+              !can("platform.config.manage", user) &&
+              !can("platform.emergency.manage", user)
+            ) {
+              return {
+                ok: false,
+                headline: "Permission required",
+                detail:
+                  "Master circuit breakers require platform.config.manage or platform.emergency.manage permission.",
+              };
+            }
             const tripped = action === "trip_breaker";
             const updated = toggleMasterCircuitBreaker(provId, tripped, user.name);
             updatePlatformPoolGovernance(provId, { circuitBreakerTripped: tripped });
@@ -2231,6 +2296,17 @@ export function usePlatformCopilotSurfaceProps(): Omit<
             };
           }
 
+          if (
+            !can("platform.config.manage", user) &&
+            !can("platform.emergency.manage", user)
+          ) {
+            return {
+              ok: false,
+              headline: "Permission required",
+              detail:
+                "Master key rotation requires platform.config.manage or platform.emergency.manage permission.",
+            };
+          }
           if (newSecret.length < 10) {
             return {
               ok: false,
@@ -2467,7 +2543,10 @@ export function usePlatformCopilotSurfaceProps(): Omit<
   const onNavigateDestination = useCallback(
     (target: string) => {
       if (!target) return;
-      navigate(target);
+      const [viewId, qs] = target.split("?");
+      if (!viewId) return;
+      const params = qs ? Object.fromEntries(new URLSearchParams(qs).entries()) : undefined;
+      navigate(viewId, params);
     },
     [navigate],
   );
@@ -2509,12 +2588,15 @@ export function usePlatformCopilotSurfaceProps(): Omit<
       },
       briefing: {
         title: "Platform Operations & Incident Monitor",
-        subtitle: "Incidents, cron scheduler, payouts, dunning & kill switches",
-        freshnessLabel: activeKillSwitches > 0 || openIncidents.length > 0 ? "Attention Required" : "Fleet Nominal",
+        subtitle: `Incidents, scheduler, payouts, BYOK DLQ (${byokSummary.openDlqItems}) & kill switches`,
+        freshnessLabel:
+          activeKillSwitches > 0 || openIncidents.length > 0 || trippedBreakers > 0
+            ? "Attention Required"
+            : "Fleet Nominal",
         metrics: [
           { label: "Open Incidents", value: String(openIncidents.length), tone: openIncidents.length > 0 ? "warning" : "positive" },
           { label: "Failed Cron Jobs", value: String(failedJobsCount), tone: failedJobsCount > 0 ? "danger" : "positive" },
-          { label: "Maker-Checker", value: String(openApprovals) },
+          { label: "BYOK / DLQ", value: `${byokSummary.openDlqItems} DLQ`, tone: byokSummary.openDlqItems > 25 ? "warning" : "positive" },
           { label: "Engaged Switches", value: String(activeKillSwitches), tone: activeKillSwitches > 0 ? "danger" : "positive" },
         ],
       },
@@ -2524,7 +2606,12 @@ export function usePlatformCopilotSurfaceProps(): Omit<
         freshnessLabel: "Fresh snapshot checked",
         metrics: [
           { label: "Enabled Modules", value: String(selectedTenantObj?.enabledModules.length ?? 0) },
-          { label: "Cross-Challenge", value: selectedArenaPolicy?.allowCrossChallenge ? "Enabled" : "Restricted" },
+          {
+            label: "Delegated Integrations",
+            value: String(
+              delegatedConnectors.filter((c) => c.tenantId === selectedTenantId).length,
+            ),
+          },
           { label: "Max Arena Stake", value: `$${selectedArenaPolicy?.maxEntryFeeUsd ?? 500}` },
           { label: "Open Approvals", value: String(openApprovals) },
         ],
@@ -2540,7 +2627,11 @@ export function usePlatformCopilotSurfaceProps(): Omit<
       activeKillSwitches,
       openApprovals,
       selectedTenantObj,
+      selectedTenantId,
       selectedArenaPolicy,
+      byokSummary.openDlqItems,
+      delegatedConnectors,
+      trippedBreakers,
     ],
   );
 
@@ -2554,7 +2645,7 @@ export function usePlatformCopilotSurfaceProps(): Omit<
       externalLabel: "Open Incident Center",
       externalTarget: "incident-center",
       items: [
-        ...readFleetByokIssues().slice(0, 3).map((issue) => ({
+        ...byokIssues.slice(0, 3).map((issue) => ({
           id: `byok-${issue.id}`,
           timeLabel: issue.status.toUpperCase(),
           dateLabel: issue.tenantName,
@@ -2649,20 +2740,21 @@ export function usePlatformCopilotSurfaceProps(): Omit<
         })),
       ],
     }),
-    [openIncidents, liveJobs, dunningList, arena.accessRequests, killSwitches, openTasks],
+    [byokIssues, openIncidents, liveJobs, dunningList, arena.accessRequests, killSwitches, openTasks],
   );
 
   return {
     role: "platform_admin",
-    roleLabel: "Platform Super Admin",
+    roleLabel: `Platform ${roleProfile.title}`,
     headline: "Platform AI Task Copilot",
     description:
-      "Operate incidents, cron jobs, backups, feature flags, fleet risk, payouts, billing, tenant lifecycles, security sessions, webhooks, and compliance from one command.",
+      "Operate 290+ external integrations, incidents, cron jobs, backups, feature flags, fleet risk, payouts, billing, tenant lifecycles, security sessions, webhooks, and compliance from one command.",
     contextChips: [
       { label: "Tenants", value: String(tenantsList.length) },
       { label: "Incidents", value: String(openIncidents.length) },
       { label: "Failed Jobs", value: String(failedJobsCount) },
       { label: "Approvals", value: String(openApprovals) },
+      { label: "BYOK / DLQ", value: `${byokSummary.openDlqItems} DLQ` },
       { label: "Blocked Sagas", value: String(provisioningState.jobs.filter((j) => j.state === "blocked").length) },
     ],
     planningContext,
