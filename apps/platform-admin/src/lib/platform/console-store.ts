@@ -83,6 +83,8 @@ export interface ApprovalRequest {
   payload?: unknown;
   /** Extra context for the approver's review card (runbook, severity…). */
   detail?: string;
+  /** Optional justification captured when a peer rejects or the initiator withdraws. */
+  decisionReason?: string;
   /** Structured before-state snapshot for Side-by-Side Maker-Checker diff review. */
   beforeState?: Record<string, unknown>;
   /** Structured after-state snapshot for Side-by-Side Maker-Checker diff review. */
@@ -653,6 +655,7 @@ export function decideApproval(
   id: string,
   approver: OperatorRef,
   decision: "approve" | "reject",
+  reason?: string,
 ): ApprovalDecisionResult {
   const request = state.approvals.find((a) => a.id === id);
   if (!request) {
@@ -691,21 +694,26 @@ export function decideApproval(
   }
 
   const t = now();
+  const trimmedReason = reason?.trim() || undefined;
   const decided: ApprovalRequest = {
     ...request,
     status: decision === "approve" ? "approved" : "rejected",
     approver,
     decidedAt: t,
+    decisionReason: trimmedReason,
     origin: request.origin, // preserve provenance
   };
-  // Approved control actions execute immediately (the approval *is* the
-  // execution gate for the two-operator set — see emergency-controls).
+  // Approved control actions execute immediately; rejecting a pending control
+  // releases it back to "normal" so it never gets stuck in pending_approval.
   const controlKey = parseControlAction(request.actionKey);
   const prevControls = state.controls;
-  const nextControls =
-    controlKey && decision === "approve"
+  const nextControls = controlKey
+    ? decision === "approve"
       ? { ...state.controls, [controlKey]: "engaged" as const }
-      : state.controls;
+      : state.controls[controlKey] === "pending_approval"
+        ? { ...state.controls, [controlKey]: "normal" as const }
+        : state.controls
+    : state.controls;
   emit({
     ...state,
     approvals: state.approvals.map((a) =>
@@ -726,7 +734,7 @@ export function decideApproval(
         detail:
           decision === "approve"
             ? `Approved "${request.actionLabel}" initiated by ${request.initiator.name}${controlKey ? "; control engaged" : ""}`
-            : `Rejected "${request.actionLabel}" initiated by ${request.initiator.name}`,
+            : `Rejected "${request.actionLabel}" initiated by ${request.initiator.name}${trimmedReason ? ` — Reason: ${trimmedReason}` : ""}`,
       },
       ...state.audit,
     ],
@@ -735,6 +743,69 @@ export function decideApproval(
     syncControlsToGovernance(prevControls, nextControls, approver.name, request.detail ?? request.actionLabel);
   }
   return { ok: true, request: decided };
+}
+
+/**
+ * Allows the initiator to withdraw/cancel their own pending request without
+ * triggering a 403 self-approval error, and resets any pending emergency
+ * control back to "normal".
+ */
+export function withdrawApproval(
+  id: string,
+  actor: OperatorRef,
+  reason?: string,
+): ApprovalDecisionResult {
+  const request = state.approvals.find((a) => a.id === id);
+  if (!request) {
+    return { ok: false, code: "not_found", message: "Approval request not found." };
+  }
+  if (request.status !== "pending_approval") {
+    return {
+      ok: false,
+      code: "already_decided",
+      message: `This request was already ${request.status.replace("_", " ")}.`,
+    };
+  }
+  if (request.initiator.id !== actor.id) {
+    return {
+      ok: false,
+      code: "self_approval",
+      message: "Only the initiator can withdraw their own request.",
+    };
+  }
+  const t = now();
+  const trimmedReason = reason?.trim() || "Withdrawn by initiator";
+  const withdrawn: ApprovalRequest = {
+    ...request,
+    status: "rejected",
+    approver: actor,
+    decidedAt: t,
+    decisionReason: trimmedReason,
+    origin: request.origin,
+  };
+  const controlKey = parseControlAction(request.actionKey);
+  const nextControls =
+    controlKey && state.controls[controlKey] === "pending_approval"
+      ? { ...state.controls, [controlKey]: "normal" as const }
+      : state.controls;
+  emit({
+    ...state,
+    approvals: state.approvals.map((a) => (a.id === id ? withdrawn : a)),
+    controls: nextControls,
+    audit: [
+      {
+        id: uid("aud"),
+        at: t,
+        actor: actor.name,
+        action: "console.escalation_withdrawn",
+        target: request.actionKey,
+        severity: "info",
+        detail: `Withdrew "${request.actionLabel}" — ${trimmedReason}`,
+      },
+      ...state.audit,
+    ],
+  });
+  return { ok: true, request: withdrawn };
 }
 
 /** `control.relay_pause.engage` → `relay_pause`; null for non-control actions. */

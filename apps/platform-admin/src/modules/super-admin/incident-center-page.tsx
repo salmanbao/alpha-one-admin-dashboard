@@ -1,15 +1,11 @@
 "use client";
 
 /**
- * Incident Control Center — research item #13.
- *
- * Lists incidents with scope, affected tenants, affected services, started,
- * current impact, owner, status, related alerts, runbook.
- *
- * Actions: open incident, assign operator, add note, escalate, resolve.
+ * Incident Control Center — operational incident lifecycle, UC-P4 provider
+ * correlation, Public Status Page bridge, and cross-app banner broadcaster.
  */
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   deleteGlobalIncidentBanner,
   getGlobalIncidentsVersion,
@@ -25,7 +21,7 @@ import {
 } from "@pfaas/platform-core";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,15 +60,20 @@ import {
   CheckCircle2,
   Clock,
   Copy,
+  Download,
   Eye,
+  Globe,
+  Lock,
   Megaphone,
   MessageSquare,
   Plus,
   Radio,
+  RotateCcw,
   Search,
-  ShieldAlert,
+  Sparkles,
   Trash2,
   User,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
@@ -89,11 +90,14 @@ import {
   type IncidentSeverity,
   type Correlation,
 } from "@/lib/platform/incident-center-store";
-import { providerById, providerName } from "@/lib/platform/provider-catalog";
+import { publishIncidentToStatusPage } from "@/lib/platform/enterprise-fleet-store";
+import { PROVIDERS, providerById, providerName } from "@/lib/platform/provider-catalog";
 import { useTenants } from "@/lib/platform/tenant-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 
 const severityTone = (s: Incident["severity"]) =>
   s === "critical" ? "danger" : s === "high" ? "warning" : s === "medium" ? "info" : "muted";
@@ -160,19 +164,22 @@ const BANNER_PRESETS: Array<{
   },
 ];
 
+const LADDER: Array<Exclude<Incident["severity"], "resolved">> = ["medium", "high", "critical"];
+
 export function IncidentCenterPage() {
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; local
-  // interactive state below stays authoritative once loaded.
   const {
     data: hydrated,
     loading,
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { user, navigate } = usePlatform();
+  const { user, router, navigate } = usePlatform();
   const consoleStore = useConsoleStore();
   const operator: OperatorRef = { id: user.id, name: user.name };
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canManageIncidents =
+    !isReadOnlyRole && can(["platform.incidents.read", "platform.emergency.manage"], user);
   const canOpenProviderRegistry = can("platform.provider-registry.read", user);
   const canOpenTenantDetail = can("platform.tenants.read", user);
 
@@ -181,7 +188,16 @@ export function IncidentCenterPage() {
   const tenants = useTenants();
   const firmTenants = useMemo(() => tenants.filter((t) => t.id !== "platform"), [tenants]);
 
-  const [selectedId, setSelectedId] = useState<string | null>(incidents[0]?.id ?? null);
+  const deepLinkIncidentId = router.params.incident ?? null;
+  const [selectedId, setSelectedId] = useState<string | null>(
+    deepLinkIncidentId ?? incidents[0]?.id ?? null,
+  );
+  useEffect(() => {
+    if (deepLinkIncidentId && incidents.some((i) => i.id === deepLinkIncidentId)) {
+      setSelectedId(deepLinkIncidentId);
+    }
+  }, [deepLinkIncidentId, incidents]);
+
   const selected = useMemo(
     () => incidents.find((i) => i.id === selectedId) ?? incidents[0] ?? null,
     [incidents, selectedId],
@@ -192,6 +208,8 @@ export function IncidentCenterPage() {
   const [newTitle, setNewTitle] = useState("");
   const [newSeverity, setNewSeverity] = useState<Exclude<IncidentSeverity, "resolved">>("high");
   const [newService, setNewService] = useState("mt5-bridge");
+  const [newProviderId, setNewProviderId] = useState("none");
+  const [newRunbook, setNewRunbook] = useState("RB-OPS-001");
   const [newTenantId, setNewTenantId] = useState("all");
   const [newImpact, setNewImpact] = useState("");
   const [note, setNote] = useState("");
@@ -218,6 +236,13 @@ export function IncidentCenterPage() {
     return readGlobalIncidentBanners();
   }, [globalBannersVersion]);
   const activeGlobalBannersCount = globalBanners.filter((b) => b.active).length;
+
+  const activeStatusBannerForSelected = useMemo(() => {
+    if (!selected) return undefined;
+    return globalBanners.find(
+      (b) => b.active && (b.incidentId === `STATUS-${selected.id}` || b.incidentId === selected.id),
+    );
+  }, [globalBanners, selected]);
 
   const applyBannerPreset = (preset: (typeof BANNER_PRESETS)[number]) => {
     setBannerTitle(preset.title);
@@ -290,20 +315,23 @@ export function IncidentCenterPage() {
       )
     : [];
 
-  // Escalation ladder (docs/21 CON-15 incident ladder).
-  const LADDER: Array<Incident["severity"]> = ["medium", "high", "critical"];
-
   const severityOf = (i: Incident): Incident["severity"] =>
     effectiveSeverity(i, center.overrides);
 
-  // UC-P4 — open incidents grouped by provider-registry root cause;
-  // the banner, the "correlated" chips and the tenant deep-links below
-  // all derive from these groups.
   const correlations = correlationsFor(incidents, center);
   const correlatedIds = new Set(
     correlations.flatMap((c) => c.incidents.map((i) => i.id)),
   );
   const tenantName = (id: string) => tenants.find((t) => t.id === id)?.name ?? id;
+
+  const canEscalateEffective =
+    Boolean(effective) &&
+    effective!.severity !== "critical" &&
+    effective!.severity !== "resolved";
+  const nextEscalateSeverity: Exclude<IncidentSeverity, "resolved"> | null =
+    effective && effective.severity !== "resolved" && effective.severity !== "critical"
+      ? LADDER[Math.min(LADDER.indexOf(effective.severity) + 1, LADDER.length - 1)]
+      : null;
 
   const handleAcknowledge = (c: Correlation) => {
     acknowledgeCorrelation(
@@ -325,47 +353,82 @@ export function IncidentCenterPage() {
     if (!effective) return;
     setIncidentOverride(effective.id, { owner: user.name });
     recordAudit({
-      actor: user.name,
+      actor: operator.name,
       action: "console.operator_action",
       target: effective.id,
       severity: "info",
-      detail: `Assigned incident ${effective.id} to ${user.name}`,
+      detail: `Assigned incident ${effective.id} to ${operator.name}`,
     });
-    toast({ title: "Operator assigned", description: `${effective.id} is now owned by ${user.name}.` });
+    toast({ title: "Operator assigned", description: `${effective.id} is now owned by ${operator.name}.` });
   };
 
   const handleEscalateExecute = (reason: string) => {
-    if (!effective) return;
-    const idx = LADDER.indexOf(effective.severity);
-    const next = LADDER[Math.min(idx + 1, LADDER.length - 1)];
-    setIncidentOverride(effective.id, { severity: next });
+    if (!effective || !nextEscalateSeverity) return;
+    setIncidentOverride(effective.id, { severity: nextEscalateSeverity });
     recordAudit({
-      actor: user.name,
+      actor: operator.name,
       action: "console.escalate_incident",
       target: effective.id,
       severity: "critical",
-      detail: `Escalated ${effective.id} to ${next} — ${reason}`,
+      detail: `Escalated ${effective.id} to ${nextEscalateSeverity} — ${reason}`,
     });
-    toast({ title: "Incident escalated", description: `${effective.id} raised to ${next}. Reason recorded.`, variant: "destructive" });
+    toast({
+      title: "Incident escalated",
+      description: `${effective.id} raised to ${nextEscalateSeverity}. Reason recorded.`,
+      variant: "destructive",
+    });
   };
 
   const handleResolveExecute = (reason: string) => {
     if (!effective) return;
     setIncidentOverride(effective.id, { severity: "resolved" });
     recordAudit({
-      actor: user.name,
+      actor: operator.name,
       action: "console.resolve_incident",
       target: effective.id,
       severity: "info",
       detail: `Resolved ${effective.id} — post-incident note: ${reason}`,
     });
-    toast({ title: "Incident resolved", description: `${effective.id} resolved and post-incident note logged to the audit trail.` });
+    toast({
+      title: "Incident resolved",
+      description: `${effective.id} resolved and post-incident note logged to the audit trail.`,
+    });
+  };
+
+  const handleReopenIncident = () => {
+    if (!effective || effective.severity !== "resolved") return;
+    setIncidentOverride(effective.id, { severity: "high" });
+    recordAudit({
+      actor: operator.name,
+      action: "console.reopen_incident",
+      target: effective.id,
+      severity: "warning",
+      detail: `Reopened resolved incident ${effective.id} at high severity for follow-up investigation.`,
+    });
+    toast({
+      title: "Incident reopened",
+      description: `${effective.id} returned to active tracking at high severity.`,
+    });
+  };
+
+  const handlePublishSelectedToStatus = () => {
+    if (!effective) return;
+    publishIncidentToStatusPage(
+      effective.id,
+      effective.title,
+      effective.currentImpact,
+      operator.name,
+    );
+    toast({
+      title: `Published ${effective.id} to Status Page`,
+      description: "Live banner synced to status.platform.com and dashboard headers.",
+    });
   };
 
   const handleAddNote = () => {
     if (!effective || !note.trim()) return;
     recordAudit({
-      actor: user.name,
+      actor: operator.name,
       action: "console.operator_action",
       target: effective.id,
       severity: "info",
@@ -387,18 +450,65 @@ export function IncidentCenterPage() {
         severity: newSeverity,
         affectedTenantIds,
         affectedServices: [newService],
+        providerId: newProviderId === "none" ? undefined : newProviderId,
+        runbook: newRunbook.trim() || "RB-OPS-001",
         currentImpact: newImpact.trim() || "Investigating service degradation across impacted tenants.",
-        owner: user.name,
+        owner: operator.name,
       },
-      user.name,
+      operator.name,
     );
     setSelectedId(created.id);
     setDeclareOpen(false);
     setNewTitle("");
     setNewImpact("");
+    setNewProviderId("none");
+    setNewRunbook("RB-OPS-001");
     toast({
       title: `Incident ${created.id} declared`,
       description: `${created.title} (${created.severity}) added to the live incident rail.`,
+    });
+  };
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      filteredIncidents,
+      [
+        { key: "id", header: "ID", value: (inc) => inc.id },
+        { key: "title", header: "Title", value: (inc) => inc.title },
+        { key: "severity", header: "Severity", value: (inc) => severityOf(inc) },
+        {
+          key: "owner",
+          header: "Owner",
+          value: (inc) => center.overrides[inc.id]?.owner ?? inc.owner,
+        },
+        {
+          key: "provider",
+          header: "Provider",
+          value: (inc) => (inc.providerId ? providerName(inc.providerId) : "Internal"),
+        },
+        { key: "services", header: "Services", value: (inc) => inc.affectedServices.join("; ") },
+        {
+          key: "tenants",
+          header: "Tenants",
+          value: (inc) => inc.affectedTenantIds.map(tenantName).join("; "),
+        },
+        { key: "runbook", header: "Runbook", value: (inc) => inc.runbook },
+        { key: "started", header: "Started", value: (inc) => inc.started },
+        { key: "impact", header: "Impact", value: (inc) => inc.currentImpact },
+      ],
+      `incidents-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+    if (filteredIncidents.length === 0) return;
+    recordAudit({
+      actor: operator.name,
+      action: "incidents.csv_exported",
+      target: "incident-center",
+      severity: "info",
+      detail: `Exported ${filteredIncidents.length} incident record(s) to CSV.`,
+    });
+    toast({
+      title: "Incident log exported",
+      description: `Downloaded ${filteredIncidents.length} incident records for review.`,
     });
   };
 
@@ -413,6 +523,7 @@ export function IncidentCenterPage() {
         inc.title.toLowerCase().includes(q) ||
         inc.id.toLowerCase().includes(q) ||
         inc.currentImpact.toLowerCase().includes(q) ||
+        (inc.providerId ? providerName(inc.providerId).toLowerCase().includes(q) : false) ||
         inc.affectedServices.some((s) => s.toLowerCase().includes(q))
       );
     });
@@ -424,36 +535,125 @@ export function IncidentCenterPage() {
   const high = countBy("high");
   const medium = countBy("medium");
   const resolved = countBy("resolved");
+  const openCount = critical + high + medium;
+
+  const hasActiveFilters = searchQuery.trim().length > 0 || severityFilter !== "all";
 
   return (
-    <Page>
-      <PageHeader
-        title="Incident Control Center"
-        description="Active and resolved incidents. Each item links to the affected service, tenants, and runbook."
-        icon={ShieldAlert}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  critical > 0
+                    ? "border-rose-600/30 bg-rose-500/10 text-rose-900 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
+                    : openCount > 0
+                      ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                      : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    critical > 0
+                      ? "bg-rose-600 dark:bg-rose-400"
+                      : openCount > 0
+                        ? "bg-amber-600 dark:bg-amber-400"
+                        : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {critical > 0
+                  ? `${critical} critical · ${openCount} open`
+                  : openCount > 0
+                    ? `${openCount} active incident${openCount === 1 ? "" : "s"}`
+                    : "All clear"}
+              </span>
+              {activeGlobalBannersCount > 0 ? (
+                <Badge variant="destructive" className="text-[10px]">
+                  {activeGlobalBannersCount} live banner{activeGlobalBannersCount === 1 ? "" : "s"}
+                </Badge>
+              ) : null}
+              {!canManageIncidents ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Incident Control Center
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Track active incidents, correlate shared provider outages, bridge updates to status.platform.com, and broadcast live advisory banners.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setBroadcastSheetOpen(true)}
-              className="h-8 gap-1.5 text-xs"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
             >
-              <Megaphone className="h-3.5 w-3.5 text-primary" />
-              Broadcast Global Banner
-              {activeGlobalBannersCount > 0 ? (
-                <Badge variant="destructive" className="ms-0.5 h-4 px-1.5 text-[10px]">
-                  {activeGlobalBannersCount}
-                </Badge>
-              ) : null}
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
             </Button>
-            <Button size="sm" onClick={() => setDeclareOpen(true)} className="h-8 gap-1.5 text-xs">
-              <Plus className="h-3.5 w-3.5" /> Declare Incident
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("public-status-publisher")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              Public Status
             </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
+            </Button>
+            {canManageIncidents ? (
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setBroadcastSheetOpen(true)}
+                  className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                >
+                  <Megaphone className="h-3.5 w-3.5 text-primary" />
+                  Broadcast Banner
+                  {activeGlobalBannersCount > 0 ? (
+                    <Badge variant="destructive" className="ms-0.5 h-4 px-1.5 text-[10px]">
+                      {activeGlobalBannersCount}
+                    </Badge>
+                  ) : null}
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => setDeclareOpen(true)}
+                  className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Declare Incident
+                </Button>
+              </>
+            ) : null}
           </div>
-        }
-      />
-      <PageContent>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -461,320 +661,524 @@ export function IncidentCenterPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading incidents…"
         >
-        {/* UC-P4 — cross-tenant correlation banner (provider root cause) */}
-        {correlations.length > 0 && (
-          <div className="space-y-2">
-            {correlations.map((c) => (
-              <Card key={c.providerId} className="border-amber-500/40 bg-amber-500/5">
-                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                    <span className="text-sm font-semibold">
-                      {c.tenantIds.length} tenant{c.tenantIds.length === 1 ? "" : "s"} affected by provider {c.providerName}
-                    </span>
-                    <Badge variant="outline" className="text-[10px]">{c.incidents.map((i) => i.id).join(" + ")}</Badge>
-                    <span className="text-xs text-muted-foreground">shared root cause in the Provider Registry</span>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {c.tenantIds.map((id) =>
-                      canOpenTenantDetail ? (
-                        <Button
-                          key={id}
-                          size="sm"
-                          variant="outline"
-                          className="h-7 gap-1 px-2 text-[11px]"
-                          onClick={() => navigate("tenant-detail", { id, tab: "incidents" })}
-                          title={`Open ${tenantName(id)} — Incidents tab`}
-                        >
-                          {tenantName(id)} <ArrowRight className="h-3 w-3" />
-                        </Button>
-                      ) : (
-                        <Badge key={id} variant="outline" className="text-[11px]">
-                          {tenantName(id)}
-                        </Badge>
-                      ),
-                    )}
-                    {c.ack ? (
-                      <Badge variant="secondary" className="text-[10px]">Acknowledged by {c.ack.by}</Badge>
-                    ) : (
-                      <Button size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleAcknowledge(c)}>
-                        Acknowledge &amp; audit
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        )}
-
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Critical" value={critical} icon={AlertTriangle} tone={critical > 0 ? "negative" : "positive"} onClick={() => setSeverityFilter(severityFilter === "critical" ? "all" : "critical")} />
-          <MetricCard label="High" value={high} icon={AlertTriangle} tone={high > 0 ? "warning" : "positive"} onClick={() => setSeverityFilter(severityFilter === "high" ? "all" : "high")} />
-          <MetricCard label="Medium" value={medium} icon={Clock} tone={medium > 0 ? "warning" : "positive"} onClick={() => setSeverityFilter(severityFilter === "medium" ? "all" : "medium")} />
-          <MetricCard label="Resolved (24h)" value={resolved} icon={CheckCircle2} tone="positive" onClick={() => setSeverityFilter(severityFilter === "resolved" ? "all" : "resolved")} />
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative w-full max-w-xs">
-            <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search incidents, IDs, or services…"
-              className="h-8 ps-8 text-xs"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {(["all", "open", "critical", "high", "medium", "resolved"] as const).map((sev) => (
-              <Button
-                key={sev}
-                size="sm"
-                variant={severityFilter === sev ? "default" : "outline"}
-                className="h-7 px-2.5 text-xs capitalize"
-                onClick={() => setSeverityFilter(sev)}
-              >
-                {sev}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">
-          {/* Incident list */}
-          <div className="space-y-2">
-            {filteredIncidents.length === 0 ? (
-              <Card>
-                <CardContent className="py-8 text-center text-xs text-muted-foreground">
-                  No incidents match the current filter.
-                </CardContent>
-              </Card>
-            ) : filteredIncidents.map((inc) => {
-              const sev = severityOf(inc);
-              return (
-                <Card
-                  key={inc.id}
-                  role="button"
-                  tabIndex={0}
-                  className={cn(
-                    "cursor-pointer transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    selected?.id === inc.id && "ring-2 ring-primary",
-                    sev === "critical" && "border-rose-500/40",
-                    sev === "high" && "border-amber-500/40",
-                  )}
-                  onClick={() => setSelectedId(inc.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      setSelectedId(inc.id);
-                    }
-                  }}
-                >
-                  <CardContent className="p-3">
-                    <div className="flex items-center gap-2">
-                      <StatusBadge tone={severityTone(sev)}>{sev}</StatusBadge>
-                      <Badge variant="outline" className="text-[10px]">{inc.id}</Badge>
-                      {correlatedIds.has(inc.id) ? (
-                        <Badge variant="outline" className="border-amber-500/60 text-[10px] text-amber-700">correlated</Badge>
-                      ) : null}
-                      <span className="text-[10px] text-muted-foreground">{inc.started}</span>
+          {/* UC-P4 — cross-tenant correlation banner (provider root cause) */}
+          {correlations.length > 0 && (
+            <div className="space-y-2">
+              {correlations.map((c) => (
+                <Card key={c.providerId} className="border-amber-500/40 bg-amber-500/5">
+                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                      <span className="text-sm font-semibold">
+                        {c.tenantIds.length} tenant{c.tenantIds.length === 1 ? "" : "s"} affected by provider {c.providerName}
+                      </span>
+                      <Badge variant="outline" className="font-mono text-[10px]">
+                        {c.incidents.map((i) => i.id).join(" + ")}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        shared root cause in the Provider Registry
+                      </span>
                     </div>
-                    <p className="mt-1 text-sm font-medium">{inc.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">{inc.currentImpact}</p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {c.tenantIds.map((id) =>
+                        canOpenTenantDetail ? (
+                          <Button
+                            key={id}
+                            size="sm"
+                            variant="outline"
+                            className="h-7 gap-1 px-2 text-[11px]"
+                            onClick={() => navigate("tenant-detail", { id, tab: "incidents" })}
+                            title={`Open ${tenantName(id)} — Incidents tab`}
+                          >
+                            {tenantName(id)} <ArrowRight className="h-3 w-3" />
+                          </Button>
+                        ) : (
+                          <Badge key={id} variant="outline" className="text-[11px]">
+                            {tenantName(id)}
+                          </Badge>
+                        ),
+                      )}
+                      {c.ack ? (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Acknowledged by {c.ack.by}
+                        </Badge>
+                      ) : canManageIncidents ? (
+                        <Button size="sm" className="h-7 px-2 text-[10px]" onClick={() => handleAcknowledge(c)}>
+                          Acknowledge &amp; audit
+                        </Button>
+                      ) : null}
+                    </div>
                   </CardContent>
                 </Card>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
 
-          {/* Incident detail */}
-          {selected && effective && (
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between pb-2">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold">{effective.title}</h3>
-                    <StatusBadge tone={severityTone(effective.severity)}>{effective.severity}</StatusBadge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{effective.id} · Started {effective.started}</p>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-2 gap-3 text-xs">
+          {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+          <section
+            aria-label="Incident control metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <button
+              type="button"
+              onClick={() => setSeverityFilter(severityFilter === "open" ? "all" : "open")}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-sfc-low/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Open Incidents</span>
+                <AlertTriangle
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    openCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {openCount}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {medium} medium · {resolved} resolved
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSeverityFilter(severityFilter === "critical" ? "all" : "critical")}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-sfc-low/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Critical &amp; High</span>
+                <Clock
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    critical > 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : high > 0
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {critical} · {high}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {critical} critical · {high} high priority
+              </p>
+            </button>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Correlated Providers</span>
+                <Radio className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {correlations.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {correlations.length === 0
+                  ? "No shared-provider clusters"
+                  : `${correlatedIds.size} linked open incident${correlatedIds.size === 1 ? "" : "s"}`}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => canManageIncidents && setBroadcastSheetOpen(true)}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-sfc-low/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Live Global Banners</span>
+                <Megaphone
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    activeGlobalBannersCount > 0 ? "text-primary" : "text-muted-foreground",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {activeGlobalBannersCount}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Active on Prop Admin &amp; Trader headers
+              </p>
+            </button>
+          </section>
+
+          {/* ══ ZONE 3: Unified Search & Severity Filter Bar ══ */}
+          <Card className="border-border/80">
+            <CardContent className="flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative w-full max-w-xs">
+                <Search className="pointer-events-none absolute start-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search incidents, IDs, providers…"
+                  className="h-8 ps-8 pe-8 text-xs"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    aria-label="Clear incident search"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute end-2 top-2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { key: "all", label: "All", count: incidents.length },
+                    { key: "open", label: "Open", count: openCount },
+                    { key: "critical", label: "Critical", count: critical },
+                    { key: "high", label: "High", count: high },
+                    { key: "medium", label: "Medium", count: medium },
+                    { key: "resolved", label: "Resolved", count: resolved },
+                  ] as const
+                ).map((item) => (
+                  <Button
+                    key={item.key}
+                    size="sm"
+                    variant={severityFilter === item.key ? "default" : "outline"}
+                    className="h-7 gap-1 px-2.5 text-xs tabular-nums"
+                    onClick={() => setSeverityFilter(item.key)}
+                  >
+                    {item.label}
+                    <span className="opacity-70">({item.count})</span>
+                  </Button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* ══ ZONE 4: Master-Detail Split ══ */}
+          <div className="grid gap-4 lg:grid-cols-[1fr_1.5fr]">
+            {/* Incident list */}
+            <div className="space-y-2">
+              {filteredIncidents.length === 0 ? (
+                <Card>
+                  <CardContent className="flex flex-col items-center justify-center py-10 text-center">
+                    <CheckCircle2 className="mb-2 h-8 w-8 text-emerald-600/70" />
+                    <p className="text-sm font-medium text-foreground">No matching incidents</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Clear your search query or select a different severity filter.
+                    </p>
+                    {hasActiveFilters ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="mt-3 h-7 text-xs"
+                        onClick={() => {
+                          setSearchQuery("");
+                          setSeverityFilter("all");
+                        }}
+                      >
+                        Reset filters
+                      </Button>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              ) : (
+                filteredIncidents.map((inc) => {
+                  const sev = severityOf(inc);
+                  return (
+                    <Card
+                      key={inc.id}
+                      role="button"
+                      tabIndex={0}
+                      className={cn(
+                        "cursor-pointer transition hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        selected?.id === inc.id && "ring-2 ring-primary",
+                        sev === "critical" && "border-rose-500/40",
+                        sev === "high" && "border-amber-500/40",
+                      )}
+                      onClick={() => setSelectedId(inc.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedId(inc.id);
+                        }
+                      }}
+                    >
+                      <CardContent className="p-3.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge tone={severityTone(sev)}>{sev}</StatusBadge>
+                          <Badge variant="outline" className="font-mono text-[10px]">
+                            {inc.id}
+                          </Badge>
+                          {correlatedIds.has(inc.id) ? (
+                            <Badge variant="outline" className="border-amber-500/60 text-[10px] text-amber-700 dark:text-amber-300">
+                              correlated
+                            </Badge>
+                          ) : null}
+                          <span className="ms-auto text-[11px] text-muted-foreground">{inc.started}</span>
+                        </div>
+                        <p className="mt-1.5 text-sm font-semibold text-foreground">{inc.title}</p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{inc.currentImpact}</p>
+                      </CardContent>
+                    </Card>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Incident detail */}
+            {selected && effective && (
+              <Card>
+                <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground">Affected firms</p>
-                    <div className="mt-1 flex flex-wrap gap-1.5">
-                      {effective.affectedTenantIds.map((tid) =>
-                        canOpenTenantDetail ? (
-                          <button
-                            key={tid}
-                            type="button"
-                            onClick={() => navigate("tenant-detail", { id: tid, tab: "incidents" })}
-                            className="inline-flex items-center gap-1 rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
-                          >
-                            {tenantName(tid)} <ArrowRight className="h-2.5 w-2.5" />
-                          </button>
-                        ) : (
-                          <span
-                            key={tid}
-                            className="inline-flex items-center rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground"
-                          >
-                            {tenantName(tid)}
-                          </span>
-                        ),
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-base font-semibold text-foreground">{effective.title}</h2>
+                      <StatusBadge tone={severityTone(effective.severity)}>{effective.severity}</StatusBadge>
+                      {activeStatusBannerForSelected ? (
+                        <StatusBadge tone="success">On Status Page</StatusBadge>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                      {effective.id} · Started {effective.started}
+                    </p>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                    <div>
+                      <p className="text-[11px] font-medium text-muted-foreground">Affected firms</p>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {effective.affectedTenantIds.map((tid) =>
+                          canOpenTenantDetail ? (
+                            <button
+                              key={tid}
+                              type="button"
+                              onClick={() => navigate("tenant-detail", { id: tid, tab: "incidents" })}
+                              className="inline-flex items-center gap-1 rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                            >
+                              {tenantName(tid)} <ArrowRight className="h-2.5 w-2.5" />
+                            </button>
+                          ) : (
+                            <span
+                              key={tid}
+                              className="inline-flex items-center rounded border bg-muted/40 px-1.5 py-0.5 text-[11px] font-medium text-foreground"
+                            >
+                              {tenantName(tid)}
+                            </span>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-muted-foreground">Affected services</p>
+                      <p className="mt-1 font-medium text-foreground">{effective.affectedServices.join(", ")}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-muted-foreground">Owner</p>
+                      <p className="mt-0.5 flex items-center gap-1 font-medium text-foreground">
+                        <User className="h-3 w-3" />
+                        {effective.owner}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-medium text-muted-foreground">Runbook</p>
+                      <p className="mt-0.5 flex items-center gap-1 font-mono text-foreground">
+                        <BookOpen className="h-3 w-3" />
+                        {effective.runbook}
+                      </p>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <p className="text-[11px] font-medium text-muted-foreground">Provider root cause</p>
+                      {effective.providerId ? (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 font-medium">
+                          <span className="text-foreground">{providerName(effective.providerId)}</span>
+                          {providerById(effective.providerId) ? (
+                            <StatusBadge tone={providerTone(providerById(effective.providerId)?.status)}>
+                              {providerById(effective.providerId)?.status}
+                            </StatusBadge>
+                          ) : null}
+                          {canOpenProviderRegistry ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 gap-1 px-1.5 text-[11px]"
+                              onClick={() => navigate("provider-registry", { provider: effective.providerId! })}
+                            >
+                              Open Registry <ArrowRight className="h-3 w-3" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      ) : (
+                        <p className="mt-0.5 font-medium text-muted-foreground">
+                          Not linked to a provider-registry entry
+                        </p>
                       )}
                     </div>
                   </div>
+
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground">Affected services</p>
-                    <p className="mt-1 font-medium">{effective.affectedServices.join(", ")}</p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Current impact</p>
+                    <p className="mt-0.5 text-xs text-foreground">{effective.currentImpact}</p>
                   </div>
+
                   <div>
-                    <p className="text-[11px] font-medium text-muted-foreground">Owner</p>
-                    <p className="mt-0.5 flex items-center gap-1 font-medium"><User className="h-3 w-3" />{effective.owner}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] font-medium text-muted-foreground">Runbook</p>
-                    <p className="mt-0.5 flex items-center gap-1 font-mono"><BookOpen className="h-3 w-3" />{effective.runbook}</p>
-                  </div>
-                  <div className="col-span-2">
-                    <p className="text-[11px] font-medium text-muted-foreground">Provider root cause</p>
-                    {effective.providerId ? (
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 font-medium">
-                        <span>{providerName(effective.providerId)}</span>
-                        {providerById(effective.providerId) ? (
-                          <StatusBadge tone={providerTone(providerById(effective.providerId)?.status)}>
-                            {providerById(effective.providerId)?.status}
-                          </StatusBadge>
-                        ) : null}
-                        {canOpenProviderRegistry ? (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-6 gap-1 px-1.5 text-[11px]"
-                            onClick={() => navigate("provider-registry", { provider: effective.providerId! })}
-                          >
-                            Open Registry <ArrowRight className="h-3 w-3" />
-                          </Button>
-                        ) : null}
-                      </div>
-                    ) : (
-                      <p className="mt-0.5 font-medium text-muted-foreground">Not linked to a provider-registry entry</p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <p className="text-[11px] font-medium text-muted-foreground">Current impact</p>
-                  <p className="mt-0.5 text-xs">{effective.currentImpact}</p>
-                </div>
-
-                <div>
-                  <p className="text-[11px] font-medium text-muted-foreground">Related alerts</p>
-                  <ul className="mt-0.5 space-y-0.5">
-                    {effective.relatedAlerts.map((a) => (
-                      <li key={a} className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <ArrowRight className="h-3 w-3" />{a}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Operator actions */}
-                <div className="border-t pt-3">
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="default" onClick={handleAssign}>
-                      <User className="me-1 h-3 w-3" /> Assign to me
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setEscalateOpen(true)}>
-                      <AlertTriangle className="me-1 h-3 w-3" /> Escalate
-                    </Button>
-                    {effective.severity !== "resolved" && (
-                      <Button size="sm" variant="outline" className="text-emerald-700 hover:text-emerald-700" onClick={() => setResolveOpen(true)}>
-                        <CheckCircle2 className="me-1 h-3 w-3" /> Resolve
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Operator notes */}
-                <div className="space-y-2 border-t pt-3">
-                  <p className="text-[11px] font-medium text-muted-foreground">
-                    Operator notes ({incidentNotes.length})
-                  </p>
-                  {incidentNotes.length > 0 && (
-                    <ul className="space-y-1.5">
-                      {incidentNotes.map((entry) => (
-                        <li key={entry.id} className="rounded-md border bg-muted/30 p-2 text-xs">
-                          <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
-                            <span className="font-medium text-foreground">{entry.actor}</span>
-                            <span className="tabular-nums">{new Date(entry.at).toLocaleString()}</span>
-                          </div>
-                          <p className="mt-0.5 text-foreground">
-                            {(entry.detail ?? "").replace(`Note on ${effective.id}: `, "")}
-                          </p>
+                    <p className="text-[11px] font-medium text-muted-foreground">Related alerts</p>
+                    <ul className="mt-0.5 space-y-0.5">
+                      {effective.relatedAlerts.map((a) => (
+                        <li key={a} className="flex items-center gap-1 text-xs text-muted-foreground">
+                          <ArrowRight className="h-3 w-3 shrink-0" />
+                          {a}
                         </li>
                       ))}
                     </ul>
-                  )}
-                  <Textarea
-                    placeholder="Add an incident note (visible to all operators, audited)…"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    rows={2}
-                    className="text-xs"
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={!note.trim()}
-                    onClick={handleAddNote}
-                  >
-                    <MessageSquare className="me-1 h-3 w-3" /> Add note
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                  </div>
+
+                  {/* Operator actions */}
+                  <div className="border-t pt-3">
+                    {canManageIncidents ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" variant="default" onClick={handleAssign}>
+                          <User className="me-1 h-3 w-3" /> Assign to me
+                        </Button>
+
+                        {effective.severity === "resolved" ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleReopenIncident}
+                          >
+                            <RotateCcw className="me-1 h-3 w-3" /> Reopen incident
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!canEscalateEffective}
+                              onClick={() => setEscalateOpen(true)}
+                            >
+                              <AlertTriangle className="me-1 h-3 w-3" />
+                              {effective.severity === "critical" ? "Max severity" : "Escalate"}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-emerald-700 hover:text-emerald-700 dark:text-emerald-400"
+                              onClick={() => setResolveOpen(true)}
+                            >
+                              <CheckCircle2 className="me-1 h-3 w-3" /> Resolve
+                            </Button>
+                            {!activeStatusBannerForSelected ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={handlePublishSelectedToStatus}
+                              >
+                                <Globe className="me-1 h-3 w-3" /> Publish to Status Page
+                              </Button>
+                            ) : null}
+                          </>
+                        )}
+
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => navigate("public-status-publisher")}
+                        >
+                          Status &amp; RCA <ArrowRight className="ms-1 h-3 w-3" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Lock className="h-3.5 w-3.5" /> Read-only role — incident mutations require operator permissions.
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Operator notes */}
+                  <div className="space-y-2 border-t pt-3">
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      Operator notes ({incidentNotes.length})
+                    </p>
+                    {incidentNotes.length > 0 && (
+                      <ul className="space-y-1.5">
+                        {incidentNotes.map((entry) => (
+                          <li key={entry.id} className="rounded-md border bg-muted/30 p-2 text-xs">
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                              <span className="font-medium text-foreground">{entry.actor}</span>
+                              <span className="tabular-nums">{new Date(entry.at).toLocaleString()}</span>
+                            </div>
+                            <p className="mt-0.5 text-foreground">
+                              {(entry.detail ?? "").replace(`Note on ${effective.id}: `, "")}
+                            </p>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {canManageIncidents ? (
+                      <>
+                        <Textarea
+                          placeholder="Add an incident note (visible to all operators, audited)…"
+                          value={note}
+                          onChange={(e) => setNote(e.target.value)}
+                          rows={2}
+                          className="text-xs"
+                        />
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={!note.trim()}
+                          onClick={handleAddNote}
+                        >
+                          <MessageSquare className="me-1 h-3 w-3" /> Add note
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Escalate — 2FA + reason, audited as console.escalate_incident */}
+          {effective && nextEscalateSeverity && (
+            <SensitiveActionDialog
+              open={escalateOpen}
+              onOpenChange={setEscalateOpen}
+              actionKey="console.escalate_incident"
+              title={`Escalate ${effective.id}`}
+              consequence={`Raises this incident one rung on the ladder to ${nextEscalateSeverity}. All operators and the on-call are paged.`}
+              blastRadius={[
+                "Pages the on-call operator immediately",
+                "Notifies every console operator via the ops channel",
+                "Adds the incident to the criticals rail on the overview",
+              ]}
+              beforeState={{ severity: effective.severity, status: "open" }}
+              afterState={{ severity: nextEscalateSeverity, status: "escalated" }}
+              detail={`Runbook ${effective.runbook} · ${effective.affectedServices.join(", ")}`}
+              requireReason
+              onExecute={handleEscalateExecute}
+            />
           )}
-        </div>
 
-        {/* Escalate — 2FA + reason, audited as console.escalate_incident */}
-        {effective && (
-          <SensitiveActionDialog
-            open={escalateOpen}
-            onOpenChange={setEscalateOpen}
-            actionKey="console.escalate_incident"
-            title={`Escalate ${effective.id}`}
-            consequence={`Raises this incident one rung on the ladder to ${LADDER[Math.min(LADDER.indexOf(effective.severity) + 1, LADDER.length - 1)]}. All operators and the on-call are paged.`}
-            blastRadius={[
-              "Pages the on-call operator immediately",
-              "Notifies every console operator via the ops channel",
-              "Adds the incident to the criticals rail on the overview",
-            ]}
-            detail={`Runbook ${effective.runbook} · ${effective.affectedServices.join(", ")}`}
-            requireReason
-            onExecute={handleEscalateExecute}
-          />
-        )}
-
-        {/* Resolve — 2FA + mandatory post-incident note (CON-28) */}
-        {effective && (
-          <SensitiveActionDialog
-            open={resolveOpen}
-            onOpenChange={setResolveOpen}
-            actionKey="console.resolve_incident"
-            title={`Resolve ${effective.id}`}
-            consequence="Marks the incident resolved and files a post-incident note to the audit trail. Monitoring stays on for recurrence."
-            blastRadius={[
-              "Removes the incident from the active rail",
-              "Files a mandatory post-incident note to the audit trail",
-              "Alerts linked to this incident stop firing",
-            ]}
-            detail={`Runbook ${effective.runbook} · ${effective.affectedServices.join(", ")}`}
-            requireReason
-            onExecute={handleResolveExecute}
-          />
-        )}
+          {/* Resolve — 2FA + mandatory post-incident note (CON-28) */}
+          {effective && effective.severity !== "resolved" && (
+            <SensitiveActionDialog
+              open={resolveOpen}
+              onOpenChange={setResolveOpen}
+              actionKey="console.resolve_incident"
+              title={`Resolve ${effective.id}`}
+              consequence="Marks the incident resolved and files a post-incident note to the audit trail. Monitoring stays on for recurrence."
+              blastRadius={[
+                "Removes the incident from the active rail",
+                "Files a mandatory post-incident note to the audit trail",
+                "Alerts linked to this incident stop firing",
+              ]}
+              beforeState={{ severity: effective.severity, status: "open" }}
+              afterState={{ severity: "resolved", status: "closed" }}
+              detail={`Runbook ${effective.runbook} · ${effective.affectedServices.join(", ")}`}
+              requireReason
+              onExecute={handleResolveExecute}
+            />
+          )}
         </PageAsyncBoundary>
       </PageContent>
 
@@ -1118,7 +1522,7 @@ export function IncidentCenterPage() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="h-6 gap-1 px-2 text-[10px] text-emerald-700 hover:text-emerald-700"
+                              className="h-6 gap-1 px-2 text-[10px] text-emerald-700 hover:text-emerald-700 dark:text-emerald-400"
                               onClick={() => handleResolveGlobalBanner(b.id, b.title)}
                             >
                               <CheckCircle2 className="h-3 w-3" />
@@ -1151,7 +1555,7 @@ export function IncidentCenterPage() {
           <DialogHeader>
             <DialogTitle>Declare platform incident</DialogTitle>
             <DialogDescription>
-              Creates a live incident record, notifies the overview rail, and writes a Platform Audit entry.
+              Creates a live incident record, enables provider correlation, and writes a Platform Audit entry.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
@@ -1196,6 +1600,34 @@ export function IncidentCenterPage() {
                     <SelectItem value="kyc-provider">kyc-provider</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Root-cause provider</Label>
+                <Select value={newProviderId} onValueChange={setNewProviderId}>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None / Internal</SelectItem>
+                    {PROVIDERS.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="inc-runbook" className="text-xs">Runbook ID</Label>
+                <Input
+                  id="inc-runbook"
+                  value={newRunbook}
+                  onChange={(e) => setNewRunbook(e.target.value)}
+                  placeholder="RB-OPS-001"
+                  className="h-8 font-mono text-xs"
+                />
               </div>
             </div>
             <div className="space-y-1.5">

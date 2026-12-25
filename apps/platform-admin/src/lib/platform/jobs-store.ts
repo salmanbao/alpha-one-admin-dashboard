@@ -49,7 +49,17 @@ type OverrideMap = Record<string, JobOverride>;
 export function formatRelativeTime(timestamp: number | null, now: number = Date.now()): string {
   if (timestamp === null) return "—";
   const diff = now - timestamp;
-  if (diff < 0) return "in future";
+  if (diff < 0) {
+    const ahead = -diff;
+    if (ahead < 60_000) return "in <1m";
+    if (ahead < 3_600_000) return `in ${Math.max(1, Math.floor(ahead / 60_000))}m`;
+    if (ahead < 86_400_000) {
+      const h = Math.floor(ahead / 3_600_000);
+      const m = Math.floor((ahead % 3_600_000) / 60_000);
+      return m > 0 ? `in ${h}h ${m}m` : `in ${h}h`;
+    }
+    return `in ${Math.floor(ahead / 86_400_000)}d`;
+  }
   if (diff < 60000) return "just now";
   if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ${Math.floor((diff % 3600000) / 60000)}m ago`;

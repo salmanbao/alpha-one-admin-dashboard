@@ -1,51 +1,69 @@
 "use client";
 
 /**
- * Emergency Controls — the "nuclear controls" screen (docs/21 CON-15/28).
+ * Emergency Controls & Platform Halt — global break-glass console.
  *
- *   - Tenant Halt (stops new purchases, payout requests, account transitions)
- *   - Maintenance Mode (trading continues, new purchases unavailable)
- *   - Relay Pause (stops event relay processing, not trading)
- *   - Feature/Kill Switches (evaluation pause, auto-approval force-off)
- *   - Platform Halt (last resort — two-operator approval + type-to-confirm)
- *
- * Phase C: every action routes through SensitiveActionDialog — explicit
- * reason, blast radius with what-stops / what-continues (the spec's
- * requirement), runbook, 2FA step-up. The nuclear set (Platform Halt,
- * Relay Pause, Flag kill-switch) is two-operator: 2FA *initiates* an
- * approval (CON-32) that a second operator must approve within 10 minutes
- * before it executes. Control state is persisted in the console store and
- * every transition is audit-logged (`console.operator_action`).
- *
- * Platform Halt is intentionally NOT disabled — protection here is
- * procedural (acknowledge → type HALT → 2FA → second operator), not a
- * greyed-out button.
+ * Serves two distinct views:
+ *   - `?view=emergency-controls`: full 4-control break-glass board + fleet
+ *     module kill switches + live escalation ladder.
+ *   - `?view=platform-halt`: dedicated Tier 3 Platform Halt Spotlight Mode
+ *     pinning the nuclear HALT control first with live blast-radius telemetry
+ *     and listing the 3 narrower alternatives below.
  */
 
-import { useState, Fragment, useEffect } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  getGlobalIncidentsVersion,
+  getMasterVaultVersion,
+  readGlobalIncidentBanners,
+  readMasterVaultMap,
+  subscribeGlobalIncidents,
+  subscribeMasterVault,
+} from "@pfaas/platform-core";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
-import { usePlatform } from "@/lib/platform/platform-context";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { ApprovalCountdown } from "@/components/platform/approval-flow";
 import { StatusBadge } from "@/components/platform/status";
 import {
   useConsoleStore,
   setControl,
+  type ApprovalRequest,
   type ControlKey,
 } from "@/lib/platform/console-store";
-import { filterEmergencyAuditEvents } from "@/lib/platform/role-workspace";
+import {
+  useKillSwitches,
+  toggleKillSwitch,
+} from "@/lib/platform/module-kill-switch-store";
+import { useTenants } from "@/lib/platform/tenant-store";
+import { getTenantTraders } from "@/lib/platform/mock-data";
+import { can } from "@/lib/platform/permission-engine";
+import {
+  filterEmergencyAuditEvents,
+  getRoleWorkspaceProfile,
+} from "@/lib/platform/role-workspace";
+import { usePlatform } from "@/lib/platform/platform-context";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
   AlertOctagon,
   AlertTriangle,
   ArrowRight,
+  Building2,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Lock,
+  Megaphone,
   Power,
+  ShieldAlert,
+  Sparkles,
+  Users,
   Wrench,
   Zap,
 } from "lucide-react";
@@ -59,9 +77,7 @@ interface ControlSpec {
   whatStops: string[];
   whatContinues: string[];
   runbook: string;
-  /** Two-operator approval required before execution (nuclear set). */
   twoOperator: boolean;
-  /** Type-to-confirm phrase (highest tier only). */
   confirmPhrase?: string;
 }
 
@@ -126,7 +142,7 @@ const CONTROLS: ControlSpec[] = [
     icon: AlertOctagon,
     severity: "critical",
     summary:
-      "LAST RESORT — halts all trading across every tenant. Enormous blast radius; two-operator approval and type-to-confirm required.",
+      "LAST RESORT — halts all trading across every tenant. Two-operator approval and type-to-confirm HALT required.",
     whatStops: [
       "All trading across every tenant — no new orders, no closes via the platform",
       "Payouts, evaluations, and account transitions",
@@ -137,7 +153,7 @@ const CONTROLS: ControlSpec[] = [
       "Console read access for incident response",
       "Out-of-band broker-side risk controls",
     ],
-    runbook: "INC-01 · platform halt rung 3 · estimated blast radius $1.4M monthly volume",
+    runbook: "INC-01 · platform halt rung 3",
     twoOperator: true,
     confirmPhrase: "HALT",
   },
@@ -149,9 +165,6 @@ interface PendingAction {
 }
 
 export function EmergencyControlsPage() {
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; store-driven
-  // state below stays authoritative once loaded.
   const {
     data: hydrated,
     loading,
@@ -159,28 +172,80 @@ export function EmergencyControlsPage() {
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
   const { user, router, navigate } = usePlatform();
-  const { controls, audit } = useConsoleStore();
+  const { controls, approvals, audit } = useConsoleStore();
+  const killSwitches = useKillSwitches();
+  const tenants = useTenants();
+
+  const isPlatformHaltView = router.view === "platform-halt";
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
+  const canManageEmergency = !isReadOnlyRole && can("platform.emergency.manage", user);
+
   const [pending, setPending] = useState<PendingAction | null>(null);
-  // Deep-link support: ?control=<key> focuses a specific control card;
-  // ?request=<id> focuses a pending approval in the approval center
+  const [ladderOpen, setLadderOpen] = useState(true);
+  const [highlightedControl, setHighlightedControl] = useState<string | null>(null);
+
+  // Live cross-app blast-radius stores
+  const globalBannersVersion = useSyncExternalStore(
+    subscribeGlobalIncidents,
+    getGlobalIncidentsVersion,
+    () => 0,
+  );
+  const activeGlobalBannersCount = useMemo(() => {
+    void globalBannersVersion;
+    return readGlobalIncidentBanners().filter((b) => b.active).length;
+  }, [globalBannersVersion]);
+
+  const vaultVersion = useSyncExternalStore(
+    subscribeMasterVault,
+    getMasterVaultVersion,
+    () => 0,
+  );
+  const trippedBreakersCount = useMemo(() => {
+    void vaultVersion;
+    return Object.values(readMasterVaultMap()).filter((v) => v.circuitBreakerTripped).length;
+  }, [vaultVersion]);
+
+  const firmTenants = useMemo(() => tenants.filter((t) => t.id !== "platform"), [tenants]);
+  const totalTraders = useMemo(
+    () => firmTenants.reduce((sum, t) => sum + getTenantTraders(t.id).length, 0),
+    [firmTenants],
+  );
+  const engagedKillSwitches = useMemo(
+    () => killSwitches.filter((k) => k.disabled),
+    [killSwitches],
+  );
+
+  // Deep-link handling: ?control=<key> scrolls & highlights without redirecting away;
+  // ?request=<id> jumps straight to the specific Approval Center request.
   const deepLinkControlKey = router.params.control ?? null;
   const deepLinkRequestId = router.params.request ?? null;
   useEffect(() => {
-    if (deepLinkControlKey) {
-      const spec = CONTROLS.find((s) => s.key === deepLinkControlKey);
-      if (spec) {
-        const state = controls[spec.key];
-        if (state === "pending_approval" || state === "engaged") {
-          navigate("approval-center", undefined, { replace: true });
-        }
-      }
+    if (deepLinkControlKey && CONTROLS.some((s) => s.key === deepLinkControlKey)) {
+      setHighlightedControl(deepLinkControlKey);
+      const timer = setTimeout(() => {
+        const el = document.getElementById(`control-${deepLinkControlKey}`);
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 450);
+      return () => clearTimeout(timer);
     }
+    return undefined;
+  }, [deepLinkControlKey]);
+
+  useEffect(() => {
     if (deepLinkRequestId) {
       navigate("approval-center", { request: deepLinkRequestId }, { replace: true });
     }
-  }, [deepLinkControlKey, deepLinkRequestId, controls, navigate]);
+  }, [deepLinkRequestId, navigate]);
 
   const operator = { id: user.id, name: user.name };
+
+  const pendingRequestFor = (key: ControlKey): ApprovalRequest | undefined =>
+    approvals.find(
+      (r) =>
+        r.status === "pending_approval" &&
+        (r.actionKey === `control.${key}` || r.actionKey === `control.${key}.engage`),
+    );
 
   const execute = async (spec: ControlSpec, operation: "engage" | "release", reason: string) => {
     const value = operation === "engage" ? "engaged" : "normal";
@@ -196,48 +261,331 @@ export function EmergencyControlsPage() {
     });
   };
 
-  const engage = (spec: ControlSpec, operation: "engage" | "release") => {
-    setPending({ spec, operation });
-  };
-
-  /** Release needs a reason too (auditability), but no 2FA/approval tier. */
-  const releaseDirect = (spec: ControlSpec) => {
-    setPending({ spec, operation: "release" });
+  const handleReleaseModuleKillSwitch = (moduleId: string, moduleName: string) => {
+    const res = toggleKillSwitch(moduleId, moduleName, false, operator);
+    toast({ title: res.title, description: res.description });
   };
 
   const engagedCount = Object.values(controls).filter((c) => c === "engaged").length;
   const pendingCount = Object.values(controls).filter((c) => c === "pending_approval").length;
-  const activeCount = engagedCount + pendingCount;
+  const platformHaltSpec = CONTROLS.find((c) => c.key === "platform_halt")!;
+  const narrowerControls = CONTROLS.filter((c) => c.key !== "platform_halt");
   const recentControlEvents = filterEmergencyAuditEvents(audit).slice(0, 8);
+  const platformHaltState = controls.platform_halt;
+
+  const renderControlCard = (spec: ControlSpec, options?: { spotlight?: boolean }) => {
+    const state = controls[spec.key];
+    const engaged = state === "engaged";
+    const pendingApproval = state === "pending_approval";
+    const pendingReq = pendingApproval ? pendingRequestFor(spec.key) : undefined;
+    const isHighlighted = highlightedControl === spec.key;
+    const Icon = spec.icon;
+    const spotlight = options?.spotlight ?? false;
+
+    return (
+      <Card
+        key={spec.key}
+        id={`control-${spec.key}`}
+        className={cn(
+          "flex flex-col transition-shadow",
+          engaged
+            ? "border-destructive/70 bg-destructive/5"
+            : pendingApproval
+              ? "border-amber-500/60"
+              : spec.severity === "critical"
+                ? "border-destructive/35"
+                : undefined,
+          isHighlighted && "ring-2 ring-primary/70",
+        )}
+      >
+        <CardHeader className={cn("pb-2", spotlight && "pb-3")}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Icon
+                className={cn(
+                  spotlight ? "h-5 w-5" : "h-4 w-4",
+                  "shrink-0",
+                  engaged || (spotlight && spec.severity === "critical")
+                    ? "text-destructive"
+                    : "text-muted-foreground",
+                )}
+              />
+              <h2 className={cn(spotlight ? "text-base font-semibold" : "text-sm font-semibold")}>
+                {spec.title}
+              </h2>
+              <Badge
+                variant={
+                  spec.severity === "critical"
+                    ? "destructive"
+                    : spec.severity === "high"
+                      ? "default"
+                      : "secondary"
+                }
+                className="text-[10px] capitalize"
+              >
+                {spec.severity}
+              </Badge>
+              {spec.twoOperator ? (
+                <Badge variant="outline" className="text-[10px]">
+                  2-operator
+                </Badge>
+              ) : null}
+              {spec.confirmPhrase ? (
+                <Badge variant="outline" className="font-mono text-[10px]">
+                  Type {spec.confirmPhrase}
+                </Badge>
+              ) : null}
+            </div>
+            <StatusBadge
+              tone={engaged ? "danger" : pendingApproval ? "warning" : "success"}
+            >
+              {engaged ? "Engaged" : pendingApproval ? "Pending approval" : "Normal"}
+            </StatusBadge>
+          </div>
+          <p className="text-xs text-muted-foreground">{spec.summary}</p>
+        </CardHeader>
+
+        <CardContent className="flex flex-1 flex-col space-y-3">
+          {spotlight ? (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="rounded-lg border bg-card/80 px-3 py-2">
+                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Building2 className="h-3.5 w-3.5" /> Active firms
+                </p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-foreground">
+                  {firmTenants.length}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-card/80 px-3 py-2">
+                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Users className="h-3.5 w-3.5" /> Tracked traders
+                </p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-foreground">
+                  {totalTraders}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-card/80 px-3 py-2">
+                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <Megaphone className="h-3.5 w-3.5" /> Live banners
+                </p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-foreground">
+                  {activeGlobalBannersCount}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-card/80 px-3 py-2">
+                <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <ShieldAlert className="h-3.5 w-3.5" /> Tripped breakers
+                </p>
+                <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-foreground">
+                  {trippedBreakersCount}
+                </p>
+              </div>
+            </div>
+          ) : null}
+
+          {pendingApproval && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-50/70 px-3 py-2 dark:bg-amber-950/30">
+              <div className="flex min-w-0 items-center gap-2">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-xs font-medium text-amber-800 dark:text-amber-200">
+                      Approval in flight
+                    </p>
+                    {pendingReq ? (
+                      <ApprovalCountdown
+                        expiresAt={pendingReq.expiresAt}
+                        status={pendingReq.status}
+                      />
+                    ) : null}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    {pendingReq
+                      ? `Initiated by ${pendingReq.initiator.name} · awaiting peer 2FA approval`
+                      : "Waiting for a peer operator to approve within 10 minutes"}
+                  </p>
+                </div>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() =>
+                  navigate(
+                    "approval-center",
+                    pendingReq ? { request: pendingReq.id } : undefined,
+                  )
+                }
+              >
+                Open in Approval Center <ArrowRight className="ms-1 h-3 w-3" />
+              </Button>
+            </div>
+          )}
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-md border border-destructive/30 bg-destructive/5 p-2.5">
+              <p className="text-xs font-semibold text-destructive">What stops</p>
+              <ul className="mt-1.5 space-y-1 text-xs">
+                {spec.whatStops.map((l) => (
+                  <li key={l} className="flex gap-1.5">
+                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-destructive" />
+                    <span>{l}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-md border bg-muted/30 p-2.5">
+              <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                What keeps running
+              </p>
+              <ul className="mt-1.5 space-y-1 text-xs">
+                {spec.whatContinues.map((l) => (
+                  <li key={l} className="flex gap-1.5">
+                    <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-600" />
+                    <span>{l}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          <div
+            className={cn(
+              "mt-auto flex gap-2.5 pt-1",
+              isPlatformHaltView && !spotlight
+                ? "flex-col items-start"
+                : "flex-wrap items-center justify-between sm:flex-nowrap",
+            )}
+          >
+            <p className="min-w-0 flex-1 font-mono text-[11px] leading-snug text-muted-foreground">
+              {spec.runbook} · {firmTenants.length} firms / {totalTraders} traders
+            </p>
+            {!canManageEmergency ? (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded border px-2 py-1 text-[11px] text-muted-foreground">
+                <Lock className="h-3 w-3" /> Requires emergency permission
+              </span>
+            ) : engaged ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0 whitespace-nowrap"
+                onClick={() => setPending({ spec, operation: "release" })}
+              >
+                Release with note
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant={spec.severity === "critical" ? "destructive" : "default"}
+                className="shrink-0 whitespace-nowrap"
+                onClick={() => setPending({ spec, operation: "engage" })}
+                disabled={pendingApproval}
+              >
+                {spotlight && spec.key === "platform_halt"
+                  ? "Initiate Platform Halt"
+                  : "Engage control"}
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
 
   return (
-    <Page>
-      <PageHeader
-        title="Emergency Controls"
-        description="Platform-wide break-glass controls with explicit impact previews, 2FA verification, and two-operator approval for high-blast-radius actions."
-        icon={AlertOctagon}
-        actions={
-          <Fragment>
-            <StatusBadge tone={engagedCount > 0 ? "danger" : pendingCount > 0 ? "warning" : "success"}>
-              {engagedCount > 0
-                ? `${engagedCount} engaged`
-                : pendingCount > 0
-                  ? `${pendingCount} pending approval`
-                  : "All systems normal"}
-            </StatusBadge>
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  isPlatformHaltView
+                    ? platformHaltState === "engaged"
+                      ? "border-rose-600/40 bg-rose-600/15 text-rose-900 dark:border-rose-400/40 dark:text-rose-200"
+                      : "border-rose-600/30 bg-rose-500/10 text-rose-900 dark:border-rose-400/30 dark:text-rose-300"
+                    : engagedCount > 0
+                      ? "border-rose-600/30 bg-rose-500/10 text-rose-900 dark:border-rose-400/30 dark:text-rose-300"
+                      : pendingCount > 0
+                        ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:text-amber-300"
+                        : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    isPlatformHaltView
+                      ? "bg-rose-600 dark:bg-rose-400"
+                      : engagedCount > 0
+                        ? "bg-rose-600 dark:bg-rose-400"
+                        : pendingCount > 0
+                          ? "bg-amber-600 dark:bg-amber-400"
+                          : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {isPlatformHaltView
+                  ? "Global Break-Glass · Tier 3 Nuclear"
+                  : engagedCount > 0
+                    ? `${engagedCount} control${engagedCount === 1 ? "" : "s"} engaged`
+                    : pendingCount > 0
+                      ? `${pendingCount} pending approval`
+                      : "All systems normal"}
+              </span>
+              {!canManageEmergency ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                {isPlatformHaltView ? "Platform Halt" : "Emergency Controls"}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {isPlatformHaltView
+                  ? "Last-resort global trading halt requiring type-to-confirm HALT, 2FA step-up, and second-operator approval. Review narrower controls below first."
+                  : "Platform-wide break-glass controls with explicit impact previews, live blast-radius telemetry, 2FA verification, and two-operator approval."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate(isPlatformHaltView ? "emergency-controls" : "platform-halt")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <AlertOctagon className="h-3.5 w-3.5 text-destructive" />
+              {isPlatformHaltView ? "All Emergency Controls" : "Platform Halt"}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
+            </Button>
             <Button
               size="sm"
               variant={pendingCount > 0 ? "default" : "outline"}
               onClick={() => navigate("approval-center")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
             >
-              Approval Center
-              {pendingCount > 0 ? ` (${pendingCount})` : ""}
-              <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
+              Approval Center{pendingCount > 0 ? ` (${pendingCount})` : ""}
+              <ArrowRight className="h-3.5 w-3.5" />
             </Button>
-          </Fragment>
-        }
-      />
-      <PageContent>
+          </div>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -245,246 +593,325 @@ export function EmergencyControlsPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading emergency controls…"
         >
-        {/* Escalation Ladder */}
-        <div className="rounded-lg border bg-card px-4 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-foreground">
-              Escalation order — start with the narrowest control
-            </span>
-            <span className="text-[11px] text-muted-foreground">
-              Every engagement is audit-logged and reversible with a release note
-            </span>
-          </div>
-          <div className="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { step: "1", title: "Account or Firm Action", desc: "Pause a single trader or firm first" },
-              { step: "2", title: "Maintenance Mode", desc: "Block new purchases; trading stays live" },
-              { step: "3", title: "Relay Pause / Kill-Switch", desc: "Halt automation or event relay (2-operator)" },
-              { step: "4", title: "Platform Halt", desc: "Last resort — stops all trading (2-operator)" },
-            ].map((item, idx) => (
-              <div
-                key={item.step}
-                className={
-                  idx === 3
-                    ? "rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2"
-                    : "rounded-md border bg-muted/30 px-3 py-2"
-                }
-              >
-                <p className={idx === 3 ? "text-xs font-semibold text-destructive" : "text-xs font-semibold text-foreground"}>
-                  {item.step}. {item.title}
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="grid gap-4 lg:grid-cols-2">
-          {CONTROLS.map((spec) => {
-            const state = controls[spec.key];
-            const engaged = state === "engaged";
-            const pendingApproval = state === "pending_approval";
-            const Icon = spec.icon;
-
-            return (
-              <Card
-                key={spec.key}
-                className={
-                  engaged
-                    ? "border-destructive/60 bg-destructive/5"
-                    : pendingApproval
-                      ? "border-amber-500/50"
-                      : spec.severity === "critical"
-                        ? "border-destructive/30"
-                        : undefined
-                }
-              >
-                <CardHeader className="pb-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Icon
-                        className={`h-4 w-4 shrink-0 ${
-                          engaged ? "text-destructive" : "text-muted-foreground"
-                        }`}
-                      />
-                      <h3 className="text-sm font-semibold">{spec.title}</h3>
-                      <Badge
-                        variant={
-                          spec.severity === "critical"
-                            ? "destructive"
-                            : spec.severity === "high"
-                              ? "default"
-                              : "secondary"
-                        }
-                        className="text-[10px] capitalize"
-                      >
-                        {spec.severity}
-                      </Badge>
-                      {spec.twoOperator ? (
-                        <Badge variant="outline" className="text-[10px]">
-                          2-operator
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <StatusBadge
-                      tone={engaged ? "danger" : pendingApproval ? "warning" : "success"}
-                    >
-                      {engaged ? "Engaged" : pendingApproval ? "Pending approval" : "Normal"}
-                    </StatusBadge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{spec.summary}</p>
-                </CardHeader>
-
-                <CardContent className="space-y-3">
-                  {pendingApproval && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-50/70 px-3 py-2 dark:bg-amber-950/30">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-amber-800 dark:text-amber-200">
-                            Approval in flight
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            Waiting for a peer operator to approve within 10 minutes
-                          </p>
-                        </div>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 text-xs"
-                        onClick={() => navigate("approval-center")}
-                      >
-                        Open Approval Center <ArrowRight className="ms-1 h-3 w-3" />
-                      </Button>
-                    </div>
+          {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+          <section
+            aria-label="Emergency control posture"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Active Controls</span>
+                <AlertOctagon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    engagedCount > 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
                   )}
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-md border border-destructive/30 bg-destructive/5 p-2.5">
-                      <p className="text-xs font-semibold text-destructive">
-                        What stops
-                      </p>
-                      <ul className="mt-1.5 space-y-1 text-xs">
-                        {spec.whatStops.map((l) => (
-                          <li key={l} className="flex gap-1.5">
-                            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-destructive" />
-                            <span>{l}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    <div className="rounded-md border bg-muted/30 p-2.5">
-                      <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                        What keeps running
-                      </p>
-                      <ul className="mt-1.5 space-y-1 text-xs">
-                        {spec.whatContinues.map((l) => (
-                          <li key={l} className="flex gap-1.5">
-                            <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-emerald-600" />
-                            <span>{l}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    <p className="text-[11px] font-mono text-muted-foreground">{spec.runbook}</p>
-                    {engaged ? (
-                      <Button size="sm" variant="outline" onClick={() => releaseDirect(spec)}>
-                        Release with note
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant={spec.severity === "critical" ? "destructive" : "default"}
-                        onClick={() => engage(spec, "engage")}
-                        disabled={pendingApproval}
-                      >
-                        Engage control
-                      </Button>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-
-        {/* Real recent emergency control audit log */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div>
-              <h3 className="text-sm font-semibold">Recent emergency control activity</h3>
-              <p className="text-xs text-muted-foreground">
-                Live audit trail of break-glass engagements, releases, and approval requests.
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {engagedCount} / {CONTROLS.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {engagedCount === 0
+                  ? "No break-glass controls engaged"
+                  : `${engagedCount} platform control${engagedCount === 1 ? "" : "s"} active`}
               </p>
             </div>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="text-xs"
-              onClick={() => navigate("platform-audit")}
+
+            <button
+              type="button"
+              onClick={() => navigate("approval-center")}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-sfc-low/50"
             >
-              Full audit log <ArrowRight className="ms-1 h-3.5 w-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent>
-            {recentControlEvents.length === 0 ? (
-              <div className="flex items-center gap-2.5 rounded-md border border-dashed px-4 py-5 text-xs text-muted-foreground">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                <span>
-                  No emergency control transitions have been triggered in this session. All {CONTROLS.length} break-glass controls are in their normal state ({activeCount} active).
-                </span>
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Pending Approvals</span>
+                <Clock
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    pendingCount > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+                  )}
+                />
               </div>
-            ) : (
-              <div className="divide-y rounded-md border">
-                {recentControlEvents.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {pendingCount}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Awaiting peer 2FA in Approval Center
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate("feature-flags")}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-sfc-low/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Module Kill Switches</span>
+                <Power
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    engagedKillSwitches.length > 0 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {engagedKillSwitches.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {engagedKillSwitches.length === 0
+                  ? "All fleet modules operational"
+                  : `${engagedKillSwitches.length} module${engagedKillSwitches.length === 1 ? "" : "s"} disabled fleet-wide`}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate("incident-center")}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40 hover:bg-sfc-low/50"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Live Global Banners</span>
+                <Megaphone
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    activeGlobalBannersCount > 0 ? "text-primary" : "text-muted-foreground",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {activeGlobalBannersCount}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {trippedBreakersCount > 0
+                  ? `${trippedBreakersCount} provider breaker${trippedBreakersCount === 1 ? "" : "s"} tripped`
+                  : "Synced to Prop Admin & Trader apps"}
+              </p>
+            </button>
+          </section>
+
+          {/* ══ ZONE 3: Conditional Spotlight Mode vs Standard 2×2 Grid ══ */}
+          {isPlatformHaltView ? (
+            <>
+              {renderControlCard(platformHaltSpec, { spotlight: true })}
+
+              <section className="space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Narrower Alternatives — Prefer Smallest Blast Radius
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Consider engaging one of these scoped controls before triggering a fleet-wide trading halt.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs"
+                    onClick={() => navigate("emergency-controls")}
                   >
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-foreground">
-                        {ev.detail ?? ev.action}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {ev.actor} · <span className="font-mono">{ev.action}</span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <StatusBadge
-                        tone={
-                          ev.severity === "critical"
-                            ? "danger"
-                            : ev.severity === "warning"
-                              ? "warning"
-                              : "info"
+                    Open full board <ArrowRight className="ms-1 h-3 w-3" />
+                  </Button>
+                </div>
+                <div className="grid gap-4 lg:grid-cols-3">
+                  {narrowerControls.map((spec) => renderControlCard(spec))}
+                </div>
+              </section>
+            </>
+          ) : (
+            <>
+              {/* Collapsible Escalation Ladder */}
+              <div className="rounded-xl border border-border/80 bg-card px-4 py-3">
+                <button
+                  type="button"
+                  onClick={() => setLadderOpen((v) => !v)}
+                  className="flex w-full flex-wrap items-center justify-between gap-2 text-start"
+                >
+                  <span className="text-xs font-semibold text-foreground">
+                    Escalation order — start with the narrowest control
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                    Every engagement is audit-logged and reversible with a release note
+                    {ladderOpen ? (
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    ) : (
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                </button>
+                {ladderOpen ? (
+                  <div className="mt-2.5 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                      { step: "1", title: "Account or Firm Action", desc: "Pause a single trader or firm first" },
+                      { step: "2", title: "Maintenance Mode", desc: "Block new purchases; trading stays live" },
+                      { step: "3", title: "Relay Pause / Kill-Switch", desc: "Halt automation or event relay (2-operator)" },
+                      { step: "4", title: "Platform Halt", desc: "Last resort — stops all trading (2-operator)" },
+                    ].map((item, idx) => (
+                      <div
+                        key={item.step}
+                        className={
+                          idx === 3
+                            ? "rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2"
+                            : "rounded-md border bg-muted/30 px-3 py-2"
                         }
                       >
-                        {ev.severity}
-                      </StatusBadge>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
-                        <Clock className="h-3 w-3" />
-                        {new Date(ev.at).toLocaleTimeString()}
-                      </span>
-                    </div>
+                        <p className={idx === 3 ? "text-xs font-semibold text-destructive" : "text-xs font-semibold text-foreground"}>
+                          {item.step}. {item.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">{item.desc}</p>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                ) : null}
               </div>
-            )}
-          </CardContent>
-        </Card>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                {CONTROLS.map((spec) => renderControlCard(spec))}
+              </div>
+            </>
+          )}
+
+          {/* ══ ZONE 4: Live Fleet Module Kill-Switches Strip ══ */}
+          <Card className="border-border/80">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Fleet Module Kill Switches ({engagedKillSwitches.length} disabled)
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Real-time module disables synced from Feature Flags &amp; Module Controls across all firms.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {trippedBreakersCount > 0 ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 gap-1 text-xs text-amber-800 dark:text-amber-300"
+                    onClick={() => navigate("provider-registry")}
+                  >
+                    {trippedBreakersCount} Provider Breaker{trippedBreakersCount === 1 ? "" : "s"}
+                    <ArrowRight className="h-3 w-3" />
+                  </Button>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => navigate("feature-flags")}
+                >
+                  Manage in Feature Flags <ArrowRight className="ms-1 h-3 w-3" />
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {engagedKillSwitches.length === 0 ? (
+                <div className="flex items-center gap-2.5 rounded-md border border-dashed px-4 py-4 text-xs text-muted-foreground">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span>No fleet-wide module kill switches are currently engaged.</span>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {engagedKillSwitches.map((ks) => (
+                    <div
+                      key={ks.moduleId}
+                      className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-xs"
+                    >
+                      <Power className="h-3.5 w-3.5 text-amber-700 dark:text-amber-300" />
+                      <span className="font-semibold text-foreground">{ks.moduleName}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">({ks.moduleId})</span>
+                      {canManageEmergency ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[11px]"
+                          onClick={() => handleReleaseModuleKillSwitch(ks.moduleId, ks.moduleName)}
+                        >
+                          Release
+                        </Button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* ══ ZONE 5: Recent Emergency Control Audit Log ══ */}
+          <Card className="border-border/80">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+              <div>
+                <h2 className="text-sm font-semibold text-foreground">
+                  Recent emergency control activity
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Live audit trail of break-glass engagements, releases, and approval requests.
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="text-xs"
+                onClick={() => navigate("platform-audit")}
+              >
+                Full audit log <ArrowRight className="ms-1 h-3.5 w-3.5" />
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {recentControlEvents.length === 0 ? (
+                <div className="flex items-center gap-2.5 rounded-md border border-dashed px-4 py-5 text-xs text-muted-foreground">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span>
+                    No emergency control transitions have been triggered in this session. All {CONTROLS.length} break-glass controls are normal.
+                  </span>
+                </div>
+              ) : (
+                <div className="divide-y rounded-md border">
+                  {recentControlEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-foreground">
+                          {ev.detail ?? ev.action}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          {ev.actor} · <span className="font-mono">{ev.action}</span>
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <StatusBadge
+                          tone={
+                            ev.severity === "critical"
+                              ? "danger"
+                              : ev.severity === "warning"
+                                ? "warning"
+                                : "info"
+                          }
+                        >
+                          {ev.severity}
+                        </StatusBadge>
+                        <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground tabular-nums">
+                          <Clock className="h-3 w-3" />
+                          {new Date(ev.at).toLocaleTimeString()}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </PageAsyncBoundary>
       </PageContent>
 
-      {/* ── Sensitive action dialog: reason → blast radius → 2FA → execute/initiate ── */}
       <SensitiveActionDialog
         open={pending !== null}
         onOpenChange={(o) => { if (!o) setPending(null); }}
         actionKey={
           pending
-            ? `control.${pending.spec.key}.${pending.operation}`
+            ? `control.${pending.spec.key}`
             : "control.unknown"
         }
         title={
@@ -509,6 +936,26 @@ export function EmergencyControlsPage() {
               : [`Restores everything listed under "What stops" for ${pending.spec.title}.`]
             : undefined
         }
+        beforeState={
+          pending
+            ? {
+                control: pending.spec.key,
+                state: controls[pending.spec.key],
+                activeFirms: firmTenants.length,
+                trackedTraders: totalTraders,
+              }
+            : undefined
+        }
+        afterState={
+          pending
+            ? {
+                control: pending.spec.key,
+                state: pending.operation === "engage" ? "engaged" : "normal",
+                activeFirms: firmTenants.length,
+                trackedTraders: totalTraders,
+              }
+            : undefined
+        }
         confirmPhrase={pending?.operation === "engage" ? pending.spec.confirmPhrase : undefined}
         twoOperator={pending?.operation === "engage" ? pending.spec.twoOperator : false}
         requireReason
@@ -521,8 +968,6 @@ export function EmergencyControlsPage() {
           pending ? execute(pending.spec, pending.operation, reason) : undefined
         }
         onApprovalInitiated={(request) => {
-          // Keep the dialog open on its "waiting for a second operator"
-          // step — the toast is supplementary, not the feedback.
           toast({
             title: "Approval requested",
             description: `${request.actionLabel} — waiting for a second operator (10-min window).`,

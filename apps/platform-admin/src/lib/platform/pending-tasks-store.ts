@@ -108,6 +108,42 @@ export function reviewTask(id: string, actor = "operator"): PendingTask | undefi
   return tasks.find((t) => t.id === id);
 }
 
+/** Reopen a previously reviewed task back to pending (persists + audits). */
+export function reopenTask(id: string, actor = "operator"): PendingTask | undefined {
+  const target = tasks.find((t) => t.id === id);
+  if (!target || target.status !== "reviewed") return undefined;
+  tasks = tasks.map((t) => (t.id === id ? { ...t, status: "pending" as const } : t));
+  persist(tasks);
+  recordAudit({
+    actor,
+    action: "task.reopen",
+    target: id,
+    detail: `Reopened "${target.title}" (${target.category}) back to pending`,
+    severity: "info",
+  });
+  emit();
+  return tasks.find((t) => t.id === id);
+}
+
+/** Mark only the specified open task IDs reviewed (persists + audits). */
+export function reviewTasksByIds(ids: string[], actor = "operator"): number {
+  const idSet = new Set(ids);
+  const targets = tasks.filter((t) => idSet.has(t.id) && t.status !== "reviewed");
+  if (targets.length === 0) return 0;
+  const targetIds = new Set(targets.map((t) => t.id));
+  tasks = tasks.map((t) => (targetIds.has(t.id) ? { ...t, status: "reviewed" as const } : t));
+  persist(tasks);
+  recordAudit({
+    actor,
+    action: "task.review_batch",
+    target: "pending-tasks",
+    detail: `Reviewed ${targets.length} scoped task(s): ${targets.map((t) => t.title).join(", ")}`,
+    severity: "info",
+  });
+  emit();
+  return targets.length;
+}
+
 export interface CreatePendingTaskInput {
   title: string;
   description: string;

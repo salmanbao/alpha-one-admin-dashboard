@@ -2041,6 +2041,27 @@ export function updatePublicStatusComponent(
   });
 }
 
+export function restoreAllStatusComponents(actor: string): number {
+  const s = hydrateOnce();
+  const impacted = s.statusComponents.filter((c) => c.status !== "operational");
+  if (impacted.length === 0) return 0;
+  const nowIso = new Date().toISOString();
+  writeState({
+    ...s,
+    statusComponents: s.statusComponents.map((c) =>
+      c.status === "operational" ? c : { ...c, status: "operational", updatedAt: nowIso },
+    ),
+  });
+  recordAudit({
+    actor,
+    action: "status_page.all_restored",
+    target: "status.platform.com",
+    severity: "info",
+    detail: `Restored ${impacted.length} public status component(s) to operational: ${impacted.map((c) => c.name).join(", ")}.`,
+  });
+  return impacted.length;
+}
+
 export function publishIncidentToStatusPage(
   incidentId: string,
   title: string,
