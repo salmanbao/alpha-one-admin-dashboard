@@ -245,34 +245,35 @@ export function useMarketplace(): Sub[] {
 }
 
 // Mutations
-export function publishMarketplaceApp(id: string, rolloutPct: number, msg: string): void {
+export function publishMarketplaceApp(id: string, rolloutPct: number, msg: string, actor = "operator"): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
+  const pct = Math.max(0, Math.min(100, Math.round(rolloutPct)));
   const updated = {
     ...subs[idx],
     state: "published" as State,
-    rollout: rolloutPct,
+    rollout: pct,
     publishedVersion: subs[idx].version,
     ramp: [
       `Day 0 — 10% (internal tenants)`,
-      `Day 3 — ${rolloutPct}%`,
-      `Day 7 — ${Math.min(100, rolloutPct * 2)}%`,
+      `Day 3 — ${pct}%`,
+      `Day 7 — ${Math.min(100, pct * 2)}%`,
       `Day 14 — 100%`,
     ],
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: `${subs[idx].app} → published at ${rolloutPct}% rollout${msg ? `. ${msg}` : "."}` }],
+    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor, note: `${subs[idx].app} published at ${pct}% rollout${msg ? `. ${msg}` : "."}` }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.review",
     target: id,
-    detail: `${subs[idx].app} ${subs[idx].version} → published at ${rolloutPct}% rollout. ${msg}`,
+    detail: `${subs[idx].app} ${subs[idx].version} published at ${pct}% rollout. ${msg}`,
     severity: "info",
   });
 }
 
-export function needsInfoMarketplaceApp(id: string, msg: string): void {
+export function needsInfoMarketplaceApp(id: string, msg: string, actor = "operator"): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
@@ -280,19 +281,19 @@ export function needsInfoMarketplaceApp(id: string, msg: string): void {
     ...subs[idx],
     state: "needs_info" as State,
     notes: msg,
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: `Requested info${msg ? `: ${msg}` : ""}` }],
+    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor, note: `Requested info${msg ? `: ${msg}` : ""}` }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.review",
     target: id,
-    detail: `${subs[idx].app} ${subs[idx].version} → needs_info. ${msg}`,
+    detail: `${subs[idx].app} ${subs[idx].version} set to needs_info. ${msg}`,
     severity: "warning",
   });
 }
 
-export function suspendMarketplaceApp(id: string, msg: string): void {
+export function suspendMarketplaceApp(id: string, msg: string, actor = "operator"): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
@@ -300,38 +301,40 @@ export function suspendMarketplaceApp(id: string, msg: string): void {
     ...subs[idx],
     state: "suspended" as State,
     notes: msg,
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: `Suspended${msg ? `: ${msg}` : ""}` }],
+    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor, note: `Suspended${msg ? `: ${msg}` : ""}` }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.review",
     target: id,
-    detail: `${subs[idx].app} ${subs[idx].version} → suspended. ${msg}`,
+    detail: `${subs[idx].app} ${subs[idx].version} suspended. ${msg}`,
     severity: "critical",
   });
 }
 
-export function rollbackMarketplaceApp(id: string, publishedVersion: string): void {
+export function rollbackMarketplaceApp(id: string, publishedVersion: string, actor = "operator"): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
+  const cur = subs[idx];
+  if (cur.state !== "published" && cur.state !== "suspended") return;
   const updated = {
-    ...subs[idx],
+    ...cur,
     version: publishedVersion,
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: `Rolled back to previous version (${publishedVersion}).` }],
+    history: [...cur.history, { at: new Date().toLocaleString(), actor, note: `Rolled back to previous version (${publishedVersion}).` }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.rollback",
     target: id,
-    detail: `${subs[idx].app} rolled back to ${publishedVersion}`,
+    detail: `${cur.app} rolled back to ${publishedVersion}`,
     severity: "warning",
   });
 }
 
-export function revokeMarketplaceApp(id: string): void {
+export function revokeMarketplaceApp(id: string, actor = "operator", reason?: string): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
@@ -339,52 +342,53 @@ export function revokeMarketplaceApp(id: string): void {
     ...subs[idx],
     state: "revoked" as State,
     rollout: 0,
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: "App revoked — uninstalled for all tenants, scopes cut." }],
+    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor, note: `App revoked — uninstalled for all tenants, scopes cut.${reason ? ` Reason: ${reason}` : ""}` }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.revoke",
     target: id,
-    detail: `Revoked ${subs[idx].app} for all tenants`,
+    detail: `Revoked ${subs[idx].app} for all tenants${reason ? ` · Reason: ${reason}` : ""}`,
     severity: "critical",
   });
 }
 
-export function applyRolloutMarketplaceApp(id: string, pct: number): void {
+export function applyRolloutMarketplaceApp(id: string, pct: number, actor = "operator"): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
   const updated = {
     ...subs[idx],
-    rollout: pct,
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: `Rollout moved to ${pct}%.` }],
+    rollout: clamped,
+    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor, note: `Rollout moved to ${clamped}%.` }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.rollout",
     target: id,
-    detail: `${subs[idx].app} rollout → ${pct}%`,
+    detail: `${subs[idx].app} rollout updated to ${clamped}%`,
     severity: "info",
   });
 }
 
-export function applySecurityVerdictMarketplaceApp(id: string, qId: string, verdict: "pass" | "fail" | "pending"): void {
+export function applySecurityVerdictMarketplaceApp(id: string, qId: string, verdict: "pass" | "fail" | "pending", actor = "operator"): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
   const updated = {
     ...subs[idx],
     security: subs[idx].security.map((q) => (q.id === qId ? { ...q, verdict } : q)),
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: `Security answer "${qId}" → ${verdict}.` }],
+    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor, note: `Security answer "${qId}" set to ${verdict}.` }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.security_verdict",
     target: id,
-    detail: `Security answer "${qId}" → ${verdict}`,
+    detail: `Security answer "${qId}" set to ${verdict}`,
     severity: verdict === "fail" ? "critical" : "info",
   });
 }
@@ -397,18 +401,18 @@ export function applyNotesMarketplaceApp(id: string, notes: string): void {
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
 }
 
-export function applySandboxRerunMarketplaceApp(id: string): void {
+export function applySandboxRerunMarketplaceApp(id: string, actor = "operator"): void {
   const subs = readRaw();
   const idx = subs.findIndex((s) => s.id === id);
   if (idx < 0) return;
   const updated = {
     ...subs[idx],
     sandbox: subs[idx].sandbox.map((t) => ({ ...t, status: "pass" as TestStatus, ms: t.ms || 300 })),
-    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor: "operator", note: "Sandbox suite re-run: all checks passing." }],
+    history: [...subs[idx].history, { at: new Date().toLocaleString(), actor, note: "Sandbox suite re-run: all checks passing." }],
   };
   writeRaw([...subs.slice(0, idx), updated, ...subs.slice(idx + 1)]);
   recordAudit({
-    actor: "operator",
+    actor,
     action: "marketplace.sandbox_rerun",
     target: id,
     detail: `${subs[idx].app} sandbox suite re-run — all checks passing.`,

@@ -8,7 +8,6 @@ import {
   CERT_TYPE_LABELS,
   createDefaultCertFields,
   formatCertDate,
-  serializeCertificatesCsv,
   verifyCertificateByCode,
   type CertTemplateRecord,
   type CertType,
@@ -23,6 +22,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  Badge,
   Button,
   CertificateCanvas,
   Dialog,
@@ -35,7 +35,6 @@ import {
   Label,
   Page,
   PageContent,
-  PageHeader,
   Select,
   SelectContent,
   SelectItem,
@@ -48,11 +47,12 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
-  Textarea,
-  toast,
-  triggerTextFileDownload,
 } from "@pfaas/ui";
-import { useAuth } from "@/lib/platform/platform-context";
+import { toast } from "@/hooks/use-toast";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { useTenants } from "@/lib/platform/tenant-store";
 import {
   cloneGlobalCertTemplate,
@@ -63,7 +63,6 @@ import {
   getTenantCertificateSummary,
   issueCrossTenantCertificate,
   reinstateCrossTenantCertificate,
-  revokeCrossTenantCertificate,
   subscribePlatformCerts,
   toggleGlobalTemplatePublished,
   updateGlobalCertTemplate,
@@ -78,12 +77,14 @@ import {
   Eye,
   FileCheck2,
   Globe,
+  Lock,
   Pencil,
   Plus,
   RotateCcw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
   XCircle,
 } from "lucide-react";
@@ -100,8 +101,9 @@ const SAMPLE_PREVIEW_DATA = {
 };
 
 export function PlatformCertificatesPage() {
-  const { user } = useAuth();
+  const { user, navigate } = usePlatform();
   const actorName = user?.name ?? "Platform Super Admin";
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const liveTenants = useTenants();
   const KNOWN_TENANTS = useMemo(
     () =>
@@ -132,8 +134,6 @@ export function PlatformCertificatesPage() {
   const [typeFilter, setTypeFilter] = useState("all");
   const [inspectCert, setInspectCert] = useState<IssuedCertificateRecord | null>(null);
   const [revokeTarget, setRevokeTarget] = useState<IssuedCertificateRecord | null>(null);
-  const [revokeReason, setRevokeReason] = useState("");
-  const [revokeError, setRevokeError] = useState("");
 
   // Issue dialog state
   const [issueOpen, setIssueOpen] = useState(false);
@@ -332,35 +332,23 @@ export function PlatformCertificatesPage() {
     });
   };
 
-  const handleConfirmRevoke = () => {
-    if (!revokeTarget) return;
-    const res = revokeCrossTenantCertificate(revokeTarget.id, revokeReason, actorName);
-    if (!res.ok) {
-      setRevokeError(res.error);
-      return;
-    }
-    setRevokeError("");
-    setRevokeReason("");
-    setRevokeTarget(null);
-    if (inspectCert?.id === res.certificate.id) {
-      setInspectCert(res.certificate);
-    }
-    toast({
-      title: "Certificate revoked",
-      description: `${res.certificate.verificationCode} has been flagged revoked in the public verification ledger.`,
-    });
-  };
-
   const handleExportCsv = () => {
-    const csv = serializeCertificatesCsv(filteredLedger);
-    triggerTextFileDownload(
-      csv,
+    exportToCsv(
+      filteredLedger,
+      [
+        { key: "id", header: "Certificate ID", value: (r) => r.id },
+        { key: "verificationCode", header: "Verification Code", value: (r) => r.verificationCode },
+        { key: "tenantName", header: "Prop Firm", value: (r) => r.tenantName },
+        { key: "traderName", header: "Trader", value: (r) => r.traderName },
+        { key: "traderEmail", header: "Trader Email", value: (r) => r.traderEmail },
+        { key: "certType", header: "Type", value: (r) => CERT_TYPE_LABELS[r.certType] },
+        { key: "metricDisplay", header: "Metric", value: (r) => r.metricDisplay },
+        { key: "status", header: "Status", value: (r) => r.status },
+        { key: "verificationCount", header: "QR Scans", value: (r) => r.verificationCount },
+        { key: "issuedAt", header: "Issued At", value: (r) => r.issuedAt },
+      ],
       `platform-certificates-${new Date().toISOString().slice(0, 10)}.csv`,
     );
-    toast({
-      title: "Registry CSV exported",
-      description: `Downloaded ${filteredLedger.length} certificate records.`,
-    });
   };
 
   const handleSavePolicy = () => {
@@ -380,64 +368,140 @@ export function PlatformCertificatesPage() {
 
   return (
     <Page>
-      <PageHeader
-        title="Certificate Governance"
-        description="Manage global white-label master templates, cross-tenant verification seals, emergency fraud revocations, and cryptographic issuance policies."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
+      <PageContent className="space-y-5">
+        {/* Editorial Command Header */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                />
+                {kpis.published} published templates · {kpis.activeCerts} active seals
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Certificate Governance
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Manage global white-label master templates, cross-tenant verification seals, maker-checker fraud revocations, and cryptographic issuance policies.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                setActiveTab("verify");
-              }}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={handleExportCsv}
+              disabled={filteredLedger.length === 0}
             >
-              <ShieldCheck className="me-1.5 h-4 w-4" />
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => setActiveTab("verify")}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Verify Code
             </Button>
             <Button
+              variant="outline"
               size="sm"
-              onClick={() => {
-                setEditingTemplate(null);
-                setTemplateDialogOpen(true);
-              }}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("ai-copilot")}
             >
-              <Plus className="me-1.5 h-4 w-4" />
-              New Global Template
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Ask Copilot
             </Button>
+            {!isReadOnly ? (
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                onClick={() => {
+                  setEditingTemplate(null);
+                  setTemplateDialogOpen(true);
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                New Global Template
+              </Button>
+            ) : null}
           </div>
-        }
-      />
+        </header>
 
-      <PageContent className="space-y-6">
-        {/* Compact hairline KPI strip */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Published Global Templates</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">
+        {/* 4-Column KPI Strip */}
+        <section
+          aria-label="Certificate governance metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Published Templates</span>
+              <Award className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
               {kpis.published}
               <span className="ms-1.5 text-xs font-normal text-muted-foreground">
                 / {state.templates.length} total
               </span>
             </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Synced to prop firm workspaces
+            </p>
           </div>
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Active Issued Credentials</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Credentials</span>
+              <CheckCircle2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
               {kpis.activeCerts}
             </p>
-          </div>
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Revoked / Takedowns</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums text-rose-700 dark:text-rose-400">
-              {kpis.revokedCerts}
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Valid on public ledger
             </p>
           </div>
-          <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Public QR Verifications</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{kpis.totalScans}</p>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Revoked / Takedowns</span>
+              <ShieldAlert className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-rose-700 dark:text-rose-400">
+              {kpis.revokedCerts}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Two-operator revocation enforced
+            </p>
           </div>
-        </div>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Public QR Verifications</span>
+              <Globe className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {kpis.totalScans}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Cumulative cross-tenant scans
+            </p>
+          </div>
+        </section>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
           <TabsList>
@@ -760,11 +824,7 @@ export function PlatformCertificatesPage() {
                                 size="sm"
                                 className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700"
                                 aria-label={`Revoke ${row.verificationCode}`}
-                                onClick={() => {
-                                  setRevokeTarget(row);
-                                  setRevokeReason("");
-                                  setRevokeError("");
-                                }}
+                                onClick={() => setRevokeTarget(row)}
                               >
                                 <ShieldAlert className="h-3.5 w-3.5" />
                               </Button>
@@ -1322,47 +1382,37 @@ export function PlatformCertificatesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Revoke Certificate Dialog */}
-      <Dialog
-        open={revokeTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setRevokeTarget(null);
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Emergency Revoke Certificate</DialogTitle>
-            <DialogDescription>
-              Revoking <span className="font-mono">{revokeTarget?.verificationCode}</span> for{" "}
-              {revokeTarget?.traderName} immediately invalidates its public QR verification seal.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="platform-revoke-reason">Revocation Reason</Label>
-            <Textarea
-              id="platform-revoke-reason"
-              rows={3}
-              value={revokeReason}
-              onChange={(e) => {
-                setRevokeReason(e.target.value);
-                setRevokeError("");
-              }}
-              placeholder="e.g. Confirmed chargeback reversal or correlated copy-trading breach..."
-            />
-            {revokeError ? (
-              <p className="text-xs text-rose-600 dark:text-rose-400">{revokeError}</p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRevokeTarget(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmRevoke}>
-              Revoke Credential
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Revoke Certificate via Maker-Checker */}
+      {revokeTarget ? (
+        <SensitiveActionDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setRevokeTarget(null);
+          }}
+          actionKey="cert.revoke"
+          title={`Revoke certificate ${revokeTarget.verificationCode}`}
+          consequence={`Immediately invalidates the public QR verification seal for ${revokeTarget.traderName} across ${revokeTarget.tenantName}.`}
+          blastRadius={[
+            `Certificate ID: ${revokeTarget.id}`,
+            `Trader: ${revokeTarget.traderName} (${revokeTarget.traderEmail})`,
+            `Public verification lookups will return REVOKED — Do Not Honor`,
+            "Two-operator approval required — the request expires in 10 minutes",
+          ]}
+          detail={`Cross-tenant revocation · ${revokeTarget.id}`}
+          tenantId={revokeTarget.tenantId}
+          requireReason
+          twoOperator
+          approvalPayload={{ certId: revokeTarget.id }}
+          onExecute={() => undefined}
+          onApprovalInitiated={() =>
+            toast({
+              title: "Certificate revocation pending approval",
+              description:
+                "A peer Super Admin must approve within 10 minutes in the Approval Center.",
+            })
+          }
+        />
+      ) : null}
     </Page>
   );
 }

@@ -14,7 +14,7 @@
  * changed, so a newer seed stays visible until overridden.
  */
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 
 const STORAGE_KEY = "pfaas:platform-admin:integrations";
 
@@ -123,5 +123,11 @@ export function addCustomIntegration(input: {
 
 export function useIntegrationOverrides(): IntegrationOverrides {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return JSON.parse(raw) as IntegrationOverrides;
+  return useMemo(() => {
+    try {
+      return JSON.parse(raw) as IntegrationOverrides;
+    } catch {
+      return {};
+    }
+  }, [raw]);
 }

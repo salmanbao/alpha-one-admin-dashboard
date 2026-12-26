@@ -74,9 +74,13 @@ export { PlatformPropFirmRolesPage } from "./platform-prop-firm-roles-page";
 
 import { useMemo, useState } from "react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { cn } from "@/lib/utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -96,12 +100,17 @@ import {
   Zap,
   Search,
   Layers,
+  Download,
+  Flag,
+  Lock,
+  Sparkles,
 } from "lucide-react";
 
 export function ModuleCatalogPage() {
   const allModules = moduleRegistry.getAll();
   const tenants = useTenants().filter((t) => t.id !== "platform");
-  const { navigate } = usePlatform();
+  const { user, navigate } = usePlatform();
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
 
@@ -142,25 +151,144 @@ export function ModuleCatalogPage() {
     [allModules],
   );
 
+  const handleExport = () => {
+    exportToCsv(
+      filtered,
+      [
+        { key: "id", header: "Module ID", value: (m) => m.manifest.id },
+        { key: "name", header: "Module Name", value: (m) => m.manifest.name },
+        { key: "category", header: "Category", value: (m) => m.manifest.category ?? "general" },
+        { key: "version", header: "Version", value: (m) => m.manifest.version },
+        {
+          key: "adopters",
+          header: "Adopting Firms",
+          value: (m) => tenants.filter((t) => t.enabledModules.includes(m.manifest.id)).length,
+        },
+        { key: "permissions", header: "Permission Scopes", value: (m) => m.manifest.permissions?.length ?? 0 },
+      ],
+      `service-catalog-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
+
   return (
     <Page>
-      <PageHeader
-        title="Service Catalog"
-        description="All platform modules, tenant adoption counts, and module-level configuration."
-        icon={Package}
-        actions={
-          <Button size="sm" variant="outline" onClick={() => navigate("feature-flags")}>
-            Feature Flags
-          </Button>
-        }
-      />
-      <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Catalog Modules" value={allModules.length} icon={Package} />
-          <MetricCard label="Categories" value={categories.length} icon={Layers} />
-          <MetricCard label="Active Installations" value={totalInstallations} icon={Users} tone="positive" />
-          <MetricCard label="Permission Scopes" value={totalPermissions} icon={ShieldCheck} />
-        </div>
+      <PageContent className="space-y-6">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+              >
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400" />
+                {allModules.length} catalog modules registered
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {tenants.length} active prop firm{tenants.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Service Catalog
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Platform modules, live tenant adoption counts, permission scopes, and module-level configuration entry points.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("feature-flags")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Flag className="h-3.5 w-3.5" /> Feature Flags
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+            </Button>
+          </div>
+        </header>
+
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Service catalog metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Catalog Modules</span>
+              <Package className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {allModules.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+              {filtered.length} matching current filter
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Categories</span>
+              <Layers className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {categories.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Functional service domains
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Installations</span>
+              <Users className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {totalInstallations}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+              Across {tenants.length} non-platform tenant{tenants.length === 1 ? "" : "s"}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Permission Scopes</span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {totalPermissions}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              RBAC gates enforced platform-wide
+            </p>
+          </div>
+        </section>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative max-w-sm flex-1">
@@ -213,24 +341,31 @@ export function ModuleCatalogPage() {
               const adopters = tenants.filter((t) => t.enabledModules.includes(m.manifest.id)).length;
               const apps = m.manifest.supportedApplications?.join(" · ") || "All apps";
               const permCount = m.manifest.permissions?.length ?? 0;
+              const accent = m.manifest.accentColor || "var(--brand-primary)";
               return (
                 <Card
                   key={m.manifest.id}
-                  className="flex cursor-pointer flex-col transition-colors hover:border-primary/40"
+                  className={cn(
+                    "flex cursor-pointer flex-col transition-colors hover:border-primary/40",
+                  )}
                   onClick={() => navigate("module-detail", { module: m.manifest.id })}
                 >
                   <CardHeader className="pb-2">
                     <div className="flex items-start gap-3">
                       <div
-                        className="rounded-md p-2"
-                        style={{ background: `${m.manifest.accentColor}1a`, color: m.manifest.accentColor }}
+                        className="rounded-md bg-primary/10 p-2 text-primary"
+                        style={
+                          m.manifest.accentColor
+                            ? { background: `${accent}1a`, color: accent }
+                            : undefined
+                        }
                       >
                         {Icon ? <Icon className="h-5 w-5" /> : null}
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="truncate text-sm font-semibold">{m.manifest.name}</span>
-                          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                          <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
                             {m.manifest.version}
                           </span>
                         </div>
@@ -249,7 +384,7 @@ export function ModuleCatalogPage() {
                       </span>
                       <span className="truncate">{apps}</span>
                     </div>
-                    <p className="mt-1 text-[11px] text-muted-foreground">
+                    <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
                       {permCount} permission scope{permCount === 1 ? "" : "s"}
                     </p>
                     <div className="mt-3 flex gap-2">
@@ -267,6 +402,7 @@ export function ModuleCatalogPage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={isReadOnly}
                         className="h-7 flex-1 text-xs"
                         onClick={(e) => {
                           e.stopPropagation();

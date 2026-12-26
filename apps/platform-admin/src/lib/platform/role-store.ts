@@ -328,6 +328,24 @@ const PLATFORM_PERMISSION_IDS: Array<[string, string]> = [
   ["platform.tenants.export", "Export Tenant Data"],
   ["platform.modules.*", "Modules (CRUD)"],
   ["platform.modules.manage", "Manage Module Catalog"],
+  ["platform.config.manage", "Manage Platform Config"],
+  ["platform.governance.manage", "Manage Governance & Roles"],
+  ["platform.developer.manage", "Manage Developer APIs"],
+  ["platform.infra.manage", "Manage Trading Infrastructure"],
+  ["platform.security.manage", "Manage Platform Security"],
+  ["platform.operations.read", "View Platform Operations"],
+  ["platform.sla.read", "View SLA Monitoring"],
+  ["platform.queues.read", "View Cross-Tenant Queues"],
+  ["platform.incidents.read", "View Incident Center"],
+  ["platform.jobs.read", "View Jobs Dashboard"],
+  ["platform.approvals.read", "View Approval Center"],
+  ["platform.provider-registry.read", "View Provider Registry"],
+  ["platform.support-assist.read", "View Support Assist"],
+  ["platform.system-health.read", "View System Health Telemetry"],
+  ["platform.halt.manage", "Manage Platform Halt"],
+  ["platform.archive.read", "View Cross-Tenant Archive"],
+  ["platform.marketing.read", "View Tenant Marketing"],
+  ["platform.marketing.manage", "Manage Tenant Marketing"],
   ["platform.health.*", "System Health"],
   ["platform.health.read", "View System Health"],
   ["platform.audit.*", "Audit Logs (CRUD)"],
@@ -445,7 +463,7 @@ export function applyRoleApproval(
       target: created.id,
       severity: "info",
       detail: cloned
-        ? `Cloned "${mutation.sourceName}" → "${created.name}" (${created.permissions.length} permissions); initiated by ${initiator}`
+        ? `Cloned "${mutation.sourceName}" to "${created.name}" (${created.permissions.length} permissions); initiated by ${initiator}`
         : `Created ${created.scope} role "${created.name}" (${created.permissions.length} permissions); initiated by ${initiator}`,
     });
     return {

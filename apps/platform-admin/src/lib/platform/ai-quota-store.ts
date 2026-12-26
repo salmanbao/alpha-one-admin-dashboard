@@ -94,25 +94,35 @@ export function applyQuotaOverride(
   model: string,
   monthlyQuota?: number,
   rateLimit?: number,
+  actor = "operator",
+  reason?: string,
 ): { title: string; description: string } {
   const quotas = readRaw();
   const idx = quotas.findIndex((q) => q.tenant === tenant && q.model === model);
   if (idx < 0) {
-    return { title: "(Demo)", description: "Tenant/model not found." };
+    return { title: "Quota not found", description: "The requested tenant/model quota could not be located." };
   }
-  const patched = {
-    ...quotas[idx],
-    monthlyQuota: monthlyQuota ?? quotas[idx].monthlyQuota,
-    rateLimit: rateLimit ?? quotas[idx].rateLimit,
+  const cur = quotas[idx];
+  const nextMonthly = Math.max(1, Math.round(monthlyQuota ?? cur.monthlyQuota));
+  const nextRate = Math.max(1, Math.round(rateLimit ?? cur.rateLimit));
+  const remaining = Math.max(0, nextMonthly - cur.used);
+  const ratio = cur.used / nextMonthly;
+  const status: TenantQuota["status"] = ratio >= 0.95 ? "exceeded" : ratio >= 0.75 ? "warning" : "normal";
+  const patched: TenantQuota = {
+    ...cur,
+    monthlyQuota: nextMonthly,
+    rateLimit: nextRate,
+    remaining,
+    status,
   };
   const next = [...quotas.slice(0, idx), patched, ...quotas.slice(idx + 1)];
   writeRaw(next);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "ai.quota_overridden",
     target: `${tenant}/${model}`,
     severity: "warning",
-    detail: `monthlyQuota=${patched.monthlyQuota}, rateLimit=${patched.rateLimit} req/min`,
+    detail: `monthlyQuota=${patched.monthlyQuota}, rateLimit=${patched.rateLimit} req/min, remaining=${patched.remaining}, status=${patched.status}${reason ? ` · Reason: ${reason}` : ""}`,
   });
   return {
     title: "Override saved",
@@ -120,7 +130,7 @@ export function applyQuotaOverride(
   };
 }
 
-export function resetCounters(): { title: string; description: string } {
+export function resetCounters(actor = "operator", reason?: string): { title: string; description: string } {
   const quotas = readRaw().map((q) => ({
     ...q,
     used: 0,
@@ -131,11 +141,11 @@ export function resetCounters(): { title: string; description: string } {
   }));
   writeRaw(quotas);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "ai.counters_reset",
     target: "all tenants",
     severity: "warning",
-    detail: "Monthly usage counters reset across all tenants and models.",
+    detail: `Monthly usage counters reset across all tenants and models.${reason ? ` Reason: ${reason}` : ""}`,
   });
   return {
     title: "Counters reset",

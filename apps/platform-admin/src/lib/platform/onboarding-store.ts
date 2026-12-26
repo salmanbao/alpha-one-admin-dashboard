@@ -18,6 +18,10 @@ import { recordAudit } from "@/lib/platform/console-store";
 
 const STORAGE_KEY = "pfaas:platform-admin:onboarding-steps";
 
+function storageKeyFor(operatorId?: string): string {
+  return operatorId ? `${STORAGE_KEY}:${operatorId}` : STORAGE_KEY;
+}
+
 /** Step ids in checklist order — mirrors STEPS in the page. */
 export const ONBOARDING_STEPS = ["account", "tenants", "modules", "risk", "payouts"] as const;
 export type OnboardingStepId = (typeof ONBOARDING_STEPS)[number];
@@ -29,10 +33,12 @@ export type OnboardingStepId = (typeof ONBOARDING_STEPS)[number];
  */
 const DEFAULT_COMPLETED: OnboardingStepId[] = ["account", "tenants", "modules"];
 
-function load(): OnboardingStepId[] {
+function load(operatorId?: string): OnboardingStepId[] {
   if (typeof window === "undefined") return DEFAULT_COMPLETED;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(storageKeyFor(operatorId)) ??
+      (operatorId ? window.localStorage.getItem(STORAGE_KEY) : null);
     if (!raw) return DEFAULT_COMPLETED;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return DEFAULT_COMPLETED;
@@ -44,37 +50,47 @@ function load(): OnboardingStepId[] {
   }
 }
 
-function persist(next: OnboardingStepId[]) {
+function persist(next: OnboardingStepId[], operatorId?: string) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.localStorage.setItem(storageKeyFor(operatorId), JSON.stringify(next));
   } catch {
     /* quota — state stays in memory for this session */
   }
 }
 
-let completed: OnboardingStepId[] = load();
+const completedByOperator = new Map<string, OnboardingStepId[]>();
+
+function getBucket(operatorId?: string): OnboardingStepId[] {
+  const key = operatorId || "__default__";
+  if (!completedByOperator.has(key)) {
+    completedByOperator.set(key, load(operatorId));
+  }
+  return completedByOperator.get(key)!;
+}
 
 /** Current set of completed onboarding step ids. */
-export function readCompletedSteps(): OnboardingStepId[] {
-  return completed;
+export function readCompletedSteps(operatorId?: string): OnboardingStepId[] {
+  return getBucket(operatorId);
 }
 
 /** Whether a step is marked complete. */
-export function isStepComplete(id: string): boolean {
-  return completed.includes(id as OnboardingStepId);
+export function isStepComplete(id: string, operatorId?: string): boolean {
+  return getBucket(operatorId).includes(id as OnboardingStepId);
 }
 
 /**
  * Toggle a step's completion. Persists + audits. Returns the new
  * completed set.
  */
-export function toggleStep(id: string, actor = "operator"): OnboardingStepId[] {
+export function toggleStep(id: string, actor = "operator", operatorId?: string): OnboardingStepId[] {
   const step = id as OnboardingStepId;
-  if (!(ONBOARDING_STEPS as readonly string[]).includes(step)) return completed;
-  const nowDone = !completed.includes(step);
-  completed = nowDone ? [...completed, step] : completed.filter((c) => c !== step);
-  persist(completed);
+  const current = getBucket(operatorId);
+  if (!(ONBOARDING_STEPS as readonly string[]).includes(step)) return current;
+  const nowDone = !current.includes(step);
+  const next = nowDone ? [...current, step] : current.filter((c) => c !== step);
+  completedByOperator.set(operatorId || "__default__", next);
+  persist(next, operatorId);
   recordAudit({
     actor,
     action: `onboarding.step_${nowDone ? "complete" : "reopen"}`,
@@ -83,13 +99,13 @@ export function toggleStep(id: string, actor = "operator"): OnboardingStepId[] {
     severity: "info",
   });
   emit();
-  return completed;
+  return next;
 }
 
 /** Reset the checklist to defaults (persists + audits). */
-export function resetOnboarding(actor = "operator"): OnboardingStepId[] {
-  completed = [];
-  persist(completed);
+export function resetOnboarding(actor = "operator", operatorId?: string): OnboardingStepId[] {
+  completedByOperator.set(operatorId || "__default__", []);
+  persist([], operatorId);
   recordAudit({
     actor,
     action: "onboarding.reset",
@@ -98,7 +114,7 @@ export function resetOnboarding(actor = "operator"): OnboardingStepId[] {
     severity: "warning",
   });
   emit();
-  return completed;
+  return [];
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,9 +131,17 @@ export function useOnboardingVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     const l = () => setV(version);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key && e.key.startsWith(STORAGE_KEY)) {
+        completedByOperator.clear();
+        emit();
+      }
+    };
     listeners.add(l);
+    window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(l);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return v;

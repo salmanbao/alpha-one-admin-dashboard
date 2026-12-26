@@ -15,7 +15,7 @@
  *      and adjudicate flagged accounts.
  */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ALL_BATTLE_SUB_MODULE_IDS,
   applyBattlesPreset,
@@ -32,10 +32,19 @@ import {
 import { useTenants } from "@/lib/platform/tenant-store";
 import { recordAudit } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import {
+  useConfigEcosystem,
+  saveBattleGlobalCaps,
+  saveBattleFirmCap,
+} from "@/lib/platform/config-ecosystem-store";
 import { useBattlesSuiteState } from "@/lib/platform/battle-arena-hook";
-import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { cn } from "@/lib/utils";
+import { Page, PageContent } from "@/components/platform/page";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { StatusBadge } from "@/components/platform/status";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -56,11 +65,14 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Download,
   Layers,
   Lock,
+  Save,
   ShieldAlert,
   ShieldCheck,
   Sliders,
+  Sparkles,
   Swords,
   Trophy,
   XCircle,
@@ -74,11 +86,33 @@ const SUB_MODULE_LABELS: Record<BattleSubModuleId, string> = BATTLE_SUB_MODULE_C
   {} as Record<BattleSubModuleId, string>,
 );
 
+interface FirmCapDraft {
+  maxEntryFeeCapUsd: string;
+  maxRakeCapPct: string;
+  platformRevSharePct: string;
+  maxCustomCapacityCap: string;
+}
+
+interface PendingSensitiveBattleAction {
+  actionKey: "battles.global_update" | "battles.firm_cap";
+  title: string;
+  consequence: string;
+  blastRadius: string[];
+  confirmPhrase?: string;
+  tenantId?: string;
+  approvalPayload: Record<string, unknown>;
+  beforeState: Record<string, unknown>;
+  afterState: Record<string, unknown>;
+  execute: (reason: string) => void;
+}
+
 export function BattleArenaModulePage() {
-  const { user } = usePlatform();
+  const { user, navigate } = usePlatform();
   const actor = user?.name ?? "Platform Super Admin";
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const tenants = useTenants();
   const suiteState = useBattlesSuiteState();
+  const { battleCaps } = useConfigEcosystem();
 
   const { globalPolicy, requests, tournaments, arenaRooms, integrityFlags } = suiteState;
 
@@ -115,9 +149,10 @@ export function BattleArenaModulePage() {
     decision: "approved" | "declined";
   } | null>(null);
   const [decisionNote, setDecisionNote] = useState("");
-  const [pendingGlobalState, setPendingGlobalState] = useState<boolean | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingSensitiveBattleAction | null>(null);
 
-  // Local draft for Global Guardrails & 5 Anti-Abuse Baselines
+  // Local draft for Global Guardrails & 5 Anti-Abuse Baselines (re-synced on hydration when not dirty)
+  const [isGlobalDirty, setIsGlobalDirty] = useState(false);
   const [globalDraft, setGlobalDraft] = useState(() => ({
     defaultMaxEntryFeeUsd: globalPolicy.defaultMaxEntryFeeUsd,
     defaultMaxRakePct: globalPolicy.defaultMaxRakePct,
@@ -127,6 +162,51 @@ export function BattleArenaModulePage() {
     defaultPlatformRevSharePct: globalPolicy.defaultPlatformRevSharePct,
     antiAbuse: { ...globalPolicy.defaultAntiAbuse },
   }));
+
+  useEffect(() => {
+    if (isGlobalDirty) return;
+    setGlobalDraft({
+      defaultMaxEntryFeeUsd: globalPolicy.defaultMaxEntryFeeUsd,
+      defaultMaxRakePct: globalPolicy.defaultMaxRakePct,
+      defaultStartingBalanceUsd: globalPolicy.defaultStartingBalanceUsd,
+      eloBaseline: globalPolicy.eloBaseline,
+      eloKFactor: globalPolicy.eloKFactor,
+      defaultPlatformRevSharePct: globalPolicy.defaultPlatformRevSharePct,
+      antiAbuse: { ...globalPolicy.defaultAntiAbuse },
+    });
+  }, [globalPolicy, battleCaps.updatedAt, isGlobalDirty]);
+
+  // Local draft for Per-Firm Ceilings — never commit on every keystroke!
+  const [firmCapDirty, setFirmCapDirty] = useState(false);
+  const [firmCapDraft, setFirmCapDraft] = useState<FirmCapDraft>(() => ({
+    maxEntryFeeCapUsd: String(activeRow?.config.maxEntryFeeCapUsd ?? 100),
+    maxRakeCapPct: String(activeRow?.config.maxRakeCapPct ?? 10),
+    platformRevSharePct: String(activeRow?.config.platformRevSharePct ?? 20),
+    maxCustomCapacityCap: String(activeRow?.config.maxCustomCapacityCap ?? 100),
+  }));
+
+  useEffect(() => {
+    if (!activeRow) return;
+    setFirmCapDraft({
+      maxEntryFeeCapUsd: String(activeRow.config.maxEntryFeeCapUsd),
+      maxRakeCapPct: String(activeRow.config.maxRakeCapPct),
+      platformRevSharePct: String(activeRow.config.platformRevSharePct),
+      maxCustomCapacityCap: String(activeRow.config.maxCustomCapacityCap),
+    });
+    setFirmCapDirty(false);
+  }, [activeRow?.tenant.id]);
+
+  const updateGlobalDraft = (updater: (prev: typeof globalDraft) => typeof globalDraft) => {
+    if (isReadOnly) return;
+    setGlobalDraft(updater);
+    setIsGlobalDirty(true);
+  };
+
+  const updateFirmCapField = (field: keyof FirmCapDraft, value: string) => {
+    if (isReadOnly) return;
+    setFirmCapDraft((prev) => ({ ...prev, [field]: value }));
+    setFirmCapDirty(true);
+  };
 
   const metrics = useMemo(() => {
     const provisionedFirms = tenantRows.filter((r) => r.config.moduleProvisioned).length;
@@ -139,27 +219,45 @@ export function BattleArenaModulePage() {
   const pendingRequests = requests.filter((r) => r.status === "pending");
   const historicalRequests = requests.filter((r) => r.status !== "pending");
 
-  const handleToggleGlobalMaster = (nextEnabled: boolean, reason?: string) => {
-    updatePlatformBattlesGlobalPolicy({ globalBattlesEnabled: nextEnabled });
-    const reasonSuffix = reason?.trim() ? ` Reason: ${reason.trim()}` : "";
-    recordAudit({
-      actor,
-      action: nextEnabled ? "battles.global_resumed" : "battles.global_paused",
-      target: "platform:bynix-battles",
-      severity: nextEnabled ? "info" : "warning",
-      detail: nextEnabled
-        ? `Resumed Bynix Battles globally across all provisioned prop firms.${reasonSuffix}`
-        : `Paused Bynix Battles globally across all prop firms.${reasonSuffix}`,
-    });
-    toast({
-      title: nextEnabled ? "Bynix Battles active globally" : "Bynix Battles paused globally",
-      description: nextEnabled
-        ? "Provisioned prop firms and traders have live access to enabled sub-modules."
-        : "All tournaments, arena rooms, and trader battle entry points are suspended.",
+  const requestToggleGlobalMaster = (nextEnabled: boolean) => {
+    if (isReadOnly) return;
+    setPendingAction({
+      actionKey: "battles.global_update",
+      title: nextEnabled ? "Resume Bynix Battles Globally" : "Pause Bynix Battles Globally",
+      consequence: nextEnabled
+        ? "Restores live access to enabled Battles sub-modules across all provisioned prop firms and trader portals."
+        : "Immediately suspends all tournaments, PvP arena rooms, and trader battle entry points fleet-wide.",
+      blastRadius: [
+        `${metrics.provisionedFirms} provisioned prop firm${metrics.provisionedFirms === 1 ? "" : "s"} affected immediately`,
+        `${tournaments.length} fleet tournaments and ${arenaRooms.length} arena rooms impacted`,
+        "Mirrored into Config Ecosystem store and audited",
+      ],
+      confirmPhrase: nextEnabled ? undefined : "PAUSE",
+      approvalPayload: { patch: { paused: !nextEnabled } },
+      beforeState: { globalBattlesEnabled: globalPolicy.globalBattlesEnabled, paused: battleCaps.paused },
+      afterState: { globalBattlesEnabled: nextEnabled, paused: !nextEnabled },
+      execute: (reason) => {
+        updatePlatformBattlesGlobalPolicy({ globalBattlesEnabled: nextEnabled });
+        saveBattleGlobalCaps({ paused: !nextEnabled }, actor, reason);
+        recordAudit({
+          actor,
+          action: nextEnabled ? "battles.global_resumed" : "battles.global_paused",
+          target: "platform:bynix-battles",
+          severity: nextEnabled ? "info" : "warning",
+          detail: `${nextEnabled ? "Resumed" : "Paused"} Bynix Battles globally.${reason ? ` Reason: ${reason}` : ""}`,
+        });
+        toast({
+          title: nextEnabled ? "Bynix Battles active globally" : "Bynix Battles paused globally",
+          description: nextEnabled
+            ? "Provisioned prop firms and traders have live access to enabled sub-modules."
+            : "All tournaments, arena rooms, and trader battle entry points are suspended.",
+        });
+      },
     });
   };
 
   const handleToggleFirmModule = (cfg: TenantBattlesSuiteConfig, nextProvisioned: boolean) => {
+    if (isReadOnly) return;
     updatePlatformTenantBattlesProvisioning(cfg.tenantId, cfg.tenantName, {
       moduleProvisioned: nextProvisioned,
       provisionedSubModules: nextProvisioned
@@ -189,6 +287,7 @@ export function BattleArenaModulePage() {
     subModuleId: BattleSubModuleId,
     nextVal: boolean,
   ) => {
+    if (isReadOnly) return;
     updatePlatformTenantBattlesProvisioning(cfg.tenantId, cfg.tenantName, {
       moduleProvisioned: nextVal ? true : cfg.moduleProvisioned,
       provisionedSubModules: {
@@ -214,6 +313,7 @@ export function BattleArenaModulePage() {
     cfg: TenantBattlesSuiteConfig,
     preset: "starter" | "growth" | "full_suite",
   ) => {
+    if (isReadOnly) return;
     const presetMap = applyBattlesPreset(preset);
     const capDefaults =
       preset === "full_suite"
@@ -227,6 +327,12 @@ export function BattleArenaModulePage() {
       provisionedSubModules: presetMap,
       ...capDefaults,
     });
+    setFirmCapDraft((prev) => ({
+      ...prev,
+      maxEntryFeeCapUsd: String(capDefaults.maxEntryFeeCapUsd),
+      maxCustomCapacityCap: String(capDefaults.maxCustomCapacityCap),
+    }));
+    setFirmCapDirty(false);
     recordAudit({
       actor,
       action: "battles.tenant_preset_applied",
@@ -241,25 +347,81 @@ export function BattleArenaModulePage() {
     });
   };
 
-  const handleUpdateFirmCap = (
-    cfg: TenantBattlesSuiteConfig,
-    field: "maxEntryFeeCapUsd" | "maxRakeCapPct" | "platformRevSharePct" | "maxCustomCapacityCap",
-    rawValue: number,
-  ) => {
-    if (!Number.isFinite(rawValue)) return;
-    const clamped =
-      field === "maxRakeCapPct" || field === "platformRevSharePct"
-        ? Math.max(0, Math.min(50, rawValue))
-        : field === "maxCustomCapacityCap"
-          ? Math.max(10, Math.min(500, Math.round(rawValue)))
-          : Math.max(0, Math.round(rawValue));
-    updatePlatformTenantBattlesProvisioning(cfg.tenantId, cfg.tenantName, {
-      [field]: clamped,
+  const handleRequestSaveFirmCaps = (cfg: TenantBattlesSuiteConfig) => {
+    if (isReadOnly) return;
+    const entryFee = Number(firmCapDraft.maxEntryFeeCapUsd);
+    const rakePct = Number(firmCapDraft.maxRakeCapPct);
+    const revSharePct = Number(firmCapDraft.platformRevSharePct);
+    const capacity = Number(firmCapDraft.maxCustomCapacityCap);
+
+    if (
+      !Number.isFinite(entryFee) || entryFee < 0 ||
+      !Number.isFinite(rakePct) || rakePct < 0 || rakePct > 50 ||
+      !Number.isFinite(revSharePct) || revSharePct < 0 || revSharePct > 50 ||
+      !Number.isFinite(capacity) || capacity < 10 || capacity > 10000
+    ) {
+      toast({
+        title: "Invalid ceiling values",
+        description: "Check entry fee (>=0), rake/rev-share (0-50%), and seat capacity (10-10000).",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const nextEntry = Math.round(entryFee);
+    const nextCap = Math.round(capacity);
+    setPendingAction({
+      actionKey: "battles.firm_cap",
+      title: `Save Battle Arena ceilings — ${cfg.tenantName}`,
+      consequence: `Applies updated entry fee, rake, rev-share, and seat capacity ceilings for ${cfg.tenantName} and persists to Config Ecosystem store.`,
+      blastRadius: [
+        `Tenant: ${cfg.tenantName} (${cfg.tenantId})`,
+        `Seat capacity cap: ${nextCap} seats`,
+        `Entry fee ceiling: $${nextEntry}`,
+      ],
+      tenantId: cfg.tenantId,
+      approvalPayload: { tenantId: cfg.tenantId, cap: nextCap },
+      beforeState: {
+        maxEntryFeeCapUsd: cfg.maxEntryFeeCapUsd,
+        maxRakeCapPct: cfg.maxRakeCapPct,
+        platformRevSharePct: cfg.platformRevSharePct,
+        maxCustomCapacityCap: cfg.maxCustomCapacityCap,
+      },
+      afterState: {
+        maxEntryFeeCapUsd: nextEntry,
+        maxRakeCapPct: rakePct,
+        platformRevSharePct: revSharePct,
+        maxCustomCapacityCap: nextCap,
+      },
+      execute: (reason) => {
+        updatePlatformTenantBattlesProvisioning(cfg.tenantId, cfg.tenantName, {
+          maxEntryFeeCapUsd: nextEntry,
+          maxRakeCapPct: rakePct,
+          platformRevSharePct: revSharePct,
+          maxCustomCapacityCap: nextCap,
+        });
+        saveBattleFirmCap(cfg.tenantId, nextCap, actor, reason);
+        setFirmCapDirty(false);
+        toast({
+          title: `Saved ceilings for ${cfg.tenantName}`,
+          description: `Updated seat cap (${nextCap}), entry cap ($${nextEntry}), and rev-share (${revSharePct}%).`,
+        });
+      },
     });
   };
 
+  const handleResetFirmCaps = (cfg: TenantBattlesSuiteConfig) => {
+    setFirmCapDraft({
+      maxEntryFeeCapUsd: String(cfg.maxEntryFeeCapUsd),
+      maxRakeCapPct: String(cfg.maxRakeCapPct),
+      platformRevSharePct: String(cfg.platformRevSharePct),
+      maxCustomCapacityCap: String(cfg.maxCustomCapacityCap),
+    });
+    setFirmCapDirty(false);
+  };
+
   const handleConfirmDecision = () => {
-    if (!decisionModal) return;
+    if (!decisionModal || isReadOnly) return;
     decideBattlesSubModuleRequest(
       decisionModal.req.id,
       decisionModal.decision,
@@ -291,33 +453,67 @@ export function BattleArenaModulePage() {
     setDecisionNote("");
   };
 
-  const handleSaveGlobalBaselines = () => {
-    updatePlatformBattlesGlobalPolicy({
-      defaultMaxEntryFeeUsd: Math.max(0, Number(globalDraft.defaultMaxEntryFeeUsd)),
-      defaultMaxRakePct: Math.max(0, Math.min(25, Number(globalDraft.defaultMaxRakePct))),
-      defaultStartingBalanceUsd: Math.max(1000, Number(globalDraft.defaultStartingBalanceUsd)),
-      eloBaseline: Math.max(800, Number(globalDraft.eloBaseline)),
-      eloKFactor: Math.max(8, Math.min(64, Number(globalDraft.eloKFactor))),
-      defaultPlatformRevSharePct: Math.max(
-        0,
-        Math.min(60, Number(globalDraft.defaultPlatformRevSharePct)),
-      ),
-      defaultAntiAbuse: globalDraft.antiAbuse,
-    });
-    recordAudit({
-      actor,
-      action: "battles.global_policy_saved",
-      target: "platform:bynix-battles",
-      severity: "info",
-      detail: "Updated global Bynix Battles caps, ELO K-factor, and 5 Anti-Abuse baselines.",
-    });
-    toast({
-      title: "Global Battles baselines saved",
-      description: "All ceilings and automated fair-play guardrails propagated across tenants.",
+  const handleRequestSaveGlobalBaselines = () => {
+    if (isReadOnly) return;
+    const nextEntry = Math.max(0, Number(globalDraft.defaultMaxEntryFeeUsd));
+    const nextRake = Math.max(0, Math.min(25, Number(globalDraft.defaultMaxRakePct)));
+    const nextBal = Math.max(1000, Number(globalDraft.defaultStartingBalanceUsd));
+    const nextEloBase = Math.max(800, Number(globalDraft.eloBaseline));
+    const nextEloK = Math.max(8, Math.min(64, Number(globalDraft.eloKFactor)));
+    const nextRevShare = Math.max(0, Math.min(60, Number(globalDraft.defaultPlatformRevSharePct)));
+
+    setPendingAction({
+      actionKey: "battles.global_update",
+      title: "Save Global Bynix Battles Baselines",
+      consequence:
+        "Propagates updated commercial ceilings, ELO K-factor, and mandatory anti-abuse defaults across all tenants.",
+      blastRadius: [
+        `${metrics.provisionedFirms} provisioned prop firm(s)`,
+        "Mirrors entry cap into Config Ecosystem store",
+      ],
+      approvalPayload: {
+        patch: {
+          globalEntryCapUsd: nextEntry,
+        },
+      },
+      beforeState: {
+        defaultMaxEntryFeeUsd: globalPolicy.defaultMaxEntryFeeUsd,
+        defaultMaxRakePct: globalPolicy.defaultMaxRakePct,
+        defaultStartingBalanceUsd: globalPolicy.defaultStartingBalanceUsd,
+        eloBaseline: globalPolicy.eloBaseline,
+        eloKFactor: globalPolicy.eloKFactor,
+        defaultPlatformRevSharePct: globalPolicy.defaultPlatformRevSharePct,
+      },
+      afterState: {
+        defaultMaxEntryFeeUsd: nextEntry,
+        defaultMaxRakePct: nextRake,
+        defaultStartingBalanceUsd: nextBal,
+        eloBaseline: nextEloBase,
+        eloKFactor: nextEloK,
+        defaultPlatformRevSharePct: nextRevShare,
+      },
+      execute: (reason) => {
+        updatePlatformBattlesGlobalPolicy({
+          defaultMaxEntryFeeUsd: nextEntry,
+          defaultMaxRakePct: nextRake,
+          defaultStartingBalanceUsd: nextBal,
+          eloBaseline: nextEloBase,
+          eloKFactor: nextEloK,
+          defaultPlatformRevSharePct: nextRevShare,
+          defaultAntiAbuse: globalDraft.antiAbuse,
+        });
+        saveBattleGlobalCaps({ globalEntryCapUsd: nextEntry }, actor, reason);
+        setIsGlobalDirty(false);
+        toast({
+          title: "Global Battles baselines saved",
+          description: "All ceilings and automated fair-play guardrails propagated across tenants.",
+        });
+      },
     });
   };
 
   const handleResolveFlag = (flagId: string, resolution: "cleared" | "disqualified") => {
+    if (isReadOnly) return;
     resolveIntegrityFlag(flagId, resolution);
     recordAudit({
       actor,
@@ -332,29 +528,100 @@ export function BattleArenaModulePage() {
     });
   };
 
+  const handleExportCsv = () => {
+    exportToCsv(
+      tenantRows,
+      [
+        { key: "tenantId", header: "Tenant ID", value: (r) => r.tenant.id },
+        { key: "tenantName", header: "Firm Name", value: (r) => r.tenant.name },
+        { key: "provisioned", header: "Module Provisioned", value: (r) => (r.config.moduleProvisioned ? "Yes" : "No") },
+        { key: "subModules", header: "Provisioned Sub-Modules", value: (r) => r.provisionedCount },
+        { key: "firmLive", header: "Live for Traders", value: (r) => r.firmLiveCount },
+        { key: "maxEntry", header: "Max Entry Fee ($)", value: (r) => r.config.maxEntryFeeCapUsd },
+        { key: "maxRake", header: "Max Rake (%)", value: (r) => r.config.maxRakeCapPct },
+        { key: "revShare", header: "Platform Rev-Share (%)", value: (r) => r.config.platformRevSharePct },
+        { key: "maxSeats", header: "Max Capacity", value: (r) => r.config.maxCustomCapacityCap },
+      ],
+      `battle-arena-matrix-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
+
   return (
     <Page>
-      <PageHeader
-        title="Bynix Battles — Modular Provisioning & Governance"
-        description="Provision the Battles module and its 7 granular sub-modules per prop firm, approve firm access requests, and enforce cross-firm anti-abuse baselines."
-        actions={
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5">
+      <PageContent className="space-y-6">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  !globalPolicy.globalBattlesEnabled
+                    ? "border-rose-600/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
+                    : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    !globalPolicy.globalBattlesEnabled
+                      ? "bg-rose-600 dark:bg-rose-400"
+                      : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {globalPolicy.globalBattlesEnabled ? "Global Battles Engine Live" : "Global Battles Engine Paused"}
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Bynix Battles — Provisioning &amp; Governance
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Provision the Battles module and its 7 granular sub-modules per prop firm, approve access requests, and enforce cross-firm anti-abuse baselines.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1">
               <span className="text-xs font-medium text-muted-foreground">Global Engine</span>
               <Switch
                 checked={globalPolicy.globalBattlesEnabled}
-                onCheckedChange={(next) => setPendingGlobalState(next)}
+                disabled={isReadOnly}
+                onCheckedChange={(next) => requestToggleGlobalMaster(next)}
                 aria-label="Global Bynix Battles switch"
               />
               <span className="text-xs font-semibold text-foreground">
                 {globalPolicy.globalBattlesEnabled ? "Live" : "Paused"}
               </span>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+            </Button>
           </div>
-        }
-      />
+        </header>
 
-      <PageContent className="space-y-6">
         {!globalPolicy.globalBattlesEnabled && (
           <div className="flex items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3">
             <div className="flex items-center gap-3">
@@ -363,38 +630,81 @@ export function BattleArenaModulePage() {
                 Bynix Battles is paused globally. Traders across all prop firms see a maintenance lock until resumed.
               </p>
             </div>
-            <Button size="sm" variant="outline" onClick={() => setPendingGlobalState(true)}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isReadOnly}
+              onClick={() => requestToggleGlobalMaster(true)}
+            >
               Resume Globally
             </Button>
           </div>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard
-            label="Provisioned Prop Firms"
-            value={`${metrics.provisionedFirms} / ${tenantRows.length}`}
-            deltaLabel="Tenants with Battles enabled"
-            icon={Building2}
-          />
-          <MetricCard
-            label="Active Sub-Module Seats"
-            value={`${metrics.totalSubSeats} / ${tenantRows.length * 7}`}
-            deltaLabel="Granular sub-modules unlocked"
-            icon={Layers}
-          />
-          <MetricCard
-            label="Pending Access Requests"
-            value={String(metrics.pendingReqs)}
-            deltaLabel="Awaiting Super Admin approval"
-            icon={ShieldCheck}
-          />
-          <MetricCard
-            label="Open Anti-Abuse Flags"
-            value={String(metrics.openFlags)}
-            deltaLabel="Hedging, Sybil & tick-scalp alerts"
-            icon={ShieldAlert}
-          />
-        </div>
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Battle arena metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Provisioned Prop Firms</span>
+              <Building2 className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {metrics.provisionedFirms} / {tenantRows.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Tenants with Battles enabled
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Sub-Module Seats</span>
+              <Layers className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {metrics.totalSubSeats} / {tenantRows.length * 7}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Granular sub-modules unlocked
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Pending Access Requests</span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {metrics.pendingReqs}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Awaiting Super Admin approval
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Open Anti-Abuse Flags</span>
+              <ShieldAlert
+                className={cn(
+                  "h-4 w-4 shrink-0",
+                  metrics.openFlags > 0
+                    ? "text-rose-700 dark:text-rose-400"
+                    : "text-emerald-700 dark:text-emerald-400",
+                )}
+              />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {metrics.openFlags}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Hedging, Sybil &amp; tick-scalp alerts
+            </p>
+          </div>
+        </section>
 
         <Tabs defaultValue="tenants" className="space-y-4">
           <TabsList className="grid w-full grid-cols-2 lg:w-auto lg:inline-grid lg:grid-cols-4">
@@ -427,7 +737,7 @@ export function BattleArenaModulePage() {
                         key={tenant.id}
                         type="button"
                         onClick={() => setSelectedTenantId(tenant.id)}
-                        className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors ${
+                        className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-start transition-colors ${
                           isSelected ? "bg-muted/70" : "hover:bg-muted/40"
                         }`}
                       >
@@ -473,6 +783,7 @@ export function BattleArenaModulePage() {
                         </Label>
                         <Switch
                           id="firm-module-master"
+                          disabled={isReadOnly}
                           checked={activeRow.config.moduleProvisioned}
                           onCheckedChange={(v) => handleToggleFirmModule(activeRow.config, v)}
                         />
@@ -485,6 +796,7 @@ export function BattleArenaModulePage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={isReadOnly}
                         onClick={() => handleApplyPreset(activeRow.config, "starter")}
                       >
                         Starter (3 Sub-Modules)
@@ -492,6 +804,7 @@ export function BattleArenaModulePage() {
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={isReadOnly}
                         onClick={() => handleApplyPreset(activeRow.config, "growth")}
                       >
                         Growth (5 Sub-Modules)
@@ -499,6 +812,7 @@ export function BattleArenaModulePage() {
                       <Button
                         size="sm"
                         variant="default"
+                        disabled={isReadOnly}
                         onClick={() => handleApplyPreset(activeRow.config, "full_suite")}
                       >
                         Full Bynix Suite (All 7)
@@ -561,6 +875,7 @@ export function BattleArenaModulePage() {
                                 </span>
                                 <Switch
                                   checked={provisioned}
+                                  disabled={isReadOnly}
                                   onCheckedChange={(v) =>
                                     handleToggleFirmSubModule(activeRow.config, meta.id, v)
                                   }
@@ -573,70 +888,73 @@ export function BattleArenaModulePage() {
                       </div>
                     </div>
 
-                    {/* Commercial & Safety Ceilings */}
+                    {/* Commercial & Safety Ceilings (local draft + Save button — no keystroke clamping) */}
                     <div className="space-y-3">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        Per-Firm Ceilings & Revenue Share
-                      </h3>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          Per-Firm Ceilings &amp; Revenue Share
+                        </h3>
+                        <div className="flex items-center gap-2">
+                          {firmCapDirty ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={isReadOnly}
+                              className="h-7 text-xs"
+                              onClick={() => handleResetFirmCaps(activeRow.config)}
+                            >
+                              Reset
+                            </Button>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            disabled={isReadOnly || !firmCapDirty}
+                            className="h-7 gap-1.5 text-xs"
+                            onClick={() => handleRequestSaveFirmCaps(activeRow.config)}
+                          >
+                            <Save className="h-3 w-3" /> Save Firm Caps
+                          </Button>
+                        </div>
+                      </div>
                       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                         <div className="space-y-1.5">
                           <Label className="text-xs">Max Entry Fee Cap ($)</Label>
                           <Input
                             type="number"
+                            disabled={isReadOnly}
                             className="font-mono tabular-nums"
-                            value={activeRow.config.maxEntryFeeCapUsd}
-                            onChange={(e) =>
-                              handleUpdateFirmCap(
-                                activeRow.config,
-                                "maxEntryFeeCapUsd",
-                                Number(e.target.value),
-                              )
-                            }
+                            value={firmCapDraft.maxEntryFeeCapUsd}
+                            onChange={(e) => updateFirmCapField("maxEntryFeeCapUsd", e.target.value)}
                           />
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-xs">Max Firm Rake (%)</Label>
                           <Input
                             type="number"
+                            disabled={isReadOnly}
                             className="font-mono tabular-nums"
-                            value={activeRow.config.maxRakeCapPct}
-                            onChange={(e) =>
-                              handleUpdateFirmCap(
-                                activeRow.config,
-                                "maxRakeCapPct",
-                                Number(e.target.value),
-                              )
-                            }
+                            value={firmCapDraft.maxRakeCapPct}
+                            onChange={(e) => updateFirmCapField("maxRakeCapPct", e.target.value)}
                           />
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-xs">Platform Rev-Share (%)</Label>
                           <Input
                             type="number"
+                            disabled={isReadOnly}
                             className="font-mono tabular-nums"
-                            value={activeRow.config.platformRevSharePct}
-                            onChange={(e) =>
-                              handleUpdateFirmCap(
-                                activeRow.config,
-                                "platformRevSharePct",
-                                Number(e.target.value),
-                              )
-                            }
+                            value={firmCapDraft.platformRevSharePct}
+                            onChange={(e) => updateFirmCapField("platformRevSharePct", e.target.value)}
                           />
                         </div>
                         <div className="space-y-1.5">
                           <Label className="text-xs">Max Host Capacity (Seats)</Label>
                           <Input
                             type="number"
+                            disabled={isReadOnly}
                             className="font-mono tabular-nums"
-                            value={activeRow.config.maxCustomCapacityCap}
-                            onChange={(e) =>
-                              handleUpdateFirmCap(
-                                activeRow.config,
-                                "maxCustomCapacityCap",
-                                Number(e.target.value),
-                              )
-                            }
+                            value={firmCapDraft.maxCustomCapacityCap}
+                            onChange={(e) => updateFirmCapField("maxCustomCapacityCap", e.target.value)}
                           />
                         </div>
                       </div>
@@ -804,23 +1122,25 @@ export function BattleArenaModulePage() {
                         <Button
                           size="sm"
                           variant="outline"
+                          disabled={isReadOnly}
                           onClick={() => {
                             setDecisionModal({ req, decision: "declined" });
                             setDecisionNote("");
                           }}
                         >
-                          <XCircle className="mr-1.5 h-3.5 w-3.5" />
+                          <XCircle className="me-1.5 h-3.5 w-3.5" />
                           Decline
                         </Button>
                         <Button
                           size="sm"
+                          disabled={isReadOnly}
                           onClick={() => {
                             setDecisionModal({ req, decision: "approved" });
                             setDecisionNote("Provisioned per firm growth tier.");
                           }}
                         >
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                          Approve & Unlock
+                          <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
+                          Approve &amp; Unlock
                         </Button>
                       </div>
                     </div>
@@ -880,10 +1200,11 @@ export function BattleArenaModulePage() {
                     <Label className="text-xs">Default Starting Balance ($)</Label>
                     <Input
                       type="number"
+                      disabled={isReadOnly}
                       className="font-mono tabular-nums"
                       value={globalDraft.defaultStartingBalanceUsd}
                       onChange={(e) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           defaultStartingBalanceUsd: Number(e.target.value),
                         }))
@@ -894,10 +1215,11 @@ export function BattleArenaModulePage() {
                     <Label className="text-xs">Max Entry Fee Ceiling ($)</Label>
                     <Input
                       type="number"
+                      disabled={isReadOnly}
                       className="font-mono tabular-nums"
                       value={globalDraft.defaultMaxEntryFeeUsd}
                       onChange={(e) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           defaultMaxEntryFeeUsd: Number(e.target.value),
                         }))
@@ -908,10 +1230,11 @@ export function BattleArenaModulePage() {
                     <Label className="text-xs">Max Rake Ceiling (%)</Label>
                     <Input
                       type="number"
+                      disabled={isReadOnly}
                       className="font-mono tabular-nums"
                       value={globalDraft.defaultMaxRakePct}
                       onChange={(e) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           defaultMaxRakePct: Number(e.target.value),
                         }))
@@ -922,10 +1245,11 @@ export function BattleArenaModulePage() {
                     <Label className="text-xs">Default Platform Rev-Share (%)</Label>
                     <Input
                       type="number"
+                      disabled={isReadOnly}
                       className="font-mono tabular-nums"
                       value={globalDraft.defaultPlatformRevSharePct}
                       onChange={(e) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           defaultPlatformRevSharePct: Number(e.target.value),
                         }))
@@ -936,10 +1260,11 @@ export function BattleArenaModulePage() {
                     <Label className="text-xs">ELO Starting Baseline</Label>
                     <Input
                       type="number"
+                      disabled={isReadOnly}
                       className="font-mono tabular-nums"
                       value={globalDraft.eloBaseline}
                       onChange={(e) =>
-                        setGlobalDraft((d) => ({ ...d, eloBaseline: Number(e.target.value) }))
+                        updateGlobalDraft((d) => ({ ...d, eloBaseline: Number(e.target.value) }))
                       }
                     />
                   </div>
@@ -947,10 +1272,11 @@ export function BattleArenaModulePage() {
                     <Label className="text-xs">ELO K-Factor</Label>
                     <Input
                       type="number"
+                      disabled={isReadOnly}
                       className="font-mono tabular-nums"
                       value={globalDraft.eloKFactor}
                       onChange={(e) =>
-                        setGlobalDraft((d) => ({ ...d, eloKFactor: Number(e.target.value) }))
+                        updateGlobalDraft((d) => ({ ...d, eloKFactor: Number(e.target.value) }))
                       }
                     />
                   </div>
@@ -977,9 +1303,10 @@ export function BattleArenaModulePage() {
                       </p>
                     </div>
                     <Switch
+                      disabled={isReadOnly}
                       checked={globalDraft.antiAbuse.crossAccountHedgingDetection}
                       onCheckedChange={(v) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           antiAbuse: { ...d.antiAbuse, crossAccountHedgingDetection: v },
                         }))
@@ -997,9 +1324,10 @@ export function BattleArenaModulePage() {
                       </p>
                     </div>
                     <Switch
+                      disabled={isReadOnly}
                       checked={globalDraft.antiAbuse.sybilOneEntryPerUserDeviceIp}
                       onCheckedChange={(v) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           antiAbuse: { ...d.antiAbuse, sybilOneEntryPerUserDeviceIp: v },
                         }))
@@ -1010,16 +1338,17 @@ export function BattleArenaModulePage() {
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <p className="text-sm font-medium text-foreground">
-                        3. Latency Arbitrage & Tick-Scalp Guard
+                        3. Latency Arbitrage &amp; Tick-Scalp Guard
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        Blocks sub-threshold news spikes & enforces min hold ({globalDraft.antiAbuse.minHoldSeconds}s).
+                        Blocks sub-threshold news spikes &amp; enforces min hold ({globalDraft.antiAbuse.minHoldSeconds}s).
                       </p>
                     </div>
                     <Switch
+                      disabled={isReadOnly}
                       checked={globalDraft.antiAbuse.latencyArbitrageTickScalpGuard}
                       onCheckedChange={(v) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           antiAbuse: { ...d.antiAbuse, latencyArbitrageTickScalpGuard: v },
                         }))
@@ -1037,9 +1366,10 @@ export function BattleArenaModulePage() {
                       </p>
                     </div>
                     <Switch
+                      disabled={isReadOnly}
                       checked={globalDraft.antiAbuse.minimumActivityRequirement}
                       onCheckedChange={(v) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           antiAbuse: { ...d.antiAbuse, minimumActivityRequirement: v },
                         }))
@@ -1057,9 +1387,10 @@ export function BattleArenaModulePage() {
                       </p>
                     </div>
                     <Switch
+                      disabled={isReadOnly}
                       checked={globalDraft.antiAbuse.mandatoryEndOfMatchAutoFlatten}
                       onCheckedChange={(v) =>
-                        setGlobalDraft((d) => ({
+                        updateGlobalDraft((d) => ({
                           ...d,
                           antiAbuse: { ...d.antiAbuse, mandatoryEndOfMatchAutoFlatten: v },
                         }))
@@ -1070,8 +1401,19 @@ export function BattleArenaModulePage() {
               </Card>
             </div>
 
-            <div className="flex justify-end">
-              <Button onClick={handleSaveGlobalBaselines}>Save Global Baselines</Button>
+            <div className="flex justify-end gap-2">
+              {isGlobalDirty ? (
+                <Button
+                  variant="outline"
+                  disabled={isReadOnly}
+                  onClick={() => setIsGlobalDirty(false)}
+                >
+                  Discard Changes
+                </Button>
+              ) : null}
+              <Button disabled={isReadOnly} onClick={handleRequestSaveGlobalBaselines}>
+                Save Global Baselines
+              </Button>
             </div>
           </TabsContent>
 
@@ -1145,6 +1487,7 @@ export function BattleArenaModulePage() {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={isReadOnly}
                             onClick={() => handleResolveFlag(flag.id, "cleared")}
                           >
                             Clear Account
@@ -1152,9 +1495,10 @@ export function BattleArenaModulePage() {
                           <Button
                             size="sm"
                             variant="destructive"
+                            disabled={isReadOnly}
                             onClick={() => handleResolveFlag(flag.id, "disqualified")}
                           >
-                            Disqualify & Void
+                            Disqualify &amp; Void
                           </Button>
                         </div>
                       )}
@@ -1232,31 +1576,21 @@ export function BattleArenaModulePage() {
       </Dialog>
 
       <SensitiveActionDialog
-        open={pendingGlobalState !== null}
-        onOpenChange={(open) => !open && setPendingGlobalState(null)}
-        actionKey={pendingGlobalState ? "battles.global_resumed" : "battles.global_paused"}
-        title={
-          pendingGlobalState
-            ? "Resume Bynix Battles Globally"
-            : "Pause Bynix Battles Globally"
-        }
-        consequence={
-          pendingGlobalState
-            ? "Restores live access to enabled Battles sub-modules across all provisioned prop firms and trader portals."
-            : "Immediately suspends all tournaments, PvP arena rooms, and trader battle entry points fleet-wide."
-        }
-        blastRadius={[
-          `${metrics.provisionedFirms} provisioned prop firm${metrics.provisionedFirms === 1 ? "" : "s"} affected immediately`,
-          `${tournaments.length} fleet tournaments and ${arenaRooms.length} arena rooms impacted`,
-          "Recorded as a step-up 2FA audit event",
-        ]}
-        confirmPhrase={pendingGlobalState === false ? "PAUSE" : undefined}
+        open={pendingAction !== null}
+        onOpenChange={(open) => !open && setPendingAction(null)}
+        actionKey={pendingAction?.actionKey ?? "battles.global_update"}
+        title={pendingAction?.title ?? "Update Bynix Battles policy"}
+        consequence={pendingAction?.consequence ?? "Applies Battle Arena governance update."}
+        blastRadius={pendingAction?.blastRadius}
+        confirmPhrase={pendingAction?.confirmPhrase}
+        tenantId={pendingAction?.tenantId}
+        approvalPayload={pendingAction?.approvalPayload}
+        beforeState={pendingAction?.beforeState}
+        afterState={pendingAction?.afterState}
         requireReason
         onExecute={(reason) => {
-          if (pendingGlobalState !== null) {
-            handleToggleGlobalMaster(pendingGlobalState, reason);
-          }
-          setPendingGlobalState(null);
+          pendingAction?.execute(reason);
+          setPendingAction(null);
         }}
       />
     </Page>

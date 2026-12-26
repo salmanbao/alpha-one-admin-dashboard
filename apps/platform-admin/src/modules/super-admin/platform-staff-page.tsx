@@ -1,33 +1,24 @@
 "use client";
 
 /**
- * Platform Staff Page — Platform-level user/staff management.
+ * Platform Staff Page — Terra Operations Control Plane.
  *
- * Stitch screen: platform_staff
- * Tier 1 — Manage platform operators, their roles, and access.
- *
- * Gap P0-2 (S-01 write-path share / S-09): the roster was a page-local
- * const and "Invite Staff" was a toast with no form. The roster now
- * lives in the staff store, and an invite collects email/role/tenant
- * access, then runs the 2FA → two-operator approval flow — the row
- * appears (status `invited`) with an audit row the moment operator B
- * approves.
- *
- * Gap P0-3 (S-01): the row action menu runs the real lifecycle —
- * activate / suspend / offboard — each staged as a `staff.*` two-
- * operator request whose applier revokes or restores access (permissions
- * → 0, tenant access → "Access revoked", stashed for restore) and writes
- * one audit row per transition. Deep-link: the directory's "Invite
- * operator" arrives with `?invite=1`.
+ * Tier 1 — Manage platform operators, their roles, and access permissions.
+ * Roster lives in the persisted staff store. Invites and lifecycle actions
+ * (activate / suspend / offboard) run through 2FA + two-operator approval.
+ * Preserves the `?invite=1` deep-link opening the Invite modal.
  */
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { Page, PageContent } from "@/components/platform/page";
+import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -55,10 +46,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useStaff, type StoredStaff, type StaffMutation, type StaffLifecycleMutation } from "@/lib/platform/staff-store";
+import {
+  useStaff,
+  type StoredStaff,
+  type StaffMutation,
+  type StaffLifecycleMutation,
+} from "@/lib/platform/staff-store";
 import { useRoles } from "@/lib/platform/role-store";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
   Users,
   Shield,
@@ -70,6 +67,9 @@ import {
   ShieldAlert,
   LogOut,
   Key,
+  Download,
+  Lock,
+  Sparkles,
 } from "lucide-react";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,24 +83,25 @@ const staffTone: Record<string, "success" | "muted" | "danger" | "warning"> = {
 };
 
 export function PlatformStaffPage() {
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; the store-
-  // backed roster below stays authoritative once loaded.
   const {
     data: hydrated,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { navigate, router } = usePlatform();
+  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 320 }), []);
+  const { navigate, router, user } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+
   const staff = useStaff();
   const platformRoles = useRoles("platform");
   const tenants = useTenants();
+
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [roleFilter, setRoleFilter] = useState<string>("all");
 
-  /* ── Invite flow (S-09): form dialog → 2FA → staged request ── */
+  /* Invite flow: form dialog -> 2FA -> staged two-operator request */
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("");
@@ -113,27 +114,30 @@ export function PlatformStaffPage() {
   const inviteFormOk = emailOk && inviteRole !== "";
 
   const openInvite = () => {
+    if (isReadOnly) return;
     setInviteEmail("");
     setInviteRole(platformRoles[0]?.name ?? "");
     setInviteAccess("All Tenants");
     setInviteOpen(true);
   };
 
-  /* ── Row lifecycle (gap S-01 / P0-3): activate/suspend/offboard ── */
+  /* Row lifecycle: activate / suspend / offboard */
   const [lifecycleFlow, setLifecycleFlow] = useState<{
     kind: StaffLifecycleMutation["kind"];
     staff: StoredStaff;
   } | null>(null);
 
-  // The directory's "Invite operator" deep-links here with ?invite=1 —
-  // one-shot so later re-renders never clobber a half-typed form.
+  // Preserve deep-link ?invite=1 opening the Invite modal (one-shot).
   const inviteDeepLinked = useRef(false);
   useEffect(() => {
     if (inviteDeepLinked.current || router.params.invite !== "1") return;
+    if (isReadOnly) return;
     inviteDeepLinked.current = true;
-    openInvite();
-     
-  }, [router.params.invite]);
+    setInviteEmail("");
+    setInviteRole(platformRoles[0]?.name ?? "");
+    setInviteAccess("All Tenants");
+    setInviteOpen(true);
+  }, [router.params.invite, isReadOnly, platformRoles]);
 
   const uniqueRoles = useMemo(
     () => Array.from(new Set(staff.map((s) => s.role))).sort(),
@@ -141,60 +145,289 @@ export function PlatformStaffPage() {
   );
 
   const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
     return staff.filter((s) => {
       const matchesSearch =
-        search === "" ||
-        s.name.toLowerCase().includes(search.toLowerCase()) ||
-        s.email.toLowerCase().includes(search.toLowerCase()) ||
-        s.role.toLowerCase().includes(search.toLowerCase());
-      const matchesStatus =
-        statusFilter === "all" || s.status === statusFilter;
+        q === "" ||
+        s.name.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q) ||
+        s.role.toLowerCase().includes(q);
+      const matchesStatus = statusFilter === "all" || s.status === statusFilter;
       const matchesRole = roleFilter === "all" || s.role === roleFilter;
       return matchesSearch && matchesStatus && matchesRole;
     });
   }, [staff, search, statusFilter, roleFilter]);
 
-  const stats = useMemo(() => ({
-    total: staff.length,
-    active: staff.filter((s) => s.status === "active").length,
-    inactive: staff.filter((s) => s.status === "inactive").length,
-    suspended: staff.filter((s) => s.status === "suspended").length,
-  }), [staff]);
+  const stats = useMemo(() => {
+    const total = staff.length;
+    const active = staff.filter((s) => s.status === "active").length;
+    const inactive = staff.filter((s) => s.status === "inactive").length;
+    const suspended = staff.filter((s) => s.status === "suspended").length;
+    const invited = staff.filter((s) => s.status === "invited").length;
+    const activePct = total > 0 ? Math.round((active / total) * 100) : 0;
+    const totalPermissions = staff.reduce((sum, s) => sum + s.permissions, 0);
+    return { total, active, inactive, suspended, invited, activePct, totalPermissions };
+  }, [staff]);
 
   const roleDistribution = useMemo(() => {
     const counts: Record<string, number> = {};
     staff.forEach((s) => {
       counts[s.role] = (counts[s.role] ?? 0) + 1;
     });
-    return Object.entries(counts).map(([role, count]) => ({
-      role,
-      count,
-      pct: Math.round((count / stats.total) * 100),
-      color: platformRoles.find((r) => r.name === role)?.color ?? "#74796e",
-    }));
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([role, count]) => ({
+        role,
+        count,
+        pct: stats.total > 0 ? Math.round((count / stats.total) * 100) : 0,
+        color: platformRoles.find((r) => r.name === role)?.color,
+      }));
   }, [staff, stats.total, platformRoles]);
+
+  const handleExport = () => {
+    exportToCsv(
+      filtered,
+      [
+        { key: "id", header: "ID", value: (s) => s.id },
+        { key: "name", header: "Name", value: (s) => s.name },
+        { key: "email", header: "Email", value: (s) => s.email },
+        { key: "role", header: "Role", value: (s) => s.role },
+        { key: "level", header: "Level", value: (s) => s.level },
+        { key: "tenantAccess", header: "Tenant Scope", value: (s) => s.tenantAccess },
+        { key: "permissions", header: "Permissions", value: (s) => s.permissions },
+        { key: "status", header: "Status", value: (s) => s.status },
+        { key: "lastActive", header: "Last Active", value: (s) => s.lastActive },
+      ],
+      `platform-staff-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
+
+  const columns: Column<StoredStaff>[] = [
+    {
+      key: "name",
+      header: "Operator",
+      sortValue: (s) => s.name,
+      cell: (s) => (
+        <div className="flex items-center gap-3">
+          <div
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-foreground"
+            style={s.color ? { backgroundColor: s.color, color: "var(--primary-foreground)" } : undefined}
+          >
+            {s.initials}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">{s.name}</p>
+            <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+              <Mail className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="truncate">{s.email}</span>
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "role",
+      header: "Role",
+      sortValue: (s) => s.role,
+      cell: (s) => (
+        <Badge variant="outline" className="text-[11px] font-medium whitespace-nowrap">
+          {s.role}
+        </Badge>
+      ),
+    },
+    {
+      key: "level",
+      header: "Level",
+      sortValue: (s) => s.level,
+      cell: (s) => (
+        <Badge variant="secondary" className="font-mono text-[11px]">
+          {s.level}
+        </Badge>
+      ),
+    },
+    {
+      key: "tenantAccess",
+      header: "Firm Scope",
+      sortValue: (s) => s.tenantAccess,
+      cell: (s) => {
+        const isRevoked = s.tenantAccess === "Access revoked";
+        return (
+          <span
+            className={cn(
+              "text-xs",
+              isRevoked ? "font-medium text-rose-700 dark:text-rose-400" : "text-muted-foreground",
+            )}
+          >
+            {s.tenantAccess}
+          </span>
+        );
+      },
+    },
+    {
+      key: "permissions",
+      header: "Permissions",
+      numeric: true,
+      sortValue: (s) => s.permissions,
+      cell: (s) => (
+        <div className="flex items-center justify-end gap-1 text-xs tabular-nums text-muted-foreground">
+          <Key className="h-3 w-3" aria-hidden="true" />
+          <span className={cn(s.permissions === 0 && "text-rose-700 dark:text-rose-400 font-medium")}>
+            {s.permissions}
+          </span>
+        </div>
+      ),
+    },
+    {
+      key: "lastActive",
+      header: "Last Active",
+      sortValue: (s) => s.lastActive,
+      cell: (s) => <span className="text-xs tabular-nums text-muted-foreground whitespace-nowrap">{s.lastActive}</span>,
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (s) => s.status,
+      cell: (s) => <StatusBadge tone={staffTone[s.status] ?? "muted"}>{s.status}</StatusBadge>,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (s) => (
+        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-8 w-8"
+                aria-label={`Actions for ${s.name}`}
+                disabled={isReadOnly}
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {s.status !== "active" && s.status !== "invited" && (
+                <DropdownMenuItem
+                  onSelect={() => setLifecycleFlow({ kind: "activate", staff: s })}
+                >
+                  Activate (restore access)
+                </DropdownMenuItem>
+              )}
+              {s.status === "active" && (
+                <DropdownMenuItem
+                  onSelect={() => setLifecycleFlow({ kind: "suspend", staff: s })}
+                >
+                  Suspend (revoke access)
+                </DropdownMenuItem>
+              )}
+              {s.status !== "offboarded" && (
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => setLifecycleFlow({ kind: "offboard", staff: s })}
+                >
+                  Offboard (deactivate and revoke)
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ),
+    },
+  ];
+
+  const isHealthy = stats.suspended === 0;
 
   return (
     <Page>
-      <PageHeader
-        title="Platform Staff"
-        description="Manage platform operators, their roles, and access permissions."
-        icon={Users}
-        actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => navigate("platform-roles")}>
-              <Shield className="me-1.5 h-3.5 w-3.5" /> Platform Roles
+      <PageContent>
+        {/* Editorial Command Header */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  isHealthy
+                    ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+                    : "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    isHealthy ? "bg-emerald-600 dark:bg-emerald-400" : "bg-amber-600 dark:bg-amber-400",
+                  )}
+                />
+                {isHealthy
+                  ? `Roster clear · ${stats.activePct}% active`
+                  : `${stats.suspended} suspended account${stats.suspended === 1 ? "" : "s"} · access revoked`}
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Platform Staff
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Manage platform operators, role assignments, tenant scopes, and dual-controlled access revocation.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={handleExport}
+              disabled={filtered.length === 0}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("operator-directory")}>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("platform-roles")}
+            >
+              <Shield className="h-3.5 w-3.5" aria-hidden="true" /> Platform Roles
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("operator-directory")}
+            >
               Directory
             </Button>
-            <Button size="sm" onClick={openInvite}>
-              <Plus className="me-1 h-4 w-4" /> Invite Staff
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("ai-copilot")}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Ask Copilot
             </Button>
-          </>
-        }
-      />
-      <PageContent>
+            {!isReadOnly ? (
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                onClick={openInvite}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Invite Staff
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -202,224 +435,208 @@ export function PlatformStaffPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading platform staff…"
         >
-        {/* Stats */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard
-            label="Total Staff"
-            value={stats.total}
-            icon={Users}
-            onClick={() => {
-              setStatusFilter("all");
-              setRoleFilter("all");
-            }}
-          />
-          <MetricCard
-            label="Active"
-            value={stats.active}
-            icon={ShieldCheck}
-            tone="positive"
-            onClick={() => setStatusFilter((cur) => (cur === "active" ? "all" : "active"))}
-          />
-          <MetricCard
-            label="Inactive"
-            value={stats.inactive}
-            icon={LogOut}
-            tone={stats.inactive > 0 ? "warning" : "default"}
-            onClick={() => setStatusFilter((cur) => (cur === "inactive" ? "all" : "inactive"))}
-          />
-          <MetricCard
-            label="Suspended"
-            value={stats.suspended}
-            icon={ShieldAlert}
-            tone={stats.suspended > 0 ? "negative" : "positive"}
-            onClick={() => setStatusFilter((cur) => (cur === "suspended" ? "all" : "suspended"))}
-          />
-        </div>
+          {/* 4-Column Executive KPI Strip */}
+          <section
+            aria-label="Platform staff metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("all");
+                setRoleFilter("all");
+              }}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:bg-muted/30",
+                statusFilter === "all" && roleFilter === "all" && "ring-1 ring-primary/40",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Total Staff</span>
+                <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.total}
+              </p>
+              <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+                {stats.totalPermissions} assigned permission grants
+              </p>
+            </button>
 
-        {/* Search + filters */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, email, or role…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-9 ps-9 text-sm"
-            />
-          </div>
-          <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="h-9 w-[180px] text-xs">
-              <SelectValue placeholder="All roles" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All roles</SelectItem>
-              {uniqueRoles.map((role) => (
-                <SelectItem key={role} value={role}>
-                  {role}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="h-9 w-[150px] text-xs">
-              <SelectValue placeholder="All statuses" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="invited">Invited</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-              <SelectItem value="suspended">Suspended</SelectItem>
-              <SelectItem value="offboarded">Offboarded</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="ms-auto text-xs text-muted-foreground tabular-nums">
-            Showing {filtered.length} of {staff.length}
-          </span>
-        </div>
+            <button
+              type="button"
+              onClick={() => setStatusFilter((cur) => (cur === "active" ? "all" : "active"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:bg-muted/30",
+                statusFilter === "active" && "ring-1 ring-primary/40",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Active Operators</span>
+                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.active}
+              </p>
+              <p className="mt-1 text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
+                {stats.activePct}% of roster · {stats.invited} pending invite{stats.invited === 1 ? "" : "s"}
+              </p>
+            </button>
 
-        {/* Role distribution */}
-        <Card>
-          <CardHeader className="pb-2">
-            <h2 className="text-base font-semibold">Role Distribution</h2>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {roleDistribution.map((r) => (
-                <div key={r.role} className="flex items-center gap-3">
-                  <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-[10px] font-bold text-white" style={{ background: r.color }}>
-                    {r.role.slice(0, 2)}
-                  </div>
-                  <span className="flex-1 text-sm">{r.role}</span>
-                  <div className="flex items-center gap-2">
-                    <Progress value={r.pct} className="h-1.5 w-20" />
-                    <span className="text-xs text-muted-foreground">{r.count} ({r.pct}%)</span>
-                  </div>
-                </div>
-              ))}
+            <button
+              type="button"
+              onClick={() => setStatusFilter((cur) => (cur === "inactive" ? "all" : "inactive"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:bg-muted/30",
+                statusFilter === "inactive" && "ring-1 ring-primary/40",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Inactive</span>
+                <LogOut className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.inactive}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Dormant operator accounts
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStatusFilter((cur) => (cur === "suspended" ? "all" : "suspended"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:bg-muted/30",
+                statusFilter === "suspended" && "ring-1 ring-primary/40",
+              )}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Suspended</span>
+                <ShieldAlert
+                  className={cn(
+                    "h-4 w-4",
+                    stats.suspended > 0
+                      ? "text-rose-600 dark:text-rose-400"
+                      : "text-emerald-600 dark:text-emerald-400",
+                  )}
+                  aria-hidden="true"
+                />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.suspended}
+              </p>
+              <p
+                className={cn(
+                  "mt-1 text-[11px]",
+                  stats.suspended > 0
+                    ? "text-rose-700 dark:text-rose-400"
+                    : "text-emerald-700 dark:text-emerald-400",
+                )}
+              >
+                {stats.suspended > 0 ? "All permissions and scope revoked" : "Zero revoked sessions"}
+              </p>
+            </button>
+          </section>
+
+          {/* Search + filters */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[200px] flex-1">
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                placeholder="Search by name, email, or role…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-9 ps-9 text-sm"
+              />
             </div>
-          </CardContent>
-        </Card>
+            <Select value={roleFilter} onValueChange={setRoleFilter}>
+              <SelectTrigger className="h-9 w-[190px] text-xs" aria-label="Filter by role">
+                <SelectValue placeholder="All roles" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All roles</SelectItem>
+                {uniqueRoles.map((role) => (
+                  <SelectItem key={role} value={role}>
+                    {role}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter by status">
+                <SelectValue placeholder="All statuses" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="invited">Invited</SelectItem>
+                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="suspended">Suspended</SelectItem>
+                <SelectItem value="offboarded">Offboarded</SelectItem>
+              </SelectContent>
+            </Select>
+            <span className="ms-auto text-xs tabular-nums text-muted-foreground">
+              Showing {filtered.length} of {staff.length}
+            </span>
+          </div>
 
-        {/* Staff table */}
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px]">
-                <thead>
-                  <tr className="border-b bg-muted/40">
-                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Operator</th>
-                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Role</th>
-                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Level</th>
-                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Firm Scope</th>
-                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Permissions</th>
-                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Last Active</th>
-                    <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-end text-xs font-medium text-muted-foreground">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filtered.map((s) => (
-                    <tr key={s.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold text-white"
-                            style={{ background: s.color }}
-                          >
-                            {s.initials}
-                          </div>
-                          <div>
-                            <p className="font-medium text-sm">{s.name}</p>
-                            <p className="text-xs text-muted-foreground flex items-center gap-1">
-                              <Mail className="h-3 w-3" /> {s.email}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className="text-[11px] font-medium">
-                          {s.role}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="secondary" className="text-[11px] font-mono">{s.level}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground">{s.tenantAccess}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
-                          <Key className="h-3 w-3" /> {s.permissions}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground tabular-nums">{s.lastActive}</td>
-                      <td className="px-4 py-3">
-                        <StatusBadge tone={staffTone[s.status] ?? "muted"}>
-                          {s.status}
-                        </StatusBadge>
-                      </td>
-                      <td className="px-4 py-3 text-end">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-8 w-8"
-                              aria-label={`Actions for ${s.name}`}
-                            >
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            {s.status !== "active" && s.status !== "invited" && (
-                              <DropdownMenuItem
-                                onSelect={() => setLifecycleFlow({ kind: "activate", staff: s })}
-                              >
-                                Activate — restore access
-                              </DropdownMenuItem>
-                            )}
-                            {s.status === "active" && (
-                              <DropdownMenuItem
-                                onSelect={() => setLifecycleFlow({ kind: "suspend", staff: s })}
-                              >
-                                Suspend — revoke access
-                              </DropdownMenuItem>
-                            )}
-                            {s.status !== "offboarded" && (
-                              <DropdownMenuItem
-                                variant="destructive"
-                                onSelect={() => setLifecycleFlow({ kind: "offboard", staff: s })}
-                              >
-                                Offboard — deactivate &amp; revoke
-                              </DropdownMenuItem>
-                            )}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </td>
-                    </tr>
+          {/* Role distribution */}
+          <Card className="border-border/80">
+            <CardHeader className="pb-2">
+              <h2 className="text-sm font-semibold">Role Distribution</h2>
+            </CardHeader>
+            <CardContent>
+              {roleDistribution.length === 0 ? (
+                <p className="text-xs text-muted-foreground">No staff records available.</p>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {roleDistribution.map((r) => (
+                    <div key={r.role} className="flex items-center gap-3">
+                      <div
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-muted text-[10px] font-bold text-foreground"
+                        style={r.color ? { backgroundColor: r.color, color: "var(--primary-foreground)" } : undefined}
+                      >
+                        {r.role.slice(0, 2).toUpperCase()}
+                      </div>
+                      <span className="flex-1 truncate text-xs font-medium">{r.role}</span>
+                      <div className="flex items-center gap-2">
+                        <Progress value={r.pct} className="h-1.5 w-20" />
+                        <span className="w-14 text-end text-xs tabular-nums text-muted-foreground">
+                          {r.count} ({r.pct}%)
+                        </span>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-              {filtered.length === 0 && (
-                <div className="flex flex-col items-center justify-center gap-1.5 p-8 text-center">
-                  <Users className="h-8 w-8 text-muted-foreground" />
-                  <p className="font-medium">No staff members match</p>
-                  <p className="text-xs text-muted-foreground">Try clearing your search, role, or status filter.</p>
                 </div>
               )}
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+
+          {/* Staff DataTable */}
+          <Card className="border-border/80">
+            <CardContent className="p-4">
+              <DataTable
+                columns={columns}
+                data={filtered}
+                rowKey={(s) => s.id}
+                pageSize={10}
+                emptyTitle="No staff members match"
+                emptyDescription="Try clearing your search, role, or status filter."
+              />
+            </CardContent>
+          </Card>
         </PageAsyncBoundary>
       </PageContent>
 
-      {/* ── Invite form → maker-checker (S-01 form + S-09 flow) ─── */}
+      {/* Invite form dialog */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Invite platform staff</DialogTitle>
             <DialogDescription>
-              The invite is a two-operator action: 2FA → second operator approves →
-              the row appears as <strong>invited</strong> (audited).
+              The invite is a two-operator action: after 2FA, a second operator approves and
+              the row appears as <strong>invited</strong> in the roster (audited).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -468,11 +685,13 @@ export function PlatformStaffPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="All Tenants">All Tenants</SelectItem>
-                  {tenants.map((t) => (
-                    <SelectItem key={t.id} value={t.name}>
-                      {t.name}
-                    </SelectItem>
-                  ))}
+                  {tenants
+                    .filter((t) => t.id !== "platform")
+                    .map((t) => (
+                      <SelectItem key={t.id} value={t.name}>
+                        {t.name}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -498,13 +717,13 @@ export function PlatformStaffPage() {
                 setInviteOpen(false);
               }}
             >
-              <Mail className="me-1 h-4 w-4" /> Continue to 2FA
+              <Mail className="me-1 h-4 w-4" aria-hidden="true" /> Continue to 2FA
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* ── Maker-checker (S-09): consequences → 2FA → staged request ── */}
+      {/* Maker-checker invite dialog */}
       {inviteFlow ? (
         <SensitiveActionDialog
           open
@@ -522,6 +741,13 @@ export function PlatformStaffPage() {
           ]}
           detail={`Staff invite · ${inviteFlow.email}`}
           twoOperator
+          beforeState={{ status: "not_invited", permissions: 0 }}
+          afterState={{
+            status: "invited",
+            role: inviteFlow.role,
+            tenantAccess: inviteFlow.tenantAccess,
+            permissions: selectedRolePermissions,
+          }}
           approvalPayload={inviteFlow}
           onExecute={() => undefined}
           onApprovalInitiated={() =>
@@ -533,8 +759,7 @@ export function PlatformStaffPage() {
         />
       ) : null}
 
-      {/* ── Row lifecycle (gap S-01 / P0-3): consequence → 2FA → staged
-            request; the applier revokes/restores access + audits ──── */}
+      {/* Row lifecycle dialog */}
       {lifecycleFlow ? (
         <SensitiveActionDialog
           open
@@ -555,7 +780,7 @@ export function PlatformStaffPage() {
               ? [
                   `Restores ${lifecycleFlow.staff.revoked?.permissions ?? lifecycleFlow.staff.permissions} permissions (stashed at revocation)`,
                   `Tenant access restored: ${lifecycleFlow.staff.revoked?.tenantAccess ?? lifecycleFlow.staff.tenantAccess}`,
-                  "The row returns to active in the roster and the metrics recalculate",
+                  "The row returns to active in the roster and metrics recalculate",
                   "Two-operator approval required — the request expires in 10 minutes",
                 ]
               : [
@@ -564,6 +789,24 @@ export function PlatformStaffPage() {
                   "An audit row lands with your typed reason (actor = approver)",
                   "Two-operator approval required — the request expires in 10 minutes",
                 ]
+          }
+          beforeState={{
+            status: lifecycleFlow.staff.status,
+            permissions: lifecycleFlow.staff.permissions,
+            tenantAccess: lifecycleFlow.staff.tenantAccess,
+          }}
+          afterState={
+            lifecycleFlow.kind === "activate"
+              ? {
+                  status: "active",
+                  permissions: lifecycleFlow.staff.revoked?.permissions ?? lifecycleFlow.staff.permissions,
+                  tenantAccess: lifecycleFlow.staff.revoked?.tenantAccess ?? lifecycleFlow.staff.tenantAccess,
+                }
+              : {
+                  status: lifecycleFlow.kind === "offboard" ? "offboarded" : "suspended",
+                  permissions: 0,
+                  tenantAccess: "Access revoked",
+                }
           }
           detail={`Staff lifecycle · ${lifecycleFlow.staff.email}`}
           requireReason={lifecycleFlow.kind !== "activate"}

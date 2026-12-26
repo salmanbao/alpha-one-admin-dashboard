@@ -32,6 +32,7 @@ import {
   applyPayoutApproval,
 } from "@/lib/platform/treasury-approvals";
 import { applyInfraApproval } from "@/lib/platform/infra-approvals";
+import { applyPillar6Approval } from "@/lib/platform/pillar6-approvals";
 
 registerApprovalHandler("role.", applyRoleApproval);
 registerApprovalHandler("apikey.", applyApiKeyApproval);
@@ -74,6 +75,29 @@ registerApprovalHandler("queue.", applyInfraApproval);
 registerApprovalHandler("clearing.", applyInfraApproval);
 registerApprovalHandler("corp_action.", applyInfraApproval);
 registerApprovalHandler("trading_terminal.", applyInfraApproval);
+// Pillar 6: Platform Config, Ecosystem, Roles, Analytics, Content & Docs maker-checker handlers.
+registerApprovalHandler("feature_flag.", applyPillar6Approval);
+registerApprovalHandler("module_settings.", applyPillar6Approval);
+registerApprovalHandler("global_defaults.", applyPillar6Approval);
+registerApprovalHandler("dashboard_layout.", applyPillar6Approval);
+registerApprovalHandler("challenge_catalog.", applyPillar6Approval);
+registerApprovalHandler("battles.", applyPillar6Approval);
+registerApprovalHandler("reference_data.", applyPillar6Approval);
+registerApprovalHandler("risk_engine.", applyPillar6Approval);
+registerApprovalHandler("provider_vault.", applyPillar6Approval);
+registerApprovalHandler("provider_pool.", applyPillar6Approval);
+registerApprovalHandler("webhook.", applyPillar6Approval);
+registerApprovalHandler("integration.", applyPillar6Approval);
+registerApprovalHandler("marketplace.", applyPillar6Approval);
+registerApprovalHandler("rate_limit.", applyPillar6Approval);
+registerApprovalHandler("marketing_api.", applyPillar6Approval);
+registerApprovalHandler("prop_role.", applyPillar6Approval);
+registerApprovalHandler("cert.", applyPillar6Approval);
+registerApprovalHandler("ai_quota.", applyPillar6Approval);
+registerApprovalHandler("content.", applyPillar6Approval);
+registerApprovalHandler("template.", applyPillar6Approval);
+registerApprovalHandler("entitlement.", applyPillar6Approval);
+registerApprovalHandler("changelog.", applyPillar6Approval);
 
 export function ApprovalBridge() {
   useApprovalApplier();

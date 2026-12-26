@@ -152,9 +152,17 @@ export function useAlertRulesVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     const l = () => setV(version);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        state = load();
+        emit();
+      }
+    };
     listeners.add(l);
+    window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(l);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return v;
@@ -190,6 +198,7 @@ export function updateAlertRuleThreshold(
   threshold: number,
   actor = "operator",
 ): AlertRule[] {
+  if (!Number.isFinite(threshold) || threshold < 0) return state.rules;
   const next = state.rules.map((rule) =>
     rule.id === id ? { ...rule, threshold } : rule,
   );

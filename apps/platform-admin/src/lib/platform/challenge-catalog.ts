@@ -33,9 +33,9 @@ export function challengeTypeLabel(id: string): string {
   const type = challengeTypes.find((t) => t.id === id);
   if (!type) {
     if (process.env.NODE_ENV !== "production") {
-      throw new Error(`[challenge-catalog] Unknown challengeTypeId: ${id}. Add to challengeTypes in mock-data.ts`);
+      console.warn(`[challenge-catalog] Unknown challengeTypeId: ${id}`);
     }
-    return id; // fallback only in production
+    return id;
   }
   return type.name;
 }
@@ -94,10 +94,27 @@ export function phaseRowStatus(p: ChallengePhaseConfig): "funded" | "no-min-days
  * Check if a phase config's drawdown limits match platform risk defaults.
  * Defaults from global-defaults: daily 5% (d6), max 10% (d7).
  */
+const GLOBAL_DEFAULTS_KEY = "pfaas:platform-admin:global-defaults";
+
+function readRiskDefaultPct(id: "d6" | "d7", fallback: number): number {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(GLOBAL_DEFAULTS_KEY) ?? "null") as
+      | Record<string, { value?: string }>
+      | null;
+    const v = Number(raw?.[id]?.value);
+    return Number.isFinite(v) && v > 0 ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function matchesRiskDefaults(p: ChallengePhaseConfig): { daily: boolean; max: boolean } {
+  const dailyDefault = readRiskDefaultPct("d6", 5);
+  const maxDefault = readRiskDefaultPct("d7", 10);
   return {
-    daily: p.dailyDrawdownPct === 5,
-    max: p.maxDrawdownPct === 10,
+    daily: p.dailyDrawdownPct === dailyDefault,
+    max: p.maxDrawdownPct === maxDefault,
   };
 }
 

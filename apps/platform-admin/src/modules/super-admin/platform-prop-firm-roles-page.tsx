@@ -42,9 +42,13 @@ import {
   type PropFirmRoleType,
 } from "@/lib/platform-prop-firm-roles-store";
 import { PropFirmRoleEditorDialog } from "./prop-firm-role-editor-dialog";
-import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -84,6 +88,7 @@ import {
   Building2,
   Check,
   Copy,
+  Download,
   Edit3,
   Grid3X3,
   Layers,
@@ -92,6 +97,7 @@ import {
   Plus,
   Shield,
   ShieldCheck,
+  Sparkles,
   Trash2,
   UserPlus,
   Users,
@@ -104,10 +110,23 @@ const MODULE_CATEGORIES: PropFirmModuleCategory[] = [
   "compliance-ops",
 ];
 
+/** Map legacy mock-data role IDs onto canonical prop-firm template IDs. */
+const LEGACY_PROP_ROLE_ALIASES: Record<string, string> = {
+  "prop-admin": "prop-super-admin",
+  "risk-manager": "prop-risk-manager",
+  "finance-manager": "prop-finance-manager",
+  "support-agent": "prop-support-lead",
+};
+
+function canonicalPropRoleId(roleId: string): string {
+  return LEGACY_PROP_ROLE_ALIASES[roleId] ?? roleId;
+}
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function PlatformPropFirmRolesPage() {
   const { navigate, user } = usePlatform();
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const tenants = useTenants();
   const propTenants = useMemo(
     () => tenants.filter((t) => t.id !== "platform"),
@@ -121,7 +140,6 @@ export function PlatformPropFirmRolesPage() {
     createRole,
     updateRole,
     cloneRole,
-    deleteRole,
     toggleTenantRole,
   } = usePlatformPropFirmRoles();
 
@@ -174,8 +192,17 @@ export function PlatformPropFirmRolesPage() {
   const operatorCountByRoleId = useMemo(() => {
     const counts = new Map<string, number>();
     for (const u of allTenantUsers) {
+      const seen = new Set<string>();
       for (const rId of u.roles) {
-        counts.set(rId, (counts.get(rId) ?? 0) + 1);
+        const canonical = canonicalPropRoleId(rId);
+        if (!seen.has(canonical)) {
+          seen.add(canonical);
+          counts.set(canonical, (counts.get(canonical) ?? 0) + 1);
+        }
+        if (canonical !== rId && !seen.has(rId)) {
+          seen.add(rId);
+          counts.set(rId, (counts.get(rId) ?? 0) + 1);
+        }
       }
     }
     return counts;
@@ -196,10 +223,13 @@ export function PlatformPropFirmRolesPage() {
 
   const selectedRoleAssignedUsers = useMemo(() => {
     if (!selectedRole) return [];
-    return allTenantUsers.filter(
-      (u) =>
-        u.roles.includes(selectedRole.id) ||
-        u.roles.some((r) => r.toLowerCase() === selectedRole.name.toLowerCase()),
+    return allTenantUsers.filter((u) =>
+      u.roles.some(
+        (r) =>
+          canonicalPropRoleId(r) === selectedRole.id ||
+          r === selectedRole.id ||
+          r.toLowerCase() === selectedRole.name.toLowerCase(),
+      ),
     );
   }, [allTenantUsers, selectedRole]);
 
@@ -282,35 +312,21 @@ export function PlatformPropFirmRolesPage() {
     setSelectedRoleId(cloned.id);
   };
 
-  const handleConfirmDelete = () => {
-    if (!deleteTarget) return;
-    const assignedOps = operatorCountByRoleId.get(deleteTarget.id) ?? 0;
-    const res = deleteRole(deleteTarget.id, assignedOps);
-    if (!res.ok) {
-      toast({
-        title: "Deletion blocked",
-        description: res.error ?? "This role cannot be deleted.",
-        variant: "destructive",
-      });
-      setDeleteTarget(null);
-      return;
-    }
-    recordAudit({
-      actor: user.name,
-      action: "prop_roles.deleted",
-      target: deleteTarget.id,
-      severity: "warning",
-      detail: `Deleted custom Prop Firm role template "${deleteTarget.name}".`,
-    });
-    toast({
-      title: "Role template deleted",
-      description: `"${deleteTarget.name}" removed from global prop firm governance.`,
-    });
-    if (selectedRoleId === deleteTarget.id) {
-      const fallback = roles.find((r) => r.id !== deleteTarget.id);
-      setSelectedRoleId(fallback?.id ?? "");
-    }
-    setDeleteTarget(null);
+  const handleExportCsv = () => {
+    exportToCsv(
+      filteredRoles,
+      [
+        { key: "id", header: "Role ID", value: (r) => r.id },
+        { key: "name", header: "Role Name", value: (r) => r.name },
+        { key: "roleType", header: "Type", value: (r) => r.roleType },
+        { key: "isSystem", header: "Baseline", value: (r) => (r.isSystem ? "Yes" : "No") },
+        { key: "readModules", header: "Read Modules", value: (r) => computeRoleCoverage(r).readCount },
+        { key: "writeModules", header: "Write Modules", value: (r) => computeRoleCoverage(r).writeCount },
+        { key: "tenants", header: "Assigned Tenants", value: (r) => r.assignedTenantsCount },
+        { key: "operators", header: "Assigned Operators", value: (r) => operatorCountByRoleId.get(r.id) ?? 0 },
+      ],
+      `prop-firm-roles-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
   };
 
   const handleToggleTenantTemplate = (role: PlatformPropFirmRole) => {
@@ -537,14 +553,23 @@ export function PlatformPropFirmRolesPage() {
       cell: (u) => (
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           {u.roles.map((rId, idx) => {
+            const canonical = canonicalPropRoleId(rId);
             const matched = roles.find(
-              (r) => r.id === rId || r.name.toLowerCase() === rId.toLowerCase(),
+              (r) =>
+                r.id === canonical ||
+                r.id === rId ||
+                r.name.toLowerCase() === rId.toLowerCase(),
             );
             const cov = matched ? computeRoleCoverage(matched) : null;
             return (
               <span key={rId} className="inline-flex items-center gap-1 text-foreground">
                 {idx > 0 ? <span className="text-muted-foreground">/</span> : null}
                 <span className="font-medium">{matched?.name ?? rId}</span>
+                {canonical !== rId ? (
+                  <span className="font-mono text-[10px] text-muted-foreground">
+                    [{rId}]
+                  </span>
+                ) : null}
                 {cov ? (
                   <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                     ({cov.readCount}R·{cov.writeCount}W)
@@ -639,17 +664,55 @@ export function PlatformPropFirmRolesPage() {
 
   return (
     <Page>
-      <PageHeader
-        title="Prop Firm Role Governance"
-        description="Define Super Admin, Sub-Admin, and scoped desk roles with granular module Read and Write permissions across all prop firm tenants."
-        icon={ShieldCheck}
-        actions={
-          <>
+      <PageContent className="space-y-5">
+        {/* Editorial Command Header */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                />
+                {roles.length} templates synced across {propTenants.length} prop firms
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Prop Firm Role Governance
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Define Super Admin, Sub-Admin, and scoped desk roles with granular module Read and Write permissions across all prop firm tenants.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             <Button
               type="button"
               size="sm"
               variant="outline"
-              className="whitespace-nowrap shrink-0"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={handleExportCsv}
+              disabled={filteredRoles.length === 0}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export CSV
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
               onClick={() => navigate("platform-roles")}
             >
               Platform Staff Roles
@@ -657,46 +720,81 @@ export function PlatformPropFirmRolesPage() {
             <Button
               type="button"
               size="sm"
-              className="whitespace-nowrap shrink-0"
-              onClick={handleOpenCreate}
+              variant="outline"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("ai-copilot")}
             >
-              <Plus className="me-1.5 h-4 w-4" />
-              Create Prop Firm Role
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Ask Copilot
             </Button>
-          </>
-        }
-      />
+            {!isReadOnly ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                onClick={handleOpenCreate}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Create Prop Firm Role
+              </Button>
+            ) : null}
+          </div>
+        </header>
 
-      <PageContent className="space-y-5">
-        {/* KPI Strip */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard
-            label="Role Templates"
-            value={roles.length}
-            deltaLabel={`${roles.length - customRolesCount} baseline · ${customRolesCount} custom`}
-            icon={Shield}
-          />
-          <MetricCard
-            label="Admin Hierarchy Profiles"
-            value={adminTierCount}
-            deltaLabel="Super Admin & Sub-Admin tiers"
-            icon={Lock}
-            tone="warning"
-          />
-          <MetricCard
-            label="Active Tenant Operators"
-            value={activeOperatorCount}
-            deltaLabel={`${allTenantUsers.length} total across ${propTenants.length} firms`}
-            icon={Users}
-            tone="positive"
-          />
-          <MetricCard
-            label="Governed Resource Modules"
-            value={PLATFORM_PROP_MODULES.length}
-            deltaLabel="Read & Write RBAC boundaries"
-            icon={Layers}
-          />
-        </div>
+        {/* 4-Column KPI Strip */}
+        <section
+          aria-label="Prop firm role metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Role Templates</span>
+              <Shield className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {roles.length}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+              {roles.length - customRolesCount} baseline · {customRolesCount} custom
+            </p>
+          </div>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Admin Hierarchy Profiles</span>
+              <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {adminTierCount}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Super Admin &amp; Sub-Admin tiers
+            </p>
+          </div>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Tenant Operators</span>
+              <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {activeOperatorCount}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+              {allTenantUsers.length} total across {propTenants.length} firms
+            </p>
+          </div>
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Governed Resource Modules</span>
+              <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {PLATFORM_PROP_MODULES.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Read &amp; Write RBAC boundaries
+            </p>
+          </div>
+        </section>
 
         {/* Main Workspace Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
@@ -1184,29 +1282,39 @@ export function PlatformPropFirmRolesPage() {
         onSubmit={handleSaveRole}
       />
 
-      {/* Delete Role Confirmation */}
-      <AlertDialog
-        open={deleteTarget !== null}
-        onOpenChange={(open) => {
-          if (!open) setDeleteTarget(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete role &ldquo;{deleteTarget?.name}&rdquo;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This custom Prop Firm role template will be permanently removed from the global
-              governance catalog and unlinked from tenant authorizations.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleConfirmDelete}>
-              Delete Role Template
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {/* Delete Role via Maker-Checker */}
+      {deleteTarget ? (
+        <SensitiveActionDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null);
+          }}
+          actionKey="prop_role.delete"
+          title={`Delete role "${deleteTarget.name}"`}
+          consequence="Removes this custom Prop Firm role template from the global governance catalog and unlinks it from tenant authorizations."
+          blastRadius={[
+            `Template ID: ${deleteTarget.id}`,
+            `Assigned tenants: ${deleteTarget.assignedTenantsCount}`,
+            `Assigned operators (including legacy aliases): ${operatorCountByRoleId.get(deleteTarget.id) ?? 0}`,
+            "Two-operator approval required — the request expires in 10 minutes",
+          ]}
+          detail={`Prop firm role deletion · ${deleteTarget.id}`}
+          requireReason
+          twoOperator
+          approvalPayload={{
+            roleId: deleteTarget.id,
+            assignedOperatorsCount: operatorCountByRoleId.get(deleteTarget.id) ?? 0,
+          }}
+          onExecute={() => undefined}
+          onApprovalInitiated={() =>
+            toast({
+              title: "Role deletion pending approval",
+              description:
+                "A peer Super Admin must approve within 10 minutes in the Approval Center.",
+            })
+          }
+        />
+      ) : null}
 
       {/* Invite Tenant Sub-Admin / Operator Dialog */}
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -1277,7 +1385,7 @@ export function PlatformPropFirmRolesPage() {
                             : [...prev, r.id],
                         )
                       }
-                      className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-start transition-colors ${
                         selected
                           ? "border-primary bg-primary/10"
                           : "border-transparent hover:bg-muted/50"
@@ -1353,7 +1461,7 @@ export function PlatformPropFirmRolesPage() {
                         : [...prev, r.id],
                     )
                   }
-                  className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left transition-colors ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-start transition-colors ${
                     selected
                       ? "border-primary bg-primary/10"
                       : "border-transparent hover:bg-muted/50"

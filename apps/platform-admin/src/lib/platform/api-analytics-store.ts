@@ -92,11 +92,11 @@ const SEED_CONSUMERS: ApiTopConsumer[] = [
 
 /** Deterministic error breakdown. */
 const SEED_ERRORS: ApiErrorBreakdown[] = [
-  { code: "429", name: "Rate Limited", count: 8_200, percentage: 45.6, color: "#b83230" },
-  { code: "500", name: "Server Error", count: 4_500, percentage: 25.0, color: "#705c30" },
-  { code: "401", name: "Unauthorized", count: 2_800, percentage: 15.6, color: "#6b6358" },
-  { code: "400", name: "Bad Request", count: 1_500, percentage: 8.3, color: "#4a7c59" },
-  { code: "503", name: "Service Unavailable", count: 1_000, percentage: 5.6, color: "#74796e" },
+  { code: "429", name: "Rate Limited", count: 8_200, percentage: 45.6, color: "var(--brand-danger)" },
+  { code: "500", name: "Server Error", count: 4_500, percentage: 25.0, color: "var(--chart-2)" },
+  { code: "401", name: "Unauthorized", count: 2_800, percentage: 15.6, color: "var(--chart-3)" },
+  { code: "400", name: "Bad Request", count: 1_500, percentage: 8.3, color: "var(--chart-1)" },
+  { code: "503", name: "Service Unavailable", count: 1_000, percentage: 5.6, color: "var(--chart-4)" },
 ];
 
 function load(): ApiAnalyticsState {
@@ -178,14 +178,14 @@ export function refreshApiAnalytics(actor = "operator"): ApiAnalyticsState {
 /** Export the current filtered slice (audits the export). */
 export function exportApiAnalytics(range: "7d" | "30d" | "90d", actor = "operator"): { csv: string; filename: string } {
   const days = range === "7d" ? 7 : range === "30d" ? 30 : 90;
-  const slice = state.usage.slice(0, days);
+  const slice = state.usage.slice(-days);
   const headers = ["Date", "Total Calls", "Successful", "Errors", "Error Rate %", "P95 Latency (ms)", "P99 Latency (ms)", "Unique Keys", "Unique Tenants"];
   const rows = slice.map((d) => [
     d.date,
     d.totalCalls.toString(),
     d.successfulCalls.toString(),
     d.errorCalls.toString(),
-    ((d.errorCalls / d.totalCalls) * 100).toFixed(2),
+    d.totalCalls > 0 ? ((d.errorCalls / d.totalCalls) * 100).toFixed(2) : "0.00",
     d.p95Latency.toString(),
     d.p99Latency.toString(),
     d.uniqueKeys.toString(),
@@ -217,9 +217,17 @@ export function useApiAnalyticsVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     const l = () => setV(version);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        state = load();
+        emit();
+      }
+    };
     listeners.add(l);
+    window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(l);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return v;

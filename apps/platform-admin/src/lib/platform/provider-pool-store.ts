@@ -110,7 +110,7 @@ export function useProviderPool() {
 }
 
 // Mutations
-export function quarantineAllocation(tenant: string, reason: QuarantineReason, actor: string): void {
+export function quarantineAllocation(tenant: string, reason: QuarantineReason, actor: string, note?: string): void {
   const state = readRaw();
   const updatedAllocations = state.allocations.map((a) =>
     a.tenant === tenant
@@ -123,11 +123,11 @@ export function quarantineAllocation(tenant: string, reason: QuarantineReason, a
     action: "provider_pool.quarantined",
     target: tenant,
     severity: "critical",
-    detail: `Quarantined ${tenant} — reason: ${reason}. Traffic re-routed to isolated quarantine pool.`,
+    detail: `Quarantined ${tenant} — reason: ${reason}. Traffic re-routed to isolated quarantine pool.${note ? ` Note: ${note}` : ""}`,
   });
 }
 
-export function releaseAllocation(tenant: string, actor: string): void {
+export function releaseAllocation(tenant: string, actor: string, note?: string): void {
   const state = readRaw();
   const updatedAllocations = state.allocations.map((a) =>
     a.tenant === tenant
@@ -140,11 +140,11 @@ export function releaseAllocation(tenant: string, actor: string): void {
     action: "provider_pool.released",
     target: tenant,
     severity: "info",
-    detail: `Released ${tenant} from quarantine — returned to shared pool after clean period.`,
+    detail: `Released ${tenant} from quarantine — returned to shared pool after clean period.${note ? ` Note: ${note}` : ""}`,
   });
 }
 
-export function reallocateAllocation(targetId: string, providerId: string, subaccountLabel: string, actor: string): void {
+export function reallocateAllocation(targetId: string, providerId: string, subaccountLabel: string, actor: string, note?: string): void {
   const state = readRaw();
   const updatedAllocations = state.allocations.map((a) =>
     a.id === targetId
@@ -157,11 +157,11 @@ export function reallocateAllocation(targetId: string, providerId: string, subac
     action: "provider_pool.reallocated",
     target: targetId,
     severity: "info",
-    detail: `${targetId} reallocated to ${providerId} as ${subaccountLabel} — takes effect at next batch boundary.`,
+    detail: `${targetId} reallocated to ${providerId} as ${subaccountLabel} — takes effect at next batch boundary.${note ? ` Note: ${note}` : ""}`,
   });
 }
 
-export function addProvider(name: string, kind: ProviderKind, actor: string): Provider {
+export function addProvider(name: string, kind: ProviderKind, actor: string, note?: string): Provider {
   const state = readRaw();
   const provider: Provider = {
     id: `prv-${Date.now().toString(36)}`,
@@ -178,7 +178,7 @@ export function addProvider(name: string, kind: ProviderKind, actor: string): Pr
     action: "provider_pool.provider_added",
     target: provider.id,
     severity: "warning",
-    detail: `${name} (${kind}) added at platform level — subaccounts can now be allocated.`,
+    detail: `${name} (${kind}) added at platform level — subaccounts can now be allocated.${note ? ` Note: ${note}` : ""}`,
   });
   return provider;
 }
@@ -196,6 +196,44 @@ export function updateAllocationIpPool(targetId: string, ipPool: string, actor: 
     action: "provider_pool.ip_pool_changed",
     target: target.tenant,
     severity: "info",
-    detail: `Scheduled IP pool change for ${target.tenant}: ${target.ipPool} → ${ipPool} (next batch boundary).`,
+    detail: `Scheduled IP pool change for ${target.tenant}: ${target.ipPool} to ${ipPool} (next batch boundary).`,
+  });
+}
+
+export function updateProviderCapacity(providerId: string, quotaTotal: number, actor: string, reason?: string): void {
+  if (!Number.isFinite(quotaTotal) || quotaTotal <= 0) return;
+  const state = readRaw();
+  const target = state.providers.find((p) => p.id === providerId);
+  if (!target) return;
+  const nextQuota = Math.max(target.quotaUsed, Math.round(quotaTotal));
+  writeRaw({
+    providers: state.providers.map((p) => (p.id === providerId ? { ...p, quotaTotal: nextQuota } : p)),
+    allocations: state.allocations,
+  });
+  recordAudit({
+    actor,
+    action: "provider_pool.capacity_updated",
+    target: target.name,
+    severity: "info",
+    detail: `Updated master pool capacity from ${target.quotaTotal.toLocaleString()} to ${nextQuota.toLocaleString()}${reason ? ` · Reason: ${reason}` : ""}`,
+  });
+}
+
+export function updateAllocationQuota(allocationId: string, quotaAssigned: number, actor: string, reason?: string): void {
+  if (!Number.isFinite(quotaAssigned) || quotaAssigned <= 0) return;
+  const state = readRaw();
+  const target = state.allocations.find((a) => a.id === allocationId);
+  if (!target) return;
+  const nextQuota = Math.max(target.quotaUsed, Math.round(quotaAssigned));
+  writeRaw({
+    providers: state.providers,
+    allocations: state.allocations.map((a) => (a.id === allocationId ? { ...a, quotaAssigned: nextQuota } : a)),
+  });
+  recordAudit({
+    actor,
+    action: "provider_pool.quota_updated",
+    target: target.tenant,
+    severity: "info",
+    detail: `Updated ${target.tenant} (${target.subaccount}) quota from ${target.quotaAssigned.toLocaleString()} to ${nextQuota.toLocaleString()}${reason ? ` · Reason: ${reason}` : ""}`,
   });
 }

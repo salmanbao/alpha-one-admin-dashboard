@@ -46,6 +46,7 @@ import {
 } from "@pfaas/platform-core";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { recordAudit } from "@/lib/platform/console-store";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,6 +124,7 @@ export function TenantIntegrationsWorkbench({
   allowTenantPicker = false,
 }: TenantIntegrationsWorkbenchProps) {
   const { user, navigate } = usePlatform();
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const tenants = useTenants();
   const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
 
@@ -453,7 +455,7 @@ export function TenantIntegrationsWorkbench({
       target: `integration_connector:${activeTenant.id}:${overrideProvider.category}`,
       tenantId: activeTenant.id,
       severity: "warning",
-      detail: `Set ${catLabel} for ${activeTenant.name} → ${TIER_ACCESS_LABELS[overrideMode]}. Reason: ${overrideReason.trim()}`,
+      detail: `Set ${catLabel} for ${activeTenant.name} to ${TIER_ACCESS_LABELS[overrideMode]}. Reason: ${overrideReason.trim()}`,
     });
     toast({
       title: "Entitlement override saved",
@@ -728,6 +730,7 @@ export function TenantIntegrationsWorkbench({
                         type="button"
                         size="sm"
                         className="h-7 flex-1 gap-1 px-2 text-[11px]"
+                        disabled={isReadOnly}
                         onClick={() => openConfigureSheet(prov)}
                       >
                         <Settings2 className="h-3 w-3" />
@@ -738,6 +741,7 @@ export function TenantIntegrationsWorkbench({
                         size="sm"
                         variant="outline"
                         className="h-7 px-2 text-[11px]"
+                        disabled={isReadOnly}
                         onClick={() => {
                           setOverrideProvider(prov);
                           setOverrideMode(access.accessMode);
@@ -1100,7 +1104,7 @@ export function TenantIntegrationsWorkbench({
                 <Button
                   type="button"
                   size="sm"
-                  disabled={!dryRunResult?.ok}
+                  disabled={isReadOnly || !dryRunResult?.ok}
                   onClick={handleSaveDelegated}
                   className="gap-1.5"
                 >
@@ -1158,7 +1162,7 @@ export function TenantIntegrationsWorkbench({
             <Button type="button" variant="outline" size="sm" onClick={() => setOverrideProvider(null)}>
               Cancel
             </Button>
-            <Button type="button" size="sm" onClick={handleSaveOverride}>
+            <Button type="button" size="sm" disabled={isReadOnly} onClick={handleSaveOverride}>
               Save Override
             </Button>
           </DialogFooter>

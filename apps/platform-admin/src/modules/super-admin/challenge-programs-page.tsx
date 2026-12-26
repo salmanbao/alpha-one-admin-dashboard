@@ -3,21 +3,21 @@
 /**
  * Challenge Programs — platform-admin super-admin view.
  *
- * Compliance-review surface for the challenge program catalog: phase
- * configurations (min trading days, targets, drawdowns, splits), coverage
- * of declared challenge types, drift vs platform risk defaults, and the
- * audit evidence (who/what/when) behind each row.
- *
- * Labels and coverage come from `lib/platform/challenge-catalog.ts`
- * (seed-derived) — never from local maps. The catalog is review-only
- * until the prop-admin editor lands (edits happen in prop-firm admin).
+ * Compliance-review and override surface for the challenge program catalog:
+ * phase configurations (min trading days, targets, drawdowns, splits),
+ * coverage of declared challenge types, live drift vs platform risk defaults
+ * (`d6`/`d7`), persisted overrides via `saveChallengePhaseOverride`, and
+ * audit evidence behind each row.
  */
 
 import { useEffect, useMemo, useState } from "react";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { Progress } from "@/components/ui/progress";
 import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
@@ -28,10 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  toast,
-} from "@pfaas/ui";
+} from "@/components/ui/dialog";
 import {
   Sheet,
   SheetContent,
@@ -46,13 +43,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { toast } from "@/hooks/use-toast";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { useTenants } from "@/lib/platform/tenant-store";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import {
+  useConfigEcosystem,
+  saveChallengePhaseOverride,
+} from "@/lib/platform/config-ecosystem-store";
 import {
   getChallengePhaseConfigs,
   getChangeHistory,
   tradingAccounts,
-  tenants,
   type ChallengePhaseConfig,
 } from "@/lib/platform/mock-data";
 import {
@@ -62,6 +66,7 @@ import {
   matchesRiskDefaults,
   sortPhaseConfigs,
 } from "@/lib/platform/challenge-catalog";
+import { cn } from "@/lib/utils";
 import {
   Calendar,
   Target,
@@ -72,6 +77,10 @@ import {
   Users,
   Layers,
   Copy,
+  Download,
+  Lock,
+  Pencil,
+  Sparkles,
 } from "lucide-react";
 
 interface ClonedChallengeTemplate {
@@ -92,6 +101,7 @@ const CLONED_TEMPLATES_STORAGE_KEY =
 
 interface PhaseRow extends ChallengePhaseConfig {
   challengeTypeName: string;
+  hasOverride: boolean;
 }
 
 type RowStatus = "funded" | "no-min-days" | "min-days";
@@ -103,6 +113,22 @@ const STATUS_FILTERS: Array<{ value: RowStatus | "all"; label: string }> = [
   { value: "funded", label: "Funded" },
 ];
 
+const CSV_HEADERS = [
+  "Challenge Type",
+  "Phase Name",
+  "Phase Order",
+  "Account Size",
+  "Profit Target %",
+  "Max Drawdown %",
+  "Daily Drawdown %",
+  "Min Trading Days",
+  "Max Days",
+  "Profit Split %",
+  "Row Status",
+  "Updated At",
+  "Updated By",
+];
+
 function parseParams(params: Record<string, string>): { type: string; status: string } {
   return {
     type: params.type ?? "all",
@@ -110,8 +136,41 @@ function parseParams(params: Record<string, string>): { type: string; status: st
   };
 }
 
+function readLiveRiskDefaults(): { daily: number; max: number } {
+  if (typeof window === "undefined") return { daily: 5, max: 10 };
+  try {
+    const raw = JSON.parse(
+      window.localStorage.getItem("pfaas:platform-admin:global-defaults") ?? "null",
+    ) as Record<string, { value?: string }> | null;
+    const daily = Number(raw?.d6?.value);
+    const max = Number(raw?.d7?.value);
+    return {
+      daily: Number.isFinite(daily) && daily > 0 ? daily : 5,
+      max: Number.isFinite(max) && max > 0 ? max : 10,
+    };
+  } catch {
+    return { daily: 5, max: 10 };
+  }
+}
+
+interface PendingOverrideSave {
+  phase: PhaseRow;
+  patch: {
+    dailyDrawdownPct: number;
+    maxDrawdownPct: number;
+    profitTargetPct: number;
+    minTradingDays: number;
+  };
+}
+
 export function ChallengeProgramsPage() {
-  const { router, navigate } = usePlatform();
+  const { user, router, navigate } = usePlatform();
+  const actor = user?.name ?? "Platform Operator";
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
+  const allTenants = useTenants();
+  const tenants = useMemo(() => allTenants.filter((t) => t.id !== "platform"), [allTenants]);
+  const { challengeOverrides } = useConfigEcosystem();
+
   const {
     data: hydrated,
     loading,
@@ -121,7 +180,7 @@ export function ChallengeProgramsPage() {
 
   const { type: typeFilter, status: statusFilter } = useMemo(
     () => parseParams(router.params),
-    [router.params]
+    [router.params],
   );
 
   const setFilter = (key: "type" | "status", value: string) => {
@@ -134,10 +193,22 @@ export function ChallengeProgramsPage() {
   const [clonedTemplates, setClonedTemplates] = useState<ClonedChallengeTemplate[]>([]);
   const [cloneDialogOpen, setCloneDialogOpen] = useState(false);
   const [cloneSourceId, setCloneSourceId] = useState<string>("");
-  const [cloneTargetTenantId, setCloneTargetTenantId] = useState<string>(
-    tenants[0]?.id ?? "",
-  );
+  const [cloneTargetTenantId, setCloneTargetTenantId] = useState<string>("");
   const [cloneCustomName, setCloneCustomName] = useState("");
+
+  // Edit phase override dialog (sibling to Sheet — never nested)
+  const [editingPhase, setEditingPhase] = useState<PhaseRow | null>(null);
+  const [draftDailyDD, setDraftDailyDD] = useState("");
+  const [draftMaxDD, setDraftMaxDD] = useState("");
+  const [draftProfitTarget, setDraftProfitTarget] = useState("");
+  const [draftMinDays, setDraftMinDays] = useState("");
+  const [pendingOverride, setPendingOverride] = useState<PendingOverrideSave | null>(null);
+
+  useEffect(() => {
+    if (!cloneTargetTenantId && tenants[0]) {
+      setCloneTargetTenantId(tenants[0].id);
+    }
+  }, [tenants, cloneTargetTenantId]);
 
   useEffect(() => {
     try {
@@ -166,11 +237,21 @@ export function ChallengeProgramsPage() {
 
   const phases = useMemo((): PhaseRow[] => {
     const cfgs = sortPhaseConfigs(getChallengePhaseConfigs());
-    return cfgs.map((p) => ({
-      ...p,
-      challengeTypeName: challengeTypeLabel(p.challengeTypeId),
-    }));
-  }, []);
+    return cfgs.map((p) => {
+      const override = challengeOverrides[p.id];
+      return {
+        ...p,
+        dailyDrawdownPct: override?.dailyDrawdownPct ?? p.dailyDrawdownPct,
+        maxDrawdownPct: override?.maxDrawdownPct ?? p.maxDrawdownPct,
+        profitTargetPct: override?.profitTargetPct ?? p.profitTargetPct,
+        minTradingDays: override?.minTradingDays ?? p.minTradingDays,
+        updatedAt: override?.updatedAt ? override.updatedAt.slice(0, 10) : p.updatedAt,
+        updatedBy: override?.updatedBy ?? p.updatedBy,
+        challengeTypeName: challengeTypeLabel(p.challengeTypeId),
+        hasOverride: Boolean(override),
+      };
+    });
+  }, [challengeOverrides]);
 
   const filteredPhases = useMemo(
     () =>
@@ -179,12 +260,11 @@ export function ChallengeProgramsPage() {
         if (statusFilter !== "all" && phaseRowStatus(p) !== statusFilter) return false;
         return true;
       }),
-    [phases, typeFilter, statusFilter]
+    [phases, typeFilter, statusFilter],
   );
 
   const phasesWithMinDays = phases.filter((p) => p.minTradingDays > 0);
   const zeroMinDaysEval = phases.filter((p) => p.minTradingDays === 0 && !p.isFunded);
-  const fundedPhases = phases.filter((p) => p.isFunded);
 
   const minDaysDistribution = useMemo(() => {
     const daysMap = new Map<number, number>();
@@ -196,21 +276,164 @@ export function ChallengeProgramsPage() {
       .map(([days, count]) => ({
         days,
         count,
-        // Single denominator (all config rows) so bars are comparable (P1-4).
         pct: phases.length ? Math.round((count / phases.length) * 100) : 0,
       }));
-  }, [phases]);
+  }, [phases, phasesWithMinDays]);
 
   const zeroPct = phases.length
     ? Math.round((zeroMinDaysEval.length / phases.length) * 100)
     : 0;
+
+  const selectedId = router.params.config;
+  const selected = selectedId ? phases.find((p) => p.id === selectedId) : undefined;
+
+  const openConfig = (id: string) => {
+    navigate("challenge-programs", { ...router.params, config: id });
+  };
+  const closeConfig = () => {
+    const next = { ...router.params };
+    delete next.config;
+    navigate("challenge-programs", next, { replace: true });
+  };
+
+  const openCloneDialog = (source?: PhaseRow) => {
+    if (isReadOnly) return;
+    const chosen = source ?? phases[0];
+    if (!chosen) return;
+    // Close Sheet first so Dialog is NEVER nested inside Sheet
+    closeConfig();
+    setCloneSourceId(chosen.id);
+    setCloneCustomName(`${chosen.challengeTypeName} — ${chosen.phaseName} (Cloned)`);
+    if (!cloneTargetTenantId && tenants[0]) {
+      setCloneTargetTenantId(tenants[0].id);
+    }
+    setCloneDialogOpen(true);
+  };
+
+  const openEditPhaseDialog = (phase: PhaseRow) => {
+    if (isReadOnly) return;
+    // Close Sheet first so Dialog is NEVER nested inside Sheet
+    closeConfig();
+    setEditingPhase(phase);
+    setDraftDailyDD(String(phase.dailyDrawdownPct));
+    setDraftMaxDD(String(phase.maxDrawdownPct));
+    setDraftProfitTarget(String(phase.profitTargetPct));
+    setDraftMinDays(String(phase.minTradingDays));
+  };
+
+  const handleStageOverrideSave = () => {
+    if (!editingPhase) return;
+    const daily = Number(draftDailyDD);
+    const max = Number(draftMaxDD);
+    const target = Number(draftProfitTarget);
+    const minDays = Number(draftMinDays);
+    if (
+      !Number.isFinite(daily) || daily < 0 || daily > 100 ||
+      !Number.isFinite(max) || max < 0 || max > 100 ||
+      !Number.isFinite(target) || target < 0 || target > 100 ||
+      !Number.isFinite(minDays) || minDays < 0 || minDays > 365
+    ) {
+      toast({
+        title: "Invalid phase values",
+        description: "Check drawdown/target percentages (0-100) and minimum days (0-365).",
+        variant: "destructive",
+      });
+      return;
+    }
+    const targetPhase = editingPhase;
+    // Close edit dialog before opening SensitiveActionDialog (never nest)
+    setEditingPhase(null);
+    setPendingOverride({
+      phase: targetPhase,
+      patch: {
+        dailyDrawdownPct: daily,
+        maxDrawdownPct: max,
+        profitTargetPct: target,
+        minTradingDays: Math.round(minDays),
+      },
+    });
+  };
+
+  const handleExecuteOverride = (reason: string) => {
+    if (!pendingOverride) return;
+    saveChallengePhaseOverride(
+      pendingOverride.phase.id,
+      pendingOverride.patch,
+      actor,
+      reason,
+    );
+    toast({
+      title: "Phase override saved",
+      description: `${pendingOverride.phase.challengeTypeName} — ${pendingOverride.phase.phaseName} updated in Config Ecosystem store.`,
+    });
+    setPendingOverride(null);
+  };
+
+  const handleConfirmClone = () => {
+    const source = phases.find((p) => p.id === cloneSourceId);
+    const tenant = tenants.find((t) => t.id === cloneTargetTenantId);
+    if (!source || !tenant) {
+      toast({
+        title: "Select a template and target tenant",
+        variant: "destructive",
+      });
+      return;
+    }
+    const cleanName = cloneCustomName.trim() || `${source.challengeTypeName} — ${source.phaseName}`;
+    const record: ClonedChallengeTemplate = {
+      id: `CLONE-${Date.now()}`,
+      sourceConfigId: source.id,
+      templateName: cleanName,
+      targetTenantId: tenant.id,
+      targetTenantName: tenant.name,
+      accountSize: source.accountSize,
+      profitTargetPct: source.profitTargetPct,
+      maxDrawdownPct: source.maxDrawdownPct,
+      dailyDrawdownPct: source.dailyDrawdownPct,
+      clonedAt: new Date().toISOString(),
+    };
+    persistClonedTemplates([record, ...clonedTemplates]);
+    toast({
+      title: "Challenge template cloned to tenant",
+      description: `Published "${cleanName}" into ${tenant.name}'s challenge catalog.`,
+    });
+    setCloneDialogOpen(false);
+  };
+
+  const handleExportCsv = () => {
+    // Single call — exportToCsv already emits its own toast (do NOT add another manual toast)
+    exportToCsv(
+      filteredPhases,
+      [
+        { key: "challengeTypeName", header: "Challenge Type", value: (r) => r.challengeTypeName },
+        { key: "phaseName", header: "Phase Name", value: (r) => r.phaseName },
+        { key: "phaseOrder", header: "Phase Order", value: (r) => r.phaseOrder },
+        { key: "accountSize", header: "Account Size", value: (r) => r.accountSize },
+        { key: "profitTargetPct", header: "Profit Target %", value: (r) => r.profitTargetPct },
+        { key: "maxDrawdownPct", header: "Max Drawdown %", value: (r) => r.maxDrawdownPct },
+        { key: "dailyDrawdownPct", header: "Daily Drawdown %", value: (r) => r.dailyDrawdownPct },
+        { key: "minTradingDays", header: "Min Trading Days", value: (r) => r.minTradingDays },
+        { key: "maxDays", header: "Max Days", value: (r) => r.maxDays },
+        { key: "profitSplit", header: "Profit Split %", value: (r) => r.profitSplit },
+        { key: "status", header: "Row Status", value: (r) => (r.isFunded ? "funded" : phaseRowStatus(r)) },
+        { key: "updatedAt", header: "Updated At", value: (r) => r.updatedAt ?? "" },
+        { key: "updatedBy", header: "Updated By", value: (r) => r.updatedBy ?? "" },
+      ],
+      `challenge-phase-configs-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
 
   const columns: Column<PhaseRow>[] = [
     {
       key: "challengeTypeName",
       header: "Challenge Type",
       cell: (r) => (
-        <span className="font-medium text-sm">{r.challengeTypeName}</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-sm font-medium">{r.challengeTypeName}</span>
+          {r.hasOverride ? (
+            <Badge variant="secondary" className="text-[9px]">override</Badge>
+          ) : null}
+        </div>
       ),
       sortValue: (r) => r.challengeTypeName,
     },
@@ -220,7 +443,6 @@ export function ChallengeProgramsPage() {
       cell: (r) => (
         <span className="text-sm">{r.phaseName} (#{r.phaseOrder})</span>
       ),
-      // Two-key numeric sort: type index, then phase order (P2-2).
       sortValue: (r) =>
         Number(r.challengeTypeId.replace(/\D/g, "")) * 1000 + r.phaseOrder,
     },
@@ -229,7 +451,7 @@ export function ChallengeProgramsPage() {
       header: "Account Size",
       numeric: true,
       cell: (r) => (
-        <span className="font-mono tabular-nums text-sm">
+        <span className="font-mono text-sm tabular-nums">
           ${r.accountSize.toLocaleString()}
         </span>
       ),
@@ -257,7 +479,7 @@ export function ChallengeProgramsPage() {
         return (
           <div className="flex items-center justify-end gap-1.5">
             <Calendar className="h-3.5 w-3.5 text-teal-500" aria-hidden />
-            <span className="font-medium tabular-nums text-sm">
+            <span className="text-sm font-medium tabular-nums">
               {r.minTradingDays}
             </span>
             <span className="text-xs text-muted-foreground">days</span>
@@ -271,9 +493,7 @@ export function ChallengeProgramsPage() {
       header: "Daily DD",
       numeric: true,
       cell: (r) => (
-        <span className="font-mono tabular-nums text-sm">
-          {r.dailyDrawdownPct}%
-        </span>
+        <span className="font-mono text-sm tabular-nums">{r.dailyDrawdownPct}%</span>
       ),
       sortValue: (r) => r.dailyDrawdownPct,
     },
@@ -295,9 +515,7 @@ export function ChallengeProgramsPage() {
       numeric: true,
       cell: (r) =>
         r.profitTargetPct > 0 ? (
-          <span className="font-mono tabular-nums text-sm">
-            {r.profitTargetPct}%
-          </span>
+          <span className="font-mono text-sm tabular-nums">{r.profitTargetPct}%</span>
         ) : (
           <Badge variant="outline" className="text-[10px]">—</Badge>
         ),
@@ -307,8 +525,9 @@ export function ChallengeProgramsPage() {
       key: "maxDrawdownPct",
       header: "Max Drawdown",
       numeric: true,
-      cell: (r) =>
-        <span className="font-mono tabular-nums text-sm">{r.maxDrawdownPct}%</span>,
+      cell: (r) => (
+        <span className="font-mono text-sm tabular-nums">{r.maxDrawdownPct}%</span>
+      ),
       sortValue: (r) => r.maxDrawdownPct,
     },
     {
@@ -317,8 +536,8 @@ export function ChallengeProgramsPage() {
       numeric: true,
       cell: (r) =>
         r.profitSplit > 0 ? (
-          <span className="font-mono tabular-nums text-sm text-emerald-600">
-            {r.profitSplit}% to trader
+          <span className="font-mono text-sm tabular-nums text-emerald-600 dark:text-emerald-400">
+            {r.profitSplit}%
           </span>
         ) : (
           <Badge variant="outline" className="text-[10px]">—</Badge>
@@ -330,27 +549,47 @@ export function ChallengeProgramsPage() {
       header: "Updated",
       cell: (r) => (
         <div className="text-xs text-muted-foreground">
-          <div>{r.updatedAt ?? "—"}</div>
+          <div className="tabular-nums">{r.updatedAt ?? "—"}</div>
           {r.updatedBy ? <div className="text-[10px]">by {r.updatedBy}</div> : null}
         </div>
       ),
       sortValue: (r) => r.updatedAt ?? "",
     },
+    {
+      key: "actions",
+      header: "Actions",
+      cell: (r) => (
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={isReadOnly}
+            className="h-7 px-2 text-xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              openEditPhaseDialog(r);
+            }}
+            aria-label={`Edit ${r.phaseName}`}
+          >
+            <Pencil className="h-3.5 w-3.5" />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={isReadOnly}
+            className="h-7 px-2 text-xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              openCloneDialog(r);
+            }}
+            aria-label={`Clone ${r.phaseName}`}
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      ),
+    },
   ];
-
-  const selectedId = router.params.config;
-  const selected = selectedId
-    ? phases.find((p) => p.id === selectedId)
-    : undefined;
-
-  const openConfig = (id: string) => {
-    navigate("challenge-programs", { ...router.params, config: id });
-  };
-  const closeConfig = () => {
-    const next = { ...router.params };
-    delete next.config;
-    navigate("challenge-programs", next, { replace: true });
-  };
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -397,7 +636,7 @@ export function ChallengeProgramsPage() {
 
   const drawerHistory = selected
     ? getChangeHistory(undefined, selected.id).filter(
-        (c) => c.entityType === "Phase" || c.entityType === "Challenge"
+        (c) => c.entityType === "Phase" || c.entityType === "Challenge",
       )
     : [];
   const usageAccounts = selected
@@ -405,81 +644,82 @@ export function ChallengeProgramsPage() {
     : [];
   const usageTenants = new Set(usageAccounts.map((a) => a.tenantId));
   const gateTenants = tenants.filter((t) =>
-    (t.enabledFeatures ?? []).includes("challenges.two-phase")
+    (t.enabledFeatures ?? []).includes("challenges.two-phase"),
   );
-
-  const openCloneDialog = (source?: PhaseRow) => {
-    const chosen = source ?? phases[0];
-    if (!chosen) return;
-    setCloneSourceId(chosen.id);
-    setCloneCustomName(`${chosen.challengeTypeName} — ${chosen.phaseName} (Cloned)`);
-    if (!cloneTargetTenantId && tenants[0]) {
-      setCloneTargetTenantId(tenants[0].id);
-    }
-    setCloneDialogOpen(true);
-  };
-
-  const handleConfirmClone = () => {
-    const source = phases.find((p) => p.id === cloneSourceId);
-    const tenant = tenants.find((t) => t.id === cloneTargetTenantId);
-    if (!source || !tenant) {
-      toast({
-        title: "Select a template and target tenant",
-        variant: "destructive",
-      });
-      return;
-    }
-    const cleanName = cloneCustomName.trim() || `${source.challengeTypeName} — ${source.phaseName}`;
-    const record: ClonedChallengeTemplate = {
-      id: `CLONE-${Date.now()}`,
-      sourceConfigId: source.id,
-      templateName: cleanName,
-      targetTenantId: tenant.id,
-      targetTenantName: tenant.name,
-      accountSize: source.accountSize,
-      profitTargetPct: source.profitTargetPct,
-      maxDrawdownPct: source.maxDrawdownPct,
-      dailyDrawdownPct: source.dailyDrawdownPct,
-      clonedAt: new Date().toISOString(),
-    };
-    persistClonedTemplates([record, ...clonedTemplates]);
-    toast({
-      title: "Challenge template cloned to tenant",
-      description: `Published "${cleanName}" into ${tenant.name}'s challenge catalog.`,
-    });
-    setCloneDialogOpen(false);
-  };
+  const liveRiskDefaults = readLiveRiskDefaults();
 
   return (
     <Page>
-      <PageHeader
-        title="Challenge Programs & Template Library"
-        description="Canonical challenge program templates across the platform — inspect phase rules, drift against platform risk defaults, and clone vetted templates directly into onboarding tenants."
-        icon={Target}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              className={`text-[10px] items-center gap-1 ${
-                incompleteTypes.length > 0
-                  ? "border-amber-500/50 text-amber-600"
-                  : "border-emerald-500/50 text-emerald-600"
-              }`}
+      <PageContent className="space-y-6">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  incompleteTypes.length > 0
+                    ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                    : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    incompleteTypes.length > 0
+                      ? "bg-amber-600 dark:bg-amber-400"
+                      : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {completeCount} of {coverage.length} types fully configured
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Challenge Programs &amp; Template Library
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Canonical challenge phase rules, live drift checks vs Global Defaults ({liveRiskDefaults.daily}% daily / {liveRiskDefaults.max}% max), persisted overrides, and template cloning into live tenants.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              size="sm"
+              disabled={isReadOnly}
+              onClick={() => openCloneDialog()}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
             >
-              {incompleteTypes.length > 0 ? (
-                <AlertTriangle className="h-2.5 w-2.5" />
-              ) : (
-                <CheckCircle2 className="h-2.5 w-2.5" />
-              )}
-              {completeCount} of {coverage.length} types fully configured
-            </Badge>
-            <Button size="sm" onClick={() => openCloneDialog()}>
-              <Copy className="me-1.5 h-3.5 w-3.5" /> Clone Template to Tenant
+              <Copy className="h-3.5 w-3.5" /> Clone Template
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
             </Button>
           </div>
-        }
-      />
-      <PageContent>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -487,7 +727,7 @@ export function ChallengeProgramsPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading challenge programs…"
         >
-          {/* Coverage strip — surfaces types with missing configs (P0-2) */}
+          {/* Coverage strip */}
           {incompleteTypes.length > 0 && (
             <Card className="border-amber-500/40 bg-amber-50/50 dark:bg-amber-950/20">
               <CardContent className="flex flex-wrap items-center gap-3 py-3">
@@ -502,52 +742,91 @@ export function ChallengeProgramsPage() {
                     className="rounded-md border border-amber-500/40 bg-background px-2 py-1 text-xs hover:bg-amber-50 dark:hover:bg-amber-950/40"
                     onClick={() => setFilter("type", type.id)}
                   >
-                    {type.name}: <span className="font-mono">{configured}/{expected}</span>{" "}
-                    configs
+                    {type.name}: <span className="font-mono tabular-nums">{configured}/{expected}</span> configs
                   </button>
                 ))}
               </CardContent>
             </Card>
           )}
 
-          {/* KPI strip — every metric carries a meaning subtitle (P2-1) */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard
-              label="Configured Phase Rows"
-              value={phases.length}
-              icon={Target}
-              deltaLabel={`across ${coverage.length} challenge types`}
-            />
-            <MetricCard
-              label="Types Fully Configured"
-              value={`${completeCount}/${coverage.length}`}
-              icon={Layers}
-              tone={incompleteTypes.length > 0 ? "warning" : "positive"}
-              deltaLabel="declared phases vs config rows"
-            />
-            <MetricCard
-              label="Phases with Min Days"
-              value={phasesWithMinDays.length}
-              icon={Calendar}
-              tone="positive"
-              deltaLabel="evaluation phases with a day floor"
-            />
-            <MetricCard
-              label="Zero Min Days (eval)"
-              value={zeroMinDaysEval.length}
-              icon={AlertTriangle}
-              tone={zeroMinDaysEval.length > 0 ? "warning" : "positive"}
-              deltaLabel="eval phases with no day floor"
-            />
-          </div>
+          {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+          <section
+            aria-label="Challenge catalog metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Configured Phase Rows</span>
+                <Target className="h-4 w-4 shrink-0 text-primary" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {phases.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                Across {coverage.length} challenge types
+              </p>
+            </div>
 
-          {/* Data table — AGENTS §26 capabilities wired (P1-2, P1-3) */}
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Types Fully Configured</span>
+                <Layers
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    incompleteTypes.length > 0
+                      ? "text-amber-700 dark:text-amber-400"
+                      : "text-emerald-700 dark:text-emerald-400",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {completeCount} / {coverage.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Declared phases vs config rows
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Phases with Min Days</span>
+                <Calendar className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {phasesWithMinDays.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Evaluation phases with a day floor
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Active Phase Overrides</span>
+                <AlertTriangle
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    Object.keys(challengeOverrides).length > 0
+                      ? "text-amber-700 dark:text-amber-400"
+                      : "text-muted-foreground",
+                  )}
+                />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {Object.keys(challengeOverrides).length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                {zeroMinDaysEval.length} eval phase(s) with 0 min days
+              </p>
+            </div>
+          </section>
+
+          {/* Data table */}
           <Card>
             <CardHeader className="pb-2">
               <span className="text-sm font-medium">Phase Configurations</span>
               <p className="text-xs text-muted-foreground">
-                Minimum trading days shown in teal, no-requirement phases flagged amber,
-                funded phases emerald. Click a row for full detail, history, and usage.
+                Minimum trading days shown in teal, no-requirement phases flagged amber, funded phases emerald. Click a row for detail, override edits, and history.
               </p>
             </CardHeader>
             <CardContent>
@@ -587,6 +866,7 @@ export function ChallengeProgramsPage() {
                 }
                 exportCsv={{
                   filename: "challenge-phase-configs",
+                  headers: CSV_HEADERS,
                   toRow: (r) => [
                     r.challengeTypeName,
                     r.phaseName,
@@ -607,13 +887,12 @@ export function ChallengeProgramsPage() {
             </CardContent>
           </Card>
 
-          {/* Min days distribution — one denominator, collapse, empty state (P1-4) */}
+          {/* Min days distribution */}
           <Card>
             <CardHeader className="pb-2">
               <span className="text-sm font-medium">Minimum Trading Days Distribution</span>
               <p className="text-xs text-muted-foreground">
-                Share of all {phases.length} config rows per minimum-days bucket — click a
-                row to filter the table.
+                Share of all {phases.length} config rows per minimum-days bucket — click a row to filter the table.
               </p>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -633,7 +912,7 @@ export function ChallengeProgramsPage() {
                 <p className="text-sm text-muted-foreground">
                   All {minDaysDistribution[0].count} min-days phase
                   {minDaysDistribution[0].count === 1 ? "" : "s"} require{" "}
-                  <span className="font-medium text-foreground">
+                  <span className="font-medium text-foreground tabular-nums">
                     {minDaysDistribution[0].days} days
                   </span>
                   .
@@ -645,18 +924,16 @@ export function ChallengeProgramsPage() {
                       key={days}
                       type="button"
                       className="flex w-full items-center gap-3 rounded-md px-1 py-0.5 text-start hover:bg-muted/50"
-                      onClick={() => {
-                        setFilter("status", "min-days");
-                      }}
+                      onClick={() => setFilter("status", "min-days")}
                     >
-                      <div className="flex items-center gap-1.5 min-w-[100px]">
+                      <div className="flex min-w-[100px] items-center gap-1.5">
                         <Calendar className="h-4 w-4 text-teal-500" aria-hidden />
                         <span className="font-medium tabular-nums">{days} days</span>
                       </div>
-                      <div className="flex-1 max-w-md">
+                      <div className="max-w-md flex-1">
                         <Progress value={pct} className="h-2" />
                       </div>
-                      <span className="text-sm font-mono tabular-nums text-muted-foreground w-24 text-end">
+                      <span className="w-24 text-end font-mono text-sm tabular-nums text-muted-foreground">
                         {count} phase{count === 1 ? "" : "s"} ({pct}%)
                       </span>
                     </button>
@@ -667,16 +944,15 @@ export function ChallengeProgramsPage() {
                       className="flex w-full items-center gap-3 rounded-md px-1 py-0.5 text-start hover:bg-muted/50"
                       onClick={() => setFilter("status", "no-min-days")}
                     >
-                      <div className="flex items-center gap-1.5 min-w-[100px]">
+                      <div className="flex min-w-[100px] items-center gap-1.5">
                         <AlertTriangle className="h-4 w-4 text-amber-500" aria-hidden />
                         <span className="font-medium text-muted-foreground">Not required</span>
                       </div>
-                      <div className="flex-1 max-w-md">
+                      <div className="max-w-md flex-1">
                         <Progress value={zeroPct} className="h-2" />
                       </div>
-                      <span className="text-sm font-mono tabular-nums text-muted-foreground w-24 text-end">
-                        {zeroMinDaysEval.length} phase
-                        {zeroMinDaysEval.length === 1 ? "" : "s"} ({zeroPct}%)
+                      <span className="w-24 text-end font-mono text-sm tabular-nums text-muted-foreground">
+                        {zeroMinDaysEval.length} phase{zeroMinDaysEval.length === 1 ? "" : "s"} ({zeroPct}%)
                       </span>
                     </button>
                   )}
@@ -685,15 +961,14 @@ export function ChallengeProgramsPage() {
             </CardContent>
           </Card>
 
-          {/* Tenant gate panel — who consumes gated programs (P1-6) */}
+          {/* Tenant gate panel */}
           <Card>
             <CardHeader className="pb-2">
               <span className="flex items-center gap-1.5 text-sm font-medium">
                 <ShieldCheck className="h-3.5 w-3.5" aria-hidden /> Tenant Feature Gates
               </span>
               <p className="text-xs text-muted-foreground">
-                Tenants with the <code>challenges.two-phase</code> feature enabled — the
-                gate that admits them to multi-phase programs.
+                Live tenants with the <code>challenges.two-phase</code> feature enabled.
               </p>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
@@ -705,7 +980,7 @@ export function ChallengeProgramsPage() {
                 />
               ) : (
                 gateTenants.map((t) => (
-                  <Badge key={t.id} variant="outline" className="text-[10px] items-center gap-1">
+                  <Badge key={t.id} variant="outline" className="items-center gap-1 text-[10px]">
                     <Users className="h-2.5 w-2.5" aria-hidden />
                     {t.name}
                   </Badge>
@@ -716,23 +991,23 @@ export function ChallengeProgramsPage() {
 
           {/* Cloned Templates Published to Tenants */}
           <Card>
-            <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row items-center justify-between pb-2">
               <div>
                 <span className="flex items-center gap-1.5 text-sm font-medium">
                   <Copy className="h-3.5 w-3.5" aria-hidden /> Cloned Tenant Templates ({clonedTemplates.length})
                 </span>
                 <p className="text-xs text-muted-foreground">
-                  Challenge blueprints cloned from the global catalog into specific prop-firm tenants.
+                  Challenge blueprints cloned from the global catalog into live prop-firm tenants.
                 </p>
               </div>
-              <Button size="sm" variant="outline" onClick={() => openCloneDialog()}>
+              <Button size="sm" variant="outline" disabled={isReadOnly} onClick={() => openCloneDialog()}>
                 Clone Another
               </Button>
             </CardHeader>
             <CardContent>
               {clonedTemplates.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  No templates cloned yet. Click &quot;Clone Template to Tenant&quot; or open any phase row to push a vetted blueprint into a tenant&apos;s workspace.
+                  No templates cloned yet. Click &quot;Clone Template&quot; or open any phase row to push a vetted blueprint into a tenant&apos;s workspace.
                 </p>
               ) : (
                 <div className="space-y-2">
@@ -742,14 +1017,14 @@ export function ChallengeProgramsPage() {
                       className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs"
                     >
                       <div>
-                        <div className="font-medium text-sm">{item.templateName}</div>
-                        <div className="text-muted-foreground">
+                        <div className="text-sm font-medium">{item.templateName}</div>
+                        <div className="tabular-nums text-muted-foreground">
                           Target: <span className="font-medium text-foreground">{item.targetTenantName}</span> · $
                           {item.accountSize.toLocaleString()} · Target {item.profitTargetPct}% · DD{" "}
                           {item.dailyDrawdownPct}%/{item.maxDrawdownPct}%
                         </div>
                       </div>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
                         {item.clonedAt.slice(0, 16).replace("T", " ")} UTC
                       </span>
                     </div>
@@ -758,182 +1033,282 @@ export function ChallengeProgramsPage() {
               )}
             </CardContent>
           </Card>
-
-          {/* Detail drawer — fields, validation, history, usage (P1-5, P1-6) */}
-          <Sheet open={!!selected} onOpenChange={(open) => !open && closeConfig()}>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
-              {selected ? (
-                <>
-                  <SheetHeader>
-                    <SheetTitle>
-                      {selected.challengeTypeName} — {selected.phaseName}
-                    </SheetTitle>
-                    <SheetDescription>
-                      Config {selected.id} · phase #{selected.phaseOrder}
-                      {selected.updatedAt
-                        ? ` · updated ${selected.updatedAt} by ${selected.updatedBy ?? "unknown"}`
-                        : ""}
-                    </SheetDescription>
-                  </SheetHeader>
-
-                  <div className="mt-4 space-y-4">
-                    {/* All config fields */}
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      {[
-                        ["Account size", `$${selected.accountSize.toLocaleString()}`],
-                        ["Profit target", `${selected.profitTargetPct}%`],
-                        ["Max drawdown", `${selected.maxDrawdownPct}%`],
-                        ["Daily drawdown", `${selected.dailyDrawdownPct}%`],
-                        ["Min trading days", selected.isFunded ? "n/a (funded)" : String(selected.minTradingDays)],
-                        ["Max days", selected.maxDays > 0 ? `${selected.maxDays} days` : "No limit"],
-                        ["Profit split", selected.profitSplit > 0 ? `${selected.profitSplit}% to trader` : "—"],
-                        ["Funded phase", selected.isFunded ? "Yes" : "No"],
-                      ].map(([label, value]) => (
-                        <div key={label} className="rounded-md border bg-muted/30 p-2">
-                          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                            {label}
-                          </div>
-                          <div className="font-mono tabular-nums">{value}</div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Validation vs platform risk defaults d6/d7 */}
-                    <div className="rounded-md border p-3">
-                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
-                        <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
-                        Platform risk defaults (5% daily / 10% max)
-                      </div>
-                      {(() => {
-                        const m = matchesRiskDefaults(selected);
-                        if (m.daily && m.max) {
-                          return (
-                            <p className="text-xs text-emerald-600">
-                              Drawdown limits match platform defaults.
-                            </p>
-                          );
-                        }
-                        return (
-                          <p className="text-xs text-amber-600">
-                            Drift:{" "}
-                            {!m.daily && `daily ${selected.dailyDrawdownPct}% ≠ 5% `}
-                            {!m.max && `max ${selected.maxDrawdownPct}% ≠ 10%`}
-                          </p>
-                        );
-                      })()}
-                    </div>
-
-                    {/* Change history (§61 who/what/when/why) */}
-                    <div className="rounded-md border p-3">
-                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
-                        <History className="h-3.5 w-3.5" aria-hidden />
-                        Change history
-                      </div>
-                      {drawerHistory.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          No logged changes for this config yet.
-                        </p>
-                      ) : (
-                        <ul className="space-y-2">
-                          {drawerHistory.slice(0, 5).map((c) => (
-                            <li key={c.id} className="text-xs">
-                              <span className="font-medium">{c.field}</span>:{" "}
-                              {c.oldValue} → {c.newValue}
-                              <div className="text-muted-foreground">
-                                {c.actor} · {c.timestamp} · {c.reason}
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-
-                    {/* Usage chips */}
-                    <div className="rounded-md border p-3">
-                      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
-                        <Users className="h-3.5 w-3.5" aria-hidden />
-                        Usage
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex gap-1.5">
-                          <Badge variant="outline" className="text-[10px]">
-                            {usageAccounts.length} account
-                            {usageAccounts.length === 1 ? "" : "s"}
-                          </Badge>
-                          <Badge variant="outline" className="text-[10px]">
-                            {usageTenants.size} tenant{usageTenants.size === 1 ? "" : "s"}
-                          </Badge>
-                        </div>
-                        <Button size="sm" onClick={() => openCloneDialog(selected)}>
-                          <Copy className="me-1.5 h-3.5 w-3.5" /> Clone to Tenant
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              ) : null}
-            </SheetContent>
-          </Sheet>
-
-          {/* Clone Template to Tenant Dialog */}
-          <Dialog open={cloneDialogOpen} onOpenChange={setCloneDialogOpen}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Clone Challenge Template to Tenant</DialogTitle>
-                <DialogDescription>
-                  Publish a ready-to-launch copy of a canonical challenge phase template into a prop firm&apos;s catalog.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-3">
-                <div className="space-y-1.5">
-                  <Label>Source Blueprint</Label>
-                  <Select value={cloneSourceId} onValueChange={setCloneSourceId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select challenge phase template" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {phases.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.challengeTypeName} — {p.phaseName} (${p.accountSize.toLocaleString()})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Destination Tenant</Label>
-                  <Select value={cloneTargetTenantId} onValueChange={setCloneTargetTenantId}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select target tenant" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {tenants.map((t) => (
-                        <SelectItem key={t.id} value={t.id}>
-                          {t.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Cloned Program Name</Label>
-                  <Input
-                    value={cloneCustomName}
-                    onChange={(e) => setCloneCustomName(e.target.value)}
-                    placeholder="e.g. Standard 2-Step $100K (Launch Edition)"
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setCloneDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleConfirmClone}>Clone & Publish</Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
         </PageAsyncBoundary>
       </PageContent>
+
+      {/* ══ SIBLING OVERLAY 1: Detail Sheet ══ */}
+      <Sheet open={!!selected} onOpenChange={(open) => !open && closeConfig()}>
+        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+          {selected ? (
+            <>
+              <SheetHeader>
+                <SheetTitle>
+                  {selected.challengeTypeName} — {selected.phaseName}
+                </SheetTitle>
+                <SheetDescription>
+                  Config {selected.id} · phase #{selected.phaseOrder}
+                  {selected.updatedAt
+                    ? ` · updated ${selected.updatedAt} by ${selected.updatedBy ?? "unknown"}`
+                    : ""}
+                </SheetDescription>
+              </SheetHeader>
+
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  {[
+                    ["Account size", `$${selected.accountSize.toLocaleString()}`],
+                    ["Profit target", `${selected.profitTargetPct}%`],
+                    ["Max drawdown", `${selected.maxDrawdownPct}%`],
+                    ["Daily drawdown", `${selected.dailyDrawdownPct}%`],
+                    ["Min trading days", selected.isFunded ? "n/a (funded)" : String(selected.minTradingDays)],
+                    ["Max days", selected.maxDays > 0 ? `${selected.maxDays} days` : "No limit"],
+                    ["Profit split", selected.profitSplit > 0 ? `${selected.profitSplit}% to trader` : "—"],
+                    ["Funded phase", selected.isFunded ? "Yes" : "No"],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-md border bg-muted/30 p-2">
+                      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {label}
+                      </div>
+                      <div className="font-mono tabular-nums">{value}</div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Live validation vs global-defaults d6/d7 */}
+                <div className="rounded-md border p-3">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
+                    <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+                    Platform risk defaults ({liveRiskDefaults.daily}% daily / {liveRiskDefaults.max}% max)
+                  </div>
+                  {(() => {
+                    const m = matchesRiskDefaults(selected);
+                    if (m.daily && m.max) {
+                      return (
+                        <p className="text-xs text-emerald-600">
+                          Drawdown limits match live platform defaults.
+                        </p>
+                      );
+                    }
+                    return (
+                      <p className="text-xs tabular-nums text-amber-600">
+                        Drift:{" "}
+                        {!m.daily && `daily ${selected.dailyDrawdownPct}% vs ${liveRiskDefaults.daily}% `}
+                        {!m.max && `max ${selected.maxDrawdownPct}% vs ${liveRiskDefaults.max}%`}
+                      </p>
+                    );
+                  })()}
+                </div>
+
+                {/* Change history */}
+                <div className="rounded-md border p-3">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
+                    <History className="h-3.5 w-3.5" aria-hidden />
+                    Change history
+                  </div>
+                  {drawerHistory.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      No logged changes for this config yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {drawerHistory.slice(0, 5).map((c) => (
+                        <li key={c.id} className="text-xs">
+                          <span className="font-medium">{c.field}</span>:{" "}
+                          {c.oldValue} to {c.newValue}
+                          <div className="text-muted-foreground">
+                            {c.actor} · {c.timestamp} · {c.reason}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* Usage + actions */}
+                <div className="rounded-md border p-3">
+                  <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
+                    <Users className="h-3.5 w-3.5" aria-hidden />
+                    Usage &amp; Actions
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex gap-1.5">
+                      <Badge variant="outline" className="text-[10px] tabular-nums">
+                        {usageAccounts.length} account{usageAccounts.length === 1 ? "" : "s"}
+                      </Badge>
+                      <Badge variant="outline" className="text-[10px] tabular-nums">
+                        {usageTenants.size} tenant{usageTenants.size === 1 ? "" : "s"}
+                      </Badge>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={isReadOnly}
+                        onClick={() => openEditPhaseDialog(selected)}
+                      >
+                        <Pencil className="me-1.5 h-3.5 w-3.5" /> Edit Override
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={isReadOnly}
+                        onClick={() => openCloneDialog(selected)}
+                      >
+                        <Copy className="me-1.5 h-3.5 w-3.5" /> Clone
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
+
+      {/* ══ SIBLING OVERLAY 2: Clone Template Dialog ══ */}
+      <Dialog open={cloneDialogOpen} onOpenChange={setCloneDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Clone Challenge Template to Tenant</DialogTitle>
+            <DialogDescription>
+              Publish a ready-to-launch copy of a canonical challenge phase template into a prop firm&apos;s catalog.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1.5">
+              <Label>Source Blueprint</Label>
+              <Select value={cloneSourceId} onValueChange={setCloneSourceId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select challenge phase template" />
+                </SelectTrigger>
+                <SelectContent>
+                  {phases.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.challengeTypeName} — {p.phaseName} (${p.accountSize.toLocaleString()})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Destination Tenant</Label>
+              <Select value={cloneTargetTenantId} onValueChange={setCloneTargetTenantId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select target tenant" />
+                </SelectTrigger>
+                <SelectContent>
+                  {tenants.map((t) => (
+                    <SelectItem key={t.id} value={t.id}>
+                      {t.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label>Cloned Program Name</Label>
+              <Input
+                value={cloneCustomName}
+                onChange={(e) => setCloneCustomName(e.target.value)}
+                placeholder="e.g. Standard 2-Step $100K (Launch Edition)"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCloneDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleConfirmClone}>Clone &amp; Publish</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ══ SIBLING OVERLAY 3: Edit Phase Override Dialog ══ */}
+      <Dialog open={editingPhase !== null} onOpenChange={(open) => !open && setEditingPhase(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              Edit Phase Override — {editingPhase?.phaseName}
+            </DialogTitle>
+            <DialogDescription>
+              Persists an audited phase rule override to the Config Ecosystem store.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Daily Drawdown (%)</Label>
+              <Input
+                type="number"
+                className="font-mono tabular-nums"
+                value={draftDailyDD}
+                onChange={(e) => setDraftDailyDD(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Max Drawdown (%)</Label>
+              <Input
+                type="number"
+                className="font-mono tabular-nums"
+                value={draftMaxDD}
+                onChange={(e) => setDraftMaxDD(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Profit Target (%)</Label>
+              <Input
+                type="number"
+                className="font-mono tabular-nums"
+                value={draftProfitTarget}
+                onChange={(e) => setDraftProfitTarget(e.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Min Trading Days</Label>
+              <Input
+                type="number"
+                className="font-mono tabular-nums"
+                value={draftMinDays}
+                onChange={(e) => setDraftMinDays(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditingPhase(null)}>
+              Cancel
+            </Button>
+            <Button onClick={handleStageOverrideSave}>Continue to 2FA</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ══ SIBLING OVERLAY 4: SensitiveActionDialog ══ */}
+      <SensitiveActionDialog
+        open={pendingOverride !== null}
+        onOpenChange={(open) => !open && setPendingOverride(null)}
+        actionKey="challenge_catalog.update"
+        title={`Save phase override — ${pendingOverride?.phase.phaseName ?? ""}`}
+        consequence="Updates challenge phase rules in Config Ecosystem store and recalculates risk default drift."
+        blastRadius={[
+          `Phase ID: ${pendingOverride?.phase.id ?? ""}`,
+          `Challenge Type: ${pendingOverride?.phase.challengeTypeName ?? ""}`,
+        ]}
+        approvalPayload={{
+          phaseId: pendingOverride?.phase.id ?? "",
+          patch: pendingOverride?.patch ?? {},
+        }}
+        beforeState={
+          pendingOverride
+            ? {
+                dailyDrawdownPct: pendingOverride.phase.dailyDrawdownPct,
+                maxDrawdownPct: pendingOverride.phase.maxDrawdownPct,
+                profitTargetPct: pendingOverride.phase.profitTargetPct,
+                minTradingDays: pendingOverride.phase.minTradingDays,
+              }
+            : undefined
+        }
+        afterState={pendingOverride ? pendingOverride.patch : undefined}
+        requireReason
+        onExecute={handleExecuteOverride}
+      />
     </Page>
   );
 }

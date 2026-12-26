@@ -77,20 +77,40 @@ function commit(next: ContentItem[]) {
   emit();
 }
 
-/** Publish a draft/review item (persists + audits — CDN purge is noted, not claimed as done). */
-export function publishContent(id: string, actor = "operator"): ContentItem | undefined {
+/** Publish a draft item (review-locked items require explicit legal sign-off). */
+export function publishContent(
+  id: string,
+  actor = "operator",
+  opts?: { legalApproved?: boolean; reason?: string },
+): ContentItem | undefined {
   const target = items.find((c) => c.id === id);
   if (!target || target.status === "published") return undefined;
+  if (target.status === "review" && !opts?.legalApproved) return undefined;
   const next: ContentItem = { ...target, status: "published", updatedAt: new Date().toISOString() };
   commit(items.map((c) => (c.id === id ? next : c)));
   recordAudit({
     actor,
-    action: "content.publish",
+    action: opts?.legalApproved ? "content.legal_approved_publish" : "content.publish",
     target: id,
-    detail: `Published "${target.title}" (${target.slug}) — CDN purge queued`,
-    severity: "info",
+    detail: `Published "${target.title}" (${target.slug}) — CDN purge queued${opts?.reason ? ` · Reason: ${opts.reason}` : ""}`,
+    severity: target.type === "legal" ? "warning" : "info",
   });
   return next;
+}
+
+/** Delete a content item (persists + audits). */
+export function deleteContent(id: string, actor = "operator"): boolean {
+  const target = items.find((c) => c.id === id);
+  if (!target) return false;
+  commit(items.filter((c) => c.id !== id));
+  recordAudit({
+    actor,
+    action: "content.delete",
+    target: id,
+    detail: `Deleted ${target.type} "${target.title}" (${target.slug})`,
+    severity: "warning",
+  });
+  return true;
 }
 
 /** Create a new content item as a draft (persists + audits). */
@@ -191,9 +211,17 @@ export function useContentVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     const l = () => setV(version);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        items = load();
+        emit();
+      }
+    };
     listeners.add(l);
+    window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(l);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return v;

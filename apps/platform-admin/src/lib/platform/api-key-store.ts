@@ -32,6 +32,8 @@ export interface StoredApiKey {
   createdAt: string;
   prefix: string;
   rateLimitTier: string;
+  /** Optional expiry ISO timestamp for lifecycle visibility. */
+  expiresAt?: string;
   /** Set when the secret was last rotated through the approval flow. */
   rotatedAt?: string;
 }

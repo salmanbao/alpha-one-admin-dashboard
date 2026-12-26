@@ -27,7 +27,7 @@ export interface ReportSchedule {
   lastRun: string;
   nextRun: string;
   status: "active" | "paused";
-  lastDelivery: "delivered" | "failed";
+  lastDelivery: "delivered" | "failed" | "pending";
 }
 
 const STORAGE_KEY = "pfaas:platform-admin:report-schedules";
@@ -35,10 +35,10 @@ const STORAGE_KEY = "pfaas:platform-admin:report-schedules";
 const SEED: ReportSchedule[] = [
   { id: "sch-001", name: "Weekly Revenue Digest", category: "finance", frequency: "Weekly (Mon 07:00 UTC)", recipients: ["finance@pfaas.com", "ceo@pfaas.com"], format: "PDF + CSV", lastRun: "2026-10-06T07:00:00Z", nextRun: "2026-10-13T07:00:00Z", status: "active", lastDelivery: "delivered" },
   { id: "sch-002", name: "Daily Tenant Usage Meter", category: "analytics", frequency: "Daily 06:00 UTC", recipients: ["ops@pfaas.com"], format: "CSV", lastRun: "2026-10-08T06:00:00Z", nextRun: "2026-10-09T06:00:00Z", status: "active", lastDelivery: "delivered" },
-  { id: "sch-003", name: "Monthly Churn & Retention", category: "growth", frequency: "Monthly (1st 08:00)", recipients: ["growth@pfaas.com"], format: "PDF", lastRun: "2026-10-01T08:00:00Z", nextRun: "2026-11-01T08:00:00Z", status: "active", lastDelivery: "delivered" },
+  { id: "sch-003", name: "Monthly Churn & Retention", category: "growth", frequency: "Monthly (1st 08:00 UTC)", recipients: ["growth@pfaas.com"], format: "PDF", lastRun: "2026-10-01T08:00:00Z", nextRun: "2026-11-01T08:00:00Z", status: "active", lastDelivery: "delivered" },
   { id: "sch-004", name: "Payout Reconciliation", category: "finance", frequency: "Daily 23:00 UTC", recipients: ["finance@pfaas.com", "treasury@pfaas.com"], format: "CSV", lastRun: "2026-10-07T23:00:00Z", nextRun: "2026-10-08T23:00:00Z", status: "active", lastDelivery: "failed" },
-  { id: "sch-005", name: "Quarterly Board Metrics", category: "analytics", frequency: "Quarterly (1st 09:00)", recipients: ["board@pfaas.com"], format: "PDF", lastRun: "2026-07-01T09:00:00Z", nextRun: "2027-01-01T09:00:00Z", status: "active", lastDelivery: "delivered" },
-  { id: "sch-006", name: "API Usage Export", category: "analytics", frequency: "Weekly (Fri 18:00)", recipients: ["platform@pfaas.com"], format: "CSV", lastRun: "2026-10-02T18:00:00Z", nextRun: "2026-10-09T18:00:00Z", status: "paused", lastDelivery: "delivered" },
+  { id: "sch-005", name: "Quarterly Board Metrics", category: "analytics", frequency: "Quarterly (1st 09:00 UTC)", recipients: ["board@pfaas.com"], format: "PDF", lastRun: "2026-07-01T09:00:00Z", nextRun: "2027-01-01T09:00:00Z", status: "active", lastDelivery: "delivered" },
+  { id: "sch-006", name: "API Usage Export", category: "analytics", frequency: "Weekly (Fri 18:00 UTC)", recipients: ["platform@pfaas.com"], format: "CSV", lastRun: "2026-10-02T18:00:00Z", nextRun: "2026-10-09T18:00:00Z", status: "paused", lastDelivery: "delivered" },
 ];
 
 function load(): ReportSchedule[] {
@@ -136,20 +136,35 @@ export function createSchedule(
     frequency: input.frequency,
     recipients: input.recipients,
     format: input.format,
-    lastRun: now.toISOString(),
+    lastRun: "Never",
     nextRun: new Date(now.getTime() + 86_400_000).toISOString(),
     status: "active",
-    lastDelivery: "delivered",
+    lastDelivery: "pending",
   };
   commit([schedule, ...schedules]);
   recordAudit({
     actor,
     action: "report.create",
     target: schedule.id,
-    detail: `Created schedule "${schedule.name}" (${schedule.frequency}) → ${schedule.recipients.join(", ")}`,
+    detail: `Created schedule "${schedule.name}" (${schedule.frequency}) for ${schedule.recipients.join(", ")}`,
     severity: "info",
   });
   return schedule;
+}
+
+/** Delete a report schedule (persists + audits). */
+export function deleteSchedule(id: string, actor = "operator"): boolean {
+  const target = schedules.find((s) => s.id === id);
+  if (!target) return false;
+  commit(schedules.filter((s) => s.id !== id));
+  recordAudit({
+    actor,
+    action: "report.delete",
+    target: id,
+    detail: `Deleted schedule "${target.name}"`,
+    severity: "warning",
+  });
+  return true;
 }
 
 /** Update an existing schedule's configuration (persists + audits). */
@@ -200,9 +215,17 @@ export function useSchedulesVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     const l = () => setV(version);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        schedules = load();
+        emit();
+      }
+    };
     listeners.add(l);
+    window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(l);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return v;

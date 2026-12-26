@@ -144,54 +144,75 @@ export function useRateLimitTiers(): RateLimitTier[] {
 /* Mutations                                                           */
 /* ------------------------------------------------------------------ */
 
-export function updateTier(tier: RateLimitTier): void {
+export function updateTier(tier: RateLimitTier, actor = "operator", reason?: string): void {
+  if (
+    !Number.isFinite(tier.requestsPerMin) || tier.requestsPerMin <= 0 ||
+    !Number.isFinite(tier.burstLimit) || tier.burstLimit < 0 ||
+    !Number.isFinite(tier.concurrentConns) || tier.concurrentConns <= 0 ||
+    !Number.isFinite(tier.monthlyQuota) || tier.monthlyQuota <= 0
+  ) {
+    return;
+  }
   const tiers = readRaw();
   const idx = tiers.findIndex((t) => t.id === tier.id);
   if (idx >= 0) {
     const updated = { ...tier, updatedAt: new Date().toISOString() };
     writeRaw([...tiers.slice(0, idx), updated, ...tiers.slice(idx + 1)]);
     recordAudit({
-      actor: "Console operator",
+      actor,
       action: "rate_limits.tier_updated",
       target: tier.id,
       severity: "info",
-      detail: `${tier.name}: ${tier.requestsPerMin} req/min, ${tier.burstLimit} burst, ${tier.concurrentConns} concurrent, ${tier.monthlyQuota} monthly, overage: ${tier.overagePolicy}`,
+      detail: `${tier.name}: ${tier.requestsPerMin} req/min, ${tier.burstLimit} burst, ${tier.concurrentConns} concurrent, ${tier.monthlyQuota} monthly, overage: ${tier.overagePolicy}${reason ? ` · Reason: ${reason}` : ""}`,
     });
   }
 }
 
-export function createTier(tier: Omit<RateLimitTier, "id" | "createdAt" | "updatedAt">): RateLimitTier {
+export function createTier(
+  tier: Omit<RateLimitTier, "id" | "createdAt" | "updatedAt">,
+  actor = "operator",
+  reason?: string,
+): RateLimitTier {
   const tiers = readRaw();
   const nowIso = new Date().toISOString();
   const created: RateLimitTier = {
     ...tier,
+    requestsPerMin: Math.max(1, Math.round(tier.requestsPerMin)),
+    burstLimit: Math.max(0, Math.round(tier.burstLimit)),
+    concurrentConns: Math.max(1, Math.round(tier.concurrentConns)),
+    monthlyQuota: Math.max(1, Math.round(tier.monthlyQuota)),
     id: `tier-${Date.now().toString(36)}`,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
   writeRaw([created, ...tiers]);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "rate_limits.tier_created",
     target: created.id,
     severity: "warning",
-    detail: `Created tier "${created.name}" (${created.requestsPerMin} req/min, ${created.overagePolicy} overage)`,
+    detail: `Created tier "${created.name}" (${created.requestsPerMin} req/min, ${created.overagePolicy} overage)${reason ? ` · Reason: ${reason}` : ""}`,
   });
   return created;
 }
 
-export function changeTierPolicy(tierId: string, overagePolicy: "throttle" | "bill" | "hard_stop"): void {
+export function changeTierPolicy(
+  tierId: string,
+  overagePolicy: "throttle" | "bill" | "hard_stop",
+  actor = "operator",
+  reason?: string,
+): void {
   const tiers = readRaw();
   const idx = tiers.findIndex((t) => t.id === tierId);
   if (idx >= 0) {
     const updated = { ...tiers[idx], overagePolicy, updatedAt: new Date().toISOString() };
     writeRaw([...tiers.slice(0, idx), updated, ...tiers.slice(idx + 1)]);
     recordAudit({
-      actor: "Console operator",
+      actor,
       action: "rate_limits.policy_changed",
       target: tierId,
       severity: "info",
-      detail: `${updated.name}: overage policy → ${overagePolicy}`,
+      detail: `${updated.name}: overage policy changed to ${overagePolicy}${reason ? ` · Reason: ${reason}` : ""}`,
     });
   }
 }

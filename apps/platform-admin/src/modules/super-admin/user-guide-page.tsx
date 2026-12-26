@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import {
   USER_GUIDE_AUTH_FLOWS,
   USER_GUIDE_CHAPTERS,
@@ -39,7 +40,7 @@ import {
   type UserFlowCategory,
   type UserFlowGuide,
 } from "@/lib/platform/user-guide-flows";
-import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -84,7 +85,8 @@ interface LightboxState {
 }
 
 export function UserGuidePage({ params }: { params?: Record<string, string> }) {
-  const { navigate } = usePlatform();
+  const { navigate, user } = usePlatform();
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const initialFlowParam = params?.flow?.trim() || "";
   const initialSectionParam = params?.section?.trim() || "";
 
@@ -231,8 +233,9 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
     <Card key={`${item.label}-${item.src}`} className="flex flex-col overflow-hidden">
       <button
         type="button"
+        aria-label={`Zoom screenshot: ${item.alt}`}
         onClick={() => setLightbox({ src: item.src, alt: item.alt, subtitle: item.description || item.label })}
-        className="group relative block aspect-[16/10] w-full overflow-hidden border-b border-border bg-muted/40 text-start"
+        className="group relative block aspect-[16/10] w-full overflow-hidden border-b border-border bg-muted/40 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -261,7 +264,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
               onClick={() => navigate(item.targetViewId!, item.targetParams)}
             >
               Try this flow
-              <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
+              <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
             </Button>
           </div>
         ) : null}
@@ -374,7 +377,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                 onClick={() => navigate(entry.viewId, entry.queryParams)}
               >
                 Open View
-                <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
+                <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
               </Button>
             </div>
           </div>
@@ -384,6 +387,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
               <div className="space-y-2">
                 <button
                   type="button"
+                  aria-label={`Zoom screenshot: ${primaryShot.alt}`}
                   onClick={() =>
                     setLightbox({
                       src: primaryShot.src,
@@ -391,7 +395,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                       subtitle: `${entry.title} (${entry.url})`,
                     })
                   }
-                  className="group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-border bg-background text-start"
+                  className="group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-border bg-background text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -411,6 +415,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                       <button
                         key={shot.src}
                         type="button"
+                        aria-label={`Zoom screenshot: ${shot.alt}`}
                         onClick={() =>
                           setLightbox({
                             src: shot.src,
@@ -418,7 +423,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                             subtitle: `${entry.title} — ${shot.alt}`,
                           })
                         }
-                        className="group relative block aspect-[16/10] overflow-hidden rounded border border-border bg-background"
+                        className="group relative block aspect-[16/10] overflow-hidden rounded border border-border bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
@@ -445,50 +450,127 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
 
   return (
     <Page>
-      <PageHeader
-        title="Operator User Guide"
-        description={`Step-by-step operational runbooks (${USER_FLOW_GUIDES.length} end-to-end user flows) plus complete screen reference for all ${USER_GUIDE_META.totalViews} Platform Super-Admin views.`}
-        icon={BookOpen}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => navigate("getting-started")}>
-              <Sparkles className="me-1.5 h-3.5 w-3.5" />
+      <PageContent className="space-y-6">
+        {/* ══ Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400"
+                />
+                {USER_GUIDE_META.totalViews} Views Documented · {USER_FLOW_GUIDES.length} Flow Guides
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Operator User Guide
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Step-by-step operational runbooks ({USER_FLOW_GUIDES.length} end-to-end user flows)
+                plus complete screen reference for all {USER_GUIDE_META.totalViews} Platform
+                Super-Admin views.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("getting-started")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
               Getting Started
             </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("knowledge-base")}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("knowledge-base")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
               Knowledge Base
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+            </Button>
           </div>
-        }
-      />
+        </header>
 
-      <PageContent className="space-y-6">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard
-            label="User Flow Guides"
-            value={String(USER_FLOW_GUIDES.length)}
-            deltaLabel="147/147 views covered step-by-step"
-            icon={ListChecks}
-          />
-          <MetricCard
-            label="Documented Views"
-            value={String(USER_GUIDE_META.totalViews)}
-            deltaLabel="100% view-router coverage"
-            icon={BookOpen}
-          />
-          <MetricCard
-            label="Live Screenshots"
-            value={String(USER_GUIDE_META.totalScreenshots)}
-            deltaLabel="Captured via headless Playwright"
-            icon={Expand}
-          />
-          <MetricCard
-            label={`New in ${USER_GUIDE_META.baselineCommit}`}
-            value={String(USER_GUIDE_META.newViewsCount)}
-            deltaLabel="Hardened with route RBAC guards"
-            icon={ShieldCheck}
-          />
-        </div>
+        {/* ══ 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="User guide metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">User Flow Guides</span>
+              <ListChecks className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {USER_FLOW_GUIDES.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              147/147 views covered step-by-step
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Documented Views</span>
+              <BookOpen className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {USER_GUIDE_META.totalViews}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              100% view-router coverage
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Live Screenshots</span>
+              <Expand className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {USER_GUIDE_META.totalScreenshots}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Captured via headless Playwright
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">
+                New in {USER_GUIDE_META.baselineCommit}
+              </span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {USER_GUIDE_META.newViewsCount}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Hardened with route RBAC guards
+            </p>
+          </div>
+        </section>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
           <TabsList className="grid w-full grid-cols-2 lg:w-auto lg:inline-grid lg:grid-cols-5">
@@ -607,8 +689,9 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                           <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                             {flow.summary}
                           </p>
-                          <p className="mt-2 text-[11px] font-medium text-primary">
-                            {flow.steps.length} steps →
+                          <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+                            {flow.steps.length} steps
+                            <ArrowRight className="h-3 w-3 rtl:rotate-180" aria-hidden="true" />
                           </p>
                         </button>
                       );
@@ -747,7 +830,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                                 onClick={() => navigate(step.viewId, step.queryParams)}
                               >
                                 Open Step Screen
-                                <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
+                                <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
                               </Button>
                             </div>
                           </div>
@@ -756,6 +839,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                             <div className="border-t border-border bg-muted/20 p-3 xl:col-span-5 xl:border-s xl:border-t-0">
                               <button
                                 type="button"
+                                aria-label={`Zoom screenshot: ${step.screenshot.alt}`}
                                 onClick={() =>
                                   setLightbox({
                                     src: step.screenshot!.src,
@@ -763,7 +847,7 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                                     subtitle: `Step ${step.stepNumber}: ${step.title} — ${step.whereToClick}`,
                                   })
                                 }
-                                className="group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-border bg-background text-start"
+                                className="group relative block aspect-[16/10] w-full overflow-hidden rounded-md border border-border bg-background text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
@@ -909,7 +993,11 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
                   Authentication &amp; Account Restriction
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Credentials sign-in, forgot password recovery, mandatory 6-digit 2FA OTP, and the public `/account-locked` screen.
+                  Credentials sign-in, forgot password recovery, mandatory 6-digit 2FA OTP, and the public{" "}
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                    /account-locked
+                  </code>{" "}
+                  screen.
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -920,10 +1008,18 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
             <section className="space-y-3">
               <div>
                 <h2 className="text-lg font-semibold tracking-tight text-foreground">
-                  Public Self-Serve Prop Firm Intake (`/apply`)
+                  Public Self-Serve Prop Firm Intake (
+                  <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm text-foreground">
+                    /apply
+                  </code>
+                  )
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Unauthenticated 3-step firm intake wizard and KYB application tracker (`/apply?track=APP-BETA-2026`).
+                  Unauthenticated 3-step firm intake wizard and KYB application tracker (
+                  <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px] text-foreground">
+                    /apply?track=APP-BETA-2026
+                  </code>
+                  ).
                 </p>
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1067,21 +1163,39 @@ export function UserGuidePage({ params }: { params?: Record<string, string> }) {
       </PageContent>
 
       <Dialog open={Boolean(lightbox)} onOpenChange={(o) => !o && setLightbox(null)}>
-        <DialogContent className="max-w-5xl p-4 sm:p-5">
-          <DialogHeader>
+        <DialogContent
+          className="max-w-5xl p-4 sm:p-5"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setLightbox(null);
+          }}
+        >
+          <DialogHeader className="pe-8">
             <DialogTitle className="text-base">{lightbox?.alt}</DialogTitle>
             {lightbox?.subtitle ? (
               <DialogDescription className="text-xs">{lightbox.subtitle}</DialogDescription>
             ) : null}
           </DialogHeader>
           {lightbox ? (
-            <div className="overflow-hidden rounded-lg border border-border bg-muted/30">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={lightbox.src}
-                alt={lightbox.alt}
-                className="max-h-[75vh] w-full object-contain"
-              />
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-lg border border-border bg-muted/30">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={lightbox.src}
+                  alt={lightbox.alt}
+                  className="max-h-[75vh] w-full object-contain"
+                />
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-label="Close screenshot preview"
+                  onClick={() => setLightbox(null)}
+                >
+                  <X className="me-1 h-3.5 w-3.5" /> Close
+                </Button>
+              </div>
             </div>
           ) : null}
         </DialogContent>

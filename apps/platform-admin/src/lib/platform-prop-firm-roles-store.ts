@@ -475,7 +475,7 @@ export function createRoleRecord(
     color: input.color || PROP_FIRM_ROLE_TYPE_META[input.roleType].defaultColor,
     isSystem: false,
     permissions: normalizePermissions(input.permissions),
-    assignedTenantsCount: input.assignedTenantsCount ?? 1,
+    assignedTenantsCount: input.assignedTenantsCount ?? 0,
     createdAt: nowIso,
     updatedAt: nowIso,
   };
@@ -865,6 +865,9 @@ export function resetPlatformPropFirmRolesStore(): void {
   if (typeof window !== "undefined") {
     window.localStorage.removeItem(PLATFORM_PROP_ROLES_STORAGE_KEY);
     window.localStorage.removeItem(TENANT_ASSIGNMENTS_STORAGE_KEY);
+    window.localStorage.removeItem(SHARED_PROP_ROLES_MIRROR);
+    window.localStorage.removeItem(LEGACY_PROP_ROLES_MIRROR);
+    window.localStorage.removeItem(LEGACY_ASSIGNMENTS_MIRROR);
   }
   emitChange();
 }

@@ -1,27 +1,25 @@
 "use client";
 
 /**
- * API Keys Page — API key management (M21 API Gateway).
+ * API Keys Page — Terra Operations Control Plane.
  *
- * Stitch screen: (new)
- * Tier 1 — Create, revoke, rotate API keys; scope management.
- *
- * Gap P0-2/S-09: create/rotate/revoke used to be demo toasts on a
- * page-local const. The roster now lives in the API-key store, and
- * every mutation runs the 2FA → two-operator approval flow — the key
- * row lands (with an audit row) the moment operator B approves, from
- * any page, after reloads. Scope/expiry/IP-binding depth (S-16) lands
- * in P0-4.
+ * Create, rotate, and revoke API keys with two-operator maker-checker
+ * flows (`SensitiveActionDialog` with `beforeState`, `afterState`,
+ * `requireReason`, and `tenantId`). Supports `active`, `expired`, and
+ * `revoked` statuses cleanly.
  */
 
 import { useState, useMemo } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { recordAudit } from "@/lib/platform/console-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { Page, PageContent } from "@/components/platform/page";
+import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,13 +44,14 @@ import {
   API_SCOPES,
   RATE_LIMIT_TIERS,
   type ApiKeyMutation,
+  type ApiKeyStatus,
   type StoredApiKey,
 } from "@/lib/platform/api-key-store";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 import {
   Key,
-  Search,
   Plus,
   RefreshCw,
   Copy,
@@ -64,73 +63,75 @@ import {
   Users,
   Activity,
   AlertTriangle,
+  Download,
+  Sparkles,
+  Clock,
 } from "lucide-react";
 
-const statusTones: Record<string, "success" | "danger" | "warning"> = {
+const statusTones: Record<ApiKeyStatus, "success" | "danger" | "warning"> = {
   active: "success",
   revoked: "danger",
   expired: "warning",
 };
 
-const scopeColors: Record<string, string> = {
-  "read:accounts": "#4a7c59",
-  "write:trades": "#705c30",
-  "read:balances": "#6b6358",
-  "read:trades": "#4a7c59",
-  "write:orders": "#705c30",
-  "read:positions": "#6b6358",
-  "read:reports": "#4a7c59",
-  "read:analytics": "#705c30",
-};
+function scopeBadgeClass(scope: string): string {
+  if (scope.startsWith("write:")) {
+    return "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300";
+  }
+  if (scope.startsWith("read:accounts") || scope.startsWith("read:trades") || scope.startsWith("read:reports")) {
+    return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+  }
+  return "border-border bg-muted/60 text-muted-foreground";
+}
 
 type KeyAction = { kind: "rotate" | "revoke"; key: StoredApiKey } | null;
 
 export function ApiKeysPage() {
-  const { navigate } = usePlatform();
-  // Async seam (frontend-first): hydrate via the mock layer so the
-  // loading skeleton + error/retry states are exercised; the store-
-  // backed roster below stays authoritative once loaded.
+  const { navigate, user } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const actorName = user?.name ?? "Console operator";
+
   const {
     data: hydrated,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 500 }), []);
+  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 300 }), []);
+
   const apiKeys = useApiKeys();
   const tenants = useTenants();
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | ApiKeyStatus>("all");
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
 
-  /* ── Create flow (S-09): form dialog → 2FA → staged request ── */
+  /* ── Create flow: form dialog to 2FA + maker-checker ── */
   const [createOpen, setCreateOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newTenant, setNewTenant] = useState("");
   const [newScopes, setNewScopes] = useState<string[]>([]);
   const [newTier, setNewTier] = useState<string>("standard");
-  const [createFlow, setCreateFlow] = useState<ApiKeyMutation | null>(null);
+  const [createFlow, setCreateFlow] = useState<Extract<ApiKeyMutation, { kind: "create" }> | null>(null);
 
-  /* ── Rotate / revoke row actions → staged request ── */
+  /* ── Rotate / revoke row actions to maker-checker ── */
   const [keyAction, setKeyAction] = useState<KeyAction>(null);
 
-  const filtered = useMemo(() => {
-    return apiKeys.filter((key) => {
-      const matchesSearch =
-        search === "" ||
-        key.name.toLowerCase().includes(search.toLowerCase()) ||
-        key.tenant.toLowerCase().includes(search.toLowerCase()) ||
-        key.id.toLowerCase().includes(search.toLowerCase());
-      const matchesStatus = statusFilter === "all" || key.status === statusFilter;
-      return matchesSearch && matchesStatus;
-    });
-  }, [apiKeys, search, statusFilter]);
+  const resolveTenantId = (tenantName: string): string | undefined =>
+    tenants.find((t) => t.name === tenantName)?.id;
 
-  const stats = useMemo(() => ({
-    total: apiKeys.length,
-    active: apiKeys.filter((k) => k.status === "active").length,
-    revoked: apiKeys.filter((k) => k.status === "revoked").length,
-    tenants: new Set(apiKeys.map((k) => k.tenant)).size,
-  }), [apiKeys]);
+  const filtered = useMemo(() => {
+    return apiKeys.filter((key) => statusFilter === "all" || key.status === statusFilter);
+  }, [apiKeys, statusFilter]);
+
+  const stats = useMemo(
+    () => ({
+      total: apiKeys.length,
+      active: apiKeys.filter((k) => k.status === "active").length,
+      expired: apiKeys.filter((k) => k.status === "expired").length,
+      revoked: apiKeys.filter((k) => k.status === "revoked").length,
+      tenants: new Set(apiKeys.map((k) => k.tenant)).size,
+    }),
+    [apiKeys],
+  );
 
   const toggleKeyVisibility = (id: string) => {
     setShowKeys((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -140,6 +141,7 @@ export function ApiKeysPage() {
   const createFormOk = nameOk && newTenant !== "" && newScopes.length > 0;
 
   const openCreate = () => {
+    if (isReadOnly) return;
     setNewName("");
     setNewTenant(tenants[0]?.name ?? "");
     setNewScopes([]);
@@ -166,27 +168,268 @@ export function ApiKeysPage() {
     }
   };
 
+  const handleExportCsv = () => {
+    recordAudit({
+      actor: actorName,
+      action: "apikey.exported",
+      target: "api-keys",
+      severity: "info",
+      detail: `Exported ${filtered.length} API key metadata row(s) (secrets masked).`,
+    });
+    exportToCsv(
+      filtered,
+      [
+        { key: "id", header: "ID", value: (k) => k.id },
+        { key: "name", header: "Name", value: (k) => k.name },
+        { key: "tenant", header: "Tenant", value: (k) => k.tenant },
+        { key: "prefix", header: "Prefix", value: (k) => k.prefix },
+        { key: "scopes", header: "Scopes", value: (k) => k.scopes.join("; ") },
+        { key: "rateLimitTier", header: "Rate Tier", value: (k) => k.rateLimitTier },
+        { key: "status", header: "Status", value: (k) => k.status },
+        { key: "expiresAt", header: "Expires At", value: (k) => k.expiresAt ?? "" },
+        { key: "lastUsed", header: "Last Used", value: (k) => k.lastUsed },
+      ],
+      `api-keys-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
+
+  const columns: Column<StoredApiKey>[] = [
+    {
+      key: "name",
+      header: "Key Name",
+      sortValue: (k) => k.name,
+      cell: (k) => (
+        <div className="flex items-center gap-2">
+          <Key className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-foreground">{k.name}</p>
+            <p className="font-mono text-[10px] text-muted-foreground">{k.id}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "tenant",
+      header: "Tenant",
+      sortValue: (k) => k.tenant,
+      cell: (k) => <span className="text-xs">{k.tenant}</span>,
+    },
+    {
+      key: "prefix",
+      header: "Masked Key",
+      sortValue: (k) => k.prefix,
+      cell: (k) => (
+        <div className="flex items-center gap-1">
+          <code className="rounded bg-muted px-2 py-0.5 font-mono text-[11px]">
+            {showKeys[k.id] ? `${k.prefix}${k.id.slice(-4)}` : `${k.prefix.slice(0, 6)}••••••••`}
+          </code>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6"
+            aria-label={showKeys[k.id] ? "Hide key" : "Show key"}
+            onClick={() => toggleKeyVisibility(k.id)}
+          >
+            {showKeys[k.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-6 w-6"
+            aria-label="Copy key"
+            onClick={() => copyKey(k)}
+          >
+            <Copy className="h-3 w-3" />
+          </Button>
+        </div>
+      ),
+    },
+    {
+      key: "scopes",
+      header: "Scopes",
+      sortValue: (k) => k.scopes.length,
+      cell: (k) => (
+        <div className="flex max-w-[140px] flex-wrap gap-1">
+          {k.scopes.slice(0, 2).map((scope) => (
+            <Badge key={scope} variant="outline" className={cn("font-mono text-[9px]", scopeBadgeClass(scope))}>
+              {scope}
+            </Badge>
+          ))}
+          {k.scopes.length > 2 && (
+            <Badge variant="secondary" className="text-[9px] tabular-nums">
+              +{k.scopes.length - 2}
+            </Badge>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "rateLimitTier",
+      header: "Tier",
+      sortValue: (k) => k.rateLimitTier,
+      cell: (k) => (
+        <Badge variant="secondary" className="text-[10px] capitalize">
+          {k.rateLimitTier}
+        </Badge>
+      ),
+    },
+    {
+      key: "lastUsed",
+      header: "Last Used",
+      sortValue: (k) => k.lastUsed,
+      cell: (k) => (
+        <div className="text-[11px] tabular-nums text-muted-foreground whitespace-nowrap">
+          <p>{new Date(k.lastUsed).toLocaleDateString()}</p>
+          {k.expiresAt ? (
+            <p className="inline-flex items-center gap-1 text-[10px]">
+              <Clock className="h-2.5 w-2.5" aria-hidden="true" />
+              Exp {new Date(k.expiresAt).toLocaleDateString()}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (k) => k.status,
+      cell: (k) => <StatusBadge tone={statusTones[k.status]}>{k.status}</StatusBadge>,
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-end",
+      cell: (k) => (
+        <div className="flex flex-wrap items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          {!isReadOnly ? (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 px-1.5 text-[10px]"
+                disabled={k.status !== "active"}
+                title={
+                  k.status !== "active"
+                    ? `${k.status} keys cannot be rotated`
+                    : "Rotate — 2FA + second-operator approval"
+                }
+                onClick={() => setKeyAction({ kind: "rotate", key: k })}
+              >
+                <RefreshCw className="me-1 h-3 w-3" /> Rotate
+              </Button>
+              {k.status !== "revoked" && (
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  className="h-7 px-1.5 text-[10px]"
+                  title="Revoke — 2FA + second-operator approval"
+                  onClick={() => setKeyAction({ kind: "revoke", key: k })}
+                >
+                  Revoke
+                </Button>
+              )}
+              {k.status === "revoked" && (
+                <Button size="sm" variant="ghost" className="h-7 px-2 text-[10px]" disabled aria-label="Revoked">
+                  <Lock className="h-3 w-3" />
+                </Button>
+              )}
+            </>
+          ) : (
+            <span className="text-[10px] text-muted-foreground">View only</span>
+          )}
+        </div>
+      ),
+    },
+  ];
+
   return (
     <Page>
-      <PageHeader
-        title="API Keys"
-        description="Manage API keys, scopes, and rate limit tiers."
-        icon={Key}
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => navigate("rate-limits")}>
-              <Lock className="me-1 h-4 w-4" /> Rate Limits
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate("api-analytics")}>
-              <Activity className="me-1 h-4 w-4" /> API Analytics
-            </Button>
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="me-1 h-4 w-4" /> Create Key
-            </Button>
-          </>
-        }
-      />
       <PageContent>
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  stats.expired > 0
+                    ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                    : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    stats.expired > 0 ? "bg-amber-600 dark:bg-amber-400" : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {stats.active} active · {stats.expired} expired · {stats.revoked} revoked
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                API Keys &amp; Scoped Credentials
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Two-operator maker-checker lifecycle for tenant API keys, scoped permissions, expiry status, and rate-limit tiers.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={handleExportCsv}
+              disabled={filtered.length === 0}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("rate-limits")}
+            >
+              <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Rate Limits
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("api-analytics")}
+            >
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" /> API Analytics
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("ai-copilot")}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Ask Copilot
+            </Button>
+            {!isReadOnly ? (
+              <Button
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                onClick={openCreate}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Create Key
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -194,199 +437,111 @@ export function ApiKeysPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading API keys…"
         >
-        {/* Stats */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <MetricCard label="Total Keys" value={stats.total} icon={Key} />
-          <MetricCard label="Active" value={stats.active} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="Revoked" value={stats.revoked} icon={Trash2} tone="negative" />
-          <MetricCard label="Tenants Using API" value={stats.tenants} icon={Users} />
-        </div>
-
-        {/* Search + filters */}
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1">
-            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by key name, tenant, or ID..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="ps-9"
-            />
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant={statusFilter === "all" ? "default" : "outline"}
-              onClick={() => setStatusFilter("all")}
-            >
-              All
-            </Button>
-            <Button
-              size="sm"
-              variant={statusFilter === "active" ? "default" : "outline"}
-              onClick={() => setStatusFilter("active")}
-              className="text-[10px]"
-            >
-              Active
-            </Button>
-            <Button
-              size="sm"
-              variant={statusFilter === "revoked" ? "default" : "outline"}
-              onClick={() => setStatusFilter("revoked")}
-              className="text-[10px]"
-            >
-              Revoked
-            </Button>
-          </div>
-        </div>
-
-        {/* Keys table */}
-        <Card>
-          <CardHeader className="pb-2">
-            <h2 className="text-base font-semibold">API Keys</h2>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b bg-muted/50">
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Name</th>
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tenant</th>
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Key</th>
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Scopes</th>
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rate Tier</th>
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Last Used</th>
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</th>
-                    <th className="px-4 py-3 text-start text-xs font-semibold uppercase tracking-wider text-muted-foreground">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {filtered.map((key) => (
-                    <tr key={key.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <Key className="h-4 w-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">{key.name}</span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-sm">{key.tenant}</td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <code className="rounded bg-muted px-2 py-0.5 text-xs font-mono">
-                            {showKeys[key.id] ? `${key.prefix}${key.id.slice(-4)}` : `${key.prefix.slice(0, 6)}••••••••`}
-                          </code>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6"
-                            aria-label={showKeys[key.id] ? "Hide key" : "Show key"}
-                            onClick={() => toggleKeyVisibility(key.id)}
-                          >
-                            {showKeys[key.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-6 w-6"
-                            aria-label="Copy key"
-                            onClick={() => copyKey(key)}
-                          >
-                            <Copy className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {key.scopes.slice(0, 2).map((scope) => (
-                            <Badge
-                              key={scope}
-                              variant="outline"
-                              className="text-[9px]"
-                              style={{ borderColor: scopeColors[scope] || "#6b6358", color: scopeColors[scope] || "#6b6358" }}
-                            >
-                              {scope}
-                            </Badge>
-                          ))}
-                          {key.scopes.length > 2 && (
-                            <Badge variant="secondary" className="text-[9px]">+{key.scopes.length - 2} more</Badge>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="secondary" className="text-[10px] capitalize">
-                          {key.rateLimitTier}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {new Date(key.lastUsed).toLocaleDateString()} {new Date(key.lastUsed).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge tone={statusTones[key.status]}>{key.status}</StatusBadge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-[10px]"
-                            disabled={key.status === "revoked"}
-                            title={
-                              key.status === "revoked"
-                                ? "Revoked keys cannot be rotated"
-                                : "Rotate — 2FA + second-operator approval"
-                            }
-                            onClick={() => setKeyAction({ kind: "rotate", key })}
-                          >
-                            <RefreshCw className="h-3 w-3" /> Rotate
-                          </Button>
-                          {key.status === "active" && (
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              className="h-7 px-2 text-[10px]"
-                              title="Revoke — 2FA + second-operator approval"
-                              onClick={() => setKeyAction({ kind: "revoke", key })}
-                            >
-                              Revoke
-                            </Button>
-                          )}
-                          {key.status === "revoked" && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 px-2 text-[10px]"
-                              disabled
-                            >
-                              <Lock className="h-3 w-3" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {filtered.length === 0 && (
-                <div className="flex items-center justify-center p-8 text-center">
-                  <Key className="h-8 w-8 text-muted-foreground mx-auto" />
-                  <p className="mt-2 font-medium">No API keys found</p>
-                  <p className="text-sm text-muted-foreground">Try adjusting your search or filter.</p>
-                </div>
-              )}
+          {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+          <section
+            aria-label="API key metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Total Keys</span>
+                <Key className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.total}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Masked prefixes stored only
+              </p>
             </div>
-          </CardContent>
-        </Card>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Active</span>
+                <CheckCircle2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
+                {stats.active}
+              </p>
+              <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+                {stats.expired} expired awaiting rotation
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Revoked / Expired</span>
+                <Trash2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <p
+                className={cn(
+                  "mt-2 text-2xl font-semibold tracking-tight tabular-nums",
+                  stats.revoked > 0 || stats.expired > 0
+                    ? "text-rose-700 dark:text-rose-400"
+                    : "text-foreground",
+                )}
+              >
+                {stats.revoked + stats.expired}
+              </p>
+              <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+                {stats.revoked} revoked · {stats.expired} expired
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Tenants Using API</span>
+                <Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              </div>
+              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {stats.tenants}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Distinct tenant credential pools
+              </p>
+            </div>
+          </section>
+
+          {/* Status filters including expired */}
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { id: "all", label: `All (${stats.total})` },
+                { id: "active", label: `Active (${stats.active})` },
+                { id: "expired", label: `Expired (${stats.expired})` },
+                { id: "revoked", label: `Revoked (${stats.revoked})` },
+              ] as const
+            ).map((st) => (
+              <Button
+                key={st.id}
+                size="sm"
+                variant={statusFilter === st.id ? "default" : "outline"}
+                onClick={() => setStatusFilter(st.id)}
+                className="h-7 px-3 text-xs tabular-nums"
+              >
+                {st.label}
+              </Button>
+            ))}
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={filtered}
+            rowKey={(k) => k.id}
+            pageSize={10}
+            searchableText={(k) => `${k.name} ${k.tenant} ${k.id} ${k.scopes.join(" ")} ${k.status}`}
+            emptyTitle="No API keys match your filter."
+          />
         </PageAsyncBoundary>
       </PageContent>
 
-      {/* ── Create key form → maker-checker (S-09) ───────────────── */}
+      {/* ── Create key form (maker-checker) ───────────────── */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Create API key</DialogTitle>
             <DialogDescription>
-              Key creation is a two-operator action: 2FA → second operator
-              approves → the key becomes active (audited).
+              Key creation is a two-operator action: 2FA step-up and second-operator approval before the key becomes active (audited).
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -433,11 +588,12 @@ export function ApiKeysPage() {
                     key={scope}
                     type="button"
                     onClick={() => toggleScope(scope)}
-                    className={`rounded-md border px-2 py-1 font-mono text-[11px] transition-colors ${
+                    className={cn(
+                      "rounded-md border px-2 py-1 font-mono text-[11px] transition-colors",
                       newScopes.includes(scope)
-                        ? "border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200"
-                        : "text-muted-foreground hover:bg-muted/60"
-                    }`}
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                        : "text-muted-foreground hover:bg-muted/60",
+                    )}
                     aria-pressed={newScopes.includes(scope)}
                   >
                     {scope}
@@ -463,9 +619,8 @@ export function ApiKeysPage() {
               </Select>
             </div>
             <p className="flex items-start gap-1.5 rounded-md border bg-muted/40 px-2.5 py-2 text-[11px] text-muted-foreground">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-              The full secret is shown once after creation — store it in your
-              secrets manager; the console keeps only the masked prefix.
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
+              The full secret is shown once after creation — store it in your secrets manager; the console keeps only the masked prefix.
             </p>
           </div>
           <DialogFooter>
@@ -491,8 +646,8 @@ export function ApiKeysPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Maker-checker (S-09): create ─────────────────────────── */}
-      {createFlow && createFlow.kind === "create" ? (
+      {/* ── Maker-checker: create ─────────────────────────── */}
+      {createFlow ? (
         <SensitiveActionDialog
           open
           onOpenChange={(open) => {
@@ -508,7 +663,21 @@ export function ApiKeysPage() {
             "Two-operator approval required — the request expires in 10 minutes",
           ]}
           detail={`API key creation · ${createFlow.tenant}`}
+          tenantId={resolveTenantId(createFlow.tenant)}
           twoOperator
+          requireReason
+          beforeState={{
+            key: null,
+            tenant: createFlow.tenant,
+            status: "none",
+          }}
+          afterState={{
+            name: createFlow.name,
+            tenant: createFlow.tenant,
+            scopes: createFlow.scopes.join(", "),
+            rateLimitTier: createFlow.rateLimitTier,
+            status: "active",
+          }}
           approvalPayload={createFlow}
           onExecute={() => undefined}
           onApprovalInitiated={() =>
@@ -520,7 +689,7 @@ export function ApiKeysPage() {
         />
       ) : null}
 
-      {/* ── Maker-checker (S-09): rotate / revoke ────────────────── */}
+      {/* ── Maker-checker: rotate / revoke ────────────────── */}
       {keyAction ? (
         <SensitiveActionDialog
           open
@@ -554,7 +723,30 @@ export function ApiKeysPage() {
                 ]
           }
           detail={`API key ${keyAction.kind} · ${keyAction.key.id}`}
+          tenantId={resolveTenantId(keyAction.key.tenant)}
           twoOperator
+          requireReason
+          beforeState={{
+            id: keyAction.key.id,
+            status: keyAction.key.status,
+            prefix: keyAction.key.prefix,
+            scopes: keyAction.key.scopes.join(", "),
+          }}
+          afterState={
+            keyAction.kind === "rotate"
+              ? {
+                  id: keyAction.key.id,
+                  status: "active",
+                  prefix: "sk_*** (rotated on approval)",
+                  scopes: keyAction.key.scopes.join(", "),
+                }
+              : {
+                  id: keyAction.key.id,
+                  status: "revoked",
+                  prefix: keyAction.key.prefix,
+                  scopes: "none",
+                }
+          }
           approvalPayload={{ kind: keyAction.kind, keyId: keyAction.key.id } satisfies ApiKeyMutation}
           onExecute={() => undefined}
           onApprovalInitiated={() =>

@@ -11,8 +11,10 @@ import { useState, useMemo, useSyncExternalStore } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { useTenants } from "@/lib/platform/tenant-store";
 import { recordAudit } from "@/lib/platform/console-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   useIntegrationOverrides,
   setIntegrationOverride,
@@ -20,7 +22,7 @@ import {
 } from "@/lib/platform/integrations-store";
 import { SEED_INTEGRATIONS, type SeedIntegration } from "@/lib/platform/integrations-catalog";
 import { TenantIntegrationsWorkbench } from "@/components/platform/tenant-integrations-workbench";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -60,7 +62,6 @@ import {
   Plug,
   Search,
   Settings2,
-  CheckCircle2,
   AlertTriangle,
   CreditCard,
   Mail,
@@ -79,6 +80,10 @@ import {
   Layers,
   ShieldCheck,
   Inbox,
+  Download,
+  Lock,
+  Sparkles,
+  ArrowRight,
 } from "lucide-react";
 
 const CATALOG = [
@@ -89,13 +94,13 @@ const CATALOG = [
   { id:"cat-mt5", name:"MT5 Bridge", category:"Trading Platforms", version:"1.4.5", scopes:["trading.read","accounts.write"], plans:["Growth","Enterprise"] },
 ];
 
-const categoryIcons: Record<string, { icon: typeof CreditCard; color: string }> = {
-  payment: { icon: CreditCard, color: "#4a7c59" },
-  email: { icon: Mail, color: "#705c30" },
-  kyc: { icon: Shield, color: "#b83230" },
-  crm: { icon: Users, color: "#6b6358" },
-  notifications: { icon: Activity, color: "#74796e" },
-  custom: { icon: Globe, color: "#0284c7" },
+const categoryIcons: Record<string, { icon: typeof CreditCard; iconClass: string; bgClass: string }> = {
+  payment: { icon: CreditCard, iconClass: "text-emerald-700 dark:text-emerald-400", bgClass: "bg-emerald-500/10" },
+  email: { icon: Mail, iconClass: "text-amber-700 dark:text-amber-400", bgClass: "bg-amber-500/10" },
+  kyc: { icon: Shield, iconClass: "text-rose-700 dark:text-rose-400", bgClass: "bg-rose-500/10" },
+  crm: { icon: Users, iconClass: "text-muted-foreground", bgClass: "bg-muted" },
+  notifications: { icon: Activity, iconClass: "text-primary", bgClass: "bg-primary/10" },
+  custom: { icon: Globe, iconClass: "text-sky-700 dark:text-sky-400", bgClass: "bg-sky-500/10" },
 };
 
 const statusTones: Record<string, "success"|"warning"|"danger"|"info"> = {
@@ -109,6 +114,9 @@ const statusTones: Record<string, "success"|"warning"|"danger"|"info"> = {
 
 export function IntegrationsPage() {
   const { navigate, user } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const actorName = user?.name ?? "Console operator";
   const { data: loadedData, loading, error, retry } = useAsyncMock(() => mockAsync(() => SEED_INTEGRATIONS, { delayMs: 300 }), []);
   const overrides = useIntegrationOverrides();
   const tenants = useTenants();
@@ -158,9 +166,10 @@ export function IntegrationsPage() {
   }, [fleetIssues, fleetSearch, fleetSeverity]);
 
   const handleNotifyTenantAdmin = (issue: FleetTenantConnectorIssue) => {
+    if (isReadOnly) return;
     notifyTenantAdminOfIssue(issue.id);
     recordAudit({
-      actor: user?.name ?? "Console operator",
+      actor: actorName,
       action: "Notified tenant admin of degraded BYOK connector",
       target: `integration_connector:${issue.tenantId}:${issue.providerId}`,
       severity: "warning",
@@ -236,7 +245,7 @@ export function IntegrationsPage() {
   };
 
   const saveConfig = () => {
-    if (!selectedInt) return;
+    if (isReadOnly || !selectedInt) return;
     setIntegrationOverride(selectedInt.id, { config: configDraft });
     audit("integration.config_saved", selectedInt.name, `Config keys: ${Object.keys(configDraft).join(", ")}`);
     toast({ title: "Configuration saved", description: `${selectedInt.name} configuration persisted and audit logged.` });
@@ -244,18 +253,21 @@ export function IntegrationsPage() {
   };
 
   const connect = (id: string, name: string) => {
+    if (isReadOnly) return;
     setIntegrationOverride(id, { status: "connected", health: "healthy", lastSync: new Date().toISOString() });
     audit("integration.connected", name, "Connector connected from the Integrations page");
     toast({ title: "Connected", description: `${name} successfully connected and verified.` });
   };
 
   const disconnect = (id: string, name: string) => {
+    if (isReadOnly) return;
     setIntegrationOverride(id, { status: "disconnected", health: "unknown" });
     audit("integration.disconnected", name, "Connector disconnected from the Integrations page", "warning");
     toast({ title: "Disconnected", description: `${name} disconnected.` });
   };
 
   const testConnection = (id: string, name: string) => {
+    if (isReadOnly) return;
     setTestingId(id);
     setTimeout(() => {
       const latency = Math.floor(80 + Math.random() * 120);
@@ -267,21 +279,47 @@ export function IntegrationsPage() {
   };
 
   const retrySync = (id: string, name: string) => {
+    if (isReadOnly) return;
     setIntegrationOverride(id, { status: "connected", health: "healthy", lastSync: new Date().toISOString() });
     audit("integration.sync_retried", name, "Sync retry succeeded", "info");
     toast({ title: "Sync successful", description: `${name} reconnected and health verified.` });
   };
 
   const assignTenants = () => {
-    if (!assignApp || picked.length === 0) return;
+    if (isReadOnly || !assignApp) return;
+    // Always pass picked cleanly (including empty array []) so the last tenant can be unassigned!
     setIntegrationOverride(assignApp.id, { assignedTenants: picked });
     audit("integration.assigned", assignApp.name, `Assigned to ${picked.length} tenant(s) via marketplace catalog`);
-    toast({ title: "App assigned", description: `${assignApp.name} assigned to ${picked.length} tenant(s).` });
+    toast({
+      title: picked.length === 0 ? "All tenants unassigned" : "App assignment updated",
+      description:
+        picked.length === 0
+          ? `${assignApp.name} is no longer assigned to any tenant.`
+          : `${assignApp.name} assigned to ${picked.length} tenant(s).`,
+    });
     setAssignApp(null);
+  };
+
+  const handleExportCsv = () => {
+    audit("integration.exported", "integrations", `Exported ${integrations.length} platform integration(s) as CSV.`);
+    exportToCsv(
+      integrations,
+      [
+        { key: "id", header: "ID", value: (i) => i.id },
+        { key: "name", header: "Name", value: (i) => i.name },
+        { key: "category", header: "Category", value: (i) => i.category },
+        { key: "status", header: "Status", value: (i) => i.status },
+        { key: "health", header: "Health", value: (i) => i.health },
+        { key: "assignedTenants", header: "Assigned Tenants", value: (i) => (i.assignedTenants ?? []).length },
+        { key: "lastSync", header: "Last Sync", value: (i) => i.lastSync },
+      ],
+      `integrations-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
   };
 
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isReadOnly) return;
     if (!customName.trim() || !customUrl.trim()) {
       toast({ title: "Validation failed", description: "Provide integration name and endpoint URL.", variant: "destructive" });
       return;
@@ -302,26 +340,221 @@ export function IntegrationsPage() {
 
   return (
     <Page>
-      <PageHeader
-        title="Integrations & Connectors"
-        description="Manage third-party gateway integrations, test live connection pings, and assign marketplace apps to tenants."
-        icon={Plug}
-        actions={
-          <>
-            <Button variant="outline" size="sm" onClick={() => navigate("webhooks")}>
-              <Activity className="me-1 h-4 w-4" /> Webhooks
+      <PageContent>
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  fleetSummary.openDlqItems > 0 || stats.error > 0
+                    ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                    : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    fleetSummary.openDlqItems > 0 || stats.error > 0
+                      ? "bg-amber-600 dark:bg-amber-400"
+                      : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {BYOK_PROVIDER_CATALOG.length} BYOK providers · {fleetSummary.openDlqItems} open DLQ items
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Integrations &amp; Connectors
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Unified 290+ BYOK provider workbench, fleet webhook DLQ telemetry, and tenant-assignable marketplace catalog.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={handleExportCsv}
+              disabled={integrations.length === 0}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setAddCustomOpen(true)}>
-              <Plus className="me-1 h-4 w-4" /> Add custom
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("webhooks")}
+            >
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" /> Webhooks
             </Button>
-            <Button variant={showCatalog ? "default" : "outline"} size="sm" onClick={() => setShowCatalog((v) => !v)}>
-              <Store className="me-1 h-4 w-4" /> Marketplace catalog
+            <Button
+              variant={showCatalog ? "default" : "outline"}
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => setShowCatalog((v) => !v)}
+            >
+              <Store className="h-3.5 w-3.5" aria-hidden="true" /> Marketplace catalog
             </Button>
-          </>
-        }
-      />
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("ai-copilot")}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Ask Copilot
+            </Button>
+            {!isReadOnly ? (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                onClick={() => setAddCustomOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add custom
+              </Button>
+            ) : null}
+          </div>
+        </header>
+
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Integrations metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Active Tenant Connectors</span>
+              <Plug className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {fleetSummary.totalActiveConnectors.toLocaleString()}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+              across {INTEGRATION_CATEGORIES.length} categories · {BYOK_PROVIDER_CATALOG.length} providers
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Pool vs. BYOK Split</span>
+              <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {100 - fleetSummary.byokSharePct}% / {fleetSummary.byokSharePct}%
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+              {fleetSummary.poolCount} Pool · {fleetSummary.byokCount} BYOK
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">24h Webhook Success</span>
+              <ShieldCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
+              {fleetSummary.webhookSuccessRatePct}%
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              HMAC-SHA256 verified
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Open DLQ Items</span>
+              <Inbox className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p
+              className={cn(
+                "mt-2 text-2xl font-semibold tracking-tight tabular-nums",
+                fleetSummary.openDlqItems > 0
+                  ? "text-amber-700 dark:text-amber-400"
+                  : "text-emerald-700 dark:text-emerald-400",
+              )}
+            >
+              {fleetSummary.openDlqItems}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+              {fleetIssues.length} degraded tenant rail{fleetIssues.length === 1 ? "" : "s"}
+            </p>
+          </div>
+        </section>
+
+        {/* Marketplace catalog panel — accessible from ALL tabs */}
+        {showCatalog && (
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-semibold">
+                  <Store className="h-4 w-4 text-primary" aria-hidden="true" /> Tenant-assignable marketplace catalog
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Assign or unassign apps across tenants — clearing all checkboxes cleanly unassigns every tenant.
+                </p>
+              </div>
+              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowCatalog(false)}>
+                Hide
+              </Button>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {CATALOG.map((app) => {
+                const assigned = overrides[app.id]?.assignedTenants?.length ?? 0;
+                return (
+                  <div key={app.id} className="rounded-lg border bg-card p-3 shadow-sm">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="text-sm font-semibold">{app.name}</p>
+                        <p className="text-[11px] text-muted-foreground">{app.category} · v{app.version}</p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {assigned > 0 && (
+                          <Badge variant="secondary" className="text-[9px] tabular-nums">
+                            {assigned} tenant{assigned === 1 ? "" : "s"}
+                          </Badge>
+                        )}
+                        <Badge variant="secondary" className="text-[9px]">Verified</Badge>
+                      </div>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {app.scopes.map((s) => (
+                        <Badge key={s} variant="outline" className="font-mono text-[9px]">{s}</Badge>
+                      ))}
+                    </div>
+                    <p className="mt-1.5 text-[10px] text-muted-foreground">Eligible plans: {app.plans.join(", ")}</p>
+                    <Button
+                      size="sm"
+                      className="mt-2 h-7 w-full text-xs"
+                      disabled={isReadOnly}
+                      onClick={() => {
+                        setAssignApp(app);
+                        setPicked([...(overrides[app.id]?.assignedTenants ?? [])]);
+                      }}
+                    >
+                      <UserPlus className="me-1 h-3 w-3" />
+                      {assigned > 0 ? "Manage assignment" : "Assign to tenants"}
+                    </Button>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        )}
+
       <PageAsyncBoundary loading={loading} error={error} onRetry={retry}>
-        <PageContent>
           <Tabs defaultValue="tenant-setup" className="space-y-4">
             <TabsList className="flex flex-wrap justify-start">
               <TabsTrigger value="tenant-setup" className="gap-1.5">
@@ -343,36 +576,6 @@ export function IntegrationsPage() {
             </TabsContent>
 
             <TabsContent value="fleet-byok" className="space-y-4 mt-0">
-              {/* Fleet BYOK Telemetry KPI Strip */}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <MetricCard
-                  label="Total Active Tenant Connectors"
-                  value={fleetSummary.totalActiveConnectors.toLocaleString()}
-                  deltaLabel={`across ${INTEGRATION_CATEGORIES.length} categories`}
-                  icon={Plug}
-                />
-                <MetricCard
-                  label="Pool vs. BYOK Split"
-                  value={`${100 - fleetSummary.byokSharePct}% / ${fleetSummary.byokSharePct}%`}
-                  deltaLabel={`${fleetSummary.poolCount} Pool · ${fleetSummary.byokCount} BYOK`}
-                  icon={Layers}
-                  tone="positive"
-                />
-                <MetricCard
-                  label="24h Webhook Success Rate"
-                  value={`${fleetSummary.webhookSuccessRatePct}%`}
-                  deltaLabel="HMAC-SHA256 verified"
-                  icon={ShieldCheck}
-                  tone="positive"
-                />
-                <MetricCard
-                  label="Open DLQ Items"
-                  value={String(fleetSummary.openDlqItems)}
-                  deltaLabel={`${fleetIssues.length} degraded tenant rails`}
-                  icon={Inbox}
-                  tone={fleetSummary.openDlqItems > 0 ? "warning" : "positive"}
-                />
-              </div>
 
               {/* Filterable Degraded / Failing Tenant BYOK Table */}
               <Card>
@@ -448,9 +651,13 @@ export function IntegrationsPage() {
                             <td className="px-4 py-2.5 font-mono tabular-nums">
                               <p className="font-medium text-foreground">{issue.dlqCount} queued</p>
                               <p className="text-[11px] text-muted-foreground">
-                                {issue.failoverActive
-                                  ? `Failover → ${issue.failoverTargetName}`
-                                  : "No failover active"}
+                                {issue.failoverActive ? (
+                                  <span className="inline-flex items-center gap-1">
+                                    Failover <ArrowRight className="h-3 w-3 rtl:rotate-180" aria-hidden="true" /> {issue.failoverTargetName}
+                                  </span>
+                                ) : (
+                                  "No failover active"
+                                )}
                               </p>
                             </td>
                             <td className="px-4 py-2.5">
@@ -458,6 +665,7 @@ export function IntegrationsPage() {
                                 size="sm"
                                 variant={issue.notifiedAt ? "outline" : "default"}
                                 className="h-7 gap-1 text-[11px]"
+                                disabled={isReadOnly}
                                 onClick={() => handleNotifyTenantAdmin(issue)}
                               >
                                 <Bell className="h-3 w-3" />
@@ -534,58 +742,23 @@ export function IntegrationsPage() {
             </Button>
           </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricCard label="Total Integrations" value={String(stats.total)} icon={Plug} />
-            <MetricCard label="Connected" value={String(stats.connected)} icon={CheckCircle2} tone="positive" />
-            <MetricCard label="Errors / Degraded" value={String(stats.error)} icon={AlertTriangle} tone={stats.error > 0 ? "negative" : "positive"} />
-            <MetricCard label="Categories" value={String(stats.categories)} icon={Activity} />
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-[11px] text-muted-foreground">Total Legacy Connectors</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{stats.total}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-[11px] text-muted-foreground">Connected</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">{stats.connected}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-[11px] text-muted-foreground">Errors / Degraded</p>
+              <p className={cn("mt-1 text-xl font-semibold tabular-nums", stats.error > 0 ? "text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400")}>{stats.error}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-[11px] text-muted-foreground">Categories</p>
+              <p className="mt-1 text-xl font-semibold tabular-nums">{stats.categories}</p>
+            </div>
           </div>
-
-          {showCatalog && (
-            <Card>
-              <CardHeader className="pb-3">
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <Store className="h-4 w-4 text-primary" /> Tenant-assignable marketplace catalog
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Assign apps to tenants — entitlements update through the service catalog. Tenants see the app available in their marketplace.
-                </p>
-              </CardHeader>
-              <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {CATALOG.map((app) => {
-                  const assigned = overrides[app.id]?.assignedTenants?.length ?? 0;
-                  return (
-                    <div key={app.id} className="rounded-lg border bg-card p-3 shadow-sm">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <p className="text-sm font-semibold">{app.name}</p>
-                          <p className="text-[11px] text-muted-foreground">{app.category} · v{app.version}</p>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          {assigned > 0 && <Badge variant="secondary" className="text-[9px]">{assigned} tenant{assigned === 1 ? "" : "s"}</Badge>}
-                          <Badge variant="secondary" className="text-[9px]">Verified</Badge>
-                        </div>
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {app.scopes.map((s) => <Badge key={s} variant="outline" className="font-mono text-[9px]">{s}</Badge>)}
-                      </div>
-                      <p className="mt-1.5 text-[10px] text-muted-foreground">Eligible plans: {app.plans.join(", ")}</p>
-                      <Button
-                        size="sm"
-                        className="mt-2 h-7 w-full text-xs"
-                        onClick={() => {
-                          setAssignApp(app);
-                          setPicked([...(overrides[app.id]?.assignedTenants ?? [])]);
-                        }}
-                      >
-                        <UserPlus className="me-1 h-3 w-3" />
-                        {assigned > 0 ? "Manage assignment" : "Assign to tenants"}
-                      </Button>
-                    </div>
-                  );
-                })}
-              </CardContent>
-            </Card>
-          )}
 
           {/* Search + Filters */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -631,7 +804,7 @@ export function IntegrationsPage() {
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((int) => {
-              const cat = categoryIcons[int.category] || { icon: Plug, color: "#74796e" };
+              const cat = categoryIcons[int.category] || { icon: Plug, iconClass: "text-muted-foreground", bgClass: "bg-muted" };
               const CatIcon = cat.icon;
               const isTesting = testingId === int.id;
               return (
@@ -639,11 +812,8 @@ export function IntegrationsPage() {
                   <CardHeader className="pb-3">
                     <div className="flex items-start justify-between">
                       <div className="flex items-center gap-3">
-                        <div
-                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-                          style={{ backgroundColor: `${cat.color}15` }}
-                        >
-                          <CatIcon className="h-5 w-5" style={{ color: cat.color }} />
+                        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", cat.bgClass)}>
+                          <CatIcon className={cn("h-5 w-5", cat.iconClass)} />
                         </div>
                         <div>
                           <h3 className="font-semibold text-sm">{int.name}</h3>
@@ -682,22 +852,24 @@ export function IntegrationsPage() {
                             size="sm"
                             variant="outline"
                             className="h-8 px-2 text-xs"
-                            disabled={isTesting}
+                            disabled={isReadOnly || isTesting}
                             title="Test connection"
                             onClick={() => testConnection(int.id, int.name)}
                           >
                             <Radio className={cn("h-3.5 w-3.5 text-emerald-600", isTesting && "animate-pulse")} />
                           </Button>
-                          <Button size="sm" variant="ghost" className="h-8 px-2 text-destructive hover:text-destructive" aria-label={`Disconnect ${int.name}`} onClick={() => setDisconnectTarget({ id: int.id, name: int.name })}>
-                            <Unlink className="h-3.5 w-3.5" />
-                          </Button>
+                          {!isReadOnly ? (
+                            <Button size="sm" variant="ghost" className="h-8 px-2 text-destructive hover:text-destructive" aria-label={`Disconnect ${int.name}`} onClick={() => setDisconnectTarget({ id: int.id, name: int.name })}>
+                              <Unlink className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : null}
                         </>
                       ) : (
-                        <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => connect(int.id, int.name)}>
+                        <Button size="sm" className="flex-1 h-8 text-xs" disabled={isReadOnly} onClick={() => connect(int.id, int.name)}>
                           <Link2 className="me-1 h-3.5 w-3.5" /> Connect
                         </Button>
                       )}
-                      {int.status === "error" && (
+                      {!isReadOnly && int.status === "error" && (
                         <Button size="sm" variant="destructive" className="h-8 px-2 text-xs" onClick={() => retrySync(int.id, int.name)}>
                           <RefreshCw className="h-3.5 w-3.5" />
                         </Button>
@@ -759,15 +931,15 @@ export function IntegrationsPage() {
                     <Radio className="me-1 h-3.5 w-3.5 text-emerald-600" /> Test Connection
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => setSelectedIntegration(null)}>Cancel</Button>
-                  <Button size="sm" onClick={saveConfig}>Save Changes</Button>
+                  <Button size="sm" disabled={isReadOnly} onClick={saveConfig}>Save Changes</Button>
                 </div>
               </CardContent>
             </Card>
           )}
             </TabsContent>
           </Tabs>
-        </PageContent>
       </PageAsyncBoundary>
+      </PageContent>
 
       {/* Tenant Assignment Dialog */}
       <Dialog open={!!assignApp} onOpenChange={(o) => !o && setAssignApp(null)}>
@@ -800,7 +972,9 @@ export function IntegrationsPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setAssignApp(null)}>Cancel</Button>
-            <Button disabled={picked.length === 0} onClick={assignTenants}>Assign {picked.length ? `(${picked.length})` : ""}</Button>
+            <Button disabled={isReadOnly} onClick={assignTenants}>
+              {picked.length === 0 ? "Save (Unassign All)" : `Save Assignment (${picked.length})`}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -189,7 +189,9 @@ export function blastRadiusFor(
   const tenants =
     flag.scope === "tenant-override"
       ? live.filter((t) =>
-          (selectedTenantIds ?? t.enabledFeatures).includes(flag.id),
+          selectedTenantIds
+            ? selectedTenantIds.includes(t.id)
+            : t.enabledFeatures.includes(flag.id),
         )
       : live;
   const accounts = tenants.reduce(
@@ -268,7 +270,7 @@ export function setFlagEnabled(
             criterion:
               d.criterion?.trim() ||
               flag.rollout?.criterion ||
-              "No rollback criterion recorded (Demo)",
+              "No rollback criterion recorded",
             history: [
               ...(flag.rollout?.history ?? []),
               { pct: stage, at: new Date().toISOString(), by: d.actor },
@@ -344,7 +346,7 @@ export function advanceRollout(
     action: "feature-flag.rollout_stage",
     target: updated.name,
     severity: "info",
-    detail: `Rollout ${from}% → ${pct}% — affects ${radius.tenants.length} tenant(s), ${radius.accounts} account(s).${d.reason ? ` Reason: ${d.reason}` : ""} Rollback criterion: ${updated.rollout!.criterion}.`,
+    detail: `Rollout ${from}% to ${pct}% — affects ${radius.tenants.length} tenant(s), ${radius.accounts} account(s).${d.reason ? ` Reason: ${d.reason}` : ""} Rollback criterion: ${updated.rollout!.criterion}.`,
   });
 
   emitLifecycle({
@@ -391,7 +393,7 @@ export function rollbackRollout(
     action: "feature-flag.rollout_rollback",
     target: updated.name,
     severity: "warning",
-    detail: `Rolled back ${flag.rollout.stage}% → ${backTo}%.${d.reason ? ` Reason: ${d.reason}` : ""} Criterion: ${flag.rollout.criterion}.`,
+    detail: `Rolled back ${flag.rollout.stage}% to ${backTo}%.${d.reason ? ` Reason: ${d.reason}` : ""} Criterion: ${flag.rollout.criterion}.`,
   });
 
   emitLifecycle({
@@ -424,7 +426,7 @@ export function setRolloutCriterion(
   const updated = touch(flag, d.actor, {
     rollout: {
       stage: flag.rollout?.stage ?? 100,
-      criterion: criterion.trim() || "No rollback criterion recorded (Demo)",
+      criterion: criterion.trim() || "No rollback criterion recorded",
       history: flag.rollout?.history ?? [],
     },
   });

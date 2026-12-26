@@ -78,14 +78,36 @@ function commit(next: NotificationTemplate[]) {
   emit();
 }
 
-/** Save an edited template body (persists + audits — the old toast claimed "Audited" without writing a record). */
-export function saveTemplate(id: string, patch: { body?: string; subject?: string }, actor = "operator"): NotificationTemplate | undefined {
+function extractVariables(subject: string, body: string): string[] {
+  const found = new Set<string>();
+  const re = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+  for (const src of [subject, body]) {
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(src)) !== null) {
+      found.add(m[1]);
+    }
+  }
+  return Array.from(found);
+}
+
+/** Save an edited template body/subject/status (persists + audits). */
+export function saveTemplate(
+  id: string,
+  patch: { body?: string; subject?: string; name?: string; status?: TemplateStatus; language?: string },
+  actor = "operator",
+): NotificationTemplate | undefined {
   const target = templates.find((t) => t.id === id);
   if (!target) return undefined;
+  const nextSubject = patch.subject !== undefined ? patch.subject : target.subject;
+  const nextBody = patch.body !== undefined ? patch.body : target.body;
   const next: NotificationTemplate = {
     ...target,
-    ...(patch.body !== undefined ? { body: patch.body } : {}),
-    ...(patch.subject !== undefined ? { subject: patch.subject } : {}),
+    ...(patch.name !== undefined ? { name: patch.name } : {}),
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.language !== undefined ? { language: patch.language } : {}),
+    subject: nextSubject,
+    body: nextBody,
+    variables: extractVariables(nextSubject, nextBody),
     updatedAt: new Date().toISOString(),
   };
   commit(templates.map((t) => (t.id === id ? next : t)));
@@ -93,10 +115,46 @@ export function saveTemplate(id: string, patch: { body?: string; subject?: strin
     actor,
     action: "template.save",
     target: id,
-    detail: `Saved "${target.name}" (${target.channel}/${target.language}) — body ${patch.body !== undefined ? "updated" : "unchanged"}`,
+    detail: `Saved "${next.name}" (${next.channel}/${next.language}) — status ${next.status}`,
     severity: "info",
   });
   return next;
+}
+
+/** Transition template status (active | draft | disabled). */
+export function setTemplateStatus(
+  id: string,
+  status: TemplateStatus,
+  actor = "operator",
+  reason?: string,
+): NotificationTemplate | undefined {
+  const target = templates.find((t) => t.id === id);
+  if (!target) return undefined;
+  const next: NotificationTemplate = { ...target, status, updatedAt: new Date().toISOString() };
+  commit(templates.map((t) => (t.id === id ? next : t)));
+  recordAudit({
+    actor,
+    action: `template.${status}`,
+    target: id,
+    detail: `Set "${target.name}" status from ${target.status} to ${status}${reason ? ` · Reason: ${reason}` : ""}`,
+    severity: status === "disabled" ? "warning" : "info",
+  });
+  return next;
+}
+
+/** Delete a template (persists + audits). */
+export function deleteTemplate(id: string, actor = "operator", reason?: string): boolean {
+  const target = templates.find((t) => t.id === id);
+  if (!target) return false;
+  commit(templates.filter((t) => t.id !== id));
+  recordAudit({
+    actor,
+    action: "template.delete",
+    target: id,
+    detail: `Deleted template "${target.name}" (${target.channel}/${target.language})${reason ? ` · Reason: ${reason}` : ""}`,
+    severity: "warning",
+  });
+  return true;
 }
 
 /** Dispatch a test message (persists an audit row; no network call in the frontend build). */
@@ -130,7 +188,7 @@ export function duplicateTemplate(id: string, actor = "operator"): NotificationT
     actor,
     action: "template.duplicate",
     target: copy.id,
-    detail: `Duplicated "${source.name}" → "${copy.name}" as draft`,
+    detail: `Duplicated "${source.name}" to "${copy.name}" as draft`,
     severity: "info",
   });
   return copy;
@@ -138,18 +196,20 @@ export function duplicateTemplate(id: string, actor = "operator"): NotificationT
 
 /** Create a new template (persists + audits). */
 export function createTemplate(
-  input: { name: string; channel: TemplateChannel; language?: string; subject?: string; body?: string },
+  input: { name: string; channel: TemplateChannel; language?: string; subject?: string; body?: string; status?: TemplateStatus },
   actor = "operator",
 ): NotificationTemplate {
+  const subject = input.subject ?? "";
+  const body = input.body ?? "";
   const tpl: NotificationTemplate = {
     id: `tpl-${Date.now().toString(36)}`,
     name: input.name,
     channel: input.channel,
     language: input.language ?? "en",
-    status: "draft",
-    subject: input.subject ?? "",
-    body: input.body ?? "",
-    variables: [],
+    status: input.status ?? "draft",
+    subject,
+    body,
+    variables: extractVariables(subject, body),
     updatedAt: new Date().toISOString(),
     sentCount: 0,
   };
@@ -158,7 +218,7 @@ export function createTemplate(
     actor,
     action: "template.create",
     target: tpl.id,
-    detail: `Created ${tpl.channel} template "${tpl.name}" (${tpl.language}) as draft`,
+    detail: `Created ${tpl.channel} template "${tpl.name}" (${tpl.language}) as ${tpl.status}`,
     severity: "info",
   });
   return tpl;
@@ -178,9 +238,17 @@ export function useTemplatesVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     const l = () => setV(version);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        templates = load();
+        emit();
+      }
+    };
     listeners.add(l);
+    window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(l);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return v;

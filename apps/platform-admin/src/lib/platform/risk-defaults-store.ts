@@ -92,6 +92,12 @@ export function setRiskParams(tenantId: string, params: TenantRiskParams): void 
   writeRaw(next);
 }
 
+export function resetRiskParams(tenantId: string): void {
+  const cur = { ...readRaw() };
+  delete cur[tenantId];
+  writeRaw(cur);
+}
+
 export function useRiskParams(): RiskParamMap {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   return JSON.parse(raw) as RiskParamMap;

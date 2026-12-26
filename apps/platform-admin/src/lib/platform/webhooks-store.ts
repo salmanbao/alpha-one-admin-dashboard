@@ -262,6 +262,23 @@ export function updateWebhook(
   return next.find((w) => w.id === id);
 }
 
+/** Rotate the HMAC signing secret for an endpoint (persists + audits). */
+export function rotateWebhookSecret(id: string, actor = "operator", reason?: string): Webhook | undefined {
+  const existing = state.webhooks.find((w) => w.id === id);
+  if (!existing) return undefined;
+  const nextSecret = `whsec_${Math.random().toString(36).slice(2, 10)}…`;
+  const next = state.webhooks.map((w) => (w.id === id ? { ...w, secret: nextSecret } : w));
+  commit({ ...state, webhooks: next });
+  recordAudit({
+    actor,
+    action: "webhook.secret_rotated",
+    target: id,
+    detail: `Rotated HMAC signing secret for "${existing.name}"${reason ? ` · Reason: ${reason}` : ""}`,
+    severity: "warning",
+  });
+  return next.find((w) => w.id === id);
+}
+
 /** Delete an endpoint and its delivery rows (persists + audits). */
 export function deleteWebhook(id: string, actor = "operator"): Webhook | undefined {
   const existing = state.webhooks.find((w) => w.id === id);
@@ -294,9 +311,17 @@ export function useWebhooksVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     const l = () => setV(version);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        state = load();
+        emit();
+      }
+    };
     listeners.add(l);
+    window.addEventListener("storage", onStorage);
     return () => {
       listeners.delete(l);
+      window.removeEventListener("storage", onStorage);
     };
   }, []);
   return v;

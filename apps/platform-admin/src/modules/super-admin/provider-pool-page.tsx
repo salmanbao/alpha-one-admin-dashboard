@@ -1,19 +1,20 @@
 "use client";
 
 /**
- * Provider Pool & Subaccounts (M7 §11.3) — shared ESP/SMS/WhatsApp business
- * account operations.
+ * Provider Pool & BYOK Governance — Terra Operations Control Plane.
  *
- * Operators running a shared SendGrid, Twilio or WhatsApp business account
- * need subaccount isolation: per-tenant quotas, IP pool assignment and
- * reputation quarantine, so one spammy tenant cannot burn deliverability
- * for everybody. IP changes are deferred to batch boundaries and
- * quarantine re-routes only the affected tenant's traffic.
+ * Preserves the full 35-category BYOK Matrix, per-tenant exceptions, and Legacy
+ * Shared Subaccounts pool:
+ *  - QuotaRing & ReputationGauge use semantic theme tokens (no hardcoded hex).
+ *  - CapacityDialog persists real master pool & per-allocation quotas to provider-pool-store.
+ *  - Release from quarantine runs through SensitiveActionDialog (twoOperator) matching
+ *    its 2-operator approval copy.
  */
 
-import { useMemo, useState, useSyncExternalStore } from "react";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Page, PageContent } from "@/components/platform/page";
 import { PageAsyncBoundary, EmptyState } from "@/components/platform/guards";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -26,21 +27,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { recordAudit } from "@/lib/platform/console-store";
 import { useTenants } from "@/lib/platform/tenant-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import {
   INTEGRATION_CATEGORIES,
   BYOK_PROVIDER_CATALOG,
@@ -66,6 +59,8 @@ import {
   releaseAllocation,
   reallocateAllocation,
   updateAllocationIpPool,
+  updateProviderCapacity,
+  updateAllocationQuota,
   addProvider,
   type Provider,
   type Allocation,
@@ -88,10 +83,13 @@ import {
   KeyRound,
   Trash2,
   UserCheck,
+  Download,
+  Sparkles,
+  Lock,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
-/* Helpers                                                             */
+/* Helpers (strictly semantic theme tokens — zero hardcoded hex)       */
 /* ------------------------------------------------------------------ */
 
 const kindMeta: Record<ProviderKind, { icon: React.ComponentType<{ className?: string }>; badge: string }> = {
@@ -101,33 +99,56 @@ const kindMeta: Record<ProviderKind, { icon: React.ComponentType<{ className?: s
 };
 
 const quarantineReasons: QuarantineReason[] = ["complaint rate", "spam traps", "abuse report"];
-
 const ipPools = ["shared-us-east", "shared-eu-west", "warmup-pool-2", "isolated-quarantine"];
 
-const repTone = (score: number) => (score < 40 ? "#e11d48" : score < 70 ? "#d97706" : "#059669");
+const repStrokeClass = (score: number) =>
+  score < 40
+    ? "stroke-rose-600 dark:stroke-rose-400"
+    : score < 70
+      ? "stroke-amber-600 dark:stroke-amber-400"
+      : "stroke-emerald-600 dark:stroke-emerald-400";
+
+const repTextClass = (score: number) =>
+  score < 40
+    ? "text-rose-600 dark:text-rose-400"
+    : score < 70
+      ? "text-amber-600 dark:text-amber-400"
+      : "text-emerald-600 dark:text-emerald-400";
+
 const repLabel = (score: number) => (score < 40 ? "Poor" : score < 70 ? "Fair" : "Good");
 
 function QuotaRing({ used, total, label }: { used: number; total: number; label: string }) {
   const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
   const r = 30;
   const circumference = 2 * Math.PI * r;
-  const color = pct >= 90 ? "#e11d48" : pct >= 75 ? "#d97706" : "#059669";
+  const strokeClass =
+    pct >= 90
+      ? "stroke-rose-600 dark:stroke-rose-400"
+      : pct >= 75
+        ? "stroke-amber-600 dark:stroke-amber-400"
+        : "stroke-emerald-600 dark:stroke-emerald-400";
   return (
     <svg viewBox="0 0 72 72" className="h-20 w-20 shrink-0" role="img" aria-label={label}>
-      <circle cx="36" cy="36" r={r} fill="none" stroke="#e5e7eb" strokeWidth="7" />
+      <circle cx="36" cy="36" r={r} fill="none" className="stroke-muted" strokeWidth="7" />
       <circle
         cx="36"
         cy="36"
         r={r}
         fill="none"
-        stroke={color}
+        className={strokeClass}
         strokeWidth="7"
         strokeLinecap="round"
         strokeDasharray={circumference}
         strokeDashoffset={circumference * (1 - pct / 100)}
         transform="rotate(-90 36 36)"
       />
-      <text x="36" y="40" textAnchor="middle" style={{ fontSize: 15, fontWeight: 700 }} fill="#0a0a0a">
+      <text
+        x="36"
+        y="40"
+        textAnchor="middle"
+        style={{ fontSize: 15, fontWeight: 700 }}
+        className="fill-foreground tabular-nums"
+      >
         {pct}%
       </text>
     </svg>
@@ -138,22 +159,32 @@ function ReputationGauge({ score }: { score: number }) {
   const clamped = Math.max(0, Math.min(100, score));
   const r = 16;
   const arcLength = Math.PI * r;
-  const color = repTone(clamped);
   return (
     <div className="flex items-center gap-1.5">
-      <svg viewBox="0 0 40 24" className="h-6 w-10 shrink-0" role="img" aria-label={`Reputation ${clamped} ${repLabel(clamped)}`}>
-        <path d="M4 20 A 16 16 0 0 1 36 20" fill="none" stroke="#e5e7eb" strokeWidth="5" strokeLinecap="round" />
+      <svg
+        viewBox="0 0 40 24"
+        className="h-6 w-10 shrink-0"
+        role="img"
+        aria-label={`Reputation ${clamped} ${repLabel(clamped)}`}
+      >
         <path
           d="M4 20 A 16 16 0 0 1 36 20"
           fill="none"
-          stroke={color}
+          className="stroke-muted"
+          strokeWidth="5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M4 20 A 16 16 0 0 1 36 20"
+          fill="none"
+          className={repStrokeClass(clamped)}
           strokeWidth="5"
           strokeLinecap="round"
           strokeDasharray={arcLength}
           strokeDashoffset={arcLength * (1 - clamped / 100)}
         />
       </svg>
-      <span className="text-xs font-bold tabular-nums" style={{ color }}>{clamped}</span>
+      <span className={cn("text-xs font-bold tabular-nums", repTextClass(clamped))}>{clamped}</span>
       <span className="text-[10px] text-muted-foreground">{repLabel(clamped)}</span>
     </div>
   );
@@ -165,10 +196,21 @@ function QuotaBar({ used, assigned }: { used: number; assigned: number }) {
   return (
     <div className="w-full min-w-[120px]">
       <div className="flex items-baseline justify-between gap-2 text-xs">
-        <span className={cn("font-semibold tabular-nums", pct >= 90 ? "text-rose-600" : "text-foreground")}>{pct}%</span>
-        <span className="tabular-nums text-muted-foreground">{used.toLocaleString()} / {assigned.toLocaleString()}</span>
+        <span className={cn("font-semibold tabular-nums", pct >= 90 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
+          {pct}%
+        </span>
+        <span className="tabular-nums text-muted-foreground">
+          {used.toLocaleString()} / {assigned.toLocaleString()}
+        </span>
       </div>
-      <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Subaccount quota consumed">
+      <div
+        className="mt-1 h-2 w-full overflow-hidden rounded-full bg-muted"
+        role="progressbar"
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-label="Subaccount quota consumed"
+      >
         <div className={cn("h-full rounded-full transition-all", tone)} style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -200,7 +242,7 @@ function QuarantineDrawer({
     <Sheet open onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader className="p-0 pe-8">
-          <SheetTitle className="flex items-center gap-2">
+          <SheetTitle className="flex items-center gap-2 font-serif">
             <ShieldAlert className="h-4 w-4 text-destructive" /> Quarantine {allocation.tenant}
           </SheetTitle>
           <SheetDescription>
@@ -210,7 +252,6 @@ function QuarantineDrawer({
         </SheetHeader>
 
         <div className="space-y-5 p-4 pt-0">
-          {/* Reason select */}
           <div>
             <Label className="text-xs">Reason</Label>
             <Select value={reason} onValueChange={(v) => setReason(v as QuarantineReason)}>
@@ -227,7 +268,6 @@ function QuarantineDrawer({
             </Select>
           </div>
 
-          {/* Isolated destination preview */}
           <section className="rounded-lg border border-amber-500/30 bg-amber-50/30 p-3 dark:bg-amber-950/10">
             <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide">
               <Activity className="h-3.5 w-3.5" /> Isolated destination preview
@@ -248,18 +288,13 @@ function QuarantineDrawer({
             </div>
           </section>
 
-          {/* Notification plan */}
           <section>
             <h3 className="mb-1 text-sm font-semibold">Notification plan</h3>
             <p className="text-xs text-muted-foreground">
-              The tenant is informed: a banner is pinned on their channel dashboard (M2.1, scoped to
-              their tenant), their admin receives an email naming the reason and the reversal path,
-              and the action is written to the platform audit log. Other tenants are not notified —
-              their deliverability is unaffected.
+              The tenant is informed: a banner is pinned on their channel dashboard (M2.1, scoped to their tenant), their admin receives an email naming the reason and reversal path, and the action is written to the platform audit log.
             </p>
           </section>
 
-          {/* Reversal path */}
           <section>
             <h3 className="mb-1 text-sm font-semibold">Reversal path</h3>
             <ol className="list-decimal space-y-1 ps-5 text-xs text-muted-foreground">
@@ -271,7 +306,6 @@ function QuarantineDrawer({
 
           <Separator />
 
-          {/* Typed confirmation */}
           <div>
             <Label className="text-xs" htmlFor="quarantine-confirm">
               Type <span className="font-mono font-semibold">{phrase}</span> to confirm
@@ -289,7 +323,12 @@ function QuarantineDrawer({
             ) : null}
           </div>
 
-          <Button variant="destructive" className="w-full" disabled={!ok} onClick={() => reason && onConfirm(reason)}>
+          <Button
+            variant="destructive"
+            className="w-full"
+            disabled={!ok}
+            onClick={() => reason && onConfirm(reason)}
+          >
             <ShieldAlert className="me-1 h-4 w-4" /> Confirm quarantine
           </Button>
         </div>
@@ -304,6 +343,10 @@ function QuarantineDrawer({
 
 export function ProviderPoolPage() {
   const { user, navigate } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const actor = user?.name ?? "operator";
+
   const { providers, allocations } = useProviderPool();
   const [addOpen, setAddOpen] = useState(false);
   const [capacityOpen, setCapacityOpen] = useState(false);
@@ -317,21 +360,25 @@ export function ProviderPoolPage() {
   const reallocTarget = allocations.find((a) => a.id === reallocId) ?? null;
   const inspectedProvider = inspectedProviderId ? providerById(inspectedProviderId) ?? null : null;
 
-  const subaccountCount = (providerId: string) => allocations.filter((a) => a.providerId === providerId).length;
+  const subaccountCount = (providerId: string) =>
+    allocations.filter((a) => a.providerId === providerId).length;
+
+  const quarantinedCount = allocations.filter((a) => a.status === "quarantined").length;
 
   const changeIpPool = (alloc: Allocation, pool: string) => {
-    if (pool === alloc.ipPool) return;
-    updateAllocationIpPool(alloc.id, pool, user?.name ?? "Console operator");
+    if (isReadOnly || pool === alloc.ipPool) return;
+    updateAllocationIpPool(alloc.id, pool, actor);
     toast({
       title: "IP pool change scheduled",
-      description: `${alloc.tenant} → ${pool} applies at the next send batch — no partial-campaign split.`,
+      description: `${alloc.tenant} moved to ${pool} at the next send batch.`,
     });
   };
 
   const confirmQuarantine = (reason: QuarantineReason) => {
+    if (isReadOnly) return;
     const target = quarantineTarget;
     if (!target) return;
-    quarantineAllocation(target.tenant, reason, user?.name ?? "Console operator");
+    quarantineAllocation(target.tenant, reason, actor);
     setQuarantineId(null);
     toast({
       title: `${target.tenant} quarantined`,
@@ -340,6 +387,7 @@ export function ProviderPoolPage() {
   };
 
   const submitReallocate = (targetProviderId: string, subaccountLabel: string) => {
+    if (isReadOnly) return;
     const target = reallocTarget;
     if (!target) return;
     const destination = providerById(targetProviderId);
@@ -359,8 +407,10 @@ export function ProviderPoolPage() {
       return;
     }
 
-    const newLabel = subaccountLabel.trim() || `${destination.id.slice(4)}-${target.tenant.toLowerCase().split(" ")[0]}`;
-    reallocateAllocation(target.id, destination.id, newLabel, user?.name ?? "Console operator");
+    const newLabel =
+      subaccountLabel.trim() ||
+      `${destination.id.slice(4)}-${target.tenant.toLowerCase().split(" ")[0]}`;
+    reallocateAllocation(target.id, destination.id, newLabel, actor);
     setReallocId(null);
     toast({
       title: "Tenant reallocated",
@@ -369,9 +419,13 @@ export function ProviderPoolPage() {
   };
 
   const handleAddProvider = (name: string, kind: ProviderKind) => {
-    addProvider(name, kind, user?.name ?? "Console operator");
+    if (isReadOnly) return;
+    addProvider(name, kind, actor);
     setAddOpen(false);
-    toast({ title: "Shared provider connected", description: `${name} (${kind}) added at the platform level — subaccounts can now be allocated.` });
+    toast({
+      title: "Shared provider connected",
+      description: `${name} (${kind}) added at the platform level — subaccounts can now be allocated.`,
+    });
   };
 
   const columns: Column<Allocation>[] = [
@@ -385,7 +439,9 @@ export function ProviderPoolPage() {
           <div className="flex items-center gap-1">
             <Badge variant="secondary" className="text-[9px]">{a.plan}</Badge>
             {a.status === "quarantined" ? (
-              <StatusBadge tone="danger">Quarantined{a.quarantineReason ? ` · ${a.quarantineReason}` : ""}</StatusBadge>
+              <StatusBadge tone="danger">
+                Quarantined{a.quarantineReason ? ` · ${a.quarantineReason}` : ""}
+              </StatusBadge>
             ) : null}
           </div>
         </div>
@@ -409,6 +465,7 @@ export function ProviderPoolPage() {
     {
       key: "subaccount",
       header: "Subaccount label",
+      sortValue: (a) => a.subaccount,
       cell: (a) => <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-semibold">{a.subaccount}</code>,
     },
     {
@@ -422,7 +479,11 @@ export function ProviderPoolPage() {
       header: "IP pool",
       sortValue: (a) => a.ipPool,
       cell: (a) => (
-        <Select value={a.ipPool} onValueChange={(v) => changeIpPool(a, v)}>
+        <Select
+          value={a.ipPool}
+          disabled={isReadOnly}
+          onValueChange={(v) => changeIpPool(a, v)}
+        >
           <SelectTrigger className="h-7 w-[140px] text-xs" aria-label={`IP pool for ${a.tenant}`}>
             <SelectValue />
           </SelectTrigger>
@@ -451,22 +512,37 @@ export function ProviderPoolPage() {
       header: "Actions",
       cell: (a) => (
         <div className="flex flex-wrap items-center gap-1">
-          <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" aria-label={`Reallocate ${a.tenant}`} onClick={() => setReallocId(a.id)}>
-            <ArrowRightLeft className="h-3 w-3" /> Reallocate
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-[10px]"
+            disabled={isReadOnly}
+            aria-label={`Reallocate ${a.tenant}`}
+            onClick={() => setReallocId(a.id)}
+          >
+            <ArrowRightLeft className="me-1 h-3 w-3" /> Reallocate
           </Button>
           {a.status === "quarantined" ? (
             <Button
               size="sm"
               variant="ghost"
               className="h-7 px-2 text-[10px]"
+              disabled={isReadOnly}
               aria-label={`Release ${a.tenant} from quarantine`}
               onClick={() => setReleaseTarget(a)}
             >
-              <CheckCircle2 className="h-3 w-3" /> Release
+              <CheckCircle2 className="me-1 h-3 w-3" /> Release
             </Button>
           ) : (
-            <Button size="sm" variant="destructive" className="h-7 px-2 text-[10px]" aria-label={`Quarantine ${a.tenant}`} onClick={() => setQuarantineId(a.id)}>
-              <ShieldAlert className="h-3 w-3" /> Quarantine
+            <Button
+              size="sm"
+              variant="destructive"
+              className="h-7 px-2 text-[10px]"
+              disabled={isReadOnly}
+              aria-label={`Quarantine ${a.tenant}`}
+              onClick={() => setQuarantineId(a.id)}
+            >
+              <ShieldAlert className="me-1 h-3 w-3" /> Quarantine
             </Button>
           )}
         </div>
@@ -548,14 +624,15 @@ export function ProviderPoolPage() {
     tier: SaasPlanTier,
     nextMode: TierAccessMode,
   ) => {
+    if (isReadOnly) return;
     updateTierByokPolicy(category, tier, nextMode);
     const catLabel = INTEGRATION_CATEGORIES.find((c) => c.id === category)?.label ?? category;
     recordAudit({
-      actor: user?.name ?? "Console operator",
+      actor,
       action: "Updated BYOK tier policy",
       target: `integration_connector:${category}`,
       severity: "info",
-      detail: `${catLabel} (${tier}) → ${TIER_ACCESS_LABELS[nextMode]} (broadcast via pfaas-integrations-sync)`,
+      detail: `${catLabel} (${tier}) set to ${TIER_ACCESS_LABELS[nextMode]} (broadcast via pfaas-integrations-sync)`,
     });
     toast({
       title: "BYOK Tier Policy Updated",
@@ -564,6 +641,7 @@ export function ProviderPoolPage() {
   };
 
   const handleSaveTenantOverride = () => {
+    if (isReadOnly) return;
     if (!ovrReason.trim()) {
       toast({
         title: "Justification required",
@@ -584,14 +662,14 @@ export function ProviderPoolPage() {
       category: ovrCategory,
       accessMode: ovrMode,
       reason: ovrReason.trim(),
-      updatedBy: user?.name ?? "Console operator",
+      updatedBy: actor,
     });
     recordAudit({
-      actor: user?.name ?? "Console operator",
+      actor,
       action: "Updated BYOK tier policy",
       target: `integration_connector:${ovrTenantId}:${ovrCategory}`,
       severity: "warning",
-      detail: `Per-tenant override for ${tenantName} (${ovrCategory}) → ${TIER_ACCESS_LABELS[ovrMode]} · Reason: ${ovrReason.trim()}`,
+      detail: `Per-tenant override for ${tenantName} (${ovrCategory}) set to ${TIER_ACCESS_LABELS[ovrMode]} · Reason: ${ovrReason.trim()}`,
     });
     toast({
       title: "Per-tenant override saved",
@@ -602,9 +680,10 @@ export function ProviderPoolPage() {
   };
 
   const handleDeleteOverride = (id: string, tenantName: string, category: string) => {
+    if (isReadOnly) return;
     removeTenantByokOverride(id);
     recordAudit({
-      actor: user?.name ?? "Console operator",
+      actor,
       action: "Updated BYOK tier policy",
       target: `integration_connector:${category}`,
       severity: "info",
@@ -616,27 +695,170 @@ export function ProviderPoolPage() {
     });
   };
 
+  const handleExportCsv = () => {
+    exportToCsv(
+      filteredMatrixCategories,
+      [
+        { key: "order", header: "Order", value: (c) => c.order },
+        { key: "label", header: "Category", value: (c) => c.label },
+        { key: "ownership", header: "Ownership Policy", value: (c) => c.ownershipPolicy },
+        { key: "starter", header: "Starter", value: (c) => byokPolicy.tierMatrix[c.id]?.starter ?? "pool_only" },
+        { key: "growth", header: "Growth", value: (c) => byokPolicy.tierMatrix[c.id]?.growth ?? "pool_only" },
+        { key: "enterprise", header: "Enterprise", value: (c) => byokPolicy.tierMatrix[c.id]?.enterprise ?? "pool_only" },
+      ],
+      "provider-pool-byok-matrix.csv",
+    );
+  };
+
   return (
-    <Page>
-      <PageHeader
-        title="Provider Pool & BYOK Governance"
-        description={`Govern ${INTEGRATION_CATEGORIES.length}-category SaaS tier BYOK entitlements (${BYOK_PROVIDER_CATALOG.length} providers across ${OPERATIONAL_PILLARS.length} pillars), per-tenant exceptions, and shared ESP/SMS/WhatsApp subaccount pools.`}
-        icon={Network}
-        actions={
-          <>
-            <Button size="sm" variant="outline" onClick={() => setOverrideDrawerOpen(true)}>
-              <UserCheck className="me-1 h-4 w-4" /> Per-Tenant Override
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  quarantinedCount > 0
+                    ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                    : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    quarantinedCount > 0
+                      ? "bg-amber-600 dark:bg-amber-400"
+                      : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {quarantinedCount > 0
+                  ? `${quarantinedCount} subaccount${quarantinedCount === 1 ? "" : "s"} quarantined`
+                  : `${providers.length} shared pools healthy`}
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Provider Pool &amp; BYOK Governance
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Govern {INTEGRATION_CATEGORIES.length}-category SaaS tier BYOK entitlements ({BYOK_PROVIDER_CATALOG.length} providers across {OPERATIONAL_PILLARS.length} pillars), per-tenant exceptions, and shared subaccount pools.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
             </Button>
-            <Button size="sm" onClick={() => setAddOpen(true)}>
-              <Plus className="me-1 h-4 w-4" /> Add shared provider
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setCapacityOpen(true)}>
-              <Settings2 className="me-1 h-4 w-4" /> Capacity settings
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isReadOnly}
+              onClick={() => setOverrideDrawerOpen(true)}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <UserCheck className="h-3.5 w-3.5" /> Per-Tenant Override
             </Button>
-          </>
-        }
-      />
-      <PageContent>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isReadOnly}
+              onClick={() => setCapacityOpen(true)}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Settings2 className="h-3.5 w-3.5" /> Capacity
+            </Button>
+            <Button
+              size="sm"
+              disabled={isReadOnly}
+              onClick={() => setAddOpen(true)}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Provider
+            </Button>
+          </div>
+        </header>
+
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Provider pool summary metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">BYOK Categories</span>
+              <Layers className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {INTEGRATION_CATEGORIES.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+              {BYOK_PROVIDER_CATALOG.length} canonical providers
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Tenant Overrides</span>
+              <UserCheck className="h-4 w-4 shrink-0 text-sky-700 dark:text-sky-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {byokPolicy.tenantOverrides.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Active per-firm exceptions</p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Shared Pools</span>
+              <Network className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {providers.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+              {allocations.length} subaccount allocations
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Quarantined</span>
+              <ShieldAlert className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {quarantinedCount}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Require 2-operator release</p>
+          </div>
+        </section>
+
         <PageAsyncBoundary
           loading={false}
           error={undefined}
@@ -644,14 +866,14 @@ export function ProviderPoolPage() {
           hasData={true}
           loadingLabel="Loading provider pool…"
         >
-          <div className="mb-4 flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-0.5">
               <p className="font-semibold text-foreground">
                 How External Integrations Work (3-Surface Architecture)
               </p>
               <p className="text-muted-foreground">
                 <strong>1. Provider Pool &amp; BYOK Matrix (this page):</strong> set SaaS tier rules (Pure BYOK vs. Shared Pool).{" "}
-                <strong>2. Integrations → Tenant Setup:</strong> configure keys for a specific tenant (e.g., SendGrid) or copy their setup link.{" "}
+                <strong>2. Integrations / Tenant Setup:</strong> configure keys for a specific tenant (e.g., SendGrid) or copy their setup link.{" "}
                 <strong>3. Provider Registry:</strong> rotate Master Pooled keys &amp; trip circuit breakers.
               </p>
             </div>
@@ -664,6 +886,7 @@ export function ProviderPoolPage() {
               </Button>
             </div>
           </div>
+
           <Tabs defaultValue="byok-matrix" className="space-y-4">
             <TabsList>
               <TabsTrigger value="byok-matrix" className="gap-1.5">
@@ -676,12 +899,12 @@ export function ProviderPoolPage() {
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="byok-matrix" className="space-y-4 mt-0">
+            <TabsContent value="byok-matrix" className="mt-0 space-y-4">
               <Card>
                 <CardHeader className="flex flex-col gap-3 pb-3">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <CardTitle className="flex items-center gap-2 text-base">
+                      <CardTitle className="flex items-center gap-2 font-serif text-base">
                         <KeyRound className="h-4 w-4 text-primary" />
                         <span>SaaS Tier BYOK Governance Matrix</span>
                       </CardTitle>
@@ -697,7 +920,13 @@ export function ProviderPoolPage() {
                         className="h-8 w-48 text-xs"
                         aria-label="Filter BYOK governance categories"
                       />
-                      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setOverrideDrawerOpen(true)}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        disabled={isReadOnly}
+                        onClick={() => setOverrideDrawerOpen(true)}
+                      >
                         <UserCheck className="me-1.5 h-3.5 w-3.5" />
                         Overrides ({byokPolicy.tenantOverrides.length})
                       </Button>
@@ -763,7 +992,7 @@ export function ProviderPoolPage() {
                           <SelectItem value="3" className="text-xs">Wave 3</SelectItem>
                         </SelectContent>
                       </Select>
-                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                      <span className="text-[11px] tabular-nums text-muted-foreground">
                         Showing {filteredMatrixCategories.length} of {INTEGRATION_CATEGORIES.length}
                       </span>
                     </div>
@@ -774,11 +1003,11 @@ export function ProviderPoolPage() {
                     <table className="w-full text-xs">
                       <thead>
                         <tr className="border-b bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
-                          <th className="px-4 py-2.5">Category &amp; Catalog Coverage</th>
-                          <th className="px-4 py-2.5">Ownership Model</th>
-                          <th className="px-4 py-2.5">Starter Tier</th>
-                          <th className="px-4 py-2.5">Growth Tier</th>
-                          <th className="px-4 py-2.5">Enterprise Tier</th>
+                          <th className="px-4 py-2.5 text-start">Category &amp; Catalog Coverage</th>
+                          <th className="px-4 py-2.5 text-start">Ownership Model</th>
+                          <th className="px-4 py-2.5 text-start">Starter Tier</th>
+                          <th className="px-4 py-2.5 text-start">Growth Tier</th>
+                          <th className="px-4 py-2.5 text-start">Enterprise Tier</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y">
@@ -788,10 +1017,10 @@ export function ProviderPoolPage() {
                           const waves = Array.from(categoryWavesMap.get(cat.id) ?? []).sort();
                           const row = byokPolicy.tierMatrix[cat.id];
                           return (
-                            <tr key={cat.id} className="hover:bg-muted/20 transition-colors">
+                            <tr key={cat.id} className="transition-colors hover:bg-muted/20">
                               <td className="px-4 py-2.5">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums w-5">
+                                  <span className="w-5 font-mono text-[10px] tabular-nums text-muted-foreground">
                                     {String(cat.order).padStart(2, "0")}
                                   </span>
                                   <div>
@@ -820,6 +1049,7 @@ export function ProviderPoolPage() {
                                   <td key={tier} className="px-4 py-2.5">
                                     <Select
                                       value={val}
+                                      disabled={isReadOnly}
                                       onValueChange={(v) =>
                                         handleTierPolicyChange(cat.id, tier, v as TierAccessMode)
                                       }
@@ -860,12 +1090,20 @@ export function ProviderPoolPage() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between pb-3">
                   <div>
-                    <CardTitle className="text-sm font-semibold">Active Per-Tenant BYOK Exceptions</CardTitle>
+                    <CardTitle className="font-serif text-sm font-semibold">
+                      Active Per-Tenant BYOK Exceptions
+                    </CardTitle>
                     <CardDescription className="text-xs">
                       Targeted overrides unlocking or restricting BYOK categories for specific prop firms.
                     </CardDescription>
                   </div>
-                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOverrideDrawerOpen(true)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    disabled={isReadOnly}
+                    onClick={() => setOverrideDrawerOpen(true)}
+                  >
                     <Plus className="me-1 h-3.5 w-3.5" /> Add Override
                   </Button>
                 </CardHeader>
@@ -900,6 +1138,7 @@ export function ProviderPoolPage() {
                           <Button
                             size="sm"
                             variant="ghost"
+                            disabled={isReadOnly}
                             className="h-7 px-2 text-xs text-destructive hover:text-destructive"
                             onClick={() => handleDeleteOverride(ovr.id, ovr.tenantName, ovr.category)}
                           >
@@ -913,7 +1152,7 @@ export function ProviderPoolPage() {
               </Card>
             </TabsContent>
 
-            <TabsContent value="shared-pool" className="space-y-4 mt-0">
+            <TabsContent value="shared-pool" className="mt-0 space-y-4">
               <div className="rounded-lg border border-muted bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
                 <strong className="text-foreground">Legacy Shared Subaccounts:</strong> Pure BYOK categories (like Email/SendGrid) default to tenant-owned keys in Tab 1. Use this tab only if you operate optional legacy shared SendGrid/Twilio/WhatsApp subaccount pools with IP isolation and reputation quarantine.
               </div>
@@ -923,14 +1162,13 @@ export function ProviderPoolPage() {
                   title="No shared providers"
                   description="Connect a shared SendGrid, Twilio or WhatsApp business account to isolate tenants into subaccounts with per-tenant quotas, IP pools and reputation quarantine."
                   action={
-                    <Button size="sm" onClick={() => setAddOpen(true)}>
+                    <Button size="sm" disabled={isReadOnly} onClick={() => setAddOpen(true)}>
                       <Plus className="me-1 h-4 w-4" /> Add shared provider
                     </Button>
                   }
                 />
               ) : (
                 <>
-                  {/* Provider cards */}
                   <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {providers.map((p) => {
                       const Icon = kindMeta[p.kind].icon;
@@ -963,14 +1201,13 @@ export function ProviderPoolPage() {
                                 </div>
                                 <div className="flex items-center justify-between">
                                   <span className="text-muted-foreground">Quota</span>
-                                  <span className="font-semibold tabular-nums">{p.quotaUsed.toLocaleString()} / {p.quotaTotal.toLocaleString()}</span>
+                                  <span className="font-semibold tabular-nums">
+                                    {p.quotaUsed.toLocaleString()} / {p.quotaTotal.toLocaleString()}
+                                  </span>
                                 </div>
                                 <div className="flex items-center justify-between">
                                   <span className="text-muted-foreground">Aggregate health</span>
-                                  <span
-                                    className="font-semibold tabular-nums"
-                                    style={{ color: repTone(p.health) }}
-                                  >
+                                  <span className={cn("font-semibold tabular-nums", repTextClass(p.health))}>
                                     {p.health}% {repLabel(p.health)}
                                   </span>
                                 </div>
@@ -991,11 +1228,10 @@ export function ProviderPoolPage() {
                     })}
                   </div>
 
-                  {/* Allocations table */}
                   <Card>
                     <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between">
-                        <h2 className="text-base font-semibold">Tenant allocations</h2>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h2 className="font-serif text-base font-semibold">Tenant allocations</h2>
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                           <AlertTriangle className="h-3.5 w-3.5" /> IP changes apply at batch boundaries
                         </span>
@@ -1022,11 +1258,11 @@ export function ProviderPoolPage() {
         </PageAsyncBoundary>
       </PageContent>
 
-      {/* ── Per-Tenant BYOK Override Drawer ───────────────────── */}
+      {/* Per-Tenant BYOK Override Drawer */}
       <Sheet open={overrideDrawerOpen} onOpenChange={setOverrideDrawerOpen}>
         <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           <SheetHeader>
-            <SheetTitle className="flex items-center gap-2">
+            <SheetTitle className="flex items-center gap-2 font-serif">
               <UserCheck className="h-4 w-4 text-primary" />
               Per-Tenant BYOK Override
             </SheetTitle>
@@ -1103,14 +1339,14 @@ export function ProviderPoolPage() {
               />
             </div>
 
-            <Button className="w-full" onClick={handleSaveTenantOverride}>
+            <Button className="w-full" disabled={isReadOnly} onClick={handleSaveTenantOverride}>
               Apply Override &amp; Broadcast Live
             </Button>
           </div>
         </SheetContent>
       </Sheet>
 
-      {/* ── Quarantine drawer ─────────────────────────────────── */}
+      {/* Quarantine drawer */}
       {quarantineTarget ? (
         <QuarantineDrawer
           key={`q-${quarantineTarget.id}`}
@@ -1121,7 +1357,7 @@ export function ProviderPoolPage() {
         />
       ) : null}
 
-      {/* ── Reallocate dialog ─────────────────────────────────── */}
+      {/* Reallocate dialog */}
       {reallocTarget ? (
         <ReallocateDialog
           key={`r-${reallocTarget.id}`}
@@ -1133,54 +1369,94 @@ export function ProviderPoolPage() {
         />
       ) : null}
 
-      {/* ── Add shared provider ───────────────────────────────── */}
+      {/* Add shared provider */}
       <AddProviderDialog open={addOpen} onClose={() => setAddOpen(false)} onAdd={handleAddProvider} />
 
-      {/* ── Capacity settings ─────────────────────────────────── */}
-      <CapacityDialog open={capacityOpen} onClose={() => setCapacityOpen(false)} />
+      {/* Persisted capacity settings */}
+      <CapacityDialog
+        open={capacityOpen}
+        providers={providers}
+        allocations={allocations}
+        actor={actor}
+        onClose={() => setCapacityOpen(false)}
+      />
 
-      <AlertDialog
+      {/* Release from quarantine — 2-operator approval via SensitiveActionDialog */}
+      <SensitiveActionDialog
         open={releaseTarget !== null}
         onOpenChange={(open) => !open && setReleaseTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Release {releaseTarget?.tenant} from quarantine?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Returns {releaseTarget?.tenant} ({releaseTarget?.subaccount}) back to the shared pool after confirming 7 clean sending days.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!releaseTarget) return;
-                releaseAllocation(releaseTarget.tenant, user?.name ?? "Console operator");
-                toast({
-                  title: "Released from quarantine",
-                  description: `${releaseTarget.tenant} returned to the shared pool after 7 clean days.`,
-                });
-                setReleaseTarget(null);
-              }}
-            >
-              Release to shared pool
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        actionKey="provider_pool.release"
+        twoOperator
+        requireReason
+        title={
+          releaseTarget
+            ? `Release ${releaseTarget.tenant} from quarantine`
+            : "Release from quarantine"
+        }
+        consequence="Returns this tenant's subaccount traffic back to the shared IP pool. Requires 2-operator approval after confirming 7 clean sending days."
+        blastRadius={
+          releaseTarget
+            ? [
+                `Subaccount: ${releaseTarget.subaccount}`,
+                `Current IP pool: ${releaseTarget.ipPool} (returns to shared-us-east)`,
+                "Queued in Approval Center until a second operator signs off",
+              ]
+            : undefined
+        }
+        beforeState={
+          releaseTarget
+            ? {
+                tenant: releaseTarget.tenant,
+                status: releaseTarget.status,
+                ipPool: releaseTarget.ipPool,
+                reason: releaseTarget.quarantineReason ?? "none",
+              }
+            : undefined
+        }
+        afterState={
+          releaseTarget
+            ? {
+                tenant: releaseTarget.tenant,
+                status: "active",
+                ipPool: "shared-us-east",
+              }
+            : undefined
+        }
+        approvalPayload={
+          releaseTarget ? { tenant: releaseTarget.tenant } : undefined
+        }
+        onExecute={(reason) => {
+          if (!releaseTarget) return;
+          releaseAllocation(releaseTarget.tenant, actor, reason);
+          toast({
+            title: "Released from quarantine",
+            description: `${releaseTarget.tenant} returned to the shared pool.`,
+          });
+          setReleaseTarget(null);
+        }}
+        onApprovalInitiated={() => {
+          if (!releaseTarget) return;
+          toast({
+            title: "Release queued for 2-operator approval",
+            description: `${releaseTarget.tenant} awaits second-operator sign-off in Approval Center.`,
+          });
+          setReleaseTarget(null);
+        }}
+      />
 
+      {/* Inspect provider Sheet */}
       <Sheet
         open={inspectedProvider !== null}
         onOpenChange={(open) => !open && setInspectedProviderId(null)}
       >
-        <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
+        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
           {inspectedProvider && (() => {
             const subs = allocations.filter((a) => a.providerId === inspectedProvider.id);
             const free = Math.max(0, inspectedProvider.quotaTotal - inspectedProvider.quotaUsed);
             return (
               <>
                 <SheetHeader>
-                  <SheetTitle>{inspectedProvider.name}</SheetTitle>
+                  <SheetTitle className="font-serif">{inspectedProvider.name}</SheetTitle>
                   <SheetDescription>
                     {inspectedProvider.kind} · {subs.length} allocated subaccount(s) · {free.toLocaleString()} free quota
                   </SheetDescription>
@@ -1193,28 +1469,35 @@ export function ProviderPoolPage() {
                     </div>
                     <div className="rounded-md border p-2.5">
                       <p className="text-muted-foreground">Used / Cap</p>
-                      <p className="font-mono font-semibold">{inspectedProvider.quotaUsed.toLocaleString()} / {inspectedProvider.quotaTotal.toLocaleString()}</p>
+                      <p className="font-mono font-semibold tabular-nums">
+                        {inspectedProvider.quotaUsed.toLocaleString()} / {inspectedProvider.quotaTotal.toLocaleString()}
+                      </p>
                     </div>
                     <div className="rounded-md border p-2.5">
                       <p className="text-muted-foreground">Health</p>
-                      <p className="font-semibold">{inspectedProvider.health}%</p>
+                      <p className="font-semibold tabular-nums">{inspectedProvider.health}%</p>
                     </div>
                   </div>
                   <div className="space-y-2">
                     <h4 className="font-semibold uppercase tracking-wide text-muted-foreground">Subaccounts in pool</h4>
                     {subs.length === 0 ? (
-                      <p className="rounded-md border p-3 text-muted-foreground">No tenants currently allocated to this provider.</p>
+                      <p className="rounded-md border p-3 text-muted-foreground">
+                        No tenants currently allocated to this provider.
+                      </p>
                     ) : (
                       subs.map((a) => (
                         <div key={a.id} className="flex items-center justify-between rounded-md border p-2.5">
                           <div>
-                            <p className="font-medium">{a.tenant} <span className="font-mono text-muted-foreground">({a.subaccount})</span></p>
+                            <p className="font-medium">
+                              {a.tenant} <span className="font-mono text-muted-foreground">({a.subaccount})</span>
+                            </p>
                             <p className="text-muted-foreground">Pool: {a.ipPool} · Rep {a.reputation}</p>
                           </div>
                           <div className="flex items-center gap-1.5">
                             <Button
                               size="sm"
                               variant="outline"
+                              disabled={isReadOnly}
                               onClick={() => {
                                 setInspectedProviderId(null);
                                 setReallocId(a.id);
@@ -1226,6 +1509,7 @@ export function ProviderPoolPage() {
                               <Button
                                 size="sm"
                                 variant="ghost"
+                                disabled={isReadOnly}
                                 onClick={() => {
                                   setInspectedProviderId(null);
                                   setReleaseTarget(a);
@@ -1237,6 +1521,7 @@ export function ProviderPoolPage() {
                               <Button
                                 size="sm"
                                 variant="destructive"
+                                disabled={isReadOnly}
                                 onClick={() => {
                                   setInspectedProviderId(null);
                                   setQuarantineId(a.id);
@@ -1261,7 +1546,7 @@ export function ProviderPoolPage() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Reallocate dialog — failure path rolls back + incident entry        */
+/* Reallocate dialog                                                   */
 /* ------------------------------------------------------------------ */
 
 function ReallocateDialog({
@@ -1290,10 +1575,11 @@ function ReallocateDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><ArrowRightLeft className="h-4 w-4" /> Reallocate {allocation.tenant}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2 font-serif">
+            <ArrowRightLeft className="h-4 w-4" /> Reallocate {allocation.tenant}
+          </DialogTitle>
           <DialogDescription>
-            Move this tenant&apos;s subaccount to another shared provider. The change takes effect at
-            the next batch boundary so campaigns are never split mid-send.
+            Move this tenant&apos;s subaccount to another shared provider. The change takes effect at the next batch boundary so campaigns are never split mid-send.
           </DialogDescription>
         </DialogHeader>
 
@@ -1301,7 +1587,9 @@ function ReallocateDialog({
           <div>
             <Label className="text-xs">Target provider</Label>
             <Select value={providerId} onValueChange={setProviderId}>
-              <SelectTrigger className="mt-1 w-full"><SelectValue placeholder="Provider" /></SelectTrigger>
+              <SelectTrigger className="mt-1 w-full">
+                <SelectValue placeholder="Provider" />
+              </SelectTrigger>
               <SelectContent>
                 {providers.map((p) => (
                   <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
@@ -1321,11 +1609,18 @@ function ReallocateDialog({
             />
           </div>
 
-          <div className={cn("rounded-md border px-3 py-2 text-xs", capacityOk ? "border-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/10" : "border-rose-500/30 bg-rose-50/40 dark:bg-rose-950/20")}>
-            <p className="font-medium">
+          <div
+            className={cn(
+              "rounded-md border px-3 py-2 text-xs",
+              capacityOk
+                ? "border-emerald-500/30 bg-emerald-50/30 dark:bg-emerald-950/10"
+                : "border-rose-500/30 bg-rose-50/40 dark:bg-rose-950/20",
+            )}
+          >
+            <p className="font-medium tabular-nums">
               Free capacity on {destination?.name}: {free.toLocaleString()}
             </p>
-            <p className="mt-0.5 text-muted-foreground">
+            <p className="mt-0.5 text-muted-foreground tabular-nums">
               Required for {allocation.tenant}: {allocation.quotaUsed.toLocaleString()}.
               {!capacityOk ? " Exceeds free capacity — this reallocation will be rejected and rolled back." : ""}
             </p>
@@ -1334,7 +1629,9 @@ function ReallocateDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => onConfirm(providerId, label)}>{capacityOk ? "Reallocate" : "Attempt reallocation"}</Button>
+          <Button onClick={() => onConfirm(providerId, label)}>
+            {capacityOk ? "Reallocate" : "Attempt reallocation"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -1342,7 +1639,7 @@ function ReallocateDialog({
 }
 
 /* ------------------------------------------------------------------ */
-/* Add shared provider + capacity settings                             */
+/* Add shared provider + persisted capacity settings                   */
 /* ------------------------------------------------------------------ */
 
 function AddProviderDialog({
@@ -1360,20 +1657,32 @@ function AddProviderDialog({
   const ok = label.trim().length >= 3;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) { setLabel(""); setShowError(false); onClose(); } }}>
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) {
+          setLabel("");
+          setShowError(false);
+          onClose();
+        }
+      }}
+    >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Plus className="h-4 w-4" /> Add shared provider</DialogTitle>
+          <DialogTitle className="flex items-center gap-2 font-serif">
+            <Plus className="h-4 w-4" /> Add shared provider
+          </DialogTitle>
           <DialogDescription>
-            Opens the M1-style connection flow at the platform level: authenticate the master
-            account, then allocate isolated subaccounts per tenant.
+            Opens the connection flow at the platform level: authenticate the master account, then allocate isolated subaccounts per tenant.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div>
             <Label className="text-xs">Provider type</Label>
             <Select value={kind} onValueChange={(v) => setKind(v as ProviderKind)}>
-              <SelectTrigger className="mt-1 w-full"><SelectValue placeholder="Provider type" /></SelectTrigger>
+              <SelectTrigger className="mt-1 w-full">
+                <SelectValue placeholder="Provider type" />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="Email">Email (SendGrid / Amazon SES)</SelectItem>
                 <SelectItem value="SMS">SMS (Twilio)</SelectItem>
@@ -1390,49 +1699,151 @@ function AddProviderDialog({
               placeholder="e.g. SendGrid — shared business (EU)"
               className="mt-1"
             />
-            {showError && !ok ? <p className="mt-1 text-xs text-destructive">Give the account a label (at least 3 characters).</p> : null}
+            {showError && !ok ? (
+              <p className="mt-1 text-xs text-destructive">
+                Give the account a label (at least 3 characters).
+              </p>
+            ) : null}
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => { setShowError(true); if (ok) onAdd(label.trim(), kind); }}>Connect provider</Button>
+          <Button
+            onClick={() => {
+              setShowError(true);
+              if (ok) onAdd(label.trim(), kind);
+            }}
+          >
+            Connect provider
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-function CapacityDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [dailyCap, setDailyCap] = useState("2500000");
-  const [warmupDays, setWarmupDays] = useState("14");
-  const [maxSubs, setMaxSubs] = useState("50");
+function CapacityDialog({
+  open,
+  providers,
+  allocations,
+  actor,
+  onClose,
+}: {
+  open: boolean;
+  providers: Provider[];
+  allocations: Allocation[];
+  actor: string;
+  onClose: () => void;
+}) {
+  const [providerCaps, setProviderCaps] = useState<Record<string, string>>({});
+  const [allocQuotas, setAllocQuotas] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!open) return;
+    const nextP: Record<string, string> = {};
+    for (const p of providers) nextP[p.id] = String(p.quotaTotal);
+    setProviderCaps(nextP);
+
+    const nextA: Record<string, string> = {};
+    for (const a of allocations) nextA[a.id] = String(a.quotaAssigned);
+    setAllocQuotas(nextA);
+  }, [open, providers, allocations]);
+
+  const handleSave = () => {
+    let changes = 0;
+    for (const p of providers) {
+      const parsed = Number(providerCaps[p.id]);
+      if (Number.isFinite(parsed) && parsed > 0 && Math.round(parsed) !== p.quotaTotal) {
+        updateProviderCapacity(p.id, parsed, actor, "Updated via Provider Pool capacity settings");
+        changes += 1;
+      }
+    }
+    for (const a of allocations) {
+      const parsed = Number(allocQuotas[a.id]);
+      if (Number.isFinite(parsed) && parsed > 0 && Math.round(parsed) !== a.quotaAssigned) {
+        updateAllocationQuota(a.id, parsed, actor, "Updated via Provider Pool capacity settings");
+        changes += 1;
+      }
+    }
+    onClose();
+    toast({
+      title: changes > 0 ? "Capacity settings persisted" : "No changes detected",
+      description:
+        changes > 0
+          ? `Updated ${changes} provider/subaccount quota${changes === 1 ? "" : "s"} in store and audit log.`
+          : "All pool and subaccount quotas match persisted values.",
+    });
+  };
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Settings2 className="h-4 w-4" /> Capacity settings</DialogTitle>
-          <DialogDescription>Pool-wide guardrails applied to every shared provider.</DialogDescription>
+          <DialogTitle className="flex items-center gap-2 font-serif">
+            <Settings2 className="h-4 w-4" /> Capacity settings
+          </DialogTitle>
+          <DialogDescription>
+            Persist master pool capacity and per-tenant subaccount quotas directly to the provider pool store. Values cannot drop below current usage.
+          </DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
-          <div>
-            <Label className="text-xs" htmlFor="cap-daily">Global daily send cap</Label>
-            <Input id="cap-daily" type="number" value={dailyCap} onChange={(e) => setDailyCap(e.target.value)} className="mt-1 tabular-nums" />
+
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Master Pool Quotas
+            </p>
+            {providers.map((p) => (
+              <div key={p.id} className="flex items-center justify-between gap-3 rounded-md border p-2.5 text-xs">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{p.name}</p>
+                  <p className="text-[10px] tabular-nums text-muted-foreground">
+                    Used: {p.quotaUsed.toLocaleString()}
+                  </p>
+                </div>
+                <Input
+                  type="number"
+                  min={p.quotaUsed}
+                  aria-label={`${p.name} capacity`}
+                  value={providerCaps[p.id] ?? String(p.quotaTotal)}
+                  onChange={(e) => setProviderCaps((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                  className="h-8 w-32 font-mono text-xs tabular-nums"
+                />
+              </div>
+            ))}
           </div>
-          <div>
-            <Label className="text-xs" htmlFor="cap-warmup">New subaccount warmup (days)</Label>
-            <Input id="cap-warmup" type="number" value={warmupDays} onChange={(e) => setWarmupDays(e.target.value)} className="mt-1 tabular-nums" />
-          </div>
-          <div>
-            <Label className="text-xs" htmlFor="cap-subs">Max subaccounts per provider</Label>
-            <Input id="cap-subs" type="number" value={maxSubs} onChange={(e) => setMaxSubs(e.target.value)} className="mt-1 tabular-nums" />
+
+          <Separator />
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Tenant Subaccount Quotas
+            </p>
+            {allocations.map((a) => (
+              <div key={a.id} className="flex items-center justify-between gap-3 rounded-md border p-2.5 text-xs">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">
+                    {a.tenant} <span className="font-mono text-muted-foreground">({a.subaccount})</span>
+                  </p>
+                  <p className="text-[10px] tabular-nums text-muted-foreground">
+                    Used: {a.quotaUsed.toLocaleString()}
+                  </p>
+                </div>
+                <Input
+                  type="number"
+                  min={a.quotaUsed}
+                  aria-label={`${a.tenant} quota`}
+                  value={allocQuotas[a.id] ?? String(a.quotaAssigned)}
+                  onChange={(e) => setAllocQuotas((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                  className="h-8 w-32 font-mono text-xs tabular-nums"
+                />
+              </div>
+            ))}
           </div>
         </div>
+
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={() => { onClose(); toast({ title: "Capacity settings saved", description: `Daily cap ${Number(dailyCap).toLocaleString()} · warmup ${warmupDays}d · max ${maxSubs} subaccounts per provider.` }); }}>
-            Save settings
-          </Button>
+          <Button onClick={handleSave}>Save &amp; persist quotas</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

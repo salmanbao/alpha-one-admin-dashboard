@@ -5,7 +5,7 @@ import { usePlatform } from "@/lib/platform/platform-context";
 import { can } from "@/lib/platform/permission-engine";
 import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { PageAsyncBoundary } from "@/components/platform/guards";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,11 +24,13 @@ import {
   Activity,
   ArrowRight,
   Compass,
+  Lock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import {
   readCompletedSteps,
+  isStepComplete,
   toggleStep as toggleStepStore,
   resetOnboarding,
   useOnboardingVersion,
@@ -52,36 +54,44 @@ interface QuickDirectoryEntry {
 const QUICK_DIRECTORY: QuickDirectoryEntry[] = [
   { label: "Tenant Detail", via: "Tenants list row click", viewId: "tenants", permission: "platform.tenants.read" },
   { label: "Provisioning Queue", via: "Create Tenant / Tenant Detail", viewId: "create-tenant", permission: "platform.tenants.manage" },
-  { label: "Platform Staff & Directory", via: "Platform Staff", viewId: "platform-staff", permission: "platform.staff.manage" },
-  { label: "Platform Roles & Permissions", via: "Platform Roles", viewId: "platform-roles", permission: "platform.roles.manage" },
-  { label: "Module Settings", via: "Service Catalog cards", viewId: "module-catalog", permission: "platform.modules.manage" },
+  { label: "Platform Staff & Directory", via: "Platform Staff", viewId: "platform-staff", permission: "platform.governance.manage" },
+  { label: "Platform Roles & Permissions", via: "Platform Roles", viewId: "platform-roles", permission: "platform.governance.manage" },
+  { label: "Module Settings", via: "Service Catalog cards", viewId: "module-catalog", permission: "platform.config.manage" },
   { label: "Platform Audit Log", via: "Audit & Compliance", viewId: "platform-audit", permission: "platform.audit.read" },
-  { label: "Tenant View-As", via: "Support & Diagnostics", viewId: "tenant-view-as", permission: "platform.tenants.read" },
+  { label: "Tenant View-As", via: "Support & Diagnostics", viewId: "tenant-view-as", permission: "platform.tenants.impersonate" },
   { label: "Role Workspace Overview", via: "Platform Overview", viewId: "super-overview" },
 ];
 
 export function GettingStartedPage() {
+  const { navigate, user } = usePlatform();
+  const operatorId = user?.id;
+  const actor = user?.name ?? "operator";
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+
   const {
     data: hydrated,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
+  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 250 }), []);
+
   useOnboardingVersion();
-  const completed: readonly string[] = readCompletedSteps();
+  const completed: readonly string[] = readCompletedSteps(operatorId);
   const progress = Math.round((completed.length / STEPS.length) * 100);
   const completedCount = completed.length;
   const remainingMinutes = Math.max(0, (STEPS.length - completedCount) * 8);
-  const milestones = STEPS.map((s) => ({ label: s.label, done: completed.includes(s.id) }));
-  const { navigate, user } = usePlatform();
-  const roleProfile = getRoleWorkspaceProfile(user);
+  const milestones = STEPS.map((s) => ({
+    label: s.label,
+    done: isStepComplete(s.id, operatorId),
+  }));
 
   const accessibleDirectory = QUICK_DIRECTORY.filter(
     (entry) => !entry.permission || can(entry.permission, user),
   );
 
   const resumeTour = () => {
-    const next = STEPS.find((s) => !completed.includes(s.id));
+    const next = STEPS.find((s) => !isStepComplete(s.id, operatorId));
     if (!next) {
       toast({ title: "All steps complete", description: "Every onboarding step is marked done." });
       return;
@@ -91,38 +101,96 @@ export function GettingStartedPage() {
   };
 
   const toggleStep = (id: string) => {
-    const next = toggleStepStore(id);
+    const next = toggleStepStore(id, actor, operatorId);
     const nowDone = next.includes(id as (typeof next)[number]);
     toast({
       title: "Step updated",
-      description: `${STEPS.find((s) => s.id === id)?.label ?? id} marked ${nowDone ? "complete" : "incomplete"} — saved.`,
+      description: `${STEPS.find((s) => s.id === id)?.label ?? id} marked ${nowDone ? "complete" : "incomplete"} — saved for ${actor}.`,
     });
   };
 
   const restart = () => {
-    resetOnboarding();
-    toast({ title: "Onboarding restarted", description: "All steps have been reset for your checklist." });
+    resetOnboarding(actor, operatorId);
+    toast({
+      title: "Onboarding restarted",
+      description: `All steps have been reset for ${actor}.`,
+    });
   };
 
   return (
     <Page>
-      <PageHeader
-        title="Getting Started"
-        description="Role orientation, operator onboarding checklist, and quick shortcuts tailored to your active permissions."
-        icon={Sparkles}
-        actions={
-          <div className="flex items-center gap-2">
-            <Button size="sm" onClick={() => navigate("user-guide")}>
-              <BookOpen className="me-1.5 h-4 w-4" />
+      <PageContent className="space-y-6">
+        {/* ══ Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  completedCount === STEPS.length
+                    ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+                    : "border-amber-600/30 bg-amber-500/10 text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    completedCount === STEPS.length
+                      ? "bg-emerald-600 dark:bg-emerald-400"
+                      : "bg-amber-600 dark:bg-amber-400",
+                  )}
+                />
+                {completedCount === STEPS.length
+                  ? "Onboarding Complete"
+                  : `${completedCount} of ${STEPS.length} Steps Complete`}
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Getting Started
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Role orientation, per-operator onboarding checklist saved for {actor}, and quick
+                shortcuts scoped to your active permissions.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              size="sm"
+              onClick={() => navigate("user-guide")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <BookOpen className="h-3.5 w-3.5" />
               Operator User Guide (147 Views)
             </Button>
-            <Button size="sm" variant="outline" onClick={restart}>
-              <Refresh className="me-1 h-4 w-4" /> Restart
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={restart}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Refresh className="h-3.5 w-3.5" /> Restart
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
             </Button>
           </div>
-        }
-      />
-      <PageContent>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -130,27 +198,63 @@ export function GettingStartedPage() {
           hasData={hydrated !== undefined}
           loadingLabel="Loading checklist…"
         >
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard
-              label="Checklist Completed"
-              value={`${completedCount}/${STEPS.length}`}
-              icon={CheckCircle2}
-              tone={completedCount === STEPS.length ? "positive" : "default"}
-            />
-            <MetricCard label="Progress" value={`${progress}%`} icon={Sparkles} />
-            <MetricCard
-              label="Active Role"
-              value={roleProfile.shortTitle}
-              deltaLabel={roleProfile.accessLevel}
-              icon={Shield}
-            />
-            <MetricCard
-              label="Est. Remaining"
-              value={remainingMinutes === 0 ? "Done" : `${remainingMinutes} min`}
-              icon={Clock}
-              tone={remainingMinutes === 0 ? "positive" : "default"}
-            />
-          </div>
+          {/* ══ 4-Column Executive KPI Strip ══ */}
+          <section
+            aria-label="Onboarding metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Checklist Completed</span>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {completedCount}/{STEPS.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Saved per operator
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Progress</span>
+                <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {progress}%
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Console readiness score
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Active Role</span>
+                <Shield className="h-4 w-4 shrink-0 text-primary" />
+              </div>
+              <p className="mt-3 truncate text-xl font-semibold tracking-tight text-foreground">
+                {roleProfile.shortTitle}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                {roleProfile.accessLevel}
+              </p>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Est. Remaining</span>
+                <Clock className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {remainingMinutes === 0 ? "Done" : `${remainingMinutes} min`}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Approx. 8 min per remaining step
+              </p>
+            </div>
+          </section>
 
           {/* Role Orientation Card */}
           <Card>
@@ -158,11 +262,17 @@ export function GettingStartedPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <Compass className="h-4 w-4 text-primary" />
-                  <span className="text-sm font-semibold">Your Role Orientation — {roleProfile.title}</span>
+                  <span className="text-sm font-semibold">
+                    Your Role Orientation — {roleProfile.title}
+                  </span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <Badge variant="secondary" className="text-[11px]">{roleProfile.badgeLabel}</Badge>
-                  <Badge variant="outline" className="text-[11px]">{roleProfile.accessLevel}</Badge>
+                  <Badge variant="secondary" className="text-[11px]">
+                    {roleProfile.badgeLabel}
+                  </Badge>
+                  <Badge variant="outline" className="text-[11px]">
+                    {roleProfile.accessLevel}
+                  </Badge>
                 </div>
               </div>
             </CardHeader>
@@ -182,7 +292,7 @@ export function GettingStartedPage() {
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary">
                       {shortcut.ctaLabel}
-                      <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                      <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
                     </span>
                   </button>
                 ))}
@@ -206,23 +316,33 @@ export function GettingStartedPage() {
             <CardContent className="space-y-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium">Console Walkthrough Checklist</span>
-                <span className="text-muted-foreground tabular-nums">{completedCount} of {STEPS.length} steps</span>
+                <span className="tabular-nums text-muted-foreground">
+                  {completedCount} of {STEPS.length} steps
+                </span>
               </div>
-              <div className="relative h-2.5 rounded-full bg-muted overflow-hidden">
+              <div className="relative h-2.5 overflow-hidden rounded-full bg-muted">
                 <Progress value={progress} className="h-full" />
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 {milestones.map((m, i) => (
                   <div key={m.label} className="flex flex-col items-center gap-1 text-center">
                     <div
                       className={cn(
                         "flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold",
-                        m.done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                        m.done
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground",
                       )}
                     >
-                      {m.done ? <CheckCircle2 className="h-4 w-4" /> : <span className="text-[10px]">{i + 1}</span>}
+                      {m.done ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <span className="text-[10px] tabular-nums">{i + 1}</span>
+                      )}
                     </div>
-                    <span className="text-[10px] text-muted-foreground truncate max-w-full">{m.label}</span>
+                    <span className="max-w-full truncate text-[10px] text-muted-foreground">
+                      {m.label}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -232,42 +352,58 @@ export function GettingStartedPage() {
           {/* Steps */}
           <div className="grid gap-4 lg:grid-cols-2">
             {STEPS.map((step, i) => {
-              const done = completed.includes(step.id);
+              const done = isStepComplete(step.id, operatorId);
               return (
                 <Card
                   key={step.id}
                   id={`step-${step.id}`}
-                  className={cn("transition-colors", !done && "border-amber-500/20 bg-amber-50/10 dark:bg-amber-950/5")}
+                  className={cn(
+                    "transition-colors",
+                    !done && "border-amber-500/20 bg-amber-50/10 dark:bg-amber-950/5",
+                  )}
                 >
                   <CardContent className="p-4">
                     <div className="flex items-start gap-3">
                       <div
                         className={cn(
-                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-bold text-sm",
-                          done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold",
+                          done
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground",
                         )}
                       >
-                        {done ? <CheckCircle2 className="h-4 w-4" /> : <step.icon className="h-4 w-4" />}
+                        {done ? (
+                          <CheckCircle2 className="h-4 w-4" />
+                        ) : (
+                          <step.icon className="h-4 w-4" />
+                        )}
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
                           <h3 className="text-sm font-semibold">{step.label}</h3>
                           {done ? (
-                            <Badge variant="secondary" className="text-[10px]">Done</Badge>
+                            <Badge variant="secondary" className="text-[10px]">
+                              Done
+                            </Badge>
                           ) : (
-                            <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-700 dark:text-amber-400">
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500/30 text-[10px] text-amber-700 dark:text-amber-400"
+                            >
                               Remaining
                             </Badge>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">{step.description}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">{step.description}</p>
                         <div className="mt-2 flex items-center gap-2 text-xs">
-                          <span className="text-muted-foreground tabular-nums">Step {i + 1} of {STEPS.length}</span>
+                          <span className="tabular-nums text-muted-foreground">
+                            Step {i + 1} of {STEPS.length}
+                          </span>
                           {!done ? (
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-xs text-primary h-6 px-2"
+                              className="h-6 px-2 text-xs text-primary"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleStep(step.id);
@@ -279,7 +415,7 @@ export function GettingStartedPage() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="text-xs text-rose-600 h-6 px-2"
+                              className="h-6 px-2 text-xs text-rose-600 dark:text-rose-400"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleStep(step.id);
@@ -302,7 +438,9 @@ export function GettingStartedPage() {
             <Button size="sm" onClick={resumeTour}>
               <Play className="me-1 h-4 w-4" /> Resume Checklist
             </Button>
-            <Button size="sm" variant="outline" onClick={restart}>Restart</Button>
+            <Button size="sm" variant="outline" onClick={restart}>
+              Restart
+            </Button>
             <Button size="sm" variant="outline" onClick={() => navigate("knowledge-base")}>
               <BookOpen className="me-1 h-4 w-4" /> Knowledge Base
             </Button>
@@ -325,8 +463,9 @@ export function GettingStartedPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <p className="text-xs text-muted-foreground mb-3">
-                Jump directly to secondary workspaces available to your role, or follow the parent screen path noted on the right.
+              <p className="mb-3 text-xs text-muted-foreground">
+                Jump directly to secondary workspaces available to your role, or follow the parent
+                screen path noted on the end side.
               </p>
               <div className="grid gap-2 sm:grid-cols-2">
                 {accessibleDirectory.map((entry) => (
@@ -334,7 +473,7 @@ export function GettingStartedPage() {
                     key={entry.label}
                     type="button"
                     onClick={() => navigate(entry.viewId)}
-                    className="flex items-center justify-between rounded-md border border-border/60 px-3 py-2 text-start text-xs hover:bg-muted/40 transition-colors"
+                    className="flex items-center justify-between rounded-md border border-border/60 px-3 py-2 text-start text-xs transition-colors hover:bg-muted/40"
                   >
                     <span className="font-medium">{entry.label}</span>
                     <span className="text-muted-foreground">via {entry.via}</span>

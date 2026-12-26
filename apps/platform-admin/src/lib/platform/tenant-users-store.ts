@@ -182,7 +182,7 @@ export function removeTenantUser(
   const users = readRaw();
   const idx = users.findIndex((u) => u.id === userId);
   if (idx < 0) {
-    return { title: "(Demo)", description: "User not found." };
+    return { title: "User not found", description: "User could not be located in the roster." };
   }
   const user = users[idx];
   const next = users.filter((u) => u.id !== userId);
@@ -212,7 +212,7 @@ export function updateTenantUserRole(
   const users = readRaw();
   const idx = users.findIndex((u) => u.id === userId);
   if (idx < 0) {
-    return { title: "(Demo)", description: "User not found." };
+    return { title: "User not found", description: "User could not be located in the roster." };
   }
   const user = users[idx];
   const oldRoles = user.roles.join(", ");
@@ -221,17 +221,17 @@ export function updateTenantUserRole(
   writeRaw(next);
 
   recordAudit({
-    actor: "Console operator",
+    actor: "operator",
     action: "tenant.user_role_changed",
     target: tenantId,
     tenantId,
     severity: "info",
-    detail: `Updated roles for ${user.name} in ${tenantName}: ${oldRoles} → ${newRoles.join(", ")}.`,
+    detail: `Updated roles for ${user.name} in ${tenantName}: ${oldRoles} to ${newRoles.join(", ")}.`,
   });
 
   return {
     title: "Roles updated",
-    description: `Roles updated for ${user.name} in ${tenantName}: ${oldRoles} → ${newRoles.join(", ")}.`,
+    description: `Roles updated for ${user.name} in ${tenantName}: ${oldRoles} to ${newRoles.join(", ")}.`,
   };
 }
 
@@ -243,7 +243,7 @@ export function suspendTenantUser(
   const users = readRaw();
   const idx = users.findIndex((u) => u.id === userId);
   if (idx < 0) {
-    return { title: "(Demo)", description: "User not found." };
+    return { title: "User not found", description: "User could not be located in the roster." };
   }
   const user = users[idx];
   const next = [...users];
@@ -273,7 +273,7 @@ export function reactivateTenantUser(
   const users = readRaw();
   const idx = users.findIndex((u) => u.id === userId);
   if (idx < 0) {
-    return { title: "(Demo)", description: "User not found." };
+    return { title: "User not found", description: "User could not be located in the roster." };
   }
   const user = users[idx];
   const next = [...users];

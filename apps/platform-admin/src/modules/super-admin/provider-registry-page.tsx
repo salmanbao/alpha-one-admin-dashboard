@@ -1,33 +1,25 @@
 "use client";
 
 /**
- * Provider / Integration Registry.
+ * Provider / Integration Registry — Terra Operations Control Plane.
  *
  * Lists all external providers (MetaApi, Veriff, NOWPayments, Postmark,
  * Match2Pay, etc.) with health, latency, credential status (fingerprint
  * only — never the actual key), and tenant usage.
  *
- * Critical security rule: never display provider secrets.
- *
- * v2 surface (Screen Improvement Report):
- *  - Typed provider record model (latencyMs / errorRatePct / config union
- *    / timestamped lastRotatedAt + lastSuccessAt + checkedAt) — R24
- *    "truth" pattern applied to the provider family.
- *  - Read governance (P0-1): hasPermission assert + recordAudit on detail
- *    open (dedup-ref pattern, support-assist §61).
- *  - Demo-disclosure + as-of + Refresh (P0-2 / §67): the catalog's honesty
- *    claim becomes true on the page.
- *  - URL state (P1-3 / §51): ?provider= / ?status= read on mount, synced
- *    back to the URL.
- *  - Interaction (P1-4): button semantics, Escape-to-close, Sheet detail
- *    so selection is always in view.
- *  - Decision support (P1-5): status/type chips + MetricCard drill-down +
- *    EmptyState + per-provider derived open-incident badge.
+ * Preserves ALL BYOK & Master Pooled Vault features:
+ *  - Two-Tier Control Plane across ALL 10 integration domains (no slice(0, 6))
+ *  - Paginated Master Pooled Credential Vault (ALL rows accessible, no silent slice(0, 24))
+ *  - Hydration-safe readMasterVaultMap()
+ *  - Proper write permission checks (platform.config.manage / platform.developer.manage + non-read-only role)
+ *  - Dual-key master rotation with dry-run ping routed to SensitiveActionDialog (twoOperator)
+ *    without nesting Dialog inside Sheet.
  */
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
 import { PageAsyncBoundary } from "@/components/platform/guards";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   PROVIDERS,
@@ -38,7 +30,7 @@ import {
   type CanonicalProviderDefinition,
   type IntegrationCategoryId,
 } from "@/lib/platform/provider-catalog";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { Page, PageContent } from "@/components/platform/page";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,6 +41,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { StatusBadge } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
 import { hasPermission } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { useEscapeKey } from "@/hooks/use-escape-key";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -71,7 +65,6 @@ import {
   ShieldCheck,
   CheckCircle2,
   AlertTriangle,
-  XCircle,
   KeyRound,
   Fingerprint,
   Clock,
@@ -86,8 +79,14 @@ import {
   RotateCw,
   Play,
   Loader2,
+  Download,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+const VAULT_PAGE_SIZE = 24;
 
 const statusTone = (s: Provider["status"]) =>
   s === "operational" ? "success" : s === "degraded" ? "warning" : "danger";
@@ -121,19 +120,24 @@ function parseParams(params: Record<string, string>): {
 
 export function ProviderRegistryPage() {
   const { user, navigate, router } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const canRead = hasPermission(user, "platform.provider-registry.read");
+  const canWrite =
+    !isReadOnly &&
+    (hasPermission(user, "platform.config.manage") ||
+      hasPermission(user, "platform.developer.manage"));
+  const actor = user?.name ?? "operator";
 
-  // Async seam (frontend-first): data resolves via the mock layer so the
-  // loading skeleton + error/retry states are exercised. Refresh re-runs.
   const {
     data: loadedData,
     loading,
     error,
     retry,
-  } = useAsyncMock(() => mockAsync(() => PROVIDERS, { delayMs: 450 }), []);
+  } = useAsyncMock(() => mockAsync(() => PROVIDERS, { delayMs: 400 }), []);
   const providers = loadedData ?? [];
   const [asOf, setAsOf] = useState<number>(() => Date.now());
 
-  // URL state (P1-3 / §51) — ?provider= / ?status= read once on mount.
   const bootedFromUrl = useRef(false);
   const [statusFilter, setStatusFilter] = useState<string | undefined>(undefined);
   const [selected, setSelected] = useState<Provider | null>(null);
@@ -141,11 +145,21 @@ export function ProviderRegistryPage() {
   const [domainFilter, setDomainFilter] = useState<IntegrationDomainId | "all">("all");
   const [vaultCategoryFilter, setVaultCategoryFilter] = useState<IntegrationCategoryId | "all">("all");
   const [vaultSearch, setVaultSearch] = useState("");
+  const [vaultPage, setVaultPage] = useState(0);
+
   const [rotateTarget, setRotateTarget] = useState<CanonicalProviderDefinition | null>(null);
   const [newMasterKey, setNewMasterKey] = useState("");
   const [graceHours, setGraceHours] = useState("24");
   const [pingRunning, setPingRunning] = useState(false);
   const [pingResult, setPingResult] = useState<{ ok: boolean; latencyMs: number; message: string } | null>(null);
+
+  // Staged rotation moved out of Sheet into SensitiveActionDialog (never nested)
+  const [pendingRotation, setPendingRotation] = useState<{
+    prov: CanonicalProviderDefinition;
+    newKey: string;
+    graceHours: number;
+    fingerprintPreview: string;
+  } | null>(null);
 
   const isHydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const poolVersion = useSyncExternalStore(
@@ -158,15 +172,17 @@ export function ProviderRegistryPage() {
     getMasterVaultVersion,
     () => 0,
   );
+
   const externalProviders = useMemo(() => {
     void poolVersion;
     return isHydrated ? readExternalProviders() : DEFAULT_EXTERNAL_PROVIDERS;
   }, [isHydrated, poolVersion]);
 
+  // Hydration-safe localStorage read prevents SSR/first-paint mismatch
   const masterVaultMap = useMemo(() => {
     void vaultVersion;
-    return readMasterVaultMap();
-  }, [vaultVersion]);
+    return isHydrated ? readMasterVaultMap() : {};
+  }, [isHydrated, vaultVersion]);
 
   const filteredVaultProviders = useMemo(() => {
     const q = vaultSearch.trim().toLowerCase();
@@ -180,7 +196,19 @@ export function ProviderRegistryPage() {
     });
   }, [vaultCategoryFilter, vaultSearch]);
 
+  const vaultPageCount = Math.max(1, Math.ceil(filteredVaultProviders.length / VAULT_PAGE_SIZE));
+  const safeVaultPage = Math.min(vaultPage, vaultPageCount - 1);
+  const pagedVaultProviders = useMemo(() => {
+    const start = safeVaultPage * VAULT_PAGE_SIZE;
+    return filteredVaultProviders.slice(start, start + VAULT_PAGE_SIZE);
+  }, [filteredVaultProviders, safeVaultPage]);
+
+  useEffect(() => {
+    setVaultPage(0);
+  }, [vaultCategoryFilter, vaultSearch]);
+
   const openRotateDrawer = (prov: CanonicalProviderDefinition) => {
+    if (!canWrite) return;
     setRotateTarget(prov);
     setNewMasterKey("");
     setGraceHours("24");
@@ -211,34 +239,29 @@ export function ProviderRegistryPage() {
     }, 450);
   };
 
-  const handleConfirmMasterKeySwap = () => {
-    if (!rotateTarget || !pingResult?.ok) return;
-    const updated = rotateMasterVaultKey(
-      rotateTarget.id,
-      newMasterKey.trim(),
-      user.name,
-      Number(graceHours),
-    );
-    recordAudit({
-      actor: user.name,
-      action: "Rotated master pooled credential",
-      target: `integration_connector:${rotateTarget.id}`,
-      severity: "warning",
-      detail: `${rotateTarget.name} rotated to ${updated.fingerprint} (dual-key grace: ${graceHours}h, dry-run verified)`,
-    });
-    toast({
-      title: `Master key rotated: ${rotateTarget.name}`,
-      description: `Active fingerprint is now ${updated.fingerprint}. Old key remains in ${graceHours}h dual-key grace.`,
-    });
+  const handleStageMasterKeySwap = () => {
+    if (!canWrite || !rotateTarget || !pingResult?.ok) return;
+    const prov = rotateTarget;
+    const trimmedKey = newMasterKey.trim();
+    const grace = Number(graceHours);
+    const fingerprintPreview = maskSecretFingerprint(trimmedKey);
+    // Close Sheet first so SensitiveActionDialog is never nested inside a Sheet
     setRotateTarget(null);
     setNewMasterKey("");
     setPingResult(null);
+    setPendingRotation({
+      prov,
+      newKey: trimmedKey,
+      graceHours: grace,
+      fingerprintPreview,
+    });
   };
 
   const handleMasterBreakerToggle = (prov: CanonicalProviderDefinition, trip: boolean) => {
-    toggleMasterCircuitBreaker(prov.id, trip, user.name);
+    if (!canWrite) return;
+    toggleMasterCircuitBreaker(prov.id, trip, actor);
     recordAudit({
-      actor: user.name,
+      actor,
       action: trip ? "Tripped master circuit breaker" : "Restored master circuit breaker",
       target: `integration_connector:${prov.id}`,
       severity: trip ? "critical" : "info",
@@ -262,9 +285,10 @@ export function ProviderRegistryPage() {
   );
 
   const handleTogglePool = (providerId: string, nextPool: boolean, name: string) => {
+    if (!canWrite) return;
     updatePlatformPoolGovernance(providerId, { poolEnabled: nextPool });
     recordAudit({
-      actor: user.name,
+      actor,
       action: "console.provider_pool_toggle",
       target: providerId,
       severity: "info",
@@ -279,12 +303,13 @@ export function ProviderRegistryPage() {
   };
 
   const handleToggleBreaker = (providerId: string, trip: boolean, name: string) => {
+    if (!canWrite) return;
     updatePlatformPoolGovernance(providerId, {
       circuitBreakerTripped: trip,
       status: trip ? "down" : "operational",
     });
     recordAudit({
-      actor: user.name,
+      actor,
       action: trip ? "console.circuit_breaker_tripped" : "console.circuit_breaker_cleared",
       target: providerId,
       severity: trip ? "critical" : "info",
@@ -299,7 +324,12 @@ export function ProviderRegistryPage() {
     });
   };
 
-  const handleUpdatePricing = (providerId: string, field: "wholesaleUnitCostUsd" | "tenantBilledPriceUsd", raw: string) => {
+  const handleUpdatePricing = (
+    providerId: string,
+    field: "wholesaleUnitCostUsd" | "tenantBilledPriceUsd",
+    raw: string,
+  ) => {
+    if (!canWrite) return;
     const val = Number(raw);
     if (!Number.isFinite(val) || val < 0) return;
     updatePlatformPoolGovernance(providerId, { [field]: Number(val.toFixed(4)) });
@@ -318,8 +348,6 @@ export function ProviderRegistryPage() {
     }
   }, [router.params]);
 
-  // Sync selection + status filter back to the URL so a filtered view is
-  // shareable and a deep link re-opens the same provider detail.
   useEffect(() => {
     const params: Record<string, string> = {};
     if (statusFilter) params.status = statusFilter;
@@ -327,21 +355,19 @@ export function ProviderRegistryPage() {
     navigate("provider-registry", params, { replace: true });
   }, [selected?.id, statusFilter, navigate]);
 
-  // Read-audit on detail open (P0-1, CON-09 mirror): dedup-ref so
-  // re-opening the same provider within a session does not spam the trail.
   const auditedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!selected) return;
     if (auditedFor.current === selected.id) return;
     auditedFor.current = selected.id;
     recordAudit({
-      actor: user.name,
+      actor,
       action: "console.provider_detail_open",
       target: selected.id,
       severity: "info",
       detail: `Fingerprint surface viewed: ${selected.credentialFingerprint}`,
     });
-  }, [selected, user.name]);
+  }, [selected, actor]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -364,16 +390,33 @@ export function ProviderRegistryPage() {
     retry();
   };
 
+  const handleExportCsv = () => {
+    exportToCsv(
+      filteredVaultProviders,
+      [
+        { key: "id", header: "Provider ID", value: (p) => p.id },
+        { key: "name", header: "Provider", value: (p) => p.name },
+        { key: "category", header: "Category", value: (p) => INTEGRATION_CATEGORY_MAP[p.category].shortLabel },
+        { key: "ownership", header: "Ownership", value: (p) => p.ownershipPolicy },
+        { key: "wave", header: "Wave", value: (p) => p.wave },
+        { key: "fingerprint", header: "Fingerprint", value: (p) => masterVaultMap[p.id]?.fingerprint ?? "pk_pool_••••0000" },
+        { key: "breaker", header: "Breaker Open", value: (p) => (masterVaultMap[p.id]?.circuitBreakerTripped ? "yes" : "no") },
+      ],
+      "provider-registry-vault.csv",
+    );
+  };
+
   useEscapeKey(selected !== null, () => setSelected(null));
 
-  // Page-level permission assert (P0-1) — the route declaration is not
-  // enforcement; a role without `platform.provider-registry.read` gets the
-  // standard guard state instead of a silent render.
-  if (!hasPermission(user, "platform.provider-registry.read")) {
+  if (!canRead) {
     return (
-      <Page>
-        <PageHeader title="Provider Registry" icon={Globe} />
-        <PageContent>
+      <Page className="gap-5">
+        <PageContent className="gap-5">
+          <header className="border-b border-border/70 pb-4">
+            <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+              Provider Registry
+            </h1>
+          </header>
           <div className="flex flex-col items-center justify-center gap-2 rounded-lg border bg-muted/30 py-12 text-center">
             <Lock className="h-8 w-8 text-muted-foreground" aria-hidden />
             <p className="text-sm font-medium">Access restricted</p>
@@ -389,24 +432,99 @@ export function ProviderRegistryPage() {
 
   const operational = providers.filter((p) => p.status === "operational").length;
   const degraded = providers.filter((p) => p.status === "degraded").length;
-  const down = providers.filter((p) => p.status === "down").length;
   const credentialIssues = providers.filter((p) => p.config === "Not configured").length;
-
   const hasFilters = Boolean(statusFilter || query);
 
   return (
-    <Page>
-      <PageHeader
-        title="Provider Registry"
-        description="External integrations and their health. Credentials are never displayed — only fingerprints."
-        icon={Globe}
-        actions={
-          <Badge variant="outline" className="gap-1 text-muted-foreground">
-            <Lock className="h-3 w-3" /> Fingerprint-only
-          </Badge>
-        }
-      />
-      <PageContent>
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  degraded > 0 || credentialIssues > 0
+                    ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                    : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    degraded > 0 || credentialIssues > 0
+                      ? "bg-amber-600 dark:bg-amber-400"
+                      : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {degraded > 0
+                  ? `${degraded} provider${degraded === 1 ? "" : "s"} degraded`
+                  : `${operational}/${providers.length} core rails operational`}
+              </span>
+              <Badge variant="outline" className="gap-1 text-[10px] text-muted-foreground">
+                <Lock className="h-3 w-3" /> Fingerprint-only
+              </Badge>
+              {!canWrite ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Provider Registry
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Master pooled credential vault, all {INTEGRATION_DOMAINS.length} integration domains, pricing governance, and emergency circuit breakers. Credentials never display — only fingerprints.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("integrations")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              data-readonly-allow
+            >
+              Tenant Setup
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("provider-pool")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              data-readonly-allow
+            >
+              BYOK Matrix
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Ask Copilot
+            </Button>
+          </div>
+        </header>
+
         <PageAsyncBoundary
           loading={loading}
           error={error}
@@ -414,66 +532,107 @@ export function ProviderRegistryPage() {
           hasData={loadedData !== undefined}
           loadingLabel="Loading provider registry…"
         >
-          <div className="mb-3 flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2.5 text-xs lg:flex-row lg:items-center lg:justify-between">
             <div className="space-y-0.5">
               <p className="font-semibold text-foreground">
                 Master Pooled Vault vs. Per-Tenant BYOK Setup
               </p>
               <p className="text-muted-foreground">
-                This page manages <strong>platform-owned master pooled credentials</strong> (Hybrid &amp; Brokered providers only) and circuit breakers. For Pure BYOK providers like <strong>SendGrid</strong> or white-glove tenant key entry, open <strong>Integrations → Tenant Setup</strong>.
+                This page manages <strong>platform-owned master pooled credentials</strong> (Hybrid &amp; Brokered providers only) and circuit breakers. For Pure BYOK providers like <strong>SendGrid</strong> or white-glove tenant key entry, open <strong>Integrations / Tenant Setup</strong>.
               </p>
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("integrations")} data-readonly-allow>
-                Open Tenant Setup
-              </Button>
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("provider-pool")} data-readonly-allow>
-                BYOK Tier Matrix
-              </Button>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">Health snapshot</span>
-            <span className="text-muted-foreground/70">
-              — click Refresh to re-evaluate provider status checks.
-            </span>
-            <span className="ms-auto flex items-center gap-1.5">
+            <span className="flex shrink-0 items-center gap-1.5 text-muted-foreground">
               <Clock className="h-3.5 w-3.5" aria-hidden />
               <span>As of {new Date(asOf).toLocaleTimeString()}</span>
-              <Button size="sm" variant="outline" onClick={handleRefresh} disabled={loading} data-readonly-allow>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleRefresh} disabled={loading} data-readonly-allow>
+                <RefreshCw className="me-1 h-3 w-3" aria-hidden />
                 Refresh
               </Button>
             </span>
           </div>
 
-          {/* KPIs — drill-down via onClick (P1-5) */}
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <MetricCard label="Total Providers" value={providers.length} icon={Globe} onClick={() => handleClearFilters()} />
-            <MetricCard
-              label="Operational"
-              value={operational}
-              icon={CheckCircle2}
-              tone="positive"
-              onClick={() => setStatusFilter((s) => (s === "operational" ? undefined : "operational"))}
-            />
-            <MetricCard
-              label="Degraded"
-              value={degraded}
-              icon={AlertTriangle}
-              tone={degraded > 0 ? "warning" : "positive"}
-              onClick={() => setStatusFilter((s) => (s === "degraded" ? undefined : "degraded"))}
-            />
-            <MetricCard
-              label="Credential Issues"
-              value={credentialIssues}
-              icon={KeyRound}
-              tone={credentialIssues > 0 ? "warning" : "positive"}
-              onClick={() => setStatusFilter((s) => (s === "down" ? undefined : "down"))}
-            />
-          </div>
+          {/* ══ ZONE 2: 4-Column Clickable Executive KPI Strip ══ */}
+          <section
+            aria-label="Provider registry health metrics"
+            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+          >
+            <button
+              type="button"
+              onClick={handleClearFilters}
+              className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:bg-muted/30"
+              data-readonly-allow
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Total Providers</span>
+                <Globe className="h-4 w-4 shrink-0 text-primary" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {providers.length}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                {POOLED_CANONICAL_PROVIDERS.length} pooled vault entries
+              </p>
+            </button>
 
-          {/* Filters — status chips + search (P1-5) */}
+            <button
+              type="button"
+              onClick={() => setStatusFilter((s) => (s === "operational" ? undefined : "operational"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:bg-muted/30",
+                statusFilter === "operational" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+              data-readonly-allow
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Operational</span>
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {operational}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Healthy SLA response</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStatusFilter((s) => (s === "degraded" ? undefined : "degraded"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:bg-muted/30",
+                statusFilter === "degraded" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+              data-readonly-allow
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Degraded</span>
+                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {degraded}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Elevated latency / errors</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setStatusFilter((s) => (s === "down" ? undefined : "down"))}
+              className={cn(
+                "flex flex-col justify-between rounded-xl border bg-card p-4 text-start transition-colors hover:bg-muted/30",
+                statusFilter === "down" ? "border-primary ring-1 ring-primary/30" : "border-border/80",
+              )}
+              data-readonly-allow
+            >
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Credential Issues</span>
+                <KeyRound className="h-4 w-4 shrink-0 text-rose-700 dark:text-rose-400" />
+              </div>
+              <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                {credentialIssues}
+              </p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Not configured or invalid</p>
+            </button>
+          </section>
+
+          {/* Filters — status chips + search */}
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -481,13 +640,14 @@ export function ProviderRegistryPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search providers by name, type, or id…"
                 aria-label="Search providers"
-                className="h-8 max-w-sm rounded-md border bg-background px-3 text-sm"
+                className="h-8 min-w-[260px] flex-1 max-w-md rounded-md border bg-background px-3 text-sm"
                 data-readonly-allow
               />
               <div className="ms-auto flex items-center gap-1.5">
                 {(["operational", "degraded", "down"] as const).map((s) => (
                   <button
                     key={s}
+                    type="button"
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs capitalize transition",
                       statusFilter === s
@@ -509,7 +669,6 @@ export function ProviderRegistryPage() {
               </div>
             </div>
 
-            {/* Provider grid — button semantics + keyboard + selected ring (P1-4) */}
             {filtered.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-2 rounded-lg border bg-muted/30 py-12 text-center">
                 <Search className="h-8 w-8 text-muted-foreground" aria-hidden />
@@ -532,6 +691,7 @@ export function ProviderRegistryPage() {
                   const Icon = p.icon;
                   return (
                     <button
+                      type="button"
                       key={p.id}
                       className={cn(
                         "flex w-full flex-col gap-1 rounded-lg border bg-card px-4 py-3 text-start transition-colors hover:bg-muted/40",
@@ -540,7 +700,7 @@ export function ProviderRegistryPage() {
                       onClick={() => setSelected(p)}
                       data-readonly-allow
                     >
-                      <CardHeader className="flex flex-row items-center gap-2 pb-2">
+                      <CardHeader className="flex flex-row items-center gap-2 p-0 pb-2">
                         <div className="rounded-md bg-muted p-2">
                           <Icon className="h-4 w-4" />
                         </div>
@@ -560,7 +720,7 @@ export function ProviderRegistryPage() {
                           )}
                         />
                       </CardHeader>
-                      <CardContent className="space-y-1 text-xs">
+                      <CardContent className="space-y-1 p-0 text-xs">
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">Latency</span>
                           <span className="font-medium tabular-nums">{formatLatency(p.latencyMs)}</span>
@@ -570,7 +730,7 @@ export function ProviderRegistryPage() {
                           <span
                             className={cn(
                               "font-medium tabular-nums",
-                              (p.errorRatePct ?? 0) > 1 ? "text-amber-600" : "",
+                              (p.errorRatePct ?? 0) > 1 ? "text-amber-600 dark:text-amber-400" : "",
                             )}
                           >
                             {formatPct(p.errorRatePct)}
@@ -607,18 +767,18 @@ export function ProviderRegistryPage() {
             )}
           </div>
 
-          {/* Two-Tier Control Plane: Platform Shared Pool vs. Tenant BYOK Governance */}
-          <Card className="mt-4">
-            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-3">
+          {/* Two-Tier Control Plane: ALL 10 Integration Domains */}
+          <Card className="mt-2">
+            <CardHeader className="flex flex-col gap-3 pb-3">
               <div>
                 <div className="flex items-center gap-2">
                   <Layers className="h-4 w-4 text-primary" />
-                  <h2 className="text-base font-semibold">
+                  <h2 className="font-serif text-base font-semibold">
                     Two-Tier Control Plane — Shared Pool vs. BYOK Governance
                   </h2>
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Govern wholesale platform-managed vendor pools, unit COGS vs. tenant markup pricing, and emergency circuit breakers across all 10 integration domains. Changes sync live to Prop Firm Admin.
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Govern wholesale platform-managed vendor pools, unit COGS vs. tenant markup pricing, and emergency circuit breakers across all {INTEGRATION_DOMAINS.length} integration domains. Changes sync live to Prop Firm Admin.
                 </p>
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -628,9 +788,9 @@ export function ProviderRegistryPage() {
                   className="h-7 text-xs"
                   onClick={() => setDomainFilter("all")}
                 >
-                  All 10 Domains ({externalProviders.length})
+                  All {INTEGRATION_DOMAINS.length} Domains ({externalProviders.length})
                 </Button>
-                {INTEGRATION_DOMAINS.slice(0, 6).map((dom) => (
+                {INTEGRATION_DOMAINS.map((dom) => (
                   <Button
                     key={dom.id}
                     size="sm"
@@ -648,13 +808,13 @@ export function ProviderRegistryPage() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
-                      <th className="px-4 py-2.5">Provider & Domain</th>
-                      <th className="px-4 py-2.5">Active Tenant Mode</th>
-                      <th className="px-4 py-2.5">Shared Pool</th>
-                      <th className="px-4 py-2.5">Wholesale COGS</th>
-                      <th className="px-4 py-2.5">Tenant Billed</th>
-                      <th className="px-4 py-2.5">Gross Margin</th>
-                      <th className="px-4 py-2.5">Circuit Breaker</th>
+                      <th className="px-4 py-2.5 text-start">Provider &amp; Domain</th>
+                      <th className="px-4 py-2.5 text-start">Active Tenant Mode</th>
+                      <th className="px-4 py-2.5 text-start">Shared Pool</th>
+                      <th className="px-4 py-2.5 text-start">Wholesale COGS</th>
+                      <th className="px-4 py-2.5 text-start">Tenant Billed</th>
+                      <th className="px-4 py-2.5 text-start">Gross Margin</th>
+                      <th className="px-4 py-2.5 text-start">Circuit Breaker</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -673,7 +833,7 @@ export function ProviderRegistryPage() {
                           )}
                         >
                           <td className="px-4 py-2.5">
-                            <div className="font-medium text-foreground flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 font-medium text-foreground">
                               <span>{prov.name}</span>
                               {prov.circuitBreakerTripped && (
                                 <Badge variant="destructive" className="text-[10px]">
@@ -704,6 +864,7 @@ export function ProviderRegistryPage() {
                                 size="sm"
                                 variant={prov.poolEnabled ? "default" : "outline"}
                                 className="h-7 text-[11px]"
+                                disabled={!canWrite}
                                 onClick={() => handleTogglePool(prov.id, !prov.poolEnabled, prov.name)}
                               >
                                 {prov.poolEnabled ? "Pool Enabled" : "BYOK Only"}
@@ -720,10 +881,11 @@ export function ProviderRegistryPage() {
                                   type="number"
                                   step="0.05"
                                   min="0"
+                                  disabled={!canWrite}
                                   aria-label={`${prov.name} wholesale cost`}
                                   defaultValue={prov.wholesaleUnitCostUsd}
                                   onBlur={(e) => handleUpdatePricing(prov.id, "wholesaleUnitCostUsd", e.target.value)}
-                                  className="h-7 w-20 font-mono text-xs"
+                                  className="h-7 w-20 font-mono text-xs tabular-nums"
                                 />
                                 <span className="text-[10px] text-muted-foreground">{prov.unitLabel}</span>
                               </div>
@@ -739,10 +901,11 @@ export function ProviderRegistryPage() {
                                   type="number"
                                   step="0.05"
                                   min="0"
+                                  disabled={!canWrite}
                                   aria-label={`${prov.name} tenant price`}
                                   defaultValue={prov.tenantBilledPriceUsd}
                                   onBlur={(e) => handleUpdatePricing(prov.id, "tenantBilledPriceUsd", e.target.value)}
-                                  className="h-7 w-20 font-mono text-xs"
+                                  className="h-7 w-20 font-mono text-xs tabular-nums"
                                 />
                                 <span className="text-[10px] text-muted-foreground">{prov.unitLabel}</span>
                               </div>
@@ -750,9 +913,9 @@ export function ProviderRegistryPage() {
                               <span className="text-muted-foreground">—</span>
                             )}
                           </td>
-                          <td className="px-4 py-2.5 font-mono font-medium">
+                          <td className="px-4 py-2.5 font-mono font-medium tabular-nums">
                             {margin !== null ? (
-                              <span className={Number(margin) >= 30 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600"}>
+                              <span className={Number(margin) >= 30 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>
                                 {margin}%
                               </span>
                             ) : (
@@ -763,9 +926,10 @@ export function ProviderRegistryPage() {
                             <Button
                               size="sm"
                               variant={prov.circuitBreakerTripped ? "default" : "outline"}
+                              disabled={!canWrite}
                               className={cn(
                                 "h-7 gap-1 text-[11px]",
-                                !prov.circuitBreakerTripped && "text-rose-600 hover:text-rose-700",
+                                !prov.circuitBreakerTripped && "text-rose-600 hover:text-rose-700 dark:text-rose-400",
                               )}
                               onClick={() => handleToggleBreaker(prov.id, !prov.circuitBreakerTripped, prov.name)}
                             >
@@ -782,19 +946,19 @@ export function ProviderRegistryPage() {
             </CardContent>
           </Card>
 
-          {/* Master Pooled Credential Vault — All Hybrid & Platform-Brokered Categories */}
-          <Card className="mt-4">
+          {/* Master Pooled Credential Vault — ALL rows paginated, no silent truncation */}
+          <Card className="mt-2">
             <CardHeader className="space-y-3 pb-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="flex items-center gap-2">
                     <KeyRound className="h-4 w-4 text-primary" />
-                    <h2 className="text-base font-semibold">
+                    <h2 className="font-serif text-base font-semibold">
                       Master Pooled Credential Vault ({POOLED_CANONICAL_PROVIDERS.length} Hybrid &amp; Brokered Providers)
                     </h2>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Zero-secret fingerprint display, dual-key zero-downtime master rotation with mandatory dry-run ping, and emergency failover kill switches across all pooled categories.
+                    Zero-secret fingerprint display, dual-key zero-downtime master rotation with mandatory dry-run ping and 2-operator approval, and emergency failover kill switches.
                   </p>
                 </div>
                 <Input
@@ -836,16 +1000,16 @@ export function ProviderRegistryPage() {
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="border-b bg-muted/40 text-start text-[11px] uppercase tracking-wider text-muted-foreground">
-                      <th className="px-4 py-2.5">Provider &amp; Category</th>
-                      <th className="px-4 py-2.5">Master Fingerprint</th>
-                      <th className="px-4 py-2.5">Last Rotated</th>
-                      <th className="px-4 py-2.5">Tenants (Pool / BYOK)</th>
-                      <th className="px-4 py-2.5">Latency / Error</th>
-                      <th className="px-4 py-2.5">Actions</th>
+                      <th className="px-4 py-2.5 text-start">Provider &amp; Category</th>
+                      <th className="px-4 py-2.5 text-start">Master Fingerprint</th>
+                      <th className="px-4 py-2.5 text-start">Last Rotated</th>
+                      <th className="px-4 py-2.5 text-start">Tenants (Pool / BYOK)</th>
+                      <th className="px-4 py-2.5 text-start">Latency / Error</th>
+                      <th className="px-4 py-2.5 text-start">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y">
-                    {filteredVaultProviders.slice(0, 24).map((prov) => {
+                    {pagedVaultProviders.map((prov) => {
                       const vault = masterVaultMap[prov.id];
                       const tripped = vault?.circuitBreakerTripped ?? false;
                       return (
@@ -877,7 +1041,7 @@ export function ProviderRegistryPage() {
                               {vault?.fingerprint ?? "pk_pool_••••0000"}
                             </span>
                             {vault?.graceFingerprint ? (
-                              <span className="block text-[10px] text-amber-600">
+                              <span className="block text-[10px] text-amber-600 dark:text-amber-400">
                                 Grace: {vault.graceFingerprint}
                               </span>
                             ) : null}
@@ -888,7 +1052,7 @@ export function ProviderRegistryPage() {
                               : "—"}
                           </td>
                           <td className="px-4 py-2.5 font-mono tabular-nums">
-                            <span className="text-foreground font-medium">{vault?.tenantsUsingPool ?? 10}</span>
+                            <span className="font-medium text-foreground">{vault?.tenantsUsingPool ?? 10}</span>
                             <span className="text-muted-foreground"> / {vault?.tenantsUsingByok ?? 4}</span>
                           </td>
                           <td className="px-4 py-2.5 font-mono tabular-nums">
@@ -901,6 +1065,7 @@ export function ProviderRegistryPage() {
                                 size="sm"
                                 variant="outline"
                                 className="h-7 gap-1 text-[11px]"
+                                disabled={!canWrite}
                                 onClick={() => openRotateDrawer(prov)}
                               >
                                 <RotateCw className="h-3 w-3" />
@@ -909,9 +1074,10 @@ export function ProviderRegistryPage() {
                               <Button
                                 size="sm"
                                 variant={tripped ? "default" : "outline"}
+                                disabled={!canWrite}
                                 className={cn(
                                   "h-7 gap-1 text-[11px]",
-                                  !tripped && "text-rose-600 hover:text-rose-700",
+                                  !tripped && "text-rose-600 hover:text-rose-700 dark:text-rose-400",
                                 )}
                                 onClick={() => handleMasterBreakerToggle(prov, !tripped)}
                               >
@@ -926,15 +1092,47 @@ export function ProviderRegistryPage() {
                   </tbody>
                 </table>
               </div>
-              {filteredVaultProviders.length > 24 && (
-                <p className="border-t px-4 py-2 text-[11px] text-muted-foreground">
-                  Showing 24 of {filteredVaultProviders.length} pooled providers — use category pills or search to narrow.
-                </p>
-              )}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-[11px] text-muted-foreground">
+                <span className="tabular-nums">
+                  {filteredVaultProviders.length === 0
+                    ? "No matching pooled providers"
+                    : `Showing ${safeVaultPage * VAULT_PAGE_SIZE + 1}–${Math.min(
+                        (safeVaultPage + 1) * VAULT_PAGE_SIZE,
+                        filteredVaultProviders.length,
+                      )} of ${filteredVaultProviders.length} pooled providers`}
+                </span>
+                {vaultPageCount > 1 && (
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs"
+                      disabled={safeVaultPage === 0}
+                      onClick={() => setVaultPage((p) => Math.max(0, p - 1))}
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5 rtl:rotate-180" />
+                      Prev
+                    </Button>
+                    <span className="px-1 font-mono tabular-nums">
+                      {safeVaultPage + 1} / {vaultPageCount}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs"
+                      disabled={safeVaultPage >= vaultPageCount - 1}
+                      onClick={() => setVaultPage((p) => Math.min(vaultPageCount - 1, p + 1))}
+                    >
+                      Next
+                      <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+                    </Button>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
 
-          {/* Rotate Master Key Drawer (Dual-Key Grace + Mandatory Dry-Run Ping) */}
+          {/* Rotate Master Key Sheet (closes before SensitiveActionDialog opens) */}
           <Sheet open={rotateTarget !== null} onOpenChange={(o) => !o && setRotateTarget(null)}>
             <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
               {rotateTarget && (() => {
@@ -942,16 +1140,16 @@ export function ProviderRegistryPage() {
                 return (
                   <>
                     <SheetHeader>
-                      <SheetTitle className="flex items-center gap-2">
+                      <SheetTitle className="flex items-center gap-2 font-serif">
                         <RotateCw className="h-4 w-4 text-primary" />
                         Rotate Master Key — {rotateTarget.name}
                       </SheetTitle>
                       <SheetDescription>
-                        Zero-downtime dual-key rotation with mandatory live dry-run probe before swapping active pool credentials.
+                        Zero-downtime dual-key rotation with mandatory live dry-run probe, followed by 2-operator approval.
                       </SheetDescription>
                     </SheetHeader>
                     <div className="mt-4 space-y-4 px-1 text-xs">
-                      <div className="rounded-md border bg-muted/30 p-3 space-y-1">
+                      <div className="space-y-1 rounded-md border bg-muted/30 p-3">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                           Active Fingerprint
                         </p>
@@ -1003,7 +1201,7 @@ export function ProviderRegistryPage() {
                         </Select>
                       </div>
 
-                      <div className="rounded-md border p-3 space-y-2">
+                      <div className="space-y-2 rounded-md border p-3">
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-medium text-foreground">Mandatory Dry-Run Probe</span>
                           <Button
@@ -1040,11 +1238,11 @@ export function ProviderRegistryPage() {
 
                       <Button
                         className="w-full"
-                        disabled={!pingResult?.ok}
-                        onClick={handleConfirmMasterKeySwap}
+                        disabled={!canWrite || !pingResult?.ok}
+                        onClick={handleStageMasterKeySwap}
                       >
                         <ShieldCheck className="me-1.5 h-4 w-4" />
-                        Confirm Dual-Key Master Swap
+                        Proceed to 2-Operator Approval
                       </Button>
                     </div>
                   </>
@@ -1053,13 +1251,94 @@ export function ProviderRegistryPage() {
             </SheetContent>
           </Sheet>
 
-          {/* Selected provider detail — Sheet so it is always in view (P1-4) */}
+          {/* Two-operator confirmation for master vault rotation */}
+          <SensitiveActionDialog
+            open={pendingRotation !== null}
+            onOpenChange={(o) => {
+              if (!o) setPendingRotation(null);
+            }}
+            actionKey="provider_vault.rotate"
+            twoOperator
+            requireReason
+            title={
+              pendingRotation
+                ? `Rotate master key for ${pendingRotation.prov.name}`
+                : "Rotate master key"
+            }
+            consequence="Initiates a maker-checker dual-key master credential rotation for all tenants using this pooled provider."
+            blastRadius={
+              pendingRotation
+                ? [
+                    `New fingerprint preview: ${pendingRotation.fingerprintPreview}`,
+                    `Dual-key grace period: ${pendingRotation.graceHours}h`,
+                    "Requires second operator approval in Approval Center before final cutover",
+                  ]
+                : undefined
+            }
+            beforeState={
+              pendingRotation
+                ? {
+                    providerId: pendingRotation.prov.id,
+                    fingerprint: masterVaultMap[pendingRotation.prov.id]?.fingerprint ?? "pk_pool_••••0000",
+                  }
+                : undefined
+            }
+            afterState={
+              pendingRotation
+                ? {
+                    providerId: pendingRotation.prov.id,
+                    fingerprint: pendingRotation.fingerprintPreview,
+                    graceHours: pendingRotation.graceHours,
+                  }
+                : undefined
+            }
+            approvalPayload={
+              pendingRotation
+                ? {
+                    providerId: pendingRotation.prov.id,
+                    graceHours: pendingRotation.graceHours,
+                    fingerprintPreview: pendingRotation.fingerprintPreview,
+                  }
+                : undefined
+            }
+            onExecute={(reason) => {
+              if (!pendingRotation) return;
+              const updated = rotateMasterVaultKey(
+                pendingRotation.prov.id,
+                pendingRotation.newKey,
+                actor,
+                pendingRotation.graceHours,
+              );
+              recordAudit({
+                actor,
+                action: "provider_vault.key_rotated",
+                target: `integration_connector:${pendingRotation.prov.id}`,
+                severity: "critical",
+                detail: `${pendingRotation.prov.name} rotated to ${updated.fingerprint} (grace: ${pendingRotation.graceHours}h) · Reason: ${reason}`,
+              });
+              toast({
+                title: `Master key rotated: ${pendingRotation.prov.name}`,
+                description: `Active fingerprint is now ${updated.fingerprint}.`,
+              });
+              setPendingRotation(null);
+            }}
+            onApprovalInitiated={() => {
+              if (!pendingRotation) return;
+              toast({
+                title: "Key rotation queued for approval",
+                description: `${pendingRotation.prov.name} rotation (${pendingRotation.fingerprintPreview}) awaits a second operator in Approval Center.`,
+              });
+              setPendingRotation(null);
+            }}
+          />
+
+          {/* Selected provider detail Sheet */}
           <Sheet open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
             <SheetContent side="right">
               {selected && (
                 <>
                   <SheetHeader>
-                    <SheetTitle className="flex items-center gap-2">
+                    <SheetTitle className="flex items-center gap-2 font-serif">
                       {selected.name}
                       <StatusBadge tone={statusTone(selected.status)}>{selected.status}</StatusBadge>
                     </SheetTitle>
@@ -1108,11 +1387,8 @@ export function ProviderRegistryPage() {
                     </div>
                     <div className="mt-3 rounded-lg border border-amber-500/20 bg-amber-50/30 p-2 text-[11px] text-muted-foreground dark:bg-amber-950/10">
                       <ShieldCheck className="me-1 inline h-3 w-3" />
-                      API credentials are never displayed in the UI. Only the fingerprint (
-                      {selected.credentialFingerprint}) is shown.
+                      API credentials are never displayed in the UI. Only the fingerprint ({selected.credentialFingerprint}) is shown.
                     </div>
-                    {/* Payout slice (R10 PF-04) — the board promised it, so the
-                        detail surfaces it here too. */}
                     {selected.payoutCapability !== "none" && (
                       <div className="mt-2 space-y-1 rounded-lg border bg-muted/20 p-2 text-[11px]">
                         <p className="font-medium uppercase tracking-wide text-muted-foreground">
@@ -1120,7 +1396,7 @@ export function ProviderRegistryPage() {
                         </p>
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">Capability</span>
-                          <span className="capitalize font-medium">{selected.payoutCapability}</span>
+                          <span className="font-medium capitalize">{selected.payoutCapability}</span>
                         </div>
                         {selected.payoutsInFlight !== undefined && (
                           <div className="flex items-center justify-between">
@@ -1136,7 +1412,6 @@ export function ProviderRegistryPage() {
                         )}
                       </div>
                     )}
-                    {/* Incident badge (P1-5, derived) */}
                     {selected.status === "degraded" && (
                       <div className="mt-2 flex items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-50/30 p-2 text-[11px] text-amber-800 dark:bg-amber-950/20 dark:text-amber-300">
                         <MessageSquare className="h-3.5 w-3.5" aria-hidden />
@@ -1155,7 +1430,7 @@ export function ProviderRegistryPage() {
                       data-readonly-allow
                     >
                       Start incident response
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                      <ArrowRight className="ms-1 h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
                     </Button>
                   </div>
                 </>

@@ -15,6 +15,7 @@ import {
   type IssuedCertificateRecord,
   type PlatformCertPolicy,
 } from "@pfaas/platform-core";
+import { recordAudit } from "@/lib/platform/console-store";
 
 export interface PlatformCertAuditEntry {
   id: string;
@@ -311,6 +312,24 @@ export function getPlatformCertsServerSnapshot(): PlatformCertState {
 
 export function subscribePlatformCerts(listener: () => void): () => void {
   listeners.add(listener);
+  if (typeof window !== "undefined") {
+    const onStorage = (e: StorageEvent) => {
+      if (
+        e.key === PLATFORM_CERT_TEMPLATES_STORAGE_KEY ||
+        e.key === PLATFORM_CERT_LEDGER_STORAGE_KEY ||
+        e.key === PLATFORM_CERT_POLICY_STORAGE_KEY ||
+        e.key === AUDIT_KEY
+      ) {
+        memoryState = readFromStorage();
+        listener();
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      listeners.delete(listener);
+      window.removeEventListener("storage", onStorage);
+    };
+  }
   return () => listeners.delete(listener);
 }
 
@@ -344,6 +363,19 @@ function appendAudit(
     target,
     detail,
   };
+  if (typeof window !== "undefined") {
+    try {
+      recordAudit({
+        actor,
+        action: `cert.${action}`,
+        target,
+        detail,
+        severity: action.includes("revoked") || action.includes("deleted") ? "warning" : "info",
+      });
+    } catch {
+      /* ignore in isolated unit tests */
+    }
+  }
   return [entry, ...state.audit].slice(0, 80);
 }
 

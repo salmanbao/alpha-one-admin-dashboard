@@ -129,16 +129,16 @@ export function useRuleToggles(): EngineRule[] {
   }, [snapshot]);
 }
 
-export function toggleRule(rule: EngineRule, enabled: boolean): void {
+export function toggleRule(rule: EngineRule, enabled: boolean, actor = "operator", reason?: string): void {
   const rules = readRules();
   const updated = rules.map((r) => (r.id === rule.id ? { ...r, enabled } : r));
   writeRulesRaw(updated);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: enabled ? "risk.rule_enabled" : "risk.rule_disabled",
     target: rule.name,
     severity: rule.critical && !enabled ? "warning" : "info",
-    detail: `${rule.scope} scope · applies from the next evaluation cycle`,
+    detail: `${rule.scope} scope · applies from the next evaluation cycle${reason ? ` · Reason: ${reason}` : ""}`,
   });
 }
 
@@ -161,17 +161,33 @@ export function useThresholds(): Thresholds {
   }, [snapshot]);
 }
 
-export function applyThresholds(patched: Thresholds): { title: string; description: string } {
+export function applyThresholds(
+  patched: Thresholds,
+  actor = "operator",
+  reason?: string,
+): { title: string; description: string } {
   writeThresholdsRaw(patched);
   recordAudit({
-    actor: "Console operator",
+    actor,
     action: "risk.thresholds_applied",
     target: "breach thresholds",
     severity: "info",
-    detail: `near-miss ${patched.nearMiss}% · equity drop ${patched.equityDrop}% · critical DD ${patched.criticalDd}% · rapid ${patched.rapid}%`,
+    detail: `near-miss ${patched.nearMiss}% · equity drop ${patched.equityDrop}% · critical DD ${patched.criticalDd}% · rapid ${patched.rapid}%${reason ? ` · Reason: ${reason}` : ""}`,
   });
   return {
     title: "Thresholds applied",
     description: `Near-miss ${patched.nearMiss}% · equity drop ${patched.equityDrop}% · critical DD ${patched.criticalDd}% · rapid ${patched.rapid}%.`,
   };
+}
+
+export function resetRiskEngineDefaults(actor = "operator"): void {
+  writeRulesRaw(ENGINE_RULES.map((r) => ({ ...r })));
+  writeThresholdsRaw({ ...DEFAULT_THRESHOLDS });
+  recordAudit({
+    actor,
+    action: "risk.engine_reset",
+    target: "risk-engine",
+    severity: "warning",
+    detail: "Engine rules and breach thresholds reset to platform defaults",
+  });
 }

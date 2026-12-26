@@ -25,6 +25,9 @@ import { createRoot, type Root } from "react-dom/client";
 
 import { usePlatform, PlatformContext, type PlatformContextValue } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
+import { saveDashboardLayoutMirrored } from "@/lib/platform/config-ecosystem-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { makeTermResolver } from "@/lib/platform/terminology";
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import {
@@ -43,6 +46,7 @@ import type {
 } from "@/lib/platform/types";
 
 import { Page, PageHeader, PageContent } from "@/components/platform/page";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { EmptyState, ModuleErrorBoundary } from "@/components/platform/guards";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -66,7 +70,6 @@ import {
   Building2,
   Users,
   Eye,
-  EyeOff,
   Save,
   RotateCcw,
   Lock,
@@ -78,6 +81,9 @@ import {
   ShieldCheck,
   PackageOpen,
   CheckCircle2,
+  Download,
+  Sparkles,
+  RefreshCw,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -113,13 +119,17 @@ interface GridStackInstance {
 
 const layoutKey = (tenantId: string, roleId: string) =>
   `pfaas:dashboardLayout:${tenantId}:${roleId}`;
+const v2LayoutKey = (tenantId: string, roleId: string) =>
+  `pfaas:dashboardLayout:v2:${tenantId}:${roleId}`;
 const lockKey = (tenantId: string, roleId: string) =>
   `pfaas:dashboardLock:${tenantId}:${roleId}`;
 
 function loadSavedLayout(tenantId: string, roleId: string): GridStackNode[] | null {
   if (typeof window === "undefined") return null;
   try {
-    const stored = window.localStorage.getItem(layoutKey(tenantId, roleId));
+    const stored =
+      window.localStorage.getItem(v2LayoutKey(tenantId, roleId)) ??
+      window.localStorage.getItem(layoutKey(tenantId, roleId));
     if (!stored) return null;
     const parsed = JSON.parse(stored);
     if (!Array.isArray(parsed)) return null;
@@ -132,7 +142,9 @@ function loadSavedLayout(tenantId: string, roleId: string): GridStackNode[] | nu
 function saveLayoutToStorage(tenantId: string, roleId: string, layout: GridStackNode[]) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(layoutKey(tenantId, roleId), JSON.stringify(layout));
+    const serialized = JSON.stringify(layout);
+    window.localStorage.setItem(layoutKey(tenantId, roleId), serialized);
+    window.localStorage.setItem(v2LayoutKey(tenantId, roleId), serialized);
   } catch { /* ignore quota */ }
 }
 
@@ -140,6 +152,7 @@ function clearLayoutFromStorage(tenantId: string, roleId: string) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(layoutKey(tenantId, roleId));
+    window.localStorage.removeItem(v2LayoutKey(tenantId, roleId));
   } catch { /* ignore */ }
 }
 
@@ -222,7 +235,7 @@ function renderWidgetInto(
   rootMap.set(widget.id, root);
 
   const moduleInfo = moduleRegistry.get(widget.module);
-  const accentColor = moduleInfo?.manifest.accentColor ?? "#4a7c59";
+  const accentColor = moduleInfo?.manifest.accentColor ?? "var(--brand-primary)";
   const moduleName = moduleInfo?.manifest.name ?? widget.module;
   const Comp = widget.component;
 
@@ -356,8 +369,14 @@ const WIDGET_CATEGORIES: WidgetCategory[] = [
 
 export function DashboardManagerPage() {
   const platformValue = usePlatform();
-  const tenants = useTenants();
-  const { user, tenant } = platformValue;
+  const allTenants = useTenants();
+  const tenants = useMemo(() => {
+    const firms = allTenants.filter((t) => t.id !== "platform");
+    return firms.length > 0 ? firms : allTenants;
+  }, [allTenants]);
+  const { user, tenant, navigate } = platformValue;
+  const actor = user?.name ?? "Platform Operator";
+  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const term = makeTermResolver(tenant);
 
   // Non-super-admin roles (prop-admin + trader scopes only)
@@ -372,6 +391,8 @@ export function DashboardManagerPage() {
   const [selectedRoleId, setSelectedRoleId] = useState<string>(
     roles[0]?.id ?? "",
   );
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [pendingSaveLayout, setPendingSaveLayout] = useState<GridStackNode[] | null>(null);
 
   const selectedTenant = useMemo(
     () => tenants.find((t) => t.id === selectedTenantId),
@@ -407,7 +428,8 @@ export function DashboardManagerPage() {
 
   /* ----------------- UI / interaction state ----------------------- */
 
-  const [previewMode, setPreviewMode] = useState(false);
+  const [previewMode, setPreviewMode] = useState(isReadOnly);
+  const effectivePreview = isReadOnly || previewMode;
   const [isLocked, setIsLocked] = useState(false);
 
   const [moduleFilter, setModuleFilter] = useState<string>("all");
@@ -517,9 +539,9 @@ export function DashboardManagerPage() {
           column: 12,
           cellHeight: 80,
           margin: 12,
-          staticGrid: previewMode,
-          disableResize: previewMode,
-          disableDrag: previewMode,
+          staticGrid: effectivePreview,
+          disableResize: effectivePreview,
+          disableDrag: effectivePreview,
           animate: true,
           float: false,
         },
@@ -579,7 +601,7 @@ export function DashboardManagerPage() {
       gridInstanceRef.current = null;
       setIsGridReady(false);
     };
-  }, [ctx, previewMode, layoutNonce]);
+  }, [ctx, effectivePreview, layoutNonce]);
 
   /* ----------------- Filtered widget library ---------------------- */
 
@@ -597,8 +619,8 @@ export function DashboardManagerPage() {
 
   const handleAddWidget = useCallback(
     (widget: WidgetDefinition) => {
-      if (!gridInstanceRef.current || !gridRef.current || !ctx) return;
-      if (previewMode) {
+      if (!gridInstanceRef.current || !gridRef.current || !ctx || isReadOnly) return;
+      if (effectivePreview) {
         toast({
           title: "Preview mode is on",
           description: "Exit preview mode to add widgets.",
@@ -651,13 +673,13 @@ export function DashboardManagerPage() {
         description: `${widget.title} added to the layout.`,
       });
     },
-    [ctx, previewMode, refreshPlacedIds],
+    [ctx, effectivePreview, isReadOnly, refreshPlacedIds],
   );
 
   const handleRemoveWidget = useCallback(
     (widgetId: string) => {
-      if (!gridInstanceRef.current || !gridRef.current) return;
-      if (previewMode) {
+      if (!gridInstanceRef.current || !gridRef.current || isReadOnly) return;
+      if (effectivePreview) {
         toast({
           title: "Preview mode is on",
           description: "Exit preview mode to remove widgets.",
@@ -686,44 +708,56 @@ export function DashboardManagerPage() {
         });
       }
     },
-    [widgetLibrary, previewMode, refreshPlacedIds],
+    [widgetLibrary, effectivePreview, isReadOnly, refreshPlacedIds],
   );
 
-  const handleSave = useCallback(() => {
-    if (!ctx?.tenant || !gridInstanceRef.current || !selectedRole) return;
-    const roleId = ctx.user.roles[0];
-    if (!roleId) return;
+  const handleRequestSave = useCallback(() => {
+    if (!ctx?.tenant || !gridInstanceRef.current || !selectedRole || isReadOnly) return;
     try {
       const currentLayout = gridInstanceRef.current.save(false, false) as GridStackNode[];
-      saveLayoutToStorage(ctx.tenant.id, roleId, currentLayout);
-      toast({
-        title: "Layout saved",
-        description: `Saved to ${ctx.tenant.name} — ${selectedRole.name}.`,
-      });
+      setPendingSaveLayout(currentLayout);
     } catch {
       toast({
         title: "Save failed",
-        description: "Could not save the current layout.",
+        description: "Could not read the current layout grid.",
+        variant: "destructive",
       });
     }
-  }, [ctx, selectedRole]);
+  }, [ctx, selectedRole, isReadOnly]);
+
+  const handleConfirmMirroredSave = useCallback(
+    (reason: string) => {
+      if (!ctx?.tenant || !selectedRole || !pendingSaveLayout) return;
+      const roleId = ctx.user.roles[0];
+      if (!roleId) return;
+      saveDashboardLayoutMirrored(ctx.tenant.id, roleId, pendingSaveLayout, actor, reason);
+      setLastSyncedAt(new Date().toISOString());
+      toast({
+        title: "Layout published & mirrored",
+        description: `Synced legacy and :v2: keys for ${ctx.tenant.name} — ${selectedRole.name}.`,
+      });
+      setPendingSaveLayout(null);
+    },
+    [ctx, selectedRole, pendingSaveLayout, actor],
+  );
 
   const handleReset = useCallback(() => {
-    if (!ctx?.tenant || !selectedRole) return;
+    if (!ctx?.tenant || !selectedRole || isReadOnly) return;
     const roleId = ctx.user.roles[0];
     if (!roleId) return;
     clearLayoutFromStorage(ctx.tenant.id, roleId);
+    setLastSyncedAt(null);
     toast({
       title: "Layout reset to defaults",
-      description: `Restored platform default layout for ${ctx.tenant.name} — ${selectedRole.name}.`,
+      description: `Restored platform default layout and cleared :v2: override for ${ctx.tenant.name} — ${selectedRole.name}.`,
     });
     // Bump the nonce to force a clean GridStack re-init from auto-layout
     setLayoutNonce((n) => n + 1);
-  }, [ctx, selectedRole]);
+  }, [ctx, selectedRole, isReadOnly]);
 
   const handleToggleLock = useCallback(
     (value: boolean) => {
-      if (!ctx?.tenant || !selectedRole) return;
+      if (!ctx?.tenant || !selectedRole || isReadOnly) return;
       const roleId = ctx.user.roles[0];
       if (!roleId) return;
       saveLock(ctx.tenant.id, roleId, value);
@@ -735,10 +769,38 @@ export function DashboardManagerPage() {
           : `${ctx.tenant.name} — ${selectedRole.name} may customize their dashboard again.`,
       });
     },
-    [ctx, selectedRole],
+    [ctx, selectedRole, isReadOnly],
   );
 
+  const handleExport = useCallback(() => {
+    if (!selectedTenant || !selectedRole) return;
+    const rows = Array.from(placedIds).map((id) => {
+      const def = widgetLibrary.find((w) => w.id === id);
+      return {
+        tenantId: selectedTenant.id,
+        roleId: selectedRole.id,
+        widgetId: id,
+        title: def?.title ?? id,
+        module: def?.module ?? "unknown",
+        category: def?.category ?? "unknown",
+      };
+    });
+    exportToCsv(
+      rows,
+      [
+        { key: "tenantId", header: "Tenant ID", value: (r) => r.tenantId },
+        { key: "roleId", header: "Role ID", value: (r) => r.roleId },
+        { key: "widgetId", header: "Widget ID", value: (r) => r.widgetId },
+        { key: "title", header: "Widget Title", value: (r) => r.title },
+        { key: "module", header: "Module", value: (r) => r.module },
+        { key: "category", header: "Category", value: (r) => r.category },
+      ],
+      `dashboard-layout-${selectedTenant.id}-${selectedRole.id}-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  }, [placedIds, selectedTenant, selectedRole, widgetLibrary]);
+
   const handleTogglePreview = useCallback(() => {
+    if (isReadOnly) return;
     const next = !previewMode;
     setPreviewMode(next);
     if (gridInstanceRef.current) {
@@ -750,9 +812,9 @@ export function DashboardManagerPage() {
       title: next ? "Preview mode" : "Edit mode",
       description: next
         ? "Rendering exactly as the tenant will see it (read-only)."
-        : "Drag, resize, add, and remove widgets. Changes save automatically.",
+        : "Drag, resize, add, and remove widgets. Publish to mirror to :v2:.",
     });
-  }, [previewMode]);
+  }, [previewMode, isReadOnly]);
 
   /* ----------------- Render --------------------------------------- */
 
@@ -774,21 +836,58 @@ export function DashboardManagerPage() {
     );
   }
 
+  const mirroredKeyName = `pfaas:dashboardLayout:v2:${selectedTenant.id}:${selectedRole.id}`;
+
   return (
     <Page>
-      <PageHeader
-        title="Dashboard Manager"
-        description={`Configure widget layouts for each tenant's admin and ${term("trader").toLowerCase()} roles.`}
-        icon={LayoutDashboard}
-        actions={
-          <div className="flex items-center gap-2">
+      <PageContent className="space-y-6">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/25 bg-emerald-600/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                Mirrored to Prop Firm Admin (:v2:)
+              </span>
+              {isReadOnly ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" /> Read-only
+                </Badge>
+              ) : null}
+              {isLocked ? (
+                <Badge variant="outline" className="gap-1 border-amber-600/40 bg-amber-500/10 text-[10px] text-amber-800 dark:text-amber-300">
+                  <Lock className="h-3 w-3" /> Tenant Locked
+                </Badge>
+              ) : null}
+              {lastSyncedAt ? (
+                <span className="text-[11px] text-muted-foreground">
+                  Last published: {new Date(lastSyncedAt).toLocaleTimeString()}
+                </span>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Dashboard Manager
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Configure widget layouts for each tenant&apos;s admin and {term("trader").toLowerCase()} roles. Saves mirror directly to <code className="font-mono text-xs">{mirroredKeyName}</code>.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             <Button
               variant="outline"
               size="sm"
+              disabled={isReadOnly}
               onClick={handleTogglePreview}
-              className="gap-1.5"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
             >
-              {previewMode ? (
+              {effectivePreview ? (
                 <>
                   <Pencil className="h-3.5 w-3.5" /> Exit Preview
                 </>
@@ -801,16 +900,90 @@ export function DashboardManagerPage() {
             <Button
               variant="default"
               size="sm"
-              onClick={handleSave}
-              className="gap-1.5"
+              disabled={isReadOnly}
+              onClick={handleRequestSave}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
             >
-              <Save className="h-3.5 w-3.5" /> Save Layout
+              <Save className="h-3.5 w-3.5" /> Save &amp; Mirror (:v2:)
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("ai-copilot")}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
             </Button>
           </div>
-        }
-      />
+        </header>
 
-      <PageContent className="!flex-row gap-4">
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Dashboard manager metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Placed Widgets</span>
+              <LayoutDashboard className="h-4 w-4 shrink-0 text-primary" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {placedIds.size}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Active on {selectedTenant.name}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Eligible Widgets</span>
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {availableWidgets.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Permitted for {selectedRole.name}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Widget Library</span>
+              <PackageOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {widgetLibrary.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              Across {moduleOptions.length} modules
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Prop Admin Sync</span>
+              <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+            </div>
+            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              v2 Mirror
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">
+              {isLocked ? "Tenant edits locked" : "Tenant customization open"}
+            </p>
+          </div>
+        </section>
+
+        <div className="flex flex-col gap-4 lg:flex-row">
         {/* ============ Sidebar ============ */}
         <aside className="flex w-[280px] shrink-0 flex-col gap-3">
           {/* Tenant selector */}
@@ -954,7 +1127,7 @@ export function DashboardManagerPage() {
                       const isPlaced = placedIds.has(w.id);
                       const moduleInfo = moduleRegistry.get(w.module);
                       const moduleName = moduleInfo?.manifest.name ?? w.module;
-                      const accentColor = moduleInfo?.manifest.accentColor ?? "#4a7c59";
+                      const accentColor = moduleInfo?.manifest.accentColor ?? "var(--brand-primary)";
                       return (
                         <div
                           key={w.id}
@@ -1000,7 +1173,7 @@ export function DashboardManagerPage() {
                                 size="sm"
                                 className="h-6 gap-1 px-2 text-[11px]"
                                 onClick={() => handleRemoveWidget(w.id)}
-                                disabled={previewMode}
+                                disabled={effectivePreview || isReadOnly}
                               >
                                 <Trash2 className="h-3 w-3" /> Remove
                               </Button>
@@ -1010,7 +1183,7 @@ export function DashboardManagerPage() {
                                 size="sm"
                                 className="h-6 gap-1 px-2 text-[11px]"
                                 onClick={() => handleAddWidget(w)}
-                                disabled={previewMode}
+                                disabled={effectivePreview || isReadOnly}
                               >
                                 <Plus className="h-3 w-3" /> Add
                               </Button>
@@ -1051,12 +1224,17 @@ export function DashboardManagerPage() {
                     </p>
                   </div>
                 </div>
-                <Switch checked={isLocked} onCheckedChange={handleToggleLock} />
+                <Switch
+                  checked={isLocked}
+                  disabled={isReadOnly}
+                  onCheckedChange={handleToggleLock}
+                />
               </div>
 
               <Button
                 variant="outline"
                 size="sm"
+                disabled={isReadOnly}
                 onClick={handleReset}
                 className="w-full gap-1.5"
               >
@@ -1069,14 +1247,14 @@ export function DashboardManagerPage() {
         {/* ============ Main editor ============ */}
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {/* Mode indicator */}
-          <div className="flex items-center gap-2 rounded-lg border border-terra bg-terra-surface/40 px-4 py-2.5">
-            {previewMode ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-terra bg-terra-surface/40 px-4 py-2.5">
+            {effectivePreview ? (
               <Eye className="h-4 w-4 text-tertiary" />
             ) : (
               <Pencil className="h-4 w-4 text-primary" />
             )}
             <span className="text-sm font-medium text-foreground">
-              {previewMode
+              {effectivePreview
                 ? "Preview mode — read-only view of the tenant dashboard"
                 : "Edit mode — drag, resize, add & remove widgets"}
             </span>
@@ -1085,7 +1263,7 @@ export function DashboardManagerPage() {
               {selectedTenant.name} · {selectedRole.name}
             </span>
             <span className="text-xs text-muted-foreground">·</span>
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {placedIds.size} widget{placedIds.size !== 1 ? "s" : ""} placed
             </span>
             {isLocked && (
@@ -1111,7 +1289,7 @@ export function DashboardManagerPage() {
               ref={gridRef}
               className={cn(
                 "grid-stack",
-                !previewMode && "grid-stack-edit-mode",
+                !effectivePreview && "grid-stack-edit-mode",
               )}
               style={{ minHeight: 280 }}
             />
@@ -1162,12 +1340,48 @@ export function DashboardManagerPage() {
 
           {/* Helper footer */}
           <p className="text-[11px] text-muted-foreground">
-            {previewMode
+            {effectivePreview
               ? "Preview mode is read-only. Exit preview to modify the layout."
-              : "Layout changes save automatically to local storage keyed by tenant + role."}
+              : `Drag/resize edits mirror automatically to both legacy and Prop Firm Admin :v2: keys (${mirroredKeyName}). Click Save & Mirror (:v2:) to record a reason and audit event.`}
           </p>
         </div>
+        </div>
       </PageContent>
+
+      <SensitiveActionDialog
+        open={pendingSaveLayout !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingSaveLayout(null);
+        }}
+        actionKey="dashboard_layout.save"
+        title={`Publish & mirror layout — ${selectedTenant.name}`}
+        consequence={`Saves the GridStack layout for ${selectedRole.name} to both the legacy key and Prop Firm Admin's :v2: key.`}
+        blastRadius={[
+          `Tenant: ${selectedTenant.name} (${selectedTenant.id})`,
+          `Target role: ${selectedRole.name} (${selectedRole.id})`,
+          `Mirror key: ${mirroredKeyName}`,
+          `${pendingSaveLayout?.length ?? 0} widget(s) placed in published grid`,
+        ]}
+        tenantId={selectedTenant.id}
+        approvalPayload={{
+          tenantId: selectedTenant.id,
+          roleId: selectedRole.id,
+          layout: pendingSaveLayout ?? [],
+        }}
+        beforeState={{
+          tenant: selectedTenant.id,
+          role: selectedRole.id,
+          placedCount: placedIds.size,
+        }}
+        afterState={{
+          tenant: selectedTenant.id,
+          role: selectedRole.id,
+          placedCount: pendingSaveLayout?.length ?? 0,
+          mirroredToV2: true,
+        }}
+        requireReason
+        onExecute={handleConfirmMirroredSave}
+      />
     </Page>
   );
 }
