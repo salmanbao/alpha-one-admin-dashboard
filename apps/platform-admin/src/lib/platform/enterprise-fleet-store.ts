@@ -339,6 +339,7 @@ export interface EnterpriseFleetState {
   rcaReports: RcaPostMortem[];
   dsarRequests: DsarRequest[];
   releaseRings: TenantReleaseRing[];
+  releaseRolloutFrozen?: boolean;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1190,7 +1191,20 @@ const SEED_STATE: EnterpriseFleetState = {
       p95LatencyMs: 288,
       lastUpdatedAt: "2026-11-15",
     },
+    {
+      id: "rr-delta",
+      tenantId: "tenant-delta",
+      tenantName: "Delta Equities",
+      ring: "ga_standard",
+      traderPortalVersion: "v4.9.2",
+      propAdminVersion: "v4.9.2",
+      apiSchemaVersion: "2026-10-15",
+      errorRatePct: 0.09,
+      p95LatencyMs: 164,
+      lastUpdatedAt: "2026-12-10",
+    },
   ],
+  releaseRolloutFrozen: false,
 };
 
 /* ------------------------------------------------------------------ */
@@ -1231,6 +1245,7 @@ function hydrateOnce(): EnterpriseFleetState {
         vampRecords: mergeById(SEED_STATE.vampRecords, parsed.vampRecords),
         vendorPayables: mergeById(SEED_STATE.vendorPayables, parsed.vendorPayables),
         dsarRequests: mergeById(SEED_STATE.dsarRequests, parsed.dsarRequests),
+        releaseRings: mergeById(SEED_STATE.releaseRings, parsed.releaseRings),
       };
     }
   } catch {
@@ -2795,46 +2810,146 @@ export function createDsarRequest(
   return req;
 }
 
-const RING_VERSIONS: Record<ReleaseRingName, { trader: string; admin: string; api: string }> = {
+export const RING_VERSIONS: Record<ReleaseRingName, { trader: string; admin: string; api: string }> = {
   canary_5: { trader: "v4.10.0-rc3", admin: "v4.10.0-rc3", api: "2026-11-15" },
   early_20: { trader: "v4.9.4", admin: "v4.9.4", api: "2026-11-01" },
   ga_standard: { trader: "v4.9.2", admin: "v4.9.2", api: "2026-10-15" },
   enterprise_lts: { trader: "v4.8.2-lts", admin: "v4.8.2-lts", api: "2026-09-01" },
 };
 
+function defaultLtsPinDate(): string {
+  return new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+export function ensureTenantReleaseRing(
+  tenantId: string,
+  tenantName: string,
+  plan?: string,
+): TenantReleaseRing {
+  const s = hydrateOnce();
+  const existing = s.releaseRings.find((r) => r.tenantId === tenantId);
+  if (existing) return existing;
+  const ring: ReleaseRingName = plan === "enterprise" ? "enterprise_lts" : "ga_standard";
+  const v = RING_VERSIONS[ring];
+  const created: TenantReleaseRing = {
+    id: `rr-${tenantId.replace(/[^a-z0-9_-]/gi, "")}`,
+    tenantId,
+    tenantName,
+    ring,
+    traderPortalVersion: v.trader,
+    propAdminVersion: v.admin,
+    apiSchemaVersion: v.api,
+    errorRatePct: 0.06,
+    p95LatencyMs: 158,
+    pinnedUntil: ring === "enterprise_lts" ? defaultLtsPinDate() : undefined,
+    lastUpdatedAt: new Date().toISOString().slice(0, 10),
+  };
+  writeState({ ...s, releaseRings: [...s.releaseRings, created] });
+  return created;
+}
+
 export function moveTenantReleaseRing(
   ringRecordId: string,
   nextRing: ReleaseRingName,
+  actor: string,
+  reason: string,
+  opts?: { pinnedUntil?: string; gateOverride?: boolean },
+): void {
+  const s = hydrateOnce();
+  const rec = s.releaseRings.find((r) => r.id === ringRecordId);
+  if (!rec) return;
+  const v = RING_VERSIONS[nextRing];
+  const isStabilize = nextRing === "enterprise_lts" || nextRing === "ga_standard";
+  writeState({
+    ...s,
+    releaseRings: s.releaseRings.map((r) => {
+      if (r.id !== ringRecordId) return r;
+      const pinnedUntil =
+        nextRing === "enterprise_lts"
+          ? opts?.pinnedUntil ?? r.pinnedUntil ?? defaultLtsPinDate()
+          : undefined;
+      return {
+        ...r,
+        ring: nextRing,
+        traderPortalVersion: v.trader,
+        propAdminVersion: v.admin,
+        apiSchemaVersion: v.api,
+        errorRatePct: isStabilize ? Math.min(r.errorRatePct, 0.05) : r.errorRatePct,
+        p95LatencyMs: isStabilize ? Math.min(r.p95LatencyMs, 160) : r.p95LatencyMs,
+        pinnedUntil,
+        lastUpdatedAt: new Date().toISOString().slice(0, 10),
+      };
+    }),
+  });
+  recordAudit({
+    actor,
+    action: opts?.gateOverride ? "release_ring.gate_overridden" : "release_ring.tenant_moved",
+    target: rec.tenantName,
+    tenantId: rec.tenantId,
+    severity: opts?.gateOverride || nextRing === "enterprise_lts" ? "warning" : "info",
+    detail: `Moved ${rec.tenantName} from ${rec.ring} to ${nextRing} (${v.trader}). Reason: ${reason}`,
+  });
+  publishCrossAppEvent({
+    type: "incident.published",
+    title: `Release ring updated: ${rec.tenantName}`,
+    detail: `Assigned to ${nextRing} (${v.trader}).`,
+    actor,
+    tenantId: rec.tenantId,
+    source: "platform-admin",
+    severity: isStabilize ? "info" : "warning",
+  });
+}
+
+export function setReleaseRingPin(
+  ringRecordId: string,
+  pinnedUntil: string | undefined,
   actor: string,
   reason: string,
 ): void {
   const s = hydrateOnce();
   const rec = s.releaseRings.find((r) => r.id === ringRecordId);
   if (!rec) return;
-  const v = RING_VERSIONS[nextRing];
   writeState({
     ...s,
     releaseRings: s.releaseRings.map((r) =>
       r.id === ringRecordId
-        ? {
-            ...r,
-            ring: nextRing,
-            traderPortalVersion: v.trader,
-            propAdminVersion: v.admin,
-            apiSchemaVersion: v.api,
-            errorRatePct: nextRing === "enterprise_lts" || nextRing === "ga_standard" ? 0.05 : r.errorRatePct,
-            lastUpdatedAt: new Date().toISOString().slice(0, 10),
-          }
+        ? { ...r, pinnedUntil: pinnedUntil || undefined, lastUpdatedAt: new Date().toISOString().slice(0, 10) }
         : r,
     ),
   });
   recordAudit({
     actor,
-    action: "release_ring.tenant_moved",
+    action: pinnedUntil ? "release_ring.pin_updated" : "release_ring.pin_cleared",
     target: rec.tenantName,
     tenantId: rec.tenantId,
     severity: "info",
-    detail: `Moved ${rec.tenantName} from ${rec.ring} to ${nextRing} (${v.trader}). Reason: ${reason}`,
+    detail: pinnedUntil
+      ? `LTS freeze for ${rec.tenantName} set until ${pinnedUntil}. Reason: ${reason}`
+      : `LTS freeze cleared for ${rec.tenantName}. Reason: ${reason}`,
+  });
+}
+
+export function toggleGlobalRolloutFreeze(
+  frozen: boolean,
+  actor: string,
+  reason: string,
+): void {
+  const s = hydrateOnce();
+  writeState({ ...s, releaseRolloutFrozen: frozen });
+  recordAudit({
+    actor,
+    action: frozen ? "release_ring.global_freeze_enabled" : "release_ring.global_freeze_lifted",
+    target: "release-rings",
+    severity: frozen ? "critical" : "warning",
+    detail: `${frozen ? "Global canary rollout freeze engaged" : "Global canary rollout freeze lifted"}. Reason: ${reason}`,
+  });
+  publishCrossAppEvent({
+    type: "incident.published",
+    title: frozen ? "Global canary rollout freeze engaged" : "Canary rollouts resumed",
+    detail: reason,
+    actor,
+    source: "platform-admin",
+    severity: frozen ? "warning" : "info",
   });
 }
 

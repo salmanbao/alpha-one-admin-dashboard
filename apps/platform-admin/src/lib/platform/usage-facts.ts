@@ -36,6 +36,7 @@ export const USAGE: TenantUsage[] = [
   { tenantId: "tenant-alpha", accounts: 1_842, apiCallsPerDay: 742_310, storageGb: 188, eventsPerDay: 61_240 },
   { tenantId: "tenant-beta", accounts: 918, apiCallsPerDay: 88_400, storageGb: 31, eventsPerDay: 8_120 },
   { tenantId: "tenant-gamma", accounts: 3_104, apiCallsPerDay: 1_284_900, storageGb: 302, eventsPerDay: 148_500 },
+  { tenantId: "tenant-delta", accounts: 1_460, apiCallsPerDay: 412_500, storageGb: 118, eventsPerDay: 44_900 },
 ];
 
 /** Usage row for a tenant, or null when the tenant has no consumption yet. */

@@ -1,13 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { PageAsyncBoundary } from "@/components/platform/guards";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+/**
+ * Bridge Sync Log — Terra Operations Control Plane.
+ *
+ * Wired to live `bridge-infra-store.ts` (`useBridgeSyncLog`, `replayBridgeSync`,
+ * `retryFailedBridgeSyncs`, `quarantineBridge`) and `useTenants()`. Computes
+ * Bridge Health dynamically from live entries — zero inline localStorage,
+ * zero unmounted timeouts, strict RBAC (`platform.infra.manage`), and
+ * two-operator `SensitiveActionDialog` for bridge quarantine.
+ */
+
+import { useMemo, useState } from "react";
+import { Page, PageContent } from "@/components/platform/page";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Sheet,
   SheetContent,
@@ -16,254 +23,585 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
+import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { can } from "@/lib/platform/permission-engine";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { recordAudit } from "@/lib/platform/console-store";
-import { Activity, RefreshCw, AlertTriangle, CheckCircle2, XCircle, Server } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { useTenants } from "@/lib/platform/tenant-store";
+import {
+  quarantineBridge,
+  replayBridgeSync,
+  retryFailedBridgeSyncs,
+  useBridgeSyncLog,
+  type BridgeSyncDirection,
+  type BridgeSyncEntry,
+  type BridgeSyncStatus,
+} from "@/lib/platform/bridge-infra-store";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
+import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Download,
+  Lock,
+  RefreshCw,
+  Server,
+  ShieldBan,
+  Sparkles,
+  Wifi,
+  XCircle,
+} from "lucide-react";
 
-interface BridgeSyncEntry {
-  id: string;
-  bridge: string;
-  direction: "sync" | "replay" | "retry" | "failover";
-  status: "success" | "in_progress" | "failed" | "pending";
-  source: string;
-  target: string;
-  records: number;
-  startedAt: string;
-  completedAt: string;
-  latency: string;
-  error?: string;
-  hash?: string;
+function formatTimestamp(iso?: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d) + " UTC";
 }
 
-const initialEntries: BridgeSyncEntry[] = [
-  { id: "BSL-001", bridge: "MT5 Bridge", direction: "sync", status: "success", source: "MT5 Server 1", target: "PFaaS Core", records: 1240, startedAt: "2m ago", completedAt: "2m 30s ago", latency: "30s", hash: "0x9f4a...21c4" },
-  { id: "BSL-002", bridge: "MT5 Bridge", direction: "replay", status: "in_progress", source: "WAL Archive", target: "PFaaS Core", records: 340, startedAt: "1m ago", completedAt: "—", latency: "—", hash: "0x7b3c...d91e" },
-  { id: "BSL-003", bridge: "Payout Rail", direction: "sync", status: "success", source: "Match2Pay", target: "PFaaS Core", records: 89, startedAt: "5m ago", completedAt: "5m 12s ago", latency: "12s", hash: "0x3d8a...f5a2" },
-  { id: "BSL-004", bridge: "MT5 Bridge", direction: "retry", status: "pending", source: "MT5 Server 2 (failed)", target: "PFaaS Core", records: 56, startedAt: "—", completedAt: "—", latency: "—", error: "Connection timeout — retry scheduled", hash: "0xe2b1...c7d8" },
-  { id: "BSL-005", bridge: "KYC Provider", direction: "sync", status: "success", source: "Veriff", target: "PFaaS Core", records: 23, startedAt: "8m ago", completedAt: "8m 45s ago", latency: "45s", hash: "0x5a1c...b3e9" },
-  { id: "BSL-006", bridge: "MT5 Bridge", direction: "failover", status: "success", source: "MT5 Server 1 (primary)", target: "MT5 Server 2 (secondary)", records: 1240, startedAt: "1h ago", completedAt: "1h 5m ago", latency: "5m", hash: "0x2d7b...e4f1" },
-  { id: "BSL-007", bridge: "NOWPayments", direction: "sync", status: "failed", source: "NOWPayments API", target: "PFaaS Core", records: 0, startedAt: "12m ago", completedAt: "12m ago", latency: "12m", error: "API error 503 — Service unavailable", hash: "0xf8c2...a1d4" },
-  { id: "BSL-008", bridge: "Trade Copy", direction: "sync", status: "success", source: "Signal Provider", target: "Subscriber Accounts", records: 45, startedAt: "15m ago", completedAt: "15m 20s ago", latency: "20s", hash: "0xc4a1...d8e2" },
-];
-
-const STORAGE_KEY = "pfaas:platform-admin:bridge-sync-log";
-
-function loadOverrides(): Record<string, Partial<BridgeSyncEntry>> {
-  if (typeof window === "undefined") return {};
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, Partial<BridgeSyncEntry>>;
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
+function statusTone(s: BridgeSyncStatus): "success" | "info" | "danger" | "warning" {
+  switch (s) {
+    case "success":
+      return "success";
+    case "in_progress":
+      return "info";
+    case "failed":
+      return "danger";
+    default:
+      return "warning";
   }
 }
 
 export function BridgeSyncLogPage() {
-  const { user } = usePlatform();
-  const canRetryBridge = can(["*", "platform.tenants.write", "platform.incidents.*"], user);
-  const {
-    data: baseEntries = [],
-    loading,
-    error,
-    retry,
-  } = useAsyncMock(() => mockAsync(() => initialEntries, { delayMs: 320 }), []);
-  const [search, setSearch] = useState("");
+  const { user, navigate } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly = roleProfile.accessLevel === "Read-only review";
+  const canManage = !isReadOnly && can(["*", "platform.infra.manage"], user);
+
+  const entries = useBridgeSyncLog();
+  const tenants = useTenants();
+
   const [bridgeFilter, setBridgeFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<"all" | BridgeSyncEntry["status"]>("all");
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, Partial<BridgeSyncEntry>>>(loadOverrides);
-  const [selectedEntry, setSelectedEntry] = useState<BridgeSyncEntry | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | BridgeSyncStatus>("all");
+  const [directionFilter, setDirectionFilter] = useState<"all" | BridgeSyncDirection>("all");
+  const [tenantFilter, setTenantFilter] = useState("all");
+  const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(statusOverrides));
-    } catch {
-      /* ignore quota */
+  const [bulkRetryOpen, setBulkRetryOpen] = useState(false);
+  const [quarantineTarget, setQuarantineTarget] = useState<string | null>(null);
+
+  const bridgeNames = useMemo(
+    () => Array.from(new Set(entries.map((e) => e.bridge))).sort(),
+    [entries],
+  );
+
+  const tenantOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const t of tenants) {
+      if (t.id !== "platform") map.set(t.id, t.name);
     }
-  }, [statusOverrides]);
+    for (const e of entries) {
+      if (!map.has(e.tenantId)) map.set(e.tenantId, e.tenantName);
+    }
+    return [...map.entries()].map(([id, name]) => ({ id, name }));
+  }, [tenants, entries]);
 
-  const entries = useMemo(() => {
-    return baseEntries.map((e) => (statusOverrides[e.id] ? { ...e, ...statusOverrides[e.id] } : e));
-  }, [baseEntries, statusOverrides]);
+  const filtered = useMemo(
+    () =>
+      entries.filter((e) => {
+        if (bridgeFilter !== "all" && e.bridge !== bridgeFilter) return false;
+        if (statusFilter !== "all" && e.status !== statusFilter) return false;
+        if (directionFilter !== "all" && e.direction !== directionFilter) return false;
+        if (tenantFilter !== "all" && e.tenantId !== tenantFilter) return false;
+        return true;
+      }),
+    [entries, bridgeFilter, statusFilter, directionFilter, tenantFilter],
+  );
 
-  const bridges = Array.from(new Set(entries.map((e) => e.bridge)));
-  const filtered = entries.filter((e) => {
-    const matchSearch =
-      !search ||
-      e.bridge.toLowerCase().includes(search.toLowerCase()) ||
-      e.id.toLowerCase().includes(search.toLowerCase()) ||
-      e.source.toLowerCase().includes(search.toLowerCase()) ||
-      (e.error && e.error.toLowerCase().includes(search.toLowerCase()));
-    const matchBridge = bridgeFilter === "all" || e.bridge === bridgeFilter;
-    const matchStatus = statusFilter === "all" || e.status === statusFilter;
-    return matchSearch && matchBridge && matchStatus;
-  });
+  const selectedEntry = useMemo(
+    () => (selectedEntryId ? entries.find((e) => e.id === selectedEntryId) ?? null : null),
+    [entries, selectedEntryId],
+  );
 
+  // Strictly count failed entries (never pending) for Retry Failed
+  const failedEntries = useMemo(() => entries.filter((e) => e.status === "failed"), [entries]);
   const successes = entries.filter((e) => e.status === "success").length;
-  const inProgress = entries.filter((e) => e.status === "in_progress").length;
-  const failed = entries.filter((e) => e.status === "failed").length;
-  const totalRecords = entries.reduce((s, e) => s + e.records, 0);
+  const activeCount = entries.filter((e) => e.status === "in_progress" || e.status === "pending").length;
+  const totalRecords = filtered.reduce((s, e) => s + e.records, 0);
 
-  const statusTone = (s: BridgeSyncEntry["status"]) => s === "success" ? "success" : s === "in_progress" ? "info" : s === "failed" ? "danger" : "warning";
+  // Compute Bridge Health dynamically from live entries
+  const bridgeHealth = useMemo(() => {
+    const groups = new Map<string, BridgeSyncEntry[]>();
+    for (const e of entries) {
+      const list = groups.get(e.bridge) ?? [];
+      list.push(e);
+      groups.set(e.bridge, list);
+    }
+    return [...groups.entries()]
+      .map(([bridge, list]) => {
+        const sorted = [...list].sort(
+          (a, b) =>
+            (new Date(b.startedAtIso).getTime() || 0) -
+            (new Date(a.startedAtIso).getTime() || 0),
+        );
+        const failedCount = list.filter((x) => x.status === "failed").length;
+        const pendingCount = list.filter(
+          (x) => x.status === "pending" || x.status === "in_progress",
+        ).length;
+        const latencies = list.filter((x) => x.latencyMs > 0).map((x) => x.latencyMs);
+        const avgLatencyMs = latencies.length
+          ? Math.round(latencies.reduce((s, n) => s + n, 0) / latencies.length)
+          : 0;
+        const errorRatePct = list.length ? (failedCount / list.length) * 100 : 0;
+        const healthStatus: "operational" | "degraded" | "queued" =
+          failedCount > 0 ? "degraded" : pendingCount > 0 ? "queued" : "operational";
+        return {
+          bridge,
+          status: healthStatus,
+          avgLatencyMs,
+          errorRatePct,
+          failedCount,
+          pendingCount,
+          totalEvents: list.length,
+          lastSyncIso: sorted[0]?.startedAtIso,
+        };
+      })
+      .sort((a, b) => b.failedCount - a.failedCount || a.bridge.localeCompare(b.bridge));
+  }, [entries]);
 
-  const retryEntries = (targets: BridgeSyncEntry[]) => {
-    if (targets.length === 0) {
-      toast({ title: "No failed syncs", description: "All bridge sync queues are currently clear." });
-      return;
-    }
-    const nextOverrides: Record<string, Partial<BridgeSyncEntry>> = { ...statusOverrides };
-    for (const item of targets) {
-      nextOverrides[item.id] = {
-        direction: "retry",
-        status: "in_progress",
-        startedAt: "Just now",
-        completedAt: "—",
-        latency: "running",
-        error: undefined,
-      };
-    }
-    setStatusOverrides(nextOverrides);
+  const handleExportCsv = () => {
     recordAudit({
       actor: user.name,
-      action: "bridge.sync_retry",
-      target: targets.map((t) => t.id).join(","),
+      action: "bridge_sync.exported",
+      target: "bridge-sync-log",
       severity: "info",
-      detail: `Re-queued ${targets.length} bridge sync event(s): ${targets.map((t) => t.bridge).join(", ")}.`,
+      detail: `Exported bridge sync log (${filtered.length} events, bridge=${bridgeFilter}, status=${statusFilter}, direction=${directionFilter}, tenant=${tenantFilter}).`,
     });
-    toast({
-      title: "Retry initiated",
-      description: `${targets.length} bridge sync${targets.length === 1 ? "" : "s"} transitioned to in_progress.`,
-    });
+    exportToCsv(
+      filtered,
+      [
+        { key: "id", header: "Event ID", value: (e) => e.id },
+        { key: "bridge", header: "Bridge", value: (e) => e.bridge },
+        { key: "tenant", header: "Tenant", value: (e) => e.tenantName },
+        { key: "direction", header: "Direction", value: (e) => e.direction },
+        { key: "status", header: "Status", value: (e) => e.status },
+        { key: "records", header: "Records", value: (e) => e.records },
+        { key: "latencyMs", header: "Latency (ms)", value: (e) => e.latencyMs },
+        { key: "attempts", header: "Attempts", value: (e) => e.attempts },
+        { key: "startedAtIso", header: "Started At (UTC ISO)", value: (e) => e.startedAtIso },
+        { key: "completedAtIso", header: "Completed At (UTC ISO)", value: (e) => e.completedAtIso ?? "" },
+        { key: "error", header: "Error", value: (e) => e.error ?? "" },
+      ],
+      `bridge-sync-log-${new Date().toISOString().slice(0, 10)}.csv`,
+    );
+  };
 
-    // Auto-complete retried syncs after 1.5s
-    const targetIds = targets.map((t) => t.id);
-    window.setTimeout(() => {
-      setStatusOverrides((prev) => {
-        const updated = { ...prev };
-        for (const id of targetIds) {
-          updated[id] = {
-            ...updated[id],
-            direction: "retry",
-            status: "success",
-            completedAt: "Just now",
-            latency: "1.5s",
-            records: Math.max(updated[id]?.records ?? 0, 64),
-            error: undefined,
-          };
-        }
-        return updated;
-      });
+  const handleReplay = (entry: BridgeSyncEntry) => {
+    if (!canManage || entry.status === "in_progress") return;
+    const updated = replayBridgeSync(entry.id, user.name, "Manual operator replay");
+    if (updated) {
       toast({
-        title: "Bridge sync completed",
-        description: `${targetIds.length} retried sync${targetIds.length === 1 ? "" : "s"} reconciled successfully.`,
+        title: "Bridge sync replayed",
+        description: `${updated.id} (${updated.bridge}) reconciled ${updated.records.toLocaleString()} records in ${updated.latencyMs}ms.`,
       });
-    }, 1500);
+    }
+  };
+
+  const openQuarantine = (bridge: string) => {
+    // Close Inspector Sheet first to avoid nested dialogs
+    setSelectedEntryId(null);
+    setQuarantineTarget(bridge);
   };
 
   const columns: Column<BridgeSyncEntry>[] = [
-    { key: "id", header: "ID", cell: (e) => <Badge variant="outline" className="text-[9px] font-mono">{e.id}</Badge>, sortValue: (e) => e.id },
-    { key: "bridge", header: "Bridge", cell: (e) => <span className="font-medium">{e.bridge}</span>, sortValue: (e) => e.bridge },
-    { key: "direction", header: "Direction", cell: (e) => <Badge variant="outline" className="text-[9px] capitalize">{e.direction}</Badge>, sortValue: (e) => e.direction },
-    { key: "status", header: "Status", cell: (e) => <StatusBadge tone={statusTone(e.status)}>{e.status}</StatusBadge>, sortValue: (e) => e.status },
-    { key: "source", header: "Source", cell: (e) => <span className="text-xs">{e.source}</span>, sortValue: (e) => e.source },
-    { key: "target", header: "Target", cell: (e) => <span className="text-xs">{e.target}</span>, sortValue: (e) => e.target },
-    { key: "records", header: "Records", cell: (e) => <span className="text-xs tabular-nums font-medium">{e.records.toLocaleString()}</span>, sortValue: (e) => e.records },
-    { key: "latency", header: "Latency", cell: (e) => <span className="text-xs tabular-nums">{e.latency}</span>, sortValue: (e) => e.latency },
-    { key: "startedAt", header: "Started", cell: (e) => <span className="text-xs text-muted-foreground tabular-nums">{e.startedAt}</span>, sortValue: (e) => e.startedAt },
-    { key: "error", header: "Error", cell: (e) => e.error ? <span className="text-xs text-rose-600 dark:text-rose-400 max-w-[200px] truncate block">{e.error}</span> : <span className="text-xs text-muted-foreground">—</span> },
+    {
+      key: "id",
+      header: "ID",
+      sortValue: (e) => e.id,
+      cell: (e) => (
+        <Badge variant="outline" className="font-mono text-[10px]">
+          {e.id}
+        </Badge>
+      ),
+    },
+    {
+      key: "bridge",
+      header: "Bridge",
+      sortValue: (e) => e.bridge,
+      cell: (e) => <span className="font-medium">{e.bridge}</span>,
+    },
+    {
+      key: "tenantName",
+      header: "Tenant",
+      sortValue: (e) => e.tenantName,
+      cell: (e) => <span className="text-xs text-muted-foreground">{e.tenantName}</span>,
+    },
+    {
+      key: "direction",
+      header: "Direction",
+      sortValue: (e) => e.direction,
+      cell: (e) => (
+        <Badge variant="outline" className="text-[10px] capitalize">
+          {e.direction}
+        </Badge>
+      ),
+    },
+    {
+      key: "status",
+      header: "Status",
+      sortValue: (e) => e.status,
+      cell: (e) => <StatusBadge tone={statusTone(e.status)}>{e.status.replace("_", " ")}</StatusBadge>,
+    },
+    {
+      key: "records",
+      header: "Records",
+      numeric: true,
+      sortValue: (e) => e.records,
+      cell: (e) => (
+        <span className="font-mono text-xs font-medium tabular-nums">
+          {e.records.toLocaleString()}
+        </span>
+      ),
+    },
+    {
+      key: "latencyMs",
+      header: "Latency",
+      numeric: true,
+      sortValue: (e) => e.latencyMs,
+      cell: (e) => (
+        <span className="font-mono text-xs tabular-nums">
+          {e.latencyMs > 0 ? `${e.latencyMs.toLocaleString()} ms` : "—"}
+        </span>
+      ),
+    },
+    {
+      key: "startedAtIso",
+      header: "Started",
+      sortValue: (e) => new Date(e.startedAtIso).getTime() || 0,
+      cell: (e) => (
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {formatTimestamp(e.startedAtIso)}
+        </span>
+      ),
+    },
+    {
+      key: "error",
+      header: "Error",
+      sortValue: (e) => e.error ?? "",
+      cell: (e) =>
+        e.error ? (
+          <span className="block max-w-[200px] truncate text-xs text-rose-600 dark:text-rose-400">
+            {e.error}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">—</span>
+        ),
+    },
+    {
+      key: "actions",
+      header: "Actions",
+      className: "text-end",
+      cell: (e) => (
+        <div className="flex items-center justify-end gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 px-2 text-xs"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              setSelectedEntryId(e.id);
+            }}
+          >
+            Inspect
+          </Button>
+          {canManage ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs"
+              disabled={e.status === "in_progress"}
+              onClick={(ev) => {
+                ev.stopPropagation();
+                handleReplay(e);
+              }}
+            >
+              <RefreshCw className="me-1 h-3 w-3" aria-hidden="true" />
+              Replay
+            </Button>
+          ) : null}
+        </div>
+      ),
+    },
   ];
 
   return (
-    <Page>
-      <PageHeader
-        title="Bridge Sync Log"
-        description="Real-time bridge synchronization, replay, retry, and failover events with record counts and hashes."
-        icon={Activity}
-        actions={
-          canRetryBridge ? (
+    <Page className="gap-5">
+      <PageContent className="gap-5">
+        {/* ══ ZONE 1: Editorial Command Header ══ */}
+        <header className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  failedEntries.length > 0
+                    ? "border-rose-600/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
+                    : activeCount > 0
+                      ? "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300"
+                      : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    failedEntries.length > 0
+                      ? "bg-rose-600 dark:bg-rose-400"
+                      : activeCount > 0
+                        ? "bg-amber-600 dark:bg-amber-400"
+                        : "bg-emerald-600 dark:bg-emerald-400",
+                  )}
+                />
+                {failedEntries.length > 0
+                  ? `${failedEntries.length} failed batch${failedEntries.length === 1 ? "" : "es"} awaiting retry`
+                  : activeCount > 0
+                    ? `${activeCount} sync batch${activeCount === 1 ? "" : "es"} queued / running`
+                    : "All bridge syncs healthy"}
+              </span>
+              {!canManage ? (
+                <Badge variant="outline" className="gap-1 text-[10px]">
+                  <Lock className="h-3 w-3" aria-hidden="true" /> Read-only
+                </Badge>
+              ) : null}
+            </div>
+
+            <div>
+              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
+                Bridge Sync Log
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Live replication, replay, retry, and failover event log across trading bridges, KYC webhooks, and payout rails.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
             <Button
               size="sm"
               variant="outline"
-              disabled={failed === 0 && entries.every((e) => e.status !== "pending")}
-              onClick={() => retryEntries(entries.filter((e) => e.status === "failed" || e.status === "pending"))}
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={handleExportCsv}
+              disabled={filtered.length === 0}
             >
-              <RefreshCw className="me-1 h-4 w-4" /> Retry Failed
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export CSV
             </Button>
-          ) : (
-            <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
-              Read-only view
-            </Badge>
-          )
-        }
-      />
-      <PageContent>
-        <PageAsyncBoundary
-          loading={loading}
-          error={error}
-          onRetry={retry}
-          hasData={entries.length > 0}
-          loadingLabel="Loading bridge sync log…"
-        >
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard
-            label="Total Events"
-            value={entries.length}
-            icon={Server}
-            onClick={() => setStatusFilter("all")}
-            className={statusFilter === "all" ? "ring-1 ring-primary/40" : undefined}
-          />
-          <MetricCard
-            label="Successes"
-            value={successes}
-            icon={CheckCircle2}
-            tone="positive"
-            onClick={() => setStatusFilter((s) => (s === "success" ? "all" : "success"))}
-            className={statusFilter === "success" ? "ring-1 ring-primary/40" : undefined}
-          />
-          <MetricCard
-            label="In Progress"
-            value={inProgress}
-            icon={RefreshCw}
-            tone="warning"
-            onClick={() => setStatusFilter((s) => (s === "in_progress" ? "all" : "in_progress"))}
-            className={statusFilter === "in_progress" ? "ring-1 ring-primary/40" : undefined}
-          />
-          <MetricCard
-            label="Failed"
-            value={failed}
-            icon={XCircle}
-            tone="negative"
-            onClick={() => setStatusFilter((s) => (s === "failed" ? "all" : "failed"))}
-            className={statusFilter === "failed" ? "ring-1 ring-primary/40" : undefined}
-          />
-        </div>
-
-        <div className="rounded-lg border bg-muted/20 p-3 text-xs text-muted-foreground dark:bg-muted/10">
-          <div className="flex items-center gap-2 font-medium text-foreground">
-            <Activity className="h-4 w-4" /> Bridge Sync Engine: 1,240 records latest batch · WORM hash: 0x9f4a...21c4
+            {canManage ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+                disabled={failedEntries.length === 0}
+                onClick={() => setBulkRetryOpen(true)}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry Failed ({failedEntries.length})
+              </Button>
+            ) : null}
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("bridge-cluster-telemetry")}
+            >
+              <Wifi className="h-3.5 w-3.5" aria-hidden="true" />
+              Cluster Telemetry
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("broker-servers")}
+            >
+              <Server className="h-3.5 w-3.5" aria-hidden="true" />
+              Broker Servers
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("ai-copilot")}
+            >
+              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+              Ask Copilot
+            </Button>
           </div>
-          <p className="mt-1 tabular-nums">{totalRecords.toLocaleString()} total records processed · Click any sync row to inspect errors or trigger individual replay.</p>
-        </div>
+        </header>
 
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search bridge, source, ID, or error…" className="min-w-[200px] flex-1" />
-            <Select value={bridgeFilter} onValueChange={(v) => setBridgeFilter(v)}>
-              <SelectTrigger className="w-[160px]" aria-label="Filter by bridge"><SelectValue placeholder="All bridges" /></SelectTrigger>
+        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
+        <section
+          aria-label="Bridge sync metrics"
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <button
+            type="button"
+            onClick={() => setStatusFilter("all")}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40",
+              statusFilter === "all" && "ring-1 ring-primary/40",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Total Events</span>
+              <Server className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+              {entries.length}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+              {totalRecords.toLocaleString()} records in filtered view
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter((s) => (s === "success" ? "all" : "success"))}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40",
+              statusFilter === "success" && "ring-1 ring-primary/40",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Successes</span>
+              <CheckCircle2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-emerald-700 dark:text-emerald-400">
+              {successes}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Reconciled cleanly</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter((s) => (s === "pending" ? "all" : "pending"))}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40",
+              (statusFilter === "pending" || statusFilter === "in_progress") &&
+                "ring-1 ring-primary/40",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Queued / Active</span>
+              <RefreshCw className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-amber-700 dark:text-amber-400">
+              {activeCount}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Pending or in progress</p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter((s) => (s === "failed" ? "all" : "failed"))}
+            className={cn(
+              "flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 text-start transition-colors hover:border-primary/40",
+              statusFilter === "failed" && "ring-1 ring-primary/40",
+            )}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Failed</span>
+              <XCircle className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            </div>
+            <p
+              className={cn(
+                "mt-2 text-2xl font-semibold tracking-tight tabular-nums",
+                failedEntries.length > 0
+                  ? "text-rose-700 dark:text-rose-400"
+                  : "text-emerald-700 dark:text-emerald-400",
+              )}
+            >
+              {failedEntries.length}
+            </p>
+            <p className="mt-1 text-[11px] text-muted-foreground">Strictly retryable failures</p>
+          </button>
+        </section>
+
+        {/* Filters */}
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-2 pt-4">
+            <Select value={bridgeFilter} onValueChange={setBridgeFilter}>
+              <SelectTrigger className="w-full sm:w-48" aria-label="Filter by bridge">
+                <SelectValue placeholder="All bridges" />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All bridges</SelectItem>
-                {bridges.map((b) => <SelectItem key={b} value={b}>{b}</SelectItem>)}
+                {bridgeNames.map((b) => (
+                  <SelectItem key={b} value={b}>
+                    {b}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
-            <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as "all" | BridgeSyncEntry["status"])}>
-              <SelectTrigger className="w-[140px]" aria-label="Filter by status"><SelectValue placeholder="All statuses" /></SelectTrigger>
+
+            <Select value={tenantFilter} onValueChange={setTenantFilter}>
+              <SelectTrigger className="w-full sm:w-44" aria-label="Filter by tenant">
+                <SelectValue placeholder="All tenants" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All tenants</SelectItem>
+                {tenantOptions.map((t) => (
+                  <SelectItem key={t.id} value={t.id}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={directionFilter}
+              onValueChange={(v) => setDirectionFilter(v as "all" | BridgeSyncDirection)}
+            >
+              <SelectTrigger className="w-full sm:w-36" aria-label="Filter by direction">
+                <SelectValue placeholder="All directions" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All directions</SelectItem>
+                <SelectItem value="sync">Sync</SelectItem>
+                <SelectItem value="replay">Replay</SelectItem>
+                <SelectItem value="retry">Retry</SelectItem>
+                <SelectItem value="failover">Failover</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={statusFilter}
+              onValueChange={(v) => setStatusFilter(v as "all" | BridgeSyncStatus)}
+            >
+              <SelectTrigger className="w-full sm:w-36" aria-label="Filter by status">
+                <SelectValue placeholder="All statuses" />
+              </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="success">Success</SelectItem>
@@ -272,123 +610,302 @@ export function BridgeSyncLogPage() {
                 <SelectItem value="failed">Failed</SelectItem>
               </SelectContent>
             </Select>
-          </div>
 
-          {filtered.length === 0 ? (
-            <Card>
-              <CardContent className="py-8 text-center">
-                <Activity className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm font-medium">No sync events found</p>
-                <p className="text-xs text-muted-foreground mt-1">Try a different search or filter.</p>
-              </CardContent>
-            </Card>
-          ) : (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-xs"
+              onClick={() => {
+                setBridgeFilter("all");
+                setTenantFilter("all");
+                setDirectionFilter("all");
+                setStatusFilter("all");
+              }}
+            >
+              Clear filters
+            </Button>
+          </CardContent>
+        </Card>
+
+        {/* Sync Event DataTable */}
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Replication Event Ledger</CardTitle>
+            <CardDescription className="text-xs">
+              Click any row to inspect payload diagnostics, retry history, or quarantine a degraded bridge.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
             <DataTable
               columns={columns}
               data={filtered}
               rowKey={(e) => e.id}
-              onRowClick={(e) => setSelectedEntry(e)}
+              onRowClick={(e) => setSelectedEntryId(e.id)}
+              searchableText={(e) =>
+                `${e.id} ${e.bridge} ${e.tenantName} ${e.direction} ${e.status} ${e.error ?? ""} ${e.payloadSummary ?? ""}`
+              }
+              searchPlaceholder="Search ID, bridge, tenant, payload, or error…"
               pageSize={10}
-              emptyTitle="No entries"
-              emptyDescription="Bridge sync events will appear here."
+              emptyTitle="No sync events found"
+              emptyDescription="Try adjusting your bridge, tenant, direction, or status filters."
             />
-          )}
-        </div>
+          </CardContent>
+        </Card>
 
+        {/* Dynamically Computed Bridge Health */}
         <Card>
-          <CardHeader className="pb-2"><span className="text-sm font-medium">Bridge Health</span></CardHeader>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm font-medium">
+              <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              Live Bridge Health
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Derived dynamically from the {entries.length} persisted sync events above.
+            </CardDescription>
+          </CardHeader>
           <CardContent className="space-y-2 text-xs">
-            {[
-              { bridge: "MT5 Bridge", status: "operational", latency: "320ms", errorRate: "2.1%", lastSync: "2m ago" },
-              { bridge: "Payout Rail", status: "operational", latency: "180ms", errorRate: "0.2%", lastSync: "5m ago" },
-              { bridge: "KYC Provider", status: "operational", latency: "310ms", errorRate: "0.1%", lastSync: "8m ago" },
-              { bridge: "NOWPayments", status: "degraded", latency: "850ms", errorRate: "5.3%", lastSync: "12m ago (failed)" },
-              { bridge: "Trade Copy", status: "operational", latency: "95ms", errorRate: "0.0%", lastSync: "15m ago" },
-            ].map((b) => (
-              <div key={b.bridge} className="flex items-center justify-between rounded-md border p-2.5">
-                <div>
-                  <span className="font-medium text-xs">{b.bridge}</span>
-                  <p className="text-[10px] text-muted-foreground">Last sync: {b.lastSync}</p>
+            {bridgeHealth.map((b) => (
+              <div
+                key={b.bridge}
+                className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-foreground">{b.bridge}</span>
+                    <StatusBadge
+                      tone={
+                        b.status === "operational"
+                          ? "success"
+                          : b.status === "degraded"
+                            ? "danger"
+                            : "warning"
+                      }
+                    >
+                      {b.status}
+                    </StatusBadge>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-muted-foreground">
+                    Last event: {formatTimestamp(b.lastSyncIso)} · {b.totalEvents} event(s)
+                  </p>
                 </div>
-                <div className="flex items-center gap-2 tabular-nums">
-                  <StatusBadge tone={b.status === "operational" ? "success" : "warning"}>{b.status}</StatusBadge>
-                  <span className="text-muted-foreground">{b.latency}</span>
-                  <span className="text-muted-foreground">{b.errorRate}</span>
+                <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                  <span className="font-mono text-muted-foreground">
+                    Avg {b.avgLatencyMs > 0 ? `${b.avgLatencyMs}ms` : "—"}
+                  </span>
+                  <span className="font-mono text-muted-foreground">
+                    Err {b.errorRatePct.toFixed(1)}%
+                  </span>
+                  {canManage ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => openQuarantine(b.bridge)}
+                    >
+                      <ShieldBan className="me-1 h-3 w-3" aria-hidden="true" />
+                      Quarantine
+                    </Button>
+                  ) : null}
                 </div>
               </div>
             ))}
           </CardContent>
         </Card>
 
-        <div className="rounded-lg border bg-rose-50/20 p-3 text-xs text-muted-foreground dark:bg-rose-950/10">
-          <div className="flex items-center gap-2 font-medium text-foreground">
-            <AlertTriangle className="h-3 w-3" /> {failed} bridge{failed !== 1 ? "s" : ""} failed in the last hour
-          </div>
-          <p className="mt-1">Failed syncs can be re-driven individually or in bulk via Retry Failed. All events are recorded in the WORM audit store.</p>
+        <div className="flex items-start gap-2 rounded-lg border bg-rose-500/5 p-3 text-xs text-muted-foreground">
+          <AlertTriangle
+            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400"
+            aria-hidden="true"
+          />
+          <span>
+            {failedEntries.length} failed batch{failedEntries.length !== 1 ? "es" : ""} currently queued for operator review. Bulk retries require 2FA; bridge quarantine requires two-operator approval.
+          </span>
         </div>
-        </PageAsyncBoundary>
       </PageContent>
 
-      {/* Bridge Sync Inspector Sheet */}
-      <Sheet open={selectedEntry !== null} onOpenChange={(o) => { if (!o) setSelectedEntry(null); }}>
-        <SheetContent className="sm:max-w-md">
-          <SheetHeader>
-            <SheetTitle className="flex items-center gap-2">
-              <span>Bridge Sync Event</span>
-              {selectedEntry ? <Badge variant="outline" className="font-mono text-xs">{selectedEntry.id}</Badge> : null}
-            </SheetTitle>
-            <SheetDescription>Replication payload diagnostics and manual replay controls.</SheetDescription>
-          </SheetHeader>
+      {/* Reactive Bridge Sync Inspector Sheet */}
+      <Sheet
+        open={selectedEntry !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedEntryId(null);
+        }}
+      >
+        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
           {selectedEntry ? (
-            <div className="mt-5 space-y-4 text-xs">
-              <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
-                <div>
-                  <p className="text-muted-foreground">Bridge</p>
-                  <p className="text-sm font-semibold">{selectedEntry.bridge}</p>
+            <>
+              <SheetHeader>
+                <SheetTitle className="flex items-center gap-2">
+                  <span>Bridge Sync Event</span>
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {selectedEntry.id}
+                  </Badge>
+                </SheetTitle>
+                <SheetDescription>
+                  Replication diagnostics, retry count, and failover controls.
+                </SheetDescription>
+              </SheetHeader>
+              <div className="mt-5 space-y-4 text-xs">
+                <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
+                  <div>
+                    <p className="text-muted-foreground">Bridge</p>
+                    <p className="text-sm font-semibold">{selectedEntry.bridge}</p>
+                  </div>
+                  <StatusBadge tone={statusTone(selectedEntry.status)}>
+                    {selectedEntry.status.replace("_", " ")}
+                  </StatusBadge>
                 </div>
-                <StatusBadge tone={statusTone(selectedEntry.status)}>{selectedEntry.status}</StatusBadge>
-              </div>
-              <div className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3">
-                <div>
-                  <p className="text-muted-foreground">Source</p>
-                  <p className="mt-0.5 font-medium">{selectedEntry.source}</p>
+
+                <div className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3">
+                  <div>
+                    <p className="text-muted-foreground">Tenant</p>
+                    <p className="mt-0.5 font-medium">{selectedEntry.tenantName}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Direction</p>
+                    <p className="mt-0.5 font-medium capitalize">{selectedEntry.direction}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Records</p>
+                    <p className="mt-0.5 font-mono font-medium tabular-nums">
+                      {selectedEntry.records.toLocaleString()}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Latency</p>
+                    <p className="mt-0.5 font-mono font-medium tabular-nums">
+                      {selectedEntry.latencyMs > 0 ? `${selectedEntry.latencyMs} ms` : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Attempts</p>
+                    <p className="mt-0.5 font-mono font-medium tabular-nums">
+                      {selectedEntry.attempts}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Started</p>
+                    <p className="mt-0.5 tabular-nums">{formatTimestamp(selectedEntry.startedAtIso)}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-muted-foreground">Target</p>
-                  <p className="mt-0.5 font-medium">{selectedEntry.target}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">Records</p>
-                  <p className="mt-0.5 tabular-nums font-medium">{selectedEntry.records.toLocaleString()}</p>
-                </div>
-                <div>
-                  <p className="text-muted-foreground">WORM Hash</p>
-                  <p className="mt-0.5 font-mono">{selectedEntry.hash ?? "—"}</p>
-                </div>
-              </div>
-              {selectedEntry.error ? (
-                <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-rose-700 dark:text-rose-400">
-                  <p className="font-medium">Failure Detail</p>
-                  <p className="mt-1">{selectedEntry.error}</p>
-                </div>
-              ) : null}
-              {canRetryBridge ? (
-                <SheetFooter className="pt-2">
+
+                {selectedEntry.payloadSummary ? (
+                  <div className="rounded-md border bg-muted/20 p-3">
+                    <p className="font-medium text-foreground">Payload Summary</p>
+                    <p className="mt-1 text-muted-foreground">{selectedEntry.payloadSummary}</p>
+                  </div>
+                ) : null}
+
+                {selectedEntry.error ? (
+                  <div className="rounded-md border border-rose-500/30 bg-rose-500/5 p-3 text-rose-700 dark:text-rose-400">
+                    <p className="font-medium">Failure Detail</p>
+                    <p className="mt-1">{selectedEntry.error}</p>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap gap-2">
+                  {selectedEntry.tenantId !== "platform" ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const id = selectedEntry.tenantId;
+                        setSelectedEntryId(null);
+                        navigate("tenant-detail", { id });
+                      }}
+                    >
+                      Open Tenant
+                      <ArrowUpRight className="ms-1 h-3.5 w-3.5 rtl:-scale-x-100" aria-hidden="true" />
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
+                    variant="outline"
                     onClick={() => {
-                      retryEntries([selectedEntry]);
-                      setSelectedEntry(null);
+                      setSelectedEntryId(null);
+                      navigate("bridge-cluster-telemetry");
                     }}
                   >
-                    <RefreshCw className="me-1 h-3.5 w-3.5" /> Replay Sync
+                    Cluster Telemetry
                   </Button>
-                </SheetFooter>
-              ) : null}
-            </div>
+                </div>
+
+                {canManage ? (
+                  <SheetFooter className="flex-col gap-2 pt-2 sm:flex-col">
+                    <Button
+                      size="sm"
+                      className="w-full"
+                      disabled={selectedEntry.status === "in_progress"}
+                      onClick={() => handleReplay(selectedEntry)}
+                    >
+                      <RefreshCw className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      Replay Sync Batch
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="w-full"
+                      onClick={() => openQuarantine(selectedEntry.bridge)}
+                    >
+                      <ShieldBan className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      Quarantine {selectedEntry.bridge} (2-Operator)
+                    </Button>
+                  </SheetFooter>
+                ) : null}
+              </div>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>
+
+      {/* Bulk Retry SensitiveActionDialog */}
+      <SensitiveActionDialog
+        open={bulkRetryOpen}
+        onOpenChange={setBulkRetryOpen}
+        actionKey="bridge.bulk_retry"
+        requireReason
+        title={`Bulk retry ${failedEntries.length} failed bridge sync(s)`}
+        consequence="Re-drives strictly failed batches (leaving queued/pending batches untouched) and writes a permanent audit entry."
+        beforeState={{
+          failedBatches: failedEntries.length,
+          bridges: failedEntries.map((e) => `${e.id}:${e.bridge}`).join(", "),
+        }}
+        afterState={{
+          failedBatches: 0,
+          direction: "retry",
+          status: "success",
+        }}
+        onExecute={(reason) => {
+          const count = retryFailedBridgeSyncs(user.name, reason);
+          toast({
+            title: "Failed syncs retried",
+            description: `Reconciled ${count} failed bridge sync batch${count === 1 ? "" : "es"}.`,
+          });
+          setBulkRetryOpen(false);
+        }}
+      />
+
+      {/* Two-Operator Bridge Quarantine Dialog */}
+      <SensitiveActionDialog
+        open={quarantineTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setQuarantineTarget(null);
+        }}
+        actionKey="bridge.quarantine"
+        twoOperator
+        requireReason
+        title={quarantineTarget ? `Quarantine bridge: ${quarantineTarget}` : "Quarantine bridge"}
+        consequence="Isolates the selected bridge from active traffic and appends a failover routing event pending second-operator approval."
+        approvalPayload={quarantineTarget ? { bridge: quarantineTarget } : undefined}
+        beforeState={quarantineTarget ? { bridge: quarantineTarget, state: "active" } : undefined}
+        afterState={
+          quarantineTarget ? { bridge: quarantineTarget, state: "quarantined_failover" } : undefined
+        }
+        onExecute={(reason) => {
+          if (!quarantineTarget) return;
+          quarantineBridge(quarantineTarget, user.name, reason);
+          setQuarantineTarget(null);
+        }}
+      />
     </Page>
   );
 }

@@ -31,6 +31,7 @@ import {
   applyVendorApApproval,
   applyPayoutApproval,
 } from "@/lib/platform/treasury-approvals";
+import { applyInfraApproval } from "@/lib/platform/infra-approvals";
 
 registerApprovalHandler("role.", applyRoleApproval);
 registerApprovalHandler("apikey.", applyApiKeyApproval);
@@ -63,6 +64,16 @@ registerApprovalHandler("payout.", applyPayoutApproval);
 registerApprovalHandler("treasury.", applyTreasuryApproval);
 registerApprovalHandler("rev_share.", applyRevShareApproval);
 registerApprovalHandler("churn.", applyChurnApproval);
+// Pillar 5: Trading Infra, Releases, DR, Telemetry & Metering maker-checker handlers.
+registerApprovalHandler("infra.", applyInfraApproval);
+registerApprovalHandler("sandbox.", applyInfraApproval);
+registerApprovalHandler("release_ring.", applyInfraApproval);
+registerApprovalHandler("mobile_release.", applyInfraApproval);
+registerApprovalHandler("bridge.", applyInfraApproval);
+registerApprovalHandler("queue.", applyInfraApproval);
+registerApprovalHandler("clearing.", applyInfraApproval);
+registerApprovalHandler("corp_action.", applyInfraApproval);
+registerApprovalHandler("trading_terminal.", applyInfraApproval);
 
 export function ApprovalBridge() {
   useApprovalApplier();

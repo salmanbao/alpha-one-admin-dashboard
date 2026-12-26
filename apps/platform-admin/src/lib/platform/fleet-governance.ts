@@ -176,7 +176,7 @@ export const DEFAULT_BROKER_CLUSTERS: BrokerServerCluster[] = [
     latencyMs: 14,
     tickRatePerSec: 4820,
     licenseCapacity: 5000,
-    assignedTenantIds: ["tenant-alpha"],
+    assignedTenantIds: ["tenant-alpha", "tenant-gamma"],
   },
   {
     id: "srv-mt5-ld4",

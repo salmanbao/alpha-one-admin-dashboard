@@ -654,7 +654,7 @@ export function detectLoginRangeCollision(
   existing: LoginRangeBlock[],
   candidate: Pick<LoginRangeBlock, "serverId" | "startLogin" | "endLogin"> & { id?: string },
 ): LoginRangeBlock | null {
-  if (candidate.endLogin < candidate.startLogin) return existing[0] ?? null;
+  if (candidate.endLogin < candidate.startLogin) return null;
   for (const b of existing) {
     if (b.serverId !== candidate.serverId) continue;
     if (candidate.id && b.id === candidate.id) continue;

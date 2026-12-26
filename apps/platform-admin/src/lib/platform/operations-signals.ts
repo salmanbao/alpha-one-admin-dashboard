@@ -83,14 +83,6 @@ export interface AttentionItem {
   navigateParams?: Record<string, string>;
 }
 
-/** Queue-attention inputs derived from the owning stores' getters. */
-export interface QueueCounts {
-  payouts: number;
-  kyc: number;
-  breaches: number;
-  support: number;
-}
-
 /** The one service inventory. `system-health` renders uptimePct/region; the
  * operations home renders a compact summary. Status must be derivable from a
  * real source — the vendor map below is the documented service→vendor split

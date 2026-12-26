@@ -1097,7 +1097,12 @@ export interface CorporateActionItem {
   effectiveDate: string;
   ratioOrAmount: string;
   autoAdjustOpenOrders: boolean;
-  status: "scheduled" | "applied";
+  status: "scheduled" | "applied" | "cancelled";
+  notes?: string;
+  appliedAtIso?: string;
+  appliedBy?: string;
+  rolledBackAtIso?: string;
+  affectedTenantIds?: string[];
 }
 
 export interface ArchetypeOpsState {
@@ -1278,7 +1283,7 @@ export const DEFAULT_ARCHETYPE_OPS_STATE: ArchetypeOpsState = {
       status: "scheduled",
     },
     {
-      id: "ca-tsla-split",
+      id: "ca-smci-split",
       symbol: "SMCI",
       actionType: "split",
       effectiveDate: "2026-12-28",

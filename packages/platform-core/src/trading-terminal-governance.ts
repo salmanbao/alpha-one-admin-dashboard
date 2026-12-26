@@ -640,7 +640,7 @@ const DEFAULT_TERMINAL_ACCESS_REQUESTS: TerminalFeatureAccessRequest[] = [
   {
     id: "treq-202",
     tenantId: "tenant-gamma",
-    tenantName: "Gamma Markets",
+    tenantName: "Gamma Futures",
     target: "__terminal_activation__",
     requestedBy: "Marcus Vance (COO)",
     justification:
