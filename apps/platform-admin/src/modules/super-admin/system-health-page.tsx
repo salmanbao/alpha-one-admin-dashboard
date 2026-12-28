@@ -56,8 +56,10 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -802,7 +804,7 @@ export function SystemHealthPage() {
 
       {/* ══ Service Inspector Sheet ══ */}
       <Sheet open={selectedService !== null} onOpenChange={(open) => !open && handleCloseSheet()}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedService ? (
             <>
               <SheetHeader>
@@ -817,7 +819,7 @@ export function SystemHealthPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-border/80 bg-card p-3">
                     <p className="text-[11px] text-muted-foreground">P50 Latency</p>
@@ -882,43 +884,13 @@ export function SystemHealthPage() {
                   )}
                 </div>
 
-                {canManage ? (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button size="sm" variant="outline" onClick={() => handleProbeOne(selectedService)}>
-                        <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Probe Now
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={selectedService.maintenance ? "default" : "outline"}
-                        onClick={() => {
-                          const target = selectedService;
-                          setSelectedServiceId(null);
-                          setMaintTarget(target);
-                        }}
-                      >
-                        <Wrench className="me-1.5 h-3.5 w-3.5" />
-                        {selectedService.maintenance ? "Exit Maint" : "Maintenance"}
-                      </Button>
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => openDeclareIncident(selectedService)}
-                    >
-                      <AlertTriangle className="me-1.5 h-3.5 w-3.5" /> Declare Incident for Service
-                    </Button>
-                  </div>
-                ) : null}
-
                 {canOpenBridgeSync || canOpenIncidents ? (
-                  <div className="flex gap-2 border-t border-border/70 pt-3">
+                  <div className="flex flex-wrap gap-2 border-t border-border/70 pt-3">
                     {canOpenBridgeSync ? (
                       <Button
                         size="sm"
-                        variant="ghost"
-                        className="flex-1 text-xs"
+                        variant="outline"
+                        className="text-xs"
                         onClick={() => {
                           handleCloseSheet();
                           navigate("bridge-sync-log");
@@ -930,8 +902,8 @@ export function SystemHealthPage() {
                     {canOpenIncidents ? (
                       <Button
                         size="sm"
-                        variant="ghost"
-                        className="flex-1 text-xs"
+                        variant="outline"
+                        className="text-xs"
                         onClick={() => {
                           handleCloseSheet();
                           navigate("incident-center");
@@ -942,7 +914,38 @@ export function SystemHealthPage() {
                     ) : null}
                   </div>
                 ) : null}
-              </div>
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => handleCloseSheet()}>
+                  Close
+                </Button>
+                {canManage ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => handleProbeOne(selectedService)}>
+                      <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Probe
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={selectedService.maintenance ? "default" : "outline"}
+                      onClick={() => {
+                        const target = selectedService;
+                        setSelectedServiceId(null);
+                        setMaintTarget(target);
+                      }}
+                    >
+                      <Wrench className="me-1.5 h-3.5 w-3.5" />
+                      {selectedService.maintenance ? "Exit Maint" : "Maintenance"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => openDeclareIncident(selectedService)}
+                    >
+                      <AlertTriangle className="me-1.5 h-3.5 w-3.5" /> Declare Incident
+                    </Button>
+                  </div>
+                ) : null}
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

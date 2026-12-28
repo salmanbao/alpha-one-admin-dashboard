@@ -26,8 +26,10 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -514,7 +516,7 @@ export function PayoutStageCompositionPage() {
         open={selectedRow !== null}
         onOpenChange={(open) => !open && setSelectedStage(null)}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {selectedRow && (
             <>
               <SheetHeader>
@@ -529,7 +531,7 @@ export function PayoutStageCompositionPage() {
                   {formatNativeTotals(selectedRow.currencyTotals)}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-3">
+              <SheetBody className="space-y-3">
                 <div className="space-y-2">
                   {selectedRow.payouts.map((p) => (
                     <div
@@ -562,8 +564,13 @@ export function PayoutStageCompositionPage() {
                     </div>
                   ))}
                 </div>
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedStage(null)}>
+                  Close
+                </Button>
                 <Button
-                  className="w-full"
+                  size="sm"
                   onClick={() => {
                     const statusParam = selectedRow.status;
                     setSelectedStage(null);
@@ -573,7 +580,7 @@ export function PayoutStageCompositionPage() {
                   <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                   Open Payout Operations ({selectedRow.status})
                 </Button>
-              </div>
+              </SheetFooter>
             </>
           )}
         </SheetContent>

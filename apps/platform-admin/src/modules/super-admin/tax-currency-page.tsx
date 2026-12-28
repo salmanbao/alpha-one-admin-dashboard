@@ -36,12 +36,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { Switch } from "@/components/ui/switch";
 import { recordAudit } from "@/lib/platform/console-store";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -891,80 +893,91 @@ export function TaxCurrencyPage() {
 
       {/* Add Currency Sheet */}
       <Sheet open={currencySheetOpen} onOpenChange={setCurrencySheetOpen}>
-        <SheetContent className="sm:max-w-md">
+        <SheetContent size="md">
           <SheetHeader>
             <SheetTitle>Add Currency</SheetTitle>
             <SheetDescription>
               Register a new settlement or invoicing currency pegged against USD.
             </SheetDescription>
           </SheetHeader>
-          <form onSubmit={handleCreateCurrency} className="mt-6 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleCreateCurrency} className="flex min-h-0 flex-1 flex-col">
+            <SheetBody className="space-y-4">
+              {!canManage ? (
+                <DrawerReadOnlyNotice message="Read-only access — adding currencies requires billing management permission." />
+              ) : null}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cur-code">ISO Code</Label>
+                  <Input
+                    id="cur-code"
+                    placeholder="CHF"
+                    maxLength={3}
+                    value={newCode}
+                    onChange={(e) => setNewCode(e.target.value.toUpperCase())}
+                    disabled={!canManage}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cur-symbol">Symbol</Label>
+                  <Input
+                    id="cur-symbol"
+                    placeholder="CHF"
+                    value={newSymbol}
+                    onChange={(e) => setNewSymbol(e.target.value)}
+                    disabled={!canManage}
+                  />
+                </div>
+              </div>
               <div className="space-y-1.5">
-                <Label htmlFor="cur-code">ISO Code</Label>
+                <Label htmlFor="cur-name">Currency Name</Label>
                 <Input
-                  id="cur-code"
-                  placeholder="CHF"
-                  maxLength={3}
-                  value={newCode}
-                  onChange={(e) => setNewCode(e.target.value.toUpperCase())}
+                  id="cur-name"
+                  placeholder="Swiss Franc"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  disabled={!canManage}
                   required
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cur-symbol">Symbol</Label>
-                <Input
-                  id="cur-symbol"
-                  placeholder="CHF"
-                  value={newSymbol}
-                  onChange={(e) => setNewSymbol(e.target.value)}
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="cur-rate">Rate vs USD</Label>
+                  <Input
+                    id="cur-rate"
+                    type="number"
+                    step="0.0001"
+                    min="0.0001"
+                    value={newRate}
+                    onChange={(e) => setNewRate(e.target.value)}
+                    className="font-mono tabular-nums"
+                    disabled={!canManage}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="cur-precision">Decimal Places</Label>
+                  <Select value={newPrecision} onValueChange={setNewPrecision} disabled={!canManage}>
+                    <SelectTrigger id="cur-precision">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="0">0 dp (JPY)</SelectItem>
+                      <SelectItem value="2">2 dp (Standard)</SelectItem>
+                      <SelectItem value="3">3 dp</SelectItem>
+                      <SelectItem value="4">4 dp</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="cur-name">Currency Name</Label>
-              <Input
-                id="cur-name"
-                placeholder="Swiss Franc"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="cur-rate">Rate vs USD</Label>
-                <Input
-                  id="cur-rate"
-                  type="number"
-                  step="0.0001"
-                  min="0.0001"
-                  value={newRate}
-                  onChange={(e) => setNewRate(e.target.value)}
-                  className="font-mono tabular-nums"
-                  required
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cur-precision">Decimal Places</Label>
-                <Select value={newPrecision} onValueChange={setNewPrecision}>
-                  <SelectTrigger id="cur-precision">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">0 dp (JPY)</SelectItem>
-                    <SelectItem value="2">2 dp (Standard)</SelectItem>
-                    <SelectItem value="3">3 dp</SelectItem>
-                    <SelectItem value="4">4 dp</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <SheetFooter className="pt-2">
-              <Button type="button" variant="outline" onClick={() => setCurrencySheetOpen(false)}>
+            </SheetBody>
+            <SheetFooter className="sm:justify-between">
+              <Button type="button" variant="outline" size="sm" onClick={() => setCurrencySheetOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Add Currency</Button>
+              <Button type="submit" size="sm" disabled={!canManage}>
+                Add Currency
+              </Button>
             </SheetFooter>
           </form>
         </SheetContent>
@@ -972,7 +985,7 @@ export function TaxCurrencyPage() {
 
       {/* Add / Edit Tax Rule Sheet */}
       <Sheet open={ruleSheetOpen} onOpenChange={setRuleSheetOpen}>
-        <SheetContent className="sm:max-w-md">
+        <SheetContent size="md">
           <SheetHeader>
             <SheetTitle>
               {editingRule ? `Edit Tax Rule · ${editingRule.region}` : "Add Tax Rule"}
@@ -981,80 +994,90 @@ export function TaxCurrencyPage() {
               Configure regional tax rate, pricing treatment, and billing applicability.
             </SheetDescription>
           </SheetHeader>
-          <form onSubmit={handleSaveRuleForm} className="mt-6 space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="rule-region">Jurisdiction / Region</Label>
-              <Input
-                id="rule-region"
-                placeholder="Canada (ON)"
-                value={ruleRegion}
-                onChange={(e) => setRuleRegion(e.target.value)}
-                required
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleSaveRuleForm} className="flex min-h-0 flex-1 flex-col">
+            <SheetBody className="space-y-4">
+              {!canManage ? (
+                <DrawerReadOnlyNotice message="Read-only access — creating or editing tax rules requires billing management permission." />
+              ) : null}
               <div className="space-y-1.5">
-                <Label htmlFor="rule-type">Tax Type</Label>
-                <Select value={ruleType} onValueChange={setRuleType}>
-                  <SelectTrigger id="rule-type">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="VAT">VAT</SelectItem>
-                    <SelectItem value="Sales Tax">Sales Tax</SelectItem>
-                    <SelectItem value="GST">GST</SelectItem>
-                    <SelectItem value="HST">HST</SelectItem>
-                    <SelectItem value="Withholding">Withholding</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="rule-rate">Rate (%)</Label>
+                <Label htmlFor="rule-region">Jurisdiction / Region</Label>
                 <Input
-                  id="rule-rate"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="100"
-                  value={ruleRate}
-                  onChange={(e) => setRuleRate(e.target.value)}
-                  className="font-mono tabular-nums"
+                  id="rule-region"
+                  placeholder="Canada (ON)"
+                  value={ruleRegion}
+                  onChange={(e) => setRuleRegion(e.target.value)}
+                  disabled={!canManage}
                   required
                 />
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="rule-applies">Applies To</Label>
-              <Select value={ruleAppliesTo} onValueChange={setRuleAppliesTo}>
-                <SelectTrigger id="rule-applies">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="All subscription plans">All subscription plans</SelectItem>
-                  <SelectItem value="Enterprise plans only">Enterprise plans only</SelectItem>
-                  <SelectItem value="Usage & API overages">Usage &amp; API overages</SelectItem>
-                  <SelectItem value="Setup & onboarding fees">Setup &amp; onboarding fees</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <p className="text-sm font-medium">Tax-inclusive pricing</p>
-                <p className="text-xs text-muted-foreground">
-                  Include tax inside list prices instead of adding at checkout.
-                </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="rule-type">Tax Type</Label>
+                  <Select value={ruleType} onValueChange={setRuleType} disabled={!canManage}>
+                    <SelectTrigger id="rule-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="VAT">VAT</SelectItem>
+                      <SelectItem value="Sales Tax">Sales Tax</SelectItem>
+                      <SelectItem value="GST">GST</SelectItem>
+                      <SelectItem value="HST">HST</SelectItem>
+                      <SelectItem value="Withholding">Withholding</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="rule-rate">Rate (%)</Label>
+                  <Input
+                    id="rule-rate"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100"
+                    value={ruleRate}
+                    onChange={(e) => setRuleRate(e.target.value)}
+                    className="font-mono tabular-nums"
+                    disabled={!canManage}
+                    required
+                  />
+                </div>
               </div>
-              <Switch
-                checked={ruleInclusive}
-                onCheckedChange={setRuleInclusive}
-                aria-label="Tax-inclusive pricing"
-              />
-            </div>
-            <SheetFooter className="pt-2">
-              <Button type="button" variant="outline" onClick={() => setRuleSheetOpen(false)}>
+              <div className="space-y-1.5">
+                <Label htmlFor="rule-applies">Applies To</Label>
+                <Select value={ruleAppliesTo} onValueChange={setRuleAppliesTo} disabled={!canManage}>
+                  <SelectTrigger id="rule-applies">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="All subscription plans">All subscription plans</SelectItem>
+                    <SelectItem value="Enterprise plans only">Enterprise plans only</SelectItem>
+                    <SelectItem value="Usage & API overages">Usage &amp; API overages</SelectItem>
+                    <SelectItem value="Setup & onboarding fees">Setup &amp; onboarding fees</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border p-3">
+                <div>
+                  <p className="text-sm font-medium">Tax-inclusive pricing</p>
+                  <p className="text-xs text-muted-foreground">
+                    Include tax inside list prices instead of adding at checkout.
+                  </p>
+                </div>
+                <Switch
+                  checked={ruleInclusive}
+                  onCheckedChange={setRuleInclusive}
+                  disabled={!canManage}
+                  aria-label="Tax-inclusive pricing"
+                />
+              </div>
+            </SheetBody>
+            <SheetFooter className="sm:justify-between">
+              <Button type="button" variant="outline" size="sm" onClick={() => setRuleSheetOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">{editingRule ? "Verify 2FA & Save" : "Create Rule"}</Button>
+              <Button type="submit" size="sm" disabled={!canManage}>
+                {editingRule ? "Verify 2FA & Save" : "Create Rule"}
+              </Button>
             </SheetFooter>
           </form>
         </SheetContent>

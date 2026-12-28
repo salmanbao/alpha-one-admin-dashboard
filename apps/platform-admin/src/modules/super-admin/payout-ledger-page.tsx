@@ -24,12 +24,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { formatCurrency } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
 import { can } from "@/lib/platform/permission-engine";
@@ -569,11 +571,11 @@ export function PayoutLedgerPage() {
           if (!o) setInspectedId(null);
         }}
       >
-        <SheetContent className="overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {inspectedEntry ? (
             <>
               <SheetHeader>
-                <SheetTitle className="flex items-center gap-2 font-mono text-base">
+                <SheetTitle className="flex flex-wrap items-center gap-2 font-mono text-base">
                   <span>{inspectedEntry.reference}</span>
                   <Badge
                     variant="outline"
@@ -581,13 +583,27 @@ export function PayoutLedgerPage() {
                   >
                     {TYPE_LABELS[inspectedEntry.type]}
                   </Badge>
+                  <DrawerCopyButton
+                    value={inspectedEntry.reference}
+                    label="Copy Ref"
+                    toastTitle="Reference copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
                 </SheetTitle>
-                <SheetDescription className="font-mono text-xs">
-                  Entry ID: {inspectedEntry.id}
+                <SheetDescription className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                  <span>Entry ID: {inspectedEntry.id}</span>
+                  <DrawerCopyButton
+                    value={inspectedEntry.id}
+                    iconOnly
+                    variant="ghost"
+                    toastTitle="Entry ID copied"
+                    className="h-5 w-5"
+                  />
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-sm">
+              <SheetBody className="space-y-4 text-sm">
                 <div className="rounded-lg border bg-muted/20 p-3.5">
                   <p className="text-xs text-muted-foreground">Signed Amount</p>
                   <p
@@ -649,20 +665,23 @@ export function PayoutLedgerPage() {
                   <p className="text-muted-foreground">Reason / Audit Detail</p>
                   <p className="mt-1 leading-relaxed text-foreground">{inspectedEntry.reason}</p>
                 </div>
+              </SheetBody>
 
-                <SheetFooter className="pt-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const payoutId = inspectedEntry.payoutId;
-                      setInspectedId(null);
-                      navigate("payout-detail", { payoutId });
-                    }}
-                  >
-                    <ExternalLink className="me-1.5 h-3.5 w-3.5" /> Open Payout Detail
-                  </Button>
-                </SheetFooter>
-              </div>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectedId(null)}>
+                  Close
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const payoutId = inspectedEntry.payoutId;
+                    setInspectedId(null);
+                    navigate("payout-detail", { payoutId });
+                  }}
+                >
+                  <ExternalLink className="me-1.5 h-3.5 w-3.5" /> Open Payout Detail
+                </Button>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

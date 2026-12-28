@@ -43,11 +43,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 import { can } from "@/lib/platform/permission-engine";
@@ -1073,17 +1076,27 @@ export function PayoutOperationsPage({ params }: { params?: Record<string, strin
 
       {/* Reactive Detail Sheet */}
       <Sheet open={detail !== null} onOpenChange={(o) => !o && setDetailId(null)}>
-        <SheetContent className="overflow-y-auto sm:max-w-xl">
+        <SheetContent size="xl">
           {detail ? (
             <>
               <SheetHeader>
-                <SheetTitle className="font-mono">{detail.reference}</SheetTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SheetTitle className="font-mono">{detail.reference}</SheetTitle>
+                  <StatusBadge tone={STATUS_TONES[detail.status]}>{detail.status}</StatusBadge>
+                  <DrawerCopyButton
+                    value={detail.reference}
+                    label="Copy Ref"
+                    toastTitle="Payout reference copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
+                </div>
                 <SheetDescription>
                   {detail.tenantName ?? detail.tenantId} · {detail.traderName}
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-4 space-y-4 text-sm">
+              <SheetBody className="space-y-4 text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg bg-muted/50 p-3">
                     <p className="text-xs text-muted-foreground">Amount</p>
@@ -1162,8 +1175,13 @@ export function PayoutOperationsPage({ params }: { params?: Record<string, strin
                     </p>
                   )}
                 </div>
+              </SheetBody>
 
-                <div className="flex flex-wrap gap-2 border-t pt-4">
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setDetailId(null)}>
+                    Close
+                  </Button>
                   <Button
                     size="sm"
                     variant="outline"
@@ -1173,55 +1191,57 @@ export function PayoutOperationsPage({ params }: { params?: Record<string, strin
                       navigate("payout-detail", { payoutId: id });
                     }}
                   >
-                    <ExternalLink className="me-1 h-4 w-4" /> Full detail
+                    <ExternalLink className="me-1 h-3.5 w-3.5" /> Full detail
                   </Button>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2">
                   {canApprove && detail.status === "pending" ? (
                     <>
                       <Button size="sm" onClick={() => triggerAction("approve", detail)}>
-                        <CheckCircle className="me-1 h-4 w-4" /> Approve
+                        <CheckCircle className="me-1 h-3.5 w-3.5" /> Approve
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => triggerAction("compliance-hold", detail)}>
-                        <AlertTriangle className="me-1 h-4 w-4" /> Compliance Hold
+                        <AlertTriangle className="me-1 h-3.5 w-3.5" /> Compliance Hold
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => triggerAction("hold", detail)}>
-                        <PauseCircle className="me-1 h-4 w-4" /> Hold
+                        <PauseCircle className="me-1 h-3.5 w-3.5" /> Hold
                       </Button>
                       <Button size="sm" variant="destructive" onClick={() => triggerAction("reject", detail)}>
-                        <XCircle className="me-1 h-4 w-4" /> Reject
+                        <XCircle className="me-1 h-3.5 w-3.5" /> Reject
                       </Button>
                     </>
                   ) : null}
                   {canApprove && detail.status === "approved" ? (
                     <>
                       <Button size="sm" onClick={() => triggerAction("process", detail)}>
-                        <Play className="me-1 h-4 w-4" /> Start Processing
+                        <Play className="me-1 h-3.5 w-3.5" /> Start Processing
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => triggerAction("hold", detail)}>
-                        <PauseCircle className="me-1 h-4 w-4" /> Hold
+                        <PauseCircle className="me-1 h-3.5 w-3.5" /> Hold
                       </Button>
                       <Button size="sm" variant="destructive" onClick={() => triggerAction("fail", detail)}>
-                        <XCircle className="me-1 h-4 w-4" /> Mark Failed
+                        <XCircle className="me-1 h-3.5 w-3.5" /> Mark Failed
                       </Button>
                     </>
                   ) : null}
                   {canApprove && detail.status === "processing" ? (
                     <>
                       <Button size="sm" onClick={() => triggerAction("complete", detail)}>
-                        <CheckCircle2 className="me-1 h-4 w-4" /> Mark Paid
+                        <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Mark Paid
                       </Button>
                       <Button size="sm" variant="destructive" onClick={() => triggerAction("fail", detail)}>
-                        <XCircle className="me-1 h-4 w-4" /> Mark Failed
+                        <XCircle className="me-1 h-3.5 w-3.5" /> Mark Failed
                       </Button>
                     </>
                   ) : null}
                   {canApprove && detail.status === "on-hold" ? (
                     <Button size="sm" variant="outline" onClick={() => triggerAction("release", detail)}>
-                      <PlayCircle className="me-1 h-4 w-4" /> Release
+                      <PlayCircle className="me-1 h-3.5 w-3.5" /> Release
                     </Button>
                   ) : null}
                   {canApprove && detail.status === "failed" ? (
                     <Button size="sm" variant="outline" onClick={() => triggerAction("retry", detail)}>
-                      <RotateCcw className="me-1 h-4 w-4" /> Retry
+                      <RotateCcw className="me-1 h-3.5 w-3.5" /> Retry
                     </Button>
                   ) : null}
                   {canApprove && ["pending", "approved", "on-hold"].includes(detail.status) ? (
@@ -1230,7 +1250,7 @@ export function PayoutOperationsPage({ params }: { params?: Record<string, strin
                     </Button>
                   ) : null}
                 </div>
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

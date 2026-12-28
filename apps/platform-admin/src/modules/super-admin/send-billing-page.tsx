@@ -42,8 +42,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -1139,7 +1141,7 @@ export function SendBillingPage() {
           if (!o) setSelectedTenantId(null);
         }}
       >
-        <SheetContent className="sm:max-w-lg overflow-y-auto">
+        <SheetContent size="lg">
           {selectedTenant ? (
             <>
               <SheetHeader>
@@ -1148,7 +1150,7 @@ export function SendBillingPage() {
                   Tier: {tierLabel(selectedTenant.tier)} · Margin {selectedTenant.margin}%
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-4 text-sm">
+              <SheetBody className="space-y-4 text-sm">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border bg-muted/40 p-3">
                     <p className="text-xs text-muted-foreground">Provider Cost</p>
@@ -1198,10 +1200,24 @@ export function SendBillingPage() {
                       </div>
                     ))}
                 </div>
-                <div className="flex flex-wrap gap-2 border-t pt-3">
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedTenantId(null)}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
+                    onClick={() => {
+                      setSelectedTenantId(null);
+                      navigate("tenant-api-usage");
+                    }}
+                  >
+                    <Activity className="me-1.5 h-3.5 w-3.5" /> API Usage
+                  </Button>
+                  <Button
+                    size="sm"
                     onClick={() => {
                       const id = selectedTenant.id;
                       setSelectedTenantId(null);
@@ -1210,18 +1226,8 @@ export function SendBillingPage() {
                   >
                     <ExternalLink className="me-1.5 h-3.5 w-3.5" /> View Tenant
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setSelectedTenantId(null);
-                      navigate("tenant-api-usage");
-                    }}
-                  >
-                    <Activity className="me-1.5 h-3.5 w-3.5" /> API Usage
-                  </Button>
                 </div>
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

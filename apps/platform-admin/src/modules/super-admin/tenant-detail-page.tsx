@@ -132,11 +132,14 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { tenantHealthScore } from "@/lib/platform/tenant-health";
 import {
   readIncidents,
@@ -2878,51 +2881,58 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
           if (!o) setSelectedInvoice(null);
         }}
       >
-        <SheetContent className="sm:max-w-md">
+        <SheetContent size="md">
           {selectedInvoice ? (
             <>
               <SheetHeader>
-                <SheetTitle>{selectedInvoice.id.toUpperCase()} — Billing Summary</SheetTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SheetTitle>{selectedInvoice.id.toUpperCase()} — Billing Summary</SheetTitle>
+                  <DrawerCopyButton
+                    value={selectedInvoice.id.toUpperCase()}
+                    label="Copy ID"
+                    toastTitle="Invoice ID copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
+                </div>
                 <SheetDescription>
                   {tenant.name} · {schedule} plan invoice
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-4 text-sm">
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Status</span>
-                  <StatusBadge
-                    tone={
-                      selectedInvoice.status === "paid"
-                        ? "success"
-                        : selectedInvoice.status === "pending"
-                          ? "warning"
-                          : "danger"
-                    }
-                  >
-                    {selectedInvoice.status}
-                  </StatusBadge>
+              <SheetBody className="space-y-4 text-sm">
+                <div className="rounded-lg border bg-muted/20 p-3.5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Status</span>
+                    <StatusBadge
+                      tone={
+                        selectedInvoice.status === "paid"
+                          ? "success"
+                          : selectedInvoice.status === "pending"
+                            ? "warning"
+                            : "danger"
+                      }
+                    >
+                      {selectedInvoice.status}
+                    </StatusBadge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Invoice date</span>
+                    <span className="tabular-nums">{new Date(selectedInvoice.date).toLocaleDateString()}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Amount</span>
+                    <span className="font-mono text-base font-semibold tabular-nums">
+                      {formatCurrency(selectedInvoice.amount, tenant.currency)}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Invoice date</span>
-                  <span className="tabular-nums">{new Date(selectedInvoice.date).toLocaleDateString()}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Amount</span>
-                  <span className="font-semibold tabular-nums">
-                    {formatCurrency(selectedInvoice.amount, tenant.currency)}
-                  </span>
-                </div>
-                <Separator />
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setSelectedInvoice(null);
-                      navigate("platform-billing");
-                    }}
-                  >
-                    Open Billing Invoices
-                  </Button>
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedInvoice(null)}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
@@ -2937,8 +2947,17 @@ function BillingTab({ tenant }: { tenant: TenantContext }) {
                   >
                     Generate New Invoice
                   </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setSelectedInvoice(null);
+                      navigate("platform-billing");
+                    }}
+                  >
+                    Open Billing Invoices
+                  </Button>
                 </div>
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

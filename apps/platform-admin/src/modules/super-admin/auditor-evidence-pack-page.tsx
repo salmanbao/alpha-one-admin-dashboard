@@ -18,12 +18,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { usePayouts, type PlatformPayout } from "@/lib/platform/payout-store";
 import { useTenants } from "@/lib/platform/tenant-store";
 import {
@@ -554,7 +556,7 @@ export function PayoutAuditorEvidencePackPage() {
           }
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {inspectedPayout ? (
             <>
               <SheetHeader>
@@ -563,6 +565,13 @@ export function PayoutAuditorEvidencePackPage() {
                   <StatusBadge tone={PAYOUT_STATUS_TONE[inspectedPayout.status] ?? "info"}>
                     {inspectedPayout.status.replace("-", " ")}
                   </StatusBadge>
+                  <DrawerCopyButton
+                    value={inspectedPayout.reference}
+                    label="Copy Ref"
+                    toastTitle="Payout reference copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
                 </SheetTitle>
                 <SheetDescription>
                   {inspectedPayout.tenantName ?? inspectedPayout.tenantId} · {inspectedPayout.traderName} ·{" "}
@@ -570,7 +579,7 @@ export function PayoutAuditorEvidencePackPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3">
                   <div>
                     <p className="text-muted-foreground">Method</p>
@@ -674,26 +683,36 @@ export function PayoutAuditorEvidencePackPage() {
                     </Button>
                   </div>
                   {verifiedDigest ? (
-                    <div className="rounded-md border border-emerald-600/30 bg-emerald-500/10 p-2.5 font-mono text-[10px] break-all text-emerald-900 dark:text-emerald-300">
-                      sha256: {verifiedDigest}
+                    <div className="flex items-start justify-between gap-2 rounded-md border border-emerald-600/30 bg-emerald-500/10 p-2.5 font-mono text-[10px] break-all text-emerald-900 dark:text-emerald-300">
+                      <span>sha256: {verifiedDigest}</span>
+                      <DrawerCopyButton
+                        value={verifiedDigest}
+                        iconOnly
+                        variant="ghost"
+                        toastTitle="SHA-256 digest copied"
+                        className="h-6 w-6 shrink-0"
+                      />
                     </div>
                   ) : null}
                 </div>
+              </SheetBody>
 
-                <SheetFooter className="pt-2">
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      const id = inspectedPayout.id;
-                      setInspectedPayout(null);
-                      navigate("payout-detail", { payoutId: id });
-                    }}
-                  >
-                    Open Full Payout Detail
-                    <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
-                  </Button>
-                </SheetFooter>
-              </div>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectedPayout(null)}>
+                  Close
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const id = inspectedPayout.id;
+                    setInspectedPayout(null);
+                    navigate("payout-detail", { payoutId: id });
+                  }}
+                >
+                  Open Full Payout Detail
+                  <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
+                </Button>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

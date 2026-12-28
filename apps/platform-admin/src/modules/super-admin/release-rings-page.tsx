@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -757,7 +758,7 @@ export function ReleaseRingsPage() {
 
       {/* Tenant Release Ring Inspector Sheet */}
       <Sheet open={Boolean(inspectedRow)} onOpenChange={(o) => !o && setInspectRecordId(null)}>
-        <SheetContent className="overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {inspectedRow ? (
             <>
               <SheetHeader>
@@ -766,7 +767,7 @@ export function ReleaseRingsPage() {
                   {RING_LABELS[inspectedRow.rec.ring]} · {inspectedRow.rec.traderPortalVersion}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-6 space-y-5 text-xs">
+              <SheetBody className="space-y-5 text-xs">
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-md border p-3">
                     <p className="text-muted-foreground">Portal Bundle</p>
@@ -853,11 +854,12 @@ export function ReleaseRingsPage() {
                     ) : null}
                   </div>
                 </div>
-              </div>
-              <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   className="w-full sm:w-auto"
                   onClick={() =>
                     navigate("tenant-detail", { tenantId: inspectedRow.rec.tenantId })
@@ -867,6 +869,7 @@ export function ReleaseRingsPage() {
                 </Button>
                 <Button
                   type="button"
+                  size="sm"
                   className="w-full sm:w-auto"
                   onClick={() => setInspectRecordId(null)}
                 >

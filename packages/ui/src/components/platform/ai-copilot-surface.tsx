@@ -2246,11 +2246,11 @@ export function AiCopilotDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full overflow-y-auto sm:max-w-xl md:max-w-2xl"
+        className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-xl md:max-w-2xl"
       >
-        <SheetHeader className="border-b border-border/70 pb-3">
-          <div className="flex items-center justify-between gap-2 pe-8">
-            <div>
+        <SheetHeader className="shrink-0 border-b border-border/70 bg-muted/20 px-5 py-4 pe-12 text-start">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
               <SheetTitle className="flex items-center gap-2 text-base">
                 <Sparkles className="h-4 w-4 text-primary" />
                 <span>AI Task Assistant</span>
@@ -2265,7 +2265,7 @@ export function AiCopilotDrawer({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 gap-1.5 text-xs"
+                className="h-8 shrink-0 gap-1.5 text-xs"
                 onClick={() => {
                   onOpenFullWorkspace();
                   onOpenChange(false);
@@ -2277,7 +2277,7 @@ export function AiCopilotDrawer({
             ) : null}
           </div>
         </SheetHeader>
-        <div className="py-4">
+        <div className="flex-1 overflow-y-auto px-5 py-4">
           <AiCopilotSurface
             {...surfaceProps}
             compact

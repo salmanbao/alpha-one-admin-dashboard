@@ -29,8 +29,10 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -661,7 +663,7 @@ export function PayoutCurrencyExposurePage() {
         open={selectedEntry !== null}
         onOpenChange={(open) => !open && setSelectedCurrency(null)}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {selectedEntry && (() => {
             const tenantRows = byTenantCurrency.filter(
               (t) => t.currency === selectedEntry.currency,
@@ -690,7 +692,7 @@ export function PayoutCurrencyExposurePage() {
                     {formatCurrency(selectedEntry.totalAmount, selectedEntry.currency)}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4">
+                <SheetBody className="space-y-4">
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     {statusCards.map((sc) => (
                       <div key={sc.label} className="rounded-md border border-border/80 p-2.5">
@@ -738,9 +740,14 @@ export function PayoutCurrencyExposurePage() {
                       ))}
                     </div>
                   </div>
+                </SheetBody>
 
+                <SheetFooter className="sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedCurrency(null)}>
+                    Close
+                  </Button>
                   <Button
-                    className="w-full"
+                    size="sm"
                     onClick={() => {
                       const cur = selectedEntry.currency;
                       setSelectedCurrency(null);
@@ -750,7 +757,7 @@ export function PayoutCurrencyExposurePage() {
                     <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                     Open Payout Operations ({selectedEntry.currency})
                   </Button>
-                </div>
+                </SheetFooter>
               </>
             );
           })()}

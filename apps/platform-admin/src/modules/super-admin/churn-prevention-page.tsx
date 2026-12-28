@@ -58,8 +58,10 @@ import {
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -1220,7 +1222,7 @@ export function ChurnPreventionPage() {
 
       {/* Account Risk Breakdown Sheet */}
       <Sheet open={inspectedRow !== null} onOpenChange={(o) => !o && setInspectedTenantId(null)}>
-        <SheetContent className="sm:max-w-md overflow-y-auto">
+        <SheetContent size="lg">
           {inspectedRow ? (
             <>
               <SheetHeader>
@@ -1229,7 +1231,7 @@ export function ChurnPreventionPage() {
                   MRR: {formatCurrency(inspectedRow.mrr)} · Churn risk score: {inspectedRow.riskScore}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-4 text-sm">
+              <SheetBody className="space-y-4 text-sm">
                 <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
                   <p className="text-xs font-medium text-muted-foreground">Observed Churn Drivers</p>
                   <div className="flex flex-wrap gap-1.5">
@@ -1240,56 +1242,59 @@ export function ChurnPreventionPage() {
                     ))}
                   </div>
                 </div>
-                <div className="flex flex-wrap gap-2 border-t pt-4">
-                  {canManage ? (
-                    <>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setSelectedAccount({
-                            name: inspectedRow.name,
-                            tenantId: inspectedRow.tenantId,
-                            mrr: inspectedRow.mrr,
-                          });
-                          setInterventionNote(
-                            `Checking in on ${inspectedRow.name}'s platform utilization and offering onboarding support.`,
-                          );
-                          setInspectedTenantId(null);
-                          setOutreachOpen(true);
-                        }}
-                      >
-                        <Send className="me-1.5 h-3.5 w-3.5" /> Send Outreach
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setSelectedAccount({
-                            name: inspectedRow.name,
-                            tenantId: inspectedRow.tenantId,
-                            mrr: inspectedRow.mrr,
-                          });
-                          setInspectedTenantId(null);
-                          setOfferOpen(true);
-                        }}
-                      >
-                        <Gift className="me-1.5 h-3.5 w-3.5" /> Apply Offer
-                      </Button>
-                    </>
-                  ) : null}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      const tid = inspectedRow.tenantId;
-                      setInspectedTenantId(null);
-                      navigate("tenant-detail", { id: tid });
-                    }}
-                  >
-                    <ExternalLink className="me-1.5 h-3.5 w-3.5" /> View Tenant
-                  </Button>
-                </div>
-              </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const tid = inspectedRow.tenantId;
+                    setInspectedTenantId(null);
+                    navigate("tenant-detail", { id: tid });
+                  }}
+                >
+                  <ExternalLink className="me-1.5 h-3.5 w-3.5" /> View Tenant
+                </Button>
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectedTenantId(null)}>
+                  Close
+                </Button>
+                {canManage ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedAccount({
+                          name: inspectedRow.name,
+                          tenantId: inspectedRow.tenantId,
+                          mrr: inspectedRow.mrr,
+                        });
+                        setInspectedTenantId(null);
+                        setOfferOpen(true);
+                      }}
+                    >
+                      <Gift className="me-1.5 h-3.5 w-3.5" /> Apply Offer
+                    </Button>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setSelectedAccount({
+                          name: inspectedRow.name,
+                          tenantId: inspectedRow.tenantId,
+                          mrr: inspectedRow.mrr,
+                        });
+                        setInterventionNote(
+                          `Checking in on ${inspectedRow.name}'s platform utilization and offering onboarding support.`,
+                        );
+                        setInspectedTenantId(null);
+                        setOutreachOpen(true);
+                      }}
+                    >
+                      <Send className="me-1.5 h-3.5 w-3.5" /> Send Outreach
+                    </Button>
+                  </div>
+                ) : null}
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

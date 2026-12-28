@@ -66,12 +66,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import {
   Dialog,
   DialogContent,
@@ -772,28 +774,44 @@ export function TenantIntegrationsWorkbench({
 
       {/* Write-Only Assisted Setup Sheet */}
       <Sheet open={configProvider !== null} onOpenChange={(o) => !o && setConfigProvider(null)}>
-        <SheetContent side="right" className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg">
+        <SheetContent side="right" size="lg">
           {configProvider ? (
             <>
-              <SheetHeader className="border-b px-5 py-4 text-start">
+              <SheetHeader>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="text-[10px]">
+                    {INTEGRATION_CATEGORY_MAP[configProvider.category]?.shortLabel ?? configProvider.category}
+                  </Badge>
+                  <Badge variant="secondary" className="text-[10px]">
+                    {configProvider.ownershipPolicy === "pure_byok"
+                      ? "BYOK only"
+                      : configProvider.ownershipPolicy === "platform_brokered"
+                        ? "Platform Brokered"
+                        : "Hybrid Pool / BYOK"}
+                  </Badge>
+                </div>
                 <SheetTitle className="flex items-center gap-2 text-base">
                   <KeyRound className="h-4 w-4 text-primary" />
                   <span>
                     Configure {configProvider.name} for {activeTenant.name}
                   </span>
                 </SheetTitle>
-                <SheetDescription className="text-xs">
+                <SheetDescription>
                   Write-only assisted setup: secret values are validated, tested, masked to non-reversible fingerprints, and synced immediately to {activeTenant.name}&apos;s Prop Admin.
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
+                {isReadOnly ? (
+                  <DrawerReadOnlyNotice message="Read-only mode active — credential changes, dry-run probes, and syncing to the tenant are disabled." />
+                ) : null}
                 {/* Ownership & Environment */}
                 <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/30 p-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label className="text-[11px]">Ownership Mode</Label>
                     <Select
                       value={ownershipMode}
+                      disabled={isReadOnly}
                       onValueChange={(v) => {
                         setOwnershipMode(v as "platform_pool" | "tenant_byok");
                         setDryRunResult(null);
@@ -814,6 +832,7 @@ export function TenantIntegrationsWorkbench({
                     <Label className="text-[11px]">Environment</Label>
                     <Select
                       value={environment}
+                      disabled={isReadOnly}
                       onValueChange={(v) => {
                         setEnvironment(v as "sandbox" | "live");
                         setDryRunResult(null);
@@ -856,6 +875,7 @@ export function TenantIntegrationsWorkbench({
                             <Switch
                               id={id}
                               checked={val === "true"}
+                              disabled={isReadOnly}
                               onCheckedChange={(v) => setFieldValues((prev) => ({ ...prev, [field.key]: v ? "true" : "false" }))}
                             />
                           </div>
@@ -871,6 +891,7 @@ export function TenantIntegrationsWorkbench({
                             </Label>
                             <Select
                               value={val}
+                              disabled={isReadOnly}
                               onValueChange={(v) => {
                                 setFieldValues((prev) => ({ ...prev, [field.key]: v }));
                                 setDryRunResult(null);
@@ -904,6 +925,7 @@ export function TenantIntegrationsWorkbench({
                                   <label key={opt.value} className="flex cursor-pointer items-center gap-1.5 rounded border px-2 py-1 text-[11px]">
                                     <Checkbox
                                       checked={active}
+                                      disabled={isReadOnly}
                                       onCheckedChange={() => {
                                         const next = new Set(selected);
                                         if (next.has(opt.value)) next.delete(opt.value);
@@ -931,6 +953,7 @@ export function TenantIntegrationsWorkbench({
                               id={id}
                               rows={3}
                               value={val}
+                              disabled={isReadOnly}
                               onChange={(e) => {
                                 setFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }));
                                 setDryRunResult(null);
@@ -986,6 +1009,7 @@ export function TenantIntegrationsWorkbench({
                               id={id}
                               type={isSecret && !revealed ? "password" : field.type === "number" ? "number" : "text"}
                               value={val}
+                              disabled={isReadOnly}
                               autoComplete="off"
                               onChange={(e) => {
                                 setFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }));
@@ -1036,7 +1060,7 @@ export function TenantIntegrationsWorkbench({
                       size="sm"
                       variant="outline"
                       className="h-7 shrink-0 gap-1 text-xs"
-                      disabled={dryRunRunning}
+                      disabled={isReadOnly || dryRunRunning}
                       onClick={handleRunDryRun}
                     >
                       {dryRunRunning ? (
@@ -1095,9 +1119,9 @@ export function TenantIntegrationsWorkbench({
                     </Button>
                   </div>
                 </div>
-              </div>
+              </SheetBody>
 
-              <SheetFooter className="border-t px-5 py-3 sm:flex-row sm:justify-between">
+              <SheetFooter className="sm:justify-between">
                 <Button type="button" variant="outline" size="sm" onClick={() => setConfigProvider(null)}>
                   Cancel
                 </Button>

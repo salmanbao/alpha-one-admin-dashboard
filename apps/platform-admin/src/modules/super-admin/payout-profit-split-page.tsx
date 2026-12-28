@@ -22,8 +22,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -523,7 +525,7 @@ export function PayoutProfitSplitPage() {
         open={selectedTenant !== null}
         onOpenChange={(open) => !open && setSelectedTenantId(null)}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {selectedTenant && (
             <>
               <SheetHeader>
@@ -534,7 +536,7 @@ export function PayoutProfitSplitPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-4 space-y-4">
+              <SheetBody className="space-y-4">
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-md border border-border/80 bg-muted/30 p-3">
                     <p className="text-muted-foreground">IQR Fence</p>
@@ -618,9 +620,14 @@ export function PayoutProfitSplitPage() {
                     </div>
                   ))}
                 </div>
+              </SheetBody>
 
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedTenantId(null)}>
+                  Close
+                </Button>
                 <Button
-                  className="w-full"
+                  size="sm"
                   variant="outline"
                   onClick={() => {
                     setSelectedTenantId(null);
@@ -630,7 +637,7 @@ export function PayoutProfitSplitPage() {
                   <ExternalLink className="me-1.5 h-3.5 w-3.5" />
                   View Tenant Profile
                 </Button>
-              </div>
+              </SheetFooter>
             </>
           )}
         </SheetContent>

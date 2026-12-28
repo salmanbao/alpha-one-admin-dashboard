@@ -26,12 +26,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
 import { usePlatform, useUserOverrides } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
@@ -666,9 +668,20 @@ export function TenantSessionsPage() {
 
       {/* Session Detail Sheet */}
       <Sheet open={selectedSession !== null} onOpenChange={(o) => { if (!o) setSelectedSession(null); }}>
-        <SheetContent className="overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           <SheetHeader>
-            <SheetTitle>Tenant Session Detail</SheetTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <SheetTitle>Tenant Session Detail</SheetTitle>
+              {selectedSession ? (
+                <DrawerCopyButton
+                  value={selectedSession.id}
+                  label="Copy ID"
+                  toastTitle="Session ID copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
+            </div>
             <SheetDescription>
               Device fingerprint, location risk indicators, and quick governance links.
             </SheetDescription>
@@ -677,7 +690,8 @@ export function TenantSessionsPage() {
             const u = userById(selectedSession.userId);
             const activity = activityOf(selectedSession, now);
             return (
-              <div className="mt-4 space-y-4 text-xs">
+              <>
+                <SheetBody className="space-y-4 text-xs">
                 <div className="rounded-lg border bg-card p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold">{u?.name ?? selectedSession.userId}</span>
@@ -709,7 +723,16 @@ export function TenantSessionsPage() {
                       <p className="font-medium">{selectedSession.browser}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">IP Address</p>
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-muted-foreground">IP Address</p>
+                        <DrawerCopyButton
+                          value={selectedSession.ip}
+                          iconOnly
+                          variant="ghost"
+                          toastTitle="IP address copied"
+                          className="h-5 w-5"
+                        />
+                      </div>
                       <p className="font-mono">{selectedSession.ip}</p>
                     </div>
                     <div>
@@ -755,9 +778,13 @@ export function TenantSessionsPage() {
                     <Shield className="me-1 h-3 w-3" /> Security Overview
                   </Button>
                 </div>
+                </SheetBody>
 
-                {canManageSessions ? (
-                  <SheetFooter className="pt-2">
+                <SheetFooter className="sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedSession(null)}>
+                    Close
+                  </Button>
+                  {canManageSessions ? (
                     <Button
                       size="sm"
                       variant="destructive"
@@ -765,9 +792,9 @@ export function TenantSessionsPage() {
                     >
                       <LogOut className="me-1.5 h-3.5 w-3.5" /> Revoke Session (2FA)
                     </Button>
-                  </SheetFooter>
-                ) : null}
-              </div>
+                  ) : null}
+                </SheetFooter>
+              </>
             );
           })() : null}
         </SheetContent>

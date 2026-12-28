@@ -26,11 +26,14 @@ import {
 import { cn } from "@/lib/utils";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { Button } from "@/components/ui/button";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { toast } from "@/hooks/use-toast";
@@ -531,7 +534,7 @@ export function JobsDashboardPage() {
             setIsSheetOpen(open);
           }}
         >
-          <SheetContent side="right" className="w-full space-y-5 overflow-y-auto sm:max-w-md">
+          <SheetContent side="right" size="lg">
             <SheetHeader>
               <div className="flex flex-wrap items-center gap-2">
                 <SheetTitle>{selectedJob?.name}</SheetTitle>
@@ -549,6 +552,10 @@ export function JobsDashboardPage() {
 
             {selectedJob ? (
               <>
+                <SheetBody className="space-y-5">
+                  {!canManageJobs ? (
+                    <DrawerReadOnlyNotice message="Requires platform.jobs.manage permission to run, pause, retry, or resume background jobs." />
+                  ) : null}
                 <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3 text-xs">
                   <div>
                     <p className="text-[11px] text-muted-foreground">Last Run</p>
@@ -589,40 +596,6 @@ export function JobsDashboardPage() {
                     <p className="text-[11px] text-muted-foreground">Last Failure</p>
                     <p className="mt-0.5 font-medium">{selectedJob.lastFailure}</p>
                   </div>
-                </div>
-
-                {/* Controls */}
-                <div className="flex flex-wrap gap-2">
-                  {canManageJobs ? (
-                    <>
-                      <Button size="sm" onClick={handleRunNow}>
-                        <Play className="me-1 h-3.5 w-3.5" />
-                        Run Now
-                      </Button>
-                      {selectedJob.status === "running" && (
-                        <Button size="sm" variant="outline" onClick={() => setPendingAction("pause")}>
-                          <Pause className="me-1 h-3.5 w-3.5" />
-                          Pause Job
-                        </Button>
-                      )}
-                      {selectedJob.status === "failed" && (
-                        <Button size="sm" variant="outline" onClick={() => setPendingAction("retry")}>
-                          <RotateCcw className="me-1 h-3.5 w-3.5" />
-                          Retry Job
-                        </Button>
-                      )}
-                      {selectedJob.status === "paused" && (
-                        <Button size="sm" variant="outline" onClick={() => setPendingAction("resume")}>
-                          <Play className="me-1 h-3.5 w-3.5" />
-                          Resume Job
-                        </Button>
-                      )}
-                    </>
-                  ) : (
-                    <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Lock className="h-3.5 w-3.5" /> Requires platform.jobs.manage permission.
-                    </p>
-                  )}
                 </div>
 
                 {/* Real Failure Log Entries */}
@@ -677,6 +650,38 @@ export function JobsDashboardPage() {
                     </ul>
                   )}
                 </div>
+                </SheetBody>
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setIsSheetOpen(false)}>
+                    Close
+                  </Button>
+                  {canManageJobs ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedJob.status === "running" && (
+                        <Button size="sm" variant="outline" onClick={() => setPendingAction("pause")}>
+                          <Pause className="me-1 h-3.5 w-3.5" />
+                          Pause Job
+                        </Button>
+                      )}
+                      {selectedJob.status === "failed" && (
+                        <Button size="sm" variant="outline" onClick={() => setPendingAction("retry")}>
+                          <RotateCcw className="me-1 h-3.5 w-3.5" />
+                          Retry Job
+                        </Button>
+                      )}
+                      {selectedJob.status === "paused" && (
+                        <Button size="sm" variant="outline" onClick={() => setPendingAction("resume")}>
+                          <Play className="me-1 h-3.5 w-3.5" />
+                          Resume Job
+                        </Button>
+                      )}
+                      <Button size="sm" onClick={handleRunNow}>
+                        <Play className="me-1 h-3.5 w-3.5" />
+                        Run Now
+                      </Button>
+                    </div>
+                  ) : null}
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

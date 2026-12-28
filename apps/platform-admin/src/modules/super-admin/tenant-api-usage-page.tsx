@@ -49,8 +49,10 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -855,7 +857,7 @@ export function TenantApiUsagePage() {
 
         {/* Telemetry Inspector Sheet */}
         <Sheet open={selectedItem !== null} onOpenChange={(o) => { if (!o) setSelectedTenantId(null); }}>
-          <SheetContent className="overflow-y-auto sm:max-w-lg">
+          <SheetContent size="lg">
             {selectedItem ? (
               <>
                 <SheetHeader>
@@ -868,7 +870,7 @@ export function TenantApiUsagePage() {
                     {selectedItem.customVal != null ? "(custom)" : "(plan cap)"}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4 text-sm">
+                <SheetBody className="space-y-4 text-sm">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-md border p-3">
                       <p className="text-xs text-muted-foreground">Daily Calls</p>
@@ -927,33 +929,36 @@ export function TenantApiUsagePage() {
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {canManage ? (
-                      <>
-                        <Button size="sm" onClick={() => openLimitDialog(selectedItem)}>
-                          <Save className="me-1.5 h-3.5 w-3.5" /> Edit Daily Limit
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => openPolicyDialog(selectedItem)}>
-                          <SlidersHorizontal className="me-1.5 h-3.5 w-3.5" /> Overage Policy
-                        </Button>
-                      </>
-                    ) : null}
-                    {canReadTenants ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          const tid = selectedItem.tenantId;
-                          setSelectedTenantId(null);
-                          navigate("tenant-detail", { id: tid });
-                        }}
-                      >
-                        Open Tenant Detail
-                        <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
+                  {canReadTenants ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const tid = selectedItem.tenantId;
+                        setSelectedTenantId(null);
+                        navigate("tenant-detail", { id: tid });
+                      }}
+                    >
+                      Open Tenant Detail
+                      <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
+                    </Button>
+                  ) : null}
+                </SheetBody>
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedTenantId(null)}>
+                    Close
+                  </Button>
+                  {canManage ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button size="sm" variant="outline" onClick={() => openPolicyDialog(selectedItem)}>
+                        <SlidersHorizontal className="me-1.5 h-3.5 w-3.5" /> Overage Policy
                       </Button>
-                    ) : null}
-                  </div>
-                </div>
+                      <Button size="sm" onClick={() => openLimitDialog(selectedItem)}>
+                        <Save className="me-1.5 h-3.5 w-3.5" /> Edit Daily Limit
+                      </Button>
+                    </div>
+                  ) : null}
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

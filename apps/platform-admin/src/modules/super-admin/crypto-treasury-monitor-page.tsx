@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -667,7 +668,7 @@ export function CryptoTreasuryMonitorPage() {
           if (!open) setSelectedVaultId(null);
         }}
       >
-        <SheetContent className="sm:max-w-md overflow-y-auto">
+        <SheetContent size="lg">
           {selectedVault ? (
             <>
               <SheetHeader>
@@ -680,7 +681,7 @@ export function CryptoTreasuryMonitorPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-6 space-y-4">
+              <SheetBody className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3 text-xs">
                   <div>
                     <p className="text-muted-foreground">Hot Balance</p>
@@ -809,18 +810,20 @@ export function CryptoTreasuryMonitorPage() {
                     Exceeds $250,000 guardrail — this sweep will route to Approval Center for second-operator sign-off after 2FA.
                   </div>
                 ) : null}
-              </div>
+              </SheetBody>
 
-              <SheetFooter className="mt-6 gap-2 sm:gap-2">
+              <SheetFooter className="sm:justify-between">
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   onClick={() => setSelectedVaultId(null)}
                 >
                   Cancel
                 </Button>
                 <Button
                   type="button"
+                  size="sm"
                   disabled={!canManage || !amountValid}
                   onClick={() => setConfirmOpen(true)}
                 >

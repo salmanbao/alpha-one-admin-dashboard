@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -527,7 +528,7 @@ export function ExchangeDataCompliancePage() {
         open={selectedEntry !== null}
         onOpenChange={(open) => !open && setSelectedRecordId(null)}
       >
-        <SheetContent className="overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedEntry ? (
             <>
               <SheetHeader>
@@ -536,7 +537,7 @@ export function ExchangeDataCompliancePage() {
                   {selectedEntry.row.feedVendor} · {selectedEntry.row.exchanges.join(", ")}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border p-3">
                     <p className="text-muted-foreground">Non-Pro Seats</p>
@@ -613,9 +614,9 @@ export function ExchangeDataCompliancePage() {
                     Exchange Data Metering
                   </Button>
                 </div>
-              </div>
-              <SheetFooter className="mt-6">
-                <Button variant="outline" onClick={() => setSelectedRecordId(null)}>
+              </SheetBody>
+              <SheetFooter className="sm:justify-end">
+                <Button variant="outline" size="sm" onClick={() => setSelectedRecordId(null)}>
                   Close
                 </Button>
               </SheetFooter>

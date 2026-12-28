@@ -30,8 +30,10 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -579,7 +581,7 @@ export function PayoutProviderHealthBoard() {
         open={selectedProvider !== null}
         onOpenChange={(open) => !open && setSelectedProviderId(null)}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedProvider && (() => {
             const tenantNames = (PROVIDER_TENANT_SETS[selectedProvider.id] ?? []).map(
               (id) => tenantNameMap.get(id) ?? id,
@@ -592,7 +594,7 @@ export function PayoutProviderHealthBoard() {
                     {selectedProvider.type} · {selectedProvider.payoutCapability} rail
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4 text-xs">
+                <SheetBody className="space-y-4 text-xs">
                   <div className="flex items-center justify-between rounded-md border border-border/80 p-3">
                     <span className="text-muted-foreground">Rail status</span>
                     <StatusBadge tone={providerStatusTone(selectedProvider.status)}>
@@ -662,18 +664,10 @@ export function PayoutProviderHealthBoard() {
                       </p>
                     </div>
                   ) : null}
-                  <div className="flex flex-col gap-2 pt-2">
-                    {!isReadOnly ? (
-                      <Button
-                        variant="outline"
-                        onClick={() => handleRunProbe(selectedProvider.id)}
-                      >
-                        <Activity className="me-1.5 h-3.5 w-3.5" />
-                        Probe {selectedProvider.name}
-                      </Button>
-                    ) : null}
+                  <div className="flex flex-wrap gap-2 pt-1">
                     {selectedProvider.status !== "operational" ? (
                       <Button
+                        size="sm"
                         variant="outline"
                         className="border-amber-500/40 text-amber-800 dark:border-amber-400/40 dark:text-amber-300"
                         onClick={() => {
@@ -686,16 +680,7 @@ export function PayoutProviderHealthBoard() {
                       </Button>
                     ) : null}
                     <Button
-                      onClick={() => {
-                        const providerId = selectedProvider.id;
-                        setSelectedProviderId(null);
-                        navigate("provider-registry", { provider: providerId });
-                      }}
-                    >
-                      <ExternalLink className="me-1.5 h-3.5 w-3.5" />
-                      Open Provider Registry
-                    </Button>
-                    <Button
+                      size="sm"
                       variant="outline"
                       onClick={() => {
                         setSelectedProviderId(null);
@@ -706,7 +691,35 @@ export function PayoutProviderHealthBoard() {
                       Open Payout Operations
                     </Button>
                   </div>
-                </div>
+                </SheetBody>
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedProviderId(null)}>
+                    Close
+                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!isReadOnly ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleRunProbe(selectedProvider.id)}
+                      >
+                        <Activity className="me-1.5 h-3.5 w-3.5" />
+                        Probe Rail
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        const providerId = selectedProvider.id;
+                        setSelectedProviderId(null);
+                        navigate("provider-registry", { provider: providerId });
+                      }}
+                    >
+                      <ExternalLink className="me-1.5 h-3.5 w-3.5" />
+                      Provider Registry
+                    </Button>
+                  </div>
+                </SheetFooter>
               </>
             );
           })()}

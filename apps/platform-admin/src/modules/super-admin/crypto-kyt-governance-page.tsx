@@ -44,12 +44,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import {
   Table,
   TableBody,
@@ -818,7 +820,7 @@ export function CryptoKytGovernancePage() {
           if (!open) setInspectedWallet(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {inspectedWallet ? (() => {
             const note = overrideNotes[inspectedWallet.id];
             return (
@@ -842,10 +844,19 @@ export function CryptoKytGovernancePage() {
                     {inspectedWallet.chain} destination wallet screening record.
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-5 space-y-4 text-xs">
+                <SheetBody className="space-y-4 text-xs">
                   <div className="rounded-md border bg-muted/20 p-3 space-y-2">
                     <div>
-                      <p className="text-muted-foreground">Address</p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-muted-foreground">Address</p>
+                        <DrawerCopyButton
+                          value={inspectedWallet.address}
+                          label="Copy address"
+                          toastTitle="Wallet address copied"
+                          variant="ghost"
+                          className="h-6 px-1.5 text-[10px]"
+                        />
+                      </div>
                       <p className="mt-0.5 break-all font-mono">{inspectedWallet.address}</p>
                     </div>
                     <div className="grid grid-cols-2 gap-3 pt-1">
@@ -891,37 +902,40 @@ export function CryptoKytGovernancePage() {
                       </p>
                     </div>
                   ) : null}
+                </SheetBody>
 
+                <SheetFooter className="sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setInspectedWallet(null)}>
+                    Close
+                  </Button>
                   {canManage ? (
-                    <SheetFooter className="pt-2">
-                      {inspectedWallet.status === "blocked" ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            const w = inspectedWallet;
-                            setInspectedWallet(null);
-                            setPendingAction({ wallet: w, action: "clear" });
-                          }}
-                        >
-                          Clear Hold
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => {
-                            const w = inspectedWallet;
-                            setInspectedWallet(null);
-                            setPendingAction({ wallet: w, action: "quarantine" });
-                          }}
-                        >
-                          Quarantine Wallet
-                        </Button>
-                      )}
-                    </SheetFooter>
+                    inspectedWallet.status === "blocked" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const w = inspectedWallet;
+                          setInspectedWallet(null);
+                          setPendingAction({ wallet: w, action: "clear" });
+                        }}
+                      >
+                        Clear Hold
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => {
+                          const w = inspectedWallet;
+                          setInspectedWallet(null);
+                          setPendingAction({ wallet: w, action: "quarantine" });
+                        }}
+                      >
+                        Quarantine Wallet
+                      </Button>
+                    )
                   ) : null}
-                </div>
+                </SheetFooter>
               </>
             );
           })() : null}

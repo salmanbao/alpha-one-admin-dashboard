@@ -25,7 +25,8 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -226,22 +227,24 @@ function QuarantineDrawer({
   provider,
   onClose,
   onConfirm,
+  isReadOnly = false,
 }: {
   allocation: Allocation;
   provider: Provider | undefined;
   onClose: () => void;
   onConfirm: (reason: QuarantineReason) => void;
+  isReadOnly?: boolean;
 }) {
   const [reason, setReason] = useState<QuarantineReason | "">("");
   const [typed, setTyped] = useState("");
   const phrase = allocation.tenant;
-  const ok = typed.trim() === phrase && reason !== "";
+  const ok = !isReadOnly && typed.trim() === phrase && reason !== "";
   const isoSubaccount = `iso-${allocation.subaccount}`;
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
-        <SheetHeader className="p-0 pe-8">
+      <SheetContent size="lg">
+        <SheetHeader>
           <SheetTitle className="flex items-center gap-2 font-serif">
             <ShieldAlert className="h-4 w-4 text-destructive" /> Quarantine {allocation.tenant}
           </SheetTitle>
@@ -251,10 +254,13 @@ function QuarantineDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-5 p-4 pt-0">
+        <SheetBody className="space-y-5">
+          {isReadOnly ? (
+            <DrawerReadOnlyNotice message="Read-only mode active — tenant quarantine controls are disabled." />
+          ) : null}
           <div>
             <Label className="text-xs">Reason</Label>
-            <Select value={reason} onValueChange={(v) => setReason(v as QuarantineReason)}>
+            <Select value={reason} disabled={isReadOnly} onValueChange={(v) => setReason(v as QuarantineReason)}>
               <SelectTrigger className="mt-1 w-full" aria-label="Quarantine reason">
                 <SelectValue placeholder="Select a reason" />
               </SelectTrigger>
@@ -313,6 +319,7 @@ function QuarantineDrawer({
             <Input
               id="quarantine-confirm"
               value={typed}
+              disabled={isReadOnly}
               onChange={(e) => setTyped(e.target.value)}
               placeholder={phrase}
               className="mt-1 font-mono"
@@ -322,16 +329,20 @@ function QuarantineDrawer({
               <p className="mt-1 text-xs text-muted-foreground">Select a reason to continue.</p>
             ) : null}
           </div>
-
+        </SheetBody>
+        <SheetFooter className="sm:justify-between">
+          <Button variant="outline" size="sm" onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant="destructive"
-            className="w-full"
+            size="sm"
             disabled={!ok}
             onClick={() => reason && onConfirm(reason)}
           >
             <ShieldAlert className="me-1 h-4 w-4" /> Confirm quarantine
           </Button>
-        </div>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );
@@ -1260,7 +1271,7 @@ export function ProviderPoolPage() {
 
       {/* Per-Tenant BYOK Override Drawer */}
       <Sheet open={overrideDrawerOpen} onOpenChange={setOverrideDrawerOpen}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           <SheetHeader>
             <SheetTitle className="flex items-center gap-2 font-serif">
               <UserCheck className="h-4 w-4 text-primary" />
@@ -1270,10 +1281,13 @@ export function ProviderPoolPage() {
               Grant or restrict BYOK credentials for an individual prop firm without altering their global SaaS plan tier.
             </SheetDescription>
           </SheetHeader>
-          <div className="mt-4 space-y-4 px-1 text-xs">
+          <SheetBody className="space-y-4 text-xs">
+            {isReadOnly ? (
+              <DrawerReadOnlyNotice message="Read-only mode active — per-tenant BYOK overrides are disabled." />
+            ) : null}
             <div className="space-y-1.5">
               <Label className="text-xs">Prop Firm Tenant</Label>
-              <Select value={ovrTenantId} onValueChange={setOvrTenantId}>
+              <Select value={ovrTenantId} disabled={isReadOnly} onValueChange={setOvrTenantId}>
                 <SelectTrigger className="w-full">
                   <SelectValue placeholder="Choose tenant" />
                 </SelectTrigger>
@@ -1295,6 +1309,7 @@ export function ProviderPoolPage() {
               <Label className="text-xs">Integration Category</Label>
               <Select
                 value={ovrCategory}
+                disabled={isReadOnly}
                 onValueChange={(v) => setOvrCategory(v as IntegrationCategoryId)}
               >
                 <SelectTrigger className="w-full">
@@ -1314,6 +1329,7 @@ export function ProviderPoolPage() {
               <Label className="text-xs">Override Entitlement Mode</Label>
               <Select
                 value={ovrMode}
+                disabled={isReadOnly}
                 onValueChange={(v) => setOvrMode(v as TierAccessMode)}
               >
                 <SelectTrigger className="w-full">
@@ -1334,15 +1350,20 @@ export function ProviderPoolPage() {
               <Input
                 id="ovr-reason"
                 value={ovrReason}
+                disabled={isReadOnly}
                 onChange={(e) => setOvrReason(e.target.value)}
                 placeholder="e.g. Approved direct Stripe & NMI MID contract for Q1 pilot"
               />
             </div>
-
-            <Button className="w-full" disabled={isReadOnly} onClick={handleSaveTenantOverride}>
+          </SheetBody>
+          <SheetFooter className="sm:justify-between">
+            <Button variant="outline" size="sm" onClick={() => setOverrideDrawerOpen(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" disabled={isReadOnly} onClick={handleSaveTenantOverride}>
               Apply Override &amp; Broadcast Live
             </Button>
-          </div>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
 
@@ -1352,6 +1373,7 @@ export function ProviderPoolPage() {
           key={`q-${quarantineTarget.id}`}
           allocation={quarantineTarget}
           provider={providerById(quarantineTarget.providerId)}
+          isReadOnly={isReadOnly}
           onClose={() => setQuarantineId(null)}
           onConfirm={confirmQuarantine}
         />
@@ -1449,7 +1471,7 @@ export function ProviderPoolPage() {
         open={inspectedProvider !== null}
         onOpenChange={(open) => !open && setInspectedProviderId(null)}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {inspectedProvider && (() => {
             const subs = allocations.filter((a) => a.providerId === inspectedProvider.id);
             const free = Math.max(0, inspectedProvider.quotaTotal - inspectedProvider.quotaUsed);
@@ -1461,7 +1483,7 @@ export function ProviderPoolPage() {
                     {inspectedProvider.kind} · {subs.length} allocated subaccount(s) · {free.toLocaleString()} free quota
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4 text-xs">
+                <SheetBody className="space-y-4 text-xs">
                   <div className="grid grid-cols-3 gap-2">
                     <div className="rounded-md border p-2.5">
                       <p className="text-muted-foreground">Status</p>
@@ -1535,7 +1557,12 @@ export function ProviderPoolPage() {
                       ))
                     )}
                   </div>
-                </div>
+                </SheetBody>
+                <SheetFooter className="sm:justify-end">
+                  <Button variant="outline" size="sm" onClick={() => setInspectedProviderId(null)}>
+                    Close
+                  </Button>
+                </SheetFooter>
               </>
             );
           })()}

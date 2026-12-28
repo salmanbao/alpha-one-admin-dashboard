@@ -7,7 +7,13 @@
  * Mobile sheet navigation mirrors the desktop sidebar.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  getLocaleDirection,
+  getUiPreferencesVersion,
+  readUiPreferences,
+  subscribeUiPreferences,
+} from "@pfaas/platform-core";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Compass, Home, Menu, Search, X } from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { useTenants } from "@/lib/platform/tenant-store";
@@ -35,6 +41,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import {
   Sheet,
   SheetContent,
+  SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -237,6 +245,15 @@ export function MobileNav() {
   };
 
   const isFiltering = navFilter.trim().length > 0;
+  const uiPrefsVersion = useSyncExternalStore(
+    subscribeUiPreferences,
+    getUiPreferencesVersion,
+    () => 0,
+  );
+  const uiDir = useMemo(() => {
+    void uiPrefsVersion;
+    return getLocaleDirection(readUiPreferences().locale);
+  }, [uiPrefsVersion]);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -251,9 +268,14 @@ export function MobileNav() {
           <Menu className="h-4 w-4" />
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="flex w-72 flex-col p-0" data-readonly-allow>
-        <SheetHeader className="border-b p-4">
-          <SheetTitle className="flex items-center gap-2.5 text-start">
+      <SheetContent
+        side={uiDir === "rtl" ? "right" : "left"}
+        size="sm"
+        className="w-72 sm:max-w-xs"
+        data-readonly-allow
+      >
+        <SheetHeader className="px-4 py-3.5 pe-12">
+          <SheetTitle className="flex items-center gap-2.5 text-start font-sans">
             <span
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white"
               style={{ background: tenant.branding.primaryColor }}
@@ -267,6 +289,9 @@ export function MobileNav() {
               </p>
             </div>
           </SheetTitle>
+          <SheetDescription className="sr-only">
+            Platform Admin mobile navigation menu
+          </SheetDescription>
         </SheetHeader>
         <div className="space-y-2 border-b px-3 py-2.5">
           <div className="relative">
@@ -331,7 +356,7 @@ export function MobileNav() {
             </Button>
           </div>
         </div>
-        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-2 py-2.5">
+        <nav aria-label="Mobile navigation" className="scrollbar-thin flex-1 overflow-y-auto px-2 py-2.5">
           <ul className="space-y-1">
             {directItems.map((item) => {
               const active = isActive(item.effectiveHref);
@@ -438,6 +463,24 @@ export function MobileNav() {
             })}
           </ul>
         </nav>
+        <SheetFooter className="flex-row items-center justify-between px-3 py-2.5 sm:justify-between">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              setOpen(false);
+              openRoleGuideSheet();
+            }}
+          >
+            <Compass className="h-3.5 w-3.5" />
+            Role Guide
+          </Button>
+          <span className="text-[10px] tabular-nums text-muted-foreground">
+            {totalPermittedCount} views
+          </span>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

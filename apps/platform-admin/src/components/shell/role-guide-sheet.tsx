@@ -26,11 +26,14 @@ import {
 } from "@/lib/platform/role-workspace";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { toast } from "@/hooks/use-toast";
@@ -79,26 +82,27 @@ export function RoleGuideSheetHost() {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetContent
         side="right"
-        className="flex w-full flex-col p-0 sm:max-w-lg"
+        size="lg"
         data-readonly-allow
       >
-        <SheetHeader className="border-b px-5 py-4 text-start">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <SheetHeader>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <Compass className="h-3.5 w-3.5 text-primary" />
             <span>Role &amp; Access Guide</span>
-            <span aria-hidden="true">·</span>
-            <span>{profile.accessLevel}</span>
+            <Badge variant="outline" className="text-[10px]">
+              {profile.accessLevel}
+            </Badge>
           </div>
-          <SheetTitle className="text-lg font-semibold tracking-tight">
+          <SheetTitle className="text-lg">
             {profile.title} Workspace
           </SheetTitle>
-          <SheetDescription className="text-xs leading-relaxed">
+          <SheetDescription>
             Signed in as <strong className="font-medium text-foreground">{user.name}</strong> ({user.email}).{" "}
             {profile.mission}
           </SheetDescription>
         </SheetHeader>
 
-        <div className="flex-1 space-y-6 overflow-y-auto px-5 py-5">
+        <SheetBody className="space-y-6">
           {/* Top Daily Workflows */}
           <section className="space-y-2.5">
             <h3 className="text-xs font-semibold text-foreground">
@@ -213,9 +217,9 @@ export function RoleGuideSheetHost() {
               })}
             </div>
           </section>
-        </div>
+        </SheetBody>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/20 px-5 py-3">
+        <SheetFooter className="flex-wrap sm:justify-between">
           <div className="flex items-center gap-2">
             <Button
               size="sm"
@@ -234,7 +238,7 @@ export function RoleGuideSheetHost() {
           <Button size="sm" variant="outline" onClick={() => setOpen(false)}>
             Close Guide
           </Button>
-        </div>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

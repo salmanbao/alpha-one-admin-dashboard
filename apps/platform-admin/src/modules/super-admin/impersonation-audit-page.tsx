@@ -27,12 +27,17 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  DrawerCopyButton,
+  DrawerReadOnlyNotice,
+} from "@/components/platform/drawer-parts";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
@@ -763,7 +768,7 @@ export function ImpersonationAuditPage() {
 
       {/* Session Inspector Sheet */}
       <Sheet open={selectedEntry !== null} onOpenChange={(o) => { if (!o) setSelectedEntry(null); }}>
-        <SheetContent className="overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           <SheetHeader>
             <SheetTitle className="flex flex-wrap items-center gap-2">
               <span>Impersonation Session</span>
@@ -773,13 +778,26 @@ export function ImpersonationAuditPage() {
                 </Badge>
               ) : null}
               {selectedEntry?.isLive ? <StatusBadge tone="warning">Active</StatusBadge> : null}
+              {selectedEntry ? (
+                <DrawerCopyButton
+                  value={selectedEntry.id}
+                  label="Copy ID"
+                  toastTitle="Session ID copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
             </SheetTitle>
             <SheetDescription>
               Inspect operator context, source IP, linked tenant, and review disposition.
             </SheetDescription>
           </SheetHeader>
           {selectedEntry ? (
-            <div className="mt-5 space-y-4">
+            <>
+              <SheetBody className="space-y-4">
+                {!canReviewImpersonation ? (
+                  <DrawerReadOnlyNotice message="Read-only access — saving review notes, flagging sessions, or terminating live impersonations requires security review permission." />
+                ) : null}
               <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
                 <div className="min-w-0">
                   <p className="text-xs text-muted-foreground">Operator</p>
@@ -805,7 +823,16 @@ export function ImpersonationAuditPage() {
                   <p className="mt-0.5 font-mono tabular-nums">{selectedEntry.duration}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground">Source IP</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-muted-foreground">Source IP</p>
+                    <DrawerCopyButton
+                      value={selectedEntry.ip}
+                      iconOnly
+                      variant="ghost"
+                      toastTitle="Source IP copied"
+                      className="h-5 w-5"
+                    />
+                  </div>
                   <p className="mt-0.5 font-mono">{selectedEntry.ip}</p>
                 </div>
                 {selectedEntry.ticketId ? (
@@ -866,74 +893,80 @@ export function ImpersonationAuditPage() {
                   onChange={(e) => setReviewNote(e.target.value)}
                 />
               </div>
+              </SheetBody>
 
-              {canReviewImpersonation ? (
-                <SheetFooter className="flex flex-wrap gap-2 pt-2">
-                  {selectedEntry.isLive ? (
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      onClick={() => setTerminateTarget(selectedEntry)}
-                    >
-                      <LogOut className="me-1 h-3.5 w-3.5" /> Force Terminate
-                    </Button>
-                  ) : null}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => saveNoteOnly(selectedEntry)}
-                  >
-                    <Save className="me-1 h-3.5 w-3.5" /> Save Review Note
-                  </Button>
-                  {selectedEntry.status === "flagged" ? (
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedEntry(null)}>
+                  Close
+                </Button>
+                {canReviewImpersonation ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedEntry.isLive ? (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setTerminateTarget(selectedEntry)}
+                      >
+                        <LogOut className="me-1 h-3.5 w-3.5" /> Force Terminate
+                      </Button>
+                    ) : null}
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() =>
-                        updateSessionStatus(
-                          selectedEntry,
-                          "normal",
-                          "security.impersonation_flag_cleared",
-                          "Flag cleared",
-                        )
-                      }
+                      onClick={() => saveNoteOnly(selectedEntry)}
                     >
-                      <RotateCcw className="me-1 h-3.5 w-3.5" /> Clear Flag
+                      <Save className="me-1 h-3.5 w-3.5" /> Save Review Note
                     </Button>
-                  ) : (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        updateSessionStatus(
-                          selectedEntry,
-                          "flagged",
-                          "security.impersonation_flagged",
-                          "Session flagged for review",
-                        )
-                      }
-                    >
-                      <Flag className="me-1 h-3.5 w-3.5" /> Flag
-                    </Button>
-                  )}
-                  {selectedEntry.status !== "audited" ? (
-                    <Button
-                      size="sm"
-                      onClick={() =>
-                        updateSessionStatus(
-                          selectedEntry,
-                          "audited",
-                          "security.impersonation_audited",
-                          "Session marked audited",
-                        )
-                      }
-                    >
-                      <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Mark Audited
-                    </Button>
-                  ) : null}
-                </SheetFooter>
-              ) : null}
-            </div>
+                    {selectedEntry.status === "flagged" ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          updateSessionStatus(
+                            selectedEntry,
+                            "normal",
+                            "security.impersonation_flag_cleared",
+                            "Flag cleared",
+                          )
+                        }
+                      >
+                        <RotateCcw className="me-1 h-3.5 w-3.5" /> Clear Flag
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          updateSessionStatus(
+                            selectedEntry,
+                            "flagged",
+                            "security.impersonation_flagged",
+                            "Session flagged for review",
+                          )
+                        }
+                      >
+                        <Flag className="me-1 h-3.5 w-3.5" /> Flag
+                      </Button>
+                    )}
+                    {selectedEntry.status !== "audited" ? (
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          updateSessionStatus(
+                            selectedEntry,
+                            "audited",
+                            "security.impersonation_audited",
+                            "Session marked audited",
+                          )
+                        }
+                      >
+                        <CheckCircle2 className="me-1 h-3.5 w-3.5" /> Mark Audited
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </SheetFooter>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>

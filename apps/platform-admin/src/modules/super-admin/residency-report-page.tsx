@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -541,7 +542,7 @@ export function ResidencyReportPage() {
             if (!o) setSelectedTenantId(null);
           }}
         >
-          <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+          <SheetContent size="md">
             {selectedRow ? (
               <>
                 <SheetHeader>
@@ -556,7 +557,7 @@ export function ResidencyReportPage() {
                     {selectedRow.region ?? "Unpinned (default fallback)"}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-5 space-y-2.5 text-sm">
+                <SheetBody className="space-y-2.5 text-sm">
                   {DATA_CLASSES.map((cls) => {
                     const loc = selectedRow.locations[cls];
                     const policy = DATA_CLASS_MAP[cls];
@@ -579,9 +580,12 @@ export function ResidencyReportPage() {
                       </div>
                     );
                   })}
-                </div>
-                {canConfigurePin ? (
-                  <SheetFooter className="pt-4">
+                </SheetBody>
+                <SheetFooter className="sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedTenantId(null)}>
+                    Close
+                  </Button>
+                  {canConfigurePin ? (
                     <Button
                       size="sm"
                       onClick={() => {
@@ -593,8 +597,8 @@ export function ResidencyReportPage() {
                       Configure Tenant Region Pin
                       <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" />
                     </Button>
-                  </SheetFooter>
-                ) : null}
+                  ) : null}
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

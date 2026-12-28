@@ -6,7 +6,13 @@
  * guardrails, tabs/actions, and live screenshot for the currently active view.
  */
 
-import { useEffect, useState } from "react";
+import {
+  getLocaleDirection,
+  getUiPreferencesVersion,
+  readUiPreferences,
+  subscribeUiPreferences,
+} from "@pfaas/platform-core";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import {
   ArrowRight,
   BookOpen,
@@ -33,11 +39,14 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 
 const PAGE_GUIDE_EVENT = "pfaas:open-page-guide";
 
@@ -53,6 +62,15 @@ export function PageGuideSheetHost() {
   const [open, setOpen] = useState(false);
   const [overrideViewId, setOverrideViewId] = useState<string | null>(null);
   const [zoomShot, setZoomShot] = useState<{ src: string; alt: string } | null>(null);
+  const uiPrefsVersion = useSyncExternalStore(
+    subscribeUiPreferences,
+    getUiPreferencesVersion,
+    () => 0,
+  );
+  const uiDir = useMemo(() => {
+    void uiPrefsVersion;
+    return getLocaleDirection(readUiPreferences().locale);
+  }, [uiPrefsVersion]);
 
   useEffect(() => {
     const onOpen = (evt: Event) => {
@@ -88,11 +106,11 @@ export function PageGuideSheetHost() {
     <>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
-          side="right"
-          className="flex w-full flex-col p-0 sm:max-w-xl"
+          side={uiDir === "rtl" ? "left" : "right"}
+          size="xl"
           data-readonly-allow
         >
-          <SheetHeader className="border-b px-5 py-4 text-start">
+          <SheetHeader>
             <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
               <BookOpen className="h-3.5 w-3.5 text-primary" />
               <span>Page User Guide</span>
@@ -103,16 +121,16 @@ export function PageGuideSheetHost() {
                 </>
               ) : null}
             </div>
-            <SheetTitle className="text-lg font-semibold tracking-tight">
+            <SheetTitle className="text-lg">
               {entry?.title ?? "Operator Guide"}
             </SheetTitle>
-            <SheetDescription className="text-xs leading-relaxed">
+            <SheetDescription>
               {entry?.purpose ?? "No specific entry found for this route."}
             </SheetDescription>
           </SheetHeader>
 
           {entry ? (
-            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+            <SheetBody className="space-y-5">
               {/* Screenshot */}
               {entry.screenshots[0] ? (
                 <button
@@ -191,10 +209,19 @@ export function PageGuideSheetHost() {
                   </p>
                 </div>
                 <div className="rounded-lg border border-border/80 bg-muted/30 p-3">
-                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
-                    <Compass className="h-3 w-3 text-muted-foreground" />
-                    Route / Deep Link
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                      <Compass className="h-3 w-3 text-muted-foreground" />
+                      Route / Deep Link
+                    </p>
+                    <DrawerCopyButton
+                      value={entry.url}
+                      label="Copy"
+                      toastTitle="Deep link copied"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-[10px]"
+                    />
+                  </div>
                   <p className="mt-1 break-all font-mono text-[11px] text-muted-foreground">
                     {entry.url}
                   </p>
@@ -257,10 +284,10 @@ export function PageGuideSheetHost() {
                   </div>
                 </div>
               ) : null}
-            </div>
+            </SheetBody>
           ) : null}
 
-          <div className="flex items-center justify-between gap-2 border-t bg-muted/20 px-5 py-3">
+          <SheetFooter className="sm:justify-between">
             <Button size="sm" onClick={handleOpenFullGuide}>
               <BookOpen className="me-1.5 h-3.5 w-3.5" />
               Open Full 147-View User Guide
@@ -268,7 +295,7 @@ export function PageGuideSheetHost() {
             <Button size="sm" variant="outline" onClick={() => setOpen(false)}>
               Close
             </Button>
-          </div>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
 

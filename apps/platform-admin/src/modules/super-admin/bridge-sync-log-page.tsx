@@ -17,12 +17,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import {
   Select,
   SelectContent,
@@ -730,21 +732,28 @@ export function BridgeSyncLogPage() {
           if (!open) setSelectedEntryId(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedEntry ? (
             <>
               <SheetHeader>
-                <SheetTitle className="flex items-center gap-2">
+                <SheetTitle className="flex flex-wrap items-center gap-2">
                   <span>Bridge Sync Event</span>
                   <Badge variant="outline" className="font-mono text-xs">
                     {selectedEntry.id}
                   </Badge>
+                  <DrawerCopyButton
+                    value={selectedEntry.id}
+                    label="Copy ID"
+                    toastTitle="Sync event ID copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
                 </SheetTitle>
                 <SheetDescription>
                   Replication diagnostics, retry count, and failover controls.
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
                   <div>
                     <p className="text-muted-foreground">Bridge</p>
@@ -828,30 +837,33 @@ export function BridgeSyncLogPage() {
                     Cluster Telemetry
                   </Button>
                 </div>
+              </SheetBody>
 
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedEntryId(null)}>
+                  Close
+                </Button>
                 {canManage ? (
-                  <SheetFooter className="flex-col gap-2 pt-2 sm:flex-col">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
-                      className="w-full"
                       disabled={selectedEntry.status === "in_progress"}
                       onClick={() => handleReplay(selectedEntry)}
                     >
                       <RefreshCw className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                      Replay Sync Batch
+                      Replay Sync
                     </Button>
                     <Button
                       size="sm"
                       variant="destructive"
-                      className="w-full"
                       onClick={() => openQuarantine(selectedEntry.bridge)}
                     >
                       <ShieldBan className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
-                      Quarantine {selectedEntry.bridge} (2-Operator)
+                      Quarantine {selectedEntry.bridge}
                     </Button>
-                  </SheetFooter>
+                  </div>
                 ) : null}
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

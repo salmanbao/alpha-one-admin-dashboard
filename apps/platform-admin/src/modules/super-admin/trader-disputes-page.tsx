@@ -33,11 +33,17 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  DrawerCopyButton,
+  DrawerReadOnlyNotice,
+} from "@/components/platform/drawer-parts";
 import { Textarea } from "@/components/ui/textarea";
 import { recordAudit } from "@/lib/platform/console-store";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -655,18 +661,27 @@ export function TraderDisputesPage() {
           if (!open) setSelectedPayoutId(null);
         }}
       >
-        <SheetContent className="sm:max-w-lg overflow-y-auto">
+        <SheetContent size="xl">
           {selectedPayout ? (
             <>
               <SheetHeader>
-                <SheetTitle>Adjudicate {selectedPayout.reference}</SheetTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SheetTitle>Adjudicate {selectedPayout.reference}</SheetTitle>
+                  <DrawerCopyButton
+                    value={selectedPayout.reference}
+                    label="Copy Ref"
+                    toastTitle="Payout reference copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
+                </div>
                 <SheetDescription>
                   {selectedPayout.tenantName ?? selectedPayout.tenantId} · {selectedPayout.traderName} ·{" "}
                   {formatCurrency(selectedPayout.amount, selectedPayout.currency)}
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-6 space-y-4">
+              <SheetBody className="space-y-4">
                 <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1.5">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Payout status</span>
@@ -838,24 +853,9 @@ export function TraderDisputesPage() {
                         onChange={(e) => setDisputeReason(e.target.value)}
                       />
                     </div>
-
-                    <div className="flex gap-2">
-                      <Button
-                        className="flex-1"
-                        disabled={disputeReason.trim().length < 5}
-                        onClick={handleSubmitDecision}
-                      >
-                        {requiresSensitiveConfirm ? "Verify 2FA & Record" : "Record Decision"}
-                      </Button>
-                      <Button variant="outline" onClick={() => setSelectedPayoutId(null)}>
-                        Cancel
-                      </Button>
-                    </div>
                   </div>
                 ) : (
-                  <div className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-                    Read-only access: payout approval permission is required to record dispute decisions or mutate payout state.
-                  </div>
+                  <DrawerReadOnlyNotice message="Read-only access: payout approval permission is required to record dispute decisions or mutate payout state." />
                 )}
 
                 {/* Decision History */}
@@ -894,7 +894,21 @@ export function TraderDisputesPage() {
                     </div>
                   )}
                 </div>
-              </div>
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedPayoutId(null)}>
+                  {canAdjudicate ? "Cancel" : "Close"}
+                </Button>
+                {canAdjudicate ? (
+                  <Button
+                    size="sm"
+                    disabled={disputeReason.trim().length < 5}
+                    onClick={handleSubmitDecision}
+                  >
+                    {requiresSensitiveConfirm ? "Verify 2FA & Record" : "Record Decision"}
+                  </Button>
+                ) : null}
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

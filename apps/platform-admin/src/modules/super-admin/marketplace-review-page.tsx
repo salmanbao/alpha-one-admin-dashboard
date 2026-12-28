@@ -44,7 +44,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -497,7 +497,7 @@ export function MarketplaceReviewPage() {
 
       {/* ── Submission detail Sheet (no nested AlertDialog/Dialog inside) ─── */}
       <Sheet open={!!detail} onOpenChange={(o) => !o && setDetailId(null)}>
-        <SheetContent className="overflow-y-auto sm:max-w-2xl">
+        <SheetContent size="2xl">
           {detail && (
             <>
               <SheetHeader>
@@ -509,7 +509,8 @@ export function MarketplaceReviewPage() {
                   {detail.publishedVersion ? `published v${detail.publishedVersion}` : "no published version"}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-3 flex flex-wrap gap-2 px-4">
+              <SheetBody className="space-y-4">
+              <div className="flex flex-wrap gap-2">
                 <StatusBadge tone={stateTone(detail.state)}>{detail.state.replace("_", " ")}</StatusBadge>
                 {gate(detail).ok ? (
                   <StatusBadge tone="success">gate clear</StatusBadge>
@@ -519,7 +520,7 @@ export function MarketplaceReviewPage() {
                 <StatusBadge tone="info">rollout {detail.rollout}%</StatusBadge>
               </div>
 
-              <Tabs value={tab} onValueChange={setTab} className="mt-3 px-4 pb-6">
+              <Tabs value={tab} onValueChange={setTab}>
                 <TabsList className="flex flex-wrap justify-start">
                   <TabsTrigger value="manifest">
                     <FileDiff className="me-1 h-3 w-3" />Manifest diff
@@ -737,6 +738,16 @@ export function MarketplaceReviewPage() {
                   </Card>
                 </TabsContent>
               </Tabs>
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <span className="text-[11px] text-muted-foreground">
+                  {gate(detail).ok ? "All publish gates cleared" : "Publish gate blocked — review checks"}
+                  {" · "}Rollout {detail.rollout}%
+                </span>
+                <Button variant="outline" size="sm" onClick={() => setDetailId(null)}>
+                  Close
+                </Button>
+              </SheetFooter>
             </>
           )}
         </SheetContent>

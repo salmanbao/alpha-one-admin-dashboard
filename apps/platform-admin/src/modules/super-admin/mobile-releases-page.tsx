@@ -60,11 +60,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
@@ -959,7 +962,7 @@ export function MobileReleasesPage() {
 
       {/* ══ Signing & Push Credential Inspector Sheet ══ */}
       <Sheet open={inspectedRelease !== null} onOpenChange={(open) => !open && setInspectedId(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {inspectedRelease ? (
             <>
               <SheetHeader>
@@ -969,12 +972,21 @@ export function MobileReleasesPage() {
                     {STAGE_LABEL[inspectedRelease.stage]}
                   </StatusBadge>
                 </SheetTitle>
-                <SheetDescription>
-                  {inspectedRelease.tenantName} · <span className="font-mono">{inspectedRelease.bundleId}</span>
+                <SheetDescription className="flex flex-wrap items-center gap-1.5">
+                  <span>
+                    {inspectedRelease.tenantName} · <span className="font-mono">{inspectedRelease.bundleId}</span>
+                  </span>
+                  <DrawerCopyButton
+                    value={inspectedRelease.bundleId}
+                    label="Copy bundle ID"
+                    toastTitle="Bundle ID copied"
+                    variant="ghost"
+                    className="h-5 px-1.5 text-[10px]"
+                  />
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-border/80 bg-card p-3">
                     <p className="text-[11px] text-muted-foreground">Crash-Free Rate</p>
@@ -1062,23 +1074,25 @@ export function MobileReleasesPage() {
                     <p className="mt-1 leading-relaxed text-foreground">{inspectedRelease.releaseNotes}</p>
                   </div>
                 ) : null}
-
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectedId(null)}>
+                  Close
+                </Button>
                 {canManage ? (
-                  <div className="grid grid-cols-1 gap-2 pt-2">
-                    <Button size="sm" onClick={() => openDispatchModal(inspectedRelease)}>
-                      <Rocket className="me-1.5 h-3.5 w-3.5" /> Dispatch New Build
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => openCertRenew(inspectedRelease)}>
+                      <KeyRound className="me-1.5 h-3.5 w-3.5" /> Renew Certs
                     </Button>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Button size="sm" variant="outline" onClick={() => openCertRenew(inspectedRelease)}>
-                        <KeyRound className="me-1.5 h-3.5 w-3.5" /> Renew Certs
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => openForceUpdateConfig(inspectedRelease)}>
-                        <ShieldAlert className="me-1.5 h-3.5 w-3.5" /> Force-Update
-                      </Button>
-                    </div>
+                    <Button size="sm" variant="outline" onClick={() => openForceUpdateConfig(inspectedRelease)}>
+                      <ShieldAlert className="me-1.5 h-3.5 w-3.5" /> Force-Update
+                    </Button>
+                    <Button size="sm" onClick={() => openDispatchModal(inspectedRelease)}>
+                      <Rocket className="me-1.5 h-3.5 w-3.5" /> Dispatch Build
+                    </Button>
                   </div>
                 ) : null}
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

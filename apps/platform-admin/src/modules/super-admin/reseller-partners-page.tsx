@@ -51,12 +51,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import {
   Table,
   TableBody,
@@ -926,16 +928,27 @@ export function ResellerPartnersPage() {
           if (!open) setInspectPartnerId(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {inspectedPartner ? (
-            <div className="flex h-full flex-col gap-5">
+            <>
               <SheetHeader>
                 <SheetTitle className="font-serif">{inspectedPartner.name}</SheetTitle>
-                <SheetDescription className="font-mono text-xs">
-                  /apply?partner={inspectedPartner.slug} · Paid YTD:{" "}
-                  {formatCurrency(inspectedPartner.lifetimePaidUsd)}
+                <SheetDescription className="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                  <span>
+                    /apply?partner={inspectedPartner.slug} · Paid YTD:{" "}
+                    {formatCurrency(inspectedPartner.lifetimePaidUsd)}
+                  </span>
+                  <DrawerCopyButton
+                    value={`/apply?partner=${inspectedPartner.slug}`}
+                    label="Copy link"
+                    toastTitle="Referral link copied"
+                    variant="ghost"
+                    className="h-5 px-1.5 text-[10px]"
+                  />
                 </SheetDescription>
               </SheetHeader>
+
+              <SheetBody className="space-y-5">
 
               {/* Sub-tenants */}
               <div className="space-y-2.5">
@@ -1098,15 +1111,17 @@ export function ResellerPartnersPage() {
                 </div>
               </div>
 
-              <SheetFooter className="mt-auto gap-2 pt-4">
-                <Button variant="outline" onClick={() => setInspectPartnerId(null)}>
+              </SheetBody>
+
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectPartnerId(null)}>
                   Close
                 </Button>
                 {canManageResellers ? (
-                  <Button onClick={handleSavePartnerEdit}>Save Changes</Button>
+                  <Button size="sm" onClick={handleSavePartnerEdit}>Save Changes</Button>
                 ) : null}
               </SheetFooter>
-            </div>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>

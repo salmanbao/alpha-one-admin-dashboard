@@ -29,12 +29,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -597,7 +599,7 @@ export function FleetRiskExposurePage() {
 
       {/* Risk Intervention Sheet */}
       <Sheet open={Boolean(selectedRow)} onOpenChange={(o) => !o && setSelectedTenantId(null)}>
-        <SheetContent className="overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedRow ? (
             <>
               <SheetHeader>
@@ -612,7 +614,7 @@ export function FleetRiskExposurePage() {
                     : "Plan default"}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-5 space-y-5">
+              <SheetBody className="space-y-5">
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-md border p-3">
                     <p className="text-muted-foreground">Funded Capital</p>
@@ -719,15 +721,13 @@ export function FleetRiskExposurePage() {
                     )}
                   </>
                 ) : (
-                  <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-                    <Lock className="h-4 w-4 shrink-0" />
-                    Read-only access: leverage throttling and halt/resume approvals require Risk or Tenant Management permissions.
-                  </div>
+                  <DrawerReadOnlyNotice message="Read-only access: leverage throttling and halt/resume approvals require Risk or Tenant Management permissions." />
                 )}
-              </div>
-              <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
                 <Button
                   variant="outline"
+                  size="sm"
                   className="w-full sm:w-auto"
                   onClick={() => {
                     const id = selectedRow.tenantId;
@@ -738,7 +738,7 @@ export function FleetRiskExposurePage() {
                   Open Tenant Detail
                   <ArrowUpRight className="ms-1 h-3.5 w-3.5 rtl:-scale-x-100" />
                 </Button>
-                <Button className="w-full sm:w-auto" onClick={() => setSelectedTenantId(null)}>
+                <Button size="sm" className="w-full sm:w-auto" onClick={() => setSelectedTenantId(null)}>
                   Done
                 </Button>
               </SheetFooter>

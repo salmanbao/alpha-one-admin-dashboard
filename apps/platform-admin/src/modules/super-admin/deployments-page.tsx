@@ -61,11 +61,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -731,7 +734,7 @@ export function DeploymentsPage() {
 
       {/* ══ Reactive Deployment Inspector Sheet ══ */}
       <Sheet open={inspectedDeployment !== null} onOpenChange={(open) => !open && setSelectedVersion(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {inspectedDeployment ? (
             <>
               <SheetHeader>
@@ -745,13 +748,20 @@ export function DeploymentsPage() {
                       CURRENT
                     </Badge>
                   ) : null}
+                  <DrawerCopyButton
+                    value={inspectedDeployment.version}
+                    label="Copy"
+                    toastTitle="Release version copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px] font-sans"
+                  />
                 </SheetTitle>
                 <SheetDescription>
                   Deployed {formatTimestamp(inspectedDeployment.deployedAtIso ?? inspectedDeployment.timestamp)} · {inspectedDeployment.status}
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="space-y-2 rounded-lg border border-border/80 bg-card p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-muted-foreground">Environment</span>
@@ -797,19 +807,21 @@ export function DeploymentsPage() {
                     <p className="mt-1 leading-relaxed text-foreground">{inspectedDeployment.releaseNotes}</p>
                   </div>
                 ) : null}
-
-                <div className="space-y-2 pt-1">
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedVersion(null)}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    className="w-full"
                     variant="outline"
                     size="sm"
                     onClick={() => openDiffModal(inspectedDeployment.version)}
                   >
-                    <GitCompare className="me-1.5 h-3.5 w-3.5" /> Compare with another release
+                    <GitCompare className="me-1.5 h-3.5 w-3.5" /> Compare Diff
                   </Button>
                   {canManage && inspectedDeployment.version !== state.currentVersion && inspectedDeployment.status !== "failed" ? (
                     <Button
-                      className="w-full"
                       size="sm"
                       variant="outline"
                       onClick={() => {
@@ -819,11 +831,11 @@ export function DeploymentsPage() {
                       }}
                     >
                       <ArrowDownCircle className="me-1.5 h-3.5 w-3.5" />
-                      Initiate Rollback to {inspectedDeployment.version}
+                      Rollback
                     </Button>
                   ) : null}
                 </div>
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

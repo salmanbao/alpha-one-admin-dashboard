@@ -53,8 +53,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -678,7 +680,7 @@ export function MigrationOversightPage() {
           if (!open) setSelectedProjectId(null);
         }}
       >
-        <SheetContent className="sm:max-w-lg overflow-y-auto">
+        <SheetContent size="lg">
           {selectedProject && selectedStats ? (
             <>
               <SheetHeader>
@@ -687,7 +689,7 @@ export function MigrationOversightPage() {
                   {selectedProject.tenantName} · {selectedProject.sourceProvider} · aggregate reconciliation summary only.
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-5 space-y-5 text-sm">
+              <SheetBody className="space-y-5 text-sm">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-muted-foreground">Cutover Progress</span>
@@ -760,8 +762,12 @@ export function MigrationOversightPage() {
                     </div>
                   )}
                 </div>
-
-                <div className="flex flex-wrap gap-2 pt-1">
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedProjectId(null)}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
                     variant="outline"
@@ -788,7 +794,7 @@ export function MigrationOversightPage() {
                     </Button>
                   ) : null}
                 </div>
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

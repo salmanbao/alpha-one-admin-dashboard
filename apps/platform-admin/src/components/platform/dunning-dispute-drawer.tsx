@@ -3,11 +3,17 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  DrawerCopyButton,
+  DrawerReadOnlyNotice,
+} from "@/components/platform/drawer-parts";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -112,11 +118,19 @@ export function DunningDisputeDrawer({
   if (!invoice) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-full sm:max-w-lg">
+        <SheetContent size="lg">
           <SheetHeader>
             <SheetTitle>Dunning &amp; Invoice Dispute Resolution</SheetTitle>
             <SheetDescription>Select an invoice to inspect dunning holds, SLA credits, and settlement controls.</SheetDescription>
           </SheetHeader>
+          <SheetBody className="flex items-center justify-center py-12 text-center text-xs text-muted-foreground">
+            No invoice is currently selected.
+          </SheetBody>
+          <SheetFooter>
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+              Close
+            </Button>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
     );
@@ -174,19 +188,31 @@ export function DunningDisputeDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-lg">
-        <SheetHeader className="pb-3">
-          <SheetTitle className="flex items-center gap-2 text-base">
+      <SheetContent size="lg">
+        <SheetHeader>
+          <div className="flex flex-wrap items-center gap-2">
             <Scale className="h-4 w-4 text-primary" />
-            Dunning &amp; Invoice Dispute Desk
-          </SheetTitle>
-          <SheetDescription className="text-xs">
+            <SheetTitle className="text-base">
+              Dunning &amp; Invoice Dispute Desk
+            </SheetTitle>
+            <DrawerCopyButton
+              value={invoice.invoiceNumber}
+              label="Copy Inv #"
+              toastTitle="Invoice number copied"
+              variant="ghost"
+              className="h-6 px-1.5 text-[10px]"
+            />
+          </div>
+          <SheetDescription>
             Log tenant billing disputes, pause automated dunning suspension, apply partial SLA
             credits, and settle invoices with full audit logging.
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-4 py-1 text-xs">
+        <SheetBody className="space-y-4 text-xs">
+          {readOnly ? (
+            <DrawerReadOnlyNotice message="Read-only mode active — logging disputes, pausing dunning, issuing SLA credits, and settling invoices are disabled." />
+          ) : null}
           {/* Invoice & Dunning Snapshot */}
           <div className="rounded-lg border bg-muted/30 p-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -292,6 +318,7 @@ export function DunningDisputeDrawer({
                   <Select
                     value={category}
                     onValueChange={(v) => setCategory(v as InvoiceDisputeCategory)}
+                    disabled={readOnly}
                   >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue />
@@ -316,6 +343,7 @@ export function DunningDisputeDrawer({
                     onChange={(e) => setDisputeSummary(e.target.value)}
                     placeholder="e.g. Tenant reported LD4 bridge outage on Nov 9 and requests $250 SLA offset before paying INV-2026-11-002…"
                     className="text-xs"
+                    disabled={readOnly}
                   />
                 </div>
                 <Button
@@ -323,7 +351,7 @@ export function DunningDisputeDrawer({
                   size="sm"
                   variant="outline"
                   className="w-full h-8 text-xs"
-                  disabled={disputeSummary.trim().length < 8}
+                  disabled={readOnly || disputeSummary.trim().length < 8}
                   onClick={handleLogDispute}
                 >
                   Log Dispute on Invoice
@@ -348,13 +376,14 @@ export function DunningDisputeDrawer({
                   onChange={(e) => setPauseReason(e.target.value)}
                   placeholder="Reason for pausing automated dunning…"
                   className="h-8 text-xs"
+                  disabled={readOnly || isDunningPaused}
                 />
                 <Button
                   type="button"
                   size="sm"
                   variant={isDunningPaused ? "secondary" : "outline"}
                   className="w-full h-8 text-xs"
-                  disabled={isDunningPaused}
+                  disabled={readOnly || isDunningPaused}
                   onClick={handlePauseDunning}
                 >
                   {isDunningPaused
@@ -384,6 +413,7 @@ export function DunningDisputeDrawer({
                       size="sm"
                       variant="ghost"
                       className="h-6 px-2 text-[11px]"
+                      disabled={readOnly}
                       onClick={() => setCreditAmount(String(availableSlaTotal))}
                     >
                       Use ${availableSlaTotal}
@@ -403,6 +433,7 @@ export function DunningDisputeDrawer({
                       value={creditAmount}
                       onChange={(e) => setCreditAmount(e.target.value)}
                       className="h-8 text-xs tabular-nums"
+                      disabled={readOnly}
                     />
                   </div>
                   <div className="col-span-2 space-y-1">
@@ -414,6 +445,7 @@ export function DunningDisputeDrawer({
                       value={creditReason}
                       onChange={(e) => setCreditReason(e.target.value)}
                       className="h-8 text-xs"
+                      disabled={readOnly}
                     />
                   </div>
                 </div>
@@ -422,7 +454,7 @@ export function DunningDisputeDrawer({
                   size="sm"
                   variant="outline"
                   className="w-full h-8 text-xs"
-                  disabled={!Number(creditAmount) || Number(creditAmount) <= 0 || creditReason.trim().length < 4}
+                  disabled={readOnly || !Number(creditAmount) || Number(creditAmount) <= 0 || creditReason.trim().length < 4}
                   onClick={handleIssueSlaCredit}
                 >
                   Apply Partial SLA Credit (-${Math.max(0, Math.round(Number(creditAmount) || 0))})
@@ -443,16 +475,8 @@ export function DunningDisputeDrawer({
                   onChange={(e) => setSettlementNote(e.target.value)}
                   placeholder="Settlement confirmation note…"
                   className="text-xs bg-background"
+                  disabled={readOnly}
                 />
-                <Button
-                  type="button"
-                  size="sm"
-                  className="w-full h-8 gap-1.5 text-xs"
-                  onClick={handleSettle}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Mark Invoice Settled ({formatCurrency(invoice.total, invoice.currency)})
-                </Button>
               </div>
             </>
           )}
@@ -468,7 +492,24 @@ export function DunningDisputeDrawer({
               </div>
             </div>
           )}
-        </div>
+        </SheetBody>
+
+        <SheetFooter className="sm:justify-between">
+          <Button type="button" variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            Close
+          </Button>
+          {!isSettled && !readOnly ? (
+            <Button
+              type="button"
+              size="sm"
+              className="gap-1.5 text-xs"
+              onClick={handleSettle}
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Mark Invoice Settled ({formatCurrency(invoice.total, invoice.currency)})
+            </Button>
+          ) : null}
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

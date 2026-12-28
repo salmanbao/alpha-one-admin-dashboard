@@ -27,7 +27,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
@@ -349,7 +350,7 @@ export function TenantChannelEntitlementsPage() {
 
       {/* ── Entitlement editor drawer ─────────────────────────── */}
       <Sheet open={Boolean(edit)} onOpenChange={(o) => !o && setEdit(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {edit ? (
             <>
               <SheetHeader>
@@ -361,7 +362,10 @@ export function TenantChannelEntitlementsPage() {
                   cost on save.
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-3 p-4 pt-0">
+              <SheetBody className="space-y-3">
+                {isReadOnly ? (
+                  <DrawerReadOnlyNotice message="Read-only mode active — channel toggles, caps, and cost ceilings cannot be saved." />
+                ) : null}
                 <p className="text-xs font-semibold">Channels, caps &amp; cost ceilings</p>
                 {CHANNELS.map((c) => {
                   const enabled = edit.channels[c];
@@ -444,15 +448,15 @@ export function TenantChannelEntitlementsPage() {
                     Delegate to tenant admin
                   </Label>
                 </div>
-                <div className="flex gap-2 pt-2">
-                  <Button className="flex-1" disabled={isReadOnly} onClick={() => handleSave(edit)}>
-                    Save entitlements
-                  </Button>
-                  <Button variant="outline" onClick={() => setEdit(null)}>
-                    Close
-                  </Button>
-                </div>
-              </div>
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setEdit(null)}>
+                  Close
+                </Button>
+                <Button size="sm" disabled={isReadOnly} onClick={() => handleSave(edit)}>
+                  Save entitlements
+                </Button>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

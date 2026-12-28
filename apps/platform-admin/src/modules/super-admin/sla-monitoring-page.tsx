@@ -36,6 +36,7 @@ import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -1637,7 +1638,7 @@ export function SlaMonitoringPage() {
           if (!open) setSelectedTenantId(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="xl">
           {selectedSla ? (
             <>
               <SheetHeader>
@@ -1650,7 +1651,7 @@ export function SlaMonitoringPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-4 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="space-y-2">
                   {SLA_ORDER.map((key) => {
                     const def = SLAS[key];
@@ -1784,23 +1785,12 @@ export function SlaMonitoringPage() {
                     ))
                   )}
                 </div>
-              </div>
+              </SheetBody>
 
-              <SheetFooter className="mt-5 flex-col gap-2 sm:flex-col">
-                <Button
-                  className="w-full"
-                  onClick={() => {
-                    const id = selectedSla.id;
-                    setSelectedTenantId(null);
-                    navigate("tenant-detail", { id });
-                  }}
-                >
-                  Open Tenant Profile
-                  <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
-                </Button>
+              <SheetFooter className="flex-wrap sm:justify-between">
                 <Button
                   variant="outline"
-                  className="w-full"
+                  size="sm"
                   onClick={() => {
                     setSelectedTenantId(null);
                     navigate("incident-center");
@@ -1808,6 +1798,22 @@ export function SlaMonitoringPage() {
                 >
                   Open Incident Center
                 </Button>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedTenantId(null)}>
+                    Close
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      const id = selectedSla.id;
+                      setSelectedTenantId(null);
+                      navigate("tenant-detail", { id });
+                    }}
+                  >
+                    Open Tenant Profile
+                    <ArrowRight className="ms-1.5 h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
+                  </Button>
+                </div>
               </SheetFooter>
             </>
           ) : null}

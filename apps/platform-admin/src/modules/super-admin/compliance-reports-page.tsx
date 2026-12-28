@@ -36,12 +36,17 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  DrawerCopyButton,
+  DrawerReadOnlyNotice,
+} from "@/components/platform/drawer-parts";
 import {
   Select,
   SelectContent,
@@ -1049,7 +1054,7 @@ export function ComplianceReportsPage() {
             if (!open) setSelectedReportId(null);
           }}
         >
-          <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetContent size="lg">
             {selectedRpt ? (
               <>
                 <SheetHeader>
@@ -1060,7 +1065,7 @@ export function ComplianceReportsPage() {
                     Attestation metadata, included control domains, and downloadable SHA-256 artifacts.
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-5 space-y-4">
+                <SheetBody className="space-y-4">
                   <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2">
                     <div>
                       <p className="text-muted-foreground">Framework</p>
@@ -1100,7 +1105,16 @@ export function ComplianceReportsPage() {
                     </div>
                     {selectedRpt.checksum ? (
                       <div className="sm:col-span-2">
-                        <p className="text-muted-foreground">SHA-256 Checksum</p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-muted-foreground">SHA-256 Checksum</p>
+                          <DrawerCopyButton
+                            value={selectedRpt.checksum}
+                            label="Copy hash"
+                            toastTitle="SHA-256 checksum copied"
+                            variant="ghost"
+                            className="h-6 px-1.5 text-[10px]"
+                          />
+                        </div>
                         <p className="mt-0.5 break-all font-mono text-[11px]">
                           {selectedRpt.checksum}
                         </p>
@@ -1122,8 +1136,13 @@ export function ComplianceReportsPage() {
                       ))}
                     </div>
                   </div>
+                </SheetBody>
 
-                  <SheetFooter className="flex-wrap gap-2 pt-3">
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedReportId(null)}>
+                    Close
+                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
                     {selectedRpt.status === "completed" ? (
                       <>
                         <Button
@@ -1156,8 +1175,8 @@ export function ComplianceReportsPage() {
                         Run &amp; Complete
                       </Button>
                     ) : null}
-                  </SheetFooter>
-                </div>
+                  </div>
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>
@@ -1317,7 +1336,7 @@ export function ComplianceReportsPage() {
 
         {/* Fleet Sanctions & Jurisdiction Blacklist Drawer */}
         <Sheet open={sanctionsSheetOpen} onOpenChange={setSanctionsSheetOpen}>
-          <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+          <SheetContent size="lg">
             <SheetHeader>
               <SheetTitle className="flex items-center gap-2">
                 <ShieldBan className="h-4 w-4 text-destructive" />
@@ -1327,11 +1346,9 @@ export function ComplianceReportsPage() {
                 Changes propagate immediately to Prop Admin KYC/payout checks and Trader Portal registration/checkout via shared governance state.
               </SheetDescription>
             </SheetHeader>
-            <div className="mt-5 space-y-6">
+            <SheetBody className="space-y-6">
               {!canManage ? (
-                <div className="rounded-md border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                  Your role has read-only access to the fleet sanctions policy. Only Super Admins or Security Officers can modify restricted jurisdictions or banned identities.
-                </div>
+                <DrawerReadOnlyNotice message="Your role has read-only access to the fleet sanctions policy. Only Super Admins or Security Officers can modify restricted jurisdictions or banned identities." />
               ) : null}
               <div className="space-y-2.5">
                 <Label className="text-xs font-medium text-muted-foreground">
@@ -1467,7 +1484,15 @@ export function ComplianceReportsPage() {
                   )}
                 </div>
               </div>
-            </div>
+            </SheetBody>
+            <SheetFooter className="sm:justify-between">
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {restrictedCountries.length} jurisdictions · {governance.sanctionedIdentities.length} identities blocked
+              </span>
+              <Button variant="outline" size="sm" onClick={() => setSanctionsSheetOpen(false)}>
+                Close
+              </Button>
+            </SheetFooter>
           </SheetContent>
         </Sheet>
 

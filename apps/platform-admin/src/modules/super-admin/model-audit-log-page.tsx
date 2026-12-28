@@ -26,12 +26,14 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { StatusBadge } from "@/components/platform/status";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -706,20 +708,30 @@ export function ModelAuditLogPage() {
           if (!o) setSelectedEntry(null);
         }}
       >
-        <SheetContent className="sm:max-w-md">
+        <SheetContent size="lg">
           <SheetHeader>
-            <SheetTitle className="flex items-center gap-2">
+            <SheetTitle className="flex flex-wrap items-center gap-2">
               <span>Model Audit Event</span>
               {selectedEntry ? (
                 <Badge variant="outline" className="font-mono text-xs">
                   {selectedEntry.id}
                 </Badge>
               ) : null}
+              {selectedEntry ? (
+                <DrawerCopyButton
+                  value={selectedEntry.id}
+                  label="Copy ID"
+                  toastTitle="Event ID copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
             </SheetTitle>
             <SheetDescription>Cryptographic attestation and deployment context.</SheetDescription>
           </SheetHeader>
           {selectedEntry ? (
-            <div className="mt-5 space-y-4 text-xs">
+            <>
+              <SheetBody className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3">
                 <div>
                   <p className="text-muted-foreground">Model</p>
@@ -749,35 +761,48 @@ export function ModelAuditLogPage() {
                 <p className="rounded-md border bg-card p-3 text-sm">{selectedEntry.details}</p>
               </div>
               <div className="space-y-1">
-                <p className="font-medium text-muted-foreground">Proof Hash</p>
-                <p className="rounded-md border bg-muted/30 p-2.5 font-mono">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium text-muted-foreground">Proof Hash</p>
+                  {selectedEntry.hash ? (
+                    <DrawerCopyButton
+                      value={selectedEntry.hash}
+                      label="Copy hash"
+                      toastTitle="Proof hash copied"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-[10px]"
+                    />
+                  ) : null}
+                </div>
+                <p className="rounded-md border bg-muted/30 p-2.5 font-mono break-all">
                   {selectedEntry.hash ?? "No hash emitted (job cancelled)"}
                 </p>
               </div>
-              <SheetFooter className="pt-2">
-                {selectedEntry.hash ? (
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedEntry(null)}>
+                  Close
+                </Button>
+                <div className="flex items-center gap-2">
+                  {selectedEntry.hash ? (
+                    <DrawerCopyButton
+                      value={selectedEntry.hash}
+                      label="Copy Hash"
+                      toastTitle="Proof hash copied"
+                      className="h-8 text-xs"
+                    />
+                  ) : null}
                   <Button
-                    variant="outline"
                     size="sm"
                     onClick={() => {
-                      navigator.clipboard?.writeText(selectedEntry.hash ?? "");
-                      toast({ title: "Copied", description: `Hash ${selectedEntry.hash} copied.` });
+                      setSelectedEntry(null);
+                      setCertOpen(true);
                     }}
                   >
-                    <Copy className="me-1 h-3.5 w-3.5" aria-hidden="true" /> Copy Hash
+                    Open Certificate
                   </Button>
-                ) : null}
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setSelectedEntry(null);
-                    setCertOpen(true);
-                  }}
-                >
-                  Open Certificate
-                </Button>
+                </div>
               </SheetFooter>
-            </div>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>

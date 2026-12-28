@@ -42,8 +42,10 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -1039,7 +1041,7 @@ export function TenantOffboardingPage() {
           );
           return (
             <Sheet open={detailRow !== null} onOpenChange={(o) => { if (!o) setSelectedRowId(null); }}>
-              <SheetContent className="sm:max-w-lg overflow-y-auto">
+              <SheetContent size="lg">
                 {detailRow ? (
                   <>
                     <SheetHeader>
@@ -1048,7 +1050,7 @@ export function TenantOffboardingPage() {
                         Status: {detailRow.status} · Plan: {detailRow.plan} · Data volume: {detailRow.dataSize}
                       </SheetDescription>
                     </SheetHeader>
-                    <div className="mt-4 space-y-4 text-sm">
+                    <SheetBody className="space-y-4 text-sm">
                       <div className="grid grid-cols-2 gap-3">
                         <div className="rounded-md border p-3">
                           <p className="text-xs text-muted-foreground">Purge Status</p>
@@ -1097,17 +1099,7 @@ export function TenantOffboardingPage() {
                         </div>
                       ) : null}
 
-                      <div className="flex flex-wrap gap-2 pt-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setSelectedRowId(null);
-                            navigate("tenant-detail", { id: detailRow.tenantId });
-                          }}
-                        >
-                          View Tenant
-                        </Button>
+                      <div className="flex flex-wrap gap-2 pt-1">
                         {canExportData ? (
                           <Button
                             size="sm"
@@ -1115,19 +1107,6 @@ export function TenantOffboardingPage() {
                             onClick={() => setPending({ tenantId: detailRow.tenantId, tenant: detailRow.tenant, action: "export" })}
                           >
                             <Download className="h-3.5 w-3.5 me-1" /> Export Archive
-                          </Button>
-                        ) : null}
-                        {canManageTenants ? (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setWizardTenantId(detailRow.tenantId);
-                              setSelectedRowId(null);
-                              setWizardOpen(true);
-                            }}
-                          >
-                            Launch Offboarding Wizard
                           </Button>
                         ) : null}
                         {canRestore ? (
@@ -1154,7 +1133,36 @@ export function TenantOffboardingPage() {
                           </Button>
                         ) : null}
                       </div>
-                    </div>
+                    </SheetBody>
+                    <SheetFooter className="flex-wrap sm:justify-between">
+                      <div className="flex items-center gap-2">
+                        <Button variant="outline" size="sm" onClick={() => setSelectedRowId(null)}>
+                          Close
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setSelectedRowId(null);
+                            navigate("tenant-detail", { id: detailRow.tenantId });
+                          }}
+                        >
+                          View Tenant
+                        </Button>
+                      </div>
+                      {canManageTenants ? (
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setWizardTenantId(detailRow.tenantId);
+                            setSelectedRowId(null);
+                            setWizardOpen(true);
+                          }}
+                        >
+                          Launch Offboarding Wizard
+                        </Button>
+                      ) : null}
+                    </SheetFooter>
                   </>
                 ) : null}
               </SheetContent>

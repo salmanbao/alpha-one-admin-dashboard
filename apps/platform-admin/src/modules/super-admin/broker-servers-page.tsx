@@ -55,6 +55,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -816,7 +817,7 @@ export function BrokerServersPage() {
 
       {/* Cluster Inspector Sheet */}
       <Sheet open={Boolean(selectedCluster)} onOpenChange={(o) => !o && setSelectedClusterId(null)}>
-        <SheetContent className="overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {selectedCluster ? (
             <>
               <SheetHeader>
@@ -825,7 +826,7 @@ export function BrokerServersPage() {
                   {selectedCluster.engine} · {selectedCluster.region}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-6 space-y-5">
+              <SheetBody className="space-y-5">
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-md border p-3">
                     <p className="text-muted-foreground">Primary Bridge</p>
@@ -906,33 +907,36 @@ export function BrokerServersPage() {
                     })}
                   </div>
                 </div>
-              </div>
-              <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={!canManage}
-                  className="w-full sm:w-auto"
-                  onClick={() => handleFleetHealthProbe(selectedCluster.id)}
-                >
-                  <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Probe Health
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={!canManage}
-                  className="w-full sm:w-auto"
-                  onClick={() => openFailoverSimulator(selectedCluster.id)}
-                >
-                  <ArrowRightLeft className="me-1.5 h-3.5 w-3.5" /> Simulate Failover
-                </Button>
-                <Button
-                  type="button"
-                  className="w-full sm:w-auto"
+                  size="sm"
                   onClick={() => setSelectedClusterId(null)}
                 >
                   Done
                 </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canManage}
+                    onClick={() => handleFleetHealthProbe(selectedCluster.id)}
+                  >
+                    <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Probe Health
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!canManage}
+                    onClick={() => openFailoverSimulator(selectedCluster.id)}
+                  >
+                    <ArrowRightLeft className="me-1.5 h-3.5 w-3.5" /> Simulate Failover
+                  </Button>
+                </div>
               </SheetFooter>
             </>
           ) : null}

@@ -37,11 +37,15 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import {
   Select,
   SelectContent,
@@ -173,13 +177,13 @@ export function IncidentCenterPage() {
     error,
     retry,
   } = useAsyncMock(() => mockAsync(() => true, { delayMs: 400 }), []);
-  const { user, router, navigate } = usePlatform();
+  const { user, router, navigate, isImpersonating } = usePlatform();
   const consoleStore = useConsoleStore();
   const operator: OperatorRef = { id: user.id, name: user.name };
   const roleProfile = getRoleWorkspaceProfile(user);
   const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
   const canManageIncidents =
-    !isReadOnlyRole && can(["platform.incidents.read", "platform.emergency.manage"], user);
+    !isImpersonating && !isReadOnlyRole && can(["platform.incidents.read", "platform.emergency.manage"], user);
   const canOpenProviderRegistry = can("platform.provider-registry.read", user);
   const canOpenTenantDetail = can("platform.tenants.read", user);
 
@@ -218,6 +222,7 @@ export function IncidentCenterPage() {
 
   // Global Incident Banner & Maintenance Broadcaster state
   const [broadcastSheetOpen, setBroadcastSheetOpen] = useState(false);
+  const [broadcastTab, setBroadcastTab] = useState<"compose" | "history">("compose");
   const [bannerTitle, setBannerTitle] = useState("");
   const [bannerCategory, setBannerCategory] = useState<GlobalBannerCategory>("lp-latency");
   const [bannerSeverity, setBannerSeverity] = useState<GlobalBannerSeverity>("warning");
@@ -1183,19 +1188,41 @@ export function IncidentCenterPage() {
       </PageContent>
 
       <Sheet open={broadcastSheetOpen} onOpenChange={setBroadcastSheetOpen}>
-        <SheetContent side="right" className="flex w-full flex-col overflow-y-auto sm:max-w-lg">
-          <SheetHeader className="pb-3">
+        <SheetContent side="right" size="xl">
+          <SheetHeader>
             <SheetTitle className="flex items-center gap-2 text-base">
               <Megaphone className="h-4 w-4 text-primary" />
               Incident Status &amp; Maintenance Broadcaster
+              {activeGlobalBannersCount > 0 ? (
+                <Badge variant="destructive" className="text-[10px]">
+                  {activeGlobalBannersCount} Live
+                </Badge>
+              ) : null}
             </SheetTitle>
-            <SheetDescription className="text-xs">
+            <SheetDescription>
               Publish live status banners directly to Prop Operator and Trader Portal headers via the
               cross-app broadcast bus.
             </SheetDescription>
           </SheetHeader>
 
-          <div className="space-y-4 py-2">
+          <SheetBody className="space-y-4">
+            {!canManageIncidents ? (
+              <DrawerReadOnlyNotice message="Read-only mode active — publishing, resolving, or deleting global status banners is disabled." />
+            ) : null}
+
+            <Tabs
+              value={broadcastTab}
+              onValueChange={(v) => setBroadcastTab(v as "compose" | "history")}
+              className="space-y-4"
+            >
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="compose">Compose &amp; Preview</TabsTrigger>
+                <TabsTrigger value="history">
+                  Broadcasts ({globalBanners.length})
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="compose" className="mt-0 space-y-4">
             {/* Quick-Fill Presets */}
             <div className="space-y-1.5">
               <Label className="text-xs font-medium text-muted-foreground">
@@ -1209,6 +1236,7 @@ export function IncidentCenterPage() {
                     size="sm"
                     variant="secondary"
                     className="h-7 px-2.5 text-[11px]"
+                    disabled={!canManageIncidents}
                     onClick={() => applyBannerPreset(preset)}
                   >
                     {preset.label}
@@ -1231,6 +1259,7 @@ export function IncidentCenterPage() {
                   onChange={(e) => setBannerTitle(e.target.value)}
                   placeholder="e.g. Elevated LP Feed Latency on LD4"
                   className="h-8 text-xs"
+                  disabled={!canManageIncidents}
                 />
               </div>
 
@@ -1240,6 +1269,7 @@ export function IncidentCenterPage() {
                   <Select
                     value={bannerCategory}
                     onValueChange={(v) => setBannerCategory(v as GlobalBannerCategory)}
+                    disabled={!canManageIncidents}
                   >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue />
@@ -1259,6 +1289,7 @@ export function IncidentCenterPage() {
                   <Select
                     value={bannerSeverity}
                     onValueChange={(v) => setBannerSeverity(v as GlobalBannerSeverity)}
+                    disabled={!canManageIncidents}
                   >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue />
@@ -1278,6 +1309,7 @@ export function IncidentCenterPage() {
                   <Select
                     value={bannerTarget}
                     onValueChange={(v) => setBannerTarget(v as GlobalBannerTarget)}
+                    disabled={!canManageIncidents}
                   >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue />
@@ -1300,6 +1332,7 @@ export function IncidentCenterPage() {
                     onChange={(e) => setBannerEta(e.target.value)}
                     placeholder="e.g. Sat 22:30 UTC"
                     className="h-8 text-xs"
+                    disabled={!canManageIncidents}
                   />
                 </div>
               </div>
@@ -1315,19 +1348,9 @@ export function IncidentCenterPage() {
                   placeholder="Describe the impact, affected rails, and guidance for firm operators or traders…"
                   rows={3}
                   className="text-xs"
+                  disabled={!canManageIncidents}
                 />
               </div>
-
-              <Button
-                type="button"
-                size="sm"
-                className="w-full gap-1.5 text-xs"
-                disabled={bannerTitle.trim().length < 4 || bannerMessage.trim().length < 8}
-                onClick={handlePublishGlobalBanner}
-              >
-                <Radio className="h-3.5 w-3.5" />
-                Publish Global Banner Live
-              </Button>
 
               {/* Cross-App Incident Banner Sync Preview */}
               <div className="rounded-lg border bg-muted/20 p-3 space-y-2.5">
@@ -1448,9 +1471,9 @@ export function IncidentCenterPage() {
                 })()}
               </div>
             </div>
+              </TabsContent>
 
-            <Separator />
-
+              <TabsContent value="history" className="mt-0 space-y-2.5">
             {/* Live Active & Past Broadcasts */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
@@ -1517,7 +1540,7 @@ export function IncidentCenterPage() {
                           {b.eta ? ` · ETA ${b.eta}` : ""}
                         </span>
                         <div className="flex items-center gap-1.5">
-                          {b.active ? (
+                          {b.active && canManageIncidents ? (
                             <Button
                               type="button"
                               size="sm"
@@ -1529,16 +1552,18 @@ export function IncidentCenterPage() {
                               Resolve Banner
                             </Button>
                           ) : null}
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="h-6 gap-1 px-2 text-[10px] text-rose-600 hover:text-rose-600"
-                            onClick={() => handleDeleteGlobalBanner(b.id, b.title)}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                            Delete
-                          </Button>
+                          {canManageIncidents ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 gap-1 px-2 text-[10px] text-rose-600 hover:text-rose-600"
+                              onClick={() => handleDeleteGlobalBanner(b.id, b.title)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </Button>
+                          ) : null}
                         </div>
                       </div>
                     </div>
@@ -1546,7 +1571,26 @@ export function IncidentCenterPage() {
                 </div>
               )}
             </div>
-          </div>
+              </TabsContent>
+            </Tabs>
+          </SheetBody>
+          <SheetFooter className="sm:justify-between">
+            <Button type="button" variant="outline" size="sm" onClick={() => setBroadcastSheetOpen(false)}>
+              Close
+            </Button>
+            {broadcastTab === "compose" && canManageIncidents ? (
+              <Button
+                type="button"
+                size="sm"
+                className="gap-1.5 text-xs"
+                disabled={bannerTitle.trim().length < 4 || bannerMessage.trim().length < 8}
+                onClick={handlePublishGlobalBanner}
+              >
+                <Radio className="h-3.5 w-3.5" />
+                Publish Global Banner Live
+              </Button>
+            ) : null}
+          </SheetFooter>
         </SheetContent>
       </Sheet>
 

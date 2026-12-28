@@ -84,8 +84,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -134,6 +136,7 @@ export function Topbar() {
   const approvals = useApprovalRequests();
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifCategory, setNotifCategory] = useState<NotificationCategory>("all");
+  const [notifUnreadOnly, setNotifUnreadOnly] = useState(false);
 
   const uiPrefsVersion = useSyncExternalStore(
     subscribeUiPreferences,
@@ -154,10 +157,13 @@ export function Topbar() {
     kyc: notifications.filter((n) => !n.read && classifyNotificationCategory(n.module) === "kyc").length,
     system: notifications.filter((n) => !n.read && classifyNotificationCategory(n.module) === "system").length,
   };
-  const filteredNotifications =
+  const categoryNotifications =
     notifCategory === "all"
       ? notifications
       : notifications.filter((n) => classifyNotificationCategory(n.module) === notifCategory);
+  const filteredNotifications = notifUnreadOnly
+    ? categoryNotifications.filter((n) => !n.read)
+    : categoryNotifications;
 
   const superAdminPersonas = users.filter((u) => u.application === "super-admin");
   const pendingApprovalCount = pendingApprovals(approvals).length;
@@ -713,12 +719,12 @@ export function Topbar() {
             </SheetTrigger>
             <SheetContent
               side={uiDir === "rtl" ? "left" : "right"}
-              className="flex w-full flex-col p-0 sm:max-w-md"
+              size="md"
               data-readonly-allow
             >
-              <SheetHeader className="border-b px-4 py-3.5">
-                <div className="flex items-center justify-between gap-2 pe-6">
-                  <div>
+              <SheetHeader className="pb-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
                     <SheetTitle className="flex items-center gap-2 text-base">
                       <Bell className="h-4 w-4 text-primary" />
                       Notification Inbox
@@ -728,10 +734,32 @@ export function Topbar() {
                         </Badge>
                       ) : null}
                     </SheetTitle>
-                    <SheetDescription className="text-xs">
+                    <SheetDescription>
                       Real-time risk, payout, KYB/KYC, and governance alerts across tenants.
                     </SheetDescription>
                   </div>
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setNotifUnreadOnly((v) => !v)}
+                    aria-pressed={notifUnreadOnly}
+                    className={cn(
+                      "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors",
+                      notifUnreadOnly
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border bg-background text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-1.5 w-1.5 rounded-full",
+                        notifUnreadOnly ? "bg-primary" : "bg-muted-foreground/50",
+                      )}
+                    />
+                    Unread only
+                  </button>
                   <Button
                     type="button"
                     variant="outline"
@@ -748,7 +776,7 @@ export function Topbar() {
                 <Tabs
                   value={notifCategory}
                   onValueChange={(v) => setNotifCategory(v as NotificationCategory)}
-                  className="mt-2.5 w-full"
+                  className="mt-2 w-full"
                 >
                   <TabsList className="grid h-auto w-full grid-cols-5 gap-0.5 p-1">
                     {(
@@ -777,13 +805,15 @@ export function Topbar() {
                 </Tabs>
               </SheetHeader>
 
-              <div className="flex-1 overflow-y-auto divide-y">
+              <SheetBody className="divide-y p-0">
                 {filteredNotifications.length === 0 ? (
                   <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
                     <Bell className="mb-2 h-8 w-8 text-muted-foreground/40" />
                     <p className="text-sm font-medium text-foreground">All caught up</p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      No notifications in this category right now.
+                      {notifUnreadOnly
+                        ? "No unread notifications match this category."
+                        : "No notifications in this category right now."}
                     </p>
                   </div>
                 ) : (
@@ -795,7 +825,7 @@ export function Topbar() {
                       <div
                         key={n.id}
                         className={cn(
-                          "group flex items-start gap-2 px-4 py-3 transition-colors hover:bg-muted/50",
+                          "group flex items-start gap-2 px-5 py-3 transition-colors hover:bg-muted/50",
                           !n.read && "bg-primary/5",
                         )}
                       >
@@ -876,22 +906,26 @@ export function Topbar() {
                     );
                   })
                 )}
-              </div>
+              </SheetBody>
 
-              <div className="border-t bg-muted/20 p-3">
+              <SheetFooter className="sm:justify-between">
+                <span className="text-[11px] tabular-nums text-muted-foreground">
+                  {filteredNotifications.length} shown · {unread} unread
+                </span>
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full justify-center gap-1.5 text-xs"
+                  size="sm"
+                  className="justify-center gap-1.5 text-xs"
                   onClick={() => {
                     setNotifOpen(false);
                     navigate("notifications");
                   }}
                 >
                   <Bell className="h-3.5 w-3.5" />
-                  Open Full Notification Center
+                  Notification Center
                 </Button>
-              </div>
+              </SheetFooter>
             </SheetContent>
           </Sheet>
 

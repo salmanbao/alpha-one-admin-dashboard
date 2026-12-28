@@ -42,7 +42,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
@@ -181,8 +181,8 @@ function EditorDrawer({
 
   return (
     <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
-        <SheetHeader className="p-0 pe-8">
+      <SheetContent size="2xl">
+        <SheetHeader>
           <SheetTitle className="flex flex-wrap items-center gap-2">
             {template.name}
             <StatusBadge tone={statusTone[template.status]}>{template.status}</StatusBadge>
@@ -196,7 +196,7 @@ function EditorDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="space-y-5 p-4 pt-0">
+        <SheetBody className="space-y-5">
           <Tabs value={locale} onValueChange={setLocale}>
             <TabsList>
               {template.locales.map((loc) => (
@@ -298,10 +298,13 @@ function EditorDrawer({
               <PreviewBody body={draft[locale] ?? ""} variables={previewVariables} />
             </div>
           </section>
+        </SheetBody>
 
-          <Separator />
-
-          <div className="flex flex-wrap gap-2">
+        <SheetFooter className="flex-wrap sm:justify-between">
+          <Button size="sm" variant="outline" onClick={onClose}>
+            Close
+          </Button>
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               size="sm"
               variant="outline"
@@ -322,11 +325,8 @@ function EditorDrawer({
                 <UploadCloud className="me-1 h-4 w-4" /> Publish…
               </Button>
             ) : null}
-            <Button size="sm" variant="ghost" onClick={onClose}>
-              Close
-            </Button>
           </div>
-        </div>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

@@ -13,12 +13,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -631,7 +633,7 @@ export function KnowledgeBasePage() {
         </PageAsyncBoundary>
 
         <Sheet open={Boolean(activeArticle)} onOpenChange={(open) => !open && setActiveArticle(null)}>
-          <SheetContent className="sm:max-w-lg">
+          <SheetContent size="lg">
             <SheetHeader>
               <SheetTitle>{activeArticle?.id} · Article Editor</SheetTitle>
               <SheetDescription>
@@ -639,7 +641,10 @@ export function KnowledgeBasePage() {
               </SheetDescription>
             </SheetHeader>
             {activeArticle && (
-              <div className="space-y-4 px-4">
+              <SheetBody className="space-y-4">
+                {isReadOnly ? (
+                  <DrawerReadOnlyNotice message="Read-only mode active — editing or publishing runbook articles is disabled." />
+                ) : null}
                 <div>
                   <Label className="text-xs" htmlFor="kb-edit-title">
                     Title
@@ -682,24 +687,27 @@ export function KnowledgeBasePage() {
                     className="mt-1 font-mono text-xs"
                   />
                 </div>
-              </div>
+              </SheetBody>
             )}
-            <SheetFooter className="mt-4 gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
-              <Button variant="outline" onClick={() => setActiveArticle(null)}>
+            <SheetFooter className="flex-wrap sm:justify-between">
+              <Button variant="outline" size="sm" onClick={() => setActiveArticle(null)}>
                 Close
               </Button>
-              {activeArticle?.status !== "published" && (
-                <Button
-                  variant="secondary"
-                  disabled={isReadOnly}
-                  onClick={() => saveArticleEdits("published")}
-                >
-                  Save &amp; Publish
+              <div className="flex flex-wrap items-center gap-2">
+                {activeArticle?.status !== "published" && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isReadOnly}
+                    onClick={() => saveArticleEdits("published")}
+                  >
+                    Save &amp; Publish
+                  </Button>
+                )}
+                <Button size="sm" disabled={isReadOnly} onClick={() => saveArticleEdits()}>
+                  Save Changes
                 </Button>
-              )}
-              <Button disabled={isReadOnly} onClick={() => saveArticleEdits()}>
-                Save Changes
-              </Button>
+              </div>
             </SheetFooter>
           </SheetContent>
         </Sheet>

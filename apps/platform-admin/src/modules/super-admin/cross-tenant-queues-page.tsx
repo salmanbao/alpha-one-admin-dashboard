@@ -32,6 +32,7 @@ import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -863,7 +864,7 @@ export function CrossTenantQueuesPage() {
           if (!open) setSelectedTenantId(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="xl">
           {selectedQueueRow ? (
             <>
               <SheetHeader>
@@ -874,7 +875,7 @@ export function CrossTenantQueuesPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 {/* Operational status pills */}
                 <div className="flex flex-wrap gap-1.5">
                   {queueOps.pausedTenants[selectedQueueRow.tenant.id]?.paused ? (
@@ -1104,11 +1105,14 @@ export function CrossTenantQueuesPage() {
                     Incident Center
                   </Button>
                 </div>
-              </div>
+              </SheetBody>
 
-              <SheetFooter className="mt-6">
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedTenantId(null)}>
+                  Close
+                </Button>
                 <Button
-                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     const id = selectedQueueRow.tenant.id;
                     setSelectedTenantId(null);

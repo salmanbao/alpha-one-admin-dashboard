@@ -43,8 +43,10 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -632,7 +634,7 @@ export function ClearingOpraConsolePage() {
 
         {/* FIX Telemetry Inspector Sheet */}
         <Sheet open={inspectorRoute !== null} onOpenChange={(o) => { if (!o) setInspectorId(null); }}>
-          <SheetContent className="overflow-y-auto sm:max-w-md">
+          <SheetContent size="lg">
             {inspectorRoute ? (
               <>
                 <SheetHeader>
@@ -644,7 +646,7 @@ export function ClearingOpraConsolePage() {
                     {inspectorRoute.clearingBroker} · {inspectorRoute.id}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4 text-sm">
+                <SheetBody className="space-y-4 text-sm">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-lg border p-3">
                       <p className="text-xs text-muted-foreground">FIX Latency</p>
@@ -704,41 +706,10 @@ export function ClearingOpraConsolePage() {
                   </div>
 
                   <div className="flex flex-wrap gap-2">
-                    {canManage ? (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openReconModal(inspectorRoute)}
-                        >
-                          <FileCheck2 className="me-1.5 h-3.5 w-3.5" />
-                          Reconcile OPRA
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openControlFromInspector({ kind: "0dte", route: inspectorRoute })}
-                        >
-                          {inspectorRoute.autoLiquidate0Dte ? "Pause 0DTE" : "Arm 0DTE"}
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() =>
-                            openControlFromInspector({
-                              kind: "status",
-                              route: inspectorRoute,
-                              nextStatus: inspectorRoute.status === "active" ? "throttled" : "active",
-                            })
-                          }
-                        >
-                          {inspectorRoute.status === "active" ? "Throttle Gateway" : "Restore Gateway"}
-                        </Button>
-                      </>
-                    ) : null}
                     {canReadTenants ? (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => {
                           const tid = inspectorRoute.tenantId;
                           setInspectorId(null);
@@ -753,7 +724,7 @@ export function ClearingOpraConsolePage() {
                     {inspectorRoute.invoiceId ? (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         onClick={() => {
                           const invId = inspectorRoute.invoiceId!;
                           setInspectorId(null);
@@ -765,7 +736,43 @@ export function ClearingOpraConsolePage() {
                       </Button>
                     ) : null}
                   </div>
-                </div>
+                </SheetBody>
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setInspectorId(null)}>
+                    Close
+                  </Button>
+                  {canManage ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openReconModal(inspectorRoute)}
+                      >
+                        <FileCheck2 className="me-1.5 h-3.5 w-3.5" />
+                        Reconcile OPRA
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openControlFromInspector({ kind: "0dte", route: inspectorRoute })}
+                      >
+                        {inspectorRoute.autoLiquidate0Dte ? "Pause 0DTE" : "Arm 0DTE"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          openControlFromInspector({
+                            kind: "status",
+                            route: inspectorRoute,
+                            nextStatus: inspectorRoute.status === "active" ? "throttled" : "active",
+                          })
+                        }
+                      >
+                        {inspectorRoute.status === "active" ? "Throttle Gateway" : "Restore Gateway"}
+                      </Button>
+                    </div>
+                  ) : null}
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

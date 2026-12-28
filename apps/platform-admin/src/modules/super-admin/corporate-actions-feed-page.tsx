@@ -52,8 +52,10 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -840,11 +842,11 @@ export function CorporateActionsFeedPage() {
 
         {/* Inspector Sheet */}
         <Sheet open={inspectorItem !== null} onOpenChange={(o) => { if (!o) setInspectorItemId(null); }}>
-          <SheetContent className="overflow-y-auto sm:max-w-md">
+          <SheetContent size="lg">
             {inspectorItem ? (
               <>
                 <SheetHeader>
-                  <SheetTitle className="flex items-center gap-2 font-mono">
+                  <SheetTitle className="flex flex-wrap items-center gap-2 font-mono">
                     {inspectorItem.symbol}
                     <StatusBadge tone={STATUS_TONE[inspectorItem.status]}>
                       <span className="capitalize">{inspectorItem.status}</span>
@@ -854,7 +856,7 @@ export function CorporateActionsFeedPage() {
                     {ACTION_TYPE_LABELS[inspectorItem.actionType]} · {inspectorItem.id}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4 text-sm">
+                <SheetBody className="space-y-4 text-sm">
                   <div className="space-y-2 rounded-lg border p-3 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground">Effective Date</span>
@@ -901,23 +903,22 @@ export function CorporateActionsFeedPage() {
                     </div>
                   ) : null}
 
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => openDryRunFromInspector(inspectorItem)}
-                    >
-                      <Eye className="me-1.5 h-3.5 w-3.5" />
-                      Dry-Run Preview
-                    </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openDryRunFromInspector(inspectorItem)}
+                  >
+                    <Eye className="me-1.5 h-3.5 w-3.5" />
+                    Dry-Run Preview
+                  </Button>
+                </SheetBody>
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setInspectorItemId(null)}>
+                    Close
+                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
                     {canManage && inspectorItem.status === "scheduled" ? (
                       <>
-                        <Button
-                          size="sm"
-                          onClick={() => openPendingFromInspector({ kind: "apply", item: inspectorItem })}
-                        >
-                          Apply Adjustment
-                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -925,6 +926,12 @@ export function CorporateActionsFeedPage() {
                           onClick={() => openPendingFromInspector({ kind: "cancel", item: inspectorItem })}
                         >
                           Cancel Scheduled
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => openPendingFromInspector({ kind: "apply", item: inspectorItem })}
+                        >
+                          Apply Adjustment
                         </Button>
                       </>
                     ) : null}
@@ -939,7 +946,7 @@ export function CorporateActionsFeedPage() {
                       </Button>
                     ) : null}
                   </div>
-                </div>
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

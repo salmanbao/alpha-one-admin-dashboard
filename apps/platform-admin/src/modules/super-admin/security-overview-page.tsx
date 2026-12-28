@@ -35,11 +35,14 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { StatusBadge } from "@/components/platform/status";
 import { DataTable, type Column } from "@/components/platform/data-table";
 import { TwoFactorDialog } from "@/components/platform/two-factor-dialog";
@@ -784,16 +787,25 @@ export function SecurityOverviewPage() {
 
         {/* Event Inspector Sheet */}
         <Sheet open={selectedEvent !== null} onOpenChange={(o) => { if (!o) setSelectedEvent(null); }}>
-          <SheetContent className="overflow-y-auto sm:max-w-md">
+          <SheetContent size="lg">
             {selectedEvent ? (
               <>
                 <SheetHeader>
-                  <SheetTitle>{selectedEvent.type}</SheetTitle>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SheetTitle>{selectedEvent.type}</SheetTitle>
+                    <DrawerCopyButton
+                      value={selectedEvent.id}
+                      label="Copy ID"
+                      toastTitle="Event ID copied"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-[10px]"
+                    />
+                  </div>
                   <SheetDescription>
                     Event {selectedEvent.id} · {new Date(selectedEvent.occurredAtIso).toLocaleString()}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4 text-sm">
+                <SheetBody className="space-y-4 text-sm">
                   <div className="space-y-2 rounded-lg border p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs text-muted-foreground">Severity</span>
@@ -805,62 +817,76 @@ export function SecurityOverviewPage() {
                       <span className="text-xs text-muted-foreground">Actor</span>
                       <span className="font-mono text-xs break-all">{selectedEvent.actor}</span>
                     </div>
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-xs text-muted-foreground">Source IP</span>
-                      <span className="font-mono text-xs">{selectedEvent.ip}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-xs">{selectedEvent.ip}</span>
+                        {selectedEvent.ip !== "—" ? (
+                          <DrawerCopyButton
+                            value={selectedEvent.ip}
+                            iconOnly
+                            variant="ghost"
+                            toastTitle="Source IP copied"
+                            className="h-5 w-5"
+                          />
+                        ) : null}
+                      </div>
                     </div>
                   </div>
                   <div className="rounded-lg border p-3">
                     <p className="mb-1 text-xs font-medium">Detail</p>
                     <p className="text-xs text-muted-foreground">{selectedEvent.detail}</p>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {canManageSecurity &&
+                  {canReadAudit ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedEvent(null);
+                        navigate("platform-audit");
+                      }}
+                    >
+                      Open Platform Audit
+                    </Button>
+                  ) : null}
+                </SheetBody>
+                <SheetFooter className="sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedEvent(null)}>
+                    Close
+                  </Button>
+                  {canManageSecurity &&
+                  selectedEvent.ip !== "—" &&
+                  !blockedIpSet.has(selectedEvent.ip) ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() =>
+                        openBlockModal(
+                          selectedEvent.ip,
+                          `Flagged from ${selectedEvent.type} (${selectedEvent.actor})`,
+                        )
+                      }
+                    >
+                      <Ban className="me-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
+                    </Button>
+                  ) : canManageSecurity &&
                     selectedEvent.ip !== "—" &&
-                    !blockedIpSet.has(selectedEvent.ip) ? (
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() =>
-                          openBlockModal(
-                            selectedEvent.ip,
-                            `Flagged from ${selectedEvent.type} (${selectedEvent.actor})`,
-                          )
-                        }
-                      >
-                        <Ban className="me-1.5 h-3.5 w-3.5" /> Block IP ({selectedEvent.ip})
-                      </Button>
-                    ) : canManageSecurity &&
-                      selectedEvent.ip !== "—" &&
-                      blockedIpSet.has(selectedEvent.ip) ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          setPending2FA({
-                            kind: "unblock",
-                            ip: selectedEvent.ip,
-                            reason: `Unblocked via event ${selectedEvent.id}`,
-                          })
-                        }
-                      >
-                        <Undo2 className="me-1.5 h-3.5 w-3.5" /> Unblock IP ({selectedEvent.ip})
-                      </Button>
-                    ) : null}
-                    {canReadAudit ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setSelectedEvent(null);
-                          navigate("platform-audit");
-                        }}
-                      >
-                        Open Platform Audit
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
+                    blockedIpSet.has(selectedEvent.ip) ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setPending2FA({
+                          kind: "unblock",
+                          ip: selectedEvent.ip,
+                          reason: `Unblocked via event ${selectedEvent.id}`,
+                        })
+                      }
+                    >
+                      <Undo2 className="me-1.5 h-3.5 w-3.5" /> Unblock IP ({selectedEvent.ip})
+                    </Button>
+                  ) : null}
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

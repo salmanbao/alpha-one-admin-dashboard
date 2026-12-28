@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -1071,7 +1072,7 @@ export function WebhooksPage() {
 
       {/* Endpoint Inspector Sheet (no nested AlertDialog/Dialog inside) */}
       <Sheet open={!!selectedWebhook} onOpenChange={(open) => !open && setSelectedId(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {selectedWebhook && (
             <>
               <SheetHeader>
@@ -1084,7 +1085,7 @@ export function WebhooksPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="space-y-4 px-4">
+              <SheetBody className="space-y-4">
                 <div className="space-y-2 rounded-lg border bg-muted/30 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-medium text-muted-foreground">Signing secret</span>
@@ -1171,9 +1172,9 @@ export function WebhooksPage() {
                     </ul>
                   )}
                 </div>
-              </div>
+              </SheetBody>
 
-              <SheetFooter className="mt-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <SheetFooter className="flex-wrap sm:justify-between">
                 {!isReadOnly ? (
                   <Button
                     variant="destructive"

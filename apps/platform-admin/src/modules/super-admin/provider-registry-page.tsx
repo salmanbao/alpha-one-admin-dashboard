@@ -37,7 +37,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Sheet, SheetBody, SheetContent, SheetFooter, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { DrawerCopyButton, DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { StatusBadge } from "@/components/platform/status";
 import { recordAudit } from "@/lib/platform/console-store";
 import { hasPermission } from "@/lib/platform/permission-engine";
@@ -1134,7 +1135,7 @@ export function ProviderRegistryPage() {
 
           {/* Rotate Master Key Sheet (closes before SensitiveActionDialog opens) */}
           <Sheet open={rotateTarget !== null} onOpenChange={(o) => !o && setRotateTarget(null)}>
-            <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-lg">
+            <SheetContent side="right" size="lg">
               {rotateTarget && (() => {
                 const currentVault = masterVaultMap[rotateTarget.id];
                 return (
@@ -1148,7 +1149,10 @@ export function ProviderRegistryPage() {
                         Zero-downtime dual-key rotation with mandatory live dry-run probe, followed by 2-operator approval.
                       </SheetDescription>
                     </SheetHeader>
-                    <div className="mt-4 space-y-4 px-1 text-xs">
+                    <SheetBody className="space-y-4 text-xs">
+                      {!canWrite ? (
+                        <DrawerReadOnlyNotice message="Read-only access — rotating pooled master credentials requires write permission." />
+                      ) : null}
                       <div className="space-y-1 rounded-md border bg-muted/30 p-3">
                         <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                           Active Fingerprint
@@ -1235,16 +1239,20 @@ export function ProviderRegistryPage() {
                           </div>
                         )}
                       </div>
-
+                    </SheetBody>
+                    <SheetFooter className="sm:justify-between">
+                      <Button variant="outline" size="sm" onClick={() => setRotateTarget(null)}>
+                        Cancel
+                      </Button>
                       <Button
-                        className="w-full"
+                        size="sm"
                         disabled={!canWrite || !pingResult?.ok}
                         onClick={handleStageMasterKeySwap}
                       >
                         <ShieldCheck className="me-1.5 h-4 w-4" />
                         Proceed to 2-Operator Approval
                       </Button>
-                    </div>
+                    </SheetFooter>
                   </>
                 );
               })()}
@@ -1334,17 +1342,17 @@ export function ProviderRegistryPage() {
 
           {/* Selected provider detail Sheet */}
           <Sheet open={selected !== null} onOpenChange={(open) => !open && setSelected(null)}>
-            <SheetContent side="right">
+            <SheetContent side="right" size="lg">
               {selected && (
                 <>
                   <SheetHeader>
-                    <SheetTitle className="flex items-center gap-2 font-serif">
+                    <SheetTitle className="flex flex-wrap items-center gap-2 font-serif">
                       {selected.name}
                       <StatusBadge tone={statusTone(selected.status)}>{selected.status}</StatusBadge>
                     </SheetTitle>
                     <SheetDescription>{selected.type}</SheetDescription>
                   </SheetHeader>
-                  <div className="grid gap-3 px-4 pb-4">
+                  <SheetBody className="space-y-4">
                     <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
                       <div>
                         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Service type</p>
@@ -1372,10 +1380,17 @@ export function ProviderRegistryPage() {
                       </div>
                       <div>
                         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Credential fingerprint</p>
-                        <p className="flex items-center gap-1 font-mono">
-                          <Fingerprint className="h-3 w-3" />
-                          {selected.credentialFingerprint}
-                        </p>
+                        <div className="flex items-center gap-1.5 font-mono">
+                          <Fingerprint className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{selected.credentialFingerprint}</span>
+                          <DrawerCopyButton
+                            value={selected.credentialFingerprint}
+                            iconOnly
+                            variant="ghost"
+                            toastTitle="Fingerprint copied"
+                            className="h-5 w-5 shrink-0"
+                          />
+                        </div>
                       </div>
                       <div>
                         <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Last rotated</p>
@@ -1422,17 +1437,40 @@ export function ProviderRegistryPage() {
                         </span>
                       </div>
                     )}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full"
-                      onClick={() => navigate("provider-incident-runbook", { provider: selected.id })}
-                      data-readonly-allow
-                    >
-                      Start incident response
-                      <ArrowRight className="ms-1 h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                  </SheetBody>
+                  <SheetFooter className="flex-wrap sm:justify-between">
+                    <Button variant="outline" size="sm" onClick={() => setSelected(null)}>
+                      Close
                     </Button>
-                  </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canWrite ? (() => {
+                        const vaultMatch = POOLED_CANONICAL_PROVIDERS.find(
+                          (p) => p.id === selected.id || p.legacyRegistryId === selected.id,
+                        );
+                        return vaultMatch ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setSelected(null);
+                              openRotateDrawer(vaultMatch);
+                            }}
+                          >
+                            <RotateCw className="me-1.5 h-3.5 w-3.5" />
+                            Rotate Key
+                          </Button>
+                        ) : null;
+                      })() : null}
+                      <Button
+                        size="sm"
+                        onClick={() => navigate("provider-incident-runbook", { provider: selected.id })}
+                        data-readonly-allow
+                      >
+                        Start incident response
+                        <ArrowRight className="ms-1 h-3.5 w-3.5 rtl:rotate-180" aria-hidden />
+                      </Button>
+                    </div>
+                  </SheetFooter>
                 </>
               )}
             </SheetContent>

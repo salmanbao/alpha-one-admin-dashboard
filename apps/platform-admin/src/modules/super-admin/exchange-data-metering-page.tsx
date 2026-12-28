@@ -31,6 +31,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -598,11 +599,11 @@ export function ExchangeDataMeteringPage() {
           if (!open) setSelectedRowId(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedEntry ? (
             <>
               <SheetHeader>
-                <SheetTitle className="flex items-center gap-2">
+                <SheetTitle className="flex flex-wrap items-center gap-2">
                   <span>{selectedEntry.row.vendor} Reconciliation</span>
                   <Badge variant="outline" className="font-mono text-xs">
                     {selectedEntry.row.id}
@@ -613,7 +614,7 @@ export function ExchangeDataMeteringPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
                   <div>
                     <p className="text-muted-foreground">Exchange Bundle</p>
@@ -718,34 +719,37 @@ export function ExchangeDataMeteringPage() {
                     Platform Billing
                   </Button>
                 </div>
+              </SheetBody>
 
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedRowId(null)}>
+                  Close
+                </Button>
                 {canManage ? (
-                  <SheetFooter className="flex-col gap-2 pt-2 sm:flex-col">
+                  <div className="flex flex-wrap items-center gap-2">
                     {selectedEntry.row.attestationStatus !== "verified" ? (
                       <Button
                         size="sm"
-                        className="w-full justify-start"
                         onClick={() => handleVerify(selectedEntry.row)}
                       >
-                        <CheckCircle2 className="me-2 h-3.5 w-3.5" aria-hidden="true" />
-                        Verify Attestation Batch
+                        <CheckCircle2 className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        Verify Batch
                       </Button>
                     ) : null}
                     <Button
                       size="sm"
                       variant="outline"
-                      className="w-full justify-start"
                       disabled={Boolean(selectedEntry.row.invoiceId)}
                       onClick={() => openInvoiceDialog(selectedEntry.row)}
                     >
-                      <Receipt className="me-2 h-3.5 w-3.5" aria-hidden="true" />
+                      <Receipt className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
                       {selectedEntry.row.invoiceId
-                        ? `Already Invoiced (${selectedEntry.row.invoiceId})`
-                        : "Post Pass-Through to Invoice"}
+                        ? `Invoiced (${selectedEntry.row.invoiceId})`
+                        : "Post to Invoice"}
                     </Button>
-                  </SheetFooter>
+                  </div>
                 ) : null}
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

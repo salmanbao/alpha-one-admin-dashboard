@@ -41,12 +41,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import {
   Table,
   TableBody,
@@ -932,7 +934,7 @@ export function DsarLegalHoldPage() {
           if (!open) setInspectedRequest(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {inspectedRequest ? (() => {
             const dec = evaluateDsarLegalHold({
               requestId: inspectedRequest.id,
@@ -961,12 +963,19 @@ export function DsarLegalHoldPage() {
                     >
                       {inspectedRequest.status.replace(/_/g, " ")}
                     </StatusBadge>
+                    <DrawerCopyButton
+                      value={inspectedRequest.id}
+                      label="Copy ID"
+                      toastTitle="DSAR ID copied"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-[10px]"
+                    />
                   </SheetTitle>
                   <SheetDescription>
                     {inspectedRequest.regulation} · {meta.label} · {inspectedRequest.traderName} ({inspectedRequest.traderEmail})
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-5 space-y-4 text-xs">
+                <SheetBody className="space-y-4 text-xs">
                   <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-3">
                     <div>
                       <p className="text-muted-foreground">Submitted</p>
@@ -1039,31 +1048,34 @@ export function DsarLegalHoldPage() {
                       ))}
                     </div>
                   </div>
+                </SheetBody>
 
-                  <SheetFooter className="flex-wrap gap-2 pt-2">
-                    {isDone ? (
-                      <Button size="sm" onClick={() => handleDownloadCertificate(inspectedRequest)}>
-                        <Download className="me-1.5 h-3.5 w-3.5" />
-                        Download Certificate
-                      </Button>
-                    ) : canManage ? (
-                      <Button
-                        size="sm"
-                        variant={inspectedRequest.requestType === "erasure" ? "destructive" : "default"}
-                        onClick={() => {
-                          if (inspectedRequest.requestType === "erasure") {
-                            setPendingErasure(inspectedRequest);
-                          } else {
-                            runDirectExecution(inspectedRequest);
-                          }
-                        }}
-                      >
-                        <Play className="me-1.5 h-3.5 w-3.5" />
-                        {meta.actionLabel}
-                      </Button>
-                    ) : null}
-                  </SheetFooter>
-                </div>
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setInspectedRequest(null)}>
+                    Close
+                  </Button>
+                  {isDone ? (
+                    <Button size="sm" onClick={() => handleDownloadCertificate(inspectedRequest)}>
+                      <Download className="me-1.5 h-3.5 w-3.5" />
+                      Download Certificate
+                    </Button>
+                  ) : canManage ? (
+                    <Button
+                      size="sm"
+                      variant={inspectedRequest.requestType === "erasure" ? "destructive" : "default"}
+                      onClick={() => {
+                        if (inspectedRequest.requestType === "erasure") {
+                          setPendingErasure(inspectedRequest);
+                        } else {
+                          runDirectExecution(inspectedRequest);
+                        }
+                      }}
+                    >
+                      <Play className="me-1.5 h-3.5 w-3.5" />
+                      {meta.actionLabel}
+                    </Button>
+                  ) : null}
+                </SheetFooter>
               </>
             );
           })() : null}

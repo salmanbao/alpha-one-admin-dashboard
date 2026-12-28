@@ -37,7 +37,9 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetDescription,
@@ -548,7 +550,7 @@ export function MarketingPage() {
           if (!open) setDetailId(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {detailRow ? (
             <>
               <SheetHeader>
@@ -566,7 +568,7 @@ export function MarketingPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-5">
+              <SheetBody className="space-y-5">
                 <section className="space-y-3">
                   <h3 className="text-sm font-semibold">Channel Quotas</h3>
                   {ALL_CHANNELS.map((ch) => {
@@ -624,12 +626,15 @@ export function MarketingPage() {
                     </p>
                   )}
                 </section>
-
-                <Separator />
-
-                <div className="flex flex-wrap gap-2">
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setDetailId(null)}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
                     size="sm"
+                    variant="outline"
                     disabled={isReadOnly}
                     onClick={() => openQuotaForm(detailRow)}
                   >
@@ -655,7 +660,7 @@ export function MarketingPage() {
                     </Button>
                   )}
                 </div>
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

@@ -31,7 +31,9 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetDescription,
@@ -1038,7 +1040,7 @@ export function ChallengeProgramsPage() {
 
       {/* ══ SIBLING OVERLAY 1: Detail Sheet ══ */}
       <Sheet open={!!selected} onOpenChange={(open) => !open && closeConfig()}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+        <SheetContent size="xl">
           {selected ? (
             <>
               <SheetHeader>
@@ -1053,7 +1055,7 @@ export function ChallengeProgramsPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-4 space-y-4">
+              <SheetBody className="space-y-4">
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   {[
                     ["Account size", `$${selected.accountSize.toLocaleString()}`],
@@ -1124,41 +1126,44 @@ export function ChallengeProgramsPage() {
                   )}
                 </div>
 
-                {/* Usage + actions */}
+                {/* Usage */}
                 <div className="rounded-md border p-3">
                   <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium">
                     <Users className="h-3.5 w-3.5" aria-hidden />
-                    Usage &amp; Actions
+                    Live Usage
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex gap-1.5">
-                      <Badge variant="outline" className="text-[10px] tabular-nums">
-                        {usageAccounts.length} account{usageAccounts.length === 1 ? "" : "s"}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px] tabular-nums">
-                        {usageTenants.size} tenant{usageTenants.size === 1 ? "" : "s"}
-                      </Badge>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={isReadOnly}
-                        onClick={() => openEditPhaseDialog(selected)}
-                      >
-                        <Pencil className="me-1.5 h-3.5 w-3.5" /> Edit Override
-                      </Button>
-                      <Button
-                        size="sm"
-                        disabled={isReadOnly}
-                        onClick={() => openCloneDialog(selected)}
-                      >
-                        <Copy className="me-1.5 h-3.5 w-3.5" /> Clone
-                      </Button>
-                    </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge variant="outline" className="text-[10px] tabular-nums">
+                      {usageAccounts.length} account{usageAccounts.length === 1 ? "" : "s"}
+                    </Badge>
+                    <Badge variant="outline" className="text-[10px] tabular-nums">
+                      {usageTenants.size} tenant{usageTenants.size === 1 ? "" : "s"}
+                    </Badge>
                   </div>
                 </div>
-              </div>
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => closeConfig()}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isReadOnly}
+                    onClick={() => openEditPhaseDialog(selected)}
+                  >
+                    <Pencil className="me-1.5 h-3.5 w-3.5" /> Edit Override
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={isReadOnly}
+                    onClick={() => openCloneDialog(selected)}
+                  >
+                    <Copy className="me-1.5 h-3.5 w-3.5" /> Clone
+                  </Button>
+                </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

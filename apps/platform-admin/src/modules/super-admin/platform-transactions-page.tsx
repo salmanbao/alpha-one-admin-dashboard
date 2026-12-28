@@ -26,12 +26,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/platform/console-store";
 import { can } from "@/lib/platform/permission-engine";
@@ -811,22 +813,32 @@ export function PlatformTransactionsPage() {
             if (!o) setInspectedId(null);
           }}
         >
-          <SheetContent className="overflow-y-auto sm:max-w-md">
-            <SheetHeader>
-              <SheetTitle className="flex items-center gap-2">
-                <span>Transaction</span>
-                {inspectedTx ? (
-                  <Badge variant="outline" className="font-mono text-xs">
-                    {inspectedTx.id}
-                  </Badge>
-                ) : null}
-              </SheetTitle>
-              <SheetDescription>
-                Signed ledger entry, payment-rail metadata, and tenant link.
-              </SheetDescription>
-            </SheetHeader>
-            {inspectedTx ? (
-              <div className="mt-5 space-y-4">
+          <SheetContent size="lg">
+          <SheetHeader>
+            <SheetTitle className="flex flex-wrap items-center gap-2">
+              <span>Transaction</span>
+              {inspectedTx ? (
+                <Badge variant="outline" className="font-mono text-xs">
+                  {inspectedTx.id}
+                </Badge>
+              ) : null}
+              {inspectedTx ? (
+                <DrawerCopyButton
+                  value={inspectedTx.id}
+                  label="Copy ID"
+                  toastTitle="Transaction ID copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
+            </SheetTitle>
+            <SheetDescription>
+              Signed ledger entry, payment-rail metadata, and tenant link.
+            </SheetDescription>
+          </SheetHeader>
+          {inspectedTx ? (
+            <>
+              <SheetBody className="space-y-4">
                 <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
                   <div>
                     <p className="text-xs text-muted-foreground">Tenant</p>
@@ -910,8 +922,13 @@ export function PlatformTransactionsPage() {
                     </div>
                   )}
                 </div>
+              </SheetBody>
 
-                <SheetFooter className="flex-col gap-2 pt-2 sm:flex-row">
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => setInspectedId(null)}>
+                    Close
+                  </Button>
                   <Button
                     variant="outline"
                     size="sm"
@@ -919,6 +936,8 @@ export function PlatformTransactionsPage() {
                   >
                     <Building2 className="me-1 h-3.5 w-3.5" /> Open Tenant
                   </Button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   {canManage &&
                   (inspectedTx.status === "pending" || inspectedTx.status === "failed") ? (
                     <Button
@@ -947,10 +966,11 @@ export function PlatformTransactionsPage() {
                       Issue Refund
                     </Button>
                   ) : null}
-                </SheetFooter>
-              </div>
-            ) : null}
-          </SheetContent>
+                </div>
+              </SheetFooter>
+            </>
+          ) : null}
+        </SheetContent>
         </Sheet>
       </PageContent>
     </Page>

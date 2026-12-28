@@ -32,11 +32,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import {
   Activity,
   Bookmark,
@@ -983,16 +986,25 @@ export function PlatformAuditPage() {
 
         {/* Forensic Event Inspector Sheet */}
         <Sheet open={selectedEvent !== null} onOpenChange={(o) => { if (!o) setSelectedEvent(null); }}>
-          <SheetContent className="overflow-y-auto sm:max-w-lg">
+          <SheetContent size="lg">
             {selectedEvent ? (
               <>
                 <SheetHeader>
-                  <SheetTitle className="font-mono text-base break-all">{selectedEvent.action}</SheetTitle>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <SheetTitle className="font-mono text-base break-all">{selectedEvent.action}</SheetTitle>
+                    <DrawerCopyButton
+                      value={selectedEvent.id}
+                      label="Copy ID"
+                      toastTitle="Event ID copied"
+                      variant="ghost"
+                      className="h-6 px-1.5 text-[10px]"
+                    />
+                  </div>
                   <SheetDescription>
                     {formatTimestamp(selectedEvent.timestamp)} · ID {selectedEvent.id}
                   </SheetDescription>
                 </SheetHeader>
-                <div className="mt-4 space-y-4 text-sm">
+                <SheetBody className="space-y-4 text-sm">
                   <div className="space-y-2 rounded-lg border p-3 text-xs">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-muted-foreground">Event ID</span>
@@ -1063,13 +1075,6 @@ export function PlatformAuditPage() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => exportSingleJson(selectedEvent)}
-                    >
-                      <FileJson className="me-1.5 h-3.5 w-3.5" /> Export JSON
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
                       onClick={() => {
                         const actor = selectedEvent.actor;
                         setSelectedEvent(null);
@@ -1114,7 +1119,26 @@ export function PlatformAuditPage() {
                       Open Raw Event Log
                     </Button>
                   </div>
-                </div>
+                </SheetBody>
+                <SheetFooter className="flex-wrap sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => setSelectedEvent(null)}>
+                    Close
+                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DrawerCopyButton
+                      value={JSON.stringify(selectedEvent, null, 2)}
+                      label="Copy JSON"
+                      toastTitle="JSON payload copied"
+                      className="h-8 text-xs"
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => exportSingleJson(selectedEvent)}
+                    >
+                      <FileJson className="me-1.5 h-3.5 w-3.5" /> Export JSON
+                    </Button>
+                  </div>
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

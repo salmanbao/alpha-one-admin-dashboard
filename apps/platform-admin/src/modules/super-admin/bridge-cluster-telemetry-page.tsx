@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -566,7 +567,7 @@ export function BridgeClusterTelemetryPage() {
           if (!open) setSelectedClusterId(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedCluster ? (
             <>
               <SheetHeader>
@@ -579,7 +580,7 @@ export function BridgeClusterTelemetryPage() {
                 <SheetDescription>{selectedCluster.region}</SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="flex items-center justify-between rounded-lg border bg-muted/20 p-3">
                   <div>
                     <p className="text-muted-foreground">Cluster Health</p>
@@ -659,31 +660,33 @@ export function BridgeClusterTelemetryPage() {
                     ))}
                   </div>
                 </div>
+              </SheetBody>
 
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedClusterId(null)}>
+                  Close
+                </Button>
                 {canManage ? (
-                  <SheetFooter className="flex-col gap-2 pt-2 sm:flex-col">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="w-full justify-start"
                       onClick={() => openRecycle(selectedCluster)}
                     >
-                      <RefreshCw className="me-2 h-3.5 w-3.5" aria-hidden="true" />
-                      Recycle Connection Pool
+                      <RefreshCw className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      Recycle Pool
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
-                      className="w-full justify-start"
                       onClick={() => openScaleModal(selectedCluster)}
                     >
-                      <SlidersHorizontal className="me-2 h-3.5 w-3.5" aria-hidden="true" />
-                      Scale Seat Cap
+                      <SlidersHorizontal className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                      Scale Cap
                     </Button>
                     <Button
                       size="sm"
                       variant={selectedCluster.status === "draining" ? "default" : "destructive"}
-                      className="w-full justify-start"
                       onClick={() =>
                         openStatusChange(
                           selectedCluster,
@@ -693,19 +696,19 @@ export function BridgeClusterTelemetryPage() {
                     >
                       {selectedCluster.status === "draining" ? (
                         <>
-                          <PlayCircle className="me-2 h-3.5 w-3.5" aria-hidden="true" />
-                          Resume Cluster (2-Operator)
+                          <PlayCircle className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          Resume Cluster
                         </>
                       ) : (
                         <>
-                          <PauseCircle className="me-2 h-3.5 w-3.5" aria-hidden="true" />
-                          Drain Cluster (2-Operator)
+                          <PauseCircle className="me-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                          Drain Cluster
                         </>
                       )}
                     </Button>
-                  </SheetFooter>
+                  </div>
                 ) : null}
-              </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

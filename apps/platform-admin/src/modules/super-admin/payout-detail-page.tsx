@@ -18,11 +18,14 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import {
   Select,
   SelectContent,
@@ -454,27 +457,99 @@ export function PayoutDetailPage({ params }: { params: Record<string, string> })
       />
 
       <Sheet open={selectedEntry !== null} onOpenChange={(o) => !o && setSelectedEntry(null)}>
-        <SheetContent className="sm:max-w-md">
+        <SheetContent size="md">
           {selectedEntry && (
             <>
               <SheetHeader>
-                <SheetTitle className="font-mono text-base">{selectedEntry.id}</SheetTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SheetTitle className="font-mono text-base">{selectedEntry.id}</SheetTitle>
+                  <StatusBadge
+                    tone={
+                      selectedEntry.signedAmount > 0
+                        ? "success"
+                        : selectedEntry.signedAmount < 0
+                          ? "danger"
+                          : "info"
+                    }
+                  >
+                    {selectedEntry.signedAmount > 0
+                      ? "credit"
+                      : selectedEntry.signedAmount < 0
+                        ? "debit"
+                        : "neutral"}
+                  </StatusBadge>
+                </div>
                 <SheetDescription>
                   {selectedEntry.type.toUpperCase()} · {new Date(selectedEntry.at).toLocaleString()}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-3 text-sm">
-                <div className="rounded-lg border bg-muted/40 p-3 space-y-1.5">
-                  <div className="flex justify-between"><span className="text-muted-foreground">Reference</span><span className="font-mono">{selectedEntry.reference}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-mono font-semibold">{formatCurrency(Math.abs(selectedEntry.signedAmount), selectedEntry.currency)}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Transition</span><span>{selectedEntry.fromStatus ? `${selectedEntry.fromStatus} → ${selectedEntry.toStatus}` : selectedEntry.toStatus ?? "—"}</span></div>
-                  <div className="flex justify-between"><span className="text-muted-foreground">Actor</span><span>{selectedEntry.actor}</span></div>
+              <SheetBody className="space-y-4 text-sm">
+                <div className="rounded-lg border bg-muted/30 p-3.5">
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                    Signed Delta
+                  </p>
+                  <p
+                    className={`mt-1 font-mono text-2xl font-semibold tabular-nums ${
+                      selectedEntry.signedAmount > 0
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : selectedEntry.signedAmount < 0
+                          ? "text-rose-700 dark:text-rose-400"
+                          : "text-foreground"
+                    }`}
+                  >
+                    {selectedEntry.signedAmount > 0 ? "+" : selectedEntry.signedAmount < 0 ? "-" : ""}
+                    {formatCurrency(Math.abs(selectedEntry.signedAmount), selectedEntry.currency)}
+                  </p>
                 </div>
-                <div className="rounded-lg border p-3">
-                  <p className="text-xs font-medium text-muted-foreground mb-1">Reason / Audit Detail</p>
-                  <p className="text-xs">{selectedEntry.reason}</p>
+                <div className="rounded-lg border bg-card p-3.5 space-y-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Reference</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-medium">{selectedEntry.reference}</span>
+                      <DrawerCopyButton
+                        value={selectedEntry.reference}
+                        iconOnly
+                        variant="ghost"
+                        toastTitle="Reference copied"
+                        className="h-5 w-5"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Entry Type</span>
+                    <span className="font-medium capitalize">{selectedEntry.type}</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Transition</span>
+                    <span className="font-mono">
+                      {selectedEntry.fromStatus
+                        ? `${selectedEntry.fromStatus} → ${selectedEntry.toStatus}`
+                        : selectedEntry.toStatus ?? "—"}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">Actor</span>
+                    <span className="font-medium">{selectedEntry.actor}</span>
+                  </div>
                 </div>
-              </div>
+                <div className="rounded-lg border bg-card p-3.5">
+                  <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    Reason / Audit Detail
+                  </p>
+                  <p className="text-xs leading-relaxed text-foreground">{selectedEntry.reason}</p>
+                </div>
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <DrawerCopyButton
+                  value={selectedEntry.id}
+                  label="Copy Entry ID"
+                  toastTitle="Ledger entry ID copied"
+                  className="h-8 text-xs"
+                />
+                <Button variant="outline" size="sm" onClick={() => setSelectedEntry(null)}>
+                  Close
+                </Button>
+              </SheetFooter>
             </>
           )}
         </SheetContent>

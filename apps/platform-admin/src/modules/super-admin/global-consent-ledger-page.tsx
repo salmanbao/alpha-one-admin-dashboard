@@ -33,11 +33,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -619,15 +622,26 @@ export function GlobalConsentLedgerPage() {
           }
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+        <SheetContent size="xl">
           <SheetHeader>
-            <SheetTitle className="font-mono text-base">{detail?.identity}</SheetTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <SheetTitle className="font-mono text-base">{detail?.identity}</SheetTitle>
+              {detail ? (
+                <DrawerCopyButton
+                  value={detail.identity}
+                  label="Copy"
+                  toastTitle="Identity copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
+            </div>
             <SheetDescription>
               Every ledger row traces to contributing-tenant receipts or delivery events.
             </SheetDescription>
           </SheetHeader>
           {detail ? (
-            <div className="mt-4 space-y-3 pb-4 text-xs">
+            <SheetBody className="space-y-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge tone={detail.state === "clear" ? "success" : "danger"}>
                   {detail.state.replace("_", " ")}
@@ -672,8 +686,29 @@ export function GlobalConsentLedgerPage() {
               ) : (
                 <ReceiptDetail receipt={openRcpt} onBack={() => setOpenRcpt(null)} />
               )}
-            </div>
+            </SheetBody>
           ) : null}
+          <SheetFooter className="sm:justify-between">
+            {openRcpt ? (
+              <Button variant="outline" size="sm" onClick={() => setOpenRcpt(null)}>
+                Back to Receipts
+              </Button>
+            ) : (
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {detail ? `${detail.receipts.length} contributing receipt(s)` : ""}
+              </span>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setDetail(null);
+                setOpenRcpt(null);
+              }}
+            >
+              Close
+            </Button>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
 

@@ -16,12 +16,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -650,19 +652,23 @@ export function ReferenceDataPage() {
         </PageAsyncBoundary>
 
         <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
-          <SheetContent>
+          <SheetContent size="md">
             <SheetHeader>
               <SheetTitle>{editingEntry ? "Edit Reference Entry" : "New Reference Entry"}</SheetTitle>
               <SheetDescription>
                 Global reference tables govern validation, pricing, and routing across all prop-firm tenants.
               </SheetDescription>
             </SheetHeader>
-            <div className="mt-4 space-y-4">
+            <SheetBody className="space-y-4">
+              {isReadOnly ? (
+                <DrawerReadOnlyNotice message="Read-only mode active — creating or editing reference entries is disabled." />
+              ) : null}
               <div>
                 <Label htmlFor="ref-code" className="text-xs">Code</Label>
                 <Input
                   id="ref-code"
                   value={formCode}
+                  disabled={isReadOnly}
                   onChange={(e) => setFormCode(e.target.value)}
                   placeholder="e.g. CTRADER or CHF"
                   className="mt-1 font-mono"
@@ -673,6 +679,7 @@ export function ReferenceDataPage() {
                 <Input
                   id="ref-name"
                   value={formName}
+                  disabled={isReadOnly}
                   onChange={(e) => setFormName(e.target.value)}
                   placeholder="e.g. cTrader Institutional"
                   className="mt-1"
@@ -680,7 +687,7 @@ export function ReferenceDataPage() {
               </div>
               <div>
                 <Label className="text-xs">Category</Label>
-                <Select value={formCategory} onValueChange={setFormCategory}>
+                <Select value={formCategory} disabled={isReadOnly} onValueChange={setFormCategory}>
                   <SelectTrigger className="mt-1">
                     <SelectValue />
                   </SelectTrigger>
@@ -697,15 +704,16 @@ export function ReferenceDataPage() {
                   id="ref-desc"
                   rows={3}
                   value={formDescription}
+                  disabled={isReadOnly}
                   onChange={(e) => setFormDescription(e.target.value)}
                   placeholder="Operational notes, region, or vendor metadata…"
                   className="mt-1"
                 />
               </div>
-            </div>
-            <SheetFooter className="mt-6">
-              <Button variant="outline" onClick={() => setDrawerOpen(false)}>Cancel</Button>
-              <Button onClick={handleSave} disabled={isReadOnly || !formCode.trim() || !formName.trim()}>
+            </SheetBody>
+            <SheetFooter className="sm:justify-between">
+              <Button variant="outline" size="sm" onClick={() => setDrawerOpen(false)}>Cancel</Button>
+              <Button size="sm" onClick={handleSave} disabled={isReadOnly || !formCode.trim() || !formName.trim()}>
                 {editingEntry ? "Save Changes" : "Create Entry"}
               </Button>
             </SheetFooter>

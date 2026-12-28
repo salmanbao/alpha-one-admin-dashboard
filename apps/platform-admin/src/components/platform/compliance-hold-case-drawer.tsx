@@ -27,11 +27,17 @@ import {
 import { Separator } from "@/components/ui/separator";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import {
+  DrawerCopyButton,
+  DrawerReadOnlyNotice,
+} from "@/components/platform/drawer-parts";
 import { Textarea } from "@/components/ui/textarea";
 import { formatCurrency, StatusBadge } from "@/components/platform/status";
 import {
@@ -146,11 +152,19 @@ export function ComplianceHoldCaseDrawer({
   if (!payout) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
+        <SheetContent size="xl">
           <SheetHeader>
             <SheetTitle>Compliance Case Resolution</SheetTitle>
             <SheetDescription>Select a payout case to review compliance evidence.</SheetDescription>
           </SheetHeader>
+          <SheetBody className="flex items-center justify-center py-12 text-center text-xs text-muted-foreground">
+            No payout case is currently selected.
+          </SheetBody>
+          <SheetFooter>
+            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+              Close
+            </Button>
+          </SheetFooter>
         </SheetContent>
       </Sheet>
     );
@@ -282,9 +296,9 @@ export function ComplianceHoldCaseDrawer({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-xl overflow-y-auto">
-        <SheetHeader className="pb-3">
-          <div className="flex flex-wrap items-center gap-2 pe-6">
+      <SheetContent size="xl">
+        <SheetHeader>
+          <div className="flex flex-wrap items-center gap-2">
             <Gavel className="h-4 w-4 text-primary" />
             <SheetTitle className="text-base">
               Compliance Hold Case — {payout.reference}
@@ -300,8 +314,15 @@ export function ComplianceHoldCaseDrawer({
             >
               {payout.status}
             </StatusBadge>
+            <DrawerCopyButton
+              value={payout.reference}
+              label="Copy Ref"
+              toastTitle="Payout reference copied"
+              variant="ghost"
+              className="h-6 px-1.5 text-[10px]"
+            />
           </div>
-          <SheetDescription className="text-xs">
+          <SheetDescription>
             {payout.tenantName ?? payout.tenantId} · {payout.traderName} ·{" "}
             <span className="font-mono font-semibold text-foreground">
               {formatCurrency(payout.amount, payout.currency)}
@@ -310,7 +331,10 @@ export function ComplianceHoldCaseDrawer({
           </SheetDescription>
         </SheetHeader>
 
-        <div className="mt-2 space-y-5 pb-6">
+        <SheetBody className="space-y-5">
+          {readOnly ? (
+            <DrawerReadOnlyNotice message="Read-only mode active — document requests, evidence uploads, holds, and releases are disabled. You can still inspect and preview attached evidence." />
+          ) : null}
           {/* 4-Stage Visual Case Resolution Timeline */}
           <div className="rounded-lg border bg-muted/20 p-3.5 space-y-3">
             <p className="text-xs font-medium text-muted-foreground">
@@ -367,8 +391,9 @@ export function ComplianceHoldCaseDrawer({
                 onChange={(e) => setHoldNote(e.target.value)}
                 placeholder="Reason for compliance hold..."
                 className="text-xs"
+                disabled={readOnly}
               />
-              <Button size="sm" variant="outline" onClick={handlePlaceHold}>
+              <Button size="sm" variant="outline" onClick={handlePlaceHold} disabled={readOnly}>
                 <Gavel className="me-1.5 h-3.5 w-3.5" /> Place on Compliance Hold
               </Button>
             </div>
@@ -391,6 +416,7 @@ export function ComplianceHoldCaseDrawer({
               <Select
                 value={docType}
                 onValueChange={(v) => handleDocTypeChange(v as ComplianceDocType)}
+                disabled={readOnly}
               >
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue />
@@ -412,10 +438,11 @@ export function ComplianceHoldCaseDrawer({
                 value={reqMessage}
                 onChange={(e) => setReqMessage(e.target.value)}
                 className="text-xs"
+                disabled={readOnly}
               />
             </div>
 
-            <Button size="sm" variant="outline" onClick={handleRequestDoc}>
+            <Button size="sm" variant="outline" onClick={handleRequestDoc} disabled={readOnly}>
               <Send className="me-1.5 h-3.5 w-3.5" /> Send Document Request
             </Button>
 
@@ -461,6 +488,7 @@ export function ComplianceHoldCaseDrawer({
                   value={uploadFilename}
                   onChange={(e) => setUploadFilename(e.target.value)}
                   className="h-8 font-mono text-xs"
+                  disabled={readOnly}
                 />
               </div>
               <div className="space-y-1">
@@ -469,11 +497,12 @@ export function ComplianceHoldCaseDrawer({
                   value={uploadSummary}
                   onChange={(e) => setUploadSummary(e.target.value)}
                   className="h-8 text-xs"
+                  disabled={readOnly}
                 />
               </div>
             </div>
 
-            <Button size="sm" variant="secondary" onClick={handleSimulateUpload}>
+            <Button size="sm" variant="secondary" onClick={handleSimulateUpload} disabled={readOnly}>
               <Upload className="me-1.5 h-3.5 w-3.5" /> Record Proof Upload &amp; Preview
             </Button>
 
@@ -502,6 +531,7 @@ export function ComplianceHoldCaseDrawer({
                         size="sm"
                         variant={isSelected ? "default" : "outline"}
                         className="h-7 shrink-0 px-2 text-[11px]"
+                        data-readonly-allow
                         onClick={() => {
                           setPreviewDoc(att);
                           setPreviewedIds((prev) => new Set([...prev, att.id]));
@@ -549,8 +579,17 @@ export function ComplianceHoldCaseDrawer({
                     </p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Integrity Hash</span>
-                    <p className="font-mono text-[10px] text-foreground">{previewDoc.checksum}</p>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-muted-foreground">Integrity Hash</span>
+                      <DrawerCopyButton
+                        value={previewDoc.checksum}
+                        label="Copy hash"
+                        toastTitle="Checksum copied"
+                        variant="ghost"
+                        className="h-5 px-1 text-[10px]"
+                      />
+                    </div>
+                    <p className="font-mono text-[10px] text-foreground break-all">{previewDoc.checksum}</p>
                   </div>
                 </div>
                 <div className="rounded border bg-background/90 p-2.5 text-xs leading-relaxed text-foreground">
@@ -582,19 +621,9 @@ export function ComplianceHoldCaseDrawer({
                 onChange={(e) => setReleaseNote(e.target.value)}
                 placeholder="e.g. Verified bank ownership proof & AML clearance — returning to disbursement queue."
                 className="text-xs"
-                disabled={payout.status !== "on-hold"}
+                disabled={readOnly || payout.status !== "on-hold"}
               />
             </div>
-            <Button
-              className="w-full"
-              disabled={payout.status !== "on-hold"}
-              onClick={handleRelease}
-            >
-              <PlayCircle className="me-1.5 h-4 w-4" />
-              {payout.status === "on-hold"
-                ? "Release to Payout Queue"
-                : `Payout is currently ${payout.status}`}
-            </Button>
           </div>
 
           {/* Chronological Audit Timeline */}
@@ -625,7 +654,23 @@ export function ComplianceHoldCaseDrawer({
               </div>
             </div>
           ) : null}
-        </div>
+        </SheetBody>
+
+        <SheetFooter className="sm:justify-between">
+          <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+            Close
+          </Button>
+          <Button
+            size="sm"
+            disabled={readOnly || payout.status !== "on-hold"}
+            onClick={handleRelease}
+          >
+            <PlayCircle className="me-1.5 h-4 w-4" />
+            {payout.status === "on-hold"
+              ? "Release to Payout Queue"
+              : `Payout is currently ${payout.status}`}
+          </Button>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

@@ -33,8 +33,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -1480,14 +1482,14 @@ export function PlatformOperationsPage() {
         open={selectedService !== null}
         onOpenChange={(open) => !open && setSelectedServiceId(null)}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent size="lg">
           {selectedService ? (
             <>
               <SheetHeader>
                 <SheetTitle className="font-serif">{selectedService.name}</SheetTitle>
                 <SheetDescription>Service ID: {selectedService.id}</SheetDescription>
               </SheetHeader>
-              <div className="mt-5 space-y-4 text-xs">
+              <SheetBody className="space-y-4 text-xs">
                 <div className="divide-y divide-border/70 rounded-lg border border-border/80">
                   <div className="flex items-center justify-between px-3 py-2.5">
                     <span className="text-muted-foreground">Status</span>
@@ -1582,28 +1584,10 @@ export function PlatformOperationsPage() {
                   )}
                 </div>
 
-                <div className="flex flex-col gap-2 pt-1">
-                  <Button
-                    variant="outline"
-                    onClick={() => handleProbeService(selectedService)}
-                    className="gap-1.5"
-                  >
-                    <Activity className="h-3.5 w-3.5 text-primary" />
-                    Run Live Probe
-                  </Button>
-                  {canSystemHealth ? (
-                    <Button
-                      onClick={() => {
-                        setSelectedServiceId(null);
-                        navigate("system-health");
-                      }}
-                    >
-                      Open System Health
-                      <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
-                    </Button>
-                  ) : null}
+                <div className="flex flex-wrap gap-2 pt-1">
                   {canIncidents ? (
                     <Button
+                      size="sm"
                       variant="outline"
                       onClick={() => {
                         setSelectedServiceId(null);
@@ -1615,14 +1599,15 @@ export function PlatformOperationsPage() {
                   ) : null}
                   {selectedServiceVendor && canProviderRegistry ? (
                     <Button
-                      variant="ghost"
+                      size="sm"
+                      variant="outline"
                       onClick={() => {
                         const vendorId = selectedServiceVendor.id;
                         setSelectedServiceId(null);
                         navigate("provider-registry", { provider: vendorId });
                       }}
                     >
-                      Inspect {selectedServiceVendor.name} in Provider Registry
+                      Inspect {selectedServiceVendor.name}
                     </Button>
                   ) : null}
                   {!canSystemHealth && !canIncidents && !canProviderRegistry ? (
@@ -1631,7 +1616,35 @@ export function PlatformOperationsPage() {
                     </p>
                   ) : null}
                 </div>
-              </div>
+              </SheetBody>
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedServiceId(null)}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleProbeService(selectedService)}
+                    className="gap-1.5"
+                  >
+                    <Activity className="h-3.5 w-3.5 text-primary" />
+                    Probe Service
+                  </Button>
+                  {canSystemHealth ? (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setSelectedServiceId(null);
+                        navigate("system-health");
+                      }}
+                    >
+                      System Health
+                      <ArrowRight className="ms-1.5 h-3.5 w-3.5" />
+                    </Button>
+                  ) : null}
+                </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

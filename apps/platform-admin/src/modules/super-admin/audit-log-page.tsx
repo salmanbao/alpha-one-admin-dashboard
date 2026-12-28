@@ -27,12 +27,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit, useConsoleStore, type AuditRecord } from "@/lib/platform/console-store";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -1122,7 +1124,7 @@ export function AuditLogPage() {
           if (!o) setInspectedEvent(null);
         }}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           <SheetHeader>
             <SheetTitle className="flex flex-wrap items-center gap-2">
               <span>Audit Event</span>
@@ -1131,13 +1133,23 @@ export function AuditLogPage() {
                   {inspectedEvent.id}
                 </Badge>
               ) : null}
+              {inspectedEvent ? (
+                <DrawerCopyButton
+                  value={inspectedEvent.id}
+                  label="Copy ID"
+                  toastTitle="Event ID copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
             </SheetTitle>
             <SheetDescription>
               Immutable audit payload, actor context, and automated compliance evaluation.
             </SheetDescription>
           </SheetHeader>
           {inspectedEvent ? (
-            <div className="mt-5 space-y-4">
+            <>
+              <SheetBody className="space-y-4">
               <div className="grid grid-cols-1 gap-3 rounded-lg border bg-muted/20 p-3 text-xs sm:grid-cols-2">
                 <div>
                   <p className="text-muted-foreground">Action</p>
@@ -1197,31 +1209,39 @@ export function AuditLogPage() {
               ) : null}
 
               <div className="space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Raw JSON Payload</p>
-                <pre className="max-h-56 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">Raw JSON Payload</p>
+                  <DrawerCopyButton
+                    value={JSON.stringify(inspectedEvent, null, 2)}
+                    label="Copy JSON"
+                    toastTitle="Audit JSON copied"
+                    variant="ghost"
+                    className="h-6 px-2 text-[10px]"
+                  />
+                </div>
+                <pre className="scrollbar-thin max-h-56 overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px]">
                   {JSON.stringify(inspectedEvent, null, 2)}
                 </pre>
               </div>
+              </SheetBody>
 
-              <SheetFooter className="flex-wrap gap-2 pt-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(inspectedEvent.id);
-                    toast({
-                      title: "Copied",
-                      description: `${inspectedEvent.id} copied to clipboard.`,
-                    });
-                  }}
-                >
-                  <Copy className="me-1 h-3.5 w-3.5" /> Copy ID
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectedEvent(null)}>
+                  Close
                 </Button>
-                <Button size="sm" onClick={() => downloadEventJson(inspectedEvent)}>
-                  <Download className="me-1 h-3.5 w-3.5" /> Download JSON
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <DrawerCopyButton
+                    value={JSON.stringify(inspectedEvent, null, 2)}
+                    label="Copy JSON"
+                    toastTitle="Audit JSON copied"
+                    className="h-8 text-xs"
+                  />
+                  <Button size="sm" onClick={() => downloadEventJson(inspectedEvent)}>
+                    <Download className="me-1 h-3.5 w-3.5" /> Download JSON
+                  </Button>
+                </div>
               </SheetFooter>
-            </div>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>

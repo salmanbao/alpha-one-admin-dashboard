@@ -23,11 +23,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -1149,19 +1152,28 @@ export function PayoutAnomalyPage() {
         open={selectedBeneficiary !== null}
         onOpenChange={(open) => !open && setSelectedBeneficiary(null)}
       >
-        <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           {selectedBeneficiary && (
             <>
               <SheetHeader>
-                <SheetTitle className="break-all font-mono text-sm">
-                  {selectedBeneficiary.key}
-                </SheetTitle>
+                <div className="flex flex-wrap items-center gap-2">
+                  <SheetTitle className="break-all font-mono text-sm">
+                    {selectedBeneficiary.key}
+                  </SheetTitle>
+                  <DrawerCopyButton
+                    value={selectedBeneficiary.key}
+                    label="Copy"
+                    toastTitle="Beneficiary key copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
+                </div>
                 <SheetDescription>
                   {selectedBeneficiary.count} payouts across {selectedBeneficiary.tenants.size} tenants ·{" "}
                   {formatNativeTotals(selectedBeneficiary.currencyTotals)}
                 </SheetDescription>
               </SheetHeader>
-              <div className="mt-4 space-y-2.5">
+              <SheetBody className="space-y-2.5">
                 {selectedBeneficiary.payouts.map((p) => (
                   <div
                     key={p.id}
@@ -1204,9 +1216,14 @@ export function PayoutAnomalyPage() {
                     </div>
                   </div>
                 ))}
+              </SheetBody>
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setSelectedBeneficiary(null)}>
+                  Close
+                </Button>
                 <Button
                   variant="outline"
-                  className="mt-2 w-full"
+                  size="sm"
                   onClick={() => {
                     setSelectedBeneficiary(null);
                     navigate("fraud-consortium");
@@ -1215,7 +1232,7 @@ export function PayoutAnomalyPage() {
                   <ShieldAlert className="me-1.5 h-3.5 w-3.5" />
                   Open Fraud Consortium Shield
                 </Button>
-              </div>
+              </SheetFooter>
             </>
           )}
         </SheetContent>

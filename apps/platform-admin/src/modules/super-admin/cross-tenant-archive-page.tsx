@@ -24,12 +24,14 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { DrawerCopyButton } from "@/components/platform/drawer-parts";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { toast } from "@/hooks/use-toast";
 import { usePlatform } from "@/lib/platform/platform-context";
@@ -796,17 +798,29 @@ export function CrossTenantArchivePage() {
 
       {/* Message Detail Sheet */}
       <Sheet open={detail !== null} onOpenChange={(o) => { if (!o) setDetail(null); }}>
-        <SheetContent className="overflow-y-auto sm:max-w-xl">
+        <SheetContent size="xl">
           <SheetHeader>
-            <SheetTitle className="font-mono text-base">
-              {detail?.id} ({detail?.tenant})
-            </SheetTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <SheetTitle className="font-mono text-base">
+                {detail?.id} ({detail?.tenant})
+              </SheetTitle>
+              {detail ? (
+                <DrawerCopyButton
+                  value={detail.id}
+                  label="Copy ID"
+                  toastTitle="Message ID copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
+            </div>
             <SheetDescription>
               Rendered message snapshot, consent receipt (N10), and campaign approval trail (N6).
             </SheetDescription>
           </SheetHeader>
           {detail ? (
-            <div className="mt-4 space-y-3 text-xs">
+            <>
+              <SheetBody className="space-y-3 text-xs">
               <div className="rounded-lg border bg-card p-3 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-foreground">{detail.tenant}</span>
@@ -852,8 +866,13 @@ export function CrossTenantArchivePage() {
                 </ul>
               </div>
 
-              {canManageArchive ? (
-                <SheetFooter className="pt-2">
+              </SheetBody>
+
+              <SheetFooter className="sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setDetail(null)}>
+                  Close
+                </Button>
+                {canManageArchive ? (
                   <Button
                     size="sm"
                     variant="outline"
@@ -869,27 +888,39 @@ export function CrossTenantArchivePage() {
                     <Download className="me-1.5 h-3.5 w-3.5" />
                     Export this message ({format.toUpperCase()})
                   </Button>
-                </SheetFooter>
-              ) : null}
-            </div>
+                ) : null}
+              </SheetFooter>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>
 
       {/* Case Inspector Sheet */}
       <Sheet open={inspectedCase !== null} onOpenChange={(o) => { if (!o) setInspectedCaseId(null); }}>
-        <SheetContent className="overflow-y-auto sm:max-w-lg">
+        <SheetContent size="lg">
           <SheetHeader>
-            <SheetTitle className="flex flex-wrap items-center gap-2">
-              <FolderLock className="h-4 w-4 text-primary" />
-              <span>{inspectedCase?.name}</span>
-            </SheetTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <SheetTitle className="flex flex-wrap items-center gap-2">
+                <FolderLock className="h-4 w-4 text-primary" />
+                <span>{inspectedCase?.name}</span>
+              </SheetTitle>
+              {inspectedCase ? (
+                <DrawerCopyButton
+                  value={inspectedCase.id}
+                  label="Copy Case ID"
+                  toastTitle="Case ID copied"
+                  variant="ghost"
+                  className="h-6 px-1.5 text-[10px]"
+                />
+              ) : null}
+            </div>
             <SheetDescription>
               Case folder evidence scope, seal history, and legal-hold controls.
             </SheetDescription>
           </SheetHeader>
           {inspectedCase ? (
-            <div className="mt-4 space-y-4 text-xs">
+            <>
+              <SheetBody className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3 rounded-lg border bg-card p-3">
                 <div>
                   <Label className="text-[10px] uppercase tracking-wider text-muted-foreground">Hold Status</Label>
@@ -967,56 +998,63 @@ export function CrossTenantArchivePage() {
                 </div>
               </div>
 
-              {canManageArchive ? (
-                <SheetFooter className="flex flex-wrap gap-2 pt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setPending2FA({
-                        kind: "export_case",
-                        caseId: inspectedCase.id,
-                        caseName: inspectedCase.name,
-                      })
-                    }
-                  >
-                    <Download className="me-1.5 h-3.5 w-3.5" /> Export {format.toUpperCase()}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setPending2FA({
-                        kind: "toggle_hold",
-                        caseId: inspectedCase.id,
-                        caseName: inspectedCase.name,
-                        currentlyHeld: Boolean(inspectedCase.legalHold),
-                      })
-                    }
-                  >
-                    {inspectedCase.legalHold ? (
-                      <Unlock className="me-1.5 h-3.5 w-3.5" />
-                    ) : (
-                      <Lock className="me-1.5 h-3.5 w-3.5" />
-                    )}
-                    {inspectedCase.legalHold ? "Release Hold" : "Enable Hold"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="destructive"
-                    onClick={() =>
-                      setPending2FA({
-                        kind: "delete_case",
-                        caseId: inspectedCase.id,
-                        caseName: inspectedCase.name,
-                      })
-                    }
-                  >
-                    <Trash2 className="me-1.5 h-3.5 w-3.5" /> Delete Case
-                  </Button>
-                </SheetFooter>
-              ) : null}
-            </div>
+              </SheetBody>
+
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectedCaseId(null)}>
+                  Close
+                </Button>
+                {canManageArchive ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setPending2FA({
+                          kind: "export_case",
+                          caseId: inspectedCase.id,
+                          caseName: inspectedCase.name,
+                        })
+                      }
+                    >
+                      <Download className="me-1.5 h-3.5 w-3.5" /> Export {format.toUpperCase()}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setPending2FA({
+                          kind: "toggle_hold",
+                          caseId: inspectedCase.id,
+                          caseName: inspectedCase.name,
+                          currentlyHeld: Boolean(inspectedCase.legalHold),
+                        })
+                      }
+                    >
+                      {inspectedCase.legalHold ? (
+                        <Unlock className="me-1.5 h-3.5 w-3.5" />
+                      ) : (
+                        <Lock className="me-1.5 h-3.5 w-3.5" />
+                      )}
+                      {inspectedCase.legalHold ? "Release Hold" : "Enable Hold"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() =>
+                        setPending2FA({
+                          kind: "delete_case",
+                          caseId: inspectedCase.id,
+                          caseName: inspectedCase.name,
+                        })
+                      }
+                    >
+                      <Trash2 className="me-1.5 h-3.5 w-3.5" /> Delete Case
+                    </Button>
+                  </div>
+                ) : null}
+              </SheetFooter>
+            </>
           ) : null}
         </SheetContent>
       </Sheet>

@@ -19,12 +19,17 @@ import {
 } from "lucide-react";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetHeader,
   SheetTitle,
   SheetDescription,
   SheetFooter,
 } from "@/components/ui/sheet";
+import {
+  DrawerCopyButton,
+  DrawerReadOnlyNotice,
+} from "@/components/platform/drawer-parts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -521,16 +526,30 @@ export function AbuseSignalsPage() {
           open={!!selectedSignal}
           onOpenChange={(open) => !open && setSelectedSignal(null)}
         >
-          <SheetContent className="overflow-y-auto sm:max-w-lg">
+          <SheetContent size="lg">
             <SheetHeader>
-              <SheetTitle>{selectedSignal?.type ?? "Abuse Signal"}</SheetTitle>
+              <div className="flex flex-wrap items-center gap-2">
+                <SheetTitle>{selectedSignal?.type ?? "Abuse Signal"}</SheetTitle>
+                {selectedSignal ? (
+                  <DrawerCopyButton
+                    value={selectedSignal.id}
+                    label="Copy ID"
+                    toastTitle="Signal ID copied"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px]"
+                  />
+                ) : null}
+              </div>
               <SheetDescription className="font-mono text-xs">
                 {selectedSignal?.id} · Detected{" "}
                 {formatUtcDateTime(selectedSignal?.detectedAtIso)}
               </SheetDescription>
             </SheetHeader>
             {selectedSignal ? (
-              <div className="mt-4 space-y-4">
+              <SheetBody className="space-y-4">
+                {!canManage ? (
+                  <DrawerReadOnlyNotice message="Read-only access — escalating signals or recording triage decisions requires risk management permission." />
+                ) : null}
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusBadge tone={sevTone(selectedSignal.severity)}>
                     {selectedSignal.severity}
@@ -653,14 +672,14 @@ export function AbuseSignalsPage() {
                     className="mt-1"
                   />
                 </div>
-              </div>
+              </SheetBody>
             ) : null}
-            <SheetFooter className="mt-6">
-              <Button variant="outline" onClick={() => setSelectedSignal(null)}>
+            <SheetFooter className="sm:justify-between">
+              <Button variant="outline" size="sm" onClick={() => setSelectedSignal(null)}>
                 {canManage ? "Cancel" : "Close"}
               </Button>
               {canManage ? (
-                <Button onClick={handleSaveTriage}>Save Triage Decision</Button>
+                <Button size="sm" onClick={handleSaveTriage}>Save Triage Decision</Button>
               ) : null}
             </SheetFooter>
           </SheetContent>

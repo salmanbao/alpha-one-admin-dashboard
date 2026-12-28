@@ -26,7 +26,9 @@ import { AreaSeries } from "@/components/platform/charts";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetDescription,
@@ -573,7 +575,7 @@ export function TenantBenchmarkingPage() {
 
         {/* Benchmark Drawer */}
         <Sheet open={!!selected} onOpenChange={(open) => !open && closeDrawer()}>
-          <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+          <SheetContent size="xl">
             {selected ? (
               <>
                 <SheetHeader>
@@ -584,7 +586,7 @@ export function TenantBenchmarkingPage() {
                   </SheetDescription>
                 </SheetHeader>
 
-                <div className="mt-4 space-y-3">
+                <SheetBody className="space-y-3">
                   <p className="text-xs text-muted-foreground">
                     Each value against the industry benchmark and this tenant&apos;s plan-tier target:
                   </p>
@@ -627,9 +629,52 @@ export function TenantBenchmarkingPage() {
                       </div>
                     );
                   })}
-                </div>
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    {canReadHealth ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const id = selected.tenantId;
+                          closeDrawer();
+                          navigate("tenant-health", { tenant: id });
+                        }}
+                      >
+                        Tenant health
+                      </Button>
+                    ) : null}
+                    {canReadTenants ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const id = selected.tenantId;
+                          closeDrawer();
+                          navigate("tenant-risk", { tenant: id });
+                        }}
+                      >
+                        Risk limits
+                      </Button>
+                    ) : null}
+                    {canReadAnalytics ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          closeDrawer();
+                          navigate("platform-analytics");
+                        }}
+                      >
+                        Compare in fleet view
+                      </Button>
+                    ) : null}
+                  </div>
+                </SheetBody>
 
-                <div className="mt-4 flex flex-wrap gap-2">
+                <SheetFooter className="sm:justify-between">
+                  <Button variant="outline" size="sm" onClick={() => closeDrawer()}>
+                    Close
+                  </Button>
                   {canReadTenants ? (
                     <Button
                       size="sm"
@@ -642,45 +687,7 @@ export function TenantBenchmarkingPage() {
                       Open tenant detail
                     </Button>
                   ) : null}
-                  {canReadHealth ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const id = selected.tenantId;
-                        closeDrawer();
-                        navigate("tenant-health", { tenant: id });
-                      }}
-                    >
-                      Tenant health
-                    </Button>
-                  ) : null}
-                  {canReadTenants ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        const id = selected.tenantId;
-                        closeDrawer();
-                        navigate("tenant-risk", { tenant: id });
-                      }}
-                    >
-                      Risk limits
-                    </Button>
-                  ) : null}
-                  {canReadAnalytics ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        closeDrawer();
-                        navigate("platform-analytics");
-                      }}
-                    >
-                      Compare in fleet view
-                    </Button>
-                  ) : null}
-                </div>
+                </SheetFooter>
               </>
             ) : null}
           </SheetContent>

@@ -54,8 +54,10 @@ import {
 } from "@/components/ui/dialog";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -1039,7 +1041,7 @@ export function DealDeskPage() {
           if (!open) setInspectedId(null);
         }}
       >
-        <SheetContent side="right" className="w-full space-y-5 overflow-y-auto sm:max-w-lg">
+        <SheetContent side="right" size="xl">
           {inspectedQuote && inspectedEval ? (
             <>
               <SheetHeader>
@@ -1053,6 +1055,8 @@ export function DealDeskPage() {
                   {inspectedQuote.id} · {inspectedQuote.prospectSlug}.alpha1.io · {inspectedQuote.plan} · {inspectedQuote.termMonths}m
                 </SheetDescription>
               </SheetHeader>
+
+              <SheetBody className="space-y-5">
 
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-lg border bg-muted/30 p-3">
@@ -1139,72 +1143,77 @@ export function DealDeskPage() {
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1.5 text-xs"
-                    onClick={() => handleCopyTermSheet(inspectedQuote)}
-                  >
-                    <Copy className="h-3.5 w-3.5" />
-                    Copy Term Sheet
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="gap-1.5 text-xs"
-                    onClick={() => handleDownloadTermSheet(inspectedQuote)}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download .txt
-                  </Button>
-                </div>
-
-                {canManageDealDesk && inspectedQuote.msaStatus !== "provisioned" ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5 text-xs"
-                      onClick={() => {
-                        setInspectedId(null);
-                        openEditOrCloneDialog(inspectedQuote, "edit");
-                      }}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit Quote
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5 text-xs"
-                      onClick={() => {
-                        setInspectedId(null);
-                        openEditOrCloneDialog(inspectedQuote, "clone");
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      Clone Quote
-                    </Button>
-                  </div>
-                ) : null}
-
-                {inspectedQuote.msaStatus === "signed" && canManageDealDesk ? (
-                  <Button
-                    size="sm"
-                    className="w-full gap-1.5 text-xs"
-                    onClick={() => {
-                      const q = inspectedQuote;
-                      setInspectedId(null);
-                      setProvisionTarget(q);
-                    }}
-                  >
-                    <Rocket className="h-3.5 w-3.5" />
-                    Provision Tenant Now
-                  </Button>
-                ) : null}
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 text-xs"
+                  onClick={() => handleCopyTermSheet(inspectedQuote)}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Term Sheet
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 text-xs"
+                  onClick={() => handleDownloadTermSheet(inspectedQuote)}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download .txt
+                </Button>
               </div>
+              </SheetBody>
+
+              <SheetFooter className="flex-wrap sm:justify-between">
+                <Button variant="outline" size="sm" onClick={() => setInspectedId(null)}>
+                  Close
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {canManageDealDesk && inspectedQuote.msaStatus !== "provisioned" ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5 text-xs"
+                        onClick={() => {
+                          setInspectedId(null);
+                          openEditOrCloneDialog(inspectedQuote, "edit");
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Edit Quote
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-1.5 text-xs"
+                        onClick={() => {
+                          setInspectedId(null);
+                          openEditOrCloneDialog(inspectedQuote, "clone");
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                        Clone Quote
+                      </Button>
+                    </>
+                  ) : null}
+                  {inspectedQuote.msaStatus === "signed" && canManageDealDesk ? (
+                    <Button
+                      size="sm"
+                      className="gap-1.5 text-xs"
+                      onClick={() => {
+                        const q = inspectedQuote;
+                        setInspectedId(null);
+                        setProvisionTarget(q);
+                      }}
+                    >
+                      <Rocket className="h-3.5 w-3.5" />
+                      Provision Tenant Now
+                    </Button>
+                  ) : null}
+                </div>
+              </SheetFooter>
             </>
           ) : null}
         </SheetContent>

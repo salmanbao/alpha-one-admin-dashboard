@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import {
   Sheet,
+  SheetBody,
   SheetContent,
   SheetDescription,
   SheetFooter,
@@ -673,7 +674,7 @@ export function SystemicSymbolRadarPage() {
         open={selectedEntry !== null}
         onOpenChange={(open) => !open && setSelectedSymbolId(null)}
       >
-        <SheetContent className="overflow-y-auto sm:max-w-xl">
+        <SheetContent size="xl">
           {selectedEntry ? (
             <>
               <SheetHeader>
@@ -696,7 +697,7 @@ export function SystemicSymbolRadarPage() {
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="mt-5 space-y-4">
+              <SheetBody className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="rounded-lg border border-border/80 bg-muted/20 p-3">
                     <p className="text-muted-foreground">Gross Notional</p>
@@ -794,11 +795,20 @@ export function SystemicSymbolRadarPage() {
                     Open Fraud Consortium
                   </Button>
                 </div>
-              </div>
+              </SheetBody>
 
-              <SheetFooter className="mt-6 flex-col gap-2 sm:flex-row">
+              <SheetFooter className="sm:justify-between">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full sm:w-auto"
+                  onClick={() => setSelectedSymbolId(null)}
+                >
+                  Close
+                </Button>
                 {canManage ? (
                   <Button
+                    size="sm"
                     variant={
                       selectedEntry.risk.riskTier === "critical" ? "destructive" : "default"
                     }
@@ -815,13 +825,6 @@ export function SystemicSymbolRadarPage() {
                     {selectedEntry.sym.alertDispatchedAt ? "Re-Push Alert" : "Push Risk Alert"}
                   </Button>
                 ) : null}
-                <Button
-                  variant="outline"
-                  className="w-full sm:w-auto"
-                  onClick={() => setSelectedSymbolId(null)}
-                >
-                  Close
-                </Button>
               </SheetFooter>
             </>
           ) : null}
