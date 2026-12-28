@@ -3,31 +3,14 @@
 /**
  * Feature-flag registry — R7 I11 (persistence) + R9 W6 UC-P1.
  *
- * Why a store: the page used to keep its flags in `useState` and say
- * "Change audited" in a toast — the change vanished on reload and no
- * audit row existed (toast-only action, rule R10). This store is the
- * single write path: every flip persists under
- * `pfaas:platform-admin:feature-flags`, appends a `recordAudit` row
- * (Platform Audit Log) and emits a lifecycle event.
- *
- * UC-P1 adds three things on top of persistence:
- *   - **blast radius** — `blastRadiusFor()` computes "affects N tenants /
- *     M accounts" from the tenant-store (+ the per-tenant account roster
- *     in mock-data) *before* the flip, so the confirm dialog can list the
- *     tenants that will actually be touched;
- *   - **staged rollout** — global flags advance 0 → 25 → 50 → 100 % of
- *     tenants, each stage audited and evented (`feature-flag.rollout-stage`);
- *   - **auto-rollback criterion** — the operator states, at flip time,
- *     the condition that makes the stage pull back; a manual rollback is
- *     a first-class audited action (`feature-flag.rollout-rollback`).
- *
- * Named consumer of the emitted events: the feature-flags page
- * "Change history" panel, which projects `entity.kind === "flag"` rows
- * out of the shared lifecycle log. The `recordAudit` row is consumed by
- * the Platform Audit Log view.
+ * Single write path for every feature flag across Platform Admin:
+ * persists under `pfaas:platform-admin:feature-flags`, mirrors enabled
+ * state into `@pfaas/platform-core` governance snapshot, appends a
+ * `recordAudit` row (Platform Audit Log), and emits a `@pfaas/lifecycle`
+ * event (`entity.kind === "flag"`).
  */
 
-import { useSyncExternalStore } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import { updatePlatformGovernance } from "@pfaas/platform-core";
 import { recordAudit } from "@/lib/platform/console-store";
@@ -36,6 +19,7 @@ import { getTenantAccounts } from "@/lib/platform/mock-data";
 import type { TenantContext } from "@/lib/platform/types";
 
 const STORAGE_KEY = "pfaas:platform-admin:feature-flags";
+const FLAG_ID_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/;
 
 /* ------------------------------------------------------------------ */
 /* Types                                                               */
@@ -43,6 +27,30 @@ const STORAGE_KEY = "pfaas:platform-admin:feature-flags";
 
 export const ROLLOUT_STAGES = [0, 25, 50, 100] as const;
 export type RolloutStage = (typeof ROLLOUT_STAGES)[number];
+
+export type FeatureFlagCategory =
+  | "kill-switch"
+  | "trading-risk"
+  | "payouts-billing"
+  | "growth-channels"
+  | "ai-analytics"
+  | "platform-infra";
+
+export const FLAG_ENVIRONMENTS = ["all", "production", "staging", "canary"] as const;
+export type FlagEnvironment = (typeof FLAG_ENVIRONMENTS)[number];
+export type TargetEnvironment = Exclude<FlagEnvironment, "all">;
+
+export const FLAG_CATEGORY_META: Record<
+  FeatureFlagCategory,
+  { label: string; shortLabel: string }
+> = {
+  "kill-switch": { label: "Kill Switches", shortLabel: "Kill Switch" },
+  "trading-risk": { label: "Trading & Risk", shortLabel: "Trading & Risk" },
+  "payouts-billing": { label: "Payouts & Billing", shortLabel: "Payouts & Billing" },
+  "growth-channels": { label: "Growth & Channels", shortLabel: "Growth" },
+  "ai-analytics": { label: "AI & Analytics", shortLabel: "AI & Analytics" },
+  "platform-infra": { label: "Platform & Infra", shortLabel: "Infra" },
+};
 
 export interface RolloutHistoryEntry {
   pct: RolloutStage;
@@ -71,6 +79,53 @@ export interface FeatureFlag {
   updatedAt: string;
   /** Staged rollout state — global flags only (UC-P1). */
   rollout?: FlagRollout;
+  /** Domain grouping for filtering and governance views. */
+  category?: FeatureFlagCategory;
+  /** Optional linked module id from `module-catalog.ts`. */
+  moduleId?: string;
+  /** Target environment scope (`all` applies everywhere). */
+  environment?: FlagEnvironment;
+  /** Responsible team or operator. */
+  owner?: string;
+  /** Free-form filter tags. */
+  tags?: string[];
+  /** Soft-archived flags are disabled and hidden from default active counts. */
+  archived?: boolean;
+  /** True for operator-created custom flags. */
+  isCustom?: boolean;
+}
+
+export interface CreateFeatureFlagInput {
+  id: string;
+  name: string;
+  description: string;
+  scope: FeatureFlag["scope"];
+  category: FeatureFlagCategory;
+  moduleId?: string;
+  environment?: FlagEnvironment;
+  owner?: string;
+  tags?: string[];
+  isKillSwitch?: boolean;
+  enabled?: boolean;
+  stage?: RolloutStage;
+  criterion?: string;
+}
+
+export type FlagEvaluationSource =
+  | "emergency_control"
+  | "archived"
+  | "disabled"
+  | "environment_mismatch"
+  | "tenant_override"
+  | "rollout_included"
+  | "rollout_excluded"
+  | "global_enabled";
+
+export interface FlagEvaluationResult {
+  active: boolean;
+  source: FlagEvaluationSource;
+  reason: string;
+  bucket?: number;
 }
 
 /** What a flag touches — computed from the tenant-store, never guessed. */
@@ -80,7 +135,7 @@ export interface BlastRadius {
 }
 
 /* ------------------------------------------------------------------ */
-/* Date helpers (§1 rule 5 — no hand-written date strings)             */
+/* Helpers                                                             */
 /* ------------------------------------------------------------------ */
 
 function daysAgo(n: number): string {
@@ -88,21 +143,468 @@ function daysAgo(n: number): string {
   d.setDate(d.getDate() - n);
   return d.toISOString();
 }
-const daysFromNow = (n: number) => daysAgo(-n);
+
+function hashBucket(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % 100;
+}
 
 /* ------------------------------------------------------------------ */
-/* Seed                                                                */
+/* Seed (27 flags: 8 core + 7 tenant gates + 12 platform controls)     */
 /* ------------------------------------------------------------------ */
 
 const SEED: FeatureFlag[] = [
-  { id: "evaluation-pause", name: "Evaluation Pause", description: "Pause all challenge evaluations globally.", scope: "global", enabled: false, isKillSwitch: true, updatedBy: "Sarah Chen", updatedAt: daysAgo(5) },
-  { id: "auto-approval", name: "Auto-Approval", description: "Enable automatic payout approvals.", scope: "global", enabled: true, updatedBy: "Marcus Webb", updatedAt: daysAgo(12) },
-  { id: "payment-rail", name: "Payment Rail Override", description: "Force payment routing through Match2Pay (instead of NOWPayments).", scope: "environment", enabled: false, updatedBy: "Priya Nair", updatedAt: daysAgo(3) },
-  { id: "new-onboarding", name: "New Onboarding Flow", description: "Use the v2 tenant onboarding wizard.", scope: "global", enabled: true, updatedBy: "Sarah Chen", updatedAt: daysAgo(8), rollout: { stage: 100, criterion: "Wizard completion rate below 60% for 24h", history: [{ pct: 25, at: daysAgo(8), by: "Sarah Chen" }, { pct: 50, at: daysAgo(7), by: "Sarah Chen" }, { pct: 100, at: daysAgo(6), by: "Sarah Chen" }] } },
-  { id: "ai-insights-beta", name: "AI Insights (Beta)", description: "Enable AI-generated insights module.", scope: "global", enabled: true, updatedBy: "Daniel Cooper", updatedAt: daysAgo(2), rollout: { stage: 50, criterion: "Insight error rate above 5% or p95 latency above 3s", history: [{ pct: 25, at: daysAgo(2), by: "Daniel Cooper" }, { pct: 50, at: daysAgo(1), by: "Daniel Cooper" }] } },
-  { id: "experimental-chart", name: "Experimental Chart Library", description: "Use the new charting library (D3 instead of Recharts).", scope: "environment", enabled: false, updatedBy: "Elena Rossi", updatedAt: daysAgo(1) },
-  { id: "mobile-app", name: "Mobile App Access", description: "Enable the mobile companion app for traders.", scope: "tenant-override", enabled: true, updatedBy: "Sarah Chen", updatedAt: daysAgo(20) },
-  { id: "developer-api", name: "Developer API", description: "Enable the public Developer API for tenants.", scope: "global", enabled: true, updatedBy: "Marcus Webb", updatedAt: daysAgo(15) },
+  // ── Original 8 flags (IDs preserved verbatim) ──
+  {
+    id: "evaluation-pause",
+    name: "Evaluation Pause",
+    description: "Pause all challenge evaluations globally across live firms.",
+    scope: "global",
+    enabled: false,
+    isKillSwitch: true,
+    category: "kill-switch",
+    moduleId: "challenges",
+    environment: "all",
+    owner: "Platform Risk",
+    tags: ["emergency", "challenges"],
+    updatedBy: "Sarah Chen",
+    updatedAt: daysAgo(5),
+  },
+  {
+    id: "auto-approval",
+    name: "Auto-Approval",
+    description: "Enable automatic payout approvals beneath tenant policy thresholds.",
+    scope: "global",
+    enabled: true,
+    category: "payouts-billing",
+    moduleId: "payouts",
+    environment: "production",
+    owner: "Treasury Ops",
+    tags: ["payouts", "automation"],
+    updatedBy: "Marcus Webb",
+    updatedAt: daysAgo(12),
+  },
+  {
+    id: "payment-rail",
+    name: "Payment Rail Override",
+    description: "Force checkout payment routing through Match2Pay instead of NOWPayments.",
+    scope: "environment",
+    enabled: false,
+    category: "payouts-billing",
+    moduleId: "checkout-payments",
+    environment: "production",
+    owner: "Payments Team",
+    tags: ["checkout", "failover"],
+    updatedBy: "Priya Nair",
+    updatedAt: daysAgo(3),
+  },
+  {
+    id: "new-onboarding",
+    name: "New Onboarding Flow",
+    description: "Use the v2 tenant onboarding wizard and automated KYB checklist.",
+    scope: "global",
+    enabled: true,
+    category: "platform-infra",
+    moduleId: "settings",
+    environment: "all",
+    owner: "Growth Platform",
+    tags: ["onboarding", "wizard"],
+    updatedBy: "Sarah Chen",
+    updatedAt: daysAgo(8),
+    rollout: {
+      stage: 100,
+      criterion: "Wizard completion rate below 60% for 24h",
+      history: [
+        { pct: 25, at: daysAgo(8), by: "Sarah Chen" },
+        { pct: 50, at: daysAgo(7), by: "Sarah Chen" },
+        { pct: 100, at: daysAgo(6), by: "Sarah Chen" },
+      ],
+    },
+  },
+  {
+    id: "ai-insights-beta",
+    name: "AI Insights (Beta)",
+    description: "Enable AI-generated insights cards and anomaly narratives inside Prop Admin.",
+    scope: "global",
+    enabled: true,
+    category: "ai-analytics",
+    moduleId: "ai",
+    environment: "all",
+    owner: "AI Platform",
+    tags: ["ai", "beta"],
+    updatedBy: "Daniel Cooper",
+    updatedAt: daysAgo(2),
+    rollout: {
+      stage: 50,
+      criterion: "Insight error rate above 5% or p95 latency above 3s",
+      history: [
+        { pct: 25, at: daysAgo(2), by: "Daniel Cooper" },
+        { pct: 50, at: daysAgo(1), by: "Daniel Cooper" },
+      ],
+    },
+  },
+  {
+    id: "experimental-chart",
+    name: "Experimental Chart Library",
+    description: "Render analytics charts with the next-gen D3 visualization engine.",
+    scope: "environment",
+    enabled: false,
+    category: "ai-analytics",
+    moduleId: "analytics",
+    environment: "staging",
+    owner: "Design Systems",
+    tags: ["ui", "charts"],
+    updatedBy: "Elena Rossi",
+    updatedAt: daysAgo(1),
+  },
+  {
+    id: "mobile-app",
+    name: "Mobile App Access",
+    description: "Enable the white-label iOS & Android companion app for entitled firms.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "growth-channels",
+    moduleId: "mobile-app",
+    environment: "all",
+    owner: "Mobile Engineering",
+    tags: ["mobile", "white-label"],
+    updatedBy: "Sarah Chen",
+    updatedAt: daysAgo(20),
+  },
+  {
+    id: "developer-api",
+    name: "Developer API",
+    description: "Enable public REST/GraphQL Developer API access and key issuance for tenants.",
+    scope: "global",
+    enabled: true,
+    category: "platform-infra",
+    moduleId: "developer-api",
+    environment: "all",
+    owner: "API Platform",
+    tags: ["api", "webhooks"],
+    updatedBy: "Marcus Webb",
+    updatedAt: daysAgo(15),
+  },
+
+  // ── 7 real `enabledFeatures` tenant gates referenced across the codebase ──
+  {
+    id: "challenges.two-phase",
+    name: "Two-Phase Challenges",
+    description: "Unlock Phase 1 + Phase 2 evaluation workflows in Challenges and Checkout.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "trading-risk",
+    moduleId: "challenges",
+    environment: "all",
+    owner: "Evaluation Engine",
+    tags: ["tenant-gate", "challenges"],
+    updatedBy: "Sarah Chen",
+    updatedAt: daysAgo(18),
+  },
+  {
+    id: "risk.daily-drawdown",
+    name: "Daily Drawdown Guard",
+    description: "Enforce real-time daily drawdown checks and auto-flatten breaches per firm.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "trading-risk",
+    moduleId: "risk",
+    environment: "all",
+    owner: "Risk Engineering",
+    tags: ["tenant-gate", "risk"],
+    updatedBy: "Marcus Webb",
+    updatedAt: daysAgo(14),
+  },
+  {
+    id: "analytics.advanced",
+    name: "Advanced Analytics Widget",
+    description: "Gates the Advanced Analytics AI widget declared in the Analytics module.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "ai-analytics",
+    moduleId: "analytics",
+    environment: "all",
+    owner: "BI Team",
+    tags: ["tenant-gate", "analytics"],
+    updatedBy: "Daniel Cooper",
+    updatedAt: daysAgo(10),
+  },
+  {
+    id: "analytics.cohorts",
+    name: "Cohort Attribution",
+    description: "Enable cohort retention curves and campaign ROI attribution dashboards.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "ai-analytics",
+    moduleId: "analytics",
+    environment: "all",
+    owner: "BI Team",
+    tags: ["tenant-gate", "cohorts"],
+    updatedBy: "Daniel Cooper",
+    updatedAt: daysAgo(9),
+  },
+  {
+    id: "ai.insights",
+    name: "AI Insights Feed",
+    description: "Tenant entitlement gate enabling automated anomaly detection narratives.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "ai-analytics",
+    moduleId: "ai",
+    environment: "all",
+    owner: "AI Platform",
+    tags: ["tenant-gate", "ai"],
+    updatedBy: "Daniel Cooper",
+    updatedAt: daysAgo(6),
+  },
+  {
+    id: "kyc.automated",
+    name: "Automated KYC Screening",
+    description: "Route submitted trader ID documents through automated liveness & AML checks.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "trading-risk",
+    moduleId: "kyc",
+    environment: "all",
+    owner: "Compliance Ops",
+    tags: ["tenant-gate", "kyc"],
+    updatedBy: "Priya Nair",
+    updatedAt: daysAgo(11),
+  },
+  {
+    id: "evaluations.halted",
+    name: "Evaluations Halted",
+    description: "Emergency tenant-level halt blocking new challenge evaluation progression.",
+    scope: "tenant-override",
+    enabled: false,
+    isKillSwitch: true,
+    category: "kill-switch",
+    moduleId: "risk",
+    environment: "all",
+    owner: "Platform Risk",
+    tags: ["emergency", "tenant-halt"],
+    updatedBy: "Sarah Chen",
+    updatedAt: daysAgo(7),
+  },
+
+  // ── 12 platform-wide operational flags & kill switches ──
+  {
+    id: "payouts.freeze-all",
+    name: "Freeze All Payout Disbursements",
+    description: "Global emergency stop halting outbound wire, crypto, and wallet payout executions.",
+    scope: "global",
+    enabled: false,
+    isKillSwitch: true,
+    category: "kill-switch",
+    moduleId: "payouts",
+    environment: "all",
+    owner: "Treasury Ops",
+    tags: ["emergency", "payouts"],
+    updatedBy: "Marcus Webb",
+    updatedAt: daysAgo(16),
+  },
+  {
+    id: "bridge.auto-failover",
+    name: "Execution Bridge Auto-Failover",
+    description: "Emergency switch controlling automated failover across MT5/cTrader/Rithmic bridges.",
+    scope: "global",
+    enabled: false,
+    isKillSwitch: true,
+    category: "kill-switch",
+    moduleId: "trading",
+    environment: "all",
+    owner: "Trading Infra",
+    tags: ["emergency", "bridge"],
+    updatedBy: "Elena Rossi",
+    updatedAt: daysAgo(4),
+  },
+  {
+    id: "payouts.instant-crypto",
+    name: "Instant Crypto Payouts",
+    description: "Streamline verified USDC/USDT withdrawals through automated MPC treasury signing.",
+    scope: "global",
+    enabled: true,
+    category: "payouts-billing",
+    moduleId: "crypto-treasury",
+    environment: "production",
+    owner: "Treasury Ops",
+    tags: ["crypto", "payouts"],
+    updatedBy: "Priya Nair",
+    updatedAt: daysAgo(5),
+    rollout: {
+      stage: 50,
+      criterion: "On-chain confirmation failure rate > 1.5% over 15 minutes",
+      history: [
+        { pct: 25, at: daysAgo(7), by: "Priya Nair" },
+        { pct: 50, at: daysAgo(5), by: "Priya Nair" },
+      ],
+    },
+  },
+  {
+    id: "checkout.psp-failover",
+    name: "Checkout PSP Auto-Failover",
+    description: "Retry soft-declined card checkouts across secondary acquirer rails automatically.",
+    scope: "global",
+    enabled: true,
+    category: "payouts-billing",
+    moduleId: "checkout-payments",
+    environment: "production",
+    owner: "Payments Team",
+    tags: ["checkout", "resilience"],
+    updatedBy: "Priya Nair",
+    updatedAt: daysAgo(10),
+    rollout: {
+      stage: 100,
+      criterion: "Authorization rate drop > 8% vs 7-day rolling baseline",
+      history: [
+        { pct: 25, at: daysAgo(14), by: "Priya Nair" },
+        { pct: 50, at: daysAgo(12), by: "Priya Nair" },
+        { pct: 100, at: daysAgo(10), by: "Priya Nair" },
+      ],
+    },
+  },
+  {
+    id: "dunning.auto-soft-lock",
+    name: "Automated Dunning Soft-Lock",
+    description: "Restrict new challenge checkouts for firms past the dunning grace window.",
+    scope: "global",
+    enabled: true,
+    category: "payouts-billing",
+    moduleId: "billing-invoicing",
+    environment: "production",
+    owner: "Revenue Ops",
+    tags: ["billing", "dunning"],
+    updatedBy: "Marcus Webb",
+    updatedAt: daysAgo(3),
+    rollout: {
+      stage: 25,
+      criterion: "False-positive invoice lock complaints >= 2 in 24h",
+      history: [{ pct: 25, at: daysAgo(3), by: "Marcus Webb" }],
+    },
+  },
+  {
+    id: "battle-arena.cross-challenge",
+    name: "Cross-Challenge Battle Matching",
+    description: "Allow traders from different challenge sizes to compete via normalized scoring.",
+    scope: "global",
+    enabled: true,
+    category: "growth-channels",
+    moduleId: "battle-arena",
+    environment: "all",
+    owner: "Arena Team",
+    tags: ["battles", "matching"],
+    updatedBy: "Elena Rossi",
+    updatedAt: daysAgo(4),
+    rollout: {
+      stage: 50,
+      criterion: "Fair-play dispute rate exceeds 3% of settled matches",
+      history: [
+        { pct: 25, at: daysAgo(6), by: "Elena Rossi" },
+        { pct: 50, at: daysAgo(4), by: "Elena Rossi" },
+      ],
+    },
+  },
+  {
+    id: "certificates.public-verify",
+    name: "Public QR Certificate Verification",
+    description: "Serve public cryptographic attestation pages for issued pass and payout certificates.",
+    scope: "global",
+    enabled: true,
+    category: "growth-channels",
+    moduleId: "certificates",
+    environment: "production",
+    owner: "Growth Platform",
+    tags: ["certificates", "public"],
+    updatedBy: "Sarah Chen",
+    updatedAt: daysAgo(13),
+  },
+  {
+    id: "web-terminal.one-click",
+    name: "Web Terminal One-Click Trading",
+    description: "Allow entitled firms to enable instant market orders without confirmation dialogs.",
+    scope: "tenant-override",
+    enabled: true,
+    category: "trading-risk",
+    moduleId: "web-terminal",
+    environment: "all",
+    owner: "Trading Infra",
+    tags: ["terminal", "execution"],
+    updatedBy: "Elena Rossi",
+    updatedAt: daysAgo(8),
+  },
+  {
+    id: "fraud.consortium-blocking",
+    name: "Fraud Consortium Auto-Blocking",
+    description: "Automatically quarantine signups matching hashed cross-tenant fraud signatures.",
+    scope: "global",
+    enabled: true,
+    category: "trading-risk",
+    moduleId: "fraud-shield",
+    environment: "production",
+    owner: "Compliance Ops",
+    tags: ["fraud", "security"],
+    updatedBy: "Priya Nair",
+    updatedAt: daysAgo(2),
+    rollout: {
+      stage: 50,
+      criterion: "Appeal overturn rate exceeds 10% across quarantined traders",
+      history: [
+        { pct: 25, at: daysAgo(5), by: "Priya Nair" },
+        { pct: 50, at: daysAgo(2), by: "Priya Nair" },
+      ],
+    },
+  },
+  {
+    id: "ai-copilot.autonomous-actions",
+    name: "AI Copilot Multi-Step Flows",
+    description: "Allow AI Task Copilot to stage guided multi-step operational actions with confirmation.",
+    scope: "global",
+    enabled: true,
+    category: "ai-analytics",
+    moduleId: "ai-copilot",
+    environment: "all",
+    owner: "AI Platform",
+    tags: ["copilot", "automation"],
+    updatedBy: "Daniel Cooper",
+    updatedAt: daysAgo(1),
+    rollout: {
+      stage: 25,
+      criterion: "User cancellation rate on staged plans exceeds 40%",
+      history: [{ pct: 25, at: daysAgo(1), by: "Daniel Cooper" }],
+    },
+  },
+  {
+    id: "market-data.cme-redistribution",
+    name: "CME Redistribution Audit Metering",
+    description: "Enforce strict subscriber-level entitlement logging for exchange audit readiness.",
+    scope: "environment",
+    enabled: true,
+    category: "platform-infra",
+    moduleId: "market-data",
+    environment: "production",
+    owner: "Market Data Ops",
+    tags: ["cme", "compliance"],
+    updatedBy: "Marcus Webb",
+    updatedAt: daysAgo(11),
+  },
+  {
+    id: "sandbox.blueprint-promotion",
+    name: "Golden Blueprint Promotion",
+    description: "Allow canary-ring sandboxes to push validated config diffs directly to production.",
+    scope: "environment",
+    enabled: false,
+    category: "platform-infra",
+    moduleId: "sandbox-staging",
+    environment: "canary",
+    owner: "Release Engineering",
+    tags: ["canary", "blueprints"],
+    updatedBy: "Elena Rossi",
+    updatedAt: daysAgo(3),
+  },
 ];
 
 const isFlag = (x: unknown): x is FeatureFlag =>
@@ -116,8 +618,8 @@ function readRaw(): FeatureFlag[] {
   if (typeof window === "undefined") return SEED.map((f) => ({ ...f }));
   try {
     const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "null");
-    // Seed → stored (stored wins): a flag added to the seed later still
-    // appears for operators whose browser already persisted an older set.
+    // Seed → stored (stored wins): flags added to seed later still appear
+    // for operators whose browser already persisted an older set.
     const byId = new Map<string, FeatureFlag>(SEED.map((f) => [f.id, { ...f }]));
     if (Array.isArray(stored)) {
       for (const raw of stored) {
@@ -166,19 +668,13 @@ export function readFeatureFlags(): FeatureFlag[] {
 
 export function useFeatureFlags(): FeatureFlag[] {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  return JSON.parse(raw) as FeatureFlag[];
+  return useMemo(() => JSON.parse(raw) as FeatureFlag[], [raw]);
 }
 
 /* ------------------------------------------------------------------ */
-/* Blast radius (UC-P1) — computed before the flip                     */
+/* Blast radius (UC-P1) & evaluation simulator                         */
 /* ------------------------------------------------------------------ */
 
-/**
- * Which tenants (and how many accounts) a flag touches.
- *   global / environment → every live tenant (not terminated);
- *   tenant-override      → only the tenants carrying the override in
- *                          `enabledFeatures` (or an explicit selection).
- */
 export function blastRadiusFor(
   flag: Pick<FeatureFlag, "id" | "scope">,
   selectedTenantIds?: string[],
@@ -201,6 +697,77 @@ export function blastRadiusFor(
   return { tenants, accounts };
 }
 
+export function evaluateFlagForTenant(
+  flag: FeatureFlag,
+  tenant: TenantContext,
+  environment: TargetEnvironment,
+  emergencyControlState: "normal" | "pending" | "pending_approval" | "engaged" = "normal",
+): FlagEvaluationResult {
+  if (emergencyControlState === "engaged") {
+    return {
+      active: false,
+      source: "emergency_control",
+      reason: "Emergency control (flag_kill_switches) is engaged fleet-wide.",
+    };
+  }
+
+  if (flag.archived) {
+    return {
+      active: false,
+      source: "archived",
+      reason: "Flag is archived and inactive.",
+    };
+  }
+
+  if (!flag.enabled) {
+    return {
+      active: false,
+      source: "disabled",
+      reason: "Master flag switch is disabled.",
+    };
+  }
+
+  const flagEnv = flag.environment ?? "all";
+  if (flagEnv !== "all" && flagEnv !== environment) {
+    return {
+      active: false,
+      source: "environment_mismatch",
+      reason: `Scoped to "${flagEnv}" (simulator is running "${environment}").`,
+    };
+  }
+
+  if (flag.scope === "tenant-override") {
+    const granted = tenant.enabledFeatures.includes(flag.id);
+    return {
+      active: granted,
+      source: "tenant_override",
+      reason: granted
+        ? `${tenant.name} carries "${flag.id}" in enabledFeatures.`
+        : `${tenant.name} does not carry "${flag.id}" in enabledFeatures.`,
+    };
+  }
+
+  if (flag.rollout) {
+    const bucket = hashBucket(`${flag.id}:${tenant.id}`);
+    const stage = flag.rollout.stage;
+    const included = stage >= 100 || (stage > 0 && bucket < stage);
+    return {
+      active: included,
+      source: included ? "rollout_included" : "rollout_excluded",
+      bucket,
+      reason: included
+        ? `Bucket ${bucket} < rollout stage ${stage}% for ${tenant.name}.`
+        : `Bucket ${bucket} >= rollout stage ${stage}% for ${tenant.name}.`,
+    };
+  }
+
+  return {
+    active: true,
+    source: "global_enabled",
+    reason: `Enabled for ${environment} across all live tenants.`,
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Writes — each persists + audits + events (single write path)        */
 /* ------------------------------------------------------------------ */
@@ -208,11 +775,8 @@ export function blastRadiusFor(
 export interface FlagDecision {
   actor: string;
   reason?: string;
-  /** Staged rollout target when enabling a global flag (UC-P1). */
   stage?: RolloutStage;
-  /** Auto-rollback criterion captured at flip time (UC-P1). */
   criterion?: string;
-  /** tenant-override scope: the tenants to carry the override. */
   tenantIds?: string[];
 }
 
@@ -234,15 +798,223 @@ function applyOverride(flagId: string, tenantIds: string[], on: boolean): void {
   }
 }
 
-// Direct write path — `updateTenant` persists the tenant-store copy, so
-// the override lands in `enabledFeatures` (and survives a reload).
-
 function persistFlags(next: FeatureFlag[]): void {
   writeRaw(next);
   updatePlatformGovernance((g) => ({
     ...g,
-    featureFlags: Object.fromEntries(next.map((f) => [f.id, f.enabled])),
+    featureFlags: Object.fromEntries(next.map((f) => [f.id, f.enabled && !f.archived])),
   }));
+}
+
+export function createFeatureFlag(
+  input: CreateFeatureFlagInput,
+  actor: string,
+): { ok: true; flag: FeatureFlag } | { ok: false; error: string } {
+  const id = input.id.trim().toLowerCase();
+  if (!FLAG_ID_RE.test(id)) {
+    return {
+      ok: false,
+      error: "Flag key must be 2-64 chars, lowercase alphanumeric, dots, hyphens, or underscores.",
+    };
+  }
+  const name = input.name.trim();
+  if (!name) {
+    return { ok: false, error: "Flag display name is required." };
+  }
+
+  const flags = readRaw();
+  if (flags.some((f) => f.id === id)) {
+    return { ok: false, error: `A flag with key "${id}" already exists.` };
+  }
+
+  const enabled = Boolean(input.enabled);
+  const stage: RolloutStage = input.scope === "global" ? (input.stage ?? (enabled ? 25 : 0)) : 100;
+  const now = new Date().toISOString();
+
+  const flag: FeatureFlag = {
+    id,
+    name,
+    description: input.description.trim() || `Controls ${name} availability.`,
+    scope: input.scope,
+    enabled,
+    isKillSwitch: Boolean(input.isKillSwitch),
+    category: input.category,
+    moduleId: input.moduleId && input.moduleId !== "none" ? input.moduleId : undefined,
+    environment: input.environment ?? "all",
+    owner: input.owner?.trim() || actor,
+    tags: input.tags?.map((t) => t.trim()).filter(Boolean),
+    archived: false,
+    isCustom: true,
+    updatedBy: actor,
+    updatedAt: now,
+    ...(input.scope === "global" && (input.criterion?.trim() || input.stage !== undefined)
+      ? {
+          rollout: {
+            stage,
+            criterion: input.criterion?.trim() || "No rollback criterion recorded",
+            history: [{ pct: stage, at: now, by: actor }],
+          },
+        }
+      : {}),
+  };
+
+  persistFlags([flag, ...flags]);
+
+  recordAudit({
+    actor,
+    action: "feature-flag.created",
+    target: flag.name,
+    severity: flag.isKillSwitch ? "warning" : "info",
+    detail: `Created custom flag "${flag.id}" (scope ${flag.scope}, category ${flag.category}, env ${flag.environment}).`,
+  });
+
+  emitLifecycle({
+    entity: { kind: "flag", id: flag.id },
+    name: "feature-flag.toggled",
+    actor: "platform-admin",
+    key: `created:${flag.id}:${Date.now()}`,
+    payload: {
+      change: "created",
+      flagId: flag.id,
+      name: flag.name,
+      scope: flag.scope,
+      enabled: flag.enabled,
+      stage,
+    },
+  });
+
+  return { ok: true, flag };
+}
+
+export function updateFeatureFlagMetadata(
+  id: string,
+  patch: Partial<
+    Pick<FeatureFlag, "name" | "description" | "category" | "moduleId" | "environment" | "owner" | "tags">
+  >,
+  actor: string,
+): FeatureFlag | null {
+  const flags = readRaw();
+  const flag = flags.find((f) => f.id === id);
+  if (!flag) return null;
+
+  const updated = touch(flag, actor, {
+    ...(patch.name !== undefined ? { name: patch.name.trim() || flag.name } : {}),
+    ...(patch.description !== undefined ? { description: patch.description.trim() } : {}),
+    ...(patch.category !== undefined ? { category: patch.category } : {}),
+    ...(patch.moduleId !== undefined
+      ? { moduleId: patch.moduleId && patch.moduleId !== "none" ? patch.moduleId : undefined }
+      : {}),
+    ...(patch.environment !== undefined ? { environment: patch.environment } : {}),
+    ...(patch.owner !== undefined ? { owner: patch.owner.trim() } : {}),
+    ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
+  });
+
+  persistFlags(flags.map((f) => (f.id === id ? updated : f)));
+
+  recordAudit({
+    actor,
+    action: "feature-flag.metadata_updated",
+    target: updated.name,
+    severity: "info",
+    detail: `Updated metadata for "${updated.id}" (env ${updated.environment ?? "all"}, owner ${updated.owner ?? "unassigned"}).`,
+  });
+
+  return updated;
+}
+
+export function setFlagArchived(
+  id: string,
+  archived: boolean,
+  actor: string,
+  reason?: string,
+): FeatureFlag | null {
+  const flags = readRaw();
+  const flag = flags.find((f) => f.id === id);
+  if (!flag) return null;
+
+  const updated = touch(flag, actor, {
+    archived,
+    ...(archived ? { enabled: false } : {}),
+  });
+  persistFlags(flags.map((f) => (f.id === id ? updated : f)));
+
+  recordAudit({
+    actor,
+    action: archived ? "feature-flag.archived" : "feature-flag.restored",
+    target: updated.name,
+    severity: archived ? "warning" : "info",
+    detail: `${archived ? "Archived (and disabled)" : "Restored"} flag "${updated.id}".${reason ? ` Reason: ${reason}` : ""}`,
+  });
+
+  emitLifecycle({
+    entity: { kind: "flag", id: updated.id },
+    name: "feature-flag.toggled",
+    actor: "platform-admin",
+    key: `archive:${archived}:${Date.now()}`,
+    payload: {
+      change: archived ? "archived" : "restored",
+      flagId: updated.id,
+      name: updated.name,
+      archived,
+      reason: reason ?? "",
+    },
+  });
+
+  return updated;
+}
+
+export function setTenantFlagOverride(
+  flagId: string,
+  tenantId: string,
+  enabled: boolean,
+  actor: string,
+  reason?: string,
+): FeatureFlag | null {
+  const flags = readRaw();
+  const flag = flags.find((f) => f.id === flagId);
+  if (!flag) return null;
+
+  const tenant = readTenants().find((t) => t.id === tenantId);
+  if (!tenant) return null;
+
+  const has = tenant.enabledFeatures.includes(flagId);
+  if (enabled && !has) {
+    updateTenant(tenantId, { enabledFeatures: [...tenant.enabledFeatures, flagId] });
+  } else if (!enabled && has) {
+    updateTenant(tenantId, {
+      enabledFeatures: tenant.enabledFeatures.filter((f) => f !== flagId),
+    });
+  }
+
+  const updated = touch(flag, actor, {});
+  persistFlags(flags.map((f) => (f.id === flagId ? updated : f)));
+
+  recordAudit({
+    actor,
+    action: enabled ? "feature-flag.tenant_granted" : "feature-flag.tenant_revoked",
+    target: `${tenantId}:${flagId}`,
+    tenantId,
+    severity: flag.isKillSwitch && enabled ? "critical" : "info",
+    detail: `${enabled ? "Granted" : "Revoked"} feature flag "${flag.id}" for ${tenant.name}.${reason ? ` Reason: ${reason}` : ""}`,
+  });
+
+  emitLifecycle({
+    entity: { kind: "flag", id: flag.id },
+    name: "feature-flag.toggled",
+    actor: "platform-admin",
+    key: `tenant:${tenantId}:${enabled}:${Date.now()}`,
+    payload: {
+      change: "tenant-override",
+      flagId: flag.id,
+      name: flag.name,
+      tenantId,
+      tenantName: tenant.name,
+      enabled,
+      reason: reason ?? "",
+    },
+  });
+
+  return updated;
 }
 
 /**
@@ -282,7 +1054,14 @@ export function setFlagEnabled(
 
   persistFlags(flags.map((f) => (f.id === id ? updated : f)));
   if (flag.scope === "tenant-override") {
-    applyOverride(id, d.tenantIds ?? readTenants().filter((t) => t.enabledFeatures.includes(id)).map((t) => t.id), enabled);
+    applyOverride(
+      id,
+      d.tenantIds ??
+        readTenants()
+          .filter((t) => t.enabledFeatures.includes(id))
+          .map((t) => t.id),
+      enabled,
+    );
   }
 
   recordAudit({
