@@ -203,6 +203,34 @@ export function saveModuleSettingsOverride(
   return rec;
 }
 
+export function clearModuleSettingsOverride(
+  moduleId: string,
+  tenantId: string,
+  actor = "operator",
+  reason?: string,
+): boolean {
+  const state = readRaw();
+  const key = `${moduleId}:${tenantId}`;
+  if (!state.moduleSettings[key]) {
+    return false;
+  }
+  const nextSettings = { ...state.moduleSettings };
+  delete nextSettings[key];
+  writeRaw({
+    ...state,
+    moduleSettings: nextSettings,
+  });
+  recordAudit({
+    actor,
+    action: "module_settings.reset",
+    target: key,
+    tenantId: tenantId === "global" ? undefined : tenantId,
+    severity: "warning",
+    detail: `Cleared settings override for module "${moduleId}" (${tenantId}) back to inherited/factory defaults${reason ? ` · Reason: ${reason}` : ""}`,
+  });
+  return true;
+}
+
 /**
  * Mirror dashboard layout writes to BOTH the legacy key and prop-admin's `:v2:` key
  * so edits in Dashboard Manager immediately appear inside Prop Firm Admin GridStack.
