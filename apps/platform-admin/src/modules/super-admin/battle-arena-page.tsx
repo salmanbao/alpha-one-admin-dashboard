@@ -3,47 +3,74 @@
 /**
  * Bynix Battles Governance — Platform Super Admin Console
  *
- * Modular provisioning & safety control plane across all prop firm tenants:
- *   1. Prop Firm Sub-Module Matrix — enable/disable the Battles module and each
- *      of the 7 granular sub-modules per firm, apply Starter/Growth/Full presets,
- *      and set entry fee, rake, capacity, and platform revenue-share ceilings.
- *   2. Access Request Queue — review and 1-click approve/decline Prop Firm requests
- *      to unlock specific sub-modules or raise ceilings.
- *   3. Global Guardrails & 5 Anti-Abuse Baselines — master pause switch, ELO K-factor,
- *      default starting balance, and cross-firm fair-play enforcement rules.
- *   4. Fleet Integrity & Live Battles Oversight — monitor active tournaments/rooms
- *      and adjudicate flagged accounts.
+ * Unified modular provisioning & safety control plane across all prop firm tenants
+ * spanning BOTH the 7-sub-module Bynix Battles Suite (`battles-suite.ts`) and the
+ * Cross-Challenge PvP Duel & Escrow Engine (`battle-arena.ts`):
+ *   1. Prop Firm Matrix — Firm Configurator + Fleet Matrix Table, 7 sub-modules,
+ *      Cross-Challenge clearance & stake modes, effective policy banner, inline-
+ *      validated ceilings, and 7-view Trader Portal preview.
+ *   2. Access Requests — unified pending queue & history across both stores.
+ *   3. Global Guardrails — concurrency, cooldown, economy, Cross-Challenge
+ *      normalization weights (with live score preview), and 5 anti-abuse rules
+ *      including editable `minHoldSeconds` and `minTradesRequired`.
+ *   4. Fleet Oversight — filterable Scheduled Tournaments, PvP/Squad Arena Rooms,
+ *      Cross-Challenge PvP Duels + Escrow Ledger, Integrity Desk, Battle Wallet
+ *      KYC/withdrawals, and Season ELO Standings with standardized inspector drawers.
+ *   5. Audit & Governance History — live `battles.*` / `arena.*` audit stream.
  */
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  advanceWithdrawalStatus,
   ALL_BATTLE_SUB_MODULE_IDS,
   applyBattlesPreset,
+  ARENA_DURATION_CATALOG,
+  ARENA_MODE_CATALOG,
   BATTLE_SUB_MODULE_CATALOG,
+  computeNormalizedBattleScore,
+  decideArenaAccessRequest,
   decideBattlesSubModuleRequest,
+  ensureTenantArenaConfig,
   ensureTenantBattlesConfig,
+  flagBattleForReview,
+  resolveBattleDispute,
+  resolveEffectiveArenaPolicy,
+  resolveEffectiveBattlesPolicy,
   resolveIntegrityFlag,
+  setBattleWalletKycVerified,
+  settleBattleMatch,
+  TOURNAMENT_TIER_CATALOG,
+  updatePlatformArenaGlobalPolicy,
   updatePlatformBattlesGlobalPolicy,
+  updatePlatformTenantArenaConfig,
   updatePlatformTenantBattlesProvisioning,
+  type ArenaAccessRequest,
+  type BattleStakeMode,
   type BattlesSubModuleRequest,
   type BattleSubModuleId,
+  type TenantBattleArenaConfig,
   type TenantBattlesSuiteConfig,
 } from "@pfaas/platform-core";
 import { useTenants } from "@/lib/platform/tenant-store";
-import { recordAudit } from "@/lib/platform/console-store";
+import { recordAudit, useConsoleStore } from "@/lib/platform/console-store";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { exportToCsv } from "@/lib/platform/export-utils";
+import { setTenantFlagOverride } from "@/lib/platform/feature-flags-store";
 import {
-  useConfigEcosystem,
-  saveBattleGlobalCaps,
   saveBattleFirmCap,
+  saveBattleGlobalCaps,
+  useConfigEcosystem,
 } from "@/lib/platform/config-ecosystem-store";
-import { useBattlesSuiteState } from "@/lib/platform/battle-arena-hook";
+import {
+  useBattleArenaState,
+  useBattlesSuiteState,
+} from "@/lib/platform/battle-arena-hook";
 import { cn } from "@/lib/utils";
 import { Page, PageContent } from "@/components/platform/page";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
 import { StatusBadge } from "@/components/platform/status";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -52,6 +79,21 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -66,17 +108,33 @@ import {
   Building2,
   CheckCircle2,
   Download,
+  ExternalLink,
+  FileJson,
+  Flag,
+  History,
   Layers,
+  LayoutGrid,
   Lock,
+  Plus,
   Save,
+  Scale,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Sliders,
   Sparkles,
   Swords,
+  Table2,
   Trophy,
+  Users,
+  Wallet,
   XCircle,
 } from "lucide-react";
+import {
+  BattleEntityInspectorDrawer,
+  LaunchFleetTournamentDrawer,
+  type BattleInspectorTarget,
+} from "./battle-arena-drawers";
 
 const SUB_MODULE_LABELS: Record<BattleSubModuleId, string> = BATTLE_SUB_MODULE_CATALOG.reduce(
   (acc, item) => {
@@ -85,6 +143,12 @@ const SUB_MODULE_LABELS: Record<BattleSubModuleId, string> = BATTLE_SUB_MODULE_C
   },
   {} as Record<BattleSubModuleId, string>,
 );
+
+const STAKE_MODE_OPTIONS: ReadonlyArray<{ id: BattleStakeMode; label: string }> = [
+  { id: "cash_escrow", label: "Cash Escrow" },
+  { id: "free_reset_bounty", label: "Reset Bounty" },
+  { id: "bragging_elo", label: "Ranked ELO" },
+];
 
 interface FirmCapDraft {
   maxEntryFeeCapUsd: string;
@@ -106,20 +170,143 @@ interface PendingSensitiveBattleAction {
   execute: (reason: string) => void;
 }
 
+type UnifiedAccessRequest =
+  | {
+      key: string;
+      source: "suite";
+      id: string;
+      tenantId: string;
+      tenantName: string;
+      requestedBy: string;
+      capabilityLabel: string;
+      justification: string;
+      status: "pending" | "approved" | "declined";
+      createdAt: string;
+      reviewedBy?: string;
+      reviewedAt?: string;
+      reviewNote?: string;
+      raw: BattlesSubModuleRequest;
+    }
+  | {
+      key: string;
+      source: "arena";
+      id: string;
+      tenantId: string;
+      tenantName: string;
+      requestedBy: string;
+      capabilityLabel: string;
+      justification: string;
+      status: "pending" | "approved" | "declined";
+      createdAt: string;
+      reviewedBy?: string;
+      reviewedAt?: string;
+      reviewNote?: string;
+      raw: ArenaAccessRequest;
+    };
+
+interface AuditDisplayRow {
+  id: string;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+  severity: "info" | "warning" | "critical";
+  detail: string;
+  source: "live" | "baseline";
+}
+
+const BASELINE_BATTLE_AUDIT_ROWS: AuditDisplayRow[] = [
+  {
+    id: "baud-seed-1",
+    at: "2026-12-22T08:00:00.000Z",
+    actor: "Platform Ops",
+    action: "battles.global_updated",
+    target: "battle-arena",
+    severity: "info",
+    detail: "Verified default fleet guardrails (max entry $500, rake cap 15%, concurrent cap 250).",
+    source: "baseline",
+  },
+  {
+    id: "baud-seed-2",
+    at: "2026-12-21T14:30:00.000Z",
+    actor: "Risk Desk",
+    action: "arena.cross_challenge_cleared",
+    target: "tenant-alpha",
+    severity: "info",
+    detail: "Approved Cross-Challenge normalized PvP duels for Alpha Capital.",
+    source: "baseline",
+  },
+  {
+    id: "baud-seed-3",
+    at: "2026-12-20T19:15:00.000Z",
+    actor: "Platform Compliance",
+    action: "battles.anti_abuse_enforced",
+    target: "platform:bynix-battles",
+    severity: "warning",
+    detail: "Enforced 15s minimum hold guard and 85% hedging correlation ceiling fleet-wide.",
+    source: "baseline",
+  },
+  {
+    id: "baud-seed-4",
+    at: "2026-12-19T11:00:00.000Z",
+    actor: "Platform Ops",
+    action: "battles.tenant_preset_applied",
+    target: "tenant-beta",
+    severity: "info",
+    detail: "Provisioned Growth bundle (5/7 sub-modules) for Beta Trading.",
+    source: "baseline",
+  },
+];
+
+function formatUsd(val: number): string {
+  return `$${val.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}
+
+function formatDateTime(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
+
 export function BattleArenaModulePage() {
-  const { user, navigate } = usePlatform();
+  const { user, navigate, isImpersonating } = usePlatform();
   const actor = user?.name ?? "Platform Super Admin";
-  const isReadOnly = getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
+  const isReadOnly =
+    isImpersonating || getRoleWorkspaceProfile(user).accessLevel === "Read-only review";
   const tenants = useTenants();
   const suiteState = useBattlesSuiteState();
+  const arenaState = useBattleArenaState();
   const { battleCaps } = useConfigEcosystem();
+  const consoleState = useConsoleStore();
 
-  const { globalPolicy, requests, tournaments, arenaRooms, integrityFlags } = suiteState;
+  const {
+    globalPolicy,
+    requests,
+    tournaments,
+    arenaRooms,
+    integrityFlags,
+    wallet,
+    seasonLeaderboard,
+  } = suiteState;
+
+  // Exclude the PFaaS Platform pseudo-tenant so only real prop firms appear in provisioning.
+  const propFirmTenants = useMemo(
+    () => tenants.filter((t) => t.id !== "platform"),
+    [tenants],
+  );
 
   const tenantRows = useMemo(
     () =>
-      tenants.map((t) => {
+      propFirmTenants.map((t) => {
         const config = ensureTenantBattlesConfig(suiteState, t.id, t.name);
+        const arenaConfig = ensureTenantArenaConfig(arenaState, t.id, t.name);
         const provisionedCount = ALL_BATTLE_SUB_MODULE_IDS.filter(
           (id) => config.moduleProvisioned && config.provisionedSubModules[id],
         ).length;
@@ -130,53 +317,165 @@ export function BattleArenaModulePage() {
             config.provisionedSubModules[id] &&
             config.firmEnabledSubModules[id],
         ).length;
-        return { tenant: t, config, provisionedCount, firmLiveCount };
+        return { tenant: t, config, arenaConfig, provisionedCount, firmLiveCount };
       }),
-    [tenants, suiteState],
+    [propFirmTenants, suiteState, arenaState],
   );
 
+  const tenantNameById = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const row of tenantRows) {
+      map[row.tenant.id] = row.tenant.name;
+    }
+    return map;
+  }, [tenantRows]);
+
+  const [activeTab, setActiveTab] = useState("matrix");
+  const [matrixViewMode, setMatrixViewMode] = useState<"configurator" | "table">("configurator");
+  const [firmSearch, setFirmSearch] = useState("");
+  const [firmFilter, setFirmFilter] = useState<"all" | "provisioned" | "locked">("all");
   const [selectedTenantId, setSelectedTenantId] = useState<string>(
     () => tenantRows[0]?.tenant.id ?? "tenant-alpha",
   );
+
+  const filteredFirmRows = useMemo(() => {
+    const q = firmSearch.trim().toLowerCase();
+    return tenantRows.filter((row) => {
+      if (firmFilter === "provisioned" && !row.config.moduleProvisioned) return false;
+      if (firmFilter === "locked" && row.config.moduleProvisioned) return false;
+      if (
+        q &&
+        !row.tenant.name.toLowerCase().includes(q) &&
+        !row.tenant.id.toLowerCase().includes(q) &&
+        !(row.tenant.plan ?? "").toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [tenantRows, firmSearch, firmFilter]);
 
   const activeRow = useMemo(
     () => tenantRows.find((r) => r.tenant.id === selectedTenantId) ?? tenantRows[0],
     [tenantRows, selectedTenantId],
   );
 
+  const activeEffectiveSuite = useMemo(
+    () =>
+      activeRow
+        ? resolveEffectiveBattlesPolicy(globalPolicy, activeRow.config)
+        : null,
+    [globalPolicy, activeRow],
+  );
+
+  const activeEffectiveArena = useMemo(
+    () =>
+      activeRow
+        ? resolveEffectiveArenaPolicy(arenaState.globalPolicy, activeRow.arenaConfig)
+        : null,
+    [arenaState.globalPolicy, activeRow],
+  );
+
+  const provisionedFirmOptions = useMemo(
+    () =>
+      tenantRows
+        .filter((r) => r.config.moduleProvisioned)
+        .map((r) => ({
+          tenantId: r.tenant.id,
+          tenantName: r.tenant.name,
+          maxEntryFeeCapUsd: r.config.maxEntryFeeCapUsd,
+          maxCustomCapacityCap: r.config.maxCustomCapacityCap,
+        })),
+    [tenantRows],
+  );
+
+  // Drawers & Dialogs
+  const [inspectorTarget, setInspectorTarget] = useState<BattleInspectorTarget | null>(null);
+  const [launchDrawerOpen, setLaunchDrawerOpen] = useState(false);
   const [decisionModal, setDecisionModal] = useState<{
-    req: BattlesSubModuleRequest;
+    req: UnifiedAccessRequest;
     decision: "approved" | "declined";
   } | null>(null);
   const [decisionNote, setDecisionNote] = useState("");
   const [pendingAction, setPendingAction] = useState<PendingSensitiveBattleAction | null>(null);
 
-  // Local draft for Global Guardrails & 5 Anti-Abuse Baselines (re-synced on hydration when not dirty)
+  // Unified Access Requests filters
+  const [reqSearch, setReqSearch] = useState("");
+  const [reqStatusFilter, setReqStatusFilter] = useState<"all" | "pending" | "approved" | "declined">("all");
+  const [reqSourceFilter, setReqSourceFilter] = useState<"all" | "suite" | "arena">("all");
+
+  // Oversight filters
+  const [oversightTenantFilter, setOversightTenantFilter] = useState<string>("all");
+  const [oversightSearch, setOversightSearch] = useState("");
+  const [oversightSection, setOversightSection] = useState<
+    "all" | "competitions" | "duels_escrow" | "integrity" | "wallet_elo"
+  >("all");
+  const [tournamentStatusFilter, setTournamentStatusFilter] = useState<
+    "all" | "live" | "coming_soon" | "finished"
+  >("all");
+  const [matchStatusFilter, setMatchStatusFilter] = useState<
+    "all" | "open" | "live" | "flagged" | "settled" | "voided"
+  >("all");
+  const [flagStatusFilter, setFlagStatusFilter] = useState<
+    "all" | "open" | "cleared" | "disqualified"
+  >("open");
+
+  // Audit filters
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditSeverityFilter, setAuditSeverityFilter] = useState<"all" | "info" | "warning" | "critical">("all");
+
+  // Global Guardrails & Cross-Challenge Normalization draft
   const [isGlobalDirty, setIsGlobalDirty] = useState(false);
   const [globalDraft, setGlobalDraft] = useState(() => ({
-    defaultMaxEntryFeeUsd: globalPolicy.defaultMaxEntryFeeUsd,
-    defaultMaxRakePct: globalPolicy.defaultMaxRakePct,
-    defaultStartingBalanceUsd: globalPolicy.defaultStartingBalanceUsd,
-    eloBaseline: globalPolicy.eloBaseline,
-    eloKFactor: globalPolicy.eloKFactor,
-    defaultPlatformRevSharePct: globalPolicy.defaultPlatformRevSharePct,
-    antiAbuse: { ...globalPolicy.defaultAntiAbuse },
+    defaultMaxEntryFeeUsd: String(globalPolicy.defaultMaxEntryFeeUsd),
+    defaultMaxRakePct: String(globalPolicy.defaultMaxRakePct),
+    defaultStartingBalanceUsd: String(globalPolicy.defaultStartingBalanceUsd),
+    eloBaseline: String(globalPolicy.eloBaseline),
+    eloKFactor: String(globalPolicy.eloKFactor),
+    defaultPlatformRevSharePct: String(globalPolicy.defaultPlatformRevSharePct),
+    globalMaxConcurrent: String(battleCaps.globalMaxConcurrent),
+    globalCooldownHours: String(battleCaps.globalCooldownHours),
+    allowCrossChallengeGlobally: arenaState.globalPolicy.allowCrossChallengeGlobally,
+    returnWeight: String(arenaState.globalPolicy.normalizationWeights.returnWeight),
+    drawdownPenalty: String(arenaState.globalPolicy.normalizationWeights.drawdownPenalty),
+    winRateBonus: String(arenaState.globalPolicy.normalizationWeights.winRateBonus),
+    antiAbuse: {
+      ...globalPolicy.defaultAntiAbuse,
+      hedgingCorrelationThresholdPct: String(
+        globalPolicy.defaultAntiAbuse.hedgingCorrelationThresholdPct,
+      ),
+      minHoldSeconds: String(globalPolicy.defaultAntiAbuse.minHoldSeconds),
+      minTradesRequired: String(globalPolicy.defaultAntiAbuse.minTradesRequired),
+    },
   }));
 
   useEffect(() => {
     if (isGlobalDirty) return;
     setGlobalDraft({
-      defaultMaxEntryFeeUsd: globalPolicy.defaultMaxEntryFeeUsd,
-      defaultMaxRakePct: globalPolicy.defaultMaxRakePct,
-      defaultStartingBalanceUsd: globalPolicy.defaultStartingBalanceUsd,
-      eloBaseline: globalPolicy.eloBaseline,
-      eloKFactor: globalPolicy.eloKFactor,
-      defaultPlatformRevSharePct: globalPolicy.defaultPlatformRevSharePct,
-      antiAbuse: { ...globalPolicy.defaultAntiAbuse },
+      defaultMaxEntryFeeUsd: String(globalPolicy.defaultMaxEntryFeeUsd),
+      defaultMaxRakePct: String(globalPolicy.defaultMaxRakePct),
+      defaultStartingBalanceUsd: String(globalPolicy.defaultStartingBalanceUsd),
+      eloBaseline: String(globalPolicy.eloBaseline),
+      eloKFactor: String(globalPolicy.eloKFactor),
+      defaultPlatformRevSharePct: String(globalPolicy.defaultPlatformRevSharePct),
+      globalMaxConcurrent: String(battleCaps.globalMaxConcurrent),
+      globalCooldownHours: String(battleCaps.globalCooldownHours),
+      allowCrossChallengeGlobally: arenaState.globalPolicy.allowCrossChallengeGlobally,
+      returnWeight: String(arenaState.globalPolicy.normalizationWeights.returnWeight),
+      drawdownPenalty: String(arenaState.globalPolicy.normalizationWeights.drawdownPenalty),
+      winRateBonus: String(arenaState.globalPolicy.normalizationWeights.winRateBonus),
+      antiAbuse: {
+        ...globalPolicy.defaultAntiAbuse,
+        hedgingCorrelationThresholdPct: String(
+          globalPolicy.defaultAntiAbuse.hedgingCorrelationThresholdPct,
+        ),
+        minHoldSeconds: String(globalPolicy.defaultAntiAbuse.minHoldSeconds),
+        minTradesRequired: String(globalPolicy.defaultAntiAbuse.minTradesRequired),
+      },
     });
-  }, [globalPolicy, battleCaps.updatedAt, isGlobalDirty]);
+  }, [globalPolicy, arenaState.globalPolicy, battleCaps.globalMaxConcurrent, battleCaps.globalCooldownHours, isGlobalDirty]);
 
-  // Local draft for Per-Firm Ceilings — never commit on every keystroke!
+  // Per-Firm Ceilings draft
   const [firmCapDirty, setFirmCapDirty] = useState(false);
   const [firmCapDraft, setFirmCapDraft] = useState<FirmCapDraft>(() => ({
     maxEntryFeeCapUsd: String(activeRow?.config.maxEntryFeeCapUsd ?? 100),
@@ -196,6 +495,344 @@ export function BattleArenaModulePage() {
     setFirmCapDirty(false);
   }, [activeRow?.tenant.id]);
 
+  // Inline Validation: Per-Firm Ceilings
+  const firmCapErrors = useMemo(() => {
+    const errs: Partial<Record<keyof FirmCapDraft, string>> = {};
+    const entryFee = Number(firmCapDraft.maxEntryFeeCapUsd);
+    const rakePct = Number(firmCapDraft.maxRakeCapPct);
+    const revSharePct = Number(firmCapDraft.platformRevSharePct);
+    const capacity = Number(firmCapDraft.maxCustomCapacityCap);
+
+    if (!Number.isFinite(entryFee) || entryFee < 0 || entryFee > 100000) {
+      errs.maxEntryFeeCapUsd = "Enter $0–$100,000.";
+    }
+    if (!Number.isFinite(rakePct) || rakePct < 0 || rakePct > 50) {
+      errs.maxRakeCapPct = "Enter 0%–50%.";
+    }
+    if (!Number.isFinite(revSharePct) || revSharePct < 0 || revSharePct > 50) {
+      errs.platformRevSharePct = "Enter 0%–50%.";
+    }
+    if (!Number.isFinite(capacity) || capacity < 10 || capacity > 10000) {
+      errs.maxCustomCapacityCap = "Enter 10–10,000 seats.";
+    }
+    return errs;
+  }, [firmCapDraft]);
+
+  const hasFirmCapErrors = Object.keys(firmCapErrors).length > 0;
+
+  // Inline Validation: Global Baselines
+  const globalErrors = useMemo(() => {
+    const errs: Record<string, string> = {};
+    const num = (v: string) => Number(v);
+    if (!Number.isFinite(num(globalDraft.defaultMaxEntryFeeUsd)) || num(globalDraft.defaultMaxEntryFeeUsd) < 10 || num(globalDraft.defaultMaxEntryFeeUsd) > 10000) {
+      errs.defaultMaxEntryFeeUsd = "$10–$10,000.";
+    }
+    if (!Number.isFinite(num(globalDraft.defaultMaxRakePct)) || num(globalDraft.defaultMaxRakePct) < 0 || num(globalDraft.defaultMaxRakePct) > 25) {
+      errs.defaultMaxRakePct = "0%–25%.";
+    }
+    if (!Number.isFinite(num(globalDraft.defaultStartingBalanceUsd)) || num(globalDraft.defaultStartingBalanceUsd) < 1000 || num(globalDraft.defaultStartingBalanceUsd) > 1000000) {
+      errs.defaultStartingBalanceUsd = "$1,000–$1,000,000.";
+    }
+    if (!Number.isFinite(num(globalDraft.defaultPlatformRevSharePct)) || num(globalDraft.defaultPlatformRevSharePct) < 0 || num(globalDraft.defaultPlatformRevSharePct) > 100) {
+      errs.defaultPlatformRevSharePct = "0%–100%.";
+    }
+    if (!Number.isFinite(num(globalDraft.eloBaseline)) || num(globalDraft.eloBaseline) < 800 || num(globalDraft.eloBaseline) > 2000) {
+      errs.eloBaseline = "800–2,000.";
+    }
+    if (!Number.isFinite(num(globalDraft.eloKFactor)) || num(globalDraft.eloKFactor) < 8 || num(globalDraft.eloKFactor) > 64) {
+      errs.eloKFactor = "8–64.";
+    }
+    if (!Number.isFinite(num(globalDraft.globalMaxConcurrent)) || num(globalDraft.globalMaxConcurrent) < 10 || num(globalDraft.globalMaxConcurrent) > 10000) {
+      errs.globalMaxConcurrent = "10–10,000.";
+    }
+    if (!Number.isFinite(num(globalDraft.globalCooldownHours)) || num(globalDraft.globalCooldownHours) < 0 || num(globalDraft.globalCooldownHours) > 168) {
+      errs.globalCooldownHours = "0–168h.";
+    }
+    if (!Number.isFinite(num(globalDraft.returnWeight)) || num(globalDraft.returnWeight) < 1 || num(globalDraft.returnWeight) > 50) {
+      errs.returnWeight = "1–50.";
+    }
+    if (!Number.isFinite(num(globalDraft.drawdownPenalty)) || num(globalDraft.drawdownPenalty) < 0 || num(globalDraft.drawdownPenalty) > 20) {
+      errs.drawdownPenalty = "0–20.";
+    }
+    if (!Number.isFinite(num(globalDraft.winRateBonus)) || num(globalDraft.winRateBonus) < 0 || num(globalDraft.winRateBonus) > 2) {
+      errs.winRateBonus = "0–2.";
+    }
+    if (!Number.isFinite(num(globalDraft.antiAbuse.hedgingCorrelationThresholdPct)) || num(globalDraft.antiAbuse.hedgingCorrelationThresholdPct) < 50 || num(globalDraft.antiAbuse.hedgingCorrelationThresholdPct) > 99) {
+      errs.hedgingCorrelationThresholdPct = "50%–99%.";
+    }
+    if (!Number.isFinite(num(globalDraft.antiAbuse.minHoldSeconds)) || num(globalDraft.antiAbuse.minHoldSeconds) < 1 || num(globalDraft.antiAbuse.minHoldSeconds) > 300) {
+      errs.minHoldSeconds = "1–300s.";
+    }
+    if (!Number.isFinite(num(globalDraft.antiAbuse.minTradesRequired)) || num(globalDraft.antiAbuse.minTradesRequired) < 1 || num(globalDraft.antiAbuse.minTradesRequired) > 50) {
+      errs.minTradesRequired = "1–50 trades.";
+    }
+    return errs;
+  }, [globalDraft]);
+
+  const hasGlobalErrors = Object.keys(globalErrors).length > 0;
+
+  const sampleNormalizedScore = useMemo(() => {
+    const returnWeight = Number(globalDraft.returnWeight);
+    const drawdownPenalty = Number(globalDraft.drawdownPenalty);
+    const winRateBonus = Number(globalDraft.winRateBonus);
+    return computeNormalizedBattleScore(
+      { returnPct: 4.2, maxDrawdownUsedPct: 1.5, winRatePct: 68 },
+      {
+        returnWeight: Number.isFinite(returnWeight) ? returnWeight : 10,
+        drawdownPenalty: Number.isFinite(drawdownPenalty) ? drawdownPenalty : 3,
+        winRateBonus: Number.isFinite(winRateBonus) ? winRateBonus : 0.15,
+      },
+    );
+  }, [globalDraft.returnWeight, globalDraft.drawdownPenalty, globalDraft.winRateBonus]);
+
+  // Unified Access Requests
+  const unifiedRequests = useMemo<UnifiedAccessRequest[]>(() => {
+    const suiteItems: UnifiedAccessRequest[] = requests.map((r) => ({
+      key: `suite:${r.id}`,
+      source: "suite",
+      id: r.id,
+      tenantId: r.tenantId,
+      tenantName: r.tenantName,
+      requestedBy: r.requestedBy,
+      capabilityLabel:
+        r.requestType === "enable_module"
+          ? "Enable Full Bynix Battles Module"
+          : r.requestType === "enable_sub_module" && r.subModuleId
+            ? `Unlock ${SUB_MODULE_LABELS[r.subModuleId]}`
+            : r.requestType === "raise_entry_cap"
+              ? `Raise Entry Cap → $${r.requestedValue ?? 0}`
+              : `Raise Capacity Cap → ${r.requestedValue ?? 0} seats`,
+      justification: r.justification,
+      status: r.status,
+      createdAt: r.createdAt,
+      reviewedBy: r.reviewedBy,
+      reviewedAt: r.reviewedAt,
+      reviewNote: r.reviewNote,
+      raw: r,
+    }));
+
+    const arenaItems: UnifiedAccessRequest[] = arenaState.accessRequests.map((r) => ({
+      key: `arena:${r.id}`,
+      source: "arena",
+      id: r.id,
+      tenantId: r.tenantId,
+      tenantName: r.tenantName,
+      requestedBy: r.requestedBy,
+      capabilityLabel:
+        r.requestedCapability === "unlock_cross_challenge"
+          ? `Unlock Cross-Challenge Duels${r.requestedCapUsd ? ` ($${r.requestedCapUsd} cap)` : ""}`
+          : r.requestedCapability === "raise_stake_cap"
+            ? `Raise PvP Stake Cap → $${r.requestedCapUsd ?? 0}`
+            : "Provision PvP Duel Engine",
+      justification: r.justification,
+      status: r.status,
+      createdAt: r.requestedAt,
+      reviewedBy: r.decidedBy,
+      reviewedAt: r.decidedAt,
+      reviewNote: r.decisionNote,
+      raw: r,
+    }));
+
+    return [...suiteItems, ...arenaItems].sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+  }, [requests, arenaState.accessRequests]);
+
+  const filteredRequests = useMemo(() => {
+    const q = reqSearch.trim().toLowerCase();
+    return unifiedRequests.filter((r) => {
+      if (reqStatusFilter !== "all" && r.status !== reqStatusFilter) return false;
+      if (reqSourceFilter !== "all" && r.source !== reqSourceFilter) return false;
+      if (
+        q &&
+        !r.tenantName.toLowerCase().includes(q) &&
+        !r.capabilityLabel.toLowerCase().includes(q) &&
+        !r.justification.toLowerCase().includes(q) &&
+        !r.requestedBy.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [unifiedRequests, reqSearch, reqStatusFilter, reqSourceFilter]);
+
+  const pendingRequests = filteredRequests.filter((r) => r.status === "pending");
+  const historicalRequests = filteredRequests.filter((r) => r.status !== "pending");
+
+  // Metrics
+  const escrowTotals = useMemo(() => {
+    return arenaState.escrowLedger.reduce(
+      (acc, e) => {
+        if (e.status === "held") acc.held += e.amountUsd;
+        if (e.type === "payout_released") acc.payouts += e.amountUsd;
+        if (e.type === "rake_collected") acc.rake += e.amountUsd;
+        if (e.status === "refunded") acc.refunded += e.amountUsd;
+        return acc;
+      },
+      { held: 0, payouts: 0, rake: 0, refunded: 0 },
+    );
+  }, [arenaState.escrowLedger]);
+
+  const metrics = useMemo(() => {
+    const provisionedFirms = tenantRows.filter((r) => r.config.moduleProvisioned).length;
+    const totalSubSeats = tenantRows.reduce((sum, r) => sum + r.provisionedCount, 0);
+    const pendingReqs = unifiedRequests.filter((r) => r.status === "pending").length;
+    const liveTournaments = tournaments.filter((t) => t.status === "live").length;
+    const liveRooms = arenaRooms.filter((r) => r.status === "live").length;
+    const liveMatches = arenaState.matches.filter((m) => m.status === "live").length;
+    const livePrizePoolUsd = tournaments
+      .filter((t) => t.status === "live")
+      .reduce((sum, t) => sum + t.prizePoolUsd, 0);
+    const openFlags = integrityFlags.filter((f) => f.status === "open").length;
+    const flaggedMatches = arenaState.matches.filter((m) => m.status === "flagged").length;
+    return {
+      provisionedFirms,
+      totalSubSeats,
+      pendingReqs,
+      liveCompetitions: liveTournaments + liveRooms + liveMatches,
+      liveTournaments,
+      liveRooms,
+      liveMatches,
+      totalPoolAndEscrow: livePrizePoolUsd + escrowTotals.held + wallet.escrowedUsd,
+      livePrizePoolUsd,
+      openFlags,
+      flaggedMatches,
+      integrityAndDisputes: openFlags + flaggedMatches,
+    };
+  }, [tenantRows, unifiedRequests, tournaments, arenaRooms, arenaState.matches, integrityFlags, escrowTotals.held, wallet.escrowedUsd]);
+
+  // Oversight filtered collections
+  const filteredTournaments = useMemo(() => {
+    const q = oversightSearch.trim().toLowerCase();
+    return tournaments.filter((t) => {
+      if (oversightTenantFilter !== "all" && t.tenantId !== oversightTenantFilter) return false;
+      if (tournamentStatusFilter !== "all" && t.status !== tournamentStatusFilter) return false;
+      if (
+        q &&
+        !t.title.toLowerCase().includes(q) &&
+        !t.id.toLowerCase().includes(q) &&
+        !t.tier.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [tournaments, oversightTenantFilter, tournamentStatusFilter, oversightSearch]);
+
+  const filteredRooms = useMemo(() => {
+    const q = oversightSearch.trim().toLowerCase();
+    return arenaRooms.filter((r) => {
+      if (oversightTenantFilter !== "all" && r.tenantId !== oversightTenantFilter) return false;
+      if (
+        q &&
+        !r.title.toLowerCase().includes(q) &&
+        !r.partyCode.toLowerCase().includes(q) &&
+        !r.id.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [arenaRooms, oversightTenantFilter, oversightSearch]);
+
+  const filteredMatches = useMemo(() => {
+    const q = oversightSearch.trim().toLowerCase();
+    return arenaState.matches.filter((m) => {
+      if (oversightTenantFilter !== "all" && m.tenantId !== oversightTenantFilter) return false;
+      if (matchStatusFilter !== "all" && m.status !== matchStatusFilter) return false;
+      if (
+        q &&
+        !m.title.toLowerCase().includes(q) &&
+        !m.id.toLowerCase().includes(q) &&
+        !m.challenger.handle.toLowerCase().includes(q) &&
+        !(m.opponent?.handle.toLowerCase().includes(q) ?? false)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [arenaState.matches, oversightTenantFilter, matchStatusFilter, oversightSearch]);
+
+  const filteredEscrow = useMemo(() => {
+    const q = oversightSearch.trim().toLowerCase();
+    return arenaState.escrowLedger.filter((e) => {
+      if (oversightTenantFilter !== "all" && e.tenantId !== oversightTenantFilter) return false;
+      if (
+        q &&
+        !e.battleId.toLowerCase().includes(q) &&
+        !e.traderName.toLowerCase().includes(q) &&
+        !e.note.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [arenaState.escrowLedger, oversightTenantFilter, oversightSearch]);
+
+  const filteredFlags = useMemo(() => {
+    const q = oversightSearch.trim().toLowerCase();
+    return integrityFlags.filter((f) => {
+      if (oversightTenantFilter !== "all" && f.tenantId !== oversightTenantFilter) return false;
+      if (flagStatusFilter !== "all" && f.status !== flagStatusFilter) return false;
+      if (
+        q &&
+        !f.traderHandle.toLowerCase().includes(q) &&
+        !f.battleTitle.toLowerCase().includes(q) &&
+        !f.accountCode.toLowerCase().includes(q) &&
+        !f.ruleTriggered.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [integrityFlags, oversightTenantFilter, flagStatusFilter, oversightSearch]);
+
+  const withdrawalTransactions = useMemo(
+    () => wallet.transactions.filter((tx) => tx.type === "withdrawal"),
+    [wallet.transactions],
+  );
+
+  // Unified Audit Stream
+  const auditRows = useMemo<AuditDisplayRow[]>(() => {
+    const liveMatches: AuditDisplayRow[] = consoleState.audit
+      .filter((entry) => {
+        const action = entry.action.toLowerCase();
+        const target = (entry.target ?? "").toLowerCase();
+        return (
+          action.startsWith("battles.") ||
+          action.startsWith("arena.") ||
+          action.startsWith("firm_battles.") ||
+          target.includes("battle")
+        );
+      })
+      .map((entry) => ({
+        id: entry.id,
+        at: typeof entry.at === "number" ? new Date(entry.at).toISOString() : String(entry.at),
+        actor: entry.actor,
+        action: entry.action,
+        target: entry.target ?? "—",
+        severity: entry.severity,
+        detail: entry.detail ?? "",
+        source: "live" as const,
+      }));
+    const merged = [...liveMatches, ...BASELINE_BATTLE_AUDIT_ROWS];
+    const q = auditSearch.trim().toLowerCase();
+    return merged.filter((row) => {
+      if (auditSeverityFilter !== "all" && row.severity !== auditSeverityFilter) return false;
+      if (
+        q &&
+        !row.action.toLowerCase().includes(q) &&
+        !row.actor.toLowerCase().includes(q) &&
+        !row.target.toLowerCase().includes(q) &&
+        !row.detail.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [consoleState.audit, auditSearch, auditSeverityFilter]);
+
+  // Handlers
   const updateGlobalDraft = (updater: (prev: typeof globalDraft) => typeof globalDraft) => {
     if (isReadOnly) return;
     setGlobalDraft(updater);
@@ -208,36 +845,34 @@ export function BattleArenaModulePage() {
     setFirmCapDirty(true);
   };
 
-  const metrics = useMemo(() => {
-    const provisionedFirms = tenantRows.filter((r) => r.config.moduleProvisioned).length;
-    const totalSubSeats = tenantRows.reduce((sum, r) => sum + r.provisionedCount, 0);
-    const pendingReqs = requests.filter((r) => r.status === "pending").length;
-    const openFlags = integrityFlags.filter((f) => f.status === "open").length;
-    return { provisionedFirms, totalSubSeats, pendingReqs, openFlags };
-  }, [tenantRows, requests, integrityFlags]);
-
-  const pendingRequests = requests.filter((r) => r.status === "pending");
-  const historicalRequests = requests.filter((r) => r.status !== "pending");
-
   const requestToggleGlobalMaster = (nextEnabled: boolean) => {
     if (isReadOnly) return;
     setPendingAction({
       actionKey: "battles.global_update",
       title: nextEnabled ? "Resume Bynix Battles Globally" : "Pause Bynix Battles Globally",
       consequence: nextEnabled
-        ? "Restores live access to enabled Battles sub-modules across all provisioned prop firms and trader portals."
-        : "Immediately suspends all tournaments, PvP arena rooms, and trader battle entry points fleet-wide.",
+        ? "Restores live access to enabled Battles sub-modules and Cross-Challenge PvP duels across all provisioned prop firms."
+        : "Immediately suspends all tournaments, PvP arena rooms, duels, and trader battle entry points fleet-wide.",
       blastRadius: [
         `${metrics.provisionedFirms} provisioned prop firm${metrics.provisionedFirms === 1 ? "" : "s"} affected immediately`,
-        `${tournaments.length} fleet tournaments and ${arenaRooms.length} arena rooms impacted`,
-        "Mirrored into Config Ecosystem store and audited",
+        `${tournaments.length} tournaments, ${arenaRooms.length} arena rooms, and ${arenaState.matches.length} PvP duels impacted`,
+        "Synced across Battles Suite, Battle Arena, and Config Ecosystem stores",
       ],
       confirmPhrase: nextEnabled ? undefined : "PAUSE",
       approvalPayload: { patch: { paused: !nextEnabled } },
-      beforeState: { globalBattlesEnabled: globalPolicy.globalBattlesEnabled, paused: battleCaps.paused },
-      afterState: { globalBattlesEnabled: nextEnabled, paused: !nextEnabled },
+      beforeState: {
+        globalBattlesEnabled: globalPolicy.globalBattlesEnabled,
+        globalKillSwitch: arenaState.globalPolicy.globalKillSwitch,
+        paused: battleCaps.paused,
+      },
+      afterState: {
+        globalBattlesEnabled: nextEnabled,
+        globalKillSwitch: !nextEnabled,
+        paused: !nextEnabled,
+      },
       execute: (reason) => {
         updatePlatformBattlesGlobalPolicy({ globalBattlesEnabled: nextEnabled });
+        updatePlatformArenaGlobalPolicy({ globalKillSwitch: !nextEnabled });
         saveBattleGlobalCaps({ paused: !nextEnabled }, actor, reason);
         recordAudit({
           actor,
@@ -250,7 +885,7 @@ export function BattleArenaModulePage() {
           title: nextEnabled ? "Bynix Battles active globally" : "Bynix Battles paused globally",
           description: nextEnabled
             ? "Provisioned prop firms and traders have live access to enabled sub-modules."
-            : "All tournaments, arena rooms, and trader battle entry points are suspended.",
+            : "All tournaments, arena rooms, duels, and trader entry points are suspended.",
         });
       },
     });
@@ -266,6 +901,11 @@ export function BattleArenaModulePage() {
           : applyBattlesPreset("starter")
         : cfg.provisionedSubModules,
     });
+    updatePlatformTenantArenaConfig(
+      cfg.tenantId,
+      { platformProvisioned: nextProvisioned, platformLocked: !nextProvisioned },
+      cfg.tenantName,
+    );
     recordAudit({
       actor,
       action: nextProvisioned ? "battles.tenant_module_enabled" : "battles.tenant_module_revoked",
@@ -327,6 +967,15 @@ export function BattleArenaModulePage() {
       provisionedSubModules: presetMap,
       ...capDefaults,
     });
+    updatePlatformTenantArenaConfig(
+      cfg.tenantId,
+      {
+        platformProvisioned: true,
+        platformLocked: false,
+        maxEntryFeeUsdCap: capDefaults.maxEntryFeeCapUsd,
+      },
+      cfg.tenantName,
+    );
     setFirmCapDraft((prev) => ({
       ...prev,
       maxEntryFeeCapUsd: String(capDefaults.maxEntryFeeCapUsd),
@@ -347,33 +996,84 @@ export function BattleArenaModulePage() {
     });
   };
 
-  const handleRequestSaveFirmCaps = (cfg: TenantBattlesSuiteConfig) => {
+  const handleToggleCrossChallenge = (
+    cfg: TenantBattleArenaConfig,
+    nextVal: boolean,
+  ) => {
     if (isReadOnly) return;
-    const entryFee = Number(firmCapDraft.maxEntryFeeCapUsd);
-    const rakePct = Number(firmCapDraft.maxRakeCapPct);
-    const revSharePct = Number(firmCapDraft.platformRevSharePct);
-    const capacity = Number(firmCapDraft.maxCustomCapacityCap);
+    updatePlatformTenantArenaConfig(
+      cfg.tenantId,
+      { allowCrossChallengeByPlatform: nextVal },
+      cfg.tenantName,
+    );
+    setTenantFlagOverride(
+      "battle-arena.cross-challenge",
+      cfg.tenantId,
+      nextVal,
+      actor,
+      `${nextVal ? "Unlocked" : "Locked"} Cross-Challenge Open Battles from Bynix Battles console`,
+    );
+    recordAudit({
+      actor,
+      action: nextVal ? "arena.cross_challenge_cleared" : "arena.cross_challenge_locked",
+      target: cfg.tenantId,
+      tenantId: cfg.tenantId,
+      severity: nextVal ? "info" : "warning",
+      detail: `${nextVal ? "Cleared" : "Locked"} Cross-Challenge PvP duels for ${cfg.tenantName} (synced to feature flag battle-arena.cross-challenge).`,
+    });
+    toast({
+      title: `Cross-Challenge ${nextVal ? "cleared" : "locked"}`,
+      description: `${cfg.tenantName} updated and synced with feature flag battle-arena.cross-challenge.`,
+    });
+  };
 
-    if (
-      !Number.isFinite(entryFee) || entryFee < 0 ||
-      !Number.isFinite(rakePct) || rakePct < 0 || rakePct > 50 ||
-      !Number.isFinite(revSharePct) || revSharePct < 0 || revSharePct > 50 ||
-      !Number.isFinite(capacity) || capacity < 10 || capacity > 10000
-    ) {
+  const handleToggleStakeMode = (
+    cfg: TenantBattleArenaConfig,
+    mode: BattleStakeMode,
+  ) => {
+    if (isReadOnly) return;
+    const exists = cfg.allowedStakeModes.includes(mode);
+    const nextModes = exists
+      ? cfg.allowedStakeModes.filter((m) => m !== mode)
+      : [...cfg.allowedStakeModes, mode];
+    if (nextModes.length === 0) {
       toast({
-        title: "Invalid ceiling values",
-        description: "Check entry fee (>=0), rake/rev-share (0-50%), and seat capacity (10-10000).",
+        title: "At least one stake mode required",
+        description: "Keep at least one stake mode allowed for this tenant.",
         variant: "destructive",
       });
       return;
     }
+    updatePlatformTenantArenaConfig(
+      cfg.tenantId,
+      { allowedStakeModes: nextModes },
+      cfg.tenantName,
+    );
+    recordAudit({
+      actor,
+      action: "arena.stake_modes_updated",
+      target: cfg.tenantId,
+      tenantId: cfg.tenantId,
+      severity: "info",
+      detail: `Set allowed PvP stake modes for ${cfg.tenantName}: ${nextModes.join(", ")}.`,
+    });
+    toast({
+      title: "Stake modes updated",
+      description: `${cfg.tenantName}: ${nextModes.join(", ")}.`,
+    });
+  };
 
-    const nextEntry = Math.round(entryFee);
-    const nextCap = Math.round(capacity);
+  const handleRequestSaveFirmCaps = (cfg: TenantBattlesSuiteConfig) => {
+    if (isReadOnly || hasFirmCapErrors) return;
+    const nextEntry = Math.round(Number(firmCapDraft.maxEntryFeeCapUsd));
+    const rakePct = Number(firmCapDraft.maxRakeCapPct);
+    const revSharePct = Number(firmCapDraft.platformRevSharePct);
+    const nextCap = Math.round(Number(firmCapDraft.maxCustomCapacityCap));
+
     setPendingAction({
       actionKey: "battles.firm_cap",
       title: `Save Battle Arena ceilings — ${cfg.tenantName}`,
-      consequence: `Applies updated entry fee, rake, rev-share, and seat capacity ceilings for ${cfg.tenantName} and persists to Config Ecosystem store.`,
+      consequence: `Applies updated entry fee, rake, rev-share, and seat capacity ceilings for ${cfg.tenantName} and syncs to Battle Arena & Config Ecosystem stores.`,
       blastRadius: [
         `Tenant: ${cfg.tenantName} (${cfg.tenantId})`,
         `Seat capacity cap: ${nextCap} seats`,
@@ -400,6 +1100,11 @@ export function BattleArenaModulePage() {
           platformRevSharePct: revSharePct,
           maxCustomCapacityCap: nextCap,
         });
+        updatePlatformTenantArenaConfig(
+          cfg.tenantId,
+          { maxEntryFeeUsdCap: nextEntry, platformRevSharePct: revSharePct },
+          cfg.tenantName,
+        );
         saveBattleFirmCap(cfg.tenantId, nextCap, actor, reason);
         setFirmCapDirty(false);
         toast({
@@ -418,98 +1123,162 @@ export function BattleArenaModulePage() {
       maxCustomCapacityCap: String(cfg.maxCustomCapacityCap),
     });
     setFirmCapDirty(false);
+    toast({ title: "Reverted draft ceilings", description: `Restored saved caps for ${cfg.tenantName}.` });
   };
 
   const handleConfirmDecision = () => {
     if (!decisionModal || isReadOnly) return;
-    decideBattlesSubModuleRequest(
-      decisionModal.req.id,
-      decisionModal.decision,
-      actor,
-      decisionNote,
-    );
+    const { req, decision } = decisionModal;
+    const note = decisionNote.trim();
+    if (req.source === "suite") {
+      decideBattlesSubModuleRequest(req.id, decision, actor, note || undefined);
+    } else {
+      decideArenaAccessRequest(req.id, decision, actor, note || undefined);
+      if (decision === "approved" && req.raw.requestedCapability === "unlock_cross_challenge") {
+        setTenantFlagOverride(
+          "battle-arena.cross-challenge",
+          req.tenantId,
+          true,
+          actor,
+          `Approved access request ${req.id}`,
+        );
+      }
+    }
     recordAudit({
       actor,
       action:
-        decisionModal.decision === "approved"
-          ? "battles.request_approved"
-          : "battles.request_declined",
-      target: decisionModal.req.tenantId,
-      tenantId: decisionModal.req.tenantId,
-      severity: decisionModal.decision === "approved" ? "info" : "warning",
-      detail: `${decisionModal.decision === "approved" ? "Approved" : "Declined"} ${decisionModal.req.requestType} request for ${decisionModal.req.tenantName}.`,
+        decision === "approved" ? "battles.request_approved" : "battles.request_declined",
+      target: `${req.tenantId}:${req.id}`,
+      tenantId: req.tenantId,
+      severity: decision === "approved" ? "info" : "warning",
+      detail: `${decision === "approved" ? "Approved" : "Declined"} ${req.source} request ${req.id} (${req.capabilityLabel}) for ${req.tenantName}. ${note}`,
     });
     toast({
-      title:
-        decisionModal.decision === "approved"
-          ? "Request approved & provisioned"
-          : "Request declined",
-      description:
-        decisionModal.decision === "approved"
-          ? `${decisionModal.req.tenantName} now has immediate access in Prop Admin.`
-          : `Declined request from ${decisionModal.req.tenantName}.`,
+      title: decision === "approved" ? "Request approved & unlocked" : "Request declined",
+      description: `${req.tenantName} — ${req.capabilityLabel}.`,
     });
     setDecisionModal(null);
     setDecisionNote("");
   };
 
-  const handleRequestSaveGlobalBaselines = () => {
-    if (isReadOnly) return;
-    const nextEntry = Math.max(0, Number(globalDraft.defaultMaxEntryFeeUsd));
-    const nextRake = Math.max(0, Math.min(25, Number(globalDraft.defaultMaxRakePct)));
-    const nextBal = Math.max(1000, Number(globalDraft.defaultStartingBalanceUsd));
-    const nextEloBase = Math.max(800, Number(globalDraft.eloBaseline));
-    const nextEloK = Math.max(8, Math.min(64, Number(globalDraft.eloKFactor)));
-    const nextRevShare = Math.max(0, Math.min(60, Number(globalDraft.defaultPlatformRevSharePct)));
+  const handleRequestSaveGlobalPolicy = () => {
+    if (isReadOnly || hasGlobalErrors) return;
+    const nextEntry = Math.round(Number(globalDraft.defaultMaxEntryFeeUsd));
+    const nextRake = Number(globalDraft.defaultMaxRakePct);
+    const nextBalance = Math.round(Number(globalDraft.defaultStartingBalanceUsd));
+    const nextEloBase = Math.round(Number(globalDraft.eloBaseline));
+    const nextEloK = Math.round(Number(globalDraft.eloKFactor));
+    const nextRevShare = Number(globalDraft.defaultPlatformRevSharePct);
+    const nextConcurrent = Math.round(Number(globalDraft.globalMaxConcurrent));
+    const nextCooldown = Math.round(Number(globalDraft.globalCooldownHours));
+    const nextReturnW = Number(globalDraft.returnWeight);
+    const nextDdPen = Number(globalDraft.drawdownPenalty);
+    const nextWinBonus = Number(globalDraft.winRateBonus);
+    const nextHedgePct = Math.round(Number(globalDraft.antiAbuse.hedgingCorrelationThresholdPct));
+    const nextMinHold = Math.round(Number(globalDraft.antiAbuse.minHoldSeconds));
+    const nextMinTrades = Math.round(Number(globalDraft.antiAbuse.minTradesRequired));
+
+    const capPatch = {
+      globalMaxConcurrent: nextConcurrent,
+      globalEntryCapUsd: nextEntry,
+      globalCooldownHours: nextCooldown,
+    };
 
     setPendingAction({
       actionKey: "battles.global_update",
       title: "Save Global Bynix Battles Baselines",
       consequence:
-        "Propagates updated commercial ceilings, ELO K-factor, and mandatory anti-abuse defaults across all tenants.",
+        "Commits platform-wide competition economy, concurrency, cooldown, Cross-Challenge normalization weights, and anti-abuse enforcement floors across all prop firms.",
       blastRadius: [
-        `${metrics.provisionedFirms} provisioned prop firm(s)`,
-        "Mirrors entry cap into Config Ecosystem store",
+        `Applies to ${metrics.provisionedFirms} provisioned prop firm${metrics.provisionedFirms === 1 ? "" : "s"}`,
+        `Max entry $${nextEntry} · Concurrent ${nextConcurrent} · Cooldown ${nextCooldown}h`,
+        `Min hold ${nextMinHold}s · Min trades ${nextMinTrades} · Hedge ${nextHedgePct}%`,
       ],
-      approvalPayload: {
-        patch: {
-          globalEntryCapUsd: nextEntry,
-        },
-      },
+      approvalPayload: { patch: capPatch },
       beforeState: {
         defaultMaxEntryFeeUsd: globalPolicy.defaultMaxEntryFeeUsd,
         defaultMaxRakePct: globalPolicy.defaultMaxRakePct,
-        defaultStartingBalanceUsd: globalPolicy.defaultStartingBalanceUsd,
-        eloBaseline: globalPolicy.eloBaseline,
-        eloKFactor: globalPolicy.eloKFactor,
-        defaultPlatformRevSharePct: globalPolicy.defaultPlatformRevSharePct,
+        globalMaxConcurrent: battleCaps.globalMaxConcurrent,
+        globalCooldownHours: battleCaps.globalCooldownHours,
+        allowCrossChallengeGlobally: arenaState.globalPolicy.allowCrossChallengeGlobally,
+        minHoldSeconds: globalPolicy.defaultAntiAbuse.minHoldSeconds,
+        minTradesRequired: globalPolicy.defaultAntiAbuse.minTradesRequired,
       },
       afterState: {
         defaultMaxEntryFeeUsd: nextEntry,
         defaultMaxRakePct: nextRake,
-        defaultStartingBalanceUsd: nextBal,
-        eloBaseline: nextEloBase,
-        eloKFactor: nextEloK,
-        defaultPlatformRevSharePct: nextRevShare,
+        globalMaxConcurrent: nextConcurrent,
+        globalCooldownHours: nextCooldown,
+        allowCrossChallengeGlobally: globalDraft.allowCrossChallengeGlobally,
+        minHoldSeconds: nextMinHold,
+        minTradesRequired: nextMinTrades,
       },
       execute: (reason) => {
         updatePlatformBattlesGlobalPolicy({
           defaultMaxEntryFeeUsd: nextEntry,
           defaultMaxRakePct: nextRake,
-          defaultStartingBalanceUsd: nextBal,
+          defaultStartingBalanceUsd: nextBalance,
           eloBaseline: nextEloBase,
           eloKFactor: nextEloK,
           defaultPlatformRevSharePct: nextRevShare,
-          defaultAntiAbuse: globalDraft.antiAbuse,
+          defaultAntiAbuse: {
+            crossAccountHedgingDetection: globalDraft.antiAbuse.crossAccountHedgingDetection,
+            hedgingCorrelationThresholdPct: nextHedgePct,
+            sybilOneEntryPerUserDeviceIp: globalDraft.antiAbuse.sybilOneEntryPerUserDeviceIp,
+            latencyArbitrageTickScalpGuard: globalDraft.antiAbuse.latencyArbitrageTickScalpGuard,
+            minHoldSeconds: nextMinHold,
+            minimumActivityRequirement: globalDraft.antiAbuse.minimumActivityRequirement,
+            minTradesRequired: nextMinTrades,
+            mandatoryEndOfMatchAutoFlatten: globalDraft.antiAbuse.mandatoryEndOfMatchAutoFlatten,
+          },
         });
-        saveBattleGlobalCaps({ globalEntryCapUsd: nextEntry }, actor, reason);
+        updatePlatformArenaGlobalPolicy({
+          allowCrossChallengeGlobally: globalDraft.allowCrossChallengeGlobally,
+          defaultMaxEntryFeeUsd: nextEntry,
+          maxPlatformRakePct: nextRake,
+          minTradesRequired: nextMinTrades,
+          minHoldSeconds: nextMinHold,
+          normalizationWeights: {
+            returnWeight: nextReturnW,
+            drawdownPenalty: nextDdPen,
+            winRateBonus: nextWinBonus,
+          },
+        });
+        saveBattleGlobalCaps(capPatch, actor, reason);
         setIsGlobalDirty(false);
         toast({
-          title: "Global Battles baselines saved",
-          description: "All ceilings and automated fair-play guardrails propagated across tenants.",
+          title: "Global Battles guardrails saved",
+          description: "Synced across Battles Suite, PvP Duel Arena, and Config Ecosystem stores.",
         });
       },
     });
+  };
+
+  const handleDiscardGlobalPolicy = () => {
+    setIsGlobalDirty(false);
+    setGlobalDraft({
+      defaultMaxEntryFeeUsd: String(globalPolicy.defaultMaxEntryFeeUsd),
+      defaultMaxRakePct: String(globalPolicy.defaultMaxRakePct),
+      defaultStartingBalanceUsd: String(globalPolicy.defaultStartingBalanceUsd),
+      eloBaseline: String(globalPolicy.eloBaseline),
+      eloKFactor: String(globalPolicy.eloKFactor),
+      defaultPlatformRevSharePct: String(globalPolicy.defaultPlatformRevSharePct),
+      globalMaxConcurrent: String(battleCaps.globalMaxConcurrent),
+      globalCooldownHours: String(battleCaps.globalCooldownHours),
+      allowCrossChallengeGlobally: arenaState.globalPolicy.allowCrossChallengeGlobally,
+      returnWeight: String(arenaState.globalPolicy.normalizationWeights.returnWeight),
+      drawdownPenalty: String(arenaState.globalPolicy.normalizationWeights.drawdownPenalty),
+      winRateBonus: String(arenaState.globalPolicy.normalizationWeights.winRateBonus),
+      antiAbuse: {
+        ...globalPolicy.defaultAntiAbuse,
+        hedgingCorrelationThresholdPct: String(
+          globalPolicy.defaultAntiAbuse.hedgingCorrelationThresholdPct,
+        ),
+        minHoldSeconds: String(globalPolicy.defaultAntiAbuse.minHoldSeconds),
+        minTradesRequired: String(globalPolicy.defaultAntiAbuse.minTradesRequired),
+      },
+    });
+    toast({ title: "Discarded unsaved edits" });
   };
 
   const handleResolveFlag = (flagId: string, resolution: "cleared" | "disqualified") => {
@@ -517,14 +1286,97 @@ export function BattleArenaModulePage() {
     resolveIntegrityFlag(flagId, resolution);
     recordAudit({
       actor,
-      action: `battles.integrity_${resolution}`,
+      action: resolution === "cleared" ? "battles.flag_cleared" : "battles.account_disqualified",
       target: flagId,
-      severity: resolution === "disqualified" ? "warning" : "info",
-      detail: `Marked integrity flag ${flagId} as ${resolution}.`,
+      severity: resolution === "cleared" ? "info" : "warning",
+      detail: `Integrity Desk marked flag ${flagId} as ${resolution}.`,
     });
     toast({
-      title: resolution === "disqualified" ? "Account disqualified" : "Flag cleared",
-      description: `Integrity case ${flagId} has been resolved.`,
+      title: resolution === "cleared" ? "Integrity flag cleared" : "Account disqualified",
+      description: `Updated status for flag ${flagId}.`,
+    });
+  };
+
+  const handleSettleMatch = (matchId: string, note: string) => {
+    if (isReadOnly) return;
+    const settled = settleBattleMatch(matchId, undefined, note || undefined);
+    if (!settled) return;
+    recordAudit({
+      actor,
+      action: "arena.match_force_settled",
+      target: matchId,
+      tenantId: settled.tenantId,
+      severity: "warning",
+      detail: `Force settled duel ${matchId}. ${note || ""}`.trim(),
+    });
+    toast({ title: `Match ${matchId} settled`, description: settled.resolutionNote });
+  };
+
+  const handleFlagMatch = (matchId: string, reason: string) => {
+    if (isReadOnly) return;
+    const flagged = flagBattleForReview(matchId, reason);
+    if (!flagged) return;
+    recordAudit({
+      actor,
+      action: "arena.match_flagged",
+      target: matchId,
+      tenantId: flagged.tenantId,
+      severity: "warning",
+      detail: `Frozen escrow & flagged duel ${matchId}: ${reason}`,
+    });
+    toast({ title: `Match ${matchId} flagged`, description: "Escrow frozen pending dispute review." });
+  };
+
+  const handleResolveDispute = (
+    matchId: string,
+    action: "void_refund" | "clear_resume" | "award_challenger" | "award_opponent",
+    note: string,
+  ) => {
+    if (isReadOnly) return;
+    const updated = resolveBattleDispute(matchId, action, note);
+    if (!updated) return;
+    recordAudit({
+      actor,
+      action: `arena.dispute_${action}`,
+      target: matchId,
+      tenantId: updated.tenantId,
+      severity: action === "void_refund" ? "warning" : "info",
+      detail: `Resolved dispute on ${matchId} (${action}): ${note}`,
+    });
+    toast({
+      title: `Dispute resolved — ${matchId}`,
+      description: updated.resolutionNote ?? `Action applied: ${action}.`,
+    });
+  };
+
+  const handleAdvanceWithdrawal = (txId: string, status: "approved" | "paid") => {
+    if (isReadOnly) return;
+    advanceWithdrawalStatus(txId, status);
+    recordAudit({
+      actor,
+      action: `battles.withdrawal_${status}`,
+      target: txId,
+      severity: "info",
+      detail: `Updated Battle Wallet withdrawal ${txId} to ${status}.`,
+    });
+    toast({
+      title: `Withdrawal ${status}`,
+      description: `Transaction ${txId} updated to ${status}.`,
+    });
+  };
+
+  const handleToggleWalletKyc = (verified: boolean) => {
+    if (isReadOnly) return;
+    setBattleWalletKycVerified(verified);
+    recordAudit({
+      actor,
+      action: "battles.wallet_kyc_updated",
+      target: "battle-wallet",
+      severity: "info",
+      detail: `Set Battle Wallet KYC verification status to ${verified ? "verified" : "unverified"}.`,
+    });
+    toast({
+      title: verified ? "Battle Wallet KYC verified" : "Battle Wallet KYC revoked",
     });
   };
 
@@ -533,1010 +1385,2113 @@ export function BattleArenaModulePage() {
       tenantRows,
       [
         { key: "tenantId", header: "Tenant ID", value: (r) => r.tenant.id },
-        { key: "tenantName", header: "Firm Name", value: (r) => r.tenant.name },
-        { key: "provisioned", header: "Module Provisioned", value: (r) => (r.config.moduleProvisioned ? "Yes" : "No") },
-        { key: "subModules", header: "Provisioned Sub-Modules", value: (r) => r.provisionedCount },
-        { key: "firmLive", header: "Live for Traders", value: (r) => r.firmLiveCount },
-        { key: "maxEntry", header: "Max Entry Fee ($)", value: (r) => r.config.maxEntryFeeCapUsd },
-        { key: "maxRake", header: "Max Rake (%)", value: (r) => r.config.maxRakeCapPct },
-        { key: "revShare", header: "Platform Rev-Share (%)", value: (r) => r.config.platformRevSharePct },
-        { key: "maxSeats", header: "Max Capacity", value: (r) => r.config.maxCustomCapacityCap },
+        { key: "tenantName", header: "Prop Firm", value: (r) => r.tenant.name },
+        { key: "provisioned", header: "Provisioned", value: (r) => (r.config.moduleProvisioned ? "Yes" : "No") },
+        { key: "crossChallenge", header: "Cross-Challenge", value: (r) => (r.arenaConfig.allowCrossChallengeByPlatform ? "Yes" : "No") },
+        { key: "firmEnabled", header: "Firm Live", value: (r) => (r.config.firmEnabledForTraders ? "Yes" : "No") },
+        { key: "subModulesProvisioned", header: "Sub-Modules Provisioned", value: (r) => r.provisionedCount },
+        { key: "subModulesLive", header: "Sub-Modules Live", value: (r) => r.firmLiveCount },
+        { key: "maxEntryFeeCapUsd", header: "Max Entry Cap ($)", value: (r) => r.config.maxEntryFeeCapUsd },
+        { key: "maxRakeCapPct", header: "Max Rake Cap (%)", value: (r) => r.config.maxRakeCapPct },
+        { key: "platformRevSharePct", header: "Platform Rev Share (%)", value: (r) => r.config.platformRevSharePct },
+        { key: "maxCustomCapacityCap", header: "Seat Capacity Cap", value: (r) => r.config.maxCustomCapacityCap },
       ],
-      `battle-arena-matrix-${new Date().toISOString().slice(0, 10)}.csv`,
+      "battle-arena-governance.csv",
     );
+  };
+
+  const handleExportJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      globalPolicy,
+      arenaGlobalPolicy: arenaState.globalPolicy,
+      battleCaps,
+      tenants: tenantRows.map((r) => ({
+        tenantId: r.tenant.id,
+        tenantName: r.tenant.name,
+        suiteConfig: r.config,
+        arenaConfig: r.arenaConfig,
+      })),
+      summary: metrics,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "battle-arena-governance.json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast({ title: "JSON snapshot exported", description: "battle-arena-governance.json downloaded." });
   };
 
   return (
     <Page>
-      <PageContent className="space-y-6">
-        {/* ══ ZONE 1: Editorial Command Header ══ */}
-        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0 space-y-2">
+      {/* Editorial Command Header */}
+      <div className="mb-4 rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <span
-                role="status"
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-                  !globalPolicy.globalBattlesEnabled
-                    ? "border-rose-600/30 bg-rose-500/10 text-rose-800 dark:border-rose-400/30 dark:bg-rose-400/10 dark:text-rose-300"
-                    : "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    !globalPolicy.globalBattlesEnabled
-                      ? "bg-rose-600 dark:bg-rose-400"
-                      : "bg-emerald-600 dark:bg-emerald-400",
-                  )}
-                />
-                {globalPolicy.globalBattlesEnabled ? "Global Battles Engine Live" : "Global Battles Engine Paused"}
-              </span>
-              {isReadOnly ? (
-                <Badge variant="outline" className="gap-1 text-[10px]">
-                  <Lock className="h-3 w-3" /> Read-only
-                </Badge>
-              ) : null}
-            </div>
-
-            <div>
-              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
-                Bynix Battles — Provisioning &amp; Governance
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                <Swords className="h-4 w-4" />
+              </div>
+              <h1 className="text-lg font-semibold tracking-tight text-foreground">
+                Bynix Battles Governance
               </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Provision the Battles module and its 7 granular sub-modules per prop firm, approve access requests, and enforce cross-firm anti-abuse baselines.
-              </p>
+              <StatusBadge tone={globalPolicy.globalBattlesEnabled ? "success" : "danger"}>
+                {globalPolicy.globalBattlesEnabled ? "Engine Live" : "Engine Paused"}
+              </StatusBadge>
+              <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                {metrics.provisionedFirms}/{tenantRows.length} Firms Provisioned
+              </Badge>
+              <Badge
+                variant={arenaState.globalPolicy.allowCrossChallengeGlobally ? "secondary" : "outline"}
+                className="font-mono text-[10px] uppercase"
+              >
+                Cross-Challenge {arenaState.globalPolicy.allowCrossChallengeGlobally ? "On" : "Off"}
+              </Badge>
             </div>
+            <p className="max-w-3xl text-xs text-muted-foreground">
+              Modular provisioning control plane across the 7-sub-module Bynix Battles Suite and the Cross-Challenge PvP Duel &amp; Escrow Engine. Manage per-firm entitlements, caps, access approvals, global anti-abuse floors, and live integrity disputes.
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1">
-              <span className="text-xs font-medium text-muted-foreground">Global Engine</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/25 px-3 py-1.5">
+              <span className="text-xs font-medium text-foreground">Global Engine</span>
               <Switch
                 checked={globalPolicy.globalBattlesEnabled}
+                onCheckedChange={requestToggleGlobalMaster}
                 disabled={isReadOnly}
-                onCheckedChange={(next) => requestToggleGlobalMaster(next)}
-                aria-label="Global Bynix Battles switch"
+                aria-label="Global Bynix Battles engine switch"
               />
-              <span className="text-xs font-semibold text-foreground">
-                {globalPolicy.globalBattlesEnabled ? "Live" : "Paused"}
-              </span>
             </div>
             <Button
-              variant="outline"
               size="sm"
-              onClick={handleExportCsv}
-              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              disabled={isReadOnly || provisionedFirmOptions.length === 0}
+              onClick={() => setLaunchDrawerOpen(true)}
             >
-              <Download className="h-3.5 w-3.5" /> Export CSV
+              <Plus className="mr-1.5 h-3.5 w-3.5" /> Launch Tournament
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportJson}>
+              <FileJson className="mr-1.5 h-3.5 w-3.5" /> Export JSON
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleExportCsv}>
+              <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
             </Button>
             <Button
               variant="outline"
               size="sm"
               onClick={() => navigate("ai-copilot")}
-              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              className="gap-1.5"
             >
               <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
             </Button>
           </div>
-        </header>
+        </div>
 
-        {!globalPolicy.globalBattlesEnabled && (
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3">
-            <div className="flex items-center gap-3">
-              <AlertTriangle className="h-4 w-4 text-destructive" />
-              <p className="text-sm text-foreground">
-                Bynix Battles is paused globally. Traders across all prop firms see a maintenance lock until resumed.
-              </p>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={isReadOnly}
-              onClick={() => requestToggleGlobalMaster(true)}
-            >
-              Resume Globally
-            </Button>
-          </div>
-        )}
+        {/* Cross-Console Quick Links */}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-3">
+          <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Connected Controls:
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => navigate("module-settings", { module: "battle-arena" })}
+          >
+            <Sliders className="h-3 w-3" /> Module Settings
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => navigate("feature-flags")}
+          >
+            <Flag className="h-3 w-3" /> Feature Flags
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => navigate("abuse-signals")}
+          >
+            <ShieldAlert className="h-3 w-3" /> Abuse Signals
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => navigate("fraud-consortium")}
+          >
+            <AlertTriangle className="h-3 w-3" /> Fraud Consortium
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={() => navigate("approval-center")}
+          >
+            <ShieldCheck className="h-3 w-3" /> Approval Center
+          </Button>
+        </div>
+      </div>
 
-        {/* ══ ZONE 2: 4-Column Executive KPI Strip ══ */}
-        <section
-          aria-label="Battle arena metrics"
-          className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Provisioned Prop Firms</span>
-              <Building2 className="h-4 w-4 shrink-0 text-primary" />
-            </div>
-            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {metrics.provisionedFirms} / {tenantRows.length}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Tenants with Battles enabled
-            </p>
-          </div>
+      {isReadOnly && (
+        <div className="mb-4">
+          <DrawerReadOnlyNotice />
+        </div>
+      )}
 
-          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Active Sub-Module Seats</span>
-              <Layers className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
-            </div>
-            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {metrics.totalSubSeats} / {tenantRows.length * 7}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Granular sub-modules unlocked
-            </p>
-          </div>
+      <PageContent className="space-y-5">
+        {/* 5-Card Interactive KPI Strip */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          {[
+            {
+              label: "Firms Provisioned",
+              value: `${metrics.provisionedFirms} / ${tenantRows.length}`,
+              hint: `${metrics.totalSubSeats} sub-module seats active`,
+              icon: Building2,
+              targetTab: "matrix",
+              accent: "text-foreground",
+            },
+            {
+              label: "Pending Requests",
+              value: String(metrics.pendingReqs),
+              hint: `${requests.filter((r) => r.status === "pending").length} suite · ${arenaState.accessRequests.filter((r) => r.status === "pending").length} duel`,
+              icon: CheckCircle2,
+              targetTab: "requests",
+              accent: metrics.pendingReqs > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground",
+            },
+            {
+              label: "Live Competitions",
+              value: String(metrics.liveCompetitions),
+              hint: `${metrics.liveTournaments} cup · ${metrics.liveRooms} room · ${metrics.liveMatches} duel`,
+              icon: Trophy,
+              targetTab: "oversight",
+              accent: "text-emerald-600 dark:text-emerald-400",
+            },
+            {
+              label: "Prize Pool & Escrow",
+              value: formatUsd(metrics.totalPoolAndEscrow),
+              hint: `${formatUsd(metrics.livePrizePoolUsd)} live · ${formatUsd(escrowTotals.held + wallet.escrowedUsd)} held`,
+              icon: Wallet,
+              targetTab: "oversight",
+              accent: "text-primary",
+            },
+            {
+              label: "Integrity & Disputes",
+              value: String(metrics.integrityAndDisputes),
+              hint: `${metrics.openFlags} open flags · ${metrics.flaggedMatches} frozen duels`,
+              icon: ShieldAlert,
+              targetTab: "oversight",
+              accent: metrics.integrityAndDisputes > 0 ? "text-destructive" : "text-foreground",
+            },
+          ].map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <button
+                key={kpi.label}
+                type="button"
+                onClick={() => {
+                  setActiveTab(kpi.targetTab);
+                  if (kpi.label === "Integrity & Disputes") {
+                    setOversightSection("integrity");
+                  } else if (kpi.label === "Prize Pool & Escrow") {
+                    setOversightSection("duels_escrow");
+                  } else if (kpi.label === "Live Competitions") {
+                    setOversightSection("competitions");
+                  }
+                }}
+                className="group rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/20"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {kpi.label}
+                  </span>
+                  <Icon className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
+                </div>
+                <div className={cn("mt-1.5 font-mono text-xl font-bold tabular-nums", kpi.accent)}>
+                  {kpi.value}
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">{kpi.hint}</div>
+              </button>
+            );
+          })}
+        </div>
 
-          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Pending Access Requests</span>
-              <ShieldCheck className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
-            </div>
-            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {metrics.pendingReqs}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Awaiting Super Admin approval
-            </p>
-          </div>
-
-          <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-            <div className="flex items-start justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Open Anti-Abuse Flags</span>
-              <ShieldAlert
-                className={cn(
-                  "h-4 w-4 shrink-0",
-                  metrics.openFlags > 0
-                    ? "text-rose-700 dark:text-rose-400"
-                    : "text-emerald-700 dark:text-emerald-400",
-                )}
-              />
-            </div>
-            <p className="mt-3 font-mono text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-              {metrics.openFlags}
-            </p>
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Hedging, Sybil &amp; tick-scalp alerts
-            </p>
-          </div>
-        </section>
-
-        <Tabs defaultValue="tenants" className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2 lg:w-auto lg:inline-grid lg:grid-cols-4">
-            <TabsTrigger value="tenants">Prop Firm Sub-Module Matrix</TabsTrigger>
-            <TabsTrigger value="requests">
-              Firm Access Requests ({metrics.pendingReqs})
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-muted/40 p-1">
+            <TabsTrigger value="matrix" className="gap-1.5 text-xs">
+              <Layers className="h-3.5 w-3.5" /> Prop Firm Matrix
             </TabsTrigger>
-            <TabsTrigger value="global">Global & Anti-Abuse Baselines</TabsTrigger>
-            <TabsTrigger value="integrity">
-              Fleet Oversight & Integrity ({metrics.openFlags})
+            <TabsTrigger value="requests" className="gap-1.5 text-xs">
+              <CheckCircle2 className="h-3.5 w-3.5" /> Access Requests
+              {metrics.pendingReqs > 0 && (
+                <Badge variant="secondary" className="ml-1 h-4 px-1.5 font-mono text-[10px]">
+                  {metrics.pendingReqs}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="global" className="gap-1.5 text-xs">
+              <Sliders className="h-3.5 w-3.5" /> Global &amp; Anti-Abuse
+              {isGlobalDirty && (
+                <span className="ml-1 h-1.5 w-1.5 rounded-full bg-amber-500" />
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="oversight" className="gap-1.5 text-xs">
+              <ShieldAlert className="h-3.5 w-3.5" /> Fleet Oversight &amp; Escrow
+              {metrics.integrityAndDisputes > 0 && (
+                <Badge variant="destructive" className="ml-1 h-4 px-1.5 font-mono text-[10px]">
+                  {metrics.integrityAndDisputes}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="audit" className="gap-1.5 text-xs">
+              <History className="h-3.5 w-3.5" /> Audit History
             </TabsTrigger>
           </TabsList>
 
-          {/* TAB 1: PROP FIRM SUB-MODULE PROVISIONING MATRIX */}
-          <TabsContent value="tenants" className="space-y-4">
-            <div className="grid gap-6 lg:grid-cols-12">
-              {/* Left: Prop Firm Directory */}
-              <Card className="lg:col-span-4">
-                <CardHeader className="border-b border-border pb-3">
-                  <h2 className="text-sm font-semibold text-foreground">Prop Firm Tenants</h2>
-                  <p className="text-xs text-muted-foreground">
-                    Select a firm to manage its Battles module & 7 sub-modules.
-                  </p>
-                </CardHeader>
-                <CardContent className="divide-y divide-border p-0">
-                  {tenantRows.map(({ tenant, config, provisionedCount, firmLiveCount }) => {
-                    const isSelected = activeRow?.tenant.id === tenant.id;
-                    return (
-                      <button
-                        key={tenant.id}
-                        type="button"
-                        onClick={() => setSelectedTenantId(tenant.id)}
-                        className={`flex w-full items-center justify-between gap-3 px-4 py-3.5 text-start transition-colors ${
-                          isSelected ? "bg-muted/70" : "hover:bg-muted/40"
-                        }`}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-semibold text-foreground">
-                              {tenant.name}
-                            </span>
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground font-mono tabular-nums">
-                            {config.moduleProvisioned
-                              ? `${provisionedCount}/7 provisioned · ${firmLiveCount}/7 live`
-                              : "Module not provisioned"}
-                          </p>
-                        </div>
-                        <StatusBadge
-                          tone={config.moduleProvisioned ? "success" : "muted"}
-                        >
-                          {config.moduleProvisioned ? "Provisioned" : "Locked"}
-                        </StatusBadge>
-                      </button>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-
-              {/* Right: Granular 7 Sub-Module Provisioning Panel */}
-              {activeRow && (
-                <Card className="lg:col-span-8">
-                  <CardHeader className="border-b border-border pb-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div>
-                        <h2 className="text-base font-semibold text-foreground">
-                          {activeRow.tenant.name} — Battles Entitlements
-                        </h2>
-                        <p className="text-xs text-muted-foreground">
-                          Provision individual sub-modules; Prop Firm Admin can only enable what you unlock here.
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2.5">
-                        <Label htmlFor="firm-module-master" className="text-xs font-medium">
-                          Module Provisioned
-                        </Label>
-                        <Switch
-                          id="firm-module-master"
-                          disabled={isReadOnly}
-                          checked={activeRow.config.moduleProvisioned}
-                          onCheckedChange={(v) => handleToggleFirmModule(activeRow.config, v)}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Bundle Quick Presets */}
-                    <div className="mt-3 flex flex-wrap items-center gap-2 pt-2">
-                      <span className="text-xs font-medium text-muted-foreground">Quick Bundle:</span>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={isReadOnly}
-                        onClick={() => handleApplyPreset(activeRow.config, "starter")}
-                      >
-                        Starter (3 Sub-Modules)
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={isReadOnly}
-                        onClick={() => handleApplyPreset(activeRow.config, "growth")}
-                      >
-                        Growth (5 Sub-Modules)
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="default"
-                        disabled={isReadOnly}
-                        onClick={() => handleApplyPreset(activeRow.config, "full_suite")}
-                      >
-                        Full Bynix Suite (All 7)
-                      </Button>
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="space-y-6 pt-5">
-                    {/* 7 Granular Sub-Modules */}
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                        <span>Sub-Module Entitlements (7 Modules)</span>
-                        <span>Platform Provisioning · Firm Trader State</span>
-                      </div>
-                      <div className="divide-y divide-border rounded-lg border border-border">
-                        {BATTLE_SUB_MODULE_CATALOG.map((meta) => {
-                          const provisioned =
-                            activeRow.config.moduleProvisioned &&
-                            activeRow.config.provisionedSubModules[meta.id];
-                          const firmOn =
-                            provisioned &&
-                            activeRow.config.firmEnabledForTraders &&
-                            activeRow.config.firmEnabledSubModules[meta.id];
-                          return (
-                            <div
-                              key={meta.id}
-                              className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                            >
-                              <div className="min-w-0 space-y-0.5">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm font-medium text-foreground">
-                                    {meta.name}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
-                                    · {meta.category}
-                                  </span>
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                  {meta.description}
-                                </p>
-                                <p className="text-[11px] text-muted-foreground font-mono">
-                                  Trader Surface: {meta.traderSurface}
-                                </p>
-                              </div>
-                              <div className="flex shrink-0 items-center gap-4">
-                                <span
-                                  className={`text-xs font-medium ${
-                                    firmOn
-                                      ? "text-emerald-600 dark:text-emerald-400"
-                                      : provisioned
-                                        ? "text-amber-600 dark:text-amber-400"
-                                        : "text-muted-foreground"
-                                  }`}
-                                >
-                                  {firmOn
-                                    ? "Live for Traders"
-                                    : provisioned
-                                      ? "Unlocked (Firm Off)"
-                                      : "Locked"}
-                                </span>
-                                <Switch
-                                  checked={provisioned}
-                                  disabled={isReadOnly}
-                                  onCheckedChange={(v) =>
-                                    handleToggleFirmSubModule(activeRow.config, meta.id, v)
-                                  }
-                                  aria-label={`Provision ${meta.name} for ${activeRow.tenant.name}`}
-                                />
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Commercial & Safety Ceilings (local draft + Save button — no keystroke clamping) */}
-                    <div className="space-y-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Per-Firm Ceilings &amp; Revenue Share
-                        </h3>
-                        <div className="flex items-center gap-2">
-                          {firmCapDirty ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={isReadOnly}
-                              className="h-7 text-xs"
-                              onClick={() => handleResetFirmCaps(activeRow.config)}
-                            >
-                              Reset
-                            </Button>
-                          ) : null}
-                          <Button
-                            size="sm"
-                            disabled={isReadOnly || !firmCapDirty}
-                            className="h-7 gap-1.5 text-xs"
-                            onClick={() => handleRequestSaveFirmCaps(activeRow.config)}
-                          >
-                            <Save className="h-3 w-3" /> Save Firm Caps
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Max Entry Fee Cap ($)</Label>
-                          <Input
-                            type="number"
-                            disabled={isReadOnly}
-                            className="font-mono tabular-nums"
-                            value={firmCapDraft.maxEntryFeeCapUsd}
-                            onChange={(e) => updateFirmCapField("maxEntryFeeCapUsd", e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Max Firm Rake (%)</Label>
-                          <Input
-                            type="number"
-                            disabled={isReadOnly}
-                            className="font-mono tabular-nums"
-                            value={firmCapDraft.maxRakeCapPct}
-                            onChange={(e) => updateFirmCapField("maxRakeCapPct", e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Platform Rev-Share (%)</Label>
-                          <Input
-                            type="number"
-                            disabled={isReadOnly}
-                            className="font-mono tabular-nums"
-                            value={firmCapDraft.platformRevSharePct}
-                            onChange={(e) => updateFirmCapField("platformRevSharePct", e.target.value)}
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label className="text-xs">Max Host Capacity (Seats)</Label>
-                          <Input
-                            type="number"
-                            disabled={isReadOnly}
-                            className="font-mono tabular-nums"
-                            value={firmCapDraft.maxCustomCapacityCap}
-                            onChange={(e) => updateFirmCapField("maxCustomCapacityCap", e.target.value)}
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Live 7-View Trader Portal Surface Preview */}
-                    <div className="space-y-2.5 border-t border-border pt-5">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          Trader Portal Surface Preview (7 Core Views)
-                        </h3>
-                        <span className="text-[11px] text-muted-foreground font-mono">
-                          Updates live as Platform &amp; Firm toggles change
-                        </span>
-                      </div>
-                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                        {[
-                          {
-                            label: "1. Battles Lobby",
-                            route: "/battles",
-                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.scheduled_tournaments,
-                            live:
-                              activeRow.config.moduleProvisioned &&
-                              activeRow.config.firmEnabledForTraders &&
-                              activeRow.config.provisionedSubModules.scheduled_tournaments &&
-                              activeRow.config.firmEnabledSubModules.scheduled_tournaments,
-                          },
-                          {
-                            label: "2. Trading Arena",
-                            route: "/arena",
-                            unlocked:
-                              activeRow.config.moduleProvisioned &&
-                              (activeRow.config.provisionedSubModules.pvp_arena_duels ||
-                                activeRow.config.provisionedSubModules.squad_battles),
-                            live:
-                              activeRow.config.moduleProvisioned &&
-                              activeRow.config.firmEnabledForTraders &&
-                              ((activeRow.config.provisionedSubModules.pvp_arena_duels &&
-                                activeRow.config.firmEnabledSubModules.pvp_arena_duels) ||
-                                (activeRow.config.provisionedSubModules.squad_battles &&
-                                  activeRow.config.firmEnabledSubModules.squad_battles)),
-                          },
-                          {
-                            label: "3. Web Terminal",
-                            route: "/terminal/:accountId",
-                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.battle_web_terminal,
-                            live:
-                              activeRow.config.moduleProvisioned &&
-                              activeRow.config.firmEnabledForTraders &&
-                              activeRow.config.provisionedSubModules.battle_web_terminal &&
-                              activeRow.config.firmEnabledSubModules.battle_web_terminal,
-                          },
-                          {
-                            label: "4. My Demo Accounts",
-                            route: "/battles?tab=accounts",
-                            unlocked:
-                              activeRow.config.moduleProvisioned &&
-                              (activeRow.config.provisionedSubModules.scheduled_tournaments ||
-                                activeRow.config.provisionedSubModules.pvp_arena_duels),
-                            live:
-                              activeRow.config.moduleProvisioned &&
-                              activeRow.config.firmEnabledForTraders &&
-                              (activeRow.config.firmEnabledSubModules.scheduled_tournaments ||
-                                activeRow.config.firmEnabledSubModules.pvp_arena_duels),
-                          },
-                          {
-                            label: "5. Season Leaders",
-                            route: "/battles?tab=leaders",
-                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.elo_season_leagues,
-                            live:
-                              activeRow.config.moduleProvisioned &&
-                              activeRow.config.firmEnabledForTraders &&
-                              activeRow.config.provisionedSubModules.elo_season_leagues &&
-                              activeRow.config.firmEnabledSubModules.elo_season_leagues,
-                          },
-                          {
-                            label: "6. Host a Battle",
-                            route: "/battles?tab=host",
-                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.community_host_battles,
-                            live:
-                              activeRow.config.moduleProvisioned &&
-                              activeRow.config.firmEnabledForTraders &&
-                              activeRow.config.provisionedSubModules.community_host_battles &&
-                              activeRow.config.firmEnabledSubModules.community_host_battles,
-                          },
-                          {
-                            label: "7. Wallet & Referrals",
-                            route: "/battles?tab=wallet",
-                            unlocked: activeRow.config.moduleProvisioned && activeRow.config.provisionedSubModules.battle_wallet_referrals,
-                            live:
-                              activeRow.config.moduleProvisioned &&
-                              activeRow.config.firmEnabledForTraders &&
-                              activeRow.config.provisionedSubModules.battle_wallet_referrals &&
-                              activeRow.config.firmEnabledSubModules.battle_wallet_referrals,
-                          },
-                        ].map((surface) => (
-                          <div
-                            key={surface.label}
-                            className="flex flex-col justify-between rounded-md border border-border bg-muted/25 px-3 py-2.5"
-                          >
-                            <div>
-                              <p className="text-xs font-semibold text-foreground">{surface.label}</p>
-                              <p className="text-[11px] font-mono text-muted-foreground">{surface.route}</p>
-                            </div>
-                            <div className="mt-2">
-                              <StatusBadge
-                                tone={surface.live ? "success" : surface.unlocked ? "warning" : "muted"}
-                              >
-                                {surface.live ? "Live" : surface.unlocked ? "Firm Off" : "Locked"}
-                              </StatusBadge>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )}
+          {/* ================================================================ */}
+          {/* TAB 1: PROP FIRM PROVISIONING MATRIX                             */}
+          {/* ================================================================ */}
+          <TabsContent value="matrix" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant={matrixViewMode === "configurator" ? "default" : "outline"}
+                  onClick={() => setMatrixViewMode("configurator")}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" /> Firm Configurator
+                </Button>
+                <Button
+                  size="sm"
+                  variant={matrixViewMode === "table" ? "default" : "outline"}
+                  onClick={() => setMatrixViewMode("table")}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  <Table2 className="h-3.5 w-3.5" /> Fleet Matrix Table
+                </Button>
+              </div>
+              <div className="text-xs text-muted-foreground">
+                Showing {filteredFirmRows.length} of {tenantRows.length} prop firm tenants
+              </div>
             </div>
-          </TabsContent>
 
-          {/* TAB 2: FIRM SUB-MODULE ACCESS REQUEST QUEUE */}
-          <TabsContent value="requests" className="space-y-4">
-            <Card>
-              <CardHeader className="border-b border-border pb-3">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Pending Prop Firm Enablement Requests ({pendingRequests.length})
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  Approving a sub-module request immediately unlocks it in the requesting firm&apos;s Prop Admin console.
-                </p>
-              </CardHeader>
-              <CardContent className="divide-y divide-border p-0">
-                {pendingRequests.length === 0 ? (
-                  <div className="px-6 py-10 text-center text-sm text-muted-foreground">
-                    No pending prop firm Battles requests right now.
-                  </div>
-                ) : (
-                  pendingRequests.map((req) => (
-                    <div
-                      key={req.id}
-                      className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-foreground">
-                            {req.tenantName}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            · Requested by {req.requestedBy}
-                          </span>
-                        </div>
-                        <p className="text-xs font-medium text-foreground">
-                          {req.requestType === "enable_module"
-                            ? "Request: Provision Bynix Battles Module (Starter Suite)"
-                            : req.requestType === "enable_sub_module" && req.subModuleId
-                              ? `Request: Unlock Sub-Module — ${SUB_MODULE_LABELS[req.subModuleId]}`
-                              : req.requestType === "raise_entry_cap"
-                                ? `Request: Raise Max Entry Fee Cap to $${req.requestedValue ?? 500}`
-                                : `Request: Raise Custom Battle Capacity to ${req.requestedValue ?? 500} seats`}
-                        </p>
-                        <p className="text-xs text-muted-foreground">{req.justification}</p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={isReadOnly}
-                          onClick={() => {
-                            setDecisionModal({ req, decision: "declined" });
-                            setDecisionNote("");
-                          }}
-                        >
-                          <XCircle className="me-1.5 h-3.5 w-3.5" />
-                          Decline
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={isReadOnly}
-                          onClick={() => {
-                            setDecisionModal({ req, decision: "approved" });
-                            setDecisionNote("Provisioned per firm growth tier.");
-                          }}
-                        >
-                          <CheckCircle2 className="me-1.5 h-3.5 w-3.5" />
-                          Approve &amp; Unlock
-                        </Button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-
-            {historicalRequests.length > 0 && (
+            {matrixViewMode === "table" ? (
               <Card>
                 <CardHeader className="border-b border-border pb-3">
-                  <h3 className="text-sm font-semibold text-foreground">Decided Requests</h3>
-                </CardHeader>
-                <CardContent className="divide-y divide-border p-0">
-                  {historicalRequests.map((req) => (
-                    <div
-                      key={req.id}
-                      className="flex items-center justify-between gap-4 px-5 py-3 text-xs"
-                    >
-                      <div>
-                        <span className="font-semibold text-foreground">{req.tenantName}</span>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          ·{" "}
-                          {req.subModuleId
-                            ? SUB_MODULE_LABELS[req.subModuleId]
-                            : req.requestType.replace(/_/g, " ")}{" "}
-                          · {req.reviewNote}
-                        </span>
-                      </div>
-                      <StatusBadge
-                        tone={req.status === "approved" ? "success" : "danger"}
-                      >
-                        {req.status === "approved" ? "Approved" : "Declined"}
-                      </StatusBadge>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="text-sm font-semibold text-foreground">
+                        Cross-Firm 7-Sub-Module Entitlement Matrix
+                      </h2>
+                      <p className="text-xs text-muted-foreground">
+                        Click any row to open that firm inside the Configurator.
+                      </p>
                     </div>
-                  ))}
+                    <div className="relative w-56">
+                      <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={firmSearch}
+                        onChange={(e) => setFirmSearch(e.target.value)}
+                        placeholder="Filter firms..."
+                        className="h-8 pl-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-[11px]">Prop Firm</TableHead>
+                          <TableHead className="text-center text-[11px]">Module</TableHead>
+                          {BATTLE_SUB_MODULE_CATALOG.map((sm) => (
+                            <TableHead key={sm.id} className="text-center text-[10px]">
+                              {sm.shortName}
+                            </TableHead>
+                          ))}
+                          <TableHead className="text-center text-[10px]">Cross-Chal</TableHead>
+                          <TableHead className="text-right text-[11px]">Entry Cap</TableHead>
+                          <TableHead className="text-right text-[11px]">Rake Cap</TableHead>
+                          <TableHead className="text-right text-[11px]">Seats</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredFirmRows.map((row) => (
+                          <TableRow
+                            key={row.tenant.id}
+                            className="cursor-pointer hover:bg-muted/30"
+                            onClick={() => {
+                              setSelectedTenantId(row.tenant.id);
+                              setMatrixViewMode("configurator");
+                            }}
+                          >
+                            <TableCell>
+                              <div className="text-xs font-semibold text-foreground">{row.tenant.name}</div>
+                              <div className="font-mono text-[10px] text-muted-foreground">{row.tenant.id}</div>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              <StatusBadge tone={row.config.moduleProvisioned ? "success" : "muted"}>
+                                {row.config.moduleProvisioned ? "On" : "Locked"}
+                              </StatusBadge>
+                            </TableCell>
+                            {BATTLE_SUB_MODULE_CATALOG.map((sm) => {
+                              const on = row.config.moduleProvisioned && row.config.provisionedSubModules[sm.id];
+                              return (
+                                <TableCell key={sm.id} className="text-center">
+                                  {on ? (
+                                    <CheckCircle2 className="mx-auto h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                  ) : (
+                                    <Lock className="mx-auto h-3.5 w-3.5 text-muted-foreground/50" />
+                                  )}
+                                </TableCell>
+                              );
+                            })}
+                            <TableCell className="text-center">
+                              <Badge
+                                variant={row.arenaConfig.allowCrossChallengeByPlatform ? "default" : "outline"}
+                                className="text-[10px]"
+                              >
+                                {row.arenaConfig.allowCrossChallengeByPlatform ? "Yes" : "No"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              ${row.config.maxEntryFeeCapUsd}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              {row.config.maxRakeCapPct}%
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              {row.config.maxCustomCapacityCap}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </CardContent>
               </Card>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                {/* Left Firm Selector */}
+                <Card className="lg:col-span-4">
+                  <CardHeader className="space-y-2.5 border-b border-border pb-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-sm font-semibold text-foreground">Prop Firm Tenants</h2>
+                      <Badge variant="outline" className="font-mono text-[10px]">
+                        {filteredFirmRows.length}
+                      </Badge>
+                    </div>
+                    <div className="relative">
+                      <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={firmSearch}
+                        onChange={(e) => setFirmSearch(e.target.value)}
+                        placeholder="Search prop firms..."
+                        className="h-8 pl-8 text-xs"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {(["all", "provisioned", "locked"] as const).map((filter) => (
+                        <Button
+                          key={filter}
+                          size="sm"
+                          variant={firmFilter === filter ? "default" : "outline"}
+                          className="h-6 flex-1 px-2 text-[11px] capitalize"
+                          onClick={() => setFirmFilter(filter)}
+                        >
+                          {filter}
+                        </Button>
+                      ))}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="divide-y divide-border p-0">
+                    {filteredFirmRows.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No prop firms match your search/filter.
+                      </div>
+                    ) : (
+                      filteredFirmRows.map(({ tenant, config, arenaConfig, provisionedCount, firmLiveCount }) => {
+                        const isSelected = activeRow?.tenant.id === tenant.id;
+                        return (
+                          <button
+                            key={tenant.id}
+                            type="button"
+                            onClick={() => setSelectedTenantId(tenant.id)}
+                            className={cn(
+                              "flex w-full items-start justify-between gap-3 px-4 py-3 text-left transition-colors",
+                              isSelected ? "bg-primary/5" : "hover:bg-muted/30",
+                            )}
+                          >
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="truncate text-sm font-semibold text-foreground">
+                                  {tenant.name}
+                                </span>
+                                {isSelected && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                                )}
+                              </div>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                                <span className="font-mono">{tenant.plan}</span>
+                                <span>·</span>
+                                <span className="font-mono tabular-nums">{provisionedCount}/7 prov</span>
+                                {arenaConfig.allowCrossChallengeByPlatform && (
+                                  <Badge variant="outline" className="h-4 px-1 text-[9px]">
+                                    Cross-Chal
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-1">
+                              <StatusBadge tone={config.moduleProvisioned ? "success" : "muted"}>
+                                {config.moduleProvisioned ? "Provisioned" : "Locked"}
+                              </StatusBadge>
+                              <span className="font-mono text-[10px] text-muted-foreground">
+                                {firmLiveCount}/7 firm live
+                              </span>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </CardContent>
+                </Card>
+
+                {/* Right Configurator Detail */}
+                {activeRow && (
+                  <div className="space-y-4 lg:col-span-8">
+                    <Card>
+                      <CardHeader className="border-b border-border pb-4">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h2 className="text-base font-semibold text-foreground">
+                                {activeRow.tenant.name}
+                              </h2>
+                              <StatusBadge tone={activeRow.config.moduleProvisioned ? "success" : "muted"}>
+                                {activeRow.config.moduleProvisioned ? "Provisioned" : "Module Locked"}
+                              </StatusBadge>
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 gap-1 px-1.5 text-[11px]"
+                                onClick={() => navigate("tenant-detail", { id: activeRow.tenant.id })}
+                              >
+                                <ExternalLink className="h-3 w-3" /> Open Tenant
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-6 gap-1 px-1.5 text-[11px]"
+                                onClick={() =>
+                                  navigate("module-settings", {
+                                    module: "battle-arena",
+                                    tenant: activeRow.tenant.id,
+                                  })
+                                }
+                              >
+                                <Sliders className="h-3 w-3" /> Module Settings
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/25 px-3 py-1.5">
+                            <span className="text-xs font-medium">Master Access</span>
+                            <Switch
+                              checked={activeRow.config.moduleProvisioned}
+                              onCheckedChange={(v) => handleToggleFirmModule(activeRow.config, v)}
+                              disabled={isReadOnly}
+                              aria-label={`Provision Bynix Battles for ${activeRow.tenant.name}`}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Effective Policy Status Banner */}
+                        {activeEffectiveSuite && activeEffectiveArena && (
+                          <div
+                            className={cn(
+                              "mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs",
+                              activeEffectiveSuite.moduleEnabled
+                                ? "border-emerald-500/30 bg-emerald-500/5"
+                                : "border-amber-500/30 bg-amber-500/5",
+                            )}
+                          >
+                            <div className="flex items-center gap-2">
+                              {activeEffectiveSuite.moduleEnabled ? (
+                                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                              ) : (
+                                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                              )}
+                              <span>
+                                <strong className="text-foreground">Effective Trader Status: </strong>
+                                {activeEffectiveSuite.moduleEnabled
+                                  ? `Live (${activeRow.firmLiveCount}/7 sub-modules open · PvP Arena ${activeEffectiveArena.arenaAvailable ? "Active" : "Paused"})`
+                                  : activeEffectiveSuite.disabledReason ?? "Disabled"}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              Effective max entry: ${activeEffectiveSuite.maxEntryFeeUsd} · rake: {activeEffectiveSuite.rakePct}%
+                            </span>
+                          </div>
+                        )}
+
+                        {/* Bundle Presets */}
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                            Quick Bundle:
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            disabled={isReadOnly}
+                            onClick={() => handleApplyPreset(activeRow.config, "starter")}
+                          >
+                            Starter (2/7)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            disabled={isReadOnly}
+                            onClick={() => handleApplyPreset(activeRow.config, "growth")}
+                          >
+                            Growth (5/7)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-xs"
+                            disabled={isReadOnly}
+                            onClick={() => handleApplyPreset(activeRow.config, "full_suite")}
+                          >
+                            Full Suite (7/7)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs text-destructive hover:text-destructive"
+                            disabled={isReadOnly || !activeRow.config.moduleProvisioned}
+                            onClick={() => handleToggleFirmModule(activeRow.config, false)}
+                          >
+                            Disable All
+                          </Button>
+                        </div>
+                      </CardHeader>
+
+                      <CardContent className="space-y-5 pt-4">
+                        {/* 7 Sub-Modules */}
+                        <div>
+                          <div className="mb-2.5 flex items-center justify-between">
+                            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                              7 Granular Sub-Modules
+                            </h3>
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              {activeRow.provisionedCount}/7 provisioned
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            {BATTLE_SUB_MODULE_CATALOG.map((sm) => {
+                              const isProv =
+                                activeRow.config.moduleProvisioned &&
+                                activeRow.config.provisionedSubModules[sm.id];
+                              const isFirmLive = isProv && activeRow.config.firmEnabledSubModules[sm.id];
+                              return (
+                                <div
+                                  key={sm.id}
+                                  className={cn(
+                                    "flex items-start justify-between gap-3 rounded-lg border p-3 transition-colors",
+                                    isProv ? "border-primary/25 bg-primary/[0.03]" : "border-border bg-muted/15",
+                                  )}
+                                >
+                                  <div className="min-w-0 space-y-1">
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-xs font-semibold text-foreground">{sm.name}</span>
+                                    </div>
+                                    <p className="text-[11px] leading-snug text-muted-foreground">
+                                      {sm.description}
+                                    </p>
+                                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                      <Badge variant="outline" className="text-[9px] uppercase">
+                                        {sm.category}
+                                      </Badge>
+                                      {isProv ? (
+                                        <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                                          {isFirmLive ? "Firm Live" : "Provisioned (Firm Off)"}
+                                        </span>
+                                      ) : (
+                                        <span className="text-[10px] text-muted-foreground">Locked</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <Switch
+                                    checked={isProv}
+                                    onCheckedChange={(v) =>
+                                      handleToggleFirmSubModule(activeRow.config, sm.id, v)
+                                    }
+                                    disabled={isReadOnly}
+                                    aria-label={`Toggle ${sm.name} for ${activeRow.tenant.name}`}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Cross-Challenge PvP Duel Clearance */}
+                        <div className="rounded-lg border border-border bg-muted/15 p-4">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-foreground">
+                                <Swords className="h-3.5 w-3.5 text-primary" /> Cross-Challenge PvP Duel Clearance
+                              </h3>
+                              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                                Controls whether traders across different challenge tiers can duel each other using normalized scores. Syncs to feature flag <code className="font-mono text-[10px]">battle-arena.cross-challenge</code>.
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-medium">
+                                {activeRow.arenaConfig.allowCrossChallengeByPlatform ? "Cleared" : "Locked"}
+                              </span>
+                              <Switch
+                                checked={activeRow.arenaConfig.allowCrossChallengeByPlatform}
+                                onCheckedChange={(v) => handleToggleCrossChallenge(activeRow.arenaConfig, v)}
+                                disabled={isReadOnly || !activeRow.config.moduleProvisioned}
+                                aria-label={`Cross-Challenge clearance for ${activeRow.tenant.name}`}
+                              />
+                            </div>
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center gap-2">
+                            <span className="text-[11px] font-medium text-muted-foreground">
+                              Allowed Stake Modes:
+                            </span>
+                            {STAKE_MODE_OPTIONS.map((opt) => {
+                              const enabled = activeRow.arenaConfig.allowedStakeModes.includes(opt.id);
+                              return (
+                                <Button
+                                  key={opt.id}
+                                  size="sm"
+                                  variant={enabled ? "default" : "outline"}
+                                  className="h-6 px-2.5 text-[11px]"
+                                  disabled={isReadOnly}
+                                  onClick={() => handleToggleStakeMode(activeRow.arenaConfig, opt.id)}
+                                >
+                                  {opt.label}
+                                </Button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Per-Firm Commercial & Risk Ceilings */}
+                        <div className="space-y-3 rounded-lg border border-border p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                                Per-Firm Commercial &amp; Risk Ceilings
+                              </h3>
+                              <p className="text-[11px] text-muted-foreground">
+                                Changes require justification and sync to Battle Arena &amp; Config Ecosystem stores.
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {firmCapDirty && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 text-xs"
+                                  onClick={() => handleResetFirmCaps(activeRow.config)}
+                                >
+                                  Discard
+                                </Button>
+                              )}
+                              <Button
+                                size="sm"
+                                className="h-7 text-xs"
+                                disabled={isReadOnly || !firmCapDirty || hasFirmCapErrors}
+                                onClick={() => handleRequestSaveFirmCaps(activeRow.config)}
+                              >
+                                <Save className="mr-1.5 h-3 w-3" /> Save Ceilings
+                              </Button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div className="space-y-1">
+                              <Label htmlFor="cap-entry-fee" className="text-[11px]">
+                                Max Entry Cap ($)
+                              </Label>
+                              <Input
+                                id="cap-entry-fee"
+                                type="number"
+                                value={firmCapDraft.maxEntryFeeCapUsd}
+                                onChange={(e) => updateFirmCapField("maxEntryFeeCapUsd", e.target.value)}
+                                disabled={isReadOnly}
+                                className="h-8 font-mono text-xs"
+                              />
+                              {firmCapErrors.maxEntryFeeCapUsd && (
+                                <p className="text-[10px] text-destructive">{firmCapErrors.maxEntryFeeCapUsd}</p>
+                              )}
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label htmlFor="cap-rake" className="text-[11px]">
+                                Max Rake Cap (%)
+                              </Label>
+                              <Input
+                                id="cap-rake"
+                                type="number"
+                                value={firmCapDraft.maxRakeCapPct}
+                                onChange={(e) => updateFirmCapField("maxRakeCapPct", e.target.value)}
+                                disabled={isReadOnly}
+                                className="h-8 font-mono text-xs"
+                              />
+                              {firmCapErrors.maxRakeCapPct && (
+                                <p className="text-[10px] text-destructive">{firmCapErrors.maxRakeCapPct}</p>
+                              )}
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label htmlFor="cap-revshare" className="text-[11px]">
+                                Platform Rev Share (%)
+                              </Label>
+                              <Input
+                                id="cap-revshare"
+                                type="number"
+                                value={firmCapDraft.platformRevSharePct}
+                                onChange={(e) => updateFirmCapField("platformRevSharePct", e.target.value)}
+                                disabled={isReadOnly}
+                                className="h-8 font-mono text-xs"
+                              />
+                              {firmCapErrors.platformRevSharePct && (
+                                <p className="text-[10px] text-destructive">{firmCapErrors.platformRevSharePct}</p>
+                              )}
+                            </div>
+
+                            <div className="space-y-1">
+                              <Label htmlFor="cap-seats" className="text-[11px]">
+                                Max Capacity (Seats)
+                              </Label>
+                              <Input
+                                id="cap-seats"
+                                type="number"
+                                value={firmCapDraft.maxCustomCapacityCap}
+                                onChange={(e) => updateFirmCapField("maxCustomCapacityCap", e.target.value)}
+                                disabled={isReadOnly}
+                                className="h-8 font-mono text-xs"
+                              />
+                              {firmCapErrors.maxCustomCapacityCap && (
+                                <p className="text-[10px] text-destructive">{firmCapErrors.maxCustomCapacityCap}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Trader Portal 7-View Surface Preview */}
+                        <div className="space-y-2 rounded-lg border border-border bg-muted/10 p-3.5">
+                          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            Trader Portal 7-View Surface Preview ({activeRow.tenant.name})
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {BATTLE_SUB_MODULE_CATALOG.map((sm) => {
+                              const live =
+                                activeEffectiveSuite?.moduleEnabled &&
+                                activeEffectiveSuite.subModules[sm.id];
+                              return (
+                                <Badge
+                                  key={sm.id}
+                                  variant={live ? "default" : "outline"}
+                                  className={cn("text-[10px]", !live && "opacity-60")}
+                                >
+                                  {live ? "● " : "○ "}
+                                  {sm.traderSurface}
+                                </Badge>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+              </div>
             )}
           </TabsContent>
 
-          {/* TAB 3: GLOBAL GUARDRAILS & 5 ANTI-ABUSE BASELINES */}
-          <TabsContent value="global" className="space-y-4">
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <CardHeader className="border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <Sliders className="h-4 w-4 text-muted-foreground" />
+          {/* ================================================================ */}
+          {/* TAB 2: UNIFIED FIRM ACCESS REQUESTS                              */}
+          {/* ================================================================ */}
+          <TabsContent value="requests" className="space-y-4">
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
                     <h2 className="text-sm font-semibold text-foreground">
-                      Global Commercial & ELO Parameters
+                      Unified Prop Firm Access Requests ({unifiedRequests.length})
                     </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Combined approval queue from Bynix Battles Suite and Cross-Challenge PvP Duel Arena.
+                    </p>
                   </div>
-                </CardHeader>
-                <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Default Starting Balance ($)</Label>
-                    <Input
-                      type="number"
-                      disabled={isReadOnly}
-                      className="font-mono tabular-nums"
-                      value={globalDraft.defaultStartingBalanceUsd}
-                      onChange={(e) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          defaultStartingBalanceUsd: Number(e.target.value),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Max Entry Fee Ceiling ($)</Label>
-                    <Input
-                      type="number"
-                      disabled={isReadOnly}
-                      className="font-mono tabular-nums"
-                      value={globalDraft.defaultMaxEntryFeeUsd}
-                      onChange={(e) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          defaultMaxEntryFeeUsd: Number(e.target.value),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Max Rake Ceiling (%)</Label>
-                    <Input
-                      type="number"
-                      disabled={isReadOnly}
-                      className="font-mono tabular-nums"
-                      value={globalDraft.defaultMaxRakePct}
-                      onChange={(e) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          defaultMaxRakePct: Number(e.target.value),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Default Platform Rev-Share (%)</Label>
-                    <Input
-                      type="number"
-                      disabled={isReadOnly}
-                      className="font-mono tabular-nums"
-                      value={globalDraft.defaultPlatformRevSharePct}
-                      onChange={(e) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          defaultPlatformRevSharePct: Number(e.target.value),
-                        }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">ELO Starting Baseline</Label>
-                    <Input
-                      type="number"
-                      disabled={isReadOnly}
-                      className="font-mono tabular-nums"
-                      value={globalDraft.eloBaseline}
-                      onChange={(e) =>
-                        updateGlobalDraft((d) => ({ ...d, eloBaseline: Number(e.target.value) }))
-                      }
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">ELO K-Factor</Label>
-                    <Input
-                      type="number"
-                      disabled={isReadOnly}
-                      className="font-mono tabular-nums"
-                      value={globalDraft.eloKFactor}
-                      onChange={(e) =>
-                        updateGlobalDraft((d) => ({ ...d, eloKFactor: Number(e.target.value) }))
-                      }
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <Lock className="h-4 w-4 text-muted-foreground" />
-                    <h2 className="text-sm font-semibold text-foreground">
-                      5 Mandatory Anti-Abuse & Fair-Play Baselines
-                    </h2>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-3.5 pt-5">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        1. Cross-Account Hedging Detection
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Flags opposite-side mirror positions across accounts in the same battle.
-                      </p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative w-48">
+                      <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={reqSearch}
+                        onChange={(e) => setReqSearch(e.target.value)}
+                        placeholder="Search requests..."
+                        className="h-8 pl-8 text-xs"
+                      />
                     </div>
-                    <Switch
-                      disabled={isReadOnly}
-                      checked={globalDraft.antiAbuse.crossAccountHedgingDetection}
-                      onCheckedChange={(v) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          antiAbuse: { ...d.antiAbuse, crossAccountHedgingDetection: v },
-                        }))
+                    <Select
+                      value={reqSourceFilter}
+                      onValueChange={(v) => setReqSourceFilter(v as "all" | "suite" | "arena")}
+                    >
+                      <SelectTrigger className="h-8 w-36 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Sources</SelectItem>
+                        <SelectItem value="suite">Battles Suite</SelectItem>
+                        <SelectItem value="arena">PvP Duel Arena</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Select
+                      value={reqStatusFilter}
+                      onValueChange={(v) =>
+                        setReqStatusFilter(v as "all" | "pending" | "approved" | "declined")
                       }
-                    />
+                    >
+                      <SelectTrigger className="h-8 w-32 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="approved">Approved</SelectItem>
+                        <SelectItem value="declined">Declined</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
+                </div>
+              </CardHeader>
 
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        2. Multi-Account / Sybil Guard
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Enforces 1 active battle seat per user, device fingerprint, and IP subnet.
-                      </p>
+              <CardContent className="space-y-5 pt-4">
+                <div className="space-y-2.5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Pending Review ({pendingRequests.length})
+                  </div>
+                  {pendingRequests.length === 0 ? (
+                    <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center text-xs text-muted-foreground">
+                      No pending access requests matching your filters.
                     </div>
-                    <Switch
-                      disabled={isReadOnly}
-                      checked={globalDraft.antiAbuse.sybilOneEntryPerUserDeviceIp}
-                      onCheckedChange={(v) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          antiAbuse: { ...d.antiAbuse, sybilOneEntryPerUserDeviceIp: v },
-                        }))
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        3. Latency Arbitrage &amp; Tick-Scalp Guard
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Blocks sub-threshold news spikes &amp; enforces min hold ({globalDraft.antiAbuse.minHoldSeconds}s).
-                      </p>
-                    </div>
-                    <Switch
-                      disabled={isReadOnly}
-                      checked={globalDraft.antiAbuse.latencyArbitrageTickScalpGuard}
-                      onCheckedChange={(v) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          antiAbuse: { ...d.antiAbuse, latencyArbitrageTickScalpGuard: v },
-                        }))
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        4. Minimum Activity Requirement
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Requires closed trades before prize qualification ({globalDraft.antiAbuse.minTradesRequired}+ trades).
-                      </p>
-                    </div>
-                    <Switch
-                      disabled={isReadOnly}
-                      checked={globalDraft.antiAbuse.minimumActivityRequirement}
-                      onCheckedChange={(v) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          antiAbuse: { ...d.antiAbuse, minimumActivityRequirement: v },
-                        }))
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        5. Mandatory End-of-Match Auto-Flatten
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        Liquidates all open positions at market when the synchronized clock hits 00:00.
-                      </p>
-                    </div>
-                    <Switch
-                      disabled={isReadOnly}
-                      checked={globalDraft.antiAbuse.mandatoryEndOfMatchAutoFlatten}
-                      onCheckedChange={(v) =>
-                        updateGlobalDraft((d) => ({
-                          ...d,
-                          antiAbuse: { ...d.antiAbuse, mandatoryEndOfMatchAutoFlatten: v },
-                        }))
-                      }
-                    />
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="flex justify-end gap-2">
-              {isGlobalDirty ? (
-                <Button
-                  variant="outline"
-                  disabled={isReadOnly}
-                  onClick={() => setIsGlobalDirty(false)}
-                >
-                  Discard Changes
-                </Button>
-              ) : null}
-              <Button disabled={isReadOnly} onClick={handleRequestSaveGlobalBaselines}>
-                Save Global Baselines
-              </Button>
-            </div>
-          </TabsContent>
-
-          {/* TAB 4: FLEET OVERSIGHT & INTEGRITY DESK */}
-          <TabsContent value="integrity" className="space-y-4">
-            <div className="grid gap-6 lg:grid-cols-2">
-              <Card>
-                <CardHeader className="border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <Trophy className="h-4 w-4 text-muted-foreground" />
-                    <h2 className="text-sm font-semibold text-foreground">
-                      Active Fleet Tournaments ({tournaments.length})
-                    </h2>
-                  </div>
-                </CardHeader>
-                <CardContent className="divide-y divide-border p-0">
-                  {tournaments.map((tr) => (
-                    <div key={tr.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-foreground">{tr.title}</p>
-                        <p className="text-xs text-muted-foreground font-mono tabular-nums">
-                          {tr.participantsCount}/{tr.maxCapacity} seats · ${tr.prizePoolUsd.toLocaleString()} pool ·{" "}
-                          {tr.entryFeeUsd === 0 ? "Free" : `$${tr.entryFeeUsd} entry`}
-                        </p>
-                      </div>
-                      <StatusBadge
-                        tone={tr.status === "live" ? "success" : tr.status === "coming_soon" ? "warning" : "muted"}
+                  ) : (
+                    pendingRequests.map((req) => (
+                      <div
+                        key={req.key}
+                        className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-amber-500/30 bg-amber-500/[0.03] p-4"
                       >
-                        {tr.status.replace("_", " ")}
-                      </StatusBadge>
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader className="border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <Swords className="h-4 w-4 text-muted-foreground" />
-                    <h2 className="text-sm font-semibold text-foreground">
-                      Escalated Anti-Abuse Integrity Flags ({integrityFlags.length})
-                    </h2>
-                  </div>
-                </CardHeader>
-                <CardContent className="divide-y divide-border p-0">
-                  {integrityFlags.map((flag) => (
-                    <div key={flag.id} className="space-y-2 px-4 py-3.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-foreground">
-                          {flag.traderHandle} ·{" "}
-                          <span className="font-mono text-xs text-muted-foreground">
-                            {flag.accountCode}
-                          </span>
-                        </span>
-                        <StatusBadge
-                          tone={
-                            flag.status === "open"
-                              ? "warning"
-                              : flag.status === "cleared"
-                                ? "success"
-                                : "danger"
-                          }
-                        >
-                          {flag.status}
-                        </StatusBadge>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{flag.battleTitle}</p>
-                      <p className="text-xs text-foreground">{flag.evidenceSummary}</p>
-                      {flag.status === "open" && (
-                        <div className="flex items-center gap-2 pt-1">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-foreground">{req.tenantName}</span>
+                            <Badge variant="outline" className="text-[10px]">
+                              {req.source === "suite" ? "Battles Suite" : "PvP Duel Arena"}
+                            </Badge>
+                            <StatusBadge tone="warning">pending</StatusBadge>
+                            <span className="font-mono text-[10px] text-muted-foreground">{req.id}</span>
+                          </div>
+                          <div className="text-xs font-medium text-foreground">{req.capabilityLabel}</div>
+                          <p className="text-xs text-muted-foreground">{req.justification}</p>
+                          <div className="text-[11px] text-muted-foreground">
+                            Requested by {req.requestedBy} · {formatDateTime(req.createdAt)}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
                           <Button
                             size="sm"
                             variant="outline"
                             disabled={isReadOnly}
-                            onClick={() => handleResolveFlag(flag.id, "cleared")}
+                            onClick={() => {
+                              setDecisionModal({ req, decision: "declined" });
+                              setDecisionNote("");
+                            }}
                           >
-                            Clear Account
+                            <XCircle className="mr-1.5 h-3.5 w-3.5" /> Decline
                           </Button>
                           <Button
                             size="sm"
-                            variant="destructive"
                             disabled={isReadOnly}
-                            onClick={() => handleResolveFlag(flag.id, "disqualified")}
+                            onClick={() => {
+                              setDecisionModal({ req, decision: "approved" });
+                              setDecisionNote("");
+                            }}
                           >
-                            Disqualify &amp; Void
+                            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> Approve &amp; Unlock
                           </Button>
                         </div>
-                      )}
-                    </div>
-                  ))}
-                </CardContent>
-              </Card>
-            </div>
+                      </div>
+                    ))
+                  )}
+                </div>
 
+                {historicalRequests.length > 0 && (
+                  <div className="space-y-2.5 border-t border-border pt-4">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Decided History ({historicalRequests.length})
+                    </div>
+                    <div className="divide-y divide-border rounded-lg border border-border">
+                      {historicalRequests.map((req) => (
+                        <div key={req.key} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-foreground">{req.tenantName}</span>
+                              <span className="text-muted-foreground">{req.capabilityLabel}</span>
+                              <Badge variant="outline" className="text-[9px] uppercase">
+                                {req.source}
+                              </Badge>
+                            </div>
+                            {req.reviewNote && (
+                              <div className="text-[11px] text-muted-foreground">Note: {req.reviewNote}</div>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <StatusBadge tone={req.status === "approved" ? "success" : "danger"}>
+                              {req.status}
+                            </StatusBadge>
+                            <span className="text-[10px] text-muted-foreground">
+                              {req.reviewedBy ?? "Admin"} · {req.reviewedAt ? formatDateTime(req.reviewedAt) : ""}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* ================================================================ */}
+          {/* TAB 3: GLOBAL GUARDRAILS, NORMALIZATION & ANTI-ABUSE             */}
+          {/* ================================================================ */}
+          <TabsContent value="global" className="space-y-4">
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Global Competition, Economy &amp; Concurrency Baselines
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Synced across Bynix Battles Suite, PvP Duel Arena, and Config Ecosystem stores.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {isGlobalDirty && (
+                      <Button variant="outline" size="sm" onClick={handleDiscardGlobalPolicy}>
+                        Discard Changes
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      disabled={isReadOnly || !isGlobalDirty || hasGlobalErrors}
+                      onClick={handleRequestSaveGlobalPolicy}
+                    >
+                      <Save className="mr-1.5 h-3.5 w-3.5" /> Save Global Baselines
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="grid grid-cols-2 gap-4 pt-4 sm:grid-cols-4">
+                {[
+                  {
+                    id: "g-entry",
+                    key: "defaultMaxEntryFeeUsd" as const,
+                    label: "Default Max Entry ($)",
+                    hint: "$10–$10,000",
+                  },
+                  {
+                    id: "g-rake",
+                    key: "defaultMaxRakePct" as const,
+                    label: "Default Max Rake (%)",
+                    hint: "0%–25%",
+                  },
+                  {
+                    id: "g-bal",
+                    key: "defaultStartingBalanceUsd" as const,
+                    label: "Starting Balance ($)",
+                    hint: "$1,000–$1,000,000",
+                  },
+                  {
+                    id: "g-rev",
+                    key: "defaultPlatformRevSharePct" as const,
+                    label: "Default Rev Share (%)",
+                    hint: "0%–100%",
+                  },
+                  {
+                    id: "g-elo-base",
+                    key: "eloBaseline" as const,
+                    label: "ELO Baseline",
+                    hint: "800–2,000",
+                  },
+                  {
+                    id: "g-elo-k",
+                    key: "eloKFactor" as const,
+                    label: "ELO K-Factor",
+                    hint: "8–64",
+                  },
+                  {
+                    id: "g-concurrent",
+                    key: "globalMaxConcurrent" as const,
+                    label: "Max Concurrent Battles",
+                    hint: "10–10,000 fleet cap",
+                  },
+                  {
+                    id: "g-cooldown",
+                    key: "globalCooldownHours" as const,
+                    label: "Rematch Cooldown (h)",
+                    hint: "0–168 hours",
+                  },
+                ].map((field) => (
+                  <div key={field.id} className="space-y-1">
+                    <Label htmlFor={field.id} className="text-xs">
+                      {field.label}
+                    </Label>
+                    <Input
+                      id={field.id}
+                      type="number"
+                      value={globalDraft[field.key]}
+                      onChange={(e) =>
+                        updateGlobalDraft((prev) => ({ ...prev, [field.key]: e.target.value }))
+                      }
+                      disabled={isReadOnly}
+                      className="h-8 font-mono text-xs"
+                    />
+                    {globalErrors[field.key] ? (
+                      <p className="text-[10px] text-destructive">{globalErrors[field.key]}</p>
+                    ) : (
+                      <p className="text-[10px] text-muted-foreground">{field.hint}</p>
+                    )}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+
+            {/* Cross-Challenge Normalization Formula */}
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Cross-Challenge Duel Policy &amp; Normalization Formula
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Normalizes duel scoring when traders compete across different account sizes or challenge phases.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-lg border border-border bg-muted/25 px-3 py-1.5">
+                    <span className="text-xs font-medium">Allow Cross-Challenge Globally</span>
+                    <Switch
+                      checked={globalDraft.allowCrossChallengeGlobally}
+                      onCheckedChange={(v) =>
+                        updateGlobalDraft((prev) => ({ ...prev, allowCrossChallengeGlobally: v }))
+                      }
+                      disabled={isReadOnly}
+                      aria-label="Allow Cross-Challenge duels globally"
+                    />
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-4 pt-4 md:grid-cols-4">
+                <div className="space-y-1">
+                  <Label htmlFor="norm-return" className="text-xs">
+                    Return Weight (×)
+                  </Label>
+                  <Input
+                    id="norm-return"
+                    type="number"
+                    step={0.5}
+                    value={globalDraft.returnWeight}
+                    onChange={(e) =>
+                      updateGlobalDraft((prev) => ({ ...prev, returnWeight: e.target.value }))
+                    }
+                    disabled={isReadOnly}
+                    className="h-8 font-mono text-xs"
+                  />
+                  {globalErrors.returnWeight && (
+                    <p className="text-[10px] text-destructive">{globalErrors.returnWeight}</p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="norm-dd" className="text-xs">
+                    Drawdown Penalty (−×)
+                  </Label>
+                  <Input
+                    id="norm-dd"
+                    type="number"
+                    step={0.5}
+                    value={globalDraft.drawdownPenalty}
+                    onChange={(e) =>
+                      updateGlobalDraft((prev) => ({ ...prev, drawdownPenalty: e.target.value }))
+                    }
+                    disabled={isReadOnly}
+                    className="h-8 font-mono text-xs"
+                  />
+                  {globalErrors.drawdownPenalty && (
+                    <p className="text-[10px] text-destructive">{globalErrors.drawdownPenalty}</p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="norm-wr" className="text-xs">
+                    Win Rate Bonus (+×)
+                  </Label>
+                  <Input
+                    id="norm-wr"
+                    type="number"
+                    step={0.05}
+                    value={globalDraft.winRateBonus}
+                    onChange={(e) =>
+                      updateGlobalDraft((prev) => ({ ...prev, winRateBonus: e.target.value }))
+                    }
+                    disabled={isReadOnly}
+                    className="h-8 font-mono text-xs"
+                  />
+                  {globalErrors.winRateBonus && (
+                    <p className="text-[10px] text-destructive">{globalErrors.winRateBonus}</p>
+                  )}
+                </div>
+                <div className="rounded-lg border border-primary/25 bg-primary/5 px-3.5 py-2">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Live Formula Preview
+                  </div>
+                  <div className="mt-0.5 font-mono text-lg font-bold text-primary tabular-nums">
+                    {sampleNormalizedScore.toFixed(1)} pts
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    Sample: +4.2% ret · 1.5% DD · 68% WR
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* 5 Anti-Abuse & Fair-Play Baselines */}
             <Card>
               <CardHeader className="border-b border-border pb-3">
                 <h2 className="text-sm font-semibold text-foreground">
-                  Active PvP & Squad Arena Rooms ({arenaRooms.length})
+                  5 Anti-Abuse &amp; Fair-Play Baselines
                 </h2>
+                <p className="text-xs text-muted-foreground">
+                  Prop firms cannot relax rules below these global platform security floors.
+                </p>
               </CardHeader>
               <CardContent className="divide-y divide-border p-0">
-                {arenaRooms.map((room) => (
-                  <div key={room.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
-                    <div>
-                      <span className="font-semibold text-foreground">{room.title}</span>
-                      <span className="text-muted-foreground font-mono">
-                        {" "}
-                        · Code {room.partyCode} · ${room.entryFeeUsd} entry · ${room.potUsd} pot
-                      </span>
+                {/* Rule 1: Hedging */}
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-xs font-semibold text-foreground">
+                      1. Cross-Account Hedging Detection
                     </div>
-                    <StatusBadge
-                      tone={room.status === "live" ? "success" : "warning"}
-                    >
-                      {room.status}
-                    </StatusBadge>
+                    <p className="text-[11px] text-muted-foreground">
+                      Flags mirrored opposite-side executions exceeding the correlation threshold.
+                    </p>
                   </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-28 space-y-0.5">
+                      <Label htmlFor="aa-hedge-pct" className="text-[10px] text-muted-foreground">
+                        Threshold (%)
+                      </Label>
+                      <Input
+                        id="aa-hedge-pct"
+                        type="number"
+                        value={globalDraft.antiAbuse.hedgingCorrelationThresholdPct}
+                        onChange={(e) =>
+                          updateGlobalDraft((prev) => ({
+                            ...prev,
+                            antiAbuse: {
+                              ...prev.antiAbuse,
+                              hedgingCorrelationThresholdPct: e.target.value,
+                            },
+                          }))
+                        }
+                        disabled={isReadOnly}
+                        className="h-7 font-mono text-xs"
+                      />
+                      {globalErrors.hedgingCorrelationThresholdPct && (
+                        <p className="text-[10px] text-destructive">
+                          {globalErrors.hedgingCorrelationThresholdPct}
+                        </p>
+                      )}
+                    </div>
+                    <Switch
+                      checked={globalDraft.antiAbuse.crossAccountHedgingDetection}
+                      onCheckedChange={(v) =>
+                        updateGlobalDraft((prev) => ({
+                          ...prev,
+                          antiAbuse: { ...prev.antiAbuse, crossAccountHedgingDetection: v },
+                        }))
+                      }
+                      disabled={isReadOnly}
+                      aria-label="Cross-account hedging detection"
+                    />
+                  </div>
+                </div>
+
+                {/* Rule 2: Sybil */}
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-xs font-semibold text-foreground">
+                      2. Sybil One-Entry-Per-User / Device / IP
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Prevents multi-accounting and bracket flooding inside tournaments and squads.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={globalDraft.antiAbuse.sybilOneEntryPerUserDeviceIp}
+                    onCheckedChange={(v) =>
+                      updateGlobalDraft((prev) => ({
+                        ...prev,
+                        antiAbuse: { ...prev.antiAbuse, sybilOneEntryPerUserDeviceIp: v },
+                      }))
+                    }
+                    disabled={isReadOnly}
+                    aria-label="Sybil one entry per user device IP"
+                  />
+                </div>
+
+                {/* Rule 3: Latency Arbitrage / Min Hold Seconds */}
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-xs font-semibold text-foreground">
+                      3. Latency Arbitrage &amp; Tick-Scalp Guard
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Flags rapid fills closed shorter than the global minimum hold duration ({globalDraft.antiAbuse.minHoldSeconds}s).
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-28 space-y-0.5">
+                      <Label htmlFor="aa-min-hold" className="text-[10px] text-muted-foreground">
+                        Min Hold (sec)
+                      </Label>
+                      <Input
+                        id="aa-min-hold"
+                        type="number"
+                        value={globalDraft.antiAbuse.minHoldSeconds}
+                        onChange={(e) =>
+                          updateGlobalDraft((prev) => ({
+                            ...prev,
+                            antiAbuse: { ...prev.antiAbuse, minHoldSeconds: e.target.value },
+                          }))
+                        }
+                        disabled={isReadOnly}
+                        className="h-7 font-mono text-xs"
+                      />
+                      {globalErrors.minHoldSeconds && (
+                        <p className="text-[10px] text-destructive">{globalErrors.minHoldSeconds}</p>
+                      )}
+                    </div>
+                    <Switch
+                      checked={globalDraft.antiAbuse.latencyArbitrageTickScalpGuard}
+                      onCheckedChange={(v) =>
+                        updateGlobalDraft((prev) => ({
+                          ...prev,
+                          antiAbuse: { ...prev.antiAbuse, latencyArbitrageTickScalpGuard: v },
+                        }))
+                      }
+                      disabled={isReadOnly}
+                      aria-label="Latency arbitrage tick scalp guard"
+                    />
+                  </div>
+                </div>
+
+                {/* Rule 4: Minimum Activity / Min Trades Required */}
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-xs font-semibold text-foreground">
+                      4. Minimum Activity Requirement
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Participants must complete at least {globalDraft.antiAbuse.minTradesRequired}+ qualifying trades to rank for prizes.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <div className="w-28 space-y-0.5">
+                      <Label htmlFor="aa-min-trades" className="text-[10px] text-muted-foreground">
+                        Min Trades
+                      </Label>
+                      <Input
+                        id="aa-min-trades"
+                        type="number"
+                        value={globalDraft.antiAbuse.minTradesRequired}
+                        onChange={(e) =>
+                          updateGlobalDraft((prev) => ({
+                            ...prev,
+                            antiAbuse: { ...prev.antiAbuse, minTradesRequired: e.target.value },
+                          }))
+                        }
+                        disabled={isReadOnly}
+                        className="h-7 font-mono text-xs"
+                      />
+                      {globalErrors.minTradesRequired && (
+                        <p className="text-[10px] text-destructive">{globalErrors.minTradesRequired}</p>
+                      )}
+                    </div>
+                    <Switch
+                      checked={globalDraft.antiAbuse.minimumActivityRequirement}
+                      onCheckedChange={(v) =>
+                        updateGlobalDraft((prev) => ({
+                          ...prev,
+                          antiAbuse: { ...prev.antiAbuse, minimumActivityRequirement: v },
+                        }))
+                      }
+                      disabled={isReadOnly}
+                      aria-label="Minimum activity requirement"
+                    />
+                  </div>
+                </div>
+
+                {/* Rule 5: Auto-Flatten */}
+                <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-xs font-semibold text-foreground">
+                      5. Mandatory End-of-Match Auto-Flatten
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Automatically closes all open demo positions at match expiration prior to settlement.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={globalDraft.antiAbuse.mandatoryEndOfMatchAutoFlatten}
+                    onCheckedChange={(v) =>
+                      updateGlobalDraft((prev) => ({
+                        ...prev,
+                        antiAbuse: { ...prev.antiAbuse, mandatoryEndOfMatchAutoFlatten: v },
+                      }))
+                    }
+                    disabled={isReadOnly}
+                    aria-label="Mandatory end of match auto flatten"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* ================================================================ */}
+          {/* TAB 4: FLEET OVERSIGHT, ESCROW, INTEGRITY & SEASON ELO           */}
+          {/* ================================================================ */}
+          <TabsContent value="oversight" className="space-y-4">
+            {/* Shared Oversight Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "All Sections" },
+                    { id: "competitions", label: "Tournaments & Rooms" },
+                    { id: "duels_escrow", label: "PvP Duels & Escrow" },
+                    { id: "integrity", label: "Integrity Desk" },
+                    { id: "wallet_elo", label: "Wallet & Season ELO" },
+                  ] as const
+                ).map((s) => (
+                  <Button
+                    key={s.id}
+                    size="sm"
+                    variant={oversightSection === s.id ? "default" : "outline"}
+                    className="h-7 px-2.5 text-xs"
+                    onClick={() => setOversightSection(s.id)}
+                  >
+                    {s.label}
+                  </Button>
                 ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative w-48">
+                  <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    value={oversightSearch}
+                    onChange={(e) => setOversightSearch(e.target.value)}
+                    placeholder="Search battles, handles..."
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
+                <Select value={oversightTenantFilter} onValueChange={setOversightTenantFilter}>
+                  <SelectTrigger className="h-8 w-44 text-xs">
+                    <SelectValue placeholder="All Prop Firms" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Prop Firms</SelectItem>
+                    {tenantRows.map((r) => (
+                      <SelectItem key={r.tenant.id} value={r.tenant.id}>
+                        {r.tenant.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Tournaments & Arena Rooms */}
+            {(oversightSection === "all" || oversightSection === "competitions") && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <Card>
+                  <CardHeader className="border-b border-border pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                        <Trophy className="h-4 w-4 text-primary" /> Scheduled Tournaments ({filteredTournaments.length})
+                      </h2>
+                      <div className="flex items-center gap-2">
+                        <Select
+                          value={tournamentStatusFilter}
+                          onValueChange={(v) =>
+                            setTournamentStatusFilter(v as "all" | "live" | "coming_soon" | "finished")
+                          }
+                        >
+                          <SelectTrigger className="h-7 w-28 text-[11px]">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All</SelectItem>
+                            <SelectItem value="live">Live</SelectItem>
+                            <SelectItem value="coming_soon">Upcoming</SelectItem>
+                            <SelectItem value="finished">Finished</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          size="sm"
+                          className="h-7 text-[11px]"
+                          disabled={isReadOnly || provisionedFirmOptions.length === 0}
+                          onClick={() => setLaunchDrawerOpen(true)}
+                        >
+                          <Plus className="mr-1 h-3 w-3" /> Launch
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="divide-y divide-border p-0">
+                    {filteredTournaments.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No tournaments match the selected filters.
+                      </div>
+                    ) : (
+                      filteredTournaments.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setInspectorTarget({ kind: "tournament", id: t.id })}
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/30"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-foreground">{t.title}</div>
+                            <div className="mt-0.5 text-[11px] text-muted-foreground">
+                              {tenantNameById[t.tenantId] ?? t.tenantId} ·{" "}
+                              {TOURNAMENT_TIER_CATALOG.find((x) => x.id === t.tier)?.label ?? t.tier} ·{" "}
+                              <span className="font-mono">{t.participantsCount}/{t.maxCapacity}</span> seats ·{" "}
+                              <span className="font-mono">{formatUsd(t.prizePoolUsd)}</span> pool
+                            </div>
+                          </div>
+                          <StatusBadge
+                            tone={t.status === "live" ? "success" : t.status === "coming_soon" ? "warning" : "muted"}
+                          >
+                            {t.status.replace("_", " ")}
+                          </StatusBadge>
+                        </button>
+                      ))
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="border-b border-border pb-3">
+                    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                      <Users className="h-4 w-4 text-primary" /> Active PvP &amp; Squad Arena Rooms ({filteredRooms.length})
+                    </h2>
+                  </CardHeader>
+                  <CardContent className="divide-y divide-border p-0">
+                    {filteredRooms.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No arena rooms match the selected filters.
+                      </div>
+                    ) : (
+                      filteredRooms.map((room) => (
+                        <button
+                          key={room.id}
+                          type="button"
+                          onClick={() => setInspectorTarget({ kind: "room", id: room.id })}
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/30"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-foreground">{room.title}</div>
+                            <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                              {tenantNameById[room.tenantId] ?? room.tenantId} ·{" "}
+                              {ARENA_MODE_CATALOG.find((m) => m.id === room.mode)?.shortLabel ?? room.mode} ·{" "}
+                              {ARENA_DURATION_CATALOG.find((d) => d.id === room.duration)?.label ?? room.duration} ·{" "}
+                              Code {room.partyCode} · {formatUsd(room.potUsd)} pot
+                            </div>
+                          </div>
+                          <StatusBadge tone={room.status === "live" ? "success" : room.status === "settled" ? "muted" : "warning"}>
+                            {room.status.replace("_", " ")}
+                          </StatusBadge>
+                        </button>
+                      ))
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Cross-Challenge PvP Duels & Escrow Ledger */}
+            {(oversightSection === "all" || oversightSection === "duels_escrow") && (
+              <div className="space-y-4">
+                <Card>
+                  <CardHeader className="border-b border-border pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                          <Scale className="h-4 w-4 text-primary" /> Cross-Challenge PvP Duels ({filteredMatches.length})
+                        </h2>
+                        <p className="text-xs text-muted-foreground">
+                          Click any duel to inspect normalized scores, escrow entries, force settle, or adjudicate disputes.
+                        </p>
+                      </div>
+                      <Select
+                        value={matchStatusFilter}
+                        onValueChange={(v) =>
+                          setMatchStatusFilter(
+                            v as "all" | "open" | "live" | "flagged" | "settled" | "voided",
+                          )
+                        }
+                      >
+                        <SelectTrigger className="h-7 w-32 text-[11px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">All Status</SelectItem>
+                          <SelectItem value="flagged">Flagged</SelectItem>
+                          <SelectItem value="live">Live</SelectItem>
+                          <SelectItem value="open">Open</SelectItem>
+                          <SelectItem value="settled">Settled</SelectItem>
+                          <SelectItem value="voided">Voided</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="divide-y divide-border p-0">
+                    {filteredMatches.length === 0 ? (
+                      <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No PvP duels match the selected filters.
+                      </div>
+                    ) : (
+                      filteredMatches.map((m) => (
+                        <div
+                          key={m.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs hover:bg-muted/20"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-foreground">{m.title}</span>
+                              <Badge
+                                variant={m.compatibilityMode === "cross_challenge" ? "default" : "outline"}
+                                className="text-[9px]"
+                              >
+                                {m.compatibilityMode === "cross_challenge" ? "Cross-Chal" : "Same-Chal"}
+                              </Badge>
+                              <span className="font-mono text-[10px] text-muted-foreground">{m.id}</span>
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {m.tenantName} · {m.challenger.handle} ({m.challenger.normalizedScore.toFixed(1)}) vs{" "}
+                              {m.opponent ? `${m.opponent.handle} (${m.opponent.normalizedScore.toFixed(1)})` : "open lobby"} ·{" "}
+                              <span className="font-mono">{formatUsd(m.prizePoolUsd)}</span> pool
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <StatusBadge
+                              tone={
+                                m.status === "live"
+                                  ? "success"
+                                  : m.status === "flagged"
+                                    ? "danger"
+                                    : m.status === "open"
+                                      ? "warning"
+                                      : "muted"
+                              }
+                            >
+                              {m.status}
+                            </StatusBadge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[11px]"
+                              onClick={() => setInspectorTarget({ kind: "match", id: m.id })}
+                            >
+                              {m.status === "flagged" ? "Adjudicate" : "Inspect"}
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader className="border-b border-border pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-sm font-semibold text-foreground">
+                        Arena Escrow Ledger ({filteredEscrow.length})
+                      </h2>
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                        <Badge variant="outline">Held {formatUsd(escrowTotals.held)}</Badge>
+                        <Badge variant="outline">Paid {formatUsd(escrowTotals.payouts)}</Badge>
+                        <Badge variant="outline">Rake {formatUsd(escrowTotals.rake)}</Badge>
+                        <Badge variant="outline">Refunded {formatUsd(escrowTotals.refunded)}</Badge>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="text-[11px]">Entry</TableHead>
+                            <TableHead className="text-[11px]">Battle</TableHead>
+                            <TableHead className="text-[11px]">Type</TableHead>
+                            <TableHead className="text-[11px]">Party</TableHead>
+                            <TableHead className="text-right text-[11px]">Amount</TableHead>
+                            <TableHead className="text-[11px]">Status</TableHead>
+                            <TableHead className="text-[11px]">Note</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {filteredEscrow.map((e) => (
+                            <TableRow key={e.id}>
+                              <TableCell className="font-mono text-[11px]">{e.id}</TableCell>
+                              <TableCell className="font-mono text-[11px]">{e.battleId}</TableCell>
+                              <TableCell className="text-xs">{e.type.replace(/_/g, " ")}</TableCell>
+                              <TableCell className="text-xs text-muted-foreground">{e.traderName}</TableCell>
+                              <TableCell className="text-right font-mono text-xs tabular-nums">
+                                {formatUsd(e.amountUsd)}
+                              </TableCell>
+                              <TableCell>
+                                <StatusBadge
+                                  tone={e.status === "settled" ? "success" : e.status === "held" ? "warning" : "muted"}
+                                >
+                                  {e.status}
+                                </StatusBadge>
+                              </TableCell>
+                              <TableCell className="max-w-xs truncate text-[11px] text-muted-foreground">
+                                {e.note}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* Integrity Desk */}
+            {(oversightSection === "all" || oversightSection === "integrity") && (
+              <Card>
+                <CardHeader className="border-b border-border pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                      <ShieldAlert className="h-4 w-4 text-destructive" /> Anti-Abuse Integrity Desk ({filteredFlags.length})
+                    </h2>
+                    <Select
+                      value={flagStatusFilter}
+                      onValueChange={(v) =>
+                        setFlagStatusFilter(v as "all" | "open" | "cleared" | "disqualified")
+                      }
+                    >
+                      <SelectTrigger className="h-7 w-32 text-[11px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="open">Open</SelectItem>
+                        <SelectItem value="cleared">Cleared</SelectItem>
+                        <SelectItem value="disqualified">Disqualified</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+                <CardContent className="divide-y divide-border p-0">
+                  {filteredFlags.length === 0 ? (
+                    <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                      No integrity flags match the selected filter.
+                    </div>
+                  ) : (
+                    filteredFlags.map((flag) => (
+                      <div key={flag.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3.5 text-xs">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-semibold text-foreground">{flag.traderHandle}</span>
+                            <span className="font-mono text-[10px] text-muted-foreground">{flag.accountCode}</span>
+                            <StatusBadge tone={flag.severity === "high" ? "danger" : "warning"}>
+                              {flag.severity}
+                            </StatusBadge>
+                            <StatusBadge
+                              tone={
+                                flag.status === "open"
+                                  ? "warning"
+                                  : flag.status === "cleared"
+                                    ? "success"
+                                    : "danger"
+                              }
+                            >
+                              {flag.status}
+                            </StatusBadge>
+                          </div>
+                          <div className="text-[11px] font-medium text-foreground">
+                            {tenantNameById[flag.tenantId] ?? flag.tenantId} · {flag.battleTitle}
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">{flag.evidenceSummary}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 text-[11px]"
+                            onClick={() => setInspectorTarget({ kind: "flag", id: flag.id })}
+                          >
+                            Inspect
+                          </Button>
+                          {flag.status === "open" && (
+                            <>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-[11px]"
+                                disabled={isReadOnly}
+                                onClick={() => handleResolveFlag(flag.id, "cleared")}
+                              >
+                                Clear
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="h-7 text-[11px]"
+                                disabled={isReadOnly}
+                                onClick={() => handleResolveFlag(flag.id, "disqualified")}
+                              >
+                                Disqualify
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Battle Wallet & Season ELO */}
+            {(oversightSection === "all" || oversightSection === "wallet_elo") && (
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+                <Card className="lg:col-span-5">
+                  <CardHeader className="border-b border-border pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                        <Wallet className="h-4 w-4 text-primary" /> Battle Wallet Governance
+                      </h2>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-muted-foreground">KYC Verified</span>
+                        <Switch
+                          checked={wallet.kycVerified}
+                          onCheckedChange={handleToggleWalletKyc}
+                          disabled={isReadOnly}
+                          aria-label="Battle wallet KYC verified"
+                        />
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-4">
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+                        <div className="text-[10px] uppercase text-muted-foreground">Available</div>
+                        <div className="font-mono text-sm font-bold">{formatUsd(wallet.availableUsd)}</div>
+                      </div>
+                      <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+                        <div className="text-[10px] uppercase text-muted-foreground">Escrowed</div>
+                        <div className="font-mono text-sm font-bold">{formatUsd(wallet.escrowedUsd)}</div>
+                      </div>
+                      <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+                        <div className="text-[10px] uppercase text-muted-foreground">Withdrawable</div>
+                        <div className="font-mono text-sm font-bold">{formatUsd(wallet.withdrawableUsd)}</div>
+                      </div>
+                      <div className="rounded-lg border border-border bg-muted/20 p-2.5">
+                        <div className="text-[10px] uppercase text-muted-foreground">Lifetime Winnings</div>
+                        <div className="font-mono text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                          {formatUsd(wallet.lifetimeWinningsUsd)}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Withdrawal Queue ({withdrawalTransactions.length})
+                      </div>
+                      {withdrawalTransactions.length === 0 ? (
+                        <div className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
+                          No pending withdrawal requests.
+                        </div>
+                      ) : (
+                        <div className="divide-y divide-border rounded-lg border border-border">
+                          {withdrawalTransactions.map((tx) => (
+                            <div key={tx.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                              <div className="min-w-0">
+                                <div className="font-mono font-semibold">{formatUsd(tx.amountUsd)}</div>
+                                <div className="truncate text-[10px] text-muted-foreground">
+                                  {tx.rail ?? "INTERNAL"} · {tx.description}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <StatusBadge
+                                  tone={tx.status === "paid" || tx.status === "completed" ? "success" : "warning"}
+                                >
+                                  {tx.status}
+                                </StatusBadge>
+                                {tx.status === "pending" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-6 px-2 text-[10px]"
+                                    disabled={isReadOnly}
+                                    onClick={() => handleAdvanceWithdrawal(tx.id, "approved")}
+                                  >
+                                    Approve
+                                  </Button>
+                                )}
+                                {tx.status === "approved" && (
+                                  <Button
+                                    size="sm"
+                                    className="h-6 px-2 text-[10px]"
+                                    disabled={isReadOnly}
+                                    onClick={() => handleAdvanceWithdrawal(tx.id, "paid")}
+                                  >
+                                    Mark Paid
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="lg:col-span-7">
+                  <CardHeader className="border-b border-border pb-3">
+                    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                      <Trophy className="h-4 w-4 text-primary" /> Season ELO Standings ({seasonLeaderboard.length})
+                    </h2>
+                  </CardHeader>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="text-[11px]">#</TableHead>
+                            <TableHead className="text-[11px]">Trader</TableHead>
+                            <TableHead className="text-right text-[11px]">ELO</TableHead>
+                            <TableHead className="text-right text-[11px]">Season Pts</TableHead>
+                            <TableHead className="text-right text-[11px]">W/L (WR%)</TableHead>
+                            <TableHead className="text-right text-[11px]">Best Return</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {seasonLeaderboard.map((row, idx) => (
+                            <TableRow key={row.traderId}>
+                              <TableCell className="font-mono text-xs font-semibold tabular-nums">
+                                {idx + 1}
+                              </TableCell>
+                              <TableCell>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-semibold text-foreground">{row.handle}</span>
+                                  {row.hasDoublePointsBoost && (
+                                    <Badge variant="secondary" className="h-4 px-1 text-[9px]">
+                                      2×
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-muted-foreground">
+                                  {row.displayName} · {row.country}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs font-semibold tabular-nums">
+                                {row.eloRating}
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs tabular-nums">
+                                {row.seasonPoints.toLocaleString()}
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs tabular-nums">
+                                {row.wins}/{row.losses} ({row.winRatePct.toFixed(1)}%)
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-xs font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                                +{row.bestReturnPct.toFixed(1)}%
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </TabsContent>
+
+          {/* ================================================================ */}
+          {/* TAB 5: AUDIT & GOVERNANCE HISTORY                                */}
+          {/* ================================================================ */}
+          <TabsContent value="audit" className="space-y-4">
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Battle Arena Audit &amp; Governance History ({auditRows.length})
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Live `battles.*`, `arena.*`, and `firm_battles.*` console audit entries merged with baseline governance checkpoints.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative w-48">
+                      <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={auditSearch}
+                        onChange={(e) => setAuditSearch(e.target.value)}
+                        placeholder="Search audit events..."
+                        className="h-8 pl-8 text-xs"
+                      />
+                    </div>
+                    <Select
+                      value={auditSeverityFilter}
+                      onValueChange={(v) =>
+                        setAuditSeverityFilter(v as "all" | "info" | "warning" | "critical")
+                      }
+                    >
+                      <SelectTrigger className="h-8 w-32 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Severity</SelectItem>
+                        <SelectItem value="info">Info</SelectItem>
+                        <SelectItem value="warning">Warning</SelectItem>
+                        <SelectItem value="critical">Critical</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => navigate("audit-log")}
+                    >
+                      <ExternalLink className="mr-1.5 h-3 w-3" /> Platform Audit Log
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-[11px]">Timestamp</TableHead>
+                        <TableHead className="text-[11px]">Action</TableHead>
+                        <TableHead className="text-[11px]">Actor</TableHead>
+                        <TableHead className="text-[11px]">Target</TableHead>
+                        <TableHead className="text-[11px]">Severity</TableHead>
+                        <TableHead className="text-[11px]">Detail</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {auditRows.map((row) => (
+                        <TableRow key={row.id}>
+                          <TableCell className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                            {formatDateTime(row.at)}
+                          </TableCell>
+                          <TableCell className="font-mono text-[11px] font-medium text-foreground">
+                            {row.action}
+                          </TableCell>
+                          <TableCell className="text-xs">{row.actor}</TableCell>
+                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                            {row.target}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge
+                              tone={
+                                row.severity === "critical"
+                                  ? "danger"
+                                  : row.severity === "warning"
+                                    ? "warning"
+                                    : "muted"
+                              }
+                            >
+                              {row.severity}
+                            </StatusBadge>
+                          </TableCell>
+                          <TableCell className="max-w-md text-xs text-muted-foreground">
+                            {row.detail}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
       </PageContent>
 
+      {/* Inspector Drawer */}
+      <BattleEntityInspectorDrawer
+        target={inspectorTarget}
+        onClose={() => setInspectorTarget(null)}
+        tournaments={tournaments}
+        arenaRooms={arenaRooms}
+        matches={arenaState.matches}
+        escrowLedger={arenaState.escrowLedger}
+        integrityFlags={integrityFlags}
+        tenantNameById={tenantNameById}
+        isReadOnly={isReadOnly}
+        onResolveFlag={handleResolveFlag}
+        onSettleMatch={handleSettleMatch}
+        onFlagMatch={handleFlagMatch}
+        onResolveDispute={handleResolveDispute}
+      />
+
+      {/* Launch Fleet Tournament Drawer */}
+      <LaunchFleetTournamentDrawer
+        open={launchDrawerOpen}
+        onOpenChange={setLaunchDrawerOpen}
+        provisionedFirms={provisionedFirmOptions}
+        defaultTenantId={selectedTenantId}
+        actor={actor}
+        isReadOnly={isReadOnly}
+        onLaunch={(created) => {
+          setActiveTab("oversight");
+          setOversightSection("competitions");
+          setInspectorTarget({ kind: "tournament", id: created.id });
+        }}
+      />
+
+      {/* Access Request Decision Dialog */}
       <Dialog open={Boolean(decisionModal)} onOpenChange={(o) => !o && setDecisionModal(null)}>
         <DialogContent>
           <DialogHeader>
@@ -1546,10 +3501,13 @@ export function BattleArenaModulePage() {
                 : "Decline Battles Request"}
             </DialogTitle>
             <DialogDescription>
-              {decisionModal?.req.tenantName} — {decisionModal?.req.justification}
+              {decisionModal?.req.tenantName} — {decisionModal?.req.capabilityLabel}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
+            <div className="rounded-md border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+              {decisionModal?.req.justification}
+            </div>
             <Label htmlFor="decision-note" className="text-xs">
               Super Admin Audit Note
             </Label>
@@ -1575,6 +3533,7 @@ export function BattleArenaModulePage() {
         </DialogContent>
       </Dialog>
 
+      {/* Sensitive Action Confirmation Dialog */}
       <SensitiveActionDialog
         open={pendingAction !== null}
         onOpenChange={(open) => !open && setPendingAction(null)}
