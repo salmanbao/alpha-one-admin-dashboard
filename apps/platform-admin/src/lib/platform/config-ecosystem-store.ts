@@ -42,6 +42,9 @@ export interface ChallengePhaseOverride {
   maxDrawdownPct?: number;
   profitTargetPct?: number;
   minTradingDays?: number;
+  maxDays?: number;
+  profitSplit?: number;
+  accountSize?: number;
   updatedAt: string;
   updatedBy: string;
 }
@@ -289,6 +292,31 @@ export function saveChallengePhaseOverride(
     detail: `Updated challenge phase ${phaseId}${reason ? ` · Reason: ${reason}` : ""}`,
   });
   return next;
+}
+
+export function clearChallengePhaseOverride(
+  phaseId: string,
+  actor = "operator",
+  reason?: string,
+): boolean {
+  const state = readRaw();
+  if (!state.challengeOverrides[phaseId]) {
+    return false;
+  }
+  const nextOverrides = { ...state.challengeOverrides };
+  delete nextOverrides[phaseId];
+  writeRaw({
+    ...state,
+    challengeOverrides: nextOverrides,
+  });
+  recordAudit({
+    actor,
+    action: "challenge_catalog.phase_reset",
+    target: phaseId,
+    severity: "warning",
+    detail: `Cleared challenge phase override for ${phaseId} back to baseline${reason ? ` · Reason: ${reason}` : ""}`,
+  });
+  return true;
 }
 
 export function updateFxReferenceRate(
