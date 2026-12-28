@@ -29,6 +29,7 @@ import { DrawerCopyButton, DrawerReadOnlyNotice } from "@/components/platform/dr
 import { moduleRegistry } from "@/lib/platform/module-registry";
 import { useKillSwitches, toggleKillSwitch } from "@/lib/platform/module-kill-switch-store";
 import { useTenants, updateTenant } from "@/lib/platform/tenant-store";
+import { getModuleGovernanceViews } from "@/lib/platform/module-catalog";
 import { useConfigEcosystem } from "@/lib/platform/config-ecosystem-store";
 import { useConsoleStore, recordAudit } from "@/lib/platform/console-store";
 import { useRoles } from "@/lib/platform/role-store";
@@ -155,6 +156,10 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
   const dependents = useMemo(
     () => getModuleDependents(activeId, allModules),
     [activeId, allModules],
+  );
+  const governanceViews = useMemo(
+    () => getModuleGovernanceViews(activeId),
+    [activeId],
   );
 
   const moduleOverrides = useMemo(
@@ -849,6 +854,35 @@ export function ModuleDetailPage({ params }: { params?: Record<string, string> }
                     </div>
                   </CardContent>
                 </Card>
+
+                {governanceViews.length > 0 ? (
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center gap-2 text-sm font-semibold">
+                        <Compass className="h-4 w-4 text-primary" />
+                        Platform Governance Consoles ({governanceViews.length})
+                      </div>
+                    </CardHeader>
+                    <CardContent className="grid gap-2 sm:grid-cols-2">
+                      {governanceViews.map((gov) => (
+                        <button
+                          key={gov.viewId}
+                          type="button"
+                          onClick={() => navigate(gov.viewId)}
+                          className="flex items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2.5 text-start text-xs transition-colors hover:border-primary/50 hover:text-primary"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground">{gov.label}</p>
+                            <p className="truncate font-mono text-[10px] text-muted-foreground">
+                              {gov.viewId}
+                            </p>
+                          </div>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                        </button>
+                      ))}
+                    </CardContent>
+                  </Card>
+                ) : null}
 
                 {isKernel && navGroupCounts.length > 0 ? (
                   <Card>

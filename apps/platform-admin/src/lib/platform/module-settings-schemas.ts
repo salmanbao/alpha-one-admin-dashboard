@@ -267,6 +267,90 @@ export const MODULE_SCHEMAS: Record<string, ModuleParamSpec[]> = {
     { key: "secret_redaction_enabled", label: "Mask Secrets in Prompt History", type: "toggle", defaultValue: "true", group: "Safety Guardrails", scope: "global", description: "Automatically redact API keys, tokens, and PII in copilot logs." },
     { key: "max_history_turns", label: "Retained Conversation Turns", type: "number", defaultValue: "25", min: 5, max: 100, group: "Workspace", scope: "tenant", description: "Number of recent prompt/response turns retained per session." },
   ],
+  "team-roles": [
+    { key: "max_custom_roles_per_tenant", label: "Max Custom Roles per Firm", type: "number", defaultValue: "20", min: 1, max: 100, group: "RBAC Governance", scope: "global", description: "Maximum number of custom firm-level role templates a tenant can define." },
+    { key: "enforce_staff_mfa", label: "Enforce MFA for Firm Staff", type: "toggle", defaultValue: "true", group: "Access Security", scope: "tenant", description: "Require multi-factor authentication for all prop-admin staff operators." },
+    { key: "invite_expiry_hours", label: "Staff Invite Expiry", type: "number", defaultValue: "72", unit: "h", min: 12, max: 336, group: "Access Security", scope: "tenant", description: "Hours before an unaccepted staff invitation link expires." },
+    { key: "allow_role_clone_from_template", label: "Allow Cloning Platform Templates", type: "toggle", defaultValue: "true", group: "RBAC Governance", scope: "module", description: "Allow firms to instantiate roles directly from platform-curated templates." },
+  ],
+  "self-service": [
+    { key: "journal_enabled", label: "Trading Journal Enabled", type: "toggle", defaultValue: "true", group: "Trader Tools", scope: "tenant", description: "Expose personal trade journaling and note-taking inside the Trader Portal." },
+    { key: "economic_calendar_enabled", label: "Economic Calendar Enabled", type: "toggle", defaultValue: "true", group: "Trader Tools", scope: "tenant", description: "Surface high-impact macro news events and countdowns to traders." },
+    { key: "risk_calculator_default_pct", label: "Default Risk-per-Trade Hint", type: "number", defaultValue: "1", unit: "%", min: 0.1, max: 5, group: "Trader Tools", scope: "tenant", description: "Pre-filled risk percentage used in the position size calculator." },
+    { key: "onboarding_checklist_required", label: "Require Onboarding Checklist", type: "toggle", defaultValue: "false", group: "Experience", scope: "module", description: "Require traders to acknowledge rule summaries before placing first trades." },
+  ],
+  "checkout-payments": [
+    { key: "failover_routing_enabled", label: "Automatic PSP Failover", type: "toggle", defaultValue: "true", group: "Routing & Resilience", scope: "global", description: "Automatically retry declined card checkouts via secondary PSP rail." },
+    { key: "rolling_reserve_pct", label: "Default Rolling Reserve", type: "number", defaultValue: "5", unit: "%", min: 0, max: 30, group: "Risk & Reserves", scope: "global", description: "Default percentage held in rolling reserve against chargebacks." },
+    { key: "vamp_alert_ratio_pct", label: "VAMP Alert Ratio", type: "number", defaultValue: "0.9", unit: "%", min: 0.2, max: 2.5, group: "Risk & Reserves", scope: "global", description: "Trigger compliance warning when dispute ratio approaches threshold." },
+    { key: "crypto_checkout_enabled", label: "Enable Crypto Checkout Rail", type: "toggle", defaultValue: "true", group: "Payment Methods", scope: "tenant", description: "Offer stablecoin/crypto checkout options alongside cards and wires." },
+  ],
+  "web-terminal": [
+    { key: "max_orders_per_min", label: "Max Orders per Minute", type: "number", defaultValue: "60", min: 5, max: 600, group: "Execution Guardrails", scope: "tenant", description: "Rate-limit rapid-fire order submissions per trader session." },
+    { key: "one_click_trading_enabled", label: "Allow One-Click Trading", type: "toggle", defaultValue: "true", group: "Execution Guardrails", scope: "tenant", description: "Let traders submit market orders without a confirmation modal." },
+    { key: "max_concurrent_sessions", label: "Max Concurrent Terminal Sessions", type: "number", defaultValue: "3", min: 1, max: 10, group: "Connectivity", scope: "global", description: "Hard ceiling on simultaneous active web terminal browser tabs." },
+    { key: "heartbeat_timeout_sec", label: "Bridge Heartbeat Timeout", type: "number", defaultValue: "15", unit: "sec", min: 5, max: 120, group: "Connectivity", scope: "global", description: "Show reconnect banner when bridge telemetry pauses beyond this window." },
+  ],
+  certificates: [
+    { key: "qr_verification_enabled", label: "Public QR Verification", type: "toggle", defaultValue: "true", group: "Attestation", scope: "global", description: "Embed tamper-evident QR verification links on issued PDF certificates." },
+    { key: "public_track_record_opt_in", label: "Default Track Record Visibility", type: "select", defaultValue: "private", options: ["private", "unlisted", "public"], group: "Attestation", scope: "tenant", description: "Default sharing mode for newly generated trader performance records." },
+    { key: "auto_issue_on_payout", label: "Auto-Issue Payout Certificates", type: "toggle", defaultValue: "true", group: "Automation", scope: "tenant", description: "Automatically generate a branded certificate when payouts settle." },
+    { key: "signature_label", label: "Signatory Title", type: "text", defaultValue: "Head of Funding Operations", group: "Branding", scope: "tenant", description: "Printed signatory caption rendered on exported certificates." },
+  ],
+  "mobile-app": [
+    { key: "min_supported_ios_version", label: "Minimum iOS Version", type: "text", defaultValue: "3.2.0", group: "Release Policy", scope: "global", description: "Clients older than this version receive a mandatory upgrade prompt." },
+    { key: "min_supported_android_version", label: "Minimum Android Version", type: "text", defaultValue: "3.2.0", group: "Release Policy", scope: "global", description: "Minimum Android app build allowed to connect to production APIs." },
+    { key: "push_marketing_cap_per_day", label: "Daily Push Notification Cap", type: "number", defaultValue: "3", unit: "msgs", min: 0, max: 20, group: "Engagement", scope: "tenant", description: "Maximum promotional push messages sent per trader per day." },
+    { key: "biometric_login_required", label: "Require Biometric Unlock", type: "toggle", defaultValue: "true", group: "Security", scope: "tenant", description: "Prompt FaceID/TouchID when resuming backgrounded mobile sessions." },
+  ],
+  "trader-marketplace": [
+    { key: "bundle_discount_cap_pct", label: "Max Bundle Discount Cap", type: "number", defaultValue: "35", unit: "%", min: 0, max: 80, group: "Merchandising", scope: "tenant", description: "Ceiling on stacked promotional discounts for challenge bundles." },
+    { key: "appeals_window_days", label: "Appeal Submission Window", type: "number", defaultValue: "7", unit: "days", min: 1, max: 30, group: "Community & Appeals", scope: "tenant", description: "Days after a breach during which traders may file an appeal." },
+    { key: "community_profanity_filter", label: "Automated Moderation Filter", type: "toggle", defaultValue: "true", group: "Community & Appeals", scope: "global", description: "Hold flagged community posts for moderator review before publishing." },
+    { key: "loyalty_points_enabled", label: "Loyalty Rewards Enabled", type: "toggle", defaultValue: "true", group: "Merchandising", scope: "module", description: "Award redeemable points on completed challenges and verified streaks." },
+  ],
+  "channels-resellers": [
+    { key: "max_sub_brands_per_group", label: "Max Brands per Holding Group", type: "number", defaultValue: "10", min: 1, max: 50, group: "Hierarchy", scope: "global", description: "Maximum tenant brands linked under a single parent holding group." },
+    { key: "reseller_rev_share_pct", label: "Default Reseller Rev-Share", type: "number", defaultValue: "15", unit: "%", min: 0, max: 60, group: "Commercial Terms", scope: "global", description: "Baseline agency/reseller share applied to new partner agreements." },
+    { key: "quote_validity_days", label: "Deal Desk Quote Validity", type: "number", defaultValue: "30", unit: "days", min: 7, max: 180, group: "Commercial Terms", scope: "global", description: "Expiration window for approved enterprise deal desk quotes." },
+    { key: "white_label_billing_rollup", label: "Consolidated Group Invoicing", type: "toggle", defaultValue: "false", group: "Hierarchy", scope: "tenant", description: "Aggregate invoices from child brands onto the parent holding account." },
+  ],
+  "developer-api": [
+    { key: "default_rate_limit_rpm", label: "Default Rate Limit", type: "number", defaultValue: "120", unit: "req/min", min: 10, max: 10000, group: "Rate Limiting", scope: "tenant", description: "Requests per minute permitted per tenant API key before throttling." },
+    { key: "key_rotation_reminder_days", label: "Key Rotation Reminder", type: "number", defaultValue: "90", unit: "days", min: 30, max: 365, group: "Security", scope: "global", description: "Notify operators when active API keys approach rotation age." },
+    { key: "webhook_signing_required", label: "Enforce HMAC Webhook Signing", type: "toggle", defaultValue: "true", group: "Webhooks", scope: "global", description: "Sign all outbound webhook payloads with SHA-256 HMAC headers." },
+    { key: "webhook_timeout_sec", label: "Webhook Delivery Timeout", type: "number", defaultValue: "10", unit: "sec", min: 2, max: 30, group: "Webhooks", scope: "global", description: "Request timeout before marking a webhook delivery attempt failed." },
+  ],
+  "market-data": [
+    { key: "redistribution_audit_mode", label: "Redistribution Audit Logging", type: "select", defaultValue: "strict", options: ["standard", "strict"], group: "Exchange Compliance", scope: "global", description: "Capture subscriber-level entitlement records for CME/OPRA audits." },
+    { key: "corporate_actions_auto_adjust", label: "Auto-Apply Corporate Actions", type: "toggle", defaultValue: "true", group: "Feeds", scope: "global", description: "Automatically ingest splits and dividend adjustments for equities." },
+    { key: "market_halt_propagation_sec", label: "Halt Propagation Target", type: "number", defaultValue: "2", unit: "sec", min: 1, max: 30, group: "Feeds", scope: "global", description: "Target latency to mirror exchange symbol halts across bridges." },
+    { key: "max_subscribed_symbols", label: "Max Subscribed Symbols", type: "number", defaultValue: "500", min: 10, max: 5000, group: "Metering", scope: "tenant", description: "Per-tenant cap on active streaming market data instruments." },
+  ],
+  "crypto-treasury": [
+    { key: "hot_wallet_sweep_threshold_usd", label: "Hot Wallet Auto-Sweep Cap", type: "number", defaultValue: "100000", unit: "USD", min: 5000, max: 5000000, group: "MPC Custody", scope: "global", description: "Automatically sweep excess hot wallet liquidity to cold MPC vault." },
+    { key: "kyt_risk_score_hold", label: "KYT Hold Risk Score", type: "number", defaultValue: "70", min: 10, max: 100, group: "KYT Screening", scope: "global", description: "Pause deposits or payouts whose wallet KYT score exceeds threshold." },
+    { key: "mpc_approval_quorum", label: "Treasury Sweep Quorum", type: "select", defaultValue: "3", options: ["2", "3", "4"], group: "MPC Custody", scope: "global", description: "Required MPC signer approvals for outbound cold-vault transfers." },
+    { key: "sanctions_block_strict", label: "Hard-Block Sanctioned Clusters", type: "toggle", defaultValue: "true", group: "KYT Screening", scope: "global", description: "Reject transactions linked to OFAC or EU-sanctioned wallet clusters." },
+  ],
+  "sandbox-staging": [
+    { key: "sandbox_ttl_days", label: "Default Sandbox TTL", type: "number", defaultValue: "14", unit: "days", min: 1, max: 90, group: "Environments", scope: "tenant", description: "Auto-archive idle staging sandboxes after this retention window." },
+    { key: "default_release_ring", label: "Default Release Ring", type: "select", defaultValue: "stable", options: ["canary", "stable", "pinned"], group: "Release Rings", scope: "tenant", description: "Target UI/API rollout ring for newly provisioned tenant environments." },
+    { key: "drift_check_interval_hours", label: "Blueprint Drift Check Cadence", type: "number", defaultValue: "6", unit: "h", min: 1, max: 72, group: "Blueprints", scope: "global", description: "Frequency of automated config drift comparison against golden blueprints." },
+    { key: "auto_mask_pii_on_clone", label: "Mask PII in Sandbox Clones", type: "toggle", defaultValue: "true", group: "Environments", scope: "global", description: "Anonymize trader emails and payment identifiers when cloning data." },
+  ],
+  "billing-invoicing": [
+    { key: "dunning_grace_days", label: "Dunning Grace Period", type: "number", defaultValue: "7", unit: "days", min: 0, max: 45, group: "Dunning & Collections", scope: "global", description: "Days past due before initiating automated soft-lock escalation." },
+    { key: "soft_lock_after_days", label: "Soft-Lock Escalation Day", type: "number", defaultValue: "14", unit: "days", min: 3, max: 60, group: "Dunning & Collections", scope: "global", description: "Days overdue before restricting new tenant checkouts and invites." },
+    { key: "usage_billing_enabled", label: "Metered Usage Billing", type: "toggle", defaultValue: "true", group: "Plans & Pricing", scope: "tenant", description: "Bill send-based messaging and API overages on monthly invoices." },
+    { key: "default_rev_share_pct", label: "Baseline GMV Rev-Share", type: "number", defaultValue: "4", unit: "%", min: 0, max: 25, group: "Plans & Pricing", scope: "global", description: "Standard platform revenue-share rate applied to eligible firm GMV." },
+  ],
+  "fraud-shield": [
+    { key: "consortium_sharing_mode", label: "Consortium Signal Sharing", type: "select", defaultValue: "hashed_bidir", options: ["off", "read_only", "hashed_bidir"], group: "Consortium", scope: "global", description: "Participate in privacy-preserving hashed cross-tenant fraud alerts." },
+    { key: "toxic_flow_latency_ms", label: "Latency Arb Detection Window", type: "number", defaultValue: "250", unit: "ms", min: 25, max: 5000, group: "Radar", scope: "global", description: "Flag accounts exhibiting repeated sub-window latency arbitrage fills." },
+    { key: "geo_fence_enforced", label: "Enforce Jurisdiction Geo-Fence", type: "toggle", defaultValue: "true", group: "Compliance", scope: "tenant", description: "Block onboarding and checkout traffic from restricted jurisdictions." },
+    { key: "auto_escalate_score", label: "Auto-Escalate Abuse Score", type: "number", defaultValue: "85", min: 40, max: 100, group: "Radar", scope: "global", description: "Automatically open a platform compliance review past this score." },
+  ],
 };
 
 export function getModuleParamSchema(moduleId: string, moduleName: string): ModuleParamSpec[] {

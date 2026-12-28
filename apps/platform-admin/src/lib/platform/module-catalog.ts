@@ -22,29 +22,43 @@
  */
 
 import type {
+  ApplicationId,
   FrontendModule,
   ModuleManifest,
   PermissionDefinition,
   WidgetCategory,
 } from "@/lib/platform/types";
 import {
+  Award,
   BarChart3,
   Bell,
   Brain,
   Calculator,
   CandlestickChart,
   CheckSquare,
+  Code2,
   Contact,
+  CreditCard,
+  GitBranch,
+  Handshake,
   LifeBuoy,
   Megaphone,
   Monitor,
   Plug,
+  Radio,
+  Receipt,
   Settings,
+  ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Sparkles,
+  Store,
   Swords,
   Target,
   TrendingUp,
+  UserCog,
+  Users,
+  Vault,
   Wallet,
 } from "lucide-react";
 
@@ -56,6 +70,8 @@ interface CatalogEntry {
   accentColor: string;
   optional?: boolean;
   icon: ModuleManifest["icon"];
+  /** Target runtime applications (defaults to ["prop-admin"]; never "super-admin"). */
+  supportedApplications?: ApplicationId[];
   /** Module ids this module depends on (mirrors prop-admin). */
   dependencies?: string[];
   /** Canonical RBAC permission scopes declared by this module. */
@@ -74,6 +90,11 @@ interface CatalogEntry {
     defaultSize: { w: number; h: number };
     description?: string;
   }>;
+}
+
+export interface ModuleGovernanceLink {
+  viewId: string;
+  label: string;
 }
 
 /** Keep in lockstep with prop-admin's module-bootstrap registration list. */
@@ -100,6 +121,7 @@ const CATALOG: CatalogEntry[] = [
     category: "core",
     accentColor: "#0f766e",
     icon: CandlestickChart,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["live-positions", "execution-sync", "account-lifecycle"],
     permissions: [
       { id: "trader.read", label: "View traders", description: "Browse trader directory, accounts, and positions." },
@@ -122,6 +144,7 @@ const CATALOG: CatalogEntry[] = [
     category: "core",
     accentColor: "#15803d",
     icon: Target,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["multi-phase-rules", "coupons", "free-retries"],
     permissions: [
       { id: "challenge.read", label: "View challenges", description: "View challenge plans, phases, and progress." },
@@ -140,6 +163,7 @@ const CATALOG: CatalogEntry[] = [
     category: "core",
     accentColor: "#b91c1c",
     icon: ShieldCheck,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["real-time-drawdown", "auto-flatten", "news-guard"],
     permissions: [
       { id: "risk.read", label: "View risk telemetry", description: "Monitor exposure, drawdown buffers, and risk scores." },
@@ -161,6 +185,7 @@ const CATALOG: CatalogEntry[] = [
     category: "core",
     accentColor: "#15803d",
     icon: Wallet,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["dual-signoff", "multi-rail", "aml-screening"],
     permissions: [
       { id: "payout.read", label: "View payouts", description: "Inspect withdrawal queues, history, and rails." },
@@ -183,6 +208,7 @@ const CATALOG: CatalogEntry[] = [
     optional: true,
     dependencies: ["trading"],
     icon: LifeBuoy,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["ticketing", "sla-tracking", "macro-replies"],
     permissions: [
       { id: "support.read", label: "View support queue", description: "Read trader tickets and SLA dashboards." },
@@ -223,6 +249,7 @@ const CATALOG: CatalogEntry[] = [
     optional: true,
     dependencies: ["trading", "challenges"],
     icon: BarChart3,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["bi-dashboards", "scheduled-exports", "cohort-metrics"],
     permissions: [
       { id: "analytics.read", label: "View analytics", description: "Inspect revenue, growth, and risk trend charts." },
@@ -247,6 +274,7 @@ const CATALOG: CatalogEntry[] = [
     optional: true,
     dependencies: ["trading"],
     icon: Megaphone,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["tiered-commissions", "referral-links", "payout-batches"],
     permissions: [
       { id: "affiliate.read", label: "View affiliates", description: "Inspect partner directory and attributed revenue." },
@@ -307,6 +335,7 @@ const CATALOG: CatalogEntry[] = [
     optional: true,
     dependencies: ["trading", "challenges"],
     icon: Swords,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["tournaments", "pvp-arena", "elo-leagues", "battle-wallet", "fair-play"],
     permissions: [
       { id: "battle_arena.read", label: "View Battle Arena", description: "Inspect active tournaments, rooms, and escrow." },
@@ -346,6 +375,7 @@ const CATALOG: CatalogEntry[] = [
     optional: true,
     dependencies: ["trading"],
     icon: ShieldCheck,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["biometric-liveness", "sanctions-screening", "str-workflow"],
     permissions: [
       { id: "kyc.read", label: "View KYC queue", description: "Inspect identity submissions and AML risk scores." },
@@ -473,6 +503,7 @@ const CATALOG: CatalogEntry[] = [
     accentColor: "#0d9488",
     dependencies: ["settings"],
     icon: Bell,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["multi-channel", "digest-batching", "escalation-routing"],
     permissions: [
       { id: "notifications.read", label: "View notifications", description: "Read operator inbox and delivery history." },
@@ -487,6 +518,7 @@ const CATALOG: CatalogEntry[] = [
     category: "core",
     accentColor: "#4a7c59",
     icon: Sparkles,
+    supportedApplications: ["prop-admin", "trader"],
     capabilities: ["natural-language-ops", "secret-redaction", "dry-run-confirmation"],
     permissions: [
       { id: "copilot.use", label: "Use AI Task Copilot", description: "Run guided operator tasks via natural language." },
@@ -494,7 +526,471 @@ const CATALOG: CatalogEntry[] = [
     ],
     widgets: [],
   },
+  // Additional core, growth, advanced & compliance modules across platform-admin, prop-admin, and trader.
+  {
+    id: "team-roles",
+    name: "Team & Access",
+    description: "Staff management, sub-admin role templates, and granular per-module RBAC access matrices.",
+    category: "core",
+    accentColor: "#0f766e",
+    dependencies: ["settings"],
+    icon: Users,
+    supportedApplications: ["prop-admin"],
+    capabilities: ["staff-directory", "role-templates", "rbac-matrix"],
+    permissions: [
+      { id: "users.read", label: "View staff and roles", description: "Inspect team members, assigned roles, and permission coverage." },
+      { id: "users.manage", label: "Manage team members", description: "Invite, suspend, and assign roles to firm staff." },
+      { id: "roles.manage", label: "Manage firm roles", description: "Create and customize prop firm RBAC role templates." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "self-service",
+    name: "Trader Self-Service Portal",
+    description: "Dedicated trader hub with risk calculator, trading journal, economic calendar, statements, and onboarding flows.",
+    category: "core",
+    accentColor: "#4a7c59",
+    dependencies: ["trading", "challenges"],
+    icon: UserCog,
+    supportedApplications: ["prop-admin", "trader"],
+    capabilities: ["trader-hub", "trading-journal", "risk-calculator", "economic-calendar"],
+    permissions: [
+      { id: "self_service.read", label: "View self-service portal", description: "Inspect trader portal modules and self-service telemetry." },
+      { id: "self_service.configure", label: "Configure self-service portal", description: "Toggle trader-facing tools, widgets, and onboarding steps." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "checkout-payments",
+    name: "Checkout & Payment Rails",
+    description: "Firm checkout payment methods, PSP failover routing, chargeback VAMP shields, and rolling reserve rules.",
+    category: "core",
+    accentColor: "#15803d",
+    dependencies: ["settings", "challenges"],
+    icon: CreditCard,
+    supportedApplications: ["prop-admin", "trader"],
+    capabilities: ["psp-routing", "checkout-methods", "rolling-reserves", "chargeback-shield"],
+    permissions: [
+      { id: "checkout.read", label: "View checkout settings", description: "Inspect active payment methods, conversion rates, and PSP health." },
+      { id: "checkout.manage", label: "Manage checkout methods", description: "Enable, reorder, or gate payment methods per region." },
+      { id: "payments.routing.manage", label: "Manage payment routing", description: "Configure PSP failover rules and reserve caps." },
+    ],
+    widgets: [
+      { id: "checkout-health", title: "Checkout Rail Health", module: "checkout-payments", category: "status", permission: "checkout.read", defaultSize: { w: 6, h: 2 }, description: "Live PSP authorization rates and failover status." },
+    ],
+  },
+  {
+    id: "web-terminal",
+    name: "Web Trading Terminal",
+    description: "Browser-native execution terminal governance, order-ticket guardrails, symbol restrictions, and bridge telemetry.",
+    category: "core",
+    accentColor: "#0f766e",
+    optional: true,
+    dependencies: ["trading"],
+    icon: Monitor,
+    supportedApplications: ["prop-admin", "trader"],
+    capabilities: ["browser-terminal", "order-ticket-guards", "bridge-routing"],
+    permissions: [
+      { id: "terminal.read", label: "View terminal config", description: "Inspect web terminal availability, sessions, and latency." },
+      { id: "terminal.manage", label: "Manage terminal governance", description: "Toggle order types, symbol halts, and terminal pinning." },
+    ],
+    widgets: [
+      { id: "terminal-sessions", title: "Active Web Terminal Sessions", module: "web-terminal", category: "metric", permission: "terminal.read", defaultSize: { w: 6, h: 1 } },
+    ],
+  },
+  {
+    id: "certificates",
+    name: "Certificates & Track Record",
+    description: "Verified phase-pass and payout certificates, public trader track records, and brand template governance.",
+    category: "growth",
+    accentColor: "#705c30",
+    optional: true,
+    dependencies: ["challenges", "payouts"],
+    icon: Award,
+    supportedApplications: ["prop-admin", "trader"],
+    capabilities: ["verified-certificates", "public-track-record", "qr-attestation"],
+    permissions: [
+      { id: "certificates.read", label: "View certificates", description: "Browse issued pass, funded, and payout certificates." },
+      { id: "certificates.manage", label: "Manage certificate templates", description: "Configure branding, verification URLs, and revocation." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "mobile-app",
+    name: "White-Label Mobile App",
+    description: "Branded iOS & Android companion app builds, store submission tracking, push channels, and version enforcement.",
+    category: "growth",
+    accentColor: "#0369a1",
+    optional: true,
+    dependencies: ["self-service", "notifications"],
+    icon: Smartphone,
+    supportedApplications: ["prop-admin", "trader"],
+    capabilities: ["ios-android-builds", "push-notifications", "force-upgrade"],
+    permissions: [
+      { id: "mobile.read", label: "View mobile releases", description: "Inspect active app versions, store status, and adoption." },
+      { id: "mobile.releases.manage", label: "Manage mobile builds", description: "Submit releases, toggle minimum versions, and push alerts." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "trader-marketplace",
+    name: "Trader Marketplace & Community",
+    description: "Challenge marketplace storefront, promo bundles, loyalty rewards, community channels, and appeals center.",
+    category: "growth",
+    accentColor: "#4a7c59",
+    optional: true,
+    dependencies: ["challenges", "self-service"],
+    icon: Store,
+    supportedApplications: ["prop-admin", "trader"],
+    capabilities: ["challenge-storefront", "community-hub", "loyalty-rewards", "appeals"],
+    permissions: [
+      { id: "marketplace.read", label: "View marketplace", description: "Inspect catalog listings, promos, and redemption rates." },
+      { id: "marketplace.manage", label: "Manage marketplace", description: "Publish bundles, rewards, and storefront campaigns." },
+      { id: "community.moderate", label: "Moderate community", description: "Moderate trader channels, announcements, and appeals." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "channels-resellers",
+    name: "Holding Groups & Reseller Channels",
+    description: "Parent holding group hierarchies, multi-brand rollups, white-label reseller partners, and B2B deal desk quotes.",
+    category: "growth",
+    accentColor: "#8a6d30",
+    optional: true,
+    dependencies: ["settings"],
+    icon: Handshake,
+    supportedApplications: ["prop-admin"],
+    capabilities: ["multi-brand-hierarchy", "reseller-partners", "deal-desk-quotes"],
+    permissions: [
+      { id: "channels.read", label: "View channels & groups", description: "Inspect holding groups, reseller partners, and quotes." },
+      { id: "channels.manage", label: "Manage channels & groups", description: "Provision partner brands and approve revenue-share terms." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "developer-api",
+    name: "Developer API & Webhooks",
+    description: "Tenant API keys, scoped marketing gateway products, webhook endpoints, rate limits, and usage analytics.",
+    category: "advanced",
+    accentColor: "#334155",
+    optional: true,
+    dependencies: ["settings"],
+    icon: Code2,
+    supportedApplications: ["prop-admin"],
+    capabilities: ["api-keys", "webhooks", "rate-limiting", "api-analytics"],
+    permissions: [
+      { id: "developer.keys.read", label: "View API keys", description: "Inspect active keys, scopes, and request analytics." },
+      { id: "developer.keys.manage", label: "Manage API keys", description: "Issue, scope, rotate, and revoke API credentials." },
+      { id: "webhooks.manage", label: "Manage webhooks", description: "Configure endpoints, signing secrets, and retries." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "market-data",
+    name: "Exchange Data & Market Feeds",
+    description: "CME/OPRA/FX market data vendor metering, redistribution audits, corporate actions feeds, and global market calendars.",
+    category: "advanced",
+    accentColor: "#0d9488",
+    optional: true,
+    dependencies: ["trading"],
+    icon: Radio,
+    supportedApplications: ["prop-admin", "trader"],
+    capabilities: ["vendor-metering", "corporate-actions", "market-calendar", "exchange-audits"],
+    permissions: [
+      { id: "market_data.read", label: "View market data feeds", description: "Inspect active feed subscriptions, calendars, and metering." },
+      { id: "market_data.manage", label: "Manage market feeds", description: "Configure feed licenses, symbol halts, and compliance exports." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "crypto-treasury",
+    name: "Crypto Treasury & KYT",
+    description: "MPC hot/cold treasury monitoring, automated KYT wallet screening, sanctions rules, and on-chain payout sweeps.",
+    category: "advanced",
+    accentColor: "#705c30",
+    optional: true,
+    dependencies: ["payouts", "kyc"],
+    icon: Vault,
+    supportedApplications: ["prop-admin"],
+    capabilities: ["mpc-wallets", "kyt-screening", "sanctions-rules", "treasury-sweeps"],
+    permissions: [
+      { id: "crypto_treasury.read", label: "View crypto treasury", description: "Inspect MPC wallet balances, liquidity, and sweep logs." },
+      { id: "crypto_treasury.manage", label: "Manage crypto treasury", description: "Configure sweep thresholds and treasury policies." },
+      { id: "kyt.review", label: "Review KYT alerts", description: "Triage flagged wallet addresses and sanctions matches." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "sandbox-staging",
+    name: "Tenant Sandboxes & Release Rings",
+    description: "Isolated staging sandboxes, golden blueprint cloning, config drift detection, and canary UI/API version pinning.",
+    category: "advanced",
+    accentColor: "#475569",
+    optional: true,
+    dependencies: ["settings"],
+    icon: GitBranch,
+    supportedApplications: ["prop-admin"],
+    capabilities: ["staging-sandboxes", "blueprint-cloning", "drift-detection", "canary-rings"],
+    permissions: [
+      { id: "sandbox.read", label: "View sandboxes & rings", description: "Inspect staging clones, drift diffs, and pinned versions." },
+      { id: "sandbox.manage", label: "Manage sandboxes", description: "Create staging environments and promote blueprints." },
+      { id: "releases.pin", label: "Pin release rings", description: "Assign tenant workspaces to canary, stable, or pinned tracks." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "billing-invoicing",
+    name: "Billing, Plans & Dunning",
+    description: "Subscription plans, proration transitions, rev-share margin tracking, send-based usage billing, and dunning soft-locks.",
+    category: "advanced",
+    accentColor: "#b45309",
+    optional: true,
+    dependencies: ["settings"],
+    icon: Receipt,
+    supportedApplications: ["prop-admin"],
+    capabilities: ["subscriptions", "usage-billing", "dunning-soft-locks", "rev-share-margin"],
+    permissions: [
+      { id: "billing.read", label: "View billing & invoices", description: "Inspect plans, invoices, and usage charges." },
+      { id: "billing.manage", label: "Manage billing & plans", description: "Adjust plan tiers, discounts, and billing cycles." },
+      { id: "dunning.manage", label: "Manage dunning actions", description: "Configure grace periods, reminders, and soft-lock escalations." },
+    ],
+    widgets: [],
+  },
+  {
+    id: "fraud-shield",
+    name: "Fraud Consortium & Abuse Shield",
+    description: "Cross-tenant fraud signal sharing, systemic toxic-flow radar, jurisdiction geo-fencing, and coordinated abuse detection.",
+    category: "compliance",
+    accentColor: "#b91c1c",
+    optional: true,
+    dependencies: ["risk", "kyc"],
+    icon: ShieldAlert,
+    supportedApplications: ["prop-admin"],
+    capabilities: ["fraud-consortium", "toxic-flow-radar", "geo-fencing", "abuse-signals"],
+    permissions: [
+      { id: "fraud_shield.read", label: "View fraud & abuse signals", description: "Inspect consortium matches, radar alerts, and geo rules." },
+      { id: "fraud_shield.manage", label: "Manage fraud rules", description: "Update blocked jurisdictions, consortium feeds, and alert rules." },
+    ],
+    widgets: [
+      { id: "fraud-signals-feed", title: "Active Abuse Signals", module: "fraud-shield", category: "alert", permission: "fraud_shield.read", defaultSize: { w: 6, h: 2 } },
+    ],
+  },
 ];
+
+/**
+ * Direct mappings from every registered module ID to its primary Platform Admin
+ * governance console views. Every `viewId` must exist in `lib/platform/view-router.tsx`.
+ */
+export const MODULE_GOVERNANCE_VIEWS: Record<string, ModuleGovernanceLink[]> = {
+  "super-admin": [
+    { viewId: "super-overview", label: "Platform Overview" },
+    { viewId: "platform-operations", label: "Operations Home" },
+    { viewId: "approval-center", label: "Approval Center" },
+    { viewId: "emergency-controls", label: "Emergency Controls" },
+    { viewId: "security-overview", label: "Security Overview" },
+  ],
+  settings: [
+    { viewId: "global-defaults", label: "Global Defaults" },
+    { viewId: "tenant-branding", label: "Custom Domains & Branding" },
+    { viewId: "reference-data", label: "Reference Data" },
+    { viewId: "feature-flags", label: "Feature Flags" },
+  ],
+  trading: [
+    { viewId: "broker-servers", label: "Trading Servers & Bridges" },
+    { viewId: "broker-sharding", label: "Broker Sharding & Ranges" },
+    { viewId: "bridge-cluster-telemetry", label: "Bridge Cluster Telemetry" },
+    { viewId: "bridge-sync-log", label: "Bridge Sync Log" },
+  ],
+  challenges: [
+    { viewId: "challenge-programs", label: "Challenge Programs" },
+    { viewId: "adoption-funnel", label: "Adoption Funnel" },
+    { viewId: "global-defaults", label: "Global Defaults" },
+  ],
+  risk: [
+    { viewId: "risk-engine", label: "Risk Engine" },
+    { viewId: "fleet-risk-exposure", label: "Fleet Risk & Capital" },
+    { viewId: "tenant-risk", label: "Tenant Risk & Limits" },
+    { viewId: "systemic-symbol-radar", label: "Systemic Symbol Radar" },
+  ],
+  payouts: [
+    { viewId: "payout-operations", label: "Payout Operations" },
+    { viewId: "payout-exceptions", label: "Payout Exceptions" },
+    { viewId: "payout-compliance-hold", label: "Compliance Holds" },
+    { viewId: "payout-policy", label: "Payout Policy" },
+  ],
+  support: [
+    { viewId: "support-assist", label: "Support Assist" },
+    { viewId: "trader-disputes", label: "Trader Disputes" },
+    { viewId: "incident-center", label: "Incident Center" },
+  ],
+  stitch: [
+    { viewId: "dashboard-manager", label: "Dashboard Manager" },
+    { viewId: "feature-flags", label: "Feature Flags" },
+  ],
+  analytics: [
+    { viewId: "platform-analytics", label: "Platform Analytics" },
+    { viewId: "tenant-benchmarking", label: "Benchmarking" },
+    { viewId: "scheduled-reports", label: "Scheduled Reports" },
+  ],
+  affiliates: [
+    { viewId: "rev-share-margin", label: "Rev-Share & Tenant Margin" },
+    { viewId: "reseller-partners", label: "Reseller Partners" },
+  ],
+  marketing: [
+    { viewId: "marketing", label: "Tenant Marketing Usage" },
+    { viewId: "template-library-admin", label: "Template Library" },
+    { viewId: "tenant-channel-entitlements", label: "Channel Entitlements" },
+    { viewId: "global-consent-ledger", label: "Consent & Suppression" },
+  ],
+  crm: [
+    { viewId: "deal-desk", label: "Deal Desk & Quotes" },
+    { viewId: "tenant-health", label: "Tenant Health" },
+    { viewId: "churn-prevention", label: "Churn Prevention" },
+  ],
+  "battle-arena": [
+    { viewId: "battle-arena", label: "Bynix Battles Governance" },
+    { viewId: "abuse-signals", label: "Abuse Signals" },
+  ],
+  accounting: [
+    { viewId: "platform-financials", label: "Financial Overview" },
+    { viewId: "platform-transactions", label: "Transactions" },
+    { viewId: "vendor-payables", label: "Vendor Payables (AP)" },
+    { viewId: "tax-currency", label: "Tax & Currency" },
+  ],
+  kyc: [
+    { viewId: "platform-kyb-status", label: "KYB, Rollouts & Status" },
+    { viewId: "crypto-kyt-governance", label: "Crypto KYT Governance" },
+    { viewId: "compliance-reports", label: "Compliance Reports" },
+  ],
+  audit: [
+    { viewId: "platform-audit", label: "Platform Audit" },
+    { viewId: "audit-log", label: "Compliance Audit Log" },
+    { viewId: "auditor-evidence-pack", label: "Auditor Evidence Pack" },
+    { viewId: "impersonation-audit", label: "Impersonation Audit" },
+  ],
+  ai: [
+    { viewId: "ai-usage-quota", label: "AI Usage Quota" },
+    { viewId: "model-audit-log", label: "AI Model Audit Log" },
+    { viewId: "feature-flags", label: "Feature Flags" },
+  ],
+  pendings: [
+    { viewId: "pending-tasks", label: "Pending Tasks" },
+    { viewId: "cross-tenant-queues", label: "Cross-Tenant Queues" },
+    { viewId: "approval-center", label: "Approval Center" },
+  ],
+  economics: [
+    { viewId: "fleet-risk-exposure", label: "Fleet Risk & Capital" },
+    { viewId: "rev-share-margin", label: "Rev-Share & Tenant Margin" },
+    { viewId: "payout-statistics", label: "Payout Statistics" },
+  ],
+  integrations: [
+    { viewId: "integrations", label: "Integrations" },
+    { viewId: "provider-registry", label: "Provider Registry" },
+    { viewId: "provider-pool", label: "Provider Pool & BYOK" },
+    { viewId: "marketplace-review", label: "Marketplace App Review" },
+  ],
+  compliance: [
+    { viewId: "compliance-reports", label: "Compliance Reports" },
+    { viewId: "dsar-legal-hold", label: "DSAR & Legal Hold" },
+    { viewId: "cross-tenant-archive", label: "Cross-Tenant Archive" },
+    { viewId: "residency-report", label: "Data Residency" },
+  ],
+  notifications: [
+    { viewId: "notifications", label: "Notifications" },
+    { viewId: "notification-templates", label: "Notification Templates" },
+    { viewId: "announcements", label: "Announcements" },
+    { viewId: "public-status-publisher", label: "Public Status Publisher" },
+  ],
+  "ai-copilot": [
+    { viewId: "ai-copilot", label: "AI Task Copilot" },
+    { viewId: "ai-usage-quota", label: "AI Usage Quota" },
+    { viewId: "model-audit-log", label: "AI Model Audit Log" },
+  ],
+  "team-roles": [
+    { viewId: "platform-prop-firm-roles", label: "Prop Firm Role Templates" },
+    { viewId: "platform-roles", label: "Platform Roles" },
+    { viewId: "role-management", label: "Role Management" },
+    { viewId: "manage-permissions", label: "Manage Permissions" },
+  ],
+  "self-service": [
+    { viewId: "tenant-view-as", label: "Tenant View-As" },
+    { viewId: "tenant-sessions", label: "Tenant Sessions" },
+    { viewId: "adoption-funnel", label: "Adoption Funnel" },
+  ],
+  "checkout-payments": [
+    { viewId: "tenant-checkout-methods", label: "Checkout Payment Methods" },
+    { viewId: "fleet-vamp-reserves", label: "Fleet VAMP & Reserves" },
+    { viewId: "provider-registry", label: "Provider Registry" },
+    { viewId: "payout-provider-health", label: "Payout Provider Health" },
+  ],
+  "web-terminal": [
+    { viewId: "trading-terminal-governance", label: "Web Terminal Governance" },
+    { viewId: "broker-servers", label: "Trading Servers & Bridges" },
+    { viewId: "release-rings", label: "Release Rings & Pinning" },
+  ],
+  certificates: [
+    { viewId: "platform-certificates", label: "Certificate Governance" },
+    { viewId: "content-management", label: "Content Management" },
+  ],
+  "mobile-app": [
+    { viewId: "mobile-releases", label: "Mobile App Releases" },
+    { viewId: "notification-templates", label: "Notification Templates" },
+    { viewId: "release-rings", label: "Release Rings & Pinning" },
+  ],
+  "trader-marketplace": [
+    { viewId: "marketplace-review", label: "Marketplace App Review" },
+    { viewId: "challenge-programs", label: "Challenge Programs" },
+    { viewId: "content-management", label: "Content Management" },
+  ],
+  "channels-resellers": [
+    { viewId: "holding-groups", label: "Holding Groups" },
+    { viewId: "reseller-partners", label: "Reseller Partners" },
+    { viewId: "deal-desk", label: "Deal Desk & Quotes" },
+    { viewId: "tenant-contracts", label: "Contracts & Quotas" },
+  ],
+  "developer-api": [
+    { viewId: "api-keys", label: "API Keys" },
+    { viewId: "webhooks", label: "Webhooks" },
+    { viewId: "rate-limits", label: "Rate Limits" },
+    { viewId: "api-analytics", label: "API Analytics" },
+    { viewId: "marketing-api-console", label: "Marketing API Console" },
+  ],
+  "market-data": [
+    { viewId: "exchange-data-metering", label: "Exchange Data Metering" },
+    { viewId: "exchange-data-compliance", label: "CME Exchange Audits" },
+    { viewId: "corporate-actions-feed", label: "Corporate Actions Feed" },
+    { viewId: "global-market-calendar", label: "Global Market Calendar" },
+    { viewId: "clearing-opra-console", label: "Clearing & OPRA Console" },
+  ],
+  "crypto-treasury": [
+    { viewId: "crypto-treasury-monitor", label: "Crypto Treasury Monitor" },
+    { viewId: "crypto-kyt-governance", label: "Crypto KYT Governance" },
+    { viewId: "payout-currency-exposure", label: "Payout Currency Exposure" },
+  ],
+  "sandbox-staging": [
+    { viewId: "tenant-sandbox", label: "Tenant Sandboxes" },
+    { viewId: "tenant-blueprints", label: "Golden Blueprints & Drift" },
+    { viewId: "release-rings", label: "Release Rings & Pinning" },
+    { viewId: "deployments", label: "Deployments" },
+  ],
+  "billing-invoicing": [
+    { viewId: "plans", label: "Plans & Subscriptions" },
+    { viewId: "plan-transition", label: "Plan Transition" },
+    { viewId: "platform-billing", label: "Billing & Invoices" },
+    { viewId: "dunning-collections", label: "Dunning & Soft-Locks" },
+    { viewId: "send-billing", label: "Send-Based Usage Billing" },
+  ],
+  "fraud-shield": [
+    { viewId: "fraud-consortium", label: "Fraud Consortium Shield" },
+    { viewId: "abuse-signals", label: "Abuse Signals" },
+    { viewId: "systemic-symbol-radar", label: "Systemic Symbol Radar" },
+    { viewId: "jurisdiction-matrix", label: "Jurisdiction Geo-Fence" },
+  ],
+};
+
+export function getModuleGovernanceViews(moduleId: string): ModuleGovernanceLink[] {
+  return MODULE_GOVERNANCE_VIEWS[moduleId] ?? [];
+}
 
 /** Manifest-only modules for every tenant-facing module the platform ships. */
 export const tenantModuleCatalog: FrontendModule[] = CATALOG.map((e) => ({
@@ -507,7 +1003,7 @@ export const tenantModuleCatalog: FrontendModule[] = CATALOG.map((e) => ({
     accentColor: e.accentColor,
     optional: e.optional,
     icon: e.icon,
-    supportedApplications: ["prop-admin"],
+    supportedApplications: e.supportedApplications ?? ["prop-admin"],
     dependencies: e.dependencies,
     permissions: e.permissions,
     capabilities: e.capabilities,

@@ -156,11 +156,16 @@ describe("Platform Admin module governance views", () => {
 
   afterEach(cleanup);
 
-  it("ModuleCatalogPage marks super-admin as Platform Kernel, flags kill-switched modules, and filters", () => {
+  it("ModuleCatalogPage marks super-admin as Platform Kernel, includes all 37 modules, flags kill-switched modules, and filters", () => {
     render(<ModuleCatalogPage />);
 
     expect(screen.getByText("Service Catalog")).toBeTruthy();
+    expect(screen.getByText("37 modules registered")).toBeTruthy();
     expect(screen.getAllByText(/Platform Kernel/i).length).toBeGreaterThan(0);
+    expect(screen.getByText("Team & Access")).toBeTruthy();
+    expect(screen.getByText("Web Trading Terminal")).toBeTruthy();
+    expect(screen.getByText("White-Label Mobile App")).toBeTruthy();
+    expect(screen.getByText("Fraud Consortium & Abuse Shield")).toBeTruthy();
     expect(screen.getByText(/1 module is currently kill-switched fleet-wide/i)).toBeTruthy();
     expect(screen.getAllByText("Kill-Switched").length).toBeGreaterThan(0);
 
@@ -168,6 +173,60 @@ describe("Platform Admin module governance views", () => {
     fireEvent.change(searchInput, { target: { value: "battle-arena" } });
     expect(screen.getAllByText(/Bynix Battles/i).length).toBeGreaterThan(0);
     expect(screen.queryByText("Trading")).toBeNull();
+  });
+
+  it("ModuleCatalogPage filters by Application Surface (Trader Portal) and exposes Control-Plane Domains and Tenant Entitlement Matrix", () => {
+    mockUsePlatform.mockReturnValue({
+      user: {
+        id: "u-super",
+        name: "Platform Root",
+        email: "root@platform.local",
+        role: "super-admin",
+        permissions: ["*"],
+      },
+      navigate: mockNavigate,
+      isImpersonating: true,
+    });
+
+    render(<ModuleCatalogPage />);
+
+    // Filter by Application Surface -> Trader Portal
+    const appTrigger = screen.getByRole("combobox", { name: /Filter by application surface/i });
+    fireEvent.click(appTrigger);
+    const traderOption = screen.getByRole("option", { name: /Trader Portal/i });
+    fireEvent.click(traderOption);
+    expect(screen.getByText("Web Trading Terminal")).toBeTruthy();
+    expect(screen.getByText("Trader Self-Service Portal")).toBeTruthy();
+    expect(screen.queryByText("Fraud Consortium & Abuse Shield")).toBeNull();
+
+    // Switch to Control-Plane Domains tab
+    const domainsTab = screen.getByRole("tab", { name: /Control-Plane Domains \(7\)/i });
+    fireEvent.mouseDown(domainsTab);
+    fireEvent.click(domainsTab);
+    for (const domainName of [
+      "Command Center",
+      "Tenants & Channels",
+      "Fleet Risk & Compliance",
+      "Treasury, Billing & Payouts",
+      "Trading Infra & Releases",
+      "Platform Config & Ecosystem",
+      "Analytics, Content & Docs",
+    ]) {
+      expect(screen.getByText(domainName)).toBeTruthy();
+    }
+
+    // Switch to Tenant Entitlement Matrix tab and confirm read-only disables switches
+    const matrixTab = screen.getByRole("tab", { name: /Tenant Entitlement Matrix/i });
+    fireEvent.mouseDown(matrixTab);
+    fireEvent.click(matrixTab);
+    expect(screen.getByText(/Read-only mode active/i)).toBeTruthy();
+    const tradingAlphaSwitch = screen.getByRole("switch", {
+      name: /Toggle Trading for Alpha Prop/i,
+    });
+    expect(
+      tradingAlphaSwitch.hasAttribute("disabled") ||
+        tradingAlphaSwitch.getAttribute("data-disabled") !== null,
+    ).toBe(true);
   });
 
   it("ModuleDetailPage protects super-admin kernel and exposes Routes & Nav and RBAC Matrix tabs", () => {

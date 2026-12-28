@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   MODULE_SCHEMAS,
   getModuleDependents,
@@ -7,7 +10,7 @@ import {
   resolveModuleParams,
   validateModuleParamValue,
 } from "./module-settings-schemas";
-import { tenantModuleCatalog } from "./module-catalog";
+import { MODULE_GOVERNANCE_VIEWS, tenantModuleCatalog } from "./module-catalog";
 import {
   clearModuleSettingsOverride,
   readConfigEcosystem,
@@ -31,8 +34,8 @@ describe("module-settings-schemas", () => {
     expect(isPlatformKernelModule("payouts")).toBe(false);
   });
 
-  it("defines dedicated non-fallback schemas for all 23 modules", () => {
-    expect(EXPECTED_MODULE_IDS).toHaveLength(23);
+  it("defines dedicated non-fallback schemas for all 37 modules", () => {
+    expect(EXPECTED_MODULE_IDS).toHaveLength(37);
     for (const moduleId of EXPECTED_MODULE_IDS) {
       expect(MODULE_SCHEMAS[moduleId], `missing MODULE_SCHEMAS["${moduleId}"]`).toBeDefined();
       const schema = getModuleParamSchema(moduleId, moduleId);
@@ -48,6 +51,34 @@ describe("module-settings-schemas", () => {
     expect(kernelKeys).toContain("impersonation_readonly_enforced");
     expect(kernelKeys).toContain("kill_switch_cooldown_sec");
     expect(MODULE_SCHEMAS["super-admin"].every((p) => p.scope === "global")).toBe(true);
+  });
+
+  it("maps every module governance link to a real viewRegistry key", () => {
+    const routerPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "./view-router.tsx",
+    );
+    const routerSrc = fs.readFileSync(routerPath, "utf8");
+    const block = routerSrc.match(/export const viewRegistry[^=]*=\s*\{([\s\S]*?)\n\};/);
+    expect(block).toBeTruthy();
+
+    const registryKeys = new Set<string>();
+    for (const line of block![1].split("\n")) {
+      const m = line.match(/^\s*(?:"([a-z0-9-]+)"|([a-z0-9-]+)):\s*dynamic\(/i);
+      if (m) registryKeys.add(m[1] ?? m[2]);
+    }
+
+    for (const moduleId of EXPECTED_MODULE_IDS) {
+      const links = MODULE_GOVERNANCE_VIEWS[moduleId];
+      expect(links, `missing MODULE_GOVERNANCE_VIEWS["${moduleId}"]`).toBeDefined();
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) {
+        expect(
+          registryKeys.has(link.viewId),
+          `MODULE_GOVERNANCE_VIEWS["${moduleId}"] references unknown viewId "${link.viewId}"`,
+        ).toBe(true);
+      }
+    }
   });
 
   it("resolves 3-tier inheritance across factory, global override, and tenant override", () => {
