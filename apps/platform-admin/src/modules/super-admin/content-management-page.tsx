@@ -1,40 +1,46 @@
 "use client";
 
 /**
- * Content Management Page — Terra Operations Control Plane.
+ * Content Management & Legal Governance Control Plane — Platform Super Admin.
  *
- * CMS for pages, blogs, FAQs, landing pages, and legal documents.
- * Enforces the Legal Review lock: items with `status === "review"` cannot be
- * directly published and must use "Approve Legal & Publish" routed through
- * `SensitiveActionDialog` (`twoOperator`, `requireReason`, `content.legal_publish`).
- * Draft items support AlertDialog-confirmed deletion.
+ * Canonical PFaaS repository for white-label prop firm documents:
+ *   - Legal agreements & regulatory risk disclosures (counsel-locked, requiring
+ *     two-operator `content.legal_publish` approval via SensitiveActionDialog).
+ *   - Shared Help/FAQ & Academy guides syndicated across tenant portals.
+ *   - Platform pages, campaign landings, and SEO blog articles.
+ *   - Automated SEO health checks, white-label token previews, and revision history.
  */
 
-import { useState, useMemo } from "react";
-import { useAsyncMock, mockAsync } from "@/lib/platform/async-mock";
-import { PageAsyncBoundary } from "@/components/platform/guards";
+import { useMemo, useState } from "react";
 import { Page, PageContent } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { StatusBadge } from "@/components/platform/status";
 import { SensitiveActionDialog } from "@/components/platform/sensitive-action-dialog";
+import { StatusBadge } from "@/components/platform/status";
+import { DrawerReadOnlyNotice } from "@/components/platform/drawer-parts";
 import { exportToCsv } from "@/lib/platform/export-utils";
+import { recordAudit, useConsoleStore } from "@/lib/platform/console-store";
+import { useTenants } from "@/lib/platform/tenant-store";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -48,164 +54,286 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { toast } from "@/hooks/use-toast";
-import { recordAudit } from "@/lib/platform/console-store";
-import { usePlatform } from "@/lib/platform/platform-context";
-import { getRoleWorkspaceProfile } from "@/lib/platform/role-workspace";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { toast } from "@/hooks/use-toast";
+import {
+  ALL_CONTENT_TYPES,
+  analyzeContentSeo,
+  archiveContent,
+  CONTENT_LOCALES,
+  CONTENT_TYPE_META,
+  deleteContent,
+  duplicateContent,
   listContent,
   publishContent,
-  deleteContent,
-  createContent,
-  updateContent,
-  runSeoAudit,
   requestLegalReview,
+  restoreContentRevision,
+  runSeoAudit,
+  submitForLegalReview,
+  SYNDICATION_LABELS,
   useContentVersion,
   type ContentItem,
+  type ContentStatus,
   type ContentType,
 } from "@/lib/platform/content-store";
 import { cn } from "@/lib/utils";
 import {
-  FileText,
-  Search,
-  Plus,
-  Eye,
-  Send,
-  Globe,
-  FileCheck,
-  Pencil,
-  Newspaper,
-  HelpCircle,
-  CheckCircle2,
   AlertTriangle,
-  RefreshCw,
-  Trash2,
-  ShieldCheck,
+  BookOpen,
+  CheckCircle2,
+  Copy,
   Download,
+  ExternalLink,
+  Eye,
+  FileCheck,
+  FileJson,
+  FileText,
+  Globe,
+  HelpCircle,
+  History,
+  Layers,
   Lock,
+  Newspaper,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
+  Trash2,
 } from "lucide-react";
+import {
+  ContentInspectorDrawer,
+  ContentStudioDrawer,
+  type StudioSubTab,
+} from "./content-management-drawers";
 
-const typeMeta: Record<
-  ContentType,
-  { icon: typeof FileText; iconBg: string; badgeClass: string }
-> = {
-  page: {
-    icon: FileText,
-    iconBg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-    badgeClass: "border-emerald-500/30 text-emerald-700 dark:text-emerald-300",
-  },
-  blog: {
-    icon: Newspaper,
-    iconBg: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-    badgeClass: "border-amber-500/30 text-amber-700 dark:text-amber-300",
-  },
-  faq: {
-    icon: HelpCircle,
-    iconBg: "bg-primary/15 text-primary",
-    badgeClass: "border-primary/30 text-primary",
-  },
-  legal: {
-    icon: FileCheck,
-    iconBg: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
-    badgeClass: "border-rose-500/30 text-rose-700 dark:text-rose-300",
-  },
-  landing: {
-    icon: Globe,
-    iconBg: "bg-muted text-muted-foreground",
-    badgeClass: "border-border text-muted-foreground",
-  },
+const TYPE_ICONS: Record<ContentType, typeof FileText> = {
+  legal: FileCheck,
+  disclosure: ShieldAlert,
+  faq: HelpCircle,
+  academy: BookOpen,
+  page: FileText,
+  landing: Globe,
+  blog: Newspaper,
 };
 
-const statusTones: Record<ContentItem["status"], "success" | "warning" | "info"> = {
+const STATUS_TONES: Record<ContentStatus, "success" | "warning" | "info" | "muted"> = {
   published: "success",
   draft: "warning",
   review: "info",
+  scheduled: "info",
+  archived: "muted",
 };
 
+interface AuditDisplayRow {
+  id: string;
+  at: string;
+  actor: string;
+  action: string;
+  target: string;
+  severity: "info" | "warning" | "critical";
+  detail: string;
+}
+
+const BASELINE_CONTENT_AUDIT: AuditDisplayRow[] = [
+  {
+    id: "caud-seed-1",
+    at: "2026-12-20T14:00:00.000Z",
+    actor: "Legal & Treasury",
+    action: "content.legal_review",
+    target: "cnt-005",
+    severity: "warning",
+    detail: 'Routed "Refund, Dispute & Chargeback Policy" for counsel review (locked)',
+  },
+  {
+    id: "caud-seed-2",
+    at: "2026-10-08T08:30:00.000Z",
+    actor: "Legal Team",
+    action: "content.legal_review",
+    target: "cnt-004",
+    severity: "warning",
+    detail: 'Routed "Cookie & Telemetry Consent Policy" for counsel review (locked)',
+  },
+  {
+    id: "caud-seed-3",
+    at: "2026-10-05T10:00:00.000Z",
+    actor: "Legal Team",
+    action: "content.legal_approved_publish",
+    target: "cnt-001",
+    severity: "info",
+    detail: 'Published "Terms of Service" (/legal/terms) across 14 adopting prop firms',
+  },
+];
+
 function SeoBadge({ score }: { score: number }) {
-  const toneClass =
+  const cls =
     score >= 80
-      ? "border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+      ? "border-emerald-500/35 text-emerald-700 dark:text-emerald-300"
       : score >= 60
-        ? "border-amber-500/30 text-amber-700 dark:text-amber-300"
-        : "border-rose-500/30 text-rose-700 dark:text-rose-300";
+        ? "border-amber-500/35 text-amber-700 dark:text-amber-300"
+        : "border-rose-500/35 text-rose-700 dark:text-rose-300";
   return (
-    <Badge variant="outline" className={cn("text-[10px] tabular-nums", toneClass)}>
+    <Badge variant="outline" className={cn("font-mono text-[10px] tabular-nums", cls)}>
       SEO {score}
     </Badge>
   );
 }
 
-export function ContentManagementPage() {
-  const { user, navigate } = usePlatform();
-  const roleProfile = getRoleWorkspaceProfile(user);
-  const isReadOnly = roleProfile.accessLevel === "Read-only review";
-  const actor = user?.name ?? "Console operator";
+function formatDate(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return iso;
+  }
+}
 
-  const {
-    data: hydrated,
-    loading,
-    error,
-    retry,
-  } = useAsyncMock(() => mockAsync(() => true, { delayMs: 320 }), []);
+export function ContentManagementPage() {
+  const { user, navigate, isImpersonating } = usePlatform();
+  const roleProfile = getRoleWorkspaceProfile(user);
+  const isReadOnly =
+    isImpersonating || roleProfile.accessLevel === "Read-only review";
+  const actor = user?.name ?? "Console operator";
+  const consoleState = useConsoleStore();
+  const tenants = useTenants();
+
+  const propFirms = useMemo(
+    () => tenants.filter((t) => t.id !== "platform").map((t) => ({ id: t.id, name: t.name })),
+    [tenants],
+  );
 
   useContentVersion();
   const content = listContent();
 
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState<string>("all");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("inventory");
+  const [typeFilter, setTypeFilter] = useState<"all" | ContentType>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | ContentStatus>("all");
+  const [localeFilter, setLocaleFilter] = useState<string>("all");
 
-  // Create Content dialog state
-  const [createOpen, setCreateOpen] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [newType, setNewType] = useState<ContentType>("page");
-  const [newSlug, setNewSlug] = useState("");
-  const [newMetaTitle, setNewMetaTitle] = useState("");
+  // Studio & Inspector drawers
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ContentItem | null>(null);
+  const [studioSubTab, setStudioSubTab] = useState<StudioSubTab>("author");
+  const [inspectingId, setInspectingId] = useState<string | null>(null);
 
-  // Edit Content dialog state
-  const [editId, setEditId] = useState<string | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editType, setEditType] = useState<ContentType>("page");
-  const [editSlug, setEditSlug] = useState("");
-  const [editMetaTitle, setEditMetaTitle] = useState("");
-  const [editSeoScore, setEditSeoScore] = useState<number>(75);
-
-  // SEO Audit findings dialog state
-  const [seoAuditOpen, setSeoAuditOpen] = useState(false);
-
-  // Legal counsel review dialog state
-  const [legalReviewOpen, setLegalReviewOpen] = useState(false);
+  // Dialogs
+  const [legalReviewDialogOpen, setLegalReviewDialogOpen] = useState(false);
   const [legalNote, setLegalNote] = useState("");
-
-  // Legal-locked two-operator publish target
   const [legalPublishTarget, setLegalPublishTarget] = useState<ContentItem | null>(null);
-
-  // Delete draft AlertDialog target
   const [deleteTarget, setDeleteTarget] = useState<ContentItem | null>(null);
 
-  const previewItem = content.find((c) => c.id === previewId) ?? null;
-  const editItem = content.find((c) => c.id === editId) ?? null;
+  // Audit filters
+  const [auditSearch, setAuditSearch] = useState("");
+  const [auditSeverityFilter, setAuditSeverityFilter] = useState<
+    "all" | "info" | "warning" | "critical"
+  >("all");
 
-  const openCreateDialog = () => {
+  const inspectingItem = useMemo(
+    () => (inspectingId ? content.find((c) => c.id === inspectingId) ?? null : null),
+    [content, inspectingId],
+  );
+
+  // Derived collections
+  const filteredContent = useMemo(() => {
+    return content.filter((item) => {
+      if (typeFilter !== "all" && item.type !== typeFilter) return false;
+      if (statusFilter !== "all" && item.status !== statusFilter) return false;
+      if (localeFilter !== "all" && item.locale !== localeFilter) return false;
+      return true;
+    });
+  }, [content, typeFilter, statusFilter, localeFilter]);
+
+  const legalDocs = useMemo(
+    () => content.filter((c) => c.type === "legal" || c.type === "disclosure"),
+    [content],
+  );
+  const eligibleToRouteLegal = useMemo(
+    () => legalDocs.filter((c) => c.status !== "review"),
+    [legalDocs],
+  );
+
+  const syndicatedDocs = useMemo(
+    () => content.filter((c) => c.syndication !== "platform_only"),
+    [content],
+  );
+
+  const seoFindings = useMemo(
+    () =>
+      content
+        .map((item) => ({ item, seo: analyzeContentSeo(item) }))
+        .filter((x) => x.seo.score < 80)
+        .sort((a, b) => a.seo.score - b.seo.score),
+    [content],
+  );
+
+  const stats = useMemo(() => {
+    const published = content.filter((c) => c.status === "published").length;
+    const inReview = content.filter((c) => c.status === "review").length;
+    const avgSeo = content.length
+      ? Math.round(content.reduce((sum, c) => sum + c.seoScore, 0) / content.length)
+      : 0;
+    const drifted = content.filter((c) => c.overriddenTenantCount > 0).length;
+    const totalViews = content.reduce((sum, c) => sum + c.views, 0);
+    return { total: content.length, published, inReview, avgSeo, drifted, totalViews };
+  }, [content]);
+
+  const auditRows = useMemo<AuditDisplayRow[]>(() => {
+    const live: AuditDisplayRow[] = consoleState.audit
+      .filter((entry) => entry.action.toLowerCase().startsWith("content."))
+      .map((entry) => ({
+        id: entry.id,
+        at: typeof entry.at === "number" ? new Date(entry.at).toISOString() : String(entry.at),
+        actor: entry.actor,
+        action: entry.action,
+        target: entry.target ?? "—",
+        severity: entry.severity,
+        detail: entry.detail ?? "",
+      }));
+    const merged = [...live, ...BASELINE_CONTENT_AUDIT];
+    const q = auditSearch.trim().toLowerCase();
+    return merged.filter((r) => {
+      if (auditSeverityFilter !== "all" && r.severity !== auditSeverityFilter) return false;
+      if (
+        q &&
+        !r.action.toLowerCase().includes(q) &&
+        !r.actor.toLowerCase().includes(q) &&
+        !r.target.toLowerCase().includes(q) &&
+        !r.detail.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [consoleState.audit, auditSearch, auditSeverityFilter]);
+
+  // Handlers
+  const openCreateStudio = () => {
     if (isReadOnly) return;
-    setNewTitle("");
-    setNewType("page");
-    setNewSlug("");
-    setNewMetaTitle("");
-    setCreateOpen(true);
+    setEditingItem(null);
+    setStudioSubTab("author");
+    setStudioOpen(true);
   };
 
-  const openEditDialog = (item: ContentItem) => {
+  const openEditStudio = (item: ContentItem, tab: StudioSubTab = "author") => {
     if (isReadOnly) return;
-    setEditId(item.id);
-    setEditTitle(item.title);
-    setEditType(item.type);
-    setEditSlug(item.slug);
-    setEditMetaTitle(item.metaTitle);
-    setEditSeoScore(item.seoScore);
+    setInspectingId(null);
+    setEditingItem(item);
+    setStudioSubTab(tab);
+    setStudioOpen(true);
   };
 
   const handleDirectPublish = (item: ContentItem) => {
@@ -213,7 +341,7 @@ export function ContentManagementPage() {
     if (item.status === "review") {
       toast({
         title: "Legal review lock active",
-        description: "Use 'Approve Legal & Publish' to obtain two-operator counsel approval.",
+        description: "Use Approve Legal & Publish for two-operator approval.",
         variant: "destructive",
       });
       return;
@@ -221,112 +349,26 @@ export function ContentManagementPage() {
     const published = publishContent(item.id, actor);
     if (published) {
       toast({
-        title: "Published",
-        description: `${published.title} is now live — CDN purge queued.`,
+        title: "Published live",
+        description: `"${published.title}" published and CDN purge queued.`,
       });
     }
   };
 
-  const handleConfirmDelete = () => {
-    if (!deleteTarget) return;
-    const ok = deleteContent(deleteTarget.id, actor);
-    if (ok) {
-      toast({
-        title: "Draft deleted",
-        description: `Deleted "${deleteTarget.title}" (${deleteTarget.slug}).`,
-      });
-    }
-    setDeleteTarget(null);
-  };
-
-  const handleOpenSeoAudit = () => {
-    const count = runSeoAudit(actor);
-    setSeoAuditOpen(true);
-    toast({
-      title: "SEO audit completed",
-      description: `Audited ${count} content item(s). Review findings below.`,
-    });
-  };
-
-  const handleCreateSubmit = () => {
-    const trimmed = newTitle.trim();
-    if (!trimmed) {
-      toast({
-        title: "Title required",
-        description: "Provide a page or document title.",
-        variant: "destructive",
-      });
-      return;
-    }
-    const normalizedSlug = newSlug.trim()
-      ? newSlug.trim().startsWith("/")
-        ? newSlug.trim()
-        : `/${newSlug.trim()}`
-      : undefined;
-    const item = createContent(
-      {
-        title: trimmed,
-        type: newType,
-        slug: normalizedSlug,
-        metaTitle: newMetaTitle.trim() || trimmed,
-      },
-      actor,
-    );
-    toast({
-      title: "Content created",
-      description: `"${item.title}" created at ${item.slug} as a draft.`,
-    });
-    setCreateOpen(false);
-  };
-
-  const handleEditSubmit = () => {
-    if (!editId) return;
-    if (!editTitle.trim() || !editSlug.trim()) {
-      toast({
-        title: "Missing required fields",
-        description: "Title and URL slug cannot be empty.",
-        variant: "destructive",
-      });
-      return;
-    }
-    const slug = editSlug.trim().startsWith("/") ? editSlug.trim() : `/${editSlug.trim()}`;
-    const clampedScore = Math.max(0, Math.min(100, Number(editSeoScore) || 0));
-    const updated = updateContent(
-      editId,
-      {
-        title: editTitle.trim(),
-        type: editType,
-        slug,
-        metaTitle: editMetaTitle.trim() || editTitle.trim(),
-        seoScore: clampedScore,
-      },
-      actor,
-    );
+  const handleSubmitSingleReview = (item: ContentItem) => {
+    if (isReadOnly) return;
+    const updated = submitForLegalReview(item.id, actor);
     if (updated) {
       toast({
-        title: "Content updated",
-        description: `Saved "${updated.title}" (${updated.slug}, SEO ${updated.seoScore}).`,
+        title: "Routed to Counsel Review",
+        description: `"${updated.title}" is now locked from direct publish.`,
       });
     }
-    setEditId(null);
   };
 
-  const eligibleLegalDocs = useMemo(
-    () => content.filter((c) => c.type === "legal" && c.status !== "review"),
-    [content],
-  );
-
-  const handleConfirmLegalReview = () => {
+  const handleConfirmBatchLegalReview = () => {
     const routed = requestLegalReview(actor);
-    if (routed.length === 0) {
-      toast({
-        title: "No documents to route",
-        description: "All legal documents are already in review.",
-      });
-      setLegalReviewOpen(false);
-      return;
-    }
-    if (legalNote.trim()) {
+    if (routed.length > 0 && legalNote.trim()) {
       recordAudit({
         actor,
         action: "content.legal_review_note",
@@ -336,104 +378,155 @@ export function ContentManagementPage() {
       });
     }
     toast({
-      title: "Legal review requested",
-      description: `${routed.length} document(s) routed for counsel review.`,
+      title: routed.length > 0 ? "Counsel review requested" : "No documents eligible",
+      description:
+        routed.length > 0
+          ? `${routed.length} legal/disclosure document(s) locked for review.`
+          : "All legal documents are already in review.",
     });
     setLegalNote("");
-    setLegalReviewOpen(false);
+    setLegalReviewDialogOpen(false);
   };
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return content.filter((item) => {
-      const matchesSearch =
-        q === "" ||
-        item.title.toLowerCase().includes(q) ||
-        item.slug.toLowerCase().includes(q);
-      const matchesType = typeFilter === "all" || item.type === typeFilter;
-      const matchesStatus = statusFilter === "all" || item.status === statusFilter;
-      return matchesSearch && matchesType && matchesStatus;
+  const handleArchive = (item: ContentItem) => {
+    if (isReadOnly) return;
+    const archived = archiveContent(item.id, actor);
+    if (archived) {
+      toast({
+        title: "Archived",
+        description: `"${archived.title}" moved to archive.`,
+      });
+    }
+  };
+
+  const handleDuplicate = (item: ContentItem) => {
+    if (isReadOnly) return;
+    const copy = duplicateContent(item.id, actor);
+    if (copy) {
+      toast({
+        title: "Duplicated as draft",
+        description: `Created "${copy.title}" (${copy.slug}).`,
+      });
+    }
+  };
+
+  const handleRestoreRevision = (item: ContentItem, revVersion: number) => {
+    if (isReadOnly) return;
+    const restored = restoreContentRevision(item.id, revVersion, actor);
+    if (restored) {
+      toast({
+        title: `Restored v${revVersion}`,
+        description: `Saved as v${restored.version} on "${restored.title}".`,
+      });
+    }
+  };
+
+  const handleRunSeoAudit = () => {
+    const count = runSeoAudit(actor);
+    setActiveTab("seo");
+    toast({
+      title: "Automated SEO audit complete",
+      description: `Re-scored ${count} documents across 6 deterministic checks.`,
     });
-  }, [content, search, typeFilter, statusFilter]);
+  };
 
-  const seoFindings = useMemo(
-    () => content.filter((c) => c.seoScore < 80).sort((a, b) => a.seoScore - b.seoScore),
-    [content],
-  );
+  const handleConfirmDelete = () => {
+    if (!deleteTarget) return;
+    if (deleteContent(deleteTarget.id, actor)) {
+      if (inspectingId === deleteTarget.id) setInspectingId(null);
+      toast({
+        title: "Content deleted",
+        description: `Deleted "${deleteTarget.title}" (${deleteTarget.slug}).`,
+      });
+    }
+    setDeleteTarget(null);
+  };
 
-  const stats = useMemo(
-    () => ({
-      total: content.length,
-      published: content.filter((c) => c.status === "published").length,
-      drafts: content.filter((c) => c.status === "draft").length,
-      inReview: content.filter((c) => c.status === "review").length,
-      avgSeo: content.length
-        ? Math.round(content.reduce((s, c) => s + c.seoScore, 0) / content.length)
-        : 0,
-      totalViews: content.reduce((s, c) => s + c.views, 0),
-    }),
-    [content],
-  );
-
-  const handleExport = () => {
+  const handleExportCsv = () => {
     exportToCsv(
-      filtered,
+      filteredContent,
       [
         { key: "id", header: "ID", value: (c) => c.id },
         { key: "title", header: "Title", value: (c) => c.title },
         { key: "type", header: "Type", value: (c) => c.type },
         { key: "slug", header: "Slug", value: (c) => c.slug },
+        { key: "locale", header: "Locale", value: (c) => c.locale },
         { key: "status", header: "Status", value: (c) => c.status },
-        { key: "author", header: "Author", value: (c) => c.author },
+        { key: "syndication", header: "Syndication", value: (c) => c.syndication },
+        { key: "jurisdiction", header: "Jurisdiction", value: (c) => c.jurisdiction ?? "" },
+        { key: "version", header: "Version", value: (c) => c.version },
         { key: "seoScore", header: "SEO Score", value: (c) => c.seoScore },
         { key: "views", header: "Views", value: (c) => c.views },
-        { key: "updatedAt", header: "Updated At", value: (c) => c.updatedAt },
       ],
-      `content-inventory-${new Date().toISOString().slice(0, 10)}.csv`,
+      `content-management-${new Date().toISOString().slice(0, 10)}.csv`,
     );
+  };
+
+  const handleExportJson = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      total: filteredContent.length,
+      items: filteredContent,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `content-management-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast({ title: "JSON snapshot exported", description: "Content repository downloaded." });
   };
 
   const columns: Column<ContentItem>[] = [
     {
       key: "title",
-      header: "Title",
+      header: "Document",
       sortValue: (c) => c.title,
       cell: (item) => {
-        const meta = typeMeta[item.type];
-        const Icon = meta?.icon ?? FileText;
+        const Icon = TYPE_ICONS[item.type];
         return (
-          <div className="flex items-center gap-2.5">
-            <div className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded", meta?.iconBg)}>
-              <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+          <div className="flex items-start gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-primary">
+              <Icon className="h-4 w-4" />
             </div>
-            <span className="text-sm font-medium text-foreground">{item.title}</span>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="truncate text-xs font-semibold text-foreground">{item.title}</span>
+                {item.requiresReacceptance && (
+                  <Badge variant="destructive" className="h-4 px-1 text-[9px]">
+                    Re-Sign
+                  </Badge>
+                )}
+              </div>
+              <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
+                <span>{item.slug}</span>
+                <span>·</span>
+                <span className="uppercase">{item.locale}</span>
+                <span>·</span>
+                <span>v{item.version}</span>
+              </div>
+            </div>
           </div>
         );
       },
     },
     {
       key: "type",
-      header: "Type",
+      header: "Type & Scope",
       sortValue: (c) => c.type,
       cell: (item) => (
-        <Badge variant="outline" className={cn("text-[10px] capitalize", typeMeta[item.type]?.badgeClass)}>
-          {item.type}
-        </Badge>
+        <div className="space-y-0.5">
+          <Badge variant="outline" className="text-[10px]">
+            {CONTENT_TYPE_META[item.type].shortLabel}
+          </Badge>
+          <div className="text-[10px] text-muted-foreground whitespace-nowrap">
+            {SYNDICATION_LABELS[item.syndication]}
+          </div>
+        </div>
       ),
-    },
-    {
-      key: "slug",
-      header: "Slug",
-      sortValue: (c) => c.slug,
-      cell: (item) => (
-        <code className="block max-w-[140px] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{item.slug}</code>
-      ),
-    },
-    {
-      key: "author",
-      header: "Author",
-      sortValue: (c) => c.author,
-      cell: (item) => <span className="text-xs text-muted-foreground">{item.author}</span>,
     },
     {
       key: "seoScore",
@@ -447,661 +540,774 @@ export function ContentManagementPage() {
       header: "Views",
       numeric: true,
       sortValue: (c) => c.views,
-      cell: (item) => <span className="text-xs tabular-nums">{item.views.toLocaleString()}</span>,
+      cell: (item) => (
+        <span className="font-mono text-xs tabular-nums">{item.views.toLocaleString()}</span>
+      ),
     },
     {
       key: "status",
       header: "Status",
       sortValue: (c) => c.status,
-      cell: (item) => <StatusBadge tone={statusTones[item.status]}>{item.status}</StatusBadge>,
+      cell: (item) => <StatusBadge tone={STATUS_TONES[item.status]}>{item.status}</StatusBadge>,
     },
     {
       key: "actions",
       header: "Actions",
       cell: (item) => (
-        <div className="flex flex-wrap items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+        <div className="flex flex-wrap items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-1.5 text-[10px]"
-            onClick={() => setPreviewId(item.id)}
+            className="h-7 w-7 p-0"
+            aria-label={`Inspect ${item.title}`}
+            onClick={() => setInspectingId(item.id)}
           >
-            <Eye className="me-1 h-3 w-3" aria-hidden="true" /> Preview
+            <Eye className="h-3.5 w-3.5" />
           </Button>
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 px-1.5 text-[10px]"
+            className="h-7 w-7 p-0"
+            aria-label={`Edit ${item.title}`}
             disabled={isReadOnly}
-            onClick={() => openEditDialog(item)}
+            onClick={() => openEditStudio(item, "author")}
           >
-            <Pencil className="me-1 h-3 w-3" aria-hidden="true" /> Edit
+            <Pencil className="h-3.5 w-3.5" />
           </Button>
-          {item.status === "draft" ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 w-7 p-0"
+            aria-label={`Duplicate ${item.title}`}
+            disabled={isReadOnly}
+            onClick={() => handleDuplicate(item)}
+          >
+            <Copy className="h-3.5 w-3.5" />
+          </Button>
+          {item.status === "draft" && (
             <>
               <Button
                 size="sm"
                 variant="outline"
                 className="h-7 px-2 text-[11px]"
                 disabled={isReadOnly}
-                onClick={() => handleDirectPublish(item)}
+                onClick={() =>
+                  CONTENT_TYPE_META[item.type].counselLocked
+                    ? handleSubmitSingleReview(item)
+                    : handleDirectPublish(item)
+                }
               >
-                <Send className="me-1 h-3 w-3" aria-hidden="true" /> Publish
+                {CONTENT_TYPE_META[item.type].counselLocked ? (
+                  <>
+                    <Lock className="me-1 h-3 w-3" /> Route Review
+                  </>
+                ) : (
+                  <>
+                    <Send className="me-1 h-3 w-3" /> Publish
+                  </>
+                )}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-                aria-label={`Delete draft ${item.title}`}
-                title="Delete draft"
+                aria-label={`Delete ${item.title}`}
                 disabled={isReadOnly}
                 onClick={() => setDeleteTarget(item)}
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </>
-          ) : null}
-          {item.status === "review" ? (
+          )}
+          {item.status === "review" && (
             <>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 px-2 text-[11px]"
-                disabled
-                title="Locked pending counsel sign-off"
-              >
-                <Lock className="me-1 h-3 w-3" aria-hidden="true" /> Publish Locked
+              <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" disabled>
+                <Lock className="me-1 h-3 w-3" /> Locked
               </Button>
               <Button
                 size="sm"
-                variant="default"
                 className="h-7 px-2 text-[11px] whitespace-nowrap"
                 disabled={isReadOnly}
                 onClick={() => setLegalPublishTarget(item)}
               >
-                <ShieldCheck className="me-1 h-3 w-3" aria-hidden="true" /> Approve Legal &amp; Publish
+                <ShieldCheck className="me-1 h-3 w-3" /> Approve Legal &amp; Publish
               </Button>
             </>
-          ) : null}
+          )}
         </div>
       ),
     },
   ];
 
   return (
-    <Page>
-      <PageContent>
+    <Page className="gap-5">
+      <PageContent className="gap-5">
         {/* Editorial Command Header */}
-        <header className="flex flex-col gap-4 border-b border-border/70 pb-5 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                role="status"
-                aria-live="polite"
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
-                  stats.inReview === 0
-                    ? "border-emerald-600/25 bg-emerald-600/10 text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300"
-                    : "border-amber-600/30 bg-amber-500/10 text-amber-900 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-300",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    stats.inReview === 0
-                      ? "bg-emerald-600 dark:bg-emerald-400"
-                      : "bg-amber-600 dark:bg-amber-400",
-                  )}
-                />
-                {stats.inReview === 0
-                  ? `${stats.published} published · no legal locks`
-                  : `${stats.inReview} item${stats.inReview === 1 ? "" : "s"} legal-locked · two-operator publish required`}
-              </span>
-              {isReadOnly ? (
-                <Badge variant="outline" className="gap-1 text-[10px]">
-                  <Lock className="h-3 w-3" aria-hidden="true" /> Read-only
+        <header className="rounded-xl border border-border bg-card px-5 py-4 shadow-xs">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0 space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <h1 className="font-serif text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+                  Content Management
+                </h1>
+                <StatusBadge tone={stats.inReview > 0 ? "warning" : "success"}>
+                  {stats.inReview > 0
+                    ? `${stats.inReview} item${stats.inReview === 1 ? "" : "s"} legal-locked`
+                    : "All clear · no legal locks"}
+                </StatusBadge>
+                <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                  {stats.total} Docs · 7 Types
                 </Badge>
-              ) : null}
-            </div>
-            <div>
-              <h1 className="font-serif text-2xl font-semibold tracking-tight text-foreground sm:text-[26px]">
-                Content Management
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Pages, blogs, FAQs, landing pages, and counsel-locked legal documents with SEO health tracking.
+              </div>
+              <p className="max-w-3xl text-xs text-muted-foreground">
+                Single source of truth for white-label prop firm legal agreements, CFTC/GDPR risk disclosures, shared Help/FAQ &amp; Academy guides, and corporate SEO pages — with token syndication, immutable revisions, and two-operator legal publish locks.
               </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRunSeoAudit}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Search className="h-3.5 w-3.5" /> SEO Audit
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportJson}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <FileJson className="h-3.5 w-3.5" /> Export JSON
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportCsv}
+                disabled={filteredContent.length === 0}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Download className="h-3.5 w-3.5" /> Export CSV
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate("ai-copilot")}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-primary" /> Ask Copilot
+              </Button>
+              <Button
+                size="sm"
+                disabled={isReadOnly}
+                onClick={openCreateStudio}
+                className="h-8 gap-1.5 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" /> New Content
+              </Button>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
-              onClick={handleExport}
-              disabled={filtered.length === 0}
-            >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
-              onClick={handleOpenSeoAudit}
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" /> SEO Audit
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
-              onClick={() => navigate("ai-copilot")}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" /> Ask Copilot
-            </Button>
-            {!isReadOnly ? (
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-3">
+            <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Connected Controls:
+            </span>
+            {[
+              { viewId: "approval-center", label: "Approval Center" },
+              { viewId: "global-consent-ledger", label: "Global Consent" },
+              { viewId: "compliance-reports", label: "Compliance Reports" },
+              { viewId: "residency-report", label: "Data Residency" },
+              { viewId: "knowledge-base", label: "Knowledge Base" },
+              { viewId: "announcements", label: "Announcements" },
+              { viewId: "template-library-admin", label: "Template Library" },
+              { viewId: "audit-log", label: "Audit Log" },
+            ].map((item) => (
               <Button
+                key={item.viewId}
+                variant="ghost"
                 size="sm"
-                className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
-                onClick={openCreateDialog}
+                className="h-7 gap-1 px-2 text-xs"
+                onClick={() => navigate(item.viewId)}
               >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> New Content
+                <ExternalLink className="h-3 w-3" /> {item.label}
               </Button>
-            ) : null}
+            ))}
           </div>
         </header>
 
-        <PageAsyncBoundary
-          loading={loading}
-          error={error}
-          onRetry={retry}
-          hasData={hydrated !== undefined}
-          loadingLabel="Loading content…"
+        {isReadOnly && <DrawerReadOnlyNotice />}
+
+        {/* 5-Card Interactive KPI Strip */}
+        <section
+          aria-label="Content governance metrics"
+          className="grid grid-cols-2 gap-3 lg:grid-cols-5"
         >
-          {/* 4-Column Executive KPI Strip */}
-          <section
-            aria-label="Content management metrics"
-            className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4"
-          >
-            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Content Items</span>
-                <FileText className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-              </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                {stats.total}
-              </p>
-              <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
-                {stats.totalViews.toLocaleString()} cumulative views
-              </p>
-            </div>
+          {[
+            {
+              label: "Published & Live",
+              value: `${stats.published} / ${stats.total}`,
+              hint: `${Math.round((stats.published / Math.max(1, stats.total)) * 100)}% live on CDN`,
+              icon: CheckCircle2,
+              onClick: () => {
+                setActiveTab("inventory");
+                setStatusFilter("published");
+              },
+            },
+            {
+              label: "Legal Review Locks",
+              value: String(stats.inReview),
+              hint: "Requires 2-operator approval",
+              icon: Lock,
+              accent: stats.inReview > 0 ? "text-amber-600 dark:text-amber-400" : "text-foreground",
+              onClick: () => setActiveTab("legal"),
+            },
+            {
+              label: "Avg SEO Score",
+              value: `${stats.avgSeo}/100`,
+              hint: `${seoFindings.length} item${seoFindings.length === 1 ? "" : "s"} below 80`,
+              icon: Globe,
+              accent: stats.avgSeo >= 75 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",
+              onClick: () => setActiveTab("seo"),
+            },
+            {
+              label: "Tenant Overrides",
+              value: String(stats.drifted),
+              hint: "Docs with firm-level drift",
+              icon: Layers,
+              onClick: () => setActiveTab("syndication"),
+            },
+            {
+              label: "Cumulative Views",
+              value: stats.totalViews.toLocaleString(),
+              hint: "Across platform & portals",
+              icon: Eye,
+              onClick: () => setActiveTab("inventory"),
+            },
+          ].map((kpi) => {
+            const Icon = kpi.icon;
+            return (
+              <button
+                key={kpi.label}
+                type="button"
+                onClick={kpi.onClick}
+                className="group rounded-xl border border-border bg-card p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-muted/20"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-muted-foreground">{kpi.label}</span>
+                  <Icon className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
+                </div>
+                <div className={cn("mt-1.5 font-mono text-xl font-bold tabular-nums", kpi.accent ?? "text-foreground")}>
+                  {kpi.value}
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground">{kpi.hint}</div>
+              </button>
+            );
+          })}
+        </section>
 
-            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Published</span>
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-              </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                {stats.published}
-              </p>
-              <p className="mt-1 text-[11px] tabular-nums text-emerald-700 dark:text-emerald-400">
-                {stats.total > 0 ? Math.round((stats.published / stats.total) * 100) : 0}% live on CDN
-              </p>
-            </div>
+        {/* Top-Level Tabs */}
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-muted/40 p-1">
+            <TabsTrigger value="inventory" className="gap-1.5 text-xs">
+              <FileText className="h-3.5 w-3.5" /> Content Inventory ({content.length})
+            </TabsTrigger>
+            <TabsTrigger value="legal" className="gap-1.5 text-xs">
+              <ShieldCheck className="h-3.5 w-3.5" /> Legal Governance ({legalDocs.length})
+            </TabsTrigger>
+            <TabsTrigger value="syndication" className="gap-1.5 text-xs">
+              <Layers className="h-3.5 w-3.5" /> White-Label Syndication
+            </TabsTrigger>
+            <TabsTrigger value="seo" className="gap-1.5 text-xs">
+              <Globe className="h-3.5 w-3.5" /> SEO Health ({seoFindings.length} issues)
+            </TabsTrigger>
+            <TabsTrigger value="audit" className="gap-1.5 text-xs">
+              <History className="h-3.5 w-3.5" /> Audit History
+            </TabsTrigger>
+          </TabsList>
 
-            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Drafts / Review</span>
-                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-              </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                {stats.drafts} / {stats.inReview}
-              </p>
-              <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
-                {stats.inReview} locked awaiting counsel approval
-              </p>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4">
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Avg SEO Score</span>
-                <Globe
-                  className={cn(
-                    "h-4 w-4",
-                    stats.avgSeo >= 70
-                      ? "text-emerald-600 dark:text-emerald-400"
-                      : "text-amber-600 dark:text-amber-400",
-                  )}
-                  aria-hidden="true"
-                />
-              </div>
-              <p className="mt-2 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
-                {stats.avgSeo}
-              </p>
-              <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
-                {seoFindings.length} item{seoFindings.length === 1 ? "" : "s"} below 80
-              </p>
-            </div>
-          </section>
-
-          {/* Filters */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                placeholder="Search content by title or slug…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="h-9 ps-9 text-sm"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button size="sm" className="h-7 px-2.5 text-xs" variant={typeFilter === "all" ? "default" : "outline"} onClick={() => setTypeFilter("all")}>
-                All Types
-              </Button>
-              {(Object.keys(typeMeta) as ContentType[]).map((t) => (
-                <Button key={t} size="sm" variant={typeFilter === t ? "default" : "outline"} onClick={() => setTypeFilter(t)} className="h-7 px-2.5 text-xs capitalize">
-                  {t}
-                </Button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["all", "published", "draft", "review"] as const).map((s) => (
-                <Button key={s} size="sm" variant={statusFilter === s ? "default" : "outline"} onClick={() => setStatusFilter(s)} className="h-7 px-2.5 text-xs capitalize">
-                  {s === "all" ? "Any Status" : s}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          {/* Content DataTable */}
-          <Card className="border-border/80">
-            <CardContent className="p-4">
-              <DataTable
-                columns={columns}
-                data={filtered}
-                rowKey={(c) => c.id}
-                pageSize={10}
-                emptyTitle="No content found"
-                emptyDescription="Try adjusting your search or filter."
-              />
-            </CardContent>
-          </Card>
-
-          {/* SEO + legal summary */}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="border-border/80">
-              <CardHeader className="pb-2">
-                <h2 className="text-sm font-semibold">SEO Health</h2>
-              </CardHeader>
-              <CardContent className="space-y-2.5">
-                {[
-                  {
-                    label: "Score 80+ (Excellent)",
-                    count: content.filter((c) => c.seoScore >= 80).length,
-                    cls: "text-emerald-700 dark:text-emerald-300",
-                  },
-                  {
-                    label: "Score 60–79 (Needs work)",
-                    count: content.filter((c) => c.seoScore >= 60 && c.seoScore < 80).length,
-                    cls: "text-amber-700 dark:text-amber-300",
-                  },
-                  {
-                    label: "Score <60 (Critical)",
-                    count: content.filter((c) => c.seoScore < 60).length,
-                    cls: "text-rose-700 dark:text-rose-300",
-                  },
-                ].map((row) => (
-                  <div key={row.label} className="flex items-center justify-between rounded-md bg-muted/40 px-3 py-2">
-                    <span className={cn("text-xs font-medium", row.cls)}>{row.label}</span>
-                    <span className="text-sm font-semibold tabular-nums">{row.count}</span>
-                  </div>
-                ))}
-                <p className="text-xs tabular-nums text-muted-foreground">
-                  Total page views (all content): {stats.totalViews.toLocaleString()}
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-border/80">
-              <CardHeader className="pb-2">
-                <h2 className="text-sm font-semibold">Legal Documents</h2>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {content
-                  .filter((c) => c.type === "legal")
-                  .map((doc) => (
-                    <div key={doc.id} className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <FileCheck className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
-                        <span className="truncate text-xs font-medium">{doc.title}</span>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <span className="text-[11px] tabular-nums text-muted-foreground">
-                          {new Date(doc.updatedAt).toLocaleDateString()}
-                        </span>
-                        <StatusBadge tone={statusTones[doc.status]}>{doc.status}</StatusBadge>
-                      </div>
-                    </div>
-                  ))}
-                <Separator className="my-2" />
+          {/* TAB 1: INVENTORY */}
+          <TabsContent value="inventory" className="space-y-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <Button
                   size="sm"
-                  variant="outline"
-                  className="w-full"
-                  disabled={isReadOnly}
-                  onClick={() => setLegalReviewOpen(true)}
+                  className="h-7 px-2.5 text-[11px]"
+                  variant={typeFilter === "all" ? "default" : "outline"}
+                  onClick={() => setTypeFilter("all")}
                 >
-                  <RefreshCw className="me-1 h-3.5 w-3.5" aria-hidden="true" /> Request Legal Review
+                  All ({content.length})
                 </Button>
-              </CardContent>
-            </Card>
-          </div>
-        </PageAsyncBoundary>
-      </PageContent>
-
-      {/* Preview dialog */}
-      <Dialog
-        open={previewId !== null}
-        onOpenChange={(open) => {
-          if (!open) setPreviewId(null);
-        }}
-      >
-        <DialogContent>
-          {previewItem ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>{previewItem.title}</DialogTitle>
-                <DialogDescription>
-                  {previewItem.type} · <code className="font-mono">{previewItem.slug}</code> · {previewItem.status}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-2 text-sm">
-                <div className="rounded-md bg-muted/40 px-3 py-2">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Meta title</p>
-                  <p className="mt-0.5">{previewItem.metaTitle}</p>
-                </div>
-                <div className="grid grid-cols-3 gap-2 text-xs">
-                  <div className="rounded-md bg-muted/40 px-3 py-2">
-                    <p className="text-muted-foreground">SEO score</p>
-                    <p className="mt-0.5 font-semibold tabular-nums">{previewItem.seoScore}</p>
-                  </div>
-                  <div className="rounded-md bg-muted/40 px-3 py-2">
-                    <p className="text-muted-foreground">Views</p>
-                    <p className="mt-0.5 font-semibold tabular-nums">{previewItem.views.toLocaleString()}</p>
-                  </div>
-                  <div className="rounded-md bg-muted/40 px-3 py-2">
-                    <p className="text-muted-foreground">Updated</p>
-                    <p className="mt-0.5 font-semibold tabular-nums">
-                      {new Date(previewItem.updatedAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                </div>
-                <p className="text-xs text-muted-foreground">Author: {previewItem.author}</p>
+                {ALL_CONTENT_TYPES.map((t) => {
+                  const count = content.filter((c) => c.type === t).length;
+                  return (
+                    <Button
+                      key={t}
+                      size="sm"
+                      className="h-7 px-2.5 text-[11px]"
+                      variant={typeFilter === t ? "default" : "outline"}
+                      onClick={() => setTypeFilter(t)}
+                    >
+                      {CONTENT_TYPE_META[t].shortLabel} ({count})
+                    </Button>
+                  );
+                })}
               </div>
-              <DialogFooter>
-                <Button variant="outline" size="sm" onClick={() => setPreviewId(null)}>
-                  Close
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isReadOnly}
-                  onClick={() => {
-                    const target = previewItem;
-                    setPreviewId(null);
-                    openEditDialog(target);
-                  }}
+              <div className="flex flex-wrap items-center gap-2">
+                <Select
+                  value={statusFilter}
+                  onValueChange={(v) => setStatusFilter(v as "all" | ContentStatus)}
                 >
-                  <Pencil className="me-1 h-3 w-3" aria-hidden="true" /> Edit
-                </Button>
-                {previewItem.status === "draft" ? (
-                  <Button
-                    size="sm"
-                    disabled={isReadOnly}
-                    onClick={() => {
-                      const target = previewItem;
-                      setPreviewId(null);
-                      handleDirectPublish(target);
-                    }}
-                  >
-                    Publish
-                  </Button>
-                ) : null}
-                {previewItem.status === "review" ? (
-                  <Button
-                    size="sm"
-                    disabled={isReadOnly}
-                    onClick={() => {
-                      const target = previewItem;
-                      setPreviewId(null);
-                      setLegalPublishTarget(target);
-                    }}
-                  >
-                    <ShieldCheck className="me-1 h-3.5 w-3.5" aria-hidden="true" /> Approve Legal &amp; Publish
-                  </Button>
-                ) : null}
-              </DialogFooter>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-
-      {/* Create Content Dialog */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Create Content Item</DialogTitle>
-            <DialogDescription>
-              Draft a new platform page, blog article, FAQ, landing page, or legal document.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="cms-new-title" className="text-xs">
-                Title
-              </Label>
-              <Input
-                id="cms-new-title"
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. Institutional Broker Bridge Architecture"
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Content type</Label>
-                <Select value={newType} onValueChange={(v) => setNewType(v as ContentType)}>
-                  <SelectTrigger>
+                  <SelectTrigger className="h-8 w-40 text-xs" aria-label="Filter by status">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="page">Page</SelectItem>
-                    <SelectItem value="blog">Blog</SelectItem>
-                    <SelectItem value="faq">FAQ</SelectItem>
-                    <SelectItem value="landing">Landing Page</SelectItem>
-                    <SelectItem value="legal">Legal Document</SelectItem>
+                    <SelectItem value="all">All statuses</SelectItem>
+                    <SelectItem value="published">Published</SelectItem>
+                    <SelectItem value="draft">Draft</SelectItem>
+                    <SelectItem value="review">In Legal Review</SelectItem>
+                    <SelectItem value="scheduled">Scheduled</SelectItem>
+                    <SelectItem value="archived">Archived</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={localeFilter} onValueChange={setLocaleFilter}>
+                  <SelectTrigger className="h-8 w-36 text-xs" aria-label="Filter by locale">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All locales</SelectItem>
+                    {CONTENT_LOCALES.map((l) => (
+                      <SelectItem key={l.code} value={l.code}>
+                        {l.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="cms-new-slug" className="text-xs">
-                  URL slug (optional)
-                </Label>
-                <Input
-                  id="cms-new-slug"
-                  value={newSlug}
-                  onChange={(e) => setNewSlug(e.target.value)}
-                  placeholder="/auto-from-title"
-                  className="font-mono text-xs"
-                />
-              </div>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="cms-new-meta" className="text-xs">
-                SEO meta title
-              </Label>
-              <Input
-                id="cms-new-meta"
-                value={newMetaTitle}
-                onChange={(e) => setNewMetaTitle(e.target.value)}
-                placeholder="Search engine title (50–60 characters recommended)"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleCreateSubmit} disabled={!newTitle.trim()}>
-              Create Draft
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Edit Content & SEO Dialog */}
-      <Dialog
-        open={editId !== null}
-        onOpenChange={(open) => {
-          if (!open) setEditId(null);
-        }}
-      >
-        <DialogContent className="max-w-lg">
-          {editItem ? (
-            <>
-              <DialogHeader>
-                <DialogTitle>Edit Content &amp; SEO Metadata</DialogTitle>
-                <DialogDescription>
-                  Update routing slug, content classification, and search metadata for {editItem.id}.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="cms-edit-title" className="text-xs">
-                    Title
-                  </Label>
-                  <Input
-                    id="cms-edit-title"
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
-                  />
+            <Card className="border-border/80">
+              <CardContent className="p-4">
+                <DataTable
+                  columns={columns}
+                  data={filteredContent}
+                  rowKey={(c) => c.id}
+                  pageSize={10}
+                  onRowClick={(item) => setInspectingId(item.id)}
+                  searchableText={(c) => `${c.title} ${c.slug} ${c.type} ${c.author} ${c.keywords.join(" ")}`}
+                  searchPlaceholder="Search documents by title, slug, keyword, or author…"
+                  emptyTitle="No documents match these filters"
+                  emptyDescription="Adjust filters or create a new document in Content Studio."
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 2: LEGAL & RISK DISCLOSURE GOVERNANCE */}
+          <TabsContent value="legal">
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                      <ShieldCheck className="h-4 w-4 text-primary" /> Legal &amp; Risk Disclosure Governance ({legalDocs.length})
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Binding agreements and regulatory disclaimers require two-operator counsel approval (`content.legal_publish`) before publishing live.
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isReadOnly || eligibleToRouteLegal.length === 0}
+                    onClick={() => setLegalReviewDialogOpen(true)}
+                  >
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Route All for Counsel Review
+                  </Button>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Content type</Label>
-                    <Select value={editType} onValueChange={(v) => setEditType(v as ContentType)}>
-                      <SelectTrigger>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-[11px]">Document</TableHead>
+                        <TableHead className="text-[11px]">Jurisdiction</TableHead>
+                        <TableHead className="text-[11px]">Effective</TableHead>
+                        <TableHead className="text-[11px]">Re-Accept</TableHead>
+                        <TableHead className="text-[11px]">Status</TableHead>
+                        <TableHead className="text-right text-[11px]">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {legalDocs.map((doc) => (
+                        <TableRow key={doc.id}>
+                          <TableCell>
+                            <div className="text-xs font-semibold text-foreground">{doc.title}</div>
+                            <div className="font-mono text-[10px] text-muted-foreground">
+                              {doc.slug} · {doc.locale.toUpperCase()} · v{doc.version}
+                            </div>
+                          </TableCell>
+                          <TableCell className="text-xs">{doc.jurisdiction ?? "Global"}</TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {doc.effectiveDate ?? "Immediate"}
+                          </TableCell>
+                          <TableCell>
+                            {doc.requiresReacceptance ? (
+                              <Badge variant="destructive" className="text-[10px]">
+                                Required
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">Optional</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge tone={STATUS_TONES[doc.status]}>{doc.status}</StatusBadge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-[11px]"
+                                onClick={() => setInspectingId(doc.id)}
+                              >
+                                Inspect
+                              </Button>
+                              {doc.status === "review" ? (
+                                <Button
+                                  size="sm"
+                                  className="h-7 px-2 text-[11px]"
+                                  disabled={isReadOnly}
+                                  onClick={() => setLegalPublishTarget(doc)}
+                                >
+                                  <ShieldCheck className="mr-1 h-3 w-3" /> Approve Legal &amp; Publish
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2 text-[11px]"
+                                  disabled={isReadOnly}
+                                  onClick={() => handleSubmitSingleReview(doc)}
+                                >
+                                  <Lock className="mr-1 h-3 w-3" /> Send to Review
+                                </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 3: WHITE-LABEL SYNDICATION */}
+          <TabsContent value="syndication">
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <h2 className="text-sm font-semibold text-foreground">
+                  Multi-Tenant White-Label Syndication ({syndicatedDocs.length})
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Track how canonical templates propagate to prop firms and monitor tenant-level overrides or legal drift.
+                </p>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-[11px]">Document</TableHead>
+                        <TableHead className="text-[11px]">Scope</TableHead>
+                        <TableHead className="text-right text-[11px]">Adopting Firms</TableHead>
+                        <TableHead className="text-right text-[11px]">Overrides</TableHead>
+                        <TableHead className="text-[11px]">Drift Check</TableHead>
+                        <TableHead className="text-right text-[11px]">Preview</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {syndicatedDocs.map((doc) => {
+                        const hasLegalDrift =
+                          doc.overriddenTenantCount > 0 && CONTENT_TYPE_META[doc.type].counselLocked;
+                        return (
+                          <TableRow key={doc.id}>
+                            <TableCell>
+                              <div className="text-xs font-semibold text-foreground">{doc.title}</div>
+                              <div className="font-mono text-[10px] text-muted-foreground">{doc.slug}</div>
+                            </TableCell>
+                            <TableCell className="text-xs">{SYNDICATION_LABELS[doc.syndication]}</TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              {doc.adoptedTenantCount}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-xs tabular-nums">
+                              {doc.overriddenTenantCount}
+                            </TableCell>
+                            <TableCell>
+                              {hasLegalDrift ? (
+                                <StatusBadge tone="warning">Legal Drift</StatusBadge>
+                              ) : doc.overriddenTenantCount > 0 ? (
+                                <StatusBadge tone="info">Custom Copy</StatusBadge>
+                              ) : (
+                                <StatusBadge tone="success">Synced</StatusBadge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-[11px]"
+                                onClick={() => setInspectingId(doc.id)}
+                              >
+                                <Eye className="mr-1 h-3 w-3" /> Preview
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 4: AUTOMATED SEO DESK */}
+          <TabsContent value="seo" className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {[
+                {
+                  label: "Excellent (80–100)",
+                  count: content.filter((c) => c.seoScore >= 80).length,
+                  cls: "text-emerald-700 dark:text-emerald-400",
+                },
+                {
+                  label: "Needs Work (60–79)",
+                  count: content.filter((c) => c.seoScore >= 60 && c.seoScore < 80).length,
+                  cls: "text-amber-700 dark:text-amber-400",
+                },
+                {
+                  label: "Critical (<60)",
+                  count: content.filter((c) => c.seoScore < 60).length,
+                  cls: "text-rose-700 dark:text-rose-400",
+                },
+              ].map((b) => (
+                <Card key={b.label}>
+                  <CardContent className="flex items-center justify-between p-4">
+                    <span className="text-xs font-medium text-muted-foreground">{b.label}</span>
+                    <span className={cn("font-mono text-2xl font-bold tabular-nums", b.cls)}>
+                      {b.count}
+                    </span>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Actionable SEO Findings ({seoFindings.length})
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Items scoring below 80 across meta title, description, clean slug, headings, word depth, and keywords.
+                    </p>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={handleRunSeoAudit}>
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> Run Full SEO Audit
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="divide-y divide-border p-0">
+                {seoFindings.length === 0 ? (
+                  <div className="p-8 text-center text-sm text-emerald-700 dark:text-emerald-400">
+                    All documents score 80 or above.
+                  </div>
+                ) : (
+                  seoFindings.map(({ item, seo }) => {
+                    const issues = seo.checks.filter((c) => c.status !== "pass");
+                    return (
+                      <div key={item.id} className="flex flex-wrap items-start justify-between gap-4 p-4">
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-foreground">{item.title}</span>
+                            <SeoBadge score={seo.score} />
+                            <code className="font-mono text-[10px] text-muted-foreground">{item.slug}</code>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5">
+                            {issues.map((iss) => (
+                              <Badge
+                                key={iss.id}
+                                variant="outline"
+                                className={cn(
+                                  "text-[10px]",
+                                  iss.status === "fail"
+                                    ? "border-destructive/40 text-destructive"
+                                    : "border-amber-500/40 text-amber-800 dark:text-amber-300",
+                                )}
+                              >
+                                {iss.label}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={isReadOnly}
+                          onClick={() => openEditStudio(item, "seo")}
+                        >
+                          <Sparkles className="mr-1.5 h-3.5 w-3.5 text-primary" /> Fix in Studio
+                        </Button>
+                      </div>
+                    );
+                  })
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          {/* TAB 5: AUDIT HISTORY */}
+          <TabsContent value="audit">
+            <Card>
+              <CardHeader className="border-b border-border pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">
+                      Content &amp; Legal Audit History ({auditRows.length})
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Live `content.*` audit entries merged with baseline governance checkpoints.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative w-48">
+                      <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                      <Input
+                        value={auditSearch}
+                        onChange={(e) => setAuditSearch(e.target.value)}
+                        placeholder="Search audit events..."
+                        className="h-8 pl-8 text-xs"
+                      />
+                    </div>
+                    <Select
+                      value={auditSeverityFilter}
+                      onValueChange={(v) =>
+                        setAuditSeverityFilter(v as "all" | "info" | "warning" | "critical")
+                      }
+                    >
+                      <SelectTrigger className="h-8 w-32 text-xs">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="page">Page</SelectItem>
-                        <SelectItem value="blog">Blog</SelectItem>
-                        <SelectItem value="faq">FAQ</SelectItem>
-                        <SelectItem value="landing">Landing Page</SelectItem>
-                        <SelectItem value="legal">Legal Document</SelectItem>
+                        <SelectItem value="all">All Severity</SelectItem>
+                        <SelectItem value="info">Info</SelectItem>
+                        <SelectItem value="warning">Warning</SelectItem>
+                        <SelectItem value="critical">Critical</SelectItem>
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="cms-edit-slug" className="text-xs">
-                      URL slug
-                    </Label>
-                    <Input
-                      id="cms-edit-slug"
-                      value={editSlug}
-                      onChange={(e) => setEditSlug(e.target.value)}
-                      className="font-mono text-xs"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="cms-edit-meta" className="text-xs">
-                    SEO meta title
-                  </Label>
-                  <Input
-                    id="cms-edit-meta"
-                    value={editMetaTitle}
-                    onChange={(e) => setEditMetaTitle(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="cms-edit-seo" className="text-xs">
-                    SEO readiness score (0–100)
-                  </Label>
-                  <Input
-                    id="cms-edit-seo"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={editSeoScore}
-                    onChange={(e) => setEditSeoScore(Number(e.target.value))}
-                    className="tabular-nums"
-                  />
-                </div>
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setEditId(null)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleEditSubmit}>Save Changes</Button>
-              </DialogFooter>
-            </>
-          ) : null}
-        </DialogContent>
-      </Dialog>
-
-      {/* SEO Audit Findings Dialog */}
-      <Dialog open={seoAuditOpen} onOpenChange={setSeoAuditOpen}>
-        <DialogContent className="max-w-xl">
-          <DialogHeader>
-            <DialogTitle>SEO Audit Findings</DialogTitle>
-            <DialogDescription>
-              {seoFindings.length} of {content.length} items score below 80 and benefit from updated meta titles or structured copy.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-72 space-y-2 overflow-y-auto pe-1">
-            {seoFindings.length === 0 ? (
-              <div className="rounded-md border bg-emerald-500/5 p-4 text-center text-sm text-emerald-700 dark:text-emerald-300">
-                All content items score 80 or above.
-              </div>
-            ) : (
-              seoFindings.map((item) => (
-                <div key={item.id} className="flex items-center justify-between gap-3 rounded-md border p-2.5 text-xs">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium">{item.title}</p>
-                    <p className="truncate font-mono text-muted-foreground">{item.slug}</p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <SeoBadge score={item.seoScore} />
                     <Button
-                      size="sm"
                       variant="outline"
-                      className="h-7 text-xs"
-                      disabled={isReadOnly}
-                      onClick={() => {
-                        setSeoAuditOpen(false);
-                        openEditDialog(item);
-                      }}
+                      size="sm"
+                      className="h-8 text-xs"
+                      onClick={() => navigate("audit-log")}
                     >
-                      Fix SEO
+                      <ExternalLink className="mr-1.5 h-3 w-3" /> Platform Audit Log
                     </Button>
                   </div>
                 </div>
-              ))
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSeoAuditOpen(false)}>
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="text-[11px]">Timestamp</TableHead>
+                        <TableHead className="text-[11px]">Action</TableHead>
+                        <TableHead className="text-[11px]">Actor</TableHead>
+                        <TableHead className="text-[11px]">Target</TableHead>
+                        <TableHead className="text-[11px]">Severity</TableHead>
+                        <TableHead className="text-[11px]">Detail</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {auditRows.map((row) => (
+                        <TableRow key={row.id}>
+                          <TableCell className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
+                            {formatDate(row.at)}
+                          </TableCell>
+                          <TableCell className="font-mono text-[11px] font-medium text-foreground">
+                            {row.action}
+                          </TableCell>
+                          <TableCell className="text-xs">{row.actor}</TableCell>
+                          <TableCell className="font-mono text-[11px] text-muted-foreground">
+                            {row.target}
+                          </TableCell>
+                          <TableCell>
+                            <StatusBadge
+                              tone={
+                                row.severity === "critical"
+                                  ? "danger"
+                                  : row.severity === "warning"
+                                    ? "warning"
+                                    : "muted"
+                              }
+                            >
+                              {row.severity}
+                            </StatusBadge>
+                          </TableCell>
+                          <TableCell className="max-w-md text-xs text-muted-foreground">
+                            {row.detail}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </PageContent>
 
-      {/* Legal Counsel Review Confirmation Dialog */}
-      <Dialog open={legalReviewOpen} onOpenChange={setLegalReviewOpen}>
+      {/* Studio Drawer */}
+      <ContentStudioDrawer
+        open={studioOpen}
+        onOpenChange={setStudioOpen}
+        editingItem={editingItem}
+        initialSubTab={studioSubTab}
+        propFirms={propFirms}
+        actor={actor}
+        isReadOnly={isReadOnly}
+        onSaved={(saved) => setInspectingId(saved.id)}
+      />
+
+      {/* Inspector Drawer */}
+      <ContentInspectorDrawer
+        item={inspectingItem}
+        onClose={() => setInspectingId(null)}
+        propFirms={propFirms}
+        isReadOnly={isReadOnly}
+        onEdit={openEditStudio}
+        onDirectPublish={handleDirectPublish}
+        onRequestLegalPublish={(target) => {
+          setInspectingId(null);
+          setLegalPublishTarget(target);
+        }}
+        onSubmitForReview={handleSubmitSingleReview}
+        onArchive={handleArchive}
+        onRestoreRevision={handleRestoreRevision}
+      />
+
+      {/* Batch Legal Counsel Review Dialog */}
+      <Dialog open={legalReviewDialogOpen} onOpenChange={setLegalReviewDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Route Legal Documents for Counsel Review</DialogTitle>
@@ -1109,45 +1315,34 @@ export function ContentManagementPage() {
               Documents routed to review are locked from direct publishing until two-operator counsel sign-off.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            {eligibleLegalDocs.length === 0 ? (
-              <div className="rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
-                All legal documents are already in review.
-              </div>
-            ) : (
-              <div className="space-y-1.5">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Documents to route ({eligibleLegalDocs.length})
-                </p>
-                <div className="space-y-1.5">
-                  {eligibleLegalDocs.map((doc) => (
-                    <div key={doc.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-xs">
-                      <span className="font-medium">{doc.title}</span>
-                      <code className="text-muted-foreground">{doc.slug}</code>
-                    </div>
-                  ))}
+          <div className="space-y-3">
+            <div className="max-h-48 space-y-1.5 overflow-y-auto">
+              {eligibleToRouteLegal.map((doc) => (
+                <div key={doc.id} className="flex items-center justify-between rounded-md border px-3 py-2 text-xs">
+                  <span className="font-medium">{doc.title}</span>
+                  <code className="text-muted-foreground">{doc.slug}</code>
                 </div>
-              </div>
-            )}
+              ))}
+            </div>
             <div className="space-y-1.5">
-              <Label htmlFor="legal-review-note" className="text-xs">
-                Instructions for legal counsel (optional)
+              <Label htmlFor="batch-legal-note" className="text-xs">
+                Instructions for Legal Counsel (optional)
               </Label>
               <Textarea
-                id="legal-review-note"
+                id="batch-legal-note"
                 rows={3}
                 value={legalNote}
                 onChange={(e) => setLegalNote(e.target.value)}
-                placeholder="Highlight regulatory jurisdiction changes, payout terms, or GDPR clause updates…"
+                placeholder="Highlight regulatory jurisdiction updates, CFTC clauses, or GDPR changes…"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setLegalReviewOpen(false)}>
+            <Button variant="outline" onClick={() => setLegalReviewDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleConfirmLegalReview} disabled={eligibleLegalDocs.length === 0}>
-              Route {eligibleLegalDocs.length} Document{eligibleLegalDocs.length === 1 ? "" : "s"}
+            <Button onClick={handleConfirmBatchLegalReview} disabled={eligibleToRouteLegal.length === 0}>
+              Route {eligibleToRouteLegal.length} Document{eligibleToRouteLegal.length === 1 ? "" : "s"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1162,10 +1357,12 @@ export function ContentManagementPage() {
           }}
           actionKey="content.legal_publish"
           title={`Approve Legal & Publish "${legalPublishTarget.title}"`}
-          consequence="Lifts the legal review lock and publishes this document live to the CDN after a second operator approves."
+          consequence="Lifts the legal review lock and publishes this document live across adopting prop firm portals after a second operator approves."
           blastRadius={[
             `Document ${legalPublishTarget.slug} transitions from "review" to "published"`,
-            "CDN cache purge is queued immediately after approval",
+            legalPublishTarget.requiresReacceptance
+              ? "Active traders will be prompted to re-accept on next login"
+              : "Syndicated immediately to inheriting prop firms",
             "Two-operator approval required — self-approval is denied",
           ]}
           beforeState={{
@@ -1194,7 +1391,7 @@ export function ContentManagementPage() {
         />
       ) : null}
 
-      {/* Delete Draft AlertDialog */}
+      {/* Delete Confirmation Dialog */}
       <AlertDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
@@ -1206,17 +1403,18 @@ export function ContentManagementPage() {
             <AlertDialogTitle>Delete draft content?</AlertDialogTitle>
             <AlertDialogDescription>
               {deleteTarget
-                ? `This permanently removes the draft "${deleteTarget.title}" (${deleteTarget.slug}).`
+                ? `Permanently removes "${deleteTarget.title}" (${deleteTarget.slug}).`
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>
-              Cancel
-            </Button>
-            <Button variant="destructive" onClick={handleConfirmDelete}>
-              <Trash2 className="me-1 h-3.5 w-3.5" aria-hidden="true" /> Delete Draft
-            </Button>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleConfirmDelete}
+            >
+              Delete Draft
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
