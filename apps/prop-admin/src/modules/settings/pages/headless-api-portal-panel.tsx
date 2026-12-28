@@ -6,8 +6,9 @@
  * Synced live with Platform Super Admin's Headless & CRM API Governance
  * via `@pfaas/platform-core`. Lets prop firms inspect which custom-frontend
  * endpoints are granted, see why CRM endpoints are blocked by provider
- * default, review mandatory Terms & Conditions & security requirements
- * (mTLS, HMAC, Idempotency, CIDR, CORS), and submit formal unlock requests.
+ * default, inspect active security perimeter & posture findings, review
+ * signed Terms & Conditions clauses, view copyable curl/TypeScript integration
+ * snippets per endpoint, and submit formal unlock requests.
  */
 
 import { useMemo, useState, useSyncExternalStore } from "react";
@@ -53,13 +54,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
 import { cn } from "@/lib/utils";
 import {
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
   Code2,
+  Copy,
   FileCheck2,
   Globe,
   Lock,
@@ -80,6 +90,66 @@ const DELIVERY_LABELS: Record<FrontendDeliveryMode, string> = {
   hybrid_headless_trader: "Hybrid Headless Frontend",
   full_headless_with_crm: "Full Headless + CRM API",
 };
+
+function buildCurlSnippet(
+  ep: ApiEndpointSpec,
+  origin: string,
+  requireDualApproval: boolean,
+): string {
+  const path = ep.path.replace(":id", "acct_1024").replace(":traderId", "tr_8821");
+  const lines = [`curl -X ${ep.method} "https://api.pfaas-gateway.net${path}"`];
+  if (ep.requiresMtls) lines.push(`  --cert client-mtls.pem --key client-mtls.key`);
+  lines.push(`  -H "Authorization: Bearer $PFAAS_API_TOKEN"`);
+  if (origin && (ep.surface === "trader_frontend" || ep.surface === "storefront_checkout")) {
+    lines.push(`  -H "Origin: ${origin}"`);
+  }
+  if (ep.requiresHmac) {
+    lines.push(`  -H "X-PFaaS-Timestamp: $(date +%s)"`);
+    lines.push(`  -H "X-PFaaS-Signature: sha256=$HMAC_SIG"`);
+  }
+  if (ep.requiresIdempotency) {
+    lines.push(`  -H "Idempotency-Key: $(uuidgen)"`);
+  }
+  if (requireDualApproval) {
+    lines.push(`  -H "X-PFaaS-CoSign-Token: $COSIGN_TOKEN"`);
+  }
+  if (ep.isWriteOperation) {
+    lines.push(`  -H "Content-Type: application/json" \\`);
+    lines.push(`  -d '{}'`);
+  }
+  return lines.join(" \\\n").replace("\\\n  -d '{}'", "\n  -d '{}'");
+}
+
+function buildFetchSnippet(
+  ep: ApiEndpointSpec,
+  requireDualApproval: boolean,
+): string {
+  const path = ep.path.replace(":id", "acct_1024").replace(":traderId", "tr_8821");
+  const headers: string[] = [`  Authorization: \`Bearer \${process.env.PFAAS_API_TOKEN}\`,`];
+  if (ep.requiresHmac) {
+    headers.push(`  "X-PFaaS-Timestamp": String(Math.floor(Date.now() / 1000)),`);
+    headers.push(`  "X-PFaaS-Signature": signPayload(body),`);
+  }
+  if (ep.requiresIdempotency) {
+    headers.push(`  "Idempotency-Key": crypto.randomUUID(),`);
+  }
+  if (requireDualApproval) {
+    headers.push(`  "X-PFaaS-CoSign-Token": coSignToken,`);
+  }
+  if (ep.isWriteOperation) {
+    headers.push(`  "Content-Type": "application/json",`);
+  }
+  return [
+    `const res = await fetch("https://api.pfaas-gateway.net${path}", {`,
+    `  method: "${ep.method}",`,
+    `  headers: {`,
+    ...headers.map((h) => `  ${h}`),
+    `  },`,
+    ...(ep.isWriteOperation ? [`  body: JSON.stringify(payload),`] : []),
+    `});`,
+    `const data = await res.json();`,
+  ].join("\n");
+}
 
 export function HeadlessApiPortalPanel() {
   const { tenant, user } = usePlatform();
@@ -111,6 +181,8 @@ export function HeadlessApiPortalPanel() {
   );
 
   const [surfaceFilter, setSurfaceFilter] = useState<"all" | ApiSurfaceCategory>("all");
+  const [inspectEndpoint, setInspectEndpoint] = useState<ApiEndpointSpec | null>(null);
+  const [showClauses, setShowClauses] = useState(false);
 
   // Request Access Dialog
   const [reqOpen, setReqOpen] = useState(false);
@@ -187,7 +259,8 @@ export function HeadlessApiPortalPanel() {
     if (!isValidCorsOrigin(reqOrigin)) {
       toast({
         title: "Invalid HTTPS Origin",
-        description: 'Enter an exact HTTPS origin without path or wildcard (e.g. "https://portal.firm.com").',
+        description:
+          'Enter an exact HTTPS origin without path or wildcard (e.g. "https://portal.firm.com").',
         variant: "destructive",
       });
       return;
@@ -199,7 +272,8 @@ export function HeadlessApiPortalPanel() {
     if (wantsCrm && (cidrs.length === 0 || cidrs.some((c) => !isValidIpv4Cidr(c)))) {
       toast({
         title: "Valid static IPv4 CIDR required for CRM APIs",
-        description: 'Provide valid CIDR ranges (e.g. "198.51.100.10/32") to request CRM endpoints.',
+        description:
+          'Provide valid CIDR ranges (e.g. "198.51.100.10/32") to request CRM endpoints.',
         variant: "destructive",
       });
       return;
@@ -264,11 +338,16 @@ export function HeadlessApiPortalPanel() {
       sortValue: (e) => e.path,
       cell: (e) => (
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant="outline" className="font-mono text-[10px]">
               {e.method}
             </Badge>
             <code className="font-mono text-xs font-medium text-foreground">{e.path}</code>
+            {e.globallyDisabled ? (
+              <Badge variant="destructive" className="text-[9px]">
+                LOCKED
+              </Badge>
+            ) : null}
           </div>
           <p className="mt-0.5 text-[11px] text-muted-foreground">{e.title}</p>
         </div>
@@ -321,12 +400,31 @@ export function HeadlessApiPortalPanel() {
       header: "Required Security Headers",
       cell: (e) => (
         <div className="flex flex-wrap gap-1">
-          {e.requiresMtls ? <Badge variant="outline" className="text-[10px]">mTLS</Badge> : null}
-          {e.requiresHmac ? <Badge variant="outline" className="text-[10px]">HMAC-SHA256</Badge> : null}
-          {e.requiresIdempotency ? <Badge variant="outline" className="text-[10px]">Idempotency</Badge> : null}
-          {e.requiresIpAllowlist ? <Badge variant="outline" className="text-[10px]">CIDR</Badge> : null}
+          {e.requiresMtls ? (
+            <Badge variant="outline" className="text-[10px]">
+              mTLS
+            </Badge>
+          ) : null}
+          {e.requiresHmac ? (
+            <Badge variant="outline" className="text-[10px]">
+              HMAC-SHA256
+            </Badge>
+          ) : null}
+          {e.requiresIdempotency ? (
+            <Badge variant="outline" className="text-[10px]">
+              Idempotency
+            </Badge>
+          ) : null}
+          {e.requiresIpAllowlist ? (
+            <Badge variant="outline" className="text-[10px]">
+              CIDR
+            </Badge>
+          ) : null}
           {e.exposesPii ? (
-            <Badge variant="outline" className="border-amber-500/30 text-[10px] text-amber-800 dark:text-amber-300">
+            <Badge
+              variant="outline"
+              className="border-amber-500/30 text-[10px] text-amber-800 dark:text-amber-300"
+            >
               PII ({profile.security.piiMaskingMode.replace(/_/g, " ")})
             </Badge>
           ) : null}
@@ -348,8 +446,41 @@ export function HeadlessApiPortalPanel() {
     },
   ];
 
+  const inspectedAccess = inspectEndpoint
+    ? resolveEffectiveEndpointAccess(profile, inspectEndpoint)
+    : null;
+  const inspectedGrant = inspectEndpoint
+    ? profile.endpointGrants[inspectEndpoint.id]
+    : undefined;
+
   return (
     <div className="space-y-4">
+      {/* White-Label -> Headless Migration Banner */}
+      {profile.deliveryMode === "white_label_hosted" ? (
+        <div className="flex flex-col gap-3 rounded-lg border border-sky-500/30 bg-sky-500/10 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-0.5 text-sky-900 dark:text-sky-200">
+            <p className="font-semibold">
+              Building your own custom Trader Portal or Checkout?
+            </p>
+            <p className="text-sky-800/90 dark:text-sky-300/90">
+              Your firm is currently on White-Label Hosted delivery. Request Hybrid Headless API
+              access to build a fully custom frontend while keeping Provider-Hosted CRM security.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 shrink-0 gap-1 border-sky-600/40 bg-background text-xs"
+            onClick={() => {
+              setReqMode("hybrid_headless_trader");
+              setReqOpen(true);
+            }}
+          >
+            Request Headless Mode <ArrowRight className="h-3 w-3" />
+          </Button>
+        </div>
+      ) : null}
+
       {/* Summary & Action Header */}
       <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
         <Card>
@@ -446,6 +577,90 @@ export function HeadlessApiPortalPanel() {
         </div>
       ) : null}
 
+      {/* Active Security Perimeter & Posture Findings */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+        <Card className="lg:col-span-7">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Active Security Perimeter (Read-Only)</CardTitle>
+            <CardDescription className="text-xs">
+              Provider-enforced gateway rules applied to all API calls from your custom frontends
+              and servers.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
+            <div className="rounded-md border border-border/60 p-2.5">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                Pinned CORS Origins
+              </p>
+              <p className="mt-1 font-mono text-[11px] break-all">
+                {profile.security.allowedCorsOrigins.length > 0
+                  ? profile.security.allowedCorsOrigins.join(", ")
+                  : "None pinned"}
+              </p>
+            </div>
+            <div className="rounded-md border border-border/60 p-2.5">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                Allowlisted Server CIDRs
+              </p>
+              <p className="mt-1 font-mono text-[11px] break-all">
+                {profile.security.allowedIpCidrs.length > 0
+                  ? profile.security.allowedIpCidrs.join(", ")
+                  : "None (CRM blocked)"}
+              </p>
+            </div>
+            <div className="rounded-md border border-border/60 p-2.5">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                mTLS Client Cert Pin
+              </p>
+              <p className="mt-1 truncate font-mono text-[11px]">
+                {profile.security.mtlsCertFingerprint ?? "Not enrolled"}
+              </p>
+            </div>
+            <div className="rounded-md border border-border/60 p-2.5">
+              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                HMAC Window · Payout Cap · PII
+              </p>
+              <p className="mt-1 font-mono text-[11px]">
+                {profile.security.hmacReplayWindowSec}s · $
+                {profile.security.maxPayoutApiSingleCallUsd.toLocaleString()} ·{" "}
+                {profile.security.piiMaskingMode.replace(/_/g, " ")}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-5">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Security Remediation Checklist</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-xs">
+            {posture.findings.length === 0 ? (
+              <div className="flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 p-2.5 text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                Your API perimeter meets all zero-trust requirements.
+              </div>
+            ) : (
+              posture.findings.map((f, idx) => (
+                <div
+                  key={idx}
+                  className={cn(
+                    "flex items-start gap-2 rounded-md border p-2 text-[11px]",
+                    f.severity === "critical"
+                      ? "border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-300"
+                      : f.severity === "warning"
+                        ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                        : "border-border bg-muted/40 text-muted-foreground",
+                  )}
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>{f.message}</span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Provider-Governed Endpoint Matrix */}
       <Card>
         <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
@@ -454,9 +669,9 @@ export function HeadlessApiPortalPanel() {
               Headless Frontend &amp; Restricted CRM Endpoint Entitlements
             </CardTitle>
             <CardDescription>
-              Build your own Trader Portal &amp; Checkout using enabled Headless APIs. Provider-hosted
-              CRM Back-Office endpoints remain locked by default and require explicit provider
-              approval under {CURRENT_CRM_ADDENDUM_VERSION} with mTLS &amp; CIDR pinning.
+              Click any row to inspect required security headers and copy curl / TypeScript
+              integration snippets. Provider-hosted CRM endpoints remain locked until approved
+              under {CURRENT_CRM_ADDENDUM_VERSION}.
             </CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -491,8 +706,59 @@ export function HeadlessApiPortalPanel() {
             searchableText={(e) => `${e.method} ${e.path} ${e.title} ${e.description}`}
             pageSize={10}
             emptyTitle="No endpoints match filter"
+            onRowClick={(e) => setInspectEndpoint(e)}
           />
         </CardContent>
+      </Card>
+
+      {/* Signed Legal Terms & Clauses Summary */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+          <div>
+            <CardTitle className="text-sm">
+              Legal Terms &amp; Conditions ({profile.terms.tosVersion})
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {profile.terms.signatoryName
+                ? `Signed by ${profile.terms.signatoryName} (${profile.terms.signatoryTitle ?? "Officer"})`
+                : "No authorized signatory recorded"}{" "}
+              · GDPR DPA: {profile.terms.dpaGdprSigned ? "Signed" : "Pending"} · CRM Addendum:{" "}
+              {profile.terms.crmAddendumSigned ? "Signed" : "Not signed"}
+            </CardDescription>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-xs"
+            onClick={() => setShowClauses((v) => !v)}
+          >
+            {showClauses ? "Hide Clauses" : `View Clauses (${profile.terms.acceptedClauseIds.length}/${API_TERMS_CLAUSES.length})`}
+          </Button>
+        </CardHeader>
+        {showClauses ? (
+          <CardContent className="space-y-2">
+            {API_TERMS_CLAUSES.map((clause) => {
+              const accepted = profile.terms.acceptedClauseIds.includes(clause.id);
+              return (
+                <div
+                  key={clause.id}
+                  className="flex items-start justify-between gap-2 rounded-md border border-border/60 p-2.5 text-xs"
+                >
+                  <div>
+                    <p className="font-semibold text-foreground">{clause.title}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">{clause.summary}</p>
+                  </div>
+                  <Badge
+                    variant={accepted ? "secondary" : "outline"}
+                    className="shrink-0 text-[10px]"
+                  >
+                    {accepted ? "Accepted" : "Pending"}
+                  </Badge>
+                </div>
+              );
+            })}
+          </CardContent>
+        ) : null}
       </Card>
 
       {/* Firm's Submitted Requests */}
@@ -505,34 +771,151 @@ export function HeadlessApiPortalPanel() {
             {myRequests.map((r) => (
               <div
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 p-3 text-xs"
+                className="space-y-2 rounded-md border border-border/70 p-3 text-xs"
               >
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-semibold">{r.id}</span>
-                    <span className="font-medium">{DELIVERY_LABELS[r.requestedDeliveryMode]}</span>
-                    <Badge variant="outline" className="text-[10px]">
-                      {r.requestedEndpointIds.length} endpoints
-                    </Badge>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold">{r.id}</span>
+                      <span className="font-medium">
+                        {DELIVERY_LABELS[r.requestedDeliveryMode]}
+                      </span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {r.requestedEndpointIds.length} endpoints
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">{r.businessJustification}</p>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">{r.businessJustification}</p>
+                  <StatusBadge
+                    tone={
+                      r.status === "pending"
+                        ? "warning"
+                        : r.status === "rejected"
+                          ? "danger"
+                          : "success"
+                    }
+                  >
+                    {r.status.replace(/_/g, " ")}
+                  </StatusBadge>
                 </div>
-                <StatusBadge
-                  tone={
-                    r.status === "pending"
-                      ? "warning"
-                      : r.status === "rejected"
-                        ? "danger"
-                        : "success"
-                  }
-                >
-                  {r.status.replace(/_/g, " ")}
-                </StatusBadge>
+                <div className="flex flex-wrap gap-1">
+                  {r.requestedEndpointIds.map((id) => {
+                    const ep = state.catalog.find((e) => e.id === id);
+                    return (
+                      <Badge key={id} variant="outline" className="font-mono text-[9px]">
+                        {ep ? `${ep.method} ${ep.path}` : id}
+                      </Badge>
+                    );
+                  })}
+                </div>
+                {r.decidedBy ? (
+                  <p className="border-t border-border/50 pt-1.5 text-[11px] text-muted-foreground">
+                    Decided by <strong className="text-foreground">{r.decidedBy}</strong>
+                    {r.decidedAt ? ` on ${r.decidedAt.slice(0, 10)}` : ""}
+                    {r.decisionNote ? ` · Note: ${r.decisionNote}` : ""}
+                  </p>
+                ) : null}
               </div>
             ))}
           </CardContent>
         </Card>
       ) : null}
+
+      {/* Endpoint Integration & Wire-Contract Sheet */}
+      <Sheet
+        open={Boolean(inspectEndpoint)}
+        onOpenChange={(open) => {
+          if (!open) setInspectEndpoint(null);
+        }}
+      >
+        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+          {inspectEndpoint && inspectedAccess ? (
+            <>
+              <SheetHeader>
+                <SheetTitle className="flex flex-wrap items-center gap-2 font-mono text-sm">
+                  <Badge variant="outline">{inspectEndpoint.method}</Badge>
+                  <span>{inspectEndpoint.path}</span>
+                </SheetTitle>
+                <SheetDescription>{inspectEndpoint.description}</SheetDescription>
+              </SheetHeader>
+              <div className="mt-4 space-y-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3">
+                  <div>
+                    <p className="text-[10px] uppercase text-muted-foreground">Effective Access</p>
+                    <p className="font-semibold text-foreground">
+                      {inspectedAccess.access.replace(/_/g, " ")}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">{inspectedAccess.reason}</p>
+                  </div>
+                  <Badge variant="outline" className="font-mono">
+                    {inspectedAccess.effectiveRpm > 0
+                      ? `${inspectedAccess.effectiveRpm} RPM`
+                      : "Blocked"}
+                  </Badge>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold">cURL Quickstart</p>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 gap-1 px-2 text-[11px]"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(
+                          buildCurlSnippet(
+                            inspectEndpoint,
+                            profile.customFrontendDomain ?? "",
+                            Boolean(inspectedGrant?.requireDualApprovalHeader),
+                          ),
+                        );
+                        toast({ title: "Copied cURL snippet" });
+                      }}
+                    >
+                      <Copy className="h-3 w-3" /> Copy
+                    </Button>
+                  </div>
+                  <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-[10px] leading-relaxed">
+                    {buildCurlSnippet(
+                      inspectEndpoint,
+                      profile.customFrontendDomain ?? "",
+                      Boolean(inspectedGrant?.requireDualApprovalHeader),
+                    )}
+                  </pre>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <p className="font-semibold">TypeScript fetch() Quickstart</p>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 gap-1 px-2 text-[11px]"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(
+                          buildFetchSnippet(
+                            inspectEndpoint,
+                            Boolean(inspectedGrant?.requireDualApprovalHeader),
+                          ),
+                        );
+                        toast({ title: "Copied TypeScript snippet" });
+                      }}
+                    >
+                      <Copy className="h-3 w-3" /> Copy
+                    </Button>
+                  </div>
+                  <pre className="overflow-x-auto rounded-md border bg-muted/40 p-2.5 font-mono text-[10px] leading-relaxed">
+                    {buildFetchSnippet(
+                      inspectEndpoint,
+                      Boolean(inspectedGrant?.requireDualApprovalHeader),
+                    )}
+                  </pre>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </SheetContent>
+      </Sheet>
 
       {/* Request Headless / CRM API Access Modal */}
       <Dialog open={reqOpen} onOpenChange={setReqOpen}>

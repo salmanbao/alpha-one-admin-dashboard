@@ -76,7 +76,9 @@ import {
   Sparkles,
   X,
   AlertTriangle,
+  Code2,
 } from "lucide-react";
+import { useHeadlessApiGovernance } from "@/lib/platform/headless-api-store";
 import {
   useTenantBrandingConfigs,
   updateTenantBranding,
@@ -114,6 +116,31 @@ const sslTone = (status: SslStatus) =>
 export function TenantBrandingPage() {
   const { router, navigate, user } = usePlatform();
   const configs = useTenantBrandingConfigs();
+  const headlessState = useHeadlessApiGovernance();
+  const deliveryBadgeByTenant = useMemo(() => {
+    const map = new Map<string, { label: string; className: string }>();
+    for (const t of headlessState.tenants) {
+      if (t.deliveryMode === "full_headless_with_crm") {
+        map.set(t.tenantId, {
+          label: "Full Headless + CRM",
+          className:
+            "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300",
+        });
+      } else if (t.deliveryMode === "hybrid_headless_trader") {
+        map.set(t.tenantId, {
+          label: "Hybrid Headless",
+          className:
+            "border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300",
+        });
+      } else {
+        map.set(t.tenantId, {
+          label: "White-Label",
+          className: "border-border bg-muted/40 text-muted-foreground",
+        });
+      }
+    }
+    return map;
+  }, [headlessState.tenants]);
 
   const roleProfile = getRoleWorkspaceProfile(user);
   const isReadOnlyRole = roleProfile.accessLevel === "Read-only review";
@@ -447,21 +474,34 @@ export function TenantBrandingPage() {
       key: "tenantName",
       header: "Tenant",
       sortValue: (c) => c.tenantName,
-      cell: (c) => (
-        <div className="min-w-[120px]">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate("tenant-detail", { id: c.tenantId });
-            }}
-            className="text-start font-medium text-foreground underline-offset-2 hover:underline"
-          >
-            {c.tenantName}
-          </button>
-          <div className="font-mono text-[11px] text-muted-foreground">{c.tenantId}</div>
-        </div>
-      ),
+      cell: (c) => {
+        const modeBadge = deliveryBadgeByTenant.get(c.tenantId);
+        return (
+          <div className="min-w-[140px] space-y-0.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  navigate("tenant-detail", { id: c.tenantId });
+                }}
+                className="text-start font-medium text-foreground underline-offset-2 hover:underline"
+              >
+                {c.tenantName}
+              </button>
+              {modeBadge ? (
+                <Badge
+                  variant="outline"
+                  className={cn("px-1.5 py-0 text-[10px]", modeBadge.className)}
+                >
+                  {modeBadge.label}
+                </Badge>
+              ) : null}
+            </div>
+            <div className="font-mono text-[11px] text-muted-foreground">{c.tenantId}</div>
+          </div>
+        );
+      },
     },
     {
       key: "customDomain",
@@ -663,6 +703,15 @@ export function TenantBrandingPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("headless-api-governance")}
+            >
+              <Code2 className="h-3.5 w-3.5" />
+              Headless &amp; CRM APIs
+            </Button>
             <Button
               variant="outline"
               size="sm"

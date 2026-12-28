@@ -686,6 +686,14 @@ export function TenantApiUsagePage() {
             </Button>
             <Button
               size="sm"
+              variant="ghost"
+              className="h-8 text-xs whitespace-nowrap"
+              onClick={() => navigate("headless-api-governance")}
+            >
+              <Server className="me-1 h-3.5 w-3.5" /> Headless &amp; CRM APIs
+            </Button>
+            <Button
+              size="sm"
               variant="outline"
               className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
               onClick={handleExport}

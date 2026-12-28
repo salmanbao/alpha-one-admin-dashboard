@@ -677,7 +677,7 @@ const CATALOG: CatalogEntry[] = [
     dependencies: ["settings"],
     icon: Code2,
     supportedApplications: ["prop-admin"],
-    capabilities: ["api-keys", "webhooks", "rate-limiting", "api-analytics"],
+    capabilities: ["api-keys", "headless-crm-governance", "webhooks", "rate-limiting", "api-analytics"],
     permissions: [
       { id: "developer.keys.read", label: "View API keys", description: "Inspect active keys, scopes, and request analytics." },
       { id: "developer.keys.manage", label: "Manage API keys", description: "Issue, scope, rotate, and revoke API credentials." },
@@ -950,6 +950,7 @@ export const MODULE_GOVERNANCE_VIEWS: Record<string, ModuleGovernanceLink[]> = {
   ],
   "developer-api": [
     { viewId: "api-keys", label: "API Keys" },
+    { viewId: "headless-api-governance", label: "Headless & CRM API Governance" },
     { viewId: "webhooks", label: "Webhooks" },
     { viewId: "rate-limits", label: "Rate Limits" },
     { viewId: "api-analytics", label: "API Analytics" },

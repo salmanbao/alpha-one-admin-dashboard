@@ -233,6 +233,7 @@ export const USER_GUIDE_CHAPTERS: UserGuideChapter[] = [
       "integrations",
       "marketplace-review",
       "api-keys",
+      "headless-api-governance",
       "rate-limits",
       "api-analytics",
       "marketing-api-console",
@@ -3004,6 +3005,36 @@ export const USER_GUIDE_VIEWS: UserGuideViewEntry[] = [
         "src": "/user-guide/screenshots/06-platform-config-ecosystem/api-keys.png"
       }
     ]
+  },
+  {
+    "viewId": "headless-api-governance",
+    "title": "Headless & CRM API Governance",
+    "chapterId": "ch4",
+    "group": "Platform Config & Ecosystem",
+    "url": "/?view=headless-api-governance",
+    "queryParams": {},
+    "rbac": "[\"platform.developer.manage\", \"platform.infra.manage\", \"platform.security.manage\", \"platform.audit.read\"]",
+    "tabs": [
+      "Tenant API Matrix",
+      "Master Endpoint Catalog",
+      "Terms & Access Requests",
+      "Security Rules & Perimeter",
+      "Live Policy Simulator"
+    ],
+    "actions": [
+      "Configure white-label vs. hybrid headless vs. full headless + CRM delivery mode",
+      "Apply Standard Headless Frontend bundle or lock all CRM endpoints",
+      "Register new endpoints, edit policy guards, and toggle global endpoint kill-switch",
+      "Verify T&C / CRM Addendum / GDPR DPA and selectively approve access requests",
+      "Pin mTLS fingerprints, CIDR allowlists, CORS origins, and inspect enforcement telemetry",
+      "Dry-run gateway requests with live curl wire-contract preview and scenario presets"
+    ],
+    "safety": "Restricted CRM production unlocks, CRM request approvals, T&C breach suspensions (HTTP 451), and unmasked PII under GDPR DPA all require 2FA + Two-Operator Maker-Checker sign-off.",
+    "storeNote": "Synced live cross-app with Prop Admin Token Management via @pfaas/platform-core (pfaas:core:headless-api-governance:v1).",
+    "purpose": "Governs custom-frontend Headless APIs and default-deny provider-hosted CRM Back-Office endpoints per prop firm under explicit Terms & Conditions and zero-trust security rules.",
+    "isNew": true,
+    "hasTwoFactorOrMC": true,
+    "screenshots": []
   },
   {
     "viewId": "rate-limits",

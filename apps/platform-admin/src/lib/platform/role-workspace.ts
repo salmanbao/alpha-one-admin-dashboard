@@ -133,6 +133,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "operator-directory",
       "platform-staff",
       "platform-analytics",
+      "headless-api-governance",
       "user-guide",
     ],
     shortcuts: [
@@ -312,6 +313,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "platform-audit",
       "system-health",
       "sla-monitoring",
+      "headless-api-governance",
     ],
     roleRelevantViews: [
       "super-overview",
@@ -342,6 +344,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "system-health",
       "sla-monitoring",
       "platform-audit",
+      "headless-api-governance",
       "knowledge-base",
       "user-guide",
     ],
@@ -523,6 +526,7 @@ export const ROLE_WORKSPACE_PROFILES: Record<PlatformRoleId, RoleWorkspaceProfil
       "system-health",
       "sla-monitoring",
       "platform-audit",
+      "headless-api-governance",
       "my-sessions",
       "profile",
       "knowledge-base",

@@ -189,6 +189,28 @@ const ACTION_PRESETS: ActionPreset[] = [
     },
   },
   {
+    id: "headless_api.unlock_crm_endpoint",
+    actionKey: "headless_api.unlock_crm_endpoint",
+    tenantScoped: true,
+    actionLabel: "Unlock restricted CRM endpoint — {TENANT}",
+    blastRadius: [
+      "Unlocks provider-hosted CRM Back-Office endpoint (/v2/crm/accounts/provision) for production calls",
+      "Requires signed CRM Addendum, pinned mTLS client cert, HMAC-SHA256 signing, and IP CIDR allowlist",
+      "Two-operator approval required — audited in compliance ledger",
+    ],
+    detail: "Headless & CRM API Governance · Zero-Trust Exception",
+    beforeState: {
+      endpoint: "POST /v2/crm/accounts/provision",
+      access: "blocked",
+      requireDualApprovalHeader: false,
+    },
+    afterState: {
+      endpoint: "POST /v2/crm/accounts/provision",
+      access: "production_allowed",
+      requireDualApprovalHeader: true,
+    },
+  },
+  {
     id: "custom",
     actionKey: "control.custom_escalation",
     tenantScoped: false,
@@ -199,11 +221,14 @@ const ACTION_PRESETS: ActionPreset[] = [
 ];
 
 type ApprovalTab = "all_pending" | "ready_for_me" | "awaiting_peer" | "history";
-type DomainFilter = "all" | "tenants" | "controls" | "contracts" | "vault";
+type DomainFilter = "all" | "tenants" | "controls" | "contracts" | "vault" | "api";
 type HistoryStatusFilter = "all" | "executed" | "rejected" | "expired";
 
 function classifyDomain(req: ApprovalRequest): Exclude<DomainFilter, "all"> {
   const key = req.actionKey.toLowerCase();
+  if (key.startsWith("headless_api.") || key.startsWith("apikey.") || key.startsWith("webhook.") || key.startsWith("rate_limit.")) {
+    return "api";
+  }
   if (key.includes("contract") || key.startsWith("deal.") || key.startsWith("billing.")) {
     return "contracts";
   }
@@ -806,6 +831,7 @@ export function ApprovalCenterPage() {
                     { id: "controls", label: "Emergency Controls" },
                     { id: "contracts", label: "Contracts & Billing" },
                     { id: "vault", label: "Integrations & Vault" },
+                    { id: "api", label: "API & Headless" },
                   ] as const
                 ).map((d) => (
                   <button
@@ -972,6 +998,9 @@ export function ApprovalCenterPage() {
                         </SelectItem>
                         <SelectItem value="vault.master_rotate">
                           Master Pooled Vault Key Rotation (SEC-04)
+                        </SelectItem>
+                        <SelectItem value="headless_api.unlock_crm_endpoint">
+                          Unlock Restricted CRM API Endpoint
                         </SelectItem>
                         <SelectItem value="custom">Custom Escalation Action</SelectItem>
                       </SelectContent>

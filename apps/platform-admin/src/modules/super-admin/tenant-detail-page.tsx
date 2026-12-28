@@ -56,6 +56,7 @@ import {
 import { PayoutsTab } from "@/modules/super-admin/tenant-payouts-tab";
 import { TenantCheckoutMethodsWorkspace } from "@/modules/super-admin/tenant-checkout-methods-page";
 import { TenantTradingTerminalWorkspace } from "@/modules/super-admin/trading-terminal-governance-page";
+import { TenantHeadlessApiWorkspace } from "@/modules/super-admin/tenant-headless-api-workspace";
 import { TenantFirmTypePanel } from "@/modules/super-admin/tenant-firm-type-panel";
 import type { AuthUser, TenantContext } from "@/lib/platform/types";
 import { moduleRegistry } from "@/lib/platform/module-registry";
@@ -204,6 +205,7 @@ import {
   RotateCcw,
   Monitor,
   Plug,
+  Code2,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -253,6 +255,10 @@ const TENANT_TABS = [
   "configuration",
   "risk",
   "payouts",
+  "checkout-methods",
+  "web-terminal",
+  "api-access",
+  "integrations",
 ] as const;
 
 function initialTab(tab: string | undefined): string {
@@ -989,6 +995,7 @@ export function TenantDetailPage() {
           <TabsTrigger value="payouts" className="gap-1"><Wallet className="h-3 w-3" />Payouts</TabsTrigger>
           <TabsTrigger value="checkout-methods" className="gap-1"><CreditCard className="h-3 w-3" />Checkout Methods</TabsTrigger>
           <TabsTrigger value="web-terminal" className="gap-1"><Monitor className="h-3 w-3" />Web Terminal</TabsTrigger>
+          <TabsTrigger value="api-access" className="gap-1"><Code2 className="h-3 w-3" />API &amp; Headless</TabsTrigger>
           <TabsTrigger value="integrations" className="gap-1"><Plug className="h-3 w-3" />Integrations</TabsTrigger>
         </TabsList>
 
@@ -1044,6 +1051,14 @@ export function TenantDetailPage() {
         </TabsContent>
         <TabsContent value="web-terminal">
           <TenantTradingTerminalWorkspace
+            key={localTenant.id}
+            tenantId={localTenant.id}
+            tenantName={localTenant.name}
+            compact
+          />
+        </TabsContent>
+        <TabsContent value="api-access">
+          <TenantHeadlessApiWorkspace
             key={localTenant.id}
             tenantId={localTenant.id}
             tenantName={localTenant.name}

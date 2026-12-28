@@ -73,6 +73,9 @@ export interface ApiEndpointSpec {
   exposesPii: boolean;
   /** Optional financial payout endpoint flag (subject to single-call payout cap). */
   isPayoutExecution?: boolean;
+  /** Provider global emergency kill-switch / maintenance lock for this endpoint. */
+  globallyDisabled?: boolean;
+  disabledReason?: string;
   defaultRpmCap: number;
   description: string;
   version: string;
@@ -121,6 +124,8 @@ export interface TenantEndpointGrant {
   access: EndpointAccessLevel;
   customRpmCap?: number;
   requireDualApprovalHeader?: boolean;
+  /** Optional ISO date/timestamp for time-boxed temporary unlocks. */
+  expiresAt?: string | null;
   grantedBy?: string;
   grantedAt?: string;
   note?: string;
@@ -204,10 +209,29 @@ export interface SecurityPostureReport {
   findings: Array<{ severity: "critical" | "warning" | "info"; message: string }>;
 }
 
+export interface GatewayEnforcementEvent {
+  id: string;
+  timestamp: string;
+  tenantId: string;
+  tenantName: string;
+  endpointId: string;
+  method: ApiEndpointSpec["method"];
+  path: string;
+  environment: "sandbox" | "production";
+  sourceIp: string;
+  origin: string;
+  decision: GatewaySimulationResult["decision"];
+  httpStatus: GatewaySimulationResult["httpStatus"];
+  ruleCodes: string[];
+  summary: string;
+  source: "gateway_live" | "simulator_dry_run";
+}
+
 export interface HeadlessApiGovernanceState {
   catalog: ApiEndpointSpec[];
   tenants: TenantHeadlessApiProfile[];
   requests: EndpointAccessRequest[];
+  enforcementEvents: GatewayEnforcementEvent[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -741,6 +765,15 @@ export function isValidCorsOrigin(origin: string): boolean {
   }
 }
 
+const MTLS_HEX_PIN_RE = /^SHA256:([0-9A-Fa-f]{2}:){7,}[0-9A-Fa-f]{2}$/;
+const MTLS_PENDING_RE = /^SHA256:PENDING:ENROLL:[A-Z0-9_-]+$/;
+
+export function isValidMtlsFingerprint(fp: string): boolean {
+  const trimmed = fp.trim();
+  if (!trimmed) return false;
+  return MTLS_HEX_PIN_RE.test(trimmed) || MTLS_PENDING_RE.test(trimmed);
+}
+
 function ipv4ToUint32(ip: string): number | null {
   if (!IPV4_RE.test(ip.trim())) return null;
   const parts = ip.trim().split(".").map((n) => Number(n));
@@ -763,12 +796,28 @@ export function resolveEffectiveEndpointAccess(
   profile: TenantHeadlessApiProfile,
   endpoint: ApiEndpointSpec,
 ): { access: EndpointAccessLevel; reason: string; effectiveRpm: number } {
+  if (endpoint.globallyDisabled) {
+    return {
+      access: "blocked",
+      reason: `Endpoint globally locked by Provider: ${endpoint.disabledReason ?? "Maintenance / security advisory"}`,
+      effectiveRpm: 0,
+    };
+  }
+
   const grant = profile.endpointGrants[endpoint.id];
   const baseRpm =
     grant?.customRpmCap ??
     (endpoint.surface === "crm_backoffice"
       ? Math.min(endpoint.defaultRpmCap, profile.security.maxRpmCrm)
       : Math.min(endpoint.defaultRpmCap, profile.security.maxRpmGlobal));
+
+  if (grant?.expiresAt && Number.isFinite(Date.parse(grant.expiresAt)) && Date.parse(grant.expiresAt) < Date.now()) {
+    return {
+      access: "blocked",
+      reason: `Time-boxed grant expired on ${grant.expiresAt.slice(0, 10)}.`,
+      effectiveRpm: 0,
+    };
+  }
 
   if (profile.terms.status === "suspended_violation") {
     return {
@@ -990,7 +1039,25 @@ export function evaluateApiGatewayRequest(
   }
 
   // 2. Delivery Mode & Endpoint Grant Gate
-  if (effectiveAccess === "blocked") {
+  const grant = profile.endpointGrants[endpoint.id];
+  const grantExpired =
+    Boolean(grant?.expiresAt) &&
+    Number.isFinite(Date.parse(grant!.expiresAt!)) &&
+    Date.parse(grant!.expiresAt!) < Date.now();
+
+  if (endpoint.globallyDisabled) {
+    failedRules.push({
+      code: "ENDPOINT_GLOBALLY_DISABLED",
+      category: "endpoint_grant",
+      message: resolved.reason,
+    });
+  } else if (grantExpired) {
+    failedRules.push({
+      code: "ENDPOINT_GRANT_EXPIRED",
+      category: "endpoint_grant",
+      message: resolved.reason,
+    });
+  } else if (effectiveAccess === "blocked") {
     failedRules.push({
       code:
         endpoint.surface === "crm_backoffice"
@@ -1073,7 +1140,6 @@ export function evaluateApiGatewayRequest(
   }
 
   // 6. Dual-approval header check (if configured on tenant grant)
-  const grant = profile.endpointGrants[endpoint.id];
   if (grant?.requireDualApprovalHeader && !input.hasDualApprovalHeader) {
     failedRules.push({
       code: "DUAL_APPROVAL_TOKEN_REQUIRED",
@@ -1471,6 +1537,110 @@ function buildDefaultState(): HeadlessApiGovernanceState {
         submittedBy: "Tariq Al-Mansoor (Beta Admin)",
       },
     ],
+    enforcementEvents: [
+      {
+        id: "EVT-901",
+        timestamp: "2026-12-28T16:48:12Z",
+        tenantId: "tenant-alpha",
+        tenantName: "Alpha Capital",
+        endpointId: "ep-crm-provision",
+        method: "POST",
+        path: "/v2/crm/accounts/provision",
+        environment: "production",
+        sourceIp: "185.214.12.44",
+        origin: "",
+        decision: "DENY",
+        httpStatus: 403,
+        ruleCodes: ["CRM_ENDPOINT_HOSTED_ONLY", "MTLS_CLIENT_CERT_REQUIRED"],
+        summary: "Blocked direct CRM provisioning attempt — tenant is on Hybrid Headless without CRM Addendum or mTLS cert.",
+        source: "gateway_live",
+      },
+      {
+        id: "EVT-902",
+        timestamp: "2026-12-28T16:22:05Z",
+        tenantId: "tenant-beta",
+        tenantName: "Beta Trading",
+        endpointId: "ep-trader-accounts",
+        method: "GET",
+        path: "/v2/trader/accounts",
+        environment: "production",
+        sourceIp: "45.67.89.10",
+        origin: "https://rival-reseller.example.com",
+        decision: "DENY",
+        httpStatus: 403,
+        ruleCodes: ["ENDPOINT_NOT_ENTITLED", "CORS_ORIGIN_NOT_PINNED"],
+        summary: "White-label tenant attempted cross-origin browser call from unpinned domain.",
+        source: "gateway_live",
+      },
+      {
+        id: "EVT-903",
+        timestamp: "2026-12-28T15:54:33Z",
+        tenantId: "tenant-gamma",
+        tenantName: "Gamma Futures",
+        endpointId: "ep-crm-provision",
+        method: "POST",
+        path: "/v2/crm/accounts/provision",
+        environment: "production",
+        sourceIp: "198.51.100.4",
+        origin: "",
+        decision: "DENY",
+        httpStatus: 403,
+        ruleCodes: ["MTLS_CLIENT_CERT_REQUIRED"],
+        summary: "CRM request arrived from allowlisted CIDR but lacked pinned mTLS client certificate.",
+        source: "gateway_live",
+      },
+      {
+        id: "EVT-904",
+        timestamp: "2026-12-28T15:11:19Z",
+        tenantId: "tenant-gamma",
+        tenantName: "Gamma Futures",
+        endpointId: "ep-crm-reset",
+        method: "POST",
+        path: "/v2/crm/accounts/:id/reset",
+        environment: "production",
+        sourceIp: "203.0.113.42",
+        origin: "",
+        decision: "DENY",
+        httpStatus: 403,
+        ruleCodes: ["HMAC_REPLAY_WINDOW_EXCEEDED"],
+        summary: "HMAC timestamp skew (94s) exceeded 20s anti-replay window on account reset mutation.",
+        source: "gateway_live",
+      },
+      {
+        id: "EVT-905",
+        timestamp: "2026-12-28T14:40:02Z",
+        tenantId: "tenant-gamma",
+        tenantName: "Gamma Futures",
+        endpointId: "ep-crm-payout-approve",
+        method: "POST",
+        path: "/v2/crm/payouts/:id/approve",
+        environment: "sandbox",
+        sourceIp: "203.0.113.42",
+        origin: "",
+        decision: "DENY",
+        httpStatus: 403,
+        ruleCodes: ["DUAL_APPROVAL_TOKEN_REQUIRED", "PAYOUT_API_CEILING_EXCEEDED"],
+        summary: "Sandbox payout call ($48,000) exceeded $25,000 single-call ceiling without X-PFaaS-CoSign-Token.",
+        source: "gateway_live",
+      },
+      {
+        id: "EVT-906",
+        timestamp: "2026-12-28T13:18:47Z",
+        tenantId: "tenant-delta",
+        tenantName: "Delta Equities",
+        endpointId: "ep-trader-orders",
+        method: "POST",
+        path: "/v2/trader/orders",
+        environment: "production",
+        sourceIp: "52.14.99.200",
+        origin: "https://desk.deltaequities.io",
+        decision: "DENY",
+        httpStatus: 403,
+        ruleCodes: ["TOS_NOT_SIGNED", "HMAC_SIGNATURE_INVALID"],
+        summary: "Rejected headless order placement — API Terms & Conditions still pending_verification.",
+        source: "gateway_live",
+      },
+    ],
   };
 }
 
@@ -1543,9 +1713,15 @@ export function readHeadlessApiGovernance(): HeadlessApiGovernanceState {
         Array.isArray(parsed.tenants) &&
         Array.isArray(parsed.requests)
       ) {
+        const normalized: HeadlessApiGovernanceState = {
+          ...parsed,
+          enforcementEvents: Array.isArray(parsed.enforcementEvents)
+            ? parsed.enforcementEvents
+            : buildDefaultState().enforcementEvents,
+        };
         cachedRaw = raw;
-        cachedState = parsed;
-        return parsed;
+        cachedState = normalized;
+        return normalized;
       }
     }
   } catch {
@@ -1634,15 +1810,43 @@ export function getTenantHeadlessApiProfile(
 /* Mutations (Platform Super Admin & Prop Firm Admin)                  */
 /* ------------------------------------------------------------------ */
 
+function ensureTenantInState(
+  state: HeadlessApiGovernanceState,
+  tenantId: string,
+  tenantNameFallback?: string,
+  planFallback?: TenantHeadlessApiProfile["plan"],
+): TenantHeadlessApiProfile[] {
+  if (state.tenants.some((t) => t.tenantId === tenantId)) return state.tenants;
+  const created = getTenantHeadlessApiProfile(tenantId, tenantNameFallback);
+  if (planFallback) created.plan = planFallback;
+  return [...state.tenants, created];
+}
+
+export function ensureTenantHeadlessProfile(
+  tenantId: string,
+  tenantName: string,
+  plan?: TenantHeadlessApiProfile["plan"],
+): TenantHeadlessApiProfile {
+  const state = readHeadlessApiGovernance();
+  const existing = state.tenants.find((t) => t.tenantId === tenantId);
+  if (existing) return existing;
+  const profile = getTenantHeadlessApiProfile(tenantId, tenantName);
+  if (plan) profile.plan = plan;
+  writeHeadlessApiGovernance({ ...state, tenants: [...state.tenants, profile] });
+  return profile;
+}
+
 export function updateTenantDeliveryMode(
   tenantId: string,
   deliveryMode: FrontendDeliveryMode,
   actor: string,
   customFrontendDomain?: string | null,
+  tenantNameFallback?: string,
 ): void {
   const state = readHeadlessApiGovernance();
   const now = new Date().toISOString();
-  const nextTenants = state.tenants.map((t) => {
+  const baseTenants = ensureTenantInState(state, tenantId, tenantNameFallback);
+  const nextTenants = baseTenants.map((t) => {
     if (t.tenantId !== tenantId) return t;
     // Downgrading out of full_headless_with_crm automatically revokes active CRM endpoint grants
     const nextGrants = { ...t.endpointGrants };
@@ -1685,11 +1889,13 @@ export function setTenantEndpointGrant(
   endpointId: string,
   grant: TenantEndpointGrant,
   actor: string,
+  tenantNameFallback?: string,
 ): void {
   const state = readHeadlessApiGovernance();
   const now = new Date().toISOString();
   const ep = state.catalog.find((e) => e.id === endpointId);
-  const nextTenants = state.tenants.map((t) => {
+  const baseTenants = ensureTenantInState(state, tenantId, tenantNameFallback);
+  const nextTenants = baseTenants.map((t) => {
     if (t.tenantId !== tenantId) return t;
     return {
       ...t,
@@ -1720,10 +1926,12 @@ export function updateTenantSecurityPolicy(
   tenantId: string,
   patch: Partial<TenantApiSecurityPolicy>,
   actor: string,
+  tenantNameFallback?: string,
 ): void {
   const state = readHeadlessApiGovernance();
   const now = new Date().toISOString();
-  const nextTenants = state.tenants.map((t) =>
+  const baseTenants = ensureTenantInState(state, tenantId, tenantNameFallback);
+  const nextTenants = baseTenants.map((t) =>
     t.tenantId === tenantId
       ? {
           ...t,
@@ -1748,10 +1956,12 @@ export function updateTenantTermsStatus(
   tenantId: string,
   patch: Partial<TenantApiTermsRecord>,
   actor: string,
+  tenantNameFallback?: string,
 ): void {
   const state = readHeadlessApiGovernance();
   const now = new Date().toISOString();
-  const nextTenants = state.tenants.map((t) =>
+  const baseTenants = ensureTenantInState(state, tenantId, tenantNameFallback);
+  const nextTenants = baseTenants.map((t) =>
     t.tenantId === tenantId
       ? {
           ...t,
@@ -1776,10 +1986,12 @@ export function suspendTenantApiForViolation(
   tenantId: string,
   actor: string,
   reason: string,
+  tenantNameFallback?: string,
 ): void {
   const state = readHeadlessApiGovernance();
   const now = new Date().toISOString();
-  const nextTenants = state.tenants.map((t) => {
+  const baseTenants = ensureTenantInState(state, tenantId, tenantNameFallback);
+  const nextTenants = baseTenants.map((t) => {
     if (t.tenantId !== tenantId) return t;
     return {
       ...t,
@@ -1803,6 +2015,54 @@ export function suspendTenantApiForViolation(
   });
 }
 
+export function addCatalogEndpoint(
+  spec: Omit<ApiEndpointSpec, "id"> & { id?: string },
+): ApiEndpointSpec {
+  const state = readHeadlessApiGovernance();
+  const normalizedPath = spec.path.trim().startsWith("/")
+    ? spec.path.trim()
+    : `/${spec.path.trim()}`;
+  const duplicate = state.catalog.some(
+    (e) =>
+      e.method === spec.method &&
+      e.path.trim().toLowerCase() === normalizedPath.toLowerCase(),
+  );
+  if (duplicate) {
+    throw new Error(`Endpoint ${spec.method} ${normalizedPath} already exists in catalog.`);
+  }
+  const slug = normalizedPath
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 32);
+  const id =
+    spec.id?.trim() ||
+    `ep-${spec.surface === "crm_backoffice" ? "crm-" : ""}${slug}-${Math.floor(100 + Math.random() * 899)}`;
+  const created: ApiEndpointSpec = {
+    ...spec,
+    id,
+    path: normalizedPath,
+    title: spec.title.trim(),
+    description: spec.description.trim(),
+  };
+  writeHeadlessApiGovernance({
+    ...state,
+    catalog: [...state.catalog, created],
+  });
+  return created;
+}
+
+export function updateCatalogEndpointSpec(
+  endpointId: string,
+  patch: Partial<Omit<ApiEndpointSpec, "id">>,
+): void {
+  const state = readHeadlessApiGovernance();
+  const nextCatalog = state.catalog.map((ep) =>
+    ep.id === endpointId ? { ...ep, ...patch } : ep,
+  );
+  writeHeadlessApiGovernance({ ...state, catalog: nextCatalog });
+}
+
 export function updateCatalogEndpointDefault(
   endpointId: string,
   patch: Partial<
@@ -1817,11 +2077,130 @@ export function updateCatalogEndpointDefault(
     >
   >,
 ): void {
+  updateCatalogEndpointSpec(endpointId, patch);
+}
+
+export function applyHeadlessFrontendBundle(
+  tenantId: string,
+  actor: string,
+  tenantNameFallback?: string,
+): void {
   const state = readHeadlessApiGovernance();
-  const nextCatalog = state.catalog.map((ep) =>
-    ep.id === endpointId ? { ...ep, ...patch } : ep,
-  );
-  writeHeadlessApiGovernance({ ...state, catalog: nextCatalog });
+  const now = new Date().toISOString();
+  const baseTenants = ensureTenantInState(state, tenantId, tenantNameFallback);
+  const nextTenants = baseTenants.map((t) => {
+    if (t.tenantId !== tenantId) return t;
+    const nextGrants = { ...t.endpointGrants };
+    for (const ep of state.catalog) {
+      if (ep.surface === "crm_backoffice") {
+        nextGrants[ep.id] = {
+          ...nextGrants[ep.id],
+          access: "blocked",
+          grantedBy: actor,
+          grantedAt: now,
+          note: "Provider-hosted CRM remains locked by Standard Headless Frontend bundle.",
+        };
+      } else {
+        nextGrants[ep.id] = {
+          ...nextGrants[ep.id],
+          access: "production_allowed",
+          grantedBy: actor,
+          grantedAt: now,
+          note: "Enabled via Standard Headless Frontend bundle.",
+        };
+      }
+    }
+    return {
+      ...t,
+      deliveryMode:
+        t.deliveryMode === "white_label_hosted"
+          ? ("hybrid_headless_trader" as const)
+          : t.deliveryMode,
+      endpointGrants: nextGrants,
+      lastAuditAt: now,
+    };
+  });
+  writeHeadlessApiGovernance({ ...state, tenants: nextTenants });
+  publishCrossAppEvent({
+    type: "risk.rule-updated",
+    source: "platform-admin",
+    tenantId,
+    actor,
+    title: "Headless Frontend Bundle Applied",
+    detail: `Enabled all non-CRM Headless APIs for ${tenantId} while keeping CRM endpoints blocked.`,
+    severity: "info",
+  });
+}
+
+export function lockAllTenantCrmEndpoints(
+  tenantId: string,
+  actor: string,
+  reason?: string,
+  tenantNameFallback?: string,
+): void {
+  const state = readHeadlessApiGovernance();
+  const now = new Date().toISOString();
+  const baseTenants = ensureTenantInState(state, tenantId, tenantNameFallback);
+  const nextTenants = baseTenants.map((t) => {
+    if (t.tenantId !== tenantId) return t;
+    const nextGrants = { ...t.endpointGrants };
+    for (const ep of state.catalog) {
+      if (ep.surface === "crm_backoffice") {
+        nextGrants[ep.id] = {
+          ...nextGrants[ep.id],
+          access: "blocked",
+          grantedBy: actor,
+          grantedAt: now,
+          note: reason ?? "Locked by Platform Super Admin (CRM hosted-only enforced).",
+        };
+      }
+    }
+    return {
+      ...t,
+      deliveryMode:
+        t.deliveryMode === "full_headless_with_crm"
+          ? ("hybrid_headless_trader" as const)
+          : t.deliveryMode,
+      endpointGrants: nextGrants,
+      lastAuditAt: now,
+    };
+  });
+  writeHeadlessApiGovernance({ ...state, tenants: nextTenants });
+  publishCrossAppEvent({
+    type: "risk.rule-updated",
+    source: "platform-admin",
+    tenantId,
+    actor,
+    title: "All CRM Endpoints Locked",
+    detail: `Locked all provider-hosted CRM endpoints for ${tenantId}.`,
+    severity: "warning",
+  });
+}
+
+export function recordGatewayEnforcementEvent(
+  event: Omit<GatewayEnforcementEvent, "id" | "timestamp">,
+): GatewayEnforcementEvent {
+  const state = readHeadlessApiGovernance();
+  const created: GatewayEnforcementEvent = {
+    ...event,
+    id: `EVT-${Math.floor(1000 + Math.random() * 8999)}`,
+    timestamp: new Date().toISOString(),
+  };
+  const nextEvents = [created, ...state.enforcementEvents].slice(0, 50);
+  const nextTenants =
+    event.decision === "DENY"
+      ? state.tenants.map((t) =>
+          t.tenantId === event.tenantId
+            ? { ...t, blockedCalls30d: t.blockedCalls30d + 1 }
+            : t,
+        )
+      : state.tenants;
+  writeHeadlessApiGovernance({
+    ...state,
+    tenants: nextTenants,
+    enforcementEvents: nextEvents,
+  });
+  return created;
 }
 
 export function submitEndpointAccessRequest(input: {
@@ -1879,6 +2258,7 @@ export function decideEndpointAccessRequest(
   decision: "approved_sandbox" | "approved_production" | "rejected",
   actor: string,
   note?: string,
+  approvedEndpointIds?: string[],
 ): EndpointAccessRequest | null {
   const state = readHeadlessApiGovernance();
   const target = state.requests.find((r) => r.id === requestId);
@@ -1900,15 +2280,29 @@ export function decideEndpointAccessRequest(
     const grantAccess: EndpointAccessLevel =
       decision === "approved_production" ? "production_allowed" : "sandbox_only";
 
-    const exists = state.tenants.some((t) => t.tenantId === target.tenantId);
-    const baseList = exists
-      ? state.tenants
-      : [...state.tenants, getTenantHeadlessApiProfile(target.tenantId, target.tenantName)];
+    const selectiveIds =
+      Array.isArray(approvedEndpointIds) && approvedEndpointIds.length > 0
+        ? target.requestedEndpointIds.filter((id) => approvedEndpointIds.includes(id))
+        : target.requestedEndpointIds;
+
+    const grantedSet = selectiveIds.length > 0 ? selectiveIds : target.requestedEndpointIds;
+    const includesCrmGrant = grantedSet.some((epId) => {
+      const spec = state.catalog.find((e) => e.id === epId);
+      return spec?.surface === "crm_backoffice" || epId.startsWith("ep-crm-");
+    });
+    const effectiveMode: FrontendDeliveryMode =
+      includesCrmGrant
+        ? "full_headless_with_crm"
+        : target.requestedDeliveryMode === "full_headless_with_crm"
+          ? "hybrid_headless_trader"
+          : target.requestedDeliveryMode;
+
+    const baseList = ensureTenantInState(state, target.tenantId, target.tenantName);
 
     nextTenants = baseList.map((t) => {
       if (t.tenantId !== target.tenantId) return t;
       const nextGrants = { ...t.endpointGrants };
-      for (const epId of target.requestedEndpointIds) {
+      for (const epId of grantedSet) {
         nextGrants[epId] = {
           access: grantAccess,
           grantedBy: actor,
@@ -1926,10 +2320,10 @@ export function decideEndpointAccessRequest(
       const nextCidrs = Array.from(
         new Set([...t.security.allowedIpCidrs, ...target.requestedCidrs].filter(isValidIpv4Cidr)),
       );
-      const wantsCrm = target.requestedDeliveryMode === "full_headless_with_crm";
+      const wantsCrm = effectiveMode === "full_headless_with_crm";
       return {
         ...t,
-        deliveryMode: target.requestedDeliveryMode,
+        deliveryMode: effectiveMode,
         customFrontendDomain: target.requestedOrigin || t.customFrontendDomain,
         terms: {
           ...t.terms,
