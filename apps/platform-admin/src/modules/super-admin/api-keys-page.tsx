@@ -398,6 +398,14 @@ export function ApiKeysPage() {
               variant="outline"
               size="sm"
               className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
+              onClick={() => navigate("headless-api-governance")}
+            >
+              <Key className="h-3.5 w-3.5" aria-hidden="true" /> Headless &amp; CRM APIs
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 gap-1.5 px-3 text-xs whitespace-nowrap"
               onClick={() => navigate("rate-limits")}
             >
               <Lock className="h-3.5 w-3.5" aria-hidden="true" /> Rate Limits

@@ -33,6 +33,8 @@ import {
 } from "@/lib/platform/treasury-approvals";
 import { applyInfraApproval } from "@/lib/platform/infra-approvals";
 import { applyPillar6Approval } from "@/lib/platform/pillar6-approvals";
+import { applyPropOpsApproval } from "@/lib/platform/prop-ops-store";
+import { applyHeadlessApiApproval } from "@/lib/platform/headless-api-store";
 
 registerApprovalHandler("role.", applyRoleApproval);
 registerApprovalHandler("apikey.", applyApiKeyApproval);
@@ -98,6 +100,10 @@ registerApprovalHandler("content.", applyPillar6Approval);
 registerApprovalHandler("template.", applyPillar6Approval);
 registerApprovalHandler("entitlement.", applyPillar6Approval);
 registerApprovalHandler("changelog.", applyPillar6Approval);
+// Institutional Prop-Firm Governance Control Planes (A-Book/B-Book, Solvency, Marketing Claims, MID Failover, Affiliate Ban)
+registerApprovalHandler("prop_ops.", applyPropOpsApproval);
+// Headless Frontend & Provider-Governed CRM API Control Plane (CRM unlocks, T&C suspensions, DPA PII unmasking)
+registerApprovalHandler("headless_api.", applyHeadlessApiApproval);
 
 export function ApprovalBridge() {
   useApprovalApplier();

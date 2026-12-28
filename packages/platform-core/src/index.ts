@@ -956,8 +956,47 @@ export {
   type BattleOrderValidationResult,
 } from "./battles-suite";
 
-
-
-
-
-
+export {
+  HEADLESS_API_STORAGE_KEY,
+  HEADLESS_API_EVENT,
+  CURRENT_API_TOS_VERSION,
+  CURRENT_CRM_ADDENDUM_VERSION,
+  API_TERMS_CLAUSES,
+  API_ENDPOINT_CATALOG,
+  isValidIpv4Cidr,
+  isValidCorsOrigin,
+  ipMatchesCidr,
+  resolveEffectiveEndpointAccess,
+  computeSecurityPostureScore,
+  evaluateApiGatewayRequest,
+  subscribeHeadlessApiGovernance,
+  getHeadlessApiGovernanceVersion,
+  readHeadlessApiGovernance,
+  resetHeadlessApiGovernanceStore,
+  getTenantHeadlessApiProfile,
+  updateTenantDeliveryMode,
+  setTenantEndpointGrant,
+  updateTenantSecurityPolicy,
+  updateTenantTermsStatus,
+  suspendTenantApiForViolation,
+  updateCatalogEndpointDefault,
+  submitEndpointAccessRequest,
+  decideEndpointAccessRequest,
+  type ApiSurfaceCategory,
+  type FrontendDeliveryMode,
+  type EndpointAccessLevel,
+  type ApiTermsStatus,
+  type PiiMaskingMode,
+  type ApiEndpointSpec,
+  type ApiTermsClause,
+  type TenantApiTermsRecord,
+  type TenantApiSecurityPolicy,
+  type TenantEndpointGrant,
+  type TenantHeadlessApiProfile,
+  type EndpointAccessRequest,
+  type GatewaySimulationInput,
+  type GatewayRuleFailure,
+  type GatewaySimulationResult,
+  type SecurityPostureReport,
+  type HeadlessApiGovernanceState,
+} from "./headless-api-governance";

@@ -29,7 +29,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { toast } from "@/hooks/use-toast";
 import { relativeTime, absoluteTime } from "@/modules/integrations/format";
 import { recordAudit } from "@/lib/audit";
-import { KeyRound, Plus, Copy, RotateCcw, ShieldAlert, Trash2, Pencil, Eye } from "lucide-react";
+import { KeyRound, Plus, Copy, RotateCcw, ShieldAlert, Trash2, Pencil, Eye, Code2 } from "lucide-react";
+import { HeadlessApiPortalPanel } from "./headless-api-portal-panel";
 
 type Call = { id: string; ts: string; endpoint: string; status: number; note?: string };
 interface Token {
@@ -152,7 +153,7 @@ const tokensSchema = z.array(z.any()) as unknown as z.ZodType<Token[]>;
 
 export function TokenManagementPage() {
   const [rows, setRows] = useState<Token[]>(() => loadDemoState(TOKENS_SLOT, tokensSchema, TOKENS));
-  const [statusTab, setStatusTab] = useState<"active" | "revoked">("active");
+  const [statusTab, setStatusTab] = useState<"active" | "revoked" | "headless">("active");
   const [detail, setDetail] = useState<Token | null>(null);
   const [editScopesTarget, setEditScopesTarget] = useState<Token | null>(null);
   const [draftScopes, setDraftScopes] = useState<string[]>([]);
@@ -400,10 +401,13 @@ export function TokenManagementPage() {
         }
       />
       <PageContent>
-        <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as "active" | "revoked")} className="w-full">
+        <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as "active" | "revoked" | "headless")} className="w-full">
           <TabsList>
             <TabsTrigger value="active">Active ({activeTokens.length})</TabsTrigger>
             <TabsTrigger value="revoked">Revoked ({revokedTokens.length})</TabsTrigger>
+            <TabsTrigger value="headless" className="gap-1.5">
+              <Code2 className="h-3.5 w-3.5" /> Headless &amp; CRM Endpoints
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="active" className="mt-3">
@@ -443,6 +447,10 @@ export function TokenManagementPage() {
                 emptyTitle="No revoked tokens"
               />
             )}
+          </TabsContent>
+
+          <TabsContent value="headless" className="mt-3">
+            <HeadlessApiPortalPanel />
           </TabsContent>
         </Tabs>
       </PageContent>

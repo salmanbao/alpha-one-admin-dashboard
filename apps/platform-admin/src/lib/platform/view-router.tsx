@@ -638,6 +638,13 @@ export const viewRegistry: Record<string, ViewComponent> = {
       })),
     { loading: ViewSkeleton },
   ),
+  "headless-api-governance": dynamic(
+    () =>
+      import("@/modules/super-admin/headless-api-governance-page").then((m) => ({
+        default: m.HeadlessApiGovernancePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
   "rate-limits": dynamic(
     () =>
       import("@/modules/super-admin/rate-limits-page").then((m) => ({
@@ -1076,6 +1083,41 @@ export const viewRegistry: Record<string, ViewComponent> = {
     () =>
       import("@/modules/super-admin/user-guide-page").then((m) => ({
         default: m.UserGuidePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "execution-book-routing": dynamic(
+    () =>
+      import("@/modules/super-admin/execution-book-routing-page").then((m) => ({
+        default: m.ExecutionBookRoutingPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "payout-solvency-reserves": dynamic(
+    () =>
+      import("@/modules/super-admin/payout-solvency-reserves-page").then((m) => ({
+        default: m.PayoutSolvencyReservesPage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "marketing-rule-compliance": dynamic(
+    () =>
+      import("@/modules/super-admin/marketing-rule-compliance-page").then((m) => ({
+        default: m.MarketingRuleCompliancePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "mid-representment-console": dynamic(
+    () =>
+      import("@/modules/super-admin/mid-representment-console-page").then((m) => ({
+        default: m.MidRepresentmentConsolePage,
+      })),
+    { loading: ViewSkeleton },
+  ),
+  "affiliate-ib-governance": dynamic(
+    () =>
+      import("@/modules/super-admin/affiliate-ib-governance-page").then((m) => ({
+        default: m.AffiliateIbGovernancePage,
       })),
     { loading: ViewSkeleton },
   ),
