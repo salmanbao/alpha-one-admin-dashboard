@@ -334,18 +334,16 @@ export function OrdersPage() {
     {
       key: "id",
       header: "Order",
-      sortable: true,
-      sortBy: (r) => r.id,
-      render: (r) => (
+      sortValue: (r) => r.id,
+      cell: (r) => (
         <div className="font-mono text-xs font-medium">{r.id}</div>
       ),
     },
     {
       key: "trader",
       header: "Trader",
-      sortable: true,
-      sortBy: (r) => r.traderName,
-      render: (r) => (
+      sortValue: (r) => r.traderName,
+      cell: (r) => (
         <div>
           <p className="text-xs font-medium">{r.traderName}</p>
           <p className="text-[11px] text-muted-foreground">{r.traderEmail}</p>
@@ -355,17 +353,15 @@ export function OrdersPage() {
     {
       key: "product",
       header: "Product",
-      sortable: true,
-      sortBy: (r) => r.product,
-      render: (r) => <span className="text-xs">{r.product}</span>,
+      sortValue: (r) => r.product,
+      cell: (r) => <span className="text-xs">{r.product}</span>,
     },
     {
       key: "amount",
       header: "Amount",
-      align: "right",
-      sortable: true,
-      sortBy: (r) => r.amount,
-      render: (r) => (
+      numeric: true,
+      sortValue: (r) => r.amount,
+      cell: (r) => (
         <span className="font-mono text-xs font-medium tabular-nums">
           {formatCurrency(r.amount, tenant.currency)}
         </span>
@@ -374,14 +370,13 @@ export function OrdersPage() {
     {
       key: "method",
       header: "Method",
-      render: (r) => <span className="text-xs text-muted-foreground">{r.method}</span>,
+      cell: (r) => <span className="text-xs text-muted-foreground">{r.method}</span>,
     },
     {
       key: "status",
       header: "Status",
-      sortable: true,
-      sortBy: (r) => r.status,
-      render: (r) => (
+      sortValue: (r) => r.status,
+      cell: (r) => (
         <div className="flex flex-wrap items-center gap-1.5">
           <StatusBadge tone={TONE[r.status]}>{r.status}</StatusBadge>
           {r.status === "paid" && !r.provisioned && (
@@ -393,14 +388,13 @@ export function OrdersPage() {
     {
       key: "txid",
       header: "TXID",
-      render: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.txid}</span>,
+      cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.txid}</span>,
     },
     {
       key: "createdAt",
       header: "Date",
-      sortable: true,
-      sortBy: (r) => r.createdAt,
-      render: (r) => (
+      sortValue: (r) => r.createdAt,
+      cell: (r) => (
         <span className="text-xs text-muted-foreground tabular-nums">
           {new Date(r.createdAt).toLocaleDateString()}
         </span>
@@ -409,8 +403,8 @@ export function OrdersPage() {
     {
       key: "actions",
       header: "",
-      align: "right",
-      render: (r) => (
+      className: "text-end",
+      cell: (r) => (
         <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           {r.status === "pending" && (
             <Button
