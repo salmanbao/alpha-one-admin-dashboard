@@ -110,10 +110,19 @@ export function TradingOverviewStitchPage() {
     { value: "DXTrade", label: "DXTrade", count: accounts.filter((a) => a.platform === "DXTrade").length, dotClass: "bg-muted-foreground" },
   ];
 
+  const platformAccounts = React.useMemo(
+    () => (platform === "all" ? accounts : accounts.filter((a) => a.platform === platform)),
+    [accounts, platform],
+  );
+  const platformEquity = React.useMemo(
+    () => platformAccounts.reduce((s, a) => s + a.equity, 0),
+    [platformAccounts],
+  );
+
   const rangeMult = range === "7d" ? 0.35 : range === "90d" ? 2.8 : 1;
   const curve = Array.from({ length: 30 }, (_, i) => ({
     date: `Day ${i + 1}`,
-    value: Math.round(totalEquity * (0.86 + Math.sin(i / 3.2) * 0.05 + i * 0.005 * rangeMult)),
+    value: Math.round(platformEquity * (0.86 + Math.sin(i / 3.2) * 0.05 + i * 0.005 * rangeMult)),
   }));
 
   /* KPI drill-down sheet (accounts_dashboard_kpi_drill_down_sheet_state) */
@@ -125,17 +134,24 @@ export function TradingOverviewStitchPage() {
   const caps = getTradingRoleCapabilities(runtime.user);
 
   const executionShortcuts: Array<{ label: string; icon: string; viewId: string }> = [
-    ...(caps.canManageInfra
+    ...(caps.canInspectAccounts
       ? [
-          { label: "Server Catalog & A/B Routing", icon: "dns", viewId: "server-catalog" },
-          { label: "Bridge Sync Log", icon: "sync", viewId: "bridge-sync-log" },
+          { label: "Orders", icon: "shopping_cart", viewId: "orders" },
+          { label: "Evaluation Queue", icon: "fact_check", viewId: "evaluation-queue" },
         ]
       : []),
-    ...(caps.canInspectAccounts
-      ? [{ label: "Live Position Inspector", icon: "candlestick_chart", viewId: "position-detail-live" }]
+    ...(caps.canManageInfra
+      ? [
+          { label: "Server Catalog", icon: "dns", viewId: "server-catalog" },
+          { label: "Bridge Sync Log", icon: "sync", viewId: "bridge-sync-log" },
+          { label: "Instrument Specs", icon: "tune", viewId: "instrument-specs" },
+        ]
       : []),
     ...(caps.canWriteAccounts
-      ? [{ label: "Bulk Account Ops", icon: "layers", viewId: "bulk-account-operations" }]
+      ? [
+          { label: "Provisioning", icon: "build", viewId: "account-provisioning" },
+          { label: "Bulk Account Ops", icon: "layers", viewId: "bulk-account-operations" },
+        ]
       : []),
     ...(caps.canInspectAccounts
       ? [{ label: "Closed Positions", icon: "history", viewId: "closed-positions" }]
@@ -259,9 +275,9 @@ export function TradingOverviewStitchPage() {
             <div className="mt-4 grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-3">
               <div className="flex flex-col">
                 <span className="text-xs font-medium text-muted-foreground">Monthly Low-to-High</span>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="font-serif text-base font-bold text-foreground">
-                    {formatMoney(totalEquity * 0.91, currency)} → {formatMoney(totalEquity, currency)}
+                <div className="mt-1 flex flex-wrap items-baseline gap-1.5">
+                  <span className="font-serif text-base font-bold tabular-nums text-foreground whitespace-nowrap">
+                    {formatCompactCurrencyValue(platformEquity * 0.91, currency)} → {formatCompactCurrencyValue(platformEquity, currency)}
                   </span>
                   <span className="text-xs font-bold text-primary">+9.7%</span>
                 </div>
@@ -332,14 +348,34 @@ export function TradingOverviewStitchPage() {
               ) : null}
             </div>
             <StitchTimeline
-              items={[
-                { dotClass: "bg-primary", title: "Deposit Confirmed", time: "2m ago", body: <>Alex Morgan (ACC-8921) deposited <strong className="tabular-nums text-foreground">$25,000</strong> via Wire.</>, meta: <span className="text-[11px] text-muted-foreground">Cleared · Treasury Vault A</span> },
-                { dotClass: "bg-muted-foreground", title: "High Leverage Position", time: "14m ago", body: <>Liam Vance (ACC-4410) opened <strong className="tabular-nums text-foreground">15.0 lots EUR/USD</strong> on MT5.</>, meta: <span className="text-[11px] text-muted-foreground">1:200 Lev · Risk Monitor Notified</span> },
-                { dotClass: "bg-amber-600", title: "Stop-Out Triggered", time: "38m ago", body: <>Account <strong className="text-foreground">ACC-1902</strong> hit 50% margin stop level on DXTrade.</>, meta: <span className="text-[11px] font-medium text-amber-700">Liquidation · Auto-Closed 2 Orders</span> },
-                { dotClass: "bg-muted-foreground", title: "New MT5 Account", time: "1h ago", body: <>Sarah Chen registered a new live hedging sub-account (ACC-9940).</>, meta: <span className="text-[11px] text-muted-foreground">Hedging Desk</span> },
-                { dotClass: "bg-primary", title: "Withdrawal Approved", time: "2h ago", body: <>David K. (ACC-7714) payout of <strong className="tabular-nums text-foreground">$8,200</strong> processed via SEPA.</>, meta: <span className="text-[11px] text-muted-foreground">2FA Confirmed</span> },
-                { dotClass: "bg-primary", title: "KYC Verification Complete", time: "3h ago", body: <>Trader <strong className="text-foreground">Elena Rostova</strong> upgraded to Tier 2 trading limits ($100k+).</>, meta: <span className="text-[11px] font-semibold text-primary">Tier 2 Approved</span> },
-              ]}
+              items={accounts.slice(0, 6).map((a, idx) => {
+                const times = ["2m ago", "14m ago", "38m ago", "1h ago", "2h ago", "3h ago"];
+                if (a.status === "breached") {
+                  return {
+                    dotClass: "bg-amber-600",
+                    title: "Risk Limit Breached",
+                    time: times[idx] ?? "Today",
+                    body: <>Account <strong className="font-mono text-foreground">#{a.login}</strong> ({a.traderName}) hit drawdown guard on {a.platform}.</>,
+                    meta: <span className="text-[11px] font-medium text-amber-700">Risk Monitor · {a.phase}</span>,
+                  };
+                }
+                if (a.phase === "funded") {
+                  return {
+                    dotClass: "bg-primary",
+                    title: "Funded Account Synced",
+                    time: times[idx] ?? "Today",
+                    body: <>{a.traderName} (<strong className="font-mono text-foreground">#{a.login}</strong>) live equity <strong className="tabular-nums text-foreground">{formatMoney(a.equity, currency)}</strong>.</>,
+                    meta: <span className="text-[11px] text-muted-foreground">{a.platform} · Funded Tier</span>,
+                  };
+                }
+                return {
+                  dotClass: "bg-muted-foreground",
+                  title: "Challenge Telemetry Updated",
+                  time: times[idx] ?? "Today",
+                  body: <>{a.traderName} (<strong className="font-mono text-foreground">#{a.login}</strong>) on {a.platform} ({formatMoney(a.balance, currency)}).</>,
+                  meta: <span className="text-[11px] text-muted-foreground">{a.phase.replace("-", " ")} · {a.status}</span>,
+                };
+              })}
             />
           </StitchCard>
           <StitchCard>
@@ -1428,6 +1464,14 @@ export function AccountsStitchPage() {
         }
       />
 
+      {/* Summary KPI strip */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StitchKpi label="Total Accounts" value={accounts.length.toLocaleString()} hint={`${accounts.filter((a) => a.platform === "MT5").length} MT5 · ${accounts.filter((a) => a.platform !== "MT5").length} other`} icon="account_balance_wallet" />
+        <StitchKpi label="Funded Accounts" value={accounts.filter((a) => a.phase === "funded").length.toLocaleString()} hint="Live profit-split tier" icon="verified" />
+        <StitchKpi label="Breached" value={accounts.filter((a) => a.status === "breached").length.toLocaleString()} hint="Locked by risk guardrails" icon="warning" />
+        <StitchKpi label="Aggregate Equity" value={formatCompactCurrencyValue(accounts.reduce((s, a) => s + a.equity, 0), currency)} hint="Live broker mark-to-market" icon="trending_up" />
+      </section>
+
       <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <StitchNativeSelect value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "All statuses" }, ...Array.from(new Set(accounts.map((a) => a.status))).map((s) => ({ value: s, label: s }))]} />
@@ -1510,7 +1554,7 @@ export function AccountsStitchPage() {
         ) : (
           <StitchTable
             keyOf={(a) => a.id}
-            onRowClick={() => navigate("account-workspace")}
+            onRowClick={(a) => navigate("account-workspace", { id: a.id })}
             rows={filtered}
             columns={[
               { header: "Login", cell: (a) => <StitchMonoChip>{a.login}</StitchMonoChip> },
@@ -1612,6 +1656,7 @@ function AccountRowMenu({ account, canWriteAccounts, onIntervene, onBlock, onRes
   const items: { label: string; icon: string; action: () => void; danger?: boolean }[] = [
     ...(canWriteAccounts ? [{ label: "Intervene (Drawer)", icon: "tune", action: onIntervene }] : []),
     { label: "Open Workspace", icon: "open_in_new", action: () => navigate("account-workspace", { id: account.id }) },
+    { label: "Account Config", icon: "settings", action: () => navigate("account-configuration", { id: account.id }) },
     ...(canWriteAccounts
       ? [{ label: "Sync Account", icon: "sync", action: () => toast({ title: "Syncing account", description: `Bridge sync for ${account.login} in progress…` }) }]
       : []),
@@ -1727,15 +1772,36 @@ export function RotatePasswordSheet({ open, onOpenChange, title }: { open: boole
 /* Open Positions (view-id: trading-positions)                      */
 /* ═══════════════════════════════════════════════════════════════ */
 
+function formatPosTimestamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 export function PositionsStitchPage() {
   const { runtime, navigate, tenant } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  const positions = getTenantPositions(tid);
+  const basePositions = React.useMemo(() => getTenantPositions(tid), [tid]);
+  const accounts = React.useMemo(() => getTenantAccounts(tid), [tid]);
+  const accountById = React.useMemo(() => {
+    const map = new Map<string, TradingAccount>();
+    for (const a of accounts) map.set(a.id, a);
+    return map;
+  }, [accounts]);
   const currency = runtime.tenant?.currency ?? "USD";
 
   const [sideFilter, setSideFilter] = React.useState("all");
   const [symbolFilter, setSymbolFilter] = React.useState("all");
   const [pnlFilter, setPnlFilter] = React.useState("all");
+  const [query, setQuery] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [closedIds, setClosedIds] = React.useState<Set<string>>(new Set());
+  const [sltpOverrides, setSltpOverrides] = React.useState<Record<string, { sl?: string; tp?: string }>>({});
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [detail, setDetail] = React.useState<Position | null>(null);
   const [closeTarget, setCloseTarget] = React.useState<Position | null>(null);
@@ -1745,6 +1811,11 @@ export function PositionsStitchPage() {
   const [sltpReason, setSltpReason] = React.useState("");
   const [bulkCloseOpen, setBulkCloseOpen] = React.useState(false);
 
+  const positions = React.useMemo(
+    () => basePositions.filter((p) => !closedIds.has(p.id)),
+    [basePositions, closedIds],
+  );
+
   const filtered = React.useMemo(
     () =>
       positions.filter((p) => {
@@ -1752,10 +1823,29 @@ export function PositionsStitchPage() {
         if (symbolFilter !== "all" && p.symbol !== symbolFilter) return false;
         if (pnlFilter === "winning" && p.pnl <= 0) return false;
         if (pnlFilter === "losing" && p.pnl >= 0) return false;
+        if (query.trim()) {
+          const q = query.toLowerCase();
+          const acct = accountById.get(p.accountId);
+          const hay = `${p.id} ${p.symbol} ${acct?.login ?? ""} ${acct?.traderName ?? ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
         return true;
       }),
-    [positions, sideFilter, symbolFilter, pnlFilter],
+    [positions, sideFilter, symbolFilter, pnlFilter, query, accountById],
   );
+
+  const PAGE_SIZE = 20;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageRows = React.useMemo(
+    () => filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE),
+    [filtered, safePage],
+  );
+
+  const netFloatingPnl = React.useMemo(() => positions.reduce((s, p) => s + p.pnl, 0), [positions]);
+  const totalVolume = React.useMemo(() => positions.reduce((s, p) => s + p.volume, 0), [positions]);
+  const winningCount = React.useMemo(() => positions.filter((p) => p.pnl > 0).length, [positions]);
+  const losingCount = positions.length - winningCount;
 
   const toggleOne = (id: string) =>
     setSelected((prev) => {
@@ -1766,6 +1856,24 @@ export function PositionsStitchPage() {
     });
 
   const caps = getTradingRoleCapabilities(runtime.user);
+
+  const closeSinglePosition = (pos: Position) => {
+    setClosedIds((prev) => new Set(prev).add(pos.id));
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.delete(pos.id);
+      return next;
+    });
+    recordAudit({
+      action: "position.close_market",
+      entity: "position",
+      entityId: pos.id,
+      summary: `Force-closed ${pos.side.toUpperCase()} ${pos.volume} ${pos.symbol} at ${pos.currentPrice} (P&L ${formatSignedMoney(pos.pnl, currency)}).`,
+      module: "trading",
+      severity: "warning",
+    });
+    toast({ title: "Position closed", description: `${pos.symbol} (${pos.volume} lots) closed at market.` });
+  };
 
   return (
     <div className="flex flex-col gap-6">
@@ -1781,48 +1889,93 @@ export function PositionsStitchPage() {
                 variant="surface"
                 icon="download"
                 className="whitespace-nowrap"
-                onClick={() => exportToCsv(
-                  filtered,
-                  [
-                    { key: "id", header: "Position ID", value: (p) => p.id },
-                    { key: "symbol", header: "Symbol", value: (p) => p.symbol },
-                    { key: "side", header: "Side", value: (p) => p.side },
-                    { key: "volume", header: "Volume", value: (p) => p.volume },
-                    { key: "entry", header: "Entry", value: (p) => p.entryPrice },
-                    { key: "current", header: "Current", value: (p) => p.currentPrice },
-                    { key: "pnl", header: "P&L", value: (p) => p.pnl },
-                  ],
-                  `open-positions-${Date.now()}.csv`,
-                )}
+                onClick={() => {
+                  exportToCsv(
+                    filtered,
+                    [
+                      { key: "id", header: "Position ID", value: (p) => p.id },
+                      { key: "login", header: "Account Login", value: (p) => accountById.get(p.accountId)?.login ?? p.accountId },
+                      { key: "trader", header: "Trader", value: (p) => accountById.get(p.accountId)?.traderName ?? "—" },
+                      { key: "symbol", header: "Symbol", value: (p) => p.symbol },
+                      { key: "side", header: "Side", value: (p) => p.side },
+                      { key: "volume", header: "Volume", value: (p) => p.volume },
+                      { key: "entry", header: "Entry", value: (p) => p.entryPrice },
+                      { key: "current", header: "Current", value: (p) => p.currentPrice },
+                      { key: "pnl", header: "P&L", value: (p) => p.pnl },
+                      { key: "openedAt", header: "Opened", value: (p) => formatPosTimestamp(p.openedAt) },
+                    ],
+                    `open-positions-${Date.now()}.csv`,
+                  );
+                  recordAudit({
+                    action: "positions.export_csv",
+                    entity: "position",
+                    module: "trading",
+                    summary: `Exported ${filtered.length} open position(s) to CSV.`,
+                    severity: "info",
+                  });
+                }}
               >
                 Export CSV
               </StitchButton>
             ) : null}
             {caps.canIntervenePositions ? (
               <StitchButton variant="destructive" icon="dangerous" className="whitespace-nowrap" disabled={selected.size === 0} onClick={() => setBulkCloseOpen(true)}>
-                Bulk Close Selected
+                Bulk Close Selected{selected.size > 0 ? ` (${selected.size})` : ""}
               </StitchButton>
             ) : null}
           </>
         }
       />
 
+      {/* Summary KPI strip */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StitchKpi label="Open Positions" value={positions.length.toLocaleString()} hint={`${winningCount} winning · ${losingCount} losing`} icon="candlestick_chart" />
+        <StitchKpi label="Total Exposure" value={`${totalVolume.toFixed(2)} lots`} hint={`Across ${new Set(positions.map((p) => p.symbol)).size} active symbols`} icon="layers" />
+        <StitchKpi
+          label="Net Floating P&L"
+          value={
+            <span className={cn("tabular-nums", netFloatingPnl >= 0 ? "text-primary" : "text-destructive")}>
+              {formatSignedMoney(netFloatingPnl, currency)}
+            </span>
+          }
+          hint="Live unrealized exposure"
+          icon="trending_up"
+        />
+        <StitchKpi
+          label="Selected for Action"
+          value={selected.size.toLocaleString()}
+          hint={selected.size > 0 ? "Ready for bulk market close" : "Select rows to bulk close"}
+          icon="checklist"
+        />
+      </section>
+
       <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <StitchNativeSelect value={sideFilter} onChange={setSideFilter} options={[{ value: "all", label: "All sides" }, { value: "buy", label: "Buy" }, { value: "sell", label: "Sell" }]} />
-          <StitchNativeSelect value={symbolFilter} onChange={setSymbolFilter} options={[{ value: "all", label: "All symbols" }, ...Array.from(new Set(positions.map((p) => p.symbol))).map((s) => ({ value: s, label: s }))]} />
-          <StitchNativeSelect value={pnlFilter} onChange={setPnlFilter} options={[{ value: "all", label: "Any P&L" }, { value: "winning", label: "Winning" }, { value: "losing", label: "Losing" }]} />
-          {sideFilter !== "all" || symbolFilter !== "all" || pnlFilter !== "all" ? (
-            <StitchButton variant="ghost" icon="restart_alt" onClick={() => { setSideFilter("all"); setSymbolFilter("all"); setPnlFilter("all"); }}>Clear all</StitchButton>
+          <input
+            value={query}
+            onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+            placeholder="Search login, trader, symbol…"
+            className="h-8 w-52 rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-primary"
+          />
+          <StitchNativeSelect value={sideFilter} onChange={(v) => { setSideFilter(v); setPage(1); }} options={[{ value: "all", label: "All sides" }, { value: "buy", label: "Buy" }, { value: "sell", label: "Sell" }]} />
+          <StitchNativeSelect value={symbolFilter} onChange={(v) => { setSymbolFilter(v); setPage(1); }} options={[{ value: "all", label: "All symbols" }, ...Array.from(new Set(positions.map((p) => p.symbol))).map((s) => ({ value: s, label: s }))]} />
+          <StitchNativeSelect value={pnlFilter} onChange={(v) => { setPnlFilter(v); setPage(1); }} options={[{ value: "all", label: "Any P&L" }, { value: "winning", label: "Winning" }, { value: "losing", label: "Losing" }]} />
+          {sideFilter !== "all" || symbolFilter !== "all" || pnlFilter !== "all" || query ? (
+            <StitchButton variant="ghost" icon="restart_alt" onClick={() => { setSideFilter("all"); setSymbolFilter("all"); setPnlFilter("all"); setQuery(""); setPage(1); }}>Clear all</StitchButton>
           ) : null}
         </div>
-        <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">{filtered.length} of {positions.length} shown</span>
+        <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
+          Showing {(safePage - 1) * PAGE_SIZE + (pageRows.length ? 1 : 0)}–{(safePage - 1) * PAGE_SIZE + pageRows.length} of {filtered.length}
+        </span>
       </div>
 
       {caps.canIntervenePositions && selected.size > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-destructive/50 px-4 py-2.5 text-xs font-semibold text-destructive shadow-sm">
-          <span className="tabular-nums">{selected.size} positions selected</span>
-          <StitchButton variant="destructive" icon="dangerous" className="whitespace-nowrap" onClick={() => setBulkCloseOpen(true)}>Close Selected</StitchButton>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/25 bg-destructive/10 px-4 py-2.5 text-xs font-semibold text-destructive shadow-sm">
+          <span className="tabular-nums">{selected.size} position{selected.size === 1 ? "" : "s"} selected</span>
+          <div className="flex items-center gap-2">
+            <StitchButton variant="ghost" className="h-7 px-2 text-xs" onClick={() => setSelected(new Set())}>Clear Selection</StitchButton>
+            <StitchButton variant="destructive" icon="dangerous" className="h-7 whitespace-nowrap px-2.5" onClick={() => setBulkCloseOpen(true)}>Close Selected</StitchButton>
+          </div>
         </div>
       ) : null}
 
@@ -1831,91 +1984,129 @@ export function PositionsStitchPage() {
           <StitchEmpty
             icon={positions.length === 0 ? "monitoring" : "filter_alt_off"}
             title={positions.length === 0 ? "No open positions" : "No results match your filters"}
-            body={positions.length === 0 ? "Live positions across every trader account stream here in real time." : "Try clearing a filter or widening your P&L range."}
+            body={positions.length === 0 ? "Live positions across every trader account stream here in real time." : "Try clearing a filter or widening your search."}
           />
         ) : (
-          <StitchTable
-            keyOf={(p) => p.id}
-            onRowClick={(p) => setDetail(p)}
-            rows={filtered}
-            columns={[
-              ...(caps.canIntervenePositions
-                ? [
-                    {
-                      header: (
-                        <Checkbox
-                          aria-label="Select all positions"
-                          checked={selected.size === filtered.length && filtered.length > 0}
-                          onCheckedChange={() => setSelected((prev) => (prev.size === filtered.length ? new Set() : new Set(filtered.map((p) => p.id))))}
-                          className="border-border/40"
-                          onClick={(e: React.MouseEvent) => e.stopPropagation()}
-                        />
-                      ),
-                      cell: (p: Position) => (
-                        <Checkbox aria-label={`Select ${p.symbol}`} checked={selected.has(p.id)} onCheckedChange={() => toggleOne(p.id)} className="border-border/40" onClick={(e: React.MouseEvent) => e.stopPropagation()} />
-                      ),
-                      className: "w-10",
-                    },
-                  ]
-                : []),
-              { header: "Symbol", cell: (p) => <StitchMonoChip>{p.symbol}</StitchMonoChip> },
-              {
-                header: "Side",
-                cell: (p) => (
-                  <span role="img" aria-label={`Position side: ${p.side}`} className={cn("inline-flex items-center gap-1 font-bold", p.side === "buy" ? "text-primary" : "text-destructive")}>
-                    <PortalIconSafe name={p.side === "buy" ? "north_east" : "south_west"} />
-                    {p.side === "buy" ? "Buy" : "Sell"}
-                  </span>
-                ),
-              },
-              { header: "Volume", cell: (p) => <span className="tabular-nums">{p.volume}</span>, numeric: true },
-              { header: "Entry", cell: (p) => <span className="tabular-nums">{p.entryPrice}</span>, numeric: true },
-              { header: "Current", cell: (p) => <span className="tabular-nums">{p.currentPrice}</span>, numeric: true },
-              {
-                header: "P&L",
-                cell: (p) => (
-                  <span role="img" aria-label={`Profit and loss: ${p.pnl >= 0 ? "profit" : "loss"} of ${formatMoney(Math.abs(p.pnl), currency)}`} className={cn("font-bold tabular-nums", p.pnl >= 0 ? "text-primary" : "text-destructive")}>
-                    {p.pnl >= 0 ? "+" : ""}
-                    {formatMoney(p.pnl, currency)}
-                  </span>
-                ),
-                numeric: true,
-              },
-              { header: "Opened", cell: (p) => <span className="tabular-nums">{p.openedAt}</span>, className: "text-muted-foreground" },
-              {
-                header: "",
-                cell: (p) => (
-                  <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                    {caps.canIntervenePositions ? (
-                      <StitchButton variant="destructive" className="h-7 whitespace-nowrap px-2" onClick={() => setCloseTarget(p)}>
-                        Close
-                      </StitchButton>
-                    ) : null}
-                    <RowIconMenu
-                      items={[
-                        { label: "Inspect Live", icon: "monitoring", action: () => navigate("position-detail-live", { id: p.id }) },
-                        ...(caps.canIntervenePositions
-                          ? [{ label: "Modify SL/TP", icon: "tune", action: () => { setSltpTarget(p); setSlInput(""); setTpInput(""); setSltpReason(""); } }]
-                          : []),
-                        { label: "View Account", icon: "open_in_new", action: () => navigate("account-workspace") },
-                      ]}
-                    />
-                  </div>
-                ),
-                className: caps.canIntervenePositions ? "w-40" : "w-12",
-              },
-            ]}
-          />
+          <>
+            <StitchTable
+              keyOf={(p) => p.id}
+              onRowClick={(p) => setDetail(p)}
+              rows={pageRows}
+              columns={[
+                ...(caps.canIntervenePositions
+                  ? [
+                      {
+                        header: (
+                          <Checkbox
+                            aria-label="Select visible positions"
+                            checked={pageRows.length > 0 && pageRows.every((p) => selected.has(p.id))}
+                            onCheckedChange={() =>
+                              setSelected((prev) => {
+                                const allVisibleSelected = pageRows.every((p) => prev.has(p.id));
+                                const next = new Set(prev);
+                                for (const r of pageRows) {
+                                  if (allVisibleSelected) next.delete(r.id);
+                                  else next.add(r.id);
+                                }
+                                return next;
+                              })
+                            }
+                            className="border-muted-foreground/50"
+                            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                          />
+                        ),
+                        cell: (p: Position) => (
+                          <Checkbox
+                            aria-label={`Select ${p.symbol} position`}
+                            checked={selected.has(p.id)}
+                            onCheckedChange={() => toggleOne(p.id)}
+                            className="border-muted-foreground/50"
+                            onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                          />
+                        ),
+                        className: "w-10",
+                      },
+                    ]
+                  : []),
+                {
+                  header: "Account / Trader",
+                  cell: (p) => {
+                    const acct = accountById.get(p.accountId);
+                    return (
+                      <div className="min-w-0">
+                        <div className="font-mono text-xs font-semibold text-foreground">{acct?.login ?? p.accountId}</div>
+                        <div className="truncate text-[11px] text-muted-foreground">{acct?.traderName ?? "Assigned account"}</div>
+                      </div>
+                    );
+                  },
+                },
+                { header: "Symbol", cell: (p) => <StitchMonoChip>{p.symbol}</StitchMonoChip> },
+                {
+                  header: "Side",
+                  cell: (p) => (
+                    <span role="img" aria-label={`Position side: ${p.side}`} className={cn("inline-flex items-center gap-1 font-bold", p.side === "buy" ? "text-primary" : "text-destructive")}>
+                      <PortalIconSafe name={p.side === "buy" ? "north_east" : "south_west"} />
+                      {p.side === "buy" ? "Buy" : "Sell"}
+                    </span>
+                  ),
+                },
+                { header: "Volume", cell: (p) => <span className="tabular-nums">{p.volume}</span>, numeric: true },
+                { header: "Entry", cell: (p) => <span className="tabular-nums">{p.entryPrice}</span>, numeric: true },
+                { header: "Current", cell: (p) => <span className="tabular-nums">{p.currentPrice}</span>, numeric: true },
+                {
+                  header: "P&L",
+                  cell: (p) => (
+                    <span role="img" aria-label={`Profit and loss: ${p.pnl >= 0 ? "profit" : "loss"} of ${formatMoney(Math.abs(p.pnl), currency)}`} className={cn("font-bold tabular-nums", p.pnl >= 0 ? "text-primary" : "text-destructive")}>
+                      {p.pnl >= 0 ? "+" : ""}
+                      {formatMoney(p.pnl, currency)}
+                    </span>
+                  ),
+                  numeric: true,
+                },
+                { header: "Opened", cell: (p) => <span className="whitespace-nowrap text-xs tabular-nums">{formatPosTimestamp(p.openedAt)}</span>, className: "text-muted-foreground" },
+                {
+                  header: "",
+                  cell: (p) => (
+                    <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      {caps.canIntervenePositions ? (
+                        <StitchButton variant="outline" className="h-7 whitespace-nowrap border-destructive/30 px-2.5 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => setCloseTarget(p)}>
+                          Close
+                        </StitchButton>
+                      ) : null}
+                      <RowIconMenu
+                        items={[
+                          { label: "Inspect Live", icon: "monitoring", action: () => navigate("position-detail-live", { id: p.id }) },
+                          ...(caps.canIntervenePositions
+                            ? [{ label: "Modify SL/TP", icon: "tune", action: () => { setSltpTarget(p); setSlInput(sltpOverrides[p.id]?.sl ?? ""); setTpInput(sltpOverrides[p.id]?.tp ?? ""); setSltpReason(""); } }]
+                            : []),
+                          { label: "View Account", icon: "open_in_new", action: () => navigate("account-workspace", { id: p.accountId }) },
+                        ]}
+                      />
+                    </div>
+                  ),
+                  className: caps.canIntervenePositions ? "w-36" : "w-12",
+                },
+              ]}
+            />
+            {totalPages > 1 ? (
+              <div className="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                <span className="tabular-nums">Page {safePage} of {totalPages}</span>
+                <div className="flex items-center gap-2">
+                  <StitchButton variant="surface" className="h-7 px-2.5 text-xs" disabled={safePage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>Previous</StitchButton>
+                  <StitchButton variant="surface" className="h-7 px-2.5 text-xs" disabled={safePage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))}>Next</StitchButton>
+                </div>
+              </div>
+            ) : null}
+          </>
         )}
       </StitchCard>
 
       {/* ── Wired state screens ── */}
-      {/* Position Detail (Live) sheet — position_detail_live_pos_894201_eurusd */}
       <StitchSheet
         open={!!detail}
         onOpenChange={(o) => !o && setDetail(null)}
         title={`Position ${detail?.symbol ?? ""}`}
-        description={detail ? `${detail.side.toUpperCase()} · ${detail.volume} lots · opened ${detail.openedAt}` : ""}
+        description={detail ? `${detail.side.toUpperCase()} · ${detail.volume} lots · opened ${formatPosTimestamp(detail.openedAt)}` : ""}
         icon="monitoring"
         wide
         footer={
@@ -1923,7 +2114,7 @@ export function PositionsStitchPage() {
             {caps.canNotifyTraderFromPosition ? (
               <StitchButton variant="surface" icon="mail" onClick={() => { if (detail) { recordAudit({ action: "position.notify_trader", entity: "position", entityId: detail.id, summary: `Notified trader on ${detail.symbol} (${detail.volume} lots).`, module: "trading" }); toast({ title: "Trader notified", description: `Margin & position alert sent for ${detail.symbol}.` }); } }}>Notify Trader</StitchButton>
             ) : null}
-            <StitchButton variant="surface" icon="open_in_new" onClick={() => { setDetail(null); navigate("account-workspace"); }}>Open Account</StitchButton>
+            <StitchButton variant="surface" icon="open_in_new" onClick={() => { const aid = detail?.accountId; setDetail(null); navigate("account-workspace", aid ? { id: aid } : undefined); }}>Open Account</StitchButton>
             {caps.canIntervenePositions ? (
               <StitchButton variant="destructive" icon="dangerous" onClick={() => { setCloseTarget(detail); setDetail(null); }}>Close at Market</StitchButton>
             ) : null}
@@ -1933,27 +2124,19 @@ export function PositionsStitchPage() {
         {detail ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <StitchDetailRow label="UID" value={detail.id} />
+            <StitchDetailRow label="Account" value={accountById.get(detail.accountId)?.login ?? detail.accountId} />
+            <StitchDetailRow label="Trader" value={accountById.get(detail.accountId)?.traderName ?? "—"} />
             <StitchDetailRow label="Side" value={<span className={detail.side === "buy" ? "text-primary" : "text-destructive"}>{detail.side}</span>} />
             <StitchDetailRow label="Volume" value={`${detail.volume} lots`} />
             <StitchDetailRow label="Entry" value={detail.entryPrice} />
             <StitchDetailRow label="Current" value={detail.currentPrice} />
             <StitchDetailRow label="P&L" value={<span className={cn("tabular-nums", detail.pnl >= 0 ? "text-primary" : "text-destructive")}>{formatMoney(detail.pnl, currency)}</span>} />
-            <StitchDetailRow label="Stop Loss" value={"—"} />
-            <StitchDetailRow label="Take Profit" value={"—"} />
-            {caps.canIntervenePositions ? (
-              <div className="sm:col-span-2 rounded-lg bg-muted/40 p-3">
-                <p className="mb-2 text-xs font-bold text-foreground">Modify SL/TP</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Input className="stitch-input" placeholder="Stop Loss" />
-                  <Input className="stitch-input" placeholder="Take Profit" />
-                </div>
-              </div>
-            ) : null}
+            <StitchDetailRow label="Stop Loss" value={sltpOverrides[detail.id]?.sl || "—"} />
+            <StitchDetailRow label="Take Profit" value={sltpOverrides[detail.id]?.tp || "—"} />
           </div>
         ) : null}
       </StitchSheet>
 
-      {/* Close at market — position_detail_live_close_at_market_modal_state */}
       <StitchConfirm
         open={!!closeTarget}
         onOpenChange={(o) => !o && setCloseTarget(null)}
@@ -1961,26 +2144,40 @@ export function PositionsStitchPage() {
         title={`Close ${closeTarget?.side.toUpperCase()} ${closeTarget?.volume} ${closeTarget?.symbol}?`}
         body={`Estimated fill at current market (${closeTarget?.currentPrice ?? "—"}). Slippage may apply. The position cannot be restored after closing.`}
         confirmLabel="Close at Market"
-        onConfirm={() => toast({ title: "Position closed", description: `${closeTarget?.symbol} closed at market.` })}
+        onConfirm={() => { if (closeTarget) closeSinglePosition(closeTarget); }}
       />
 
-      {/* Bulk close — bulk close state */}
       <StitchConfirm
         open={bulkCloseOpen}
         onOpenChange={setBulkCloseOpen}
         icon="dangerous"
-        title={`Close ${selected.size || filtered.length} positions?`}
-        body="Each will be closed at current market. Slippage may apply. Action is irreversible."
+        title={`Close ${selected.size} selected position${selected.size === 1 ? "" : "s"}?`}
+        body="Each selected position will be closed at current market. Slippage may apply. Action is irreversible."
         confirmLabel="Close Positions"
-        onConfirm={() => { toast({ title: "Positions closed", description: "Bulk close dispatched to bridge." }); setSelected(new Set()); }}
+        onConfirm={() => {
+          const count = selected.size;
+          setClosedIds((prev) => {
+            const next = new Set(prev);
+            for (const id of selected) next.add(id);
+            return next;
+          });
+          recordAudit({
+            action: "positions.bulk_close",
+            entity: "position",
+            module: "trading",
+            summary: `Bulk market-closed ${count} open position(s).`,
+            severity: "warning",
+          });
+          toast({ title: "Positions closed", description: `${count} position(s) closed at market.` });
+          setSelected(new Set());
+        }}
       >
         <label className="flex items-center gap-2.5 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">
-          <Checkbox defaultChecked className="border-border/40" />
+          <Checkbox defaultChecked className="border-muted-foreground/50" />
           Notify each trader by email
         </label>
       </StitchConfirm>
 
-      {/* Modify SL/TP — position_detail_live_modify_sl_tp_sheet_state */}
       <StitchSheet
         open={!!sltpTarget}
         onOpenChange={(o) => !o && setSltpTarget(null)}
@@ -1990,9 +2187,22 @@ export function PositionsStitchPage() {
           <>
             <StitchButton variant="surface" onClick={() => setSltpTarget(null)}>Cancel</StitchButton>
             <StitchButton variant="primary" onClick={() => {
-              const parts = [slInput && `SL ${slInput}`, tpInput && `TP ${tpInput}`].filter(Boolean).join(", ");
+              if (!sltpTarget) return;
+              setSltpOverrides((prev) => ({
+                ...prev,
+                [sltpTarget.id]: { sl: slInput.trim() || undefined, tp: tpInput.trim() || undefined },
+              }));
+              const parts = [slInput.trim() && `SL ${slInput.trim()}`, tpInput.trim() && `TP ${tpInput.trim()}`].filter(Boolean).join(", ");
+              recordAudit({
+                action: "position.modify_sltp",
+                entity: "position",
+                entityId: sltpTarget.id,
+                module: "trading",
+                summary: `Updated ${sltpTarget.symbol} brackets (${parts || "cleared"})${sltpReason.trim() ? ` — ${sltpReason.trim()}` : ""}.`,
+                severity: "info",
+              });
               setSltpTarget(null);
-              toast({ title: "SL/TP updated", description: parts ? `${sltpTarget?.symbol}: ${parts}` : "Brackets updated." });
+              toast({ title: "SL/TP updated", description: parts ? `${sltpTarget.symbol}: ${parts}` : "Brackets cleared." });
             }}>Save</StitchButton>
           </>
         }

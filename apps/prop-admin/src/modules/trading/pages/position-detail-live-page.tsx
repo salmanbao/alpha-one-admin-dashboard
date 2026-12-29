@@ -1,16 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { z } from "zod";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   getTenantAccounts,
   getTenantPositions,
   type Position,
 } from "@/lib/platform/mock-data";
-import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
-import { recordAudit } from "@/lib/audit";
-import { emitLifecycle } from "@pfaas/lifecycle";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
@@ -38,64 +34,18 @@ import {
   Ban,
   ExternalLink,
 } from "lucide-react";
-
-const posOpsSchema = z.object({
-  closed: z.record(
-    z.string(),
-    z.object({
-      closedAt: z.string(),
-      closePrice: z.number(),
-      reason: z.string(),
-      actor: z.string(),
-    }),
-  ),
-  brackets: z.record(
-    z.string(),
-    z.object({
-      sl: z.string(),
-      tp: z.string(),
-      updatedAt: z.string(),
-    }),
-  ),
-  partialClosedLots: z.record(z.string(), z.number()).optional(),
-});
-
-type PosOpsStore = z.infer<typeof posOpsSchema>;
-const SLOT = "trading-positions-ops";
-
-function parseLeverageDenominator(leverageStr?: string): number {
-  if (!leverageStr) return 100;
-  const parts = leverageStr.split(":");
-  const parsed = Number(parts[parts.length - 1]);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 100;
-}
-
-/** Accurate institutional notional USD calculation across FX, JPY, Metals, Indices, Crypto. */
-function computeNotionalUsd(symbol: string, lots: number, price: number): number {
-  const s = symbol.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  if (s.startsWith("XAU") || s.includes("GOLD")) return lots * 100 * price;
-  if (s.startsWith("XAG") || s.includes("SILVER")) return lots * 5000 * price;
-  if (s.startsWith("BTC") || s.startsWith("ETH") || s.startsWith("SOL") || s.startsWith("XRP")) {
-    return lots * 1 * price;
-  }
-  if (/^(US30|US100|NAS100|SPX500|US500|GER40|DAX|UK100|JP225)/.test(s)) {
-    return lots * 10 * price;
-  }
-  // FX pairs (6 letters)
-  if (s.startsWith("USD") && s.length === 6) {
-    // e.g. USDJPY, USDCAD, USDCHF — base currency is USD (1 lot = $100,000)
-    return lots * 100000;
-  }
-  if (s.endsWith("USD") && s.length === 6) {
-    // e.g. EURUSD, GBPUSD, AUDUSD — quote is USD
-    return lots * 100000 * price;
-  }
-  if (s.endsWith("JPY") && s.length === 6) {
-    // Cross JPY pair e.g. EURJPY, GBPJPY — approximate USD notional via 100k contract
-    return lots * 100000 * (price / 150);
-  }
-  return lots * 100000 * Math.max(price, 1);
-}
+import {
+  computeEffectiveBook,
+  computePositionNotionalUsd,
+  parseLeverageDenominator,
+} from "@/modules/trading/position-desk-logic";
+import {
+  closePositionsAtMarket,
+  getPositionOpsSnapshot,
+  partialClosePosition,
+  updatePositionBrackets,
+  usePositionOpsVersion,
+} from "@/modules/trading/position-ops-store";
 
 export function PositionDetailLivePage({ id }: { id?: string }) {
   const { runtime, navigate } = usePlatform();
@@ -103,9 +53,11 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
   const currency = runtime.tenant?.currency ?? "USD";
   const operatorName = runtime.user?.name ?? "dealing-desk";
 
-  const [ops, setOps] = useState<PosOpsStore>(() =>
-    loadDemoState(SLOT, posOpsSchema, { closed: {}, brackets: {} }),
-  );
+  const opsVersion = usePositionOpsVersion();
+  const ops = useMemo(() => {
+    void opsVersion;
+    return getPositionOpsSnapshot();
+  }, [opsVersion]);
   const allPositions = useMemo(() => getTenantPositions(tid), [tid]);
   const accounts = useMemo(() => getTenantAccounts(tid), [tid]);
   const [selectedPosId, setSelectedPosId] = useState<string>(id ?? "");
@@ -190,25 +142,14 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
       }
     }
 
-    const nextOps: PosOpsStore = {
-      ...ops,
-      brackets: {
-        ...ops.brackets,
-        [activePos.id]: {
-          sl: String(slNum),
-          tp: String(tpNum),
-          updatedAt: new Date().toISOString(),
-        },
-      },
-    };
-    setOps(nextOps);
-    saveDemoState(SLOT, nextOps);
-    recordAudit({
-      action: "Modified position SL/TP brackets",
-      entity: "position",
-      entityId: activePos.id,
-      summary: `${activePos.symbol} (${activePos.id}) SL=${slNum}, TP=${tpNum} by ${operatorName}${reasonInput ? ` — ${reasonInput}` : ""}`,
-      severity: "info",
+    updatePositionBrackets({
+      id: activePos.id,
+      symbol: activePos.symbol,
+      login: linkedAccount?.login ?? activePos.accountId,
+      sl: String(slNum),
+      tp: String(tpNum),
+      reason: reasonInput.trim() || "Live position detail SL/TP intervention",
+      actor: operatorName,
     });
     setSlInput("");
     setTpInput("");
@@ -230,27 +171,22 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
       setCloseDialogOpen(true);
       return;
     }
-    const nextClosedTotal = Number((partialClosedLots + lotsToClose).toFixed(2));
-    const realizedPortionPnl = (activePos.pnl * lotsToClose) / Math.max(0.01, activePos.volume);
-    const nextOps: PosOpsStore = {
-      ...ops,
-      partialClosedLots: {
-        ...(ops.partialClosedLots ?? {}),
-        [activePos.id]: nextClosedTotal,
-      },
-    };
-    setOps(nextOps);
-    saveDemoState(SLOT, nextOps);
-    recordAudit({
-      action: "Partially closed live position",
-      entity: "position",
-      entityId: activePos.id,
-      summary: `Reduced ${activePos.symbol} by ${lotsToClose} lots (${partialClosePct}%) @ ${activePos.currentPrice} (est. PnL ${formatCurrency(realizedPortionPnl, currency)}) by ${operatorName}${reasonInput ? ` — ${reasonInput}` : ""}`,
-      severity: "warning",
+    const newRemaining = Math.max(0.01, Number((remainingLots - lotsToClose).toFixed(2)));
+    partialClosePosition({
+      id: activePos.id,
+      symbol: activePos.symbol,
+      side: activePos.side,
+      login: linkedAccount?.login ?? activePos.accountId,
+      accountId: activePos.accountId,
+      closeLots: lotsToClose,
+      newRemaining,
+      currentPrice: activePos.currentPrice,
+      reason: reasonInput.trim() || `Partial close (${partialClosePct}%) from Live Position Inspector`,
+      actor: operatorName,
     });
     toast({
       title: "Partial Close Executed",
-      description: `Closed ${lotsToClose} lots of ${activePos.symbol} @ ${activePos.currentPrice}. Remaining: ${(activePos.volume - nextClosedTotal).toFixed(2)} lots.`,
+      description: `Closed ${lotsToClose} lots of ${activePos.symbol} @ ${activePos.currentPrice}. Remaining: ${newRemaining.toFixed(2)} lots.`,
     });
   };
 
@@ -265,41 +201,22 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
       });
       return;
     }
-    const now = new Date().toISOString();
-    const nextOps: PosOpsStore = {
-      ...ops,
-      closed: {
-        ...ops.closed,
-        [activePos.id]: {
-          closedAt: now,
-          closePrice: activePos.currentPrice,
-          reason: trimmedReason,
-          actor: operatorName,
+    closePositionsAtMarket({
+      positions: [
+        {
+          id: activePos.id,
+          symbol: activePos.symbol,
+          side: activePos.side,
+          remainingVolume: remainingLots,
+          currentPrice: activePos.currentPrice,
+          effectivePnl: activePos.pnl,
+          accountId: activePos.accountId,
+          login: linkedAccount?.login ?? activePos.accountId,
         },
-      },
-    };
-    setOps(nextOps);
-    saveDemoState(SLOT, nextOps);
-    recordAudit({
-      action: "Closed live position at market",
-      entity: "position",
-      entityId: activePos.id,
-      summary: `${activePos.side.toUpperCase()} ${remainingLots} ${activePos.symbol} closed @ ${activePos.currentPrice} (PnL ${formatCurrency(activePos.pnl, currency)}) by ${operatorName} — ${trimmedReason}`,
-      severity: "warning",
-    });
-    emitLifecycle({
-      entity: { kind: "account", id: activePos.accountId },
-      name: "trade.closed",
-      actor: "prop-admin",
-      key: `close:${activePos.id}`,
-      payload: {
-        positionId: activePos.id,
-        accountId: activePos.accountId,
-        accountName: linkedAccount?.traderName ?? null,
-        accountSize: linkedAccount?.balance ?? 50000,
-        pnl: activePos.pnl,
-        closedAt: now,
-      },
+      ],
+      reason: trimmedReason,
+      actor: operatorName,
+      notifyTraders: true,
     });
     setCloseDialogOpen(false);
     setCloseReasonInput("");
@@ -323,9 +240,20 @@ export function PositionDetailLivePage({ id }: { id?: string }) {
   }
 
   const leverageDenom = parseLeverageDenominator(linkedAccount?.leverage);
-  const notionalUsd = Math.round(computeNotionalUsd(activePos.symbol, remainingLots, activePos.currentPrice));
+  const notionalUsd = Math.round(computePositionNotionalUsd(activePos.symbol, remainingLots, activePos.currentPrice));
   const usedMargin = Math.max(10, Math.round(notionalUsd / leverageDenom));
-  const routingBook = linkedAccount?.phase === "funded" ? "A-Book (STP)" : "B-Book (Internalized)";
+  const effectiveBook = computeEffectiveBook(
+    activePos,
+    linkedAccount,
+    notionalUsd,
+    ops.bookOverrides?.[activePos.id],
+  );
+  const routingBook =
+    effectiveBook === "A-Book"
+      ? "A-Book (STP)"
+      : effectiveBook === "Hybrid"
+        ? "Hybrid (50/50)"
+        : "B-Book (Internalized)";
   const accountBalance = linkedAccount?.balance ?? 50000;
   const dailyDdLimitUsd = accountBalance * 0.05;
   const positionLossUsd = Math.max(0, -activePos.pnl);

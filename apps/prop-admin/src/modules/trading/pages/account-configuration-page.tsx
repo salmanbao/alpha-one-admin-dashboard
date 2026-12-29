@@ -384,9 +384,13 @@ export function AccountConfigurationPage() {
   const currency = runtime.tenant?.currency ?? "USD";
   useAccountInterventionsVersion();
 
+  const accounts = useMemo(() => getTenantAccounts(tid), [tid]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const effectiveAccountId = selectedId ?? accountId ?? accounts[0]?.id;
+
   const account = useMemo(
-    () => getTenantAccounts(tid).find((a) => a.id === accountId),
-    [tid, accountId],
+    () => accounts.find((a) => a.id === effectiveAccountId) ?? accounts[0],
+    [accounts, effectiveAccountId],
   );
 
   const derived = useMemo(
@@ -397,7 +401,7 @@ export function AccountConfigurationPage() {
   // Order dropdown options (mock with deterministic IDs)
   const orderOptions = useMemo(() => {
     if (!account) return [];
-    const seedBase = hashStr(account.id);
+    const seedBase = hashStr(account.id) >>> 0;
     return Array.from({ length: 6 }, (_, i) => {
       const num = 10000 + ((seedBase + i * 137) % 9999);
       return `ORD-${num}`;
@@ -409,6 +413,11 @@ export function AccountConfigurationPage() {
   const draftReady = draft ?? derived;
   const update = <K extends keyof AccountConfig>(key: K, value: AccountConfig[K]) =>
     setDraft((d) => ({ ...(d ?? derived!), [key]: value }));
+
+  const handleSelectAccount = (nextId: string) => {
+    setSelectedId(nextId);
+    setDraft(null);
+  };
 
   // Mandatory-reason intervention dialog state
   const [pendingAction, setPendingAction] = useState<AccountInterventionType | null>(null);
@@ -564,16 +573,31 @@ export function AccountConfigurationPage() {
 
   return (
     <Page>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="w-fit"
-        // "Back to Account" → actually navigate to the account workspace
-        // (the parent view). Previously mislabeled and went to trader-detail.
-        onClick={() => navigate("account-workspace", { id: account.id })}
-      >
-        <ArrowLeft className="me-1 h-4 w-4" /> Back to Account
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-fit"
+          onClick={() => navigate("account-workspace", { id: account.id })}
+        >
+          <ArrowLeft className="me-1 h-4 w-4" /> Back to Account
+        </Button>
+        <div className="flex items-center gap-2">
+          <Label className="text-xs text-muted-foreground whitespace-nowrap">Inspect Account</Label>
+          <Select value={account.id} onValueChange={handleSelectAccount}>
+            <SelectTrigger className="h-8 w-[280px] text-xs" aria-label="Switch trading account">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {accounts.map((a) => (
+                <SelectItem key={a.id} value={a.id}>
+                  {a.login} — {a.traderName} ({a.platform})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
 
       <PageHeader
         title="Account Configuration"

@@ -7,22 +7,23 @@
  * All module "pages" are client-side views resolved by the router.
  */
 
-import { Providers } from "@/components/platform/providers";
-import { AppShell } from "@/components/shell/app-shell";
-import { DashboardRouter } from "@/components/platform/dashboard-router";
-import { DetailOverlayHost } from "@/components/platform/detail-overlay";
+import dynamic from "next/dynamic";
+
+const PropAdminClientApp = dynamic(
+  () =>
+    import("@/components/platform/prop-admin-client-app").then((m) => ({
+      default: m.PropAdminClientApp,
+    })),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Preparing workspace…
+      </div>
+    ),
+  },
+);
 
 export default function Home() {
-  return (
-    <Providers>
-      <AppShell>
-        <main role="main" aria-label="Prop Firm Dashboard">
-          <DashboardRouter />
-        </main>
-        {/* Sub-screen overlays (?panel=…) — enterprise pattern: inspect
-            a row without leaving the list behind it. */}
-        <DetailOverlayHost />
-      </AppShell>
-    </Providers>
-  );
+  return <PropAdminClientApp />;
 }

@@ -25,6 +25,9 @@ export default {
   experimental: {
     reactDebugChannel: false,
     optimizePackageImports: ["lucide-react", "recharts"],
+    turbopackFileSystemCacheForDev: false,
+    turbopackSourceMaps: false,
+    serverSourceMaps: false,
   },
   reactStrictMode: true,
 } satisfies NextConfig;

@@ -589,17 +589,19 @@ export function StitchButton({
 }) {
   const styles: Record<string, string> = {
     surface:
-      "bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground",
+      "bg-muted/60 text-foreground hover:bg-muted shadow-none",
     primary:
       "bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm",
-    ghost: "text-primary hover:bg-muted/60",
+    ghost:
+      "bg-transparent text-primary shadow-none hover:bg-muted/60 hover:text-primary",
     destructive:
-      "bg-destructive/40 text-destructive hover:bg-destructive/15",
+      "border border-destructive/25 bg-destructive/10 text-destructive shadow-none hover:bg-destructive/20 hover:text-destructive",
     outline:
-      "border border-border bg-card text-muted-foreground hover:bg-muted/60",
+      "border border-border bg-card text-foreground shadow-none hover:bg-muted/60",
   };
   return (
     <Button
+      variant="ghost"
       className={cn(
         "h-9 gap-1.5 rounded-xl px-3.5 text-xs font-semibold",
         styles[variant],
@@ -966,36 +968,28 @@ export function StitchSheet({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className={cn(
-          "max-h-[85vh] gap-0 overflow-hidden rounded-2xl bg-muted/40 p-0 sm:max-w-lg",
+          "flex max-h-[85vh] w-full flex-col gap-0 overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-2xl sm:max-w-lg",
           wide && "sm:max-w-2xl",
         )}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-border bg-muted/40 px-6 py-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-start justify-between gap-3 border-b border-border bg-card px-6 py-4 pe-12">
+          <div className="flex min-w-0 items-center gap-3">
             {icon ? (
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                 <PortalIcon name={icon} className="text-[18px]" />
               </span>
             ) : null}
             <div className="min-w-0">
-              <h3 className="font-serif text-base font-bold text-foreground truncate">{title}</h3>
+              <h3 className="truncate font-serif text-base font-bold text-foreground">{title}</h3>
               {description ? (
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">{description}</p>
               ) : null}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
         </div>
-        <div className="max-h-[60vh] overflow-y-auto px-6 py-4">{children}</div>
+        <div className="min-w-0 flex-1 overflow-y-auto bg-card px-6 py-4">{children}</div>
         {footer ? (
-          <div className="flex items-center justify-end gap-2 border-t border-border bg-muted/40 px-6 py-3.5">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-muted/30 px-6 py-3.5">
             {footer}
           </div>
         ) : null}

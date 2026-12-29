@@ -1,45 +1,54 @@
 "use client";
 
 /**
- * Orders List — challenge purchases & add-ons with persistent operator
- * reconciliation (Mark Paid, Cancel Pending, Refund, Provision Account),
- * payment-method filtering, and audited CSV export.
+ * Orders — Institutional Challenge Purchases & Billing Reconciliation Desk.
+ *
+ * Capabilities:
+ * - Real-time commercial KPI strip (Net Paid Revenue & Margin %, Fulfillment Queue,
+ *   Chargeback Ratio vs 1.0% Acquirer Cap, Refunds & Dunning Recovery).
+ * - Collapsible Challenge Product & Payment Rail Breakdown (collapsed by default so
+ *   the Orders blotter sits cleanly above the fold).
+ * - 7 instant triage tabs (All, Unprovisioned, Pending, Disputed, Failed, Refunded,
+ *   Coupon / Risk) + `Orders` | `By Trader` view switcher.
+ * - Saved Views, Bulk Provision / Bulk Recovery / CSV export, Create Manual Order,
+ *   and wide Order Command Drawer with Refund Policy Guardrail & Acquirer
+ *   Representment Evidence Builder.
  */
 
-import { useMemo, useState } from "react";
-import { z } from "zod";
+import * as React from "react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  ExternalLink,
+  Layers,
+  MoreHorizontal,
+  Plus,
+  Send,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import {
+  formatCompactCurrencyValue,
+  formatCurrencyValue,
+} from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { useDetailOverlay } from "@/components/platform/detail-overlay";
-import { openViewInNewTab } from "@/lib/platform/view-links";
+import { getTenantTraders } from "@/lib/platform/mock-data";
+import { getTradingRoleCapabilities } from "@/lib/platform/prop-role-workspace";
 import { exportToCsv } from "@/lib/platform/export-utils";
-import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
-import { getTenantTraders, hashStr } from "@/lib/platform/mock-data";
-import { computeOrderReconciliationStats } from "@/modules/trading/trading-ops-helpers";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { DataTable, type Column } from "@/components/platform/data-table";
-import { StatusBadge, formatCurrency } from "@/components/platform/status";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { recordAudit } from "@/lib/audit";
+import { useSavedViews } from "@/lib/platform/saved-views";
+import { BulkActionsBar, useRowSelection } from "@/components/platform/selection";
+import { SavedViewsBar } from "@/components/platform/saved-views-bar";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  StitchButton,
+  StitchCard,
+  StitchEmpty,
+  StitchKpi,
+  StitchPageHeader,
+  StitchTable,
+} from "@/components/stitch/stitch";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,644 +58,1122 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/hooks/use-toast";
-import { recordAudit } from "@/lib/audit";
+import { cn } from "@/lib/utils";
 import {
-  Ban,
-  CheckCircle2,
-  Clock,
-  DollarSign,
-  Download,
-  ExternalLink,
-  Eye,
-  MoreVertical,
-  RotateCcw,
-  ShoppingCart,
-  UserPlus,
-  Wrench,
-} from "lucide-react";
+  CHALLENGE_CATALOG,
+  buildEnrichedOrders,
+  computeOrdersDeskMetrics,
+  computeProductPerformance,
+  computePspPerformance,
+  computeTraderPurchaseSummaries,
+  filterAndSortOrders,
+  type OrderRow,
+  type OrderSortKey,
+  type OrderStatus,
+  type OrderTriageTab,
+  type OrderType,
+  type PaymentMethod,
+  type TraderPurchaseSummary,
+} from "@/modules/trading/orders-desk-logic";
+import {
+  getOrdersOpsSnapshot,
+  provisionOrderAccount,
+  sendPaymentRecoveryLink,
+  useOrdersOpsVersion,
+} from "@/modules/trading/orders-ops-store";
+import {
+  BulkOrderActionSheet,
+  CreateManualOrderSheet,
+  OrderCommandDrawer,
+  downloadChargebackEvidence,
+  downloadOrderReceipt,
+  orderStatusLabel,
+  orderStatusToneClass,
+} from "@/modules/trading/components/order-ops-drawers";
 
-export type OrderStatus = "paid" | "pending" | "refunded" | "failed" | "cancelled";
-
-export interface OrderRow {
-  id: string;
-  traderId: string;
-  traderName: string;
-  traderEmail: string;
-  product: string;
-  challenge: string;
-  amount: number;
-  currency: string;
-  method: "Card" | "Crypto" | "Bank Wire" | "Apple Pay";
-  paymentMethod: "Card" | "Crypto" | "Bank Wire" | "Apple Pay";
-  paymentProvider: string;
-  status: OrderStatus;
-  txid: string;
-  createdAt: string;
-  provisioned: boolean;
-  note?: string;
-}
-
-const orderOverrideSchema = z.record(
-  z.string(),
-  z.object({
-    status: z.enum(["paid", "pending", "refunded", "failed", "cancelled"]).optional(),
-    txid: z.string().optional(),
-    provisioned: z.boolean().optional(),
-    note: z.string().optional(),
-  }),
-);
-
-type OrderOverrideMap = z.infer<typeof orderOverrideSchema>;
-
-const PRODUCTS = [
-  { name: "2-Step $100K Challenge", price: 549 },
-  { name: "2-Step $50K Challenge", price: 329 },
-  { name: "1-Step $25K Fast Track", price: 249 },
-  { name: "2-Step $200K Challenge", price: 999 },
-  { name: "Instant Funded $10K", price: 420 },
-  { name: "Account Reset Add-on", price: 149 },
-  { name: "90/10 Profit Split Upgrade", price: 99 },
-];
-
-const METHODS: OrderRow["method"][] = ["Card", "Crypto", "Bank Wire", "Apple Pay"];
-const PROVIDERS: Record<OrderRow["method"], string> = {
-  Card: "Stripe",
-  Crypto: "Confirmo",
-  "Bank Wire": "Wise Business",
-  "Apple Pay": "Apple Pay / Stripe",
-};
-const STATUSES: OrderStatus[] = [
-  "paid", "paid", "paid", "paid", "paid", "paid",
-  "pending", "pending",
-  "refunded",
-  "failed",
-];
-
-const TONE: Record<OrderStatus, "success" | "warning" | "danger" | "muted"> = {
-  paid: "success",
-  pending: "warning",
-  refunded: "muted",
-  failed: "danger",
-  cancelled: "muted",
-};
+// Re-export legacy types & builder for backward compatibility with Trader Profile Payments tab.
+export type { OrderStatus, OrderRow };
 
 export function buildOrders(tenantId: string): OrderRow[] {
   const traders = getTenantTraders(tenantId);
-  const count = Math.min(24, Math.max(12, traders.length));
-  const now = Date.now();
-  const rows: OrderRow[] = [];
-  for (let i = 0; i < count; i++) {
-    const trader = traders[i % traders.length];
-    const seed = hashStr(`${tenantId}-ord-${i}`);
-    const prod = PRODUCTS[seed % PRODUCTS.length];
-    const method = METHODS[(seed >> 3) % METHODS.length];
-    const status = STATUSES[(seed >> 5) % STATUSES.length];
-    const hoursAgo = (i + 1) * 5 + (seed % 7);
-    const createdAt = new Date(now - hoursAgo * 3600_000).toISOString();
-    rows.push({
-      id: `ORD-${10420 - i}`,
-      traderId: trader?.id ?? `trader-${i + 1}`,
-      traderName: trader?.name ?? `Trader ${i + 1}`,
-      traderEmail: trader?.email ?? `trader${i + 1}@example.com`,
-      product: prod.name,
-      challenge: prod.name,
-      amount: prod.price,
-      currency: "USD",
-      method,
-      paymentMethod: method,
-      paymentProvider: PROVIDERS[method],
-      status,
-      txid: status === "pending" ? "—" : `TX-${(seed % 899999 + 100000).toString(16).toUpperCase()}`,
-      createdAt,
-      provisioned: status === "paid" && i % 4 !== 0,
-    });
-  }
-  return rows;
+  const ops = getOrdersOpsSnapshot();
+  return buildEnrichedOrders(tenantId, traders, ops);
+}
+
+function NativeSelect({
+  value,
+  onChange,
+  options,
+  ariaLabel,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: Array<{ value: string; label: string }>;
+  ariaLabel: string;
+}) {
+  return (
+    <select
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="h-8 rounded-lg bg-card px-2.5 text-xs text-foreground shadow-sm outline-none ring-1 ring-border/70 focus:ring-primary"
+    >
+      {options.map((opt) => (
+        <option key={opt.value} value={opt.value}>
+          {opt.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function formatShortDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+function formatShortTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toISOString().slice(11, 16) + "Z";
 }
 
 export function OrdersPage() {
-  const { runtime, tenant, navigate } = usePlatform();
-  const { openPanel } = useDetailOverlay();
+  const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  const storageSlot = `trading-orders-overrides:${tid}`;
+  const currency = runtime.tenant?.currency ?? "USD";
+  const operatorName = runtime.user?.name ?? "Billing Desk";
+  const caps = getTradingRoleCapabilities(runtime.user);
+  const canManageOrders = caps.canWriteAccounts;
+  const canNotifyTrader = caps.canNotifyTraderFromPosition;
+  const canExport = caps.canExportAccounts;
 
-  const [tab, setTab] = useState<"all" | OrderStatus>("all");
-  const [methodFilter, setMethodFilter] = useState<"all" | OrderRow["method"]>("all");
-  const [unprovisionedOnly, setUnprovisionedOnly] = useState(false);
+  const opsVersion = useOrdersOpsVersion();
 
-  const [overrides, setOverrides] = useState<OrderOverrideMap>(() =>
-    loadDemoState(storageSlot, orderOverrideSchema, {}),
+  const traders = React.useMemo(() => getTenantTraders(tid), [tid]);
+
+  const orders = React.useMemo(() => {
+    void opsVersion;
+    return buildEnrichedOrders(tid, traders, getOrdersOpsSnapshot());
+  }, [tid, traders, opsVersion]);
+
+  const metrics = React.useMemo(() => computeOrdersDeskMetrics(orders), [orders]);
+  const productPerf = React.useMemo(
+    () => computeProductPerformance(orders),
+    [orders],
+  );
+  const pspPerf = React.useMemo(() => computePspPerformance(orders), [orders]);
+  const traderSummaries = React.useMemo(
+    () => computeTraderPurchaseSummaries(orders),
+    [orders],
   );
 
-  const [markPaidTarget, setMarkPaidTarget] = useState<OrderRow | null>(null);
-  const [txidInput, setTxidInput] = useState("");
-  const [refundTarget, setRefundTarget] = useState<OrderRow | null>(null);
-  const [refundReason, setRefundReason] = useState("");
-  const [cancelTarget, setCancelTarget] = useState<OrderRow | null>(null);
-  const [cancelReason, setCancelReason] = useState("");
+  // Desk UI state
+  const [viewMode, setViewMode] = React.useState<"orders" | "traders">("orders");
+  const [showBreakdown, setShowBreakdown] = React.useState(false);
+  const [tab, setTab] = React.useState<OrderTriageTab>("all");
+  const [query, setQuery] = React.useState("");
+  const [methodFilter, setMethodFilter] = React.useState<"all" | PaymentMethod>("all");
+  const [orderTypeFilter, setOrderTypeFilter] = React.useState<"all" | OrderType>("all");
+  const [productFilter, setProductFilter] = React.useState<"all" | string>("all");
+  const [traderScopeId, setTraderScopeId] = React.useState<string | null>(null);
+  const [sortBy, setSortBy] = React.useState<OrderSortKey>("newest");
 
-  const persistOverrides = (updater: (prev: OrderOverrideMap) => OrderOverrideMap) => {
-    setOverrides((prev) => {
-      const next = updater(prev);
-      saveDemoState(storageSlot, next);
-      return next;
-    });
-  };
+  // Drawers
+  const [inspectedOrderId, setInspectedOrderId] = React.useState<string | null>(null);
+  const [manualOpen, setManualOpen] = React.useState(false);
+  const [bulkMode, setBulkMode] = React.useState<"provision" | "recovery" | null>(
+    null,
+  );
 
-  const baseOrders = useMemo(() => buildOrders(tid), [tid]);
-  const orders = useMemo(
+  const inspectedOrder = React.useMemo(
+    () => orders.find((o) => o.id === inspectedOrderId) ?? null,
+    [orders, inspectedOrderId],
+  );
+
+  const filteredOrders = React.useMemo(
     () =>
-      baseOrders.map((o) => {
-        const ov = overrides[o.id];
-        return ov ? { ...o, ...ov } : o;
+      filterAndSortOrders(orders, {
+        tab,
+        query,
+        method: methodFilter,
+        orderType: orderTypeFilter,
+        product: productFilter,
+        traderId: traderScopeId,
+        sortBy,
       }),
-    [baseOrders, overrides],
+    [
+      orders,
+      tab,
+      query,
+      methodFilter,
+      orderTypeFilter,
+      productFilter,
+      traderScopeId,
+      sortBy,
+    ],
   );
 
-  const filtered = useMemo(() => {
-    return orders.filter((o) => {
-      if (tab !== "all" && o.status !== tab) return false;
-      if (methodFilter !== "all" && o.method !== methodFilter) return false;
-      if (unprovisionedOnly && !(o.status === "paid" && !o.provisioned)) return false;
-      return true;
-    });
-  }, [orders, tab, methodFilter, unprovisionedOnly]);
+  const filteredIds = React.useMemo(
+    () => filteredOrders.map((o) => o.id),
+    [filteredOrders],
+  );
+  const selection = useRowSelection("trading-orders", filteredIds);
+  const selectedOrders = React.useMemo(
+    () => filteredOrders.filter((o) => selection.isSelected(o.id)),
+    [filteredOrders, selection],
+  );
 
-  const stats = useMemo(() => computeOrderReconciliationStats(orders), [orders]);
+  const { views, saveView, deleteView } = useSavedViews(
+    "trading-orders",
+    runtime.user?.id ?? "anon",
+  );
 
-  const handleMarkPaid = () => {
-    if (!markPaidTarget || !txidInput.trim()) return;
-    const txid = txidInput.trim();
-    persistOverrides((prev) => ({
-      ...prev,
-      [markPaidTarget.id]: { ...prev[markPaidTarget.id], status: "paid", txid },
-    }));
-    recordAudit({
-      action: "Marked order as paid",
-      entity: "order",
-      entityId: markPaidTarget.id,
-      module: "trading",
-      summary: `${markPaidTarget.id} (${markPaidTarget.traderName}, ${formatCurrency(markPaidTarget.amount, tenant.currency)}) verified via txid ${txid}`,
-      severity: "info",
-    });
-    toast({
-      title: "Order marked paid",
-      description: `${markPaidTarget.id} verified with TXID ${txid}. Ready for account provisioning.`,
-    });
-    setMarkPaidTarget(null);
-    setTxidInput("");
+  const currentFilterMap = React.useMemo<Record<string, string>>(
+    () => ({
+      tab,
+      method: methodFilter,
+      orderType: orderTypeFilter,
+      product: productFilter,
+      sortBy,
+      query,
+    }),
+    [tab, methodFilter, orderTypeFilter, productFilter, sortBy, query],
+  );
+
+  const applySavedView = (filters: Record<string, string>) => {
+    setTab((filters.tab as OrderTriageTab) || "all");
+    setMethodFilter((filters.method as "all" | PaymentMethod) || "all");
+    setOrderTypeFilter((filters.orderType as "all" | OrderType) || "all");
+    setProductFilter(filters.product || "all");
+    setSortBy((filters.sortBy as OrderSortKey) || "newest");
+    setQuery(filters.query || "");
+    setViewMode("orders");
   };
 
-  const handleRefund = () => {
-    if (!refundTarget || !refundReason.trim()) return;
-    const reason = refundReason.trim();
-    persistOverrides((prev) => ({
-      ...prev,
-      [refundTarget.id]: { ...prev[refundTarget.id], status: "refunded", note: reason },
-    }));
-    recordAudit({
-      action: "Refunded order",
-      entity: "order",
-      entityId: refundTarget.id,
-      module: "trading",
-      summary: `${refundTarget.id} (${formatCurrency(refundTarget.amount, tenant.currency)}) refunded — ${reason}`,
-      severity: "warning",
-    });
-    toast({
-      title: "Refund issued",
-      description: `${formatCurrency(refundTarget.amount, tenant.currency)} refunded for ${refundTarget.id}.`,
-      variant: "destructive",
-    });
-    setRefundTarget(null);
-    setRefundReason("");
+  const resetFilters = () => {
+    setTab("all");
+    setQuery("");
+    setMethodFilter("all");
+    setOrderTypeFilter("all");
+    setProductFilter("all");
+    setTraderScopeId(null);
+    setSortBy("newest");
   };
 
-  const handleCancelPending = () => {
-    if (!cancelTarget || !cancelReason.trim()) return;
-    const reason = cancelReason.trim();
-    persistOverrides((prev) => ({
-      ...prev,
-      [cancelTarget.id]: { ...prev[cancelTarget.id], status: "cancelled", note: reason },
-    }));
-    recordAudit({
-      action: "Cancelled pending order",
-      entity: "order",
-      entityId: cancelTarget.id,
-      module: "trading",
-      summary: `${cancelTarget.id} (${cancelTarget.traderName}) cancelled — ${reason}`,
-      severity: "warning",
-    });
-    toast({
-      title: "Order cancelled",
-      description: `${cancelTarget.id} marked cancelled.`,
-    });
-    setCancelTarget(null);
-    setCancelReason("");
-  };
+  const scopedTraderName = React.useMemo(
+    () =>
+      traderScopeId
+        ? orders.find((o) => o.traderId === traderScopeId)?.traderName ?? traderScopeId
+        : null,
+    [orders, traderScopeId],
+  );
 
-  const handleProvision = (o: OrderRow) => {
-    persistOverrides((prev) => ({
-      ...prev,
-      [o.id]: { ...prev[o.id], provisioned: true },
-    }));
-    recordAudit({
-      action: "Provisioned account from order",
-      entity: "order",
-      entityId: o.id,
-      module: "trading",
-      summary: `Dispatched trading account provisioning for ${o.traderName} (${o.product})`,
-      severity: "info",
-    });
-    toast({
-      title: "Account provisioned",
-      description: `Broker credentials queued for ${o.traderName} (${o.product}).`,
-    });
-  };
-
-  const handleExportCsv = () => {
+  const handleExportCsv = (rowsToExport: readonly OrderRow[], label: string) => {
     exportToCsv(
-      filtered,
+      [...rowsToExport],
       [
-        { key: "id", header: "Order ID", value: (r) => r.id },
-        { key: "trader", header: "Trader", value: (r) => r.traderName },
-        { key: "email", header: "Email", value: (r) => r.traderEmail },
-        { key: "product", header: "Product", value: (r) => r.product },
-        { key: "amount", header: "Amount", value: (r) => r.amount },
-        { key: "method", header: "Method", value: (r) => r.method },
-        { key: "status", header: "Status", value: (r) => r.status },
-        { key: "txid", header: "TXID", value: (r) => r.txid },
-        { key: "provisioned", header: "Provisioned", value: (r) => (r.provisioned ? "Yes" : "No") },
-        { key: "created", header: "Created", value: (r) => r.createdAt },
+        { key: "id", header: "Order ID", value: (o) => o.id },
+        { key: "createdAt", header: "Date (UTC)", value: (o) => o.createdAt },
+        { key: "traderName", header: "Trader", value: (o) => o.traderName },
+        { key: "traderEmail", header: "Email", value: (o) => o.traderEmail },
+        { key: "product", header: "Product", value: (o) => o.product },
+        { key: "orderType", header: "Order Type", value: (o) => o.orderType },
+        { key: "platform", header: "Platform", value: (o) => o.platform },
+        { key: "grossAmount", header: "Gross USD", value: (o) => o.grossAmount },
+        { key: "discountAmount", header: "Discount USD", value: (o) => o.discountAmount },
+        { key: "couponCode", header: "Coupon", value: (o) => o.couponCode ?? "" },
+        { key: "amount", header: "Net Paid USD", value: (o) => o.amount },
+        { key: "pspFeeUsd", header: "PSP Fee USD", value: (o) => o.pspFeeUsd },
+        { key: "affiliateCommissionUsd", header: "Affiliate USD", value: (o) => o.affiliateCommissionUsd },
+        { key: "netMarginUsd", header: "Net Margin USD", value: (o) => o.netMarginUsd },
+        { key: "method", header: "Method", value: (o) => o.method },
+        { key: "paymentProvider", header: "Provider", value: (o) => o.paymentProvider },
+        { key: "status", header: "Status", value: (o) => o.status },
+        { key: "provisionedLogin", header: "Broker Login", value: (o) => o.provisionedLogin ?? "" },
+        { key: "tradesExecuted", header: "Trades Executed", value: (o) => o.tradesExecuted },
+        { key: "txid", header: "TXID", value: (o) => o.txid },
       ],
-      `orders-${tid}-${Date.now()}.csv`,
+      `orders-${label}-${Date.now()}.csv`,
     );
     recordAudit({
-      action: "Exported orders reconciliation CSV",
+      action: "orders.export_csv",
       entity: "order",
+      entityId: `${rowsToExport.length}-rows`,
       module: "trading",
-      summary: `Exported ${filtered.length} order record(s) (filter=${tab}, method=${methodFilter})`,
       severity: "info",
+      summary: `Exported ${rowsToExport.length} challenge orders (${label}) to CSV.`,
     });
-    toast({ title: "Orders exported", description: `${filtered.length} rows exported to CSV.` });
+    toast({
+      title: "Orders ledger exported",
+      description: `Downloaded ${rowsToExport.length} row(s) to CSV.`,
+    });
   };
 
-  const columns: Column<OrderRow>[] = [
+  const triageTabs: Array<{
+    id: OrderTriageTab;
+    label: string;
+    count: number;
+    tone?: "warn" | "danger";
+  }> = [
+    { id: "all", label: "All Orders", count: metrics.totalOrders },
     {
-      key: "id",
-      header: "Order",
-      sortValue: (r) => r.id,
-      cell: (r) => (
-        <div className="font-mono text-xs font-medium">{r.id}</div>
-      ),
+      id: "unprovisioned",
+      label: "Unprovisioned",
+      count: metrics.unprovisionedPaidCount,
+      tone: metrics.unprovisionedPaidCount > 0 ? "warn" : undefined,
     },
+    { id: "pending", label: "Pending", count: metrics.pendingCount },
     {
-      key: "trader",
-      header: "Trader",
-      sortValue: (r) => r.traderName,
-      cell: (r) => (
-        <div>
-          <p className="text-xs font-medium">{r.traderName}</p>
-          <p className="text-[11px] text-muted-foreground">{r.traderEmail}</p>
-        </div>
-      ),
+      id: "disputed",
+      label: "Disputed",
+      count: metrics.disputedCount,
+      tone: metrics.disputedCount > 0 ? "danger" : undefined,
     },
+    { id: "failed", label: "Failed", count: metrics.failedCount },
+    { id: "refunded", label: "Refunded", count: metrics.refundedCount },
     {
-      key: "product",
-      header: "Product",
-      sortValue: (r) => r.product,
-      cell: (r) => <span className="text-xs">{r.product}</span>,
-    },
-    {
-      key: "amount",
-      header: "Amount",
-      numeric: true,
-      sortValue: (r) => r.amount,
-      cell: (r) => (
-        <span className="font-mono text-xs font-medium tabular-nums">
-          {formatCurrency(r.amount, tenant.currency)}
-        </span>
-      ),
-    },
-    {
-      key: "method",
-      header: "Method",
-      cell: (r) => <span className="text-xs text-muted-foreground">{r.method}</span>,
-    },
-    {
-      key: "status",
-      header: "Status",
-      sortValue: (r) => r.status,
-      cell: (r) => (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <StatusBadge tone={TONE[r.status]}>{r.status}</StatusBadge>
-          {r.status === "paid" && !r.provisioned && (
-            <StatusBadge tone="warning">unprovisioned</StatusBadge>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "txid",
-      header: "TXID",
-      cell: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.txid}</span>,
-    },
-    {
-      key: "createdAt",
-      header: "Date",
-      sortValue: (r) => r.createdAt,
-      cell: (r) => (
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {new Date(r.createdAt).toLocaleDateString()}
-        </span>
-      ),
-    },
-    {
-      key: "actions",
-      header: "",
-      className: "text-end",
-      cell: (r) => (
-        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-          {r.status === "pending" && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-[11px]"
-              onClick={() => {
-                setMarkPaidTarget(r);
-                setTxidInput("");
-              }}
-            >
-              <CheckCircle2 className="me-1 h-3 w-3" /> Mark Paid
-            </Button>
-          )}
-          {r.status === "paid" && !r.provisioned && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-[11px]"
-              onClick={() => handleProvision(r)}
-            >
-              <UserPlus className="me-1 h-3 w-3" /> Provision
-            </Button>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Actions for ${r.id}`}>
-                <MoreVertical className="h-3.5 w-3.5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{r.id}</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => openPanel("order-detail", { id: r.id })}>
-                <Eye className="h-3.5 w-3.5" /> View details
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => openViewInNewTab("order-detail", { id: r.id })}>
-                <ExternalLink className="h-3.5 w-3.5" /> Open in new tab
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate("account-provisioning")}>
-                <Wrench className="h-3.5 w-3.5" /> Open Provisioning Console
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {r.status === "pending" && (
-                <>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setMarkPaidTarget(r);
-                      setTxidInput("");
-                    }}
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Mark Paid (TXID)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    className="text-rose-600 focus:text-rose-600"
-                    onClick={() => {
-                      setCancelTarget(r);
-                      setCancelReason("");
-                    }}
-                  >
-                    <Ban className="h-3.5 w-3.5" /> Cancel Pending Order
-                  </DropdownMenuItem>
-                </>
-              )}
-              {r.status === "paid" && !r.provisioned && (
-                <DropdownMenuItem onClick={() => handleProvision(r)}>
-                  <UserPlus className="h-3.5 w-3.5" /> Provision Account
-                </DropdownMenuItem>
-              )}
-              {r.status === "paid" && (
-                <DropdownMenuItem
-                  className="text-rose-600 focus:text-rose-600"
-                  onClick={() => {
-                    setRefundTarget(r);
-                    setRefundReason("");
-                  }}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" /> Issue Refund
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      ),
+      id: "risk",
+      label: "Risk / Coupon",
+      count: metrics.riskFlaggedCount,
+      tone: metrics.riskFlaggedCount > 0 ? "warn" : undefined,
     },
   ];
 
+  const allSelected =
+    filteredOrders.length > 0 && selection.count === filteredOrders.length;
+
   return (
-    <Page>
-      <PageHeader
+    <div className="space-y-4 pb-8">
+      <StitchPageHeader
+        icon="payments"
         title="Orders"
-        description="Challenge purchases, resets, and add-ons — reconcile pending bank/crypto payments, issue refunds, and dispatch broker account provisioning."
-        icon={ShoppingCart}
+        subtitle="Challenge purchases, payment settlement, chargeback representment, and broker provisioning."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              size="sm"
+            <StitchButton
               variant="outline"
-              onClick={() => navigate("account-provisioning")}
+              className="whitespace-nowrap shrink-0 hover:text-foreground"
+              onClick={() => setShowBreakdown((v) => !v)}
             >
-              <Wrench className="me-1 h-3.5 w-3.5" /> Provisioning Status
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleExportCsv}>
-              <Download className="me-1 h-3.5 w-3.5" /> Export CSV
-            </Button>
+              {showBreakdown ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
+              Product & PSP
+            </StitchButton>
+            {canExport ? (
+              <StitchButton
+                variant="outline"
+                className="whitespace-nowrap shrink-0 hover:text-foreground"
+                onClick={() => handleExportCsv(filteredOrders, tab)}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Export CSV
+              </StitchButton>
+            ) : null}
+            {canManageOrders ? (
+              <StitchButton
+                variant="primary"
+                className="whitespace-nowrap shrink-0"
+                onClick={() => setManualOpen(true)}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Create Manual Order
+              </StitchButton>
+            ) : null}
           </div>
         }
       />
-      <PageContent>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard
-            label="Net Paid Revenue"
-            value={formatCurrency(stats.netPaidRevenue, tenant.currency)}
-            deltaLabel={`${stats.paidCount} paid orders`}
-            icon={DollarSign}
-            tone="positive"
-          />
-          <MetricCard
-            label="Pending Reconciliation"
-            value={stats.pendingCount}
-            deltaLabel="Awaiting wire / crypto TXID"
-            icon={Clock}
-            tone={stats.pendingCount > 0 ? "warning" : "default"}
-          />
-          <MetricCard
-            label="Unprovisioned Paid"
-            value={stats.unprovisionedPaidCount}
-            deltaLabel="Paid orders missing login"
-            icon={UserPlus}
-            tone={stats.unprovisionedPaidCount > 0 ? "warning" : "positive"}
-          />
-          <MetricCard
-            label="Refunded / Cancelled"
-            value={stats.refundedCount + stats.cancelledCount}
-            deltaLabel={`${stats.refundedCount} refunded · ${stats.cancelledCount} cancelled`}
-            icon={RotateCcw}
-            tone="default"
-          />
+
+      {/* 4-Card Executive Commercial & Risk KPI Strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StitchKpi
+          label="Net Paid Revenue"
+          value={formatCompactCurrencyValue(metrics.netPaidRevenueUsd, currency)}
+          delta={`${metrics.netMarginPct}% margin`}
+          tone="positive"
+          hint={`AOV ${formatCurrencyValue(metrics.avgOrderValueUsd, currency)} · ${metrics.paidCount} paid · -${formatCompactCurrencyValue(metrics.discountTotalUsd, currency)} promo`}
+        />
+        <StitchKpi
+          label="Fulfillment Queue"
+          value={String(metrics.unprovisionedPaidCount)}
+          delta={`${metrics.pendingCount} pending`}
+          tone={metrics.unprovisionedPaidCount > 0 ? "warning" : "positive"}
+          hint="Paid orders awaiting broker login & credentials"
+        />
+        <StitchKpi
+          label="Chargeback Ratio"
+          value={`${metrics.chargebackRatioPct.toFixed(2)}%`}
+          delta={`${metrics.openDisputesCount} open`}
+          tone={metrics.chargebackRatioPct >= 1.0 ? "negative" : "info"}
+          hint={`1.00% acquirer cap · ${formatCompactCurrencyValue(metrics.disputedVolumeUsd, currency)} disputed`}
+        />
+        <StitchKpi
+          label="Refunds & Failed"
+          value={formatCompactCurrencyValue(metrics.refundedVolumeUsd, currency)}
+          delta={`${metrics.failedCount} failed`}
+          tone={metrics.failedCount > 0 ? "warning" : "default"}
+          hint={`${metrics.refundedCount} ref · ${metrics.recoveryLinksSentCount} recovery · ${formatCompactCurrencyValue(metrics.clawedBackCommissionsUsd, currency)} clawback`}
+        />
+      </div>
+
+      {/* Collapsible Challenge Product & Payment Rail Breakdown (collapsed by default) */}
+      {showBreakdown ? (
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+          <StitchCard className="p-4 lg:col-span-7">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xs font-semibold text-foreground">
+                  Challenge Product Revenue & Margin
+                </h2>
+                <p className="text-[11px] text-muted-foreground">
+                  Click any product row to scope the orders blotter below.
+                </p>
+              </div>
+              {productFilter !== "all" ? (
+                <button
+                  type="button"
+                  onClick={() => setProductFilter("all")}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Clear product scope
+                </button>
+              ) : null}
+            </div>
+            <div className="mt-3 divide-y divide-border/60">
+              {productPerf.slice(0, 6).map((p) => {
+                const active = productFilter === p.product;
+                return (
+                  <button
+                    key={p.product}
+                    type="button"
+                    onClick={() => {
+                      setProductFilter(active ? "all" : p.product);
+                      setViewMode("orders");
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 py-2 text-left text-xs transition-colors hover:bg-muted/40 px-2 rounded-md",
+                      active && "bg-primary/10",
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-foreground">
+                        {p.product}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {p.orderType} · {p.paidOrders}/{p.totalOrders} paid
+                        {p.disputedOrders > 0 ? ` · ${p.disputedOrders} disputed` : ""}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="font-semibold text-foreground">
+                        {formatCurrencyValue(p.netRevenueUsd, currency)}
+                      </div>
+                      <div className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                        Margin {formatCurrencyValue(p.netMarginUsd, currency)}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </StitchCard>
+
+          <StitchCard className="p-4 lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xs font-semibold text-foreground">
+                  Payment Rail & PSP Approval Health
+                </h2>
+                <p className="text-[11px] text-muted-foreground">
+                  Click any rail to filter checkout method.
+                </p>
+              </div>
+              {methodFilter !== "all" ? (
+                <button
+                  type="button"
+                  onClick={() => setMethodFilter("all")}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Clear rail
+                </button>
+              ) : null}
+            </div>
+            <div className="mt-3 divide-y divide-border/60">
+              {pspPerf.map((rail) => {
+                const active = methodFilter === rail.method;
+                return (
+                  <button
+                    key={rail.method}
+                    type="button"
+                    onClick={() => {
+                      setMethodFilter(active ? "all" : rail.method);
+                      setViewMode("orders");
+                    }}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-3 py-2.5 text-left text-xs transition-colors hover:bg-muted/40 px-2 rounded-md",
+                      active && "bg-primary/10",
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium text-foreground">
+                        {rail.method} ·{" "}
+                        <span className="text-muted-foreground">{rail.provider}</span>
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                        {rail.approvalRatePct}% auth · {rail.paidCount} paid ·{" "}
+                        {rail.failedCount} failed
+                        {rail.disputedCount > 0 ? ` · ${rail.disputedCount} CB` : ""}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="font-semibold text-foreground">
+                        {formatCompactCurrencyValue(rail.settledVolumeUsd, currency)}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Fees -{formatCurrencyValue(rail.pspFeesUsd, currency)}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </StitchCard>
+        </div>
+      ) : null}
+
+      {/* Main Orders Ledger Card */}
+      <StitchCard className="p-0 overflow-hidden">
+        {/* Top Triage Tabs + View Mode Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-2.5">
+          <div
+            role="tablist"
+            aria-label="Order triage queues"
+            className="flex flex-wrap items-center gap-1"
+          >
+            {triageTabs.map((t) => {
+              const active = viewMode === "orders" && tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setTab(t.id);
+                    setViewMode("orders");
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors",
+                    active
+                      ? "bg-primary text-primary-foreground"
+                      : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                  )}
+                >
+                  <span>{t.label}</span>
+                  <span
+                    className={cn(
+                      "font-mono text-[11px] tabular-nums",
+                      active
+                        ? "text-primary-foreground/85"
+                        : t.tone === "danger"
+                          ? "text-destructive font-semibold"
+                          : t.tone === "warn"
+                            ? "text-amber-600 dark:text-amber-400 font-semibold"
+                            : "text-muted-foreground",
+                    )}
+                  >
+                    {t.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Orders vs By Trader toggle */}
+          <div className="inline-flex items-center rounded-lg border border-border/70 bg-muted/30 p-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setViewMode("orders")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors",
+                viewMode === "orders"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Layers className="h-3.5 w-3.5" />
+              Orders
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("traders")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors",
+                viewMode === "traders"
+                  ? "bg-card text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Users className="h-3.5 w-3.5" />
+              By Trader
+            </button>
+          </div>
         </div>
 
-        <DataTable
-          columns={columns}
-          data={filtered}
-          rowKey={(r) => r.id}
-          onRowClick={(r) => openPanel("order-detail", { id: r.id })}
-          searchableText={(r) => `${r.id} ${r.traderName} ${r.traderEmail} ${r.product} ${r.txid} ${r.method}`}
-          searchPlaceholder="Search order ID, trader, product, TXID…"
-          toolbar={
+        {/* Search, Filter & Saved Views Toolbar */}
+        {viewMode === "orders" ? (
+          <div className="space-y-2 border-b border-border/60 bg-muted/15 px-4 py-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
-                <TabsList>
-                  <TabsTrigger value="all">All ({stats.totalCount})</TabsTrigger>
-                  <TabsTrigger value="paid">Paid ({stats.paidCount})</TabsTrigger>
-                  <TabsTrigger value="pending">Pending ({stats.pendingCount})</TabsTrigger>
-                  <TabsTrigger value="refunded">Refunded ({stats.refundedCount})</TabsTrigger>
-                  <TabsTrigger value="failed">Failed ({stats.failedCount})</TabsTrigger>
-                  <TabsTrigger value="cancelled">Cancelled ({stats.cancelledCount})</TabsTrigger>
-                </TabsList>
-              </Tabs>
-              <Select
+              <input
+                type="search"
+                aria-label="Search orders by ID, trader, TXID, coupon, login, or product"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search order ID, trader, TXID, coupon, login…"
+                className="h-8 min-w-[220px] flex-1 rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none ring-1 ring-border/70 focus:ring-primary"
+              />
+              <NativeSelect
+                ariaLabel="Filter by payment method"
                 value={methodFilter}
-                onValueChange={(v) => setMethodFilter(v as typeof methodFilter)}
-              >
-                <SelectTrigger className="h-8 w-[145px] text-xs" aria-label="Filter by payment method">
-                  <SelectValue placeholder="All Methods" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Methods</SelectItem>
-                  {METHODS.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                size="sm"
-                variant={unprovisionedOnly ? "default" : "outline"}
-                className="h-8 text-xs"
-                onClick={() => setUnprovisionedOnly((v) => !v)}
-              >
-                Unprovisioned Only ({stats.unprovisionedPaidCount})
-              </Button>
+                onChange={(v) => setMethodFilter(v as "all" | PaymentMethod)}
+                options={[
+                  { value: "all", label: "All rails" },
+                  { value: "Card", label: "Card (Stripe)" },
+                  { value: "Crypto", label: "Crypto (USDC)" },
+                  { value: "Bank Wire", label: "Bank Wire" },
+                  { value: "Apple Pay", label: "Apple Pay" },
+                ]}
+              />
+              <NativeSelect
+                ariaLabel="Filter by order type"
+                value={orderTypeFilter}
+                onChange={(v) => setOrderTypeFilter(v as "all" | OrderType)}
+                options={[
+                  { value: "all", label: "All types" },
+                  { value: "Challenge Purchase", label: "Challenge" },
+                  { value: "Account Reset", label: "Reset" },
+                  { value: "Activation Fee", label: "Activation" },
+                  { value: "Add-on", label: "Add-on" },
+                  { value: "Bundle", label: "Bundle" },
+                ]}
+              />
+              <NativeSelect
+                ariaLabel="Filter by challenge product"
+                value={productFilter}
+                onChange={setProductFilter}
+                options={[
+                  { value: "all", label: "All products" },
+                  ...CHALLENGE_CATALOG.map((c) => ({
+                    value: c.product,
+                    label: c.product,
+                  })),
+                ]}
+              />
+              <NativeSelect
+                ariaLabel="Sort orders"
+                value={sortBy}
+                onChange={(v) => setSortBy(v as OrderSortKey)}
+                options={[
+                  { value: "newest", label: "Newest first" },
+                  { value: "risk-first", label: "Risk priority" },
+                  { value: "amount-desc", label: "Highest amount" },
+                  { value: "margin-desc", label: "Highest margin" },
+                ]}
+              />
+              {scopedTraderName ? (
+                <button
+                  type="button"
+                  onClick={() => setTraderScopeId(null)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary whitespace-nowrap shrink-0"
+                >
+                  Trader: {scopedTraderName} ×
+                </button>
+              ) : null}
             </div>
-          }
-          emptyTitle="No orders match"
-          emptyDescription="Try a different status tab, payment method, or search term."
-        />
-      </PageContent>
 
-      {/* Mark Paid dialog */}
-      <AlertDialog open={Boolean(markPaidTarget)} onOpenChange={(o) => !o && setMarkPaidTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mark {markPaidTarget?.id} as paid?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Verify bank wire or crypto settlement for {markPaidTarget?.traderName} (
-              {markPaidTarget ? formatCurrency(markPaidTarget.amount, tenant.currency) : ""}).
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-1.5">
-            <Label htmlFor="order-txid" className="text-xs">Transaction ID / Bank Reference (required)</Label>
-            <Input
-              id="order-txid"
-              value={txidInput}
-              onChange={(e) => setTxidInput(e.target.value)}
-              placeholder="e.g. TX-9A4F21B8 or WIRE-2026-0881"
+            <SavedViewsBar
+              views={views}
+              currentFilters={currentFilterMap}
+              onApply={(v) => applySavedView(v.filters)}
+              onSave={(name, filters) => saveView(name, filters)}
+              onDelete={deleteView}
             />
           </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={!txidInput.trim()} onClick={handleMarkPaid}>
-              Confirm Payment
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        ) : null}
 
-      {/* Cancel Pending Order dialog */}
-      <AlertDialog open={Boolean(cancelTarget)} onOpenChange={(o) => !o && setCancelTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancel pending order {cancelTarget?.id}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Void this unpaid checkout session for {cancelTarget?.traderName}. This action is recorded in the audit log.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-1.5">
-            <Label htmlFor="order-cancel-reason" className="text-xs">Cancellation reason (required)</Label>
-            <Textarea
-              id="order-cancel-reason"
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="e.g. Expired wire invoice — trader re-checked out via card."
-              className="min-h-[72px]"
-            />
-          </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Back</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!cancelReason.trim()}
-              className="bg-rose-600 text-white hover:bg-rose-700"
-              onClick={handleCancelPending}
+        {/* Bulk Actions Bar */}
+        {viewMode === "orders" && selection.count > 0 ? (
+          <div className="border-b border-border/60 px-4 py-2">
+            <BulkActionsBar
+              count={selection.count}
+              total={filteredOrders.length}
+              onClear={selection.clear}
             >
-              Cancel Order
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Refund dialog */}
-      <AlertDialog open={Boolean(refundTarget)} onOpenChange={(o) => !o && setRefundTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Refund {refundTarget?.id}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Issue a full refund of{" "}
-              {refundTarget ? formatCurrency(refundTarget.amount, tenant.currency) : ""} to{" "}
-              {refundTarget?.traderName}. Associated unused trading accounts will be locked.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="space-y-1.5">
-            <Label htmlFor="order-refund-reason" className="text-xs">Refund reason (required)</Label>
-            <Textarea
-              id="order-refund-reason"
-              value={refundReason}
-              onChange={(e) => setRefundReason(e.target.value)}
-              placeholder="e.g. Duplicate purchase — no trades executed on account."
-              className="min-h-[72px]"
-            />
+              {canManageOrders ? (
+                <StitchButton
+                  variant="primary"
+                  className="whitespace-nowrap shrink-0"
+                  onClick={() => setBulkMode("provision")}
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  Provision Selected
+                </StitchButton>
+              ) : null}
+              {canNotifyTrader ? (
+                <StitchButton
+                  variant="surface"
+                  className="whitespace-nowrap shrink-0"
+                  onClick={() => setBulkMode("recovery")}
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Send Recovery Links
+                </StitchButton>
+              ) : null}
+              {canExport ? (
+                <StitchButton
+                  variant="surface"
+                  className="whitespace-nowrap shrink-0"
+                  onClick={() => handleExportCsv(selectedOrders, "selected")}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export Selected
+                </StitchButton>
+              ) : null}
+            </BulkActionsBar>
           </div>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={!refundReason.trim()}
-              className="bg-rose-600 text-white hover:bg-rose-700"
-              onClick={handleRefund}
-            >
-              Issue Refund
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </Page>
+        ) : null}
+
+        {/* Main Content: Orders Blotter OR By-Trader Rollup */}
+        {viewMode === "orders" ? (
+          <StitchTable<OrderRow>
+            keyOf={(r) => r.id}
+            rows={filteredOrders}
+            onRowClick={(r) => setInspectedOrderId(r.id)}
+            emptyState={
+              <StitchEmpty
+                title="No orders match the active filters"
+                description="Reset filters or switch tabs to view all challenge purchases."
+                action={
+                  <StitchButton variant="surface" onClick={resetFilters}>
+                    Reset Filters
+                  </StitchButton>
+                }
+              />
+            }
+            columns={[
+              {
+                header: (
+                  <Checkbox
+                    aria-label="Select all visible orders"
+                    checked={allSelected}
+                    onCheckedChange={() =>
+                      allSelected ? selection.clear() : selection.selectAll()
+                    }
+                  />
+                ),
+                width: "36px",
+                cell: (r) => (
+                  <div onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      aria-label={`Select order ${r.id}`}
+                      checked={selection.isSelected(r.id)}
+                      onCheckedChange={() => selection.toggle(r.id)}
+                    />
+                  </div>
+                ),
+              },
+              {
+                header: "Order",
+                cell: (r) => (
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1 font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                      {r.id}
+                      {r.isManualOrder ? (
+                        <span className="text-[10px] font-sans font-semibold uppercase tracking-wide text-primary">
+                          Man
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
+                      {formatShortDate(r.createdAt)} · {formatShortTime(r.createdAt)}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                header: "Trader",
+                cell: (r) => (
+                  <div className="min-w-0 max-w-[128px]">
+                    <div className="truncate text-xs font-medium text-foreground">
+                      {r.traderName}
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {r.traderEmail}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                header: "Challenge",
+                cell: (r) => (
+                  <div className="min-w-0 max-w-[144px]">
+                    <div className="truncate text-xs font-medium text-foreground">
+                      {r.product}
+                    </div>
+                    <div className="truncate text-[11px] text-muted-foreground">
+                      {r.platform}
+                      {r.couponCode ? ` · ${r.couponCode}` : ` · ${r.orderType.split(" ")[0]}`}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                header: "Net / Margin",
+                numeric: true,
+                cell: (r) => (
+                  <div className="font-mono text-xs tabular-nums whitespace-nowrap">
+                    <div className="font-semibold text-foreground">
+                      {formatCurrencyValue(r.amount, currency)}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {r.status === "paid"
+                        ? `Net ${formatCurrencyValue(r.netMarginUsd, currency)}`
+                        : r.discountAmount > 0
+                          ? `-${formatCurrencyValue(r.discountAmount, currency)}`
+                          : r.method}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                header: "Payment",
+                cell: (r) => (
+                  <div className="min-w-0 max-w-[112px]">
+                    <div className="truncate text-xs font-medium text-foreground">
+                      {r.method}
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-muted-foreground">
+                      {r.txid}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                header: "Fulfillment",
+                cell: (r) => (
+                  <div className="whitespace-nowrap text-xs">
+                    {r.provisioned && r.provisionedLogin ? (
+                      <>
+                        <div className="font-mono font-medium text-foreground">
+                          {r.provisionedLogin}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground tabular-nums">
+                          {r.tradesExecuted} trade{r.tradesExecuted === 1 ? "" : "s"}
+                        </div>
+                      </>
+                    ) : r.status === "paid" ? (
+                      <span className="font-medium text-amber-600 dark:text-amber-400">
+                        Needs Login
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </div>
+                ),
+              },
+              {
+                header: "Status / Risk",
+                cell: (r) => {
+                  const topSignal = r.signals[0];
+                  return (
+                    <div className="min-w-0 max-w-[132px]">
+                      <div
+                        className={cn(
+                          "flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap",
+                          orderStatusToneClass(r.status),
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full shrink-0",
+                            r.status === "paid"
+                              ? "bg-emerald-500"
+                              : r.status === "disputed" || r.status === "failed"
+                                ? "bg-destructive"
+                                : r.status === "cancelled"
+                                  ? "bg-muted-foreground"
+                                  : "bg-amber-500",
+                          )}
+                        />
+                        {orderStatusLabel(r.status)}
+                        {r.dispute?.stage === "evidence-submitted" ? (
+                          <span className="text-[10px] font-normal text-muted-foreground">
+                            (Filed)
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="truncate text-[11px] text-muted-foreground">
+                        {topSignal
+                          ? topSignal.label
+                          : r.dispute
+                            ? r.dispute.reasonCode
+                            : r.affiliatePartner
+                              ? `Aff: ${r.affiliatePartner}`
+                              : "Clean checkout"}
+                      </div>
+                    </div>
+                  );
+                },
+              },
+              {
+                header: "",
+                width: "82px",
+                cell: (r) => (
+                  <div
+                    className="flex items-center justify-end gap-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setInspectedOrderId(r.id)}
+                      className="rounded-md border border-border/70 bg-card px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted whitespace-nowrap shrink-0"
+                    >
+                      Inspect
+                    </button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label={`More actions for ${r.id}`}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground shrink-0"
+                        >
+                          <MoreHorizontal className="h-3.5 w-3.5" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuLabel className="font-mono text-[11px]">
+                          {r.id}
+                        </DropdownMenuLabel>
+                        <DropdownMenuItem
+                          onClick={() =>
+                            navigate(`order-detail?id=${encodeURIComponent(r.id)}`)
+                          }
+                        >
+                          <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                          Open Full Record
+                        </DropdownMenuItem>
+                        {canManageOrders && r.status === "paid" && !r.provisioned ? (
+                          <DropdownMenuItem
+                            onClick={() => {
+                              const login = provisionOrderAccount({
+                                order: r,
+                                actor: operatorName,
+                              });
+                              toast({
+                                title: "Account provisioned",
+                                description: `Assigned ${login} for ${r.traderName}.`,
+                              });
+                            }}
+                          >
+                            <UserPlus className="mr-2 h-3.5 w-3.5" />
+                            Quick Provision Login
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canNotifyTrader &&
+                        (r.status === "failed" || r.status === "pending") ? (
+                          <DropdownMenuItem
+                            onClick={() => {
+                              sendPaymentRecoveryLink({
+                                order: r,
+                                actor: operatorName,
+                              });
+                              toast({
+                                title: "Recovery link sent",
+                                description: `Sent checkout link to ${r.traderEmail}.`,
+                              });
+                            }}
+                          >
+                            <Send className="mr-2 h-3.5 w-3.5" />
+                            Send Recovery Link
+                          </DropdownMenuItem>
+                        ) : null}
+                        <DropdownMenuSeparator />
+                        {canExport ? (
+                          <DropdownMenuItem
+                            onClick={() => downloadOrderReceipt(r, currency)}
+                          >
+                            <Download className="mr-2 h-3.5 w-3.5" />
+                            Download Receipt
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canExport && r.status === "disputed" ? (
+                          <DropdownMenuItem
+                            onClick={() => downloadChargebackEvidence(r)}
+                          >
+                            <Download className="mr-2 h-3.5 w-3.5" />
+                            Representment Evidence
+                          </DropdownMenuItem>
+                        ) : null}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        ) : (
+          /* By-Trader Purchase Rollup View */
+          <StitchTable<TraderPurchaseSummary>
+            keyOf={(t) => t.traderId}
+            rows={traderSummaries}
+            emptyState={
+              <StitchEmpty
+                title="No trader purchase records"
+                description="Challenge orders grouped by participant will appear here."
+              />
+            }
+            columns={[
+              {
+                header: "Trader",
+                cell: (t) => (
+                  <div>
+                    <div className="text-xs font-medium text-foreground">
+                      {t.traderName}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      {t.traderEmail}
+                    </div>
+                  </div>
+                ),
+              },
+              {
+                header: "Orders",
+                numeric: true,
+                cell: (t) => (
+                  <div className="font-mono text-xs tabular-nums">
+                    <span className="font-semibold text-foreground">{t.paidCount}</span>
+                    <span className="text-muted-foreground"> / {t.orderCount}</span>
+                  </div>
+                ),
+              },
+              {
+                header: "Total Net Spend",
+                numeric: true,
+                cell: (t) => (
+                  <div className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                    {formatCurrencyValue(t.totalNetSpendUsd, currency)}
+                  </div>
+                ),
+              },
+              {
+                header: "Net Margin",
+                numeric: true,
+                cell: (t) => (
+                  <div className="font-mono text-xs tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {formatCurrencyValue(t.netMarginUsd, currency)}
+                  </div>
+                ),
+              },
+              {
+                header: "Disputes / Refunds",
+                cell: (t) => (
+                  <div className="text-xs tabular-nums text-muted-foreground">
+                    {t.disputedCount > 0 ? (
+                      <span className="font-semibold text-destructive">
+                        {t.disputedCount} CB
+                      </span>
+                    ) : (
+                      "0 CB"
+                    )}
+                    {" · "}
+                    {t.refundedCount} ref · {t.couponUses} promo
+                  </div>
+                ),
+              },
+              {
+                header: "Risk Tier",
+                cell: (t) => (
+                  <span
+                    className={cn(
+                      "text-xs font-semibold",
+                      t.riskTier === "High"
+                        ? "text-destructive"
+                        : t.riskTier === "Watch"
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-emerald-600 dark:text-emerald-400",
+                    )}
+                  >
+                    {t.riskTier}
+                  </span>
+                ),
+              },
+              {
+                header: "",
+                width: "120px",
+                cell: (t) => (
+                  <div className="flex justify-end">
+                    <StitchButton
+                      variant="surface"
+                      className="whitespace-nowrap shrink-0"
+                      onClick={() => {
+                        setTraderScopeId(t.traderId);
+                        setTab("all");
+                        setViewMode("orders");
+                      }}
+                    >
+                      View Orders
+                    </StitchButton>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        )}
+      </StitchCard>
+
+      {/* Drawers */}
+      <OrderCommandDrawer
+        order={inspectedOrder}
+        open={Boolean(inspectedOrder)}
+        onOpenChange={(open) => {
+          if (!open) setInspectedOrderId(null);
+        }}
+        currency={currency}
+        operatorName={operatorName}
+        canManageOrders={canManageOrders}
+        canNotifyTrader={canNotifyTrader}
+        canExport={canExport}
+        onNavigate={(target) => navigate(target)}
+      />
+
+      <CreateManualOrderSheet
+        open={manualOpen}
+        onOpenChange={setManualOpen}
+        tenantId={tid}
+        traders={traders}
+        currency={currency}
+        operatorName={operatorName}
+        onCreated={(orderId) => {
+          setTab("all");
+          setViewMode("orders");
+          setInspectedOrderId(orderId);
+        }}
+      />
+
+      <BulkOrderActionSheet
+        mode={bulkMode}
+        orders={selectedOrders}
+        open={bulkMode !== null}
+        onOpenChange={(open) => {
+          if (!open) setBulkMode(null);
+        }}
+        operatorName={operatorName}
+        onCompleted={() => selection.clear()}
+      />
+    </div>
   );
 }

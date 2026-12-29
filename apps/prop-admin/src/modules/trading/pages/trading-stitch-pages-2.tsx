@@ -934,22 +934,88 @@ export function ClosedPositionDetailStitchPage() {
 /* ═══════════════════════════════════════════════════════════════ */
 
 export function TradingCredentialsStitchPage() {
+  const { runtime, navigate } = usePlatform();
+  const tid = runtime.tenant?.id ?? "platform";
+  const accounts = React.useMemo(() => getTenantAccounts(tid), [tid]);
+  const [selectedId, setSelectedId] = React.useState<string>(() => accounts[0]?.id ?? "");
+  const selected = React.useMemo(
+    () => accounts.find((a) => a.id === selectedId) ?? accounts[0],
+    [accounts, selectedId],
+  );
+
   const [revealOpen, setRevealOpen] = React.useState(false);
   const [revealed, setRevealed] = React.useState(false);
+  const [investorRevealed, setInvestorRevealed] = React.useState(false);
   const [rotateOpen, setRotateOpen] = React.useState(false);
+  const [rotatedPasswords, setRotatedPasswords] = React.useState<Record<string, { pw: string; rotatedAt: string }>>({});
+
+  const serverInfo = React.useMemo(() => {
+    const platform = selected?.platform ?? "MT5";
+    if (platform === "DXTrade") {
+      return { platformLabel: "DXTrade", host: "DX-NY4-02.equinix.com:443", ip: "198.51.100.42", dc: "New York Equinix NY4", ping: "11ms" };
+    }
+    if (platform === "MT4") {
+      return { platformLabel: "MetaTrader 4", host: "Terra-LD4-04.equinix.com:443", ip: "185.193.38.14", dc: "London Equinix LD4", ping: "16ms" };
+    }
+    return { platformLabel: "MetaTrader 5", host: "Terra-LD4-01.equinix.com:443", ip: "185.193.38.10", dc: "London Equinix LD4", ping: "14ms" };
+  }, [selected?.platform]);
+
+  const loginId = selected?.login ?? "882049";
+  const acctKey = selected?.id ?? "default";
+  const currentMasterPw = rotatedPasswords[acctKey]?.pw ?? `Xk9#mQ${loginId.slice(-2)}vL7p`;
+  const currentInvestorPw = `Inv#${loginId.slice(-4)}!r9`;
+
+  const handleSelectAccount = (id: string) => {
+    setSelectedId(id);
+    setRevealed(false);
+    setInvestorRevealed(false);
+  };
 
   return (
     <div className="flex flex-col gap-6">
+      <StitchPageHeader
+        icon="key"
+        title="Trading Credentials"
+        subtitle={
+          selected
+            ? `Broker login, server routing, and password vault for ${selected.traderName} (#${selected.login}).`
+            : "Broker login, server routing, and password vault."
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {accounts.length > 0 ? (
+              <Select value={selected?.id ?? ""} onValueChange={handleSelectAccount}>
+                <SelectTrigger className="h-9 w-[260px] text-xs" aria-label="Select trading account">
+                  <SelectValue placeholder="Select account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      #{a.login} — {a.traderName} ({a.platform})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            {selected ? (
+              <StitchButton variant="surface" icon="open_in_new" onClick={() => navigate("account-configuration", { id: selected.id })}>
+                Account Config
+              </StitchButton>
+            ) : null}
+          </div>
+        }
+      />
+
       {/* Security banner */}
-      <div className="flex items-center justify-between gap-4 rounded-xl bg-muted/40 p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-muted/40 p-4 shadow-sm">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><PortalIconSafe name="lock" /></span>
           <div>
             <p className="font-serif text-sm font-bold text-foreground">Credential Security Notice</p>
-            <p className="text-xs text-muted-foreground">Every reveal, copy and rotation of these credentials is audit-logged with your admin ID, IP and timestamp.</p>
+            <p className="text-xs text-muted-foreground">Every reveal, copy, and rotation of these credentials is audit-logged with your admin ID, IP, and timestamp.</p>
           </div>
         </div>
-        <span className="flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold text-primary"><span className="h-2 w-2 animate-pulse rounded-full bg-primary" />SSL / TLS 1.3</span>
+        <span className="rounded-full bg-primary/10 px-3 py-1 text-[11px] font-bold text-primary whitespace-nowrap">SSL / TLS 1.3</span>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -957,51 +1023,122 @@ export function TradingCredentialsStitchPage() {
           <StitchCardHeader icon="dns" title="Platform Connection Details" right={<StitchPill tone="info">Primary Routing</StitchPill>} />
           <div className="space-y-2">
             {[
-              { l: "Platform", v: "MetaTrader 5" },
-              { l: "Trading Server", v: "Terra-LD4-01.equinix.com:443" },
-              { l: "Login Account ID", v: "882049" },
-              { l: "Server IP", v: "185.193.38.10" },
+              { l: "Platform", v: serverInfo.platformLabel },
+              { l: "Trading Server", v: serverInfo.host },
+              { l: "Login Account ID", v: loginId },
+              { l: "Server IP", v: serverInfo.ip },
             ].map((r) => (
               <div key={r.l} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
                 <span className="text-xs font-medium text-muted-foreground">{r.l}</span>
-                <span className="flex items-center gap-2"><span className="font-mono text-xs font-semibold text-foreground">{r.v}</span>
-                  <button type="button" aria-label={`Copy ${r.l}`} className="text-primary hover:text-foreground" onClick={() => { void navigator.clipboard?.writeText(r.v); toast({ title: `${r.l} copied`, description: r.v }); }}><PortalIconSafe name="content_copy" /></button>
+                <span className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-semibold text-foreground">{r.v}</span>
+                  <button
+                    type="button"
+                    aria-label={`Copy ${r.l}`}
+                    className="text-primary hover:text-foreground"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(r.v);
+                      recordAudit({
+                        action: "credentials.copy_field",
+                        entity: "account",
+                        entityId: selected?.id,
+                        module: "trading",
+                        summary: `Copied ${r.l} for login #${loginId}.`,
+                        severity: "info",
+                      });
+                      toast({ title: `${r.l} copied`, description: r.v });
+                    }}
+                  >
+                    <PortalIconSafe name="content_copy" />
+                  </button>
                 </span>
               </div>
             ))}
           </div>
-          <div className="mt-4 flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
-            <span className="flex items-center gap-2 text-xs font-semibold text-foreground"><span className="relative flex h-2 w-2"><span className="absolute h-full w-full animate-ping rounded-full bg-primary opacity-75" /><span className="relative h-2 w-2 rounded-full bg-primary" /></span>Server Online</span>
-            <span className="text-xs text-muted-foreground">Ping 14ms · London Equinix LD4 · <StitchPill tone="positive">99.98%</StitchPill></span>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 px-3 py-2.5">
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Server Online</span>
+            <span className="text-xs tabular-nums text-muted-foreground">Ping {serverInfo.ping} · {serverInfo.dc} · <StitchPill tone="positive">99.98%</StitchPill></span>
           </div>
           <div className="mt-3">
             <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Network Hop Distribution</p>
             <div className="flex h-2 w-full overflow-hidden rounded-full">
               <div className="h-full bg-primary" style={{ width: "62%" }} /><div className="h-full bg-amber-600" style={{ width: "24%" }} /><div className="h-full bg-muted-foreground" style={{ width: "14%" }} />
             </div>
-            <div className="mt-1 flex justify-between text-[10px] text-muted-foreground"><span>LD4 62%</span><span>NY4 24%</span><span>FRA 14%</span></div>
+            <div className="mt-1 flex justify-between text-[10px] tabular-nums text-muted-foreground"><span>LD4 62%</span><span>NY4 24%</span><span>FRA 14%</span></div>
           </div>
         </StitchCard>
 
         <StitchCard>
-          <StitchCardHeader icon="key" title="Account Access Passwords" description="Master grants trading, investor read-only" right={revealed ? <StitchPill tone="warning">Revealed — audit logged</StitchPill> : null} />
+          <StitchCardHeader
+            icon="key"
+            title="Account Access Passwords"
+            description="Master grants trading, investor read-only"
+            right={
+              revealed || investorRevealed ? (
+                <StitchPill tone="warning">Revealed — audit logged</StitchPill>
+              ) : rotatedPasswords[acctKey] ? (
+                <StitchPill tone="positive">Rotated {rotatedPasswords[acctKey].rotatedAt}</StitchPill>
+              ) : null
+            }
+          />
           <div className="space-y-3">
             <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
               <span className="text-xs font-medium text-muted-foreground">Master Password</span>
               <span className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-foreground">{revealed ? "Xk9#mQ2$vL7p" : "••••••••••"}</span>
-                <StitchButton variant="surface" className="h-7 px-2" icon="visibility" onClick={() => setRevealOpen(true)}>Reveal</StitchButton>
+                <span className="font-mono text-xs font-semibold text-foreground">{revealed ? currentMasterPw : "••••••••••"}</span>
+                {revealed ? (
+                  <StitchButton variant="surface" className="h-7 px-2" icon="visibility_off" onClick={() => setRevealed(false)}>Hide</StitchButton>
+                ) : (
+                  <StitchButton variant="surface" className="h-7 px-2" icon="visibility" onClick={() => setRevealOpen(true)}>Reveal</StitchButton>
+                )}
               </span>
             </div>
             <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5">
               <span className="text-xs font-medium text-muted-foreground">Investor Password</span>
               <span className="flex items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-foreground">••••••••</span>
-                <StitchButton variant="surface" className="h-7 px-2" icon="visibility" onClick={() => { setRevealed(true); toast({ title: "Investor password revealed", description: "This action has been audit-logged." }); }}>Reveal</StitchButton>
+                <span className="font-mono text-xs font-semibold text-foreground">{investorRevealed ? currentInvestorPw : "••••••••"}</span>
+                <StitchButton
+                  variant="surface"
+                  className="h-7 px-2"
+                  icon={investorRevealed ? "visibility_off" : "visibility"}
+                  onClick={() => {
+                    if (!investorRevealed) {
+                      recordAudit({
+                        action: "credentials.reveal_investor",
+                        entity: "account",
+                        entityId: selected?.id,
+                        module: "trading",
+                        summary: `Revealed read-only investor password for login #${loginId}.`,
+                        severity: "info",
+                      });
+                      toast({ title: "Investor password revealed", description: "This action has been audit-logged." });
+                    }
+                    setInvestorRevealed((v) => !v);
+                  }}
+                >
+                  {investorRevealed ? "Hide" : "Reveal"}
+                </StitchButton>
               </span>
             </div>
-            <div className="flex gap-2 pt-1">
-              <StitchButton variant="surface" icon="content_copy" onClick={() => { void navigator.clipboard?.writeText("Login: 882049\nServer: Terra-LD4-01.equinix.com:443\nMaster: Xk9#mQ2$vL7p"); toast({ title: "Credentials bundle copied" }); }}>Copy All</StitchButton>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <StitchButton
+                variant="surface"
+                icon="content_copy"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(`Login: ${loginId}\nServer: ${serverInfo.host}\nPlatform: ${serverInfo.platformLabel}`);
+                  recordAudit({
+                    action: "credentials.copy_bundle",
+                    entity: "account",
+                    entityId: selected?.id,
+                    module: "trading",
+                    summary: `Copied connection bundle (server + login #${loginId}) without plaintext password.`,
+                    severity: "info",
+                  });
+                  toast({ title: "Connection bundle copied", description: `Server & login #${loginId} copied.` });
+                }}
+              >
+                Copy Connection
+              </StitchButton>
               <StitchButton variant="destructive" icon="key" onClick={() => setRotateOpen(true)}>Rotate Password</StitchButton>
             </div>
           </div>
@@ -1012,9 +1149,9 @@ export function TradingCredentialsStitchPage() {
         <StitchCardHeader icon="download" title="Download & Launch Trading Platform" description="Official builds and connection guides" />
         <div className="grid gap-3 sm:grid-cols-3">
           {[
-            { i: "desktop_windows", t: "Desktop Terminal", d: "Windows / macOS · v5.12", file: "Terra-MT5-Connection.srv", body: "Server=Terra-LD4-01.equinix.com:443\nLogin=882049\n" },
-            { i: "language", t: "Web Terminal", d: "Launch in browser — no install", file: "WebTerminal-QuickLaunch.txt", body: "Web Terminal URL: https://trade.apexmarkets.io/?login=882049&server=Terra-LD4-01\n" },
-            { i: "menu_book", t: "Setup Guide", d: "Connection walkthrough", file: "MT5-Setup-Walkthrough.txt", body: "1. Open MT5\n2. File -> Login to Trade Account\n3. Server: Terra-LD4-01.equinix.com:443\n4. Login: 882049\n" },
+            { i: "desktop_windows", t: "Desktop Terminal", d: "Windows / macOS · v5.12", file: `${serverInfo.platformLabel.replace(/\s+/g, "-")}-${loginId}.srv`, body: `Server=${serverInfo.host}\nLogin=${loginId}\n` },
+            { i: "language", t: "Web Terminal", d: "Launch in browser — no install", file: `WebTerminal-${loginId}.txt`, body: `Web Terminal URL: https://trade.pfaas.local/?login=${loginId}&server=${serverInfo.host}\n` },
+            { i: "menu_book", t: "Setup Guide", d: "Connection walkthrough", file: `${serverInfo.platformLabel.replace(/\s+/g, "-")}-Setup.txt`, body: `1. Open ${serverInfo.platformLabel}\n2. File -> Login to Trade Account\n3. Server: ${serverInfo.host}\n4. Login: ${loginId}\n` },
           ].map((d) => (
             <button key={d.t} type="button" onClick={() => {
               const blob = new Blob([d.body], { type: "text/plain;charset=utf-8" });
@@ -1035,38 +1172,99 @@ export function TradingCredentialsStitchPage() {
 
       {/* Wired state screens */}
       <StitchConfirm
-        open={revealOpen} onOpenChange={(o) => { setRevealOpen(o); if (!o) setRevealed(true); }} icon="lock_open"
-        title="Reveal master password?"
-        body="The master password will be shown once. This reveal is recorded in the audit trail with your admin ID, IP address and timestamp."
+        open={revealOpen}
+        onOpenChange={setRevealOpen}
+        icon="lock_open"
+        title={`Reveal master password for #${loginId}?`}
+        body="The master password will be shown on screen. This reveal is recorded in the audit trail with your admin ID, IP address, and timestamp."
         confirmLabel="Reveal Password"
         destructive={false}
-        onConfirm={() => toast({ title: "Master password revealed", description: "Audit entry recorded." })}
+        onConfirm={() => {
+          setRevealed(true);
+          recordAudit({
+            action: "credentials.reveal_master",
+            entity: "account",
+            entityId: selected?.id,
+            module: "trading",
+            summary: `Revealed master trading password for login #${loginId}.`,
+            severity: "warning",
+          });
+          toast({ title: "Master password revealed", description: "Audit entry recorded." });
+        }}
       />
-      <RotateSheet open={rotateOpen} onOpenChange={setRotateOpen} />
+      <RotateSheet
+        open={rotateOpen}
+        onOpenChange={setRotateOpen}
+        loginId={loginId}
+        onRotated={(nextPw, reason, sendNotice) => {
+          const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+          setRotatedPasswords((prev) => ({ ...prev, [acctKey]: { pw: nextPw, rotatedAt: stamp } }));
+          recordAudit({
+            action: "credentials.rotate_master",
+            entity: "account",
+            entityId: selected?.id,
+            module: "trading",
+            summary: `Rotated master password for #${loginId} (${sendNotice ? "emailed trader" : "silent"}): ${reason}`,
+            severity: "warning",
+          });
+        }}
+      />
     </div>
   );
 }
 
-function RotateSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function RotateSheet({
+  open,
+  onOpenChange,
+  loginId,
+  onRotated,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  loginId: string;
+  onRotated: (pw: string, reason: string, send: boolean) => void;
+}) {
   const [send, setSend] = React.useState(true);
   const [pw, setPw] = React.useState("Rt4$pW8!zQ1n");
+  const [reason, setReason] = React.useState("");
   return (
     <StitchSheet
-      open={open} onOpenChange={onOpenChange} icon="key" title="Rotate password"
-      footer={<>
-        <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
-        <StitchButton variant="primary" onClick={() => { onOpenChange(false); toast({ title: "Password rotated", description: send ? "Credential notice sent to trader." : "Rotated silently." }); }}>Rotate</StitchButton>
-      </>}
+      open={open}
+      onOpenChange={onOpenChange}
+      icon="key"
+      title={`Rotate password — #${loginId}`}
+      footer={
+        <>
+          <StitchButton variant="surface" onClick={() => onOpenChange(false)}>Cancel</StitchButton>
+          <StitchButton
+            variant="primary"
+            disabled={reason.trim().length < 5 || pw.trim().length < 8}
+            onClick={() => {
+              onRotated(pw.trim(), reason.trim(), send);
+              setReason("");
+              onOpenChange(false);
+              toast({
+                title: "Password rotated",
+                description: send ? `New master password dispatched for #${loginId}.` : `Rotated silently for #${loginId}.`,
+              });
+            }}
+          >
+            Rotate
+          </StitchButton>
+        </>
+      }
     >
       <div className="space-y-3">
-        <Field label="New Password">
+        <Field label="New Password (min 8 chars)">
           <div className="flex gap-2">
             <Input className="stitch-input font-mono" value={pw} onChange={(e) => setPw(e.target.value)} />
             <StitchButton variant="surface" icon="casino" onClick={() => setPw(`Rt${Math.random().toString(36).slice(2, 7)}!${Math.random().toString(36).slice(2, 5)}`)}>Regen</StitchButton>
           </div>
         </Field>
-        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Send to trader<Switch checked={send} onCheckedChange={setSend} /></label>
-        <Field label="Audit Reason (required)"><Textarea className="stitch-input" /></Field>
+        <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Send credential notice to trader<Switch checked={send} onCheckedChange={setSend} /></label>
+        <Field label="Audit Reason (min 5 chars, required)">
+          <Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Trader requested reset after device change" />
+        </Field>
       </div>
     </StitchSheet>
   );
