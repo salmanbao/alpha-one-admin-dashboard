@@ -22,6 +22,7 @@ import { hasPermission } from "@/lib/platform/permission-engine";
 import { formatPermissionRequirement } from "@/lib/platform/prop-role-workspace";
 import { openViewInNewTab } from "@/lib/platform/view-links";
 import { exportToCsv } from "@/lib/platform/export-utils";
+import { recordAudit } from "@/lib/audit";
 import {
   getTenantAccounts,
   getTenantBreaches,
@@ -721,6 +722,13 @@ export function EvaluationQueuePage() {
       ],
       `evaluation-queue-${tab}-${Date.now()}.csv`,
     );
+    recordAudit({
+      action: "Exported evaluation queue CSV",
+      entity: "evaluation",
+      module: "trading",
+      summary: `Exported ${rows.length} evaluation record(s) (tab=${tab})`,
+      severity: "info",
+    });
   };
 
   return (

@@ -68,6 +68,13 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -1210,18 +1217,18 @@ export function TenantMigrationCenterPage() {
           <>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Select migration plan"
-                  className="h-9 max-w-sm rounded-md border bg-background px-3 text-sm"
-                  value={project.id}
-                  onChange={(event) => setSelectedId(event.target.value)}
-                >
-                  {projects.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} · {resolveProjectStatus(item)}
-                    </option>
-                  ))}
-                </select>
+                <Select value={project.id} onValueChange={setSelectedId}>
+                  <SelectTrigger aria-label="Select migration plan" className="h-9 max-w-sm text-sm">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {projects.map((item) => (
+                      <SelectItem key={item.id} value={item.id}>
+                        {item.name} · {resolveProjectStatus(item)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <StatusBadge
                   tone={
                     project.status === "completed"
@@ -1269,7 +1276,7 @@ export function TenantMigrationCenterPage() {
                           (project.status === "completed" && index < 5)
                         }
                         onClick={() => updateProject({ step: index })}
-                        className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm transition ${
+                        className={`flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-start text-sm transition ${
                           active
                             ? "bg-primary/10 font-semibold text-primary"
                             : "text-muted-foreground hover:bg-muted"
@@ -1347,7 +1354,7 @@ export function TenantMigrationCenterPage() {
                               key={mode.id}
                               type="button"
                               onClick={() => setImportMode(mode.id)}
-                              className={`rounded-lg border p-3 text-left transition cursor-pointer ${
+                              className={`rounded-lg border p-3 text-start transition cursor-pointer ${
                                 importMode === mode.id
                                   ? "border-emerald-600 bg-emerald-50/70"
                                   : "border-border hover:bg-muted/40"
@@ -1544,7 +1551,7 @@ export function TenantMigrationCenterPage() {
                                 key={conn.id}
                                 type="button"
                                 onClick={() => handleBrokerConnectorChange(conn.id)}
-                                className={`rounded-lg border p-3 text-left text-xs transition cursor-pointer ${
+                                className={`rounded-lg border p-3 text-start text-xs transition cursor-pointer ${
                                   brokerConnector === conn.id
                                     ? "border-emerald-600 bg-emerald-50/70 font-semibold"
                                     : "border-border bg-card hover:bg-muted/50"
@@ -1768,21 +1775,22 @@ export function TenantMigrationCenterPage() {
                                   {meta.label}
                                   {meta.required && <span className="ms-1 text-destructive">*</span>}
                                 </Label>
-                                <select
-                                  id={`map-${meta.field}`}
-                                  className="h-8 w-full rounded-md border bg-background px-2.5 text-xs"
+                                <Select
                                   value={project.fieldMapping[meta.field] ?? "not-mapped"}
-                                  onChange={(event) =>
-                                    updateMapping(meta.field, event.target.value)
-                                  }
+                                  onValueChange={(val) => updateMapping(meta.field, val)}
                                 >
-                                  <option value="not-mapped">Not mapped</option>
-                                  {project.sourceHeaders.map((header) => (
-                                    <option key={header} value={header}>
-                                      {header}
-                                    </option>
-                                  ))}
-                                </select>
+                                  <SelectTrigger id={`map-${meta.field}`} className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="not-mapped">Not mapped</SelectItem>
+                                    {project.sourceHeaders.map((header) => (
+                                      <SelectItem key={header} value={header}>
+                                        {header}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
                               </div>
                             ))}
                           </div>
@@ -1986,26 +1994,32 @@ export function TenantMigrationCenterPage() {
                                     )}
                                   </td>
                                   <td className="p-3">
-                                    <select
-                                      aria-label={`Action for source row ${row.sourceRow}`}
-                                      className="h-8 rounded-md border bg-background px-2 text-xs"
+                                    <Select
                                       value={row.action}
-                                      onChange={(event) =>
+                                      onValueChange={(val) =>
                                         updateRowAction(
                                           row.id,
-                                          event.target.value as MigrationRow["action"],
+                                          val as MigrationRow["action"],
                                         )
                                       }
                                     >
-                                      <option value="include">Include (New)</option>
-                                      {row.targetUserId && (
-                                        <option value="upsert">Upsert existing</option>
-                                      )}
-                                      {row.targetUserId && (
-                                        <option value="link">Link account only</option>
-                                      )}
-                                      <option value="skip">Skip row</option>
-                                    </select>
+                                      <SelectTrigger
+                                        aria-label={`Action for source row ${row.sourceRow}`}
+                                        className="h-8 w-[140px] text-xs"
+                                      >
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="include">Include (New)</SelectItem>
+                                        {row.targetUserId && (
+                                          <SelectItem value="upsert">Upsert existing</SelectItem>
+                                        )}
+                                        {row.targetUserId && (
+                                          <SelectItem value="link">Link account only</SelectItem>
+                                        )}
+                                        <SelectItem value="skip">Skip row</SelectItem>
+                                      </SelectContent>
+                                    </Select>
                                   </td>
                                 </tr>
                               );

@@ -51,9 +51,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { recordAudit } from "@/lib/audit";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import {
   applyAccountIntervention,
   getAccountInterventions,
@@ -84,6 +92,7 @@ import {
   CheckCircle2,
   XCircle,
   PlusCircle,
+  Download,
 } from "lucide-react";
 
 /* ------------------------------------------------------------------ */
@@ -570,6 +579,59 @@ export function AccountConfigurationPage() {
         title="Account Configuration"
         description="Comprehensive configuration, balances, drawdown, broker details, status and extra settings."
         icon={Settings2}
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              exportToCsv(
+                [
+                  {
+                    login: account.login,
+                    trader: account.traderName,
+                    platform: account.platform,
+                    phase: effectivePhase,
+                    status: effectiveStatus,
+                    balance: effectiveBalance,
+                    equity: effectiveEquity,
+                    profitSplit: draftReady.profitSplit,
+                    payoutFrequency: draftReady.payoutFrequency,
+                    brokerType: draftReady.brokerType,
+                    accountLabel: draftReady.accountLabel,
+                    drawdownLocked: draftReady.drawdownLocked ? "Yes" : "No",
+                  },
+                ],
+                [
+                  { key: "login", header: "Login", value: (r) => r.login },
+                  { key: "trader", header: "Trader", value: (r) => r.trader },
+                  { key: "platform", header: "Platform", value: (r) => r.platform },
+                  { key: "phase", header: "Phase", value: (r) => r.phase },
+                  { key: "status", header: "Status", value: (r) => r.status },
+                  { key: "balance", header: "Balance", value: (r) => r.balance },
+                  { key: "equity", header: "Equity", value: (r) => r.equity },
+                  { key: "split", header: "Profit Split (%)", value: (r) => r.profitSplit },
+                  { key: "freq", header: "Payout Frequency", value: (r) => r.payoutFrequency },
+                  { key: "broker", header: "Broker Type", value: (r) => r.brokerType },
+                  { key: "label", header: "Account Label", value: (r) => r.accountLabel },
+                  { key: "ddLock", header: "Drawdown Locked", value: (r) => r.drawdownLocked },
+                ],
+                `account-config-${account.login}-${Date.now()}.csv`,
+              );
+              recordAudit({
+                action: "Exported account configuration snapshot CSV",
+                entity: "account",
+                entityId: account.id,
+                module: "trading",
+                summary: `Exported configuration snapshot for login ${account.login}`,
+                severity: "info",
+              });
+              toast({ title: "Configuration exported", description: `Saved snapshot for ${account.login}.` });
+            }}
+            className="gap-1.5"
+          >
+            <Download className="h-3.5 w-3.5" /> Export Config CSV
+          </Button>
+        }
       />
 
       {/* Entity header — concise identity */}
@@ -766,15 +828,19 @@ export function AccountConfigurationPage() {
             </Field>
             {/* Payout frequency */}
             <Field label="Payout frequency">
-              <select
+              <Select
                 value={draftReady.payoutFrequency}
-                onChange={(e) => update("payoutFrequency", e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onValueChange={(v) => update("payoutFrequency", v)}
               >
-                {PAYOUT_FREQUENCIES.map((f) => (
-                  <option key={f} value={f}>{f}</option>
-                ))}
-              </select>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PAYOUT_FREQUENCIES.map((f) => (
+                    <SelectItem key={f} value={f}>{f}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             {/* First withdrawal delay */}
             <Field
@@ -790,7 +856,7 @@ export function AccountConfigurationPage() {
                 className="h-9 text-xs"
               />
             </Field>
-            {/* Order (searchable dropdown — mock) */}
+            {/* Order */}
             <Field
               label={
                 <LabelWithHelp help="The order that triggered the account creation. Linked back to billing.">
@@ -798,15 +864,19 @@ export function AccountConfigurationPage() {
                 </LabelWithHelp>
               }
             >
-              <select
+              <Select
                 value={draftReady.order}
-                onChange={(e) => update("order", e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onValueChange={(v) => update("order", v)}
               >
-                {orderOptions.map((o) => (
-                  <option key={o} value={o}>{o}</option>
-                ))}
-              </select>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {orderOptions.map((o) => (
+                    <SelectItem key={o} value={o}>{o}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             {/* Next withdrawal date */}
             <Field
@@ -829,15 +899,19 @@ export function AccountConfigurationPage() {
             <ReadonlyField label="Source" value={derived.source} />
             {/* Account label */}
             <Field label="Account label">
-              <select
+              <Select
                 value={draftReady.accountLabel}
-                onChange={(e) => update("accountLabel", e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onValueChange={(v) => update("accountLabel", v)}
               >
-                {ACCOUNT_LABELS.map((l) => (
-                  <option key={l} value={l}>{l}</option>
-                ))}
-              </select>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ACCOUNT_LABELS.map((l) => (
+                    <SelectItem key={l} value={l}>{l}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
           </div>
           {/* Email link row */}
@@ -951,15 +1025,19 @@ export function AccountConfigurationPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <ReadonlyField label="Login" value={derived.login} mono />
             <Field label="Broker type">
-              <select
+              <Select
                 value={draftReady.brokerType}
-                onChange={(e) => update("brokerType", e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onValueChange={(v) => update("brokerType", v)}
               >
-                {BROKER_TYPES.map((b) => (
-                  <option key={b} value={b}>{b}</option>
-                ))}
-              </select>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {BROKER_TYPES.map((b) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field
               label={
@@ -1012,15 +1090,19 @@ export function AccountConfigurationPage() {
               </div>
             </Field>
             <Field label="Status reason">
-              <select
+              <Select
                 value={draftReady.statusReason}
-                onChange={(e) => update("statusReason", e.target.value)}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                onValueChange={(v) => update("statusReason", v)}
               >
-                {STATUS_REASONS.map((r) => (
-                  <option key={r} value={r}>{r}</option>
-                ))}
-              </select>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STATUS_REASONS.map((r) => (
+                    <SelectItem key={r} value={r}>{r}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
             <Field
               label={

@@ -1,22 +1,35 @@
 "use client";
 
 /**
- * Orders Directory — research item #24.
- *
- * Lists challenge purchase orders with trader, challenge, amount, payment
- * method, status, and payment provider. Row click navigates to the
- * existing order-detail page.
+ * Orders List — challenge purchases & add-ons with persistent operator
+ * reconciliation (Mark Paid, Cancel Pending, Refund, Provision Account),
+ * payment-method filtering, and audited CSV export.
  */
 
 import { useMemo, useState } from "react";
+import { z } from "zod";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { useDetailOverlay } from "@/components/platform/detail-overlay";
+import { openViewInNewTab } from "@/lib/platform/view-links";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
+import { getTenantTraders, hashStr } from "@/lib/platform/mock-data";
+import { computeOrderReconciliationStats } from "@/modules/trading/trading-ops-helpers";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,269 +40,442 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { StatusBadge, formatCurrency } from "@/components/platform/status";
-import { getTenantTraders, hashStr } from "@/lib/platform/mock-data";
-import { exportToCsv } from "@/lib/platform/export-utils";
-import { recordAudit } from "@/lib/audit";
-import { useDetailOverlay } from "@/components/platform/detail-overlay";
-import { openViewInNewTab } from "@/lib/platform/view-links";
-import { toast } from "@/hooks/use-toast";
 import {
-  ShoppingCart,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import {
+  Ban,
   CheckCircle2,
   Clock,
-  XCircle,
   DollarSign,
-  ExternalLink,
   Download,
-  RefreshCw,
+  ExternalLink,
+  Eye,
+  MoreVertical,
   RotateCcw,
-  Server,
+  ShoppingCart,
+  UserPlus,
+  Wrench,
 } from "lucide-react";
 
-interface Order {
+type OrderStatus = "paid" | "pending" | "refunded" | "failed" | "cancelled";
+
+interface OrderRow {
   id: string;
-  traderId: string;
   traderName: string;
-  challenge: string;
+  traderEmail: string;
+  product: string;
   amount: number;
-  currency: string;
-  paymentMethod: string;
-  status: "pending" | "paid" | "failed" | "refunded" | "cancelled";
-  paymentProvider: string;
+  method: "Card" | "Crypto" | "Bank Wire" | "Apple Pay";
+  status: OrderStatus;
+  txid: string;
   createdAt: string;
-  txid?: string;
-  provisioned?: boolean;
+  provisioned: boolean;
+  note?: string;
 }
 
-const challenges = ["2-Step Standard", "1-Step Turbo", "2-Step Gen Z", "Instant Funded"];
-const methods = ["Visa", "Mastercard", "Crypto (USDT)", "PayPal", "Match2Pay"];
+const orderOverrideSchema = z.record(
+  z.string(),
+  z.object({
+    status: z.enum(["paid", "pending", "refunded", "failed", "cancelled"]).optional(),
+    txid: z.string().optional(),
+    provisioned: z.boolean().optional(),
+    note: z.string().optional(),
+  }),
+);
 
-/** Build the tenant's challenge purchase orders (shared with trader-360 Payments). */
-export function buildOrders(tid: string, currency = "USD"): Order[] {
-  const traders = getTenantTraders(tid);
-  return traders.slice(0, 20).map((t, i) => {
-    const seed = hashStr(tid + t.id + i);
-    const statuses: Order["status"][] = ["paid", "paid", "paid", "pending", "failed", "refunded"];
-    return {
-      id: `ORD-${String(10000 + (seed % 90000))}`,
-      traderId: t.id,
-      traderName: t.name,
-      challenge: challenges[seed % challenges.length],
-      amount: [490, 990, 1990, 4990][seed % 4],
-      currency,
-      paymentMethod: methods[seed % methods.length],
-      status: statuses[i % statuses.length],
-      paymentProvider: seed % 2 === 0 ? "NOWPayments" : "Match2Pay",
-      createdAt: new Date(Date.now() - (seed % 30) * 86400000).toISOString(),
-    };
-  });
+type OrderOverrideMap = z.infer<typeof orderOverrideSchema>;
+
+const PRODUCTS = [
+  { name: "2-Step $100K Challenge", price: 549 },
+  { name: "2-Step $50K Challenge", price: 329 },
+  { name: "1-Step $25K Fast Track", price: 249 },
+  { name: "2-Step $200K Challenge", price: 999 },
+  { name: "Instant Funded $10K", price: 420 },
+  { name: "Account Reset Add-on", price: 149 },
+  { name: "90/10 Profit Split Upgrade", price: 99 },
+];
+
+const METHODS: OrderRow["method"][] = ["Card", "Crypto", "Bank Wire", "Apple Pay"];
+const STATUSES: OrderStatus[] = [
+  "paid", "paid", "paid", "paid", "paid", "paid",
+  "pending", "pending",
+  "refunded",
+  "failed",
+];
+
+const TONE: Record<OrderStatus, "success" | "warning" | "danger" | "muted"> = {
+  paid: "success",
+  pending: "warning",
+  refunded: "muted",
+  failed: "danger",
+  cancelled: "muted",
+};
+
+function buildOrders(tenantId: string): OrderRow[] {
+  const traders = getTenantTraders(tenantId);
+  const count = Math.min(24, Math.max(12, traders.length));
+  const now = Date.now();
+  const rows: OrderRow[] = [];
+  for (let i = 0; i < count; i++) {
+    const trader = traders[i % traders.length];
+    const seed = hashStr(`${tenantId}-ord-${i}`);
+    const prod = PRODUCTS[seed % PRODUCTS.length];
+    const method = METHODS[(seed >> 3) % METHODS.length];
+    const status = STATUSES[(seed >> 5) % STATUSES.length];
+    const hoursAgo = (i + 1) * 5 + (seed % 7);
+    const createdAt = new Date(now - hoursAgo * 3600_000).toISOString();
+    rows.push({
+      id: `ORD-${10420 - i}`,
+      traderName: trader?.name ?? `Trader ${i + 1}`,
+      traderEmail: trader?.email ?? `trader${i + 1}@example.com`,
+      product: prod.name,
+      amount: prod.price,
+      method,
+      status,
+      txid: status === "pending" ? "—" : `TX-${(seed % 899999 + 100000).toString(16).toUpperCase()}`,
+      createdAt,
+      provisioned: status === "paid" && i % 4 !== 0,
+    });
+  }
+  return rows;
 }
-
-const statusTone = (s: Order["status"]) =>
-  s === "paid" ? "success" : s === "pending" ? "info" : s === "failed" ? "danger" : s === "refunded" ? "warning" : "muted";
-
-type OrderFilterTab = "all" | "paid" | "pending" | "failed" | "refunded";
 
 export function OrdersPage() {
-  const { runtime, navigate, user } = usePlatform();
+  const { runtime, tenant, navigate } = usePlatform();
   const { openPanel } = useDetailOverlay();
   const tid = runtime.tenant?.id ?? "platform";
-  const currency = runtime.tenant?.currency ?? "USD";
-  const actor = user?.name ?? "Finance Ops";
+  const storageSlot = `trading-orders-overrides:${tid}`;
 
-  const baseOrders = useMemo(() => buildOrders(tid, currency), [tid, currency]);
-  const [overrides, setOverrides] = useState<
-    Record<string, Partial<Pick<Order, "status" | "txid" | "provisioned">>>
-  >({});
-  const [statusTab, setStatusTab] = useState<OrderFilterTab>("all");
-  const [markPaidTarget, setMarkPaidTarget] = useState<Order | null>(null);
+  const [tab, setTab] = useState<"all" | OrderStatus>("all");
+  const [methodFilter, setMethodFilter] = useState<"all" | OrderRow["method"]>("all");
+  const [unprovisionedOnly, setUnprovisionedOnly] = useState(false);
+
+  const [overrides, setOverrides] = useState<OrderOverrideMap>(() =>
+    loadDemoState(storageSlot, orderOverrideSchema, {}),
+  );
+
+  const [markPaidTarget, setMarkPaidTarget] = useState<OrderRow | null>(null);
   const [txidInput, setTxidInput] = useState("");
-  const [refundTarget, setRefundTarget] = useState<Order | null>(null);
+  const [refundTarget, setRefundTarget] = useState<OrderRow | null>(null);
   const [refundReason, setRefundReason] = useState("");
+  const [cancelTarget, setCancelTarget] = useState<OrderRow | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
 
-  const orders = useMemo(
-    () => baseOrders.map((o) => ({ ...o, ...overrides[o.id] })),
-    [baseOrders, overrides],
-  );
-
-  const filteredOrders = useMemo(
-    () => (statusTab === "all" ? orders : orders.filter((o) => o.status === statusTab)),
-    [orders, statusTab],
-  );
-
-  const paid = orders.filter((o) => o.status === "paid").length;
-  const pending = orders.filter((o) => o.status === "pending").length;
-  const failed = orders.filter((o) => o.status === "failed").length;
-  const refunded = orders.filter((o) => o.status === "refunded").length;
-  const totalRevenue = orders.filter((o) => o.status === "paid").reduce((s, o) => s + o.amount, 0);
-
-  const handleReconcilePsp = (o: Order) => {
-    const resolvedStatus: Order["status"] = o.status === "pending" ? "paid" : o.status;
-    setOverrides((prev) => ({
-      ...prev,
-      [o.id]: { ...prev[o.id], status: resolvedStatus, txid: `PSP-${Date.now().toString(36).toUpperCase()}` },
-    }));
-    recordAudit({
-      action: "Reconciled order with PSP",
-      entity: "order",
-      entityId: o.id,
-      summary: `${actor} reconciled ${o.id} via ${o.paymentProvider} → ${resolvedStatus}`,
-      severity: "info",
-    });
-    toast({
-      title: "PSP reconciliation complete",
-      description: `${o.id} (${o.paymentProvider}) verified as ${resolvedStatus}.`,
+  const persistOverrides = (updater: (prev: OrderOverrideMap) => OrderOverrideMap) => {
+    setOverrides((prev) => {
+      const next = updater(prev);
+      saveDemoState(storageSlot, next);
+      return next;
     });
   };
 
-  const handleConfirmMarkPaid = () => {
-    if (!markPaidTarget || txidInput.trim().length < 4) return;
+  const baseOrders = useMemo(() => buildOrders(tid), [tid]);
+  const orders = useMemo(
+    () =>
+      baseOrders.map((o) => {
+        const ov = overrides[o.id];
+        return ov ? { ...o, ...ov } : o;
+      }),
+    [baseOrders, overrides],
+  );
+
+  const filtered = useMemo(() => {
+    return orders.filter((o) => {
+      if (tab !== "all" && o.status !== tab) return false;
+      if (methodFilter !== "all" && o.method !== methodFilter) return false;
+      if (unprovisionedOnly && !(o.status === "paid" && !o.provisioned)) return false;
+      return true;
+    });
+  }, [orders, tab, methodFilter, unprovisionedOnly]);
+
+  const stats = useMemo(() => computeOrderReconciliationStats(orders), [orders]);
+
+  const handleMarkPaid = () => {
+    if (!markPaidTarget || !txidInput.trim()) return;
     const txid = txidInput.trim();
-    setOverrides((prev) => ({
+    persistOverrides((prev) => ({
       ...prev,
       [markPaidTarget.id]: { ...prev[markPaidTarget.id], status: "paid", txid },
     }));
     recordAudit({
-      action: "Marked order paid manually",
+      action: "Marked order as paid",
       entity: "order",
       entityId: markPaidTarget.id,
-      summary: `${actor} marked ${markPaidTarget.id} paid (TXID: ${txid})`,
-      severity: "warning",
+      module: "trading",
+      summary: `${markPaidTarget.id} (${markPaidTarget.traderName}, ${formatCurrency(markPaidTarget.amount, tenant.currency)}) verified via txid ${txid}`,
+      severity: "info",
     });
     toast({
       title: "Order marked paid",
-      description: `${markPaidTarget.id} settled with TXID ${txid}.`,
+      description: `${markPaidTarget.id} verified with TXID ${txid}. Ready for account provisioning.`,
     });
     setMarkPaidTarget(null);
     setTxidInput("");
   };
 
-  const handleConfirmRefund = () => {
-    if (!refundTarget || refundReason.trim().length < 5) return;
-    setOverrides((prev) => ({
+  const handleRefund = () => {
+    if (!refundTarget || !refundReason.trim()) return;
+    const reason = refundReason.trim();
+    persistOverrides((prev) => ({
       ...prev,
-      [refundTarget.id]: { ...prev[refundTarget.id], status: "refunded" },
+      [refundTarget.id]: { ...prev[refundTarget.id], status: "refunded", note: reason },
     }));
     recordAudit({
-      action: "Issued order refund",
+      action: "Refunded order",
       entity: "order",
       entityId: refundTarget.id,
-      summary: `${actor} refunded ${formatCurrency(refundTarget.amount, refundTarget.currency)} on ${refundTarget.id} — ${refundReason.trim()}`,
+      module: "trading",
+      summary: `${refundTarget.id} (${formatCurrency(refundTarget.amount, tenant.currency)}) refunded — ${reason}`,
       severity: "warning",
     });
     toast({
       title: "Refund issued",
-      description: `${refundTarget.id} marked refunded via ${refundTarget.paymentProvider}.`,
+      description: `${formatCurrency(refundTarget.amount, tenant.currency)} refunded for ${refundTarget.id}.`,
+      variant: "destructive",
     });
     setRefundTarget(null);
     setRefundReason("");
   };
 
-  const handleTriggerProvisioning = (o: Order) => {
-    setOverrides((prev) => ({
+  const handleCancelPending = () => {
+    if (!cancelTarget || !cancelReason.trim()) return;
+    const reason = cancelReason.trim();
+    persistOverrides((prev) => ({
+      ...prev,
+      [cancelTarget.id]: { ...prev[cancelTarget.id], status: "cancelled", note: reason },
+    }));
+    recordAudit({
+      action: "Cancelled pending order",
+      entity: "order",
+      entityId: cancelTarget.id,
+      module: "trading",
+      summary: `${cancelTarget.id} (${cancelTarget.traderName}) cancelled — ${reason}`,
+      severity: "warning",
+    });
+    toast({
+      title: "Order cancelled",
+      description: `${cancelTarget.id} marked cancelled.`,
+    });
+    setCancelTarget(null);
+    setCancelReason("");
+  };
+
+  const handleProvision = (o: OrderRow) => {
+    persistOverrides((prev) => ({
       ...prev,
       [o.id]: { ...prev[o.id], provisioned: true },
     }));
     recordAudit({
-      action: "Triggered account provisioning from order",
+      action: "Provisioned account from order",
       entity: "order",
       entityId: o.id,
-      summary: `${actor} queued broker provisioning for ${o.traderName} (${o.challenge})`,
+      module: "trading",
+      summary: `Dispatched trading account provisioning for ${o.traderName} (${o.product})`,
       severity: "info",
     });
     toast({
-      title: "Provisioning triggered",
-      description: `${o.traderName}'s ${o.challenge} dispatched to provisioning queue.`,
+      title: "Account provisioned",
+      description: `Broker credentials queued for ${o.traderName} (${o.product}).`,
     });
   };
 
   const handleExportCsv = () => {
     exportToCsv(
-      filteredOrders,
+      filtered,
       [
-        { key: "id", header: "Order ID", value: (o) => o.id },
-        { key: "traderName", header: "Trader", value: (o) => o.traderName },
-        { key: "challenge", header: "Challenge", value: (o) => o.challenge },
-        { key: "amount", header: "Amount", value: (o) => o.amount },
-        { key: "currency", header: "Currency", value: (o) => o.currency },
-        { key: "method", header: "Method", value: (o) => o.paymentMethod },
-        { key: "provider", header: "Provider", value: (o) => o.paymentProvider },
-        { key: "status", header: "Status", value: (o) => o.status },
-        { key: "txid", header: "TXID", value: (o) => o.txid ?? "" },
-        { key: "createdAt", header: "Created", value: (o) => o.createdAt },
+        { key: "id", header: "Order ID", value: (r) => r.id },
+        { key: "trader", header: "Trader", value: (r) => r.traderName },
+        { key: "email", header: "Email", value: (r) => r.traderEmail },
+        { key: "product", header: "Product", value: (r) => r.product },
+        { key: "amount", header: "Amount", value: (r) => r.amount },
+        { key: "method", header: "Method", value: (r) => r.method },
+        { key: "status", header: "Status", value: (r) => r.status },
+        { key: "txid", header: "TXID", value: (r) => r.txid },
+        { key: "provisioned", header: "Provisioned", value: (r) => (r.provisioned ? "Yes" : "No") },
+        { key: "created", header: "Created", value: (r) => r.createdAt },
       ],
-      `orders-${statusTab}-${Date.now()}.csv`,
+      `orders-${tid}-${Date.now()}.csv`,
     );
-    toast({ title: "Orders CSV exported", description: `${filteredOrders.length} row(s) exported.` });
+    recordAudit({
+      action: "Exported orders reconciliation CSV",
+      entity: "order",
+      module: "trading",
+      summary: `Exported ${filtered.length} order record(s) (filter=${tab}, method=${methodFilter})`,
+      severity: "info",
+    });
+    toast({ title: "Orders exported", description: `${filtered.length} rows exported to CSV.` });
   };
 
-  const columns: Column<Order>[] = [
+  const columns: Column<OrderRow>[] = [
     {
       key: "id",
       header: "Order",
-      cell: (o) => (
+      sortable: true,
+      sortBy: (r) => r.id,
+      render: (r) => (
+        <div className="font-mono text-xs font-medium">{r.id}</div>
+      ),
+    },
+    {
+      key: "trader",
+      header: "Trader",
+      sortable: true,
+      sortBy: (r) => r.traderName,
+      render: (r) => (
         <div>
-          <span className="font-mono text-xs font-medium">{o.id}</span>
-          {o.txid ? <p className="font-mono text-[10px] text-muted-foreground">{o.txid}</p> : null}
+          <p className="text-xs font-medium">{r.traderName}</p>
+          <p className="text-[11px] text-muted-foreground">{r.traderEmail}</p>
         </div>
       ),
-      sortValue: (o) => o.id,
     },
-    { key: "traderName", header: "Trader", cell: (o) => <button type="button" onClick={(e) => { e.stopPropagation(); openPanel("trader-detail", { id: o.traderId }); }} className="text-xs font-medium text-primary hover:underline">{o.traderName}</button>, sortValue: (o) => o.traderName },
-    { key: "challenge", header: "Challenge", cell: (o) => <span className="text-xs">{o.challenge}</span>, sortValue: (o) => o.challenge },
-    { key: "amount", header: "Amount", cell: (o) => <span className="text-xs tabular-nums">{formatCurrency(o.amount, o.currency)}</span>, sortValue: (o) => o.amount, numeric: true },
-    { key: "paymentMethod", header: "Method", cell: (o) => <Badge variant="outline" className="text-[10px]">{o.paymentMethod}</Badge>, sortValue: (o) => o.paymentMethod },
+    {
+      key: "product",
+      header: "Product",
+      sortable: true,
+      sortBy: (r) => r.product,
+      render: (r) => <span className="text-xs">{r.product}</span>,
+    },
+    {
+      key: "amount",
+      header: "Amount",
+      align: "right",
+      sortable: true,
+      sortBy: (r) => r.amount,
+      render: (r) => (
+        <span className="font-mono text-xs font-medium tabular-nums">
+          {formatCurrency(r.amount, tenant.currency)}
+        </span>
+      ),
+    },
+    {
+      key: "method",
+      header: "Method",
+      render: (r) => <span className="text-xs text-muted-foreground">{r.method}</span>,
+    },
     {
       key: "status",
       header: "Status",
-      cell: (o) => (
-        <div className="flex items-center gap-1.5">
-          <StatusBadge tone={statusTone(o.status)}>{o.status}</StatusBadge>
-          {o.provisioned ? <Badge variant="secondary" className="text-[9px]">Provisioned</Badge> : null}
+      sortable: true,
+      sortBy: (r) => r.status,
+      render: (r) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <StatusBadge tone={TONE[r.status]}>{r.status}</StatusBadge>
+          {r.status === "paid" && !r.provisioned && (
+            <StatusBadge tone="warning">unprovisioned</StatusBadge>
+          )}
         </div>
       ),
-      sortValue: (o) => o.status,
     },
-    { key: "provider", header: "Provider", cell: (o) => <span className="text-xs text-muted-foreground">{o.paymentProvider}</span>, sortValue: (o) => o.paymentProvider },
-    { key: "createdAt", header: "Created", cell: (o) => <span className="text-xs text-muted-foreground">{new Date(o.createdAt).toLocaleDateString()}</span>, sortValue: (o) => o.createdAt },
     {
-      key: "actions", header: "Ops Actions",
-      cell: (o) => (
-        <div className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
-          {(o.status === "pending" || o.status === "failed") ? (
-            <>
-              <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => handleReconcilePsp(o)}>
-                <RefreshCw className="me-1 h-3 w-3" /> Reconcile PSP
+      key: "txid",
+      header: "TXID",
+      render: (r) => <span className="font-mono text-[11px] text-muted-foreground">{r.txid}</span>,
+    },
+    {
+      key: "createdAt",
+      header: "Date",
+      sortable: true,
+      sortBy: (r) => r.createdAt,
+      render: (r) => (
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {new Date(r.createdAt).toLocaleDateString()}
+        </span>
+      ),
+    },
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      render: (r) => (
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          {r.status === "pending" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11px]"
+              onClick={() => {
+                setMarkPaidTarget(r);
+                setTxidInput("");
+              }}
+            >
+              <CheckCircle2 className="me-1 h-3 w-3" /> Mark Paid
+            </Button>
+          )}
+          {r.status === "paid" && !r.provisioned && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11px]"
+              onClick={() => handleProvision(r)}
+            >
+              <UserPlus className="me-1 h-3 w-3" /> Provision
+            </Button>
+          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="sm" variant="ghost" className="h-7 w-7 p-0" aria-label={`Actions for ${r.id}`}>
+                <MoreVertical className="h-3.5 w-3.5" />
               </Button>
-              <Button size="sm" variant="secondary" className="h-7 px-2 text-[11px]" onClick={() => setMarkPaidTarget(o)}>
-                Mark Paid
-              </Button>
-            </>
-          ) : null}
-          {o.status === "paid" ? (
-            <>
-              {!o.provisioned ? (
-                <Button size="sm" variant="outline" className="h-7 px-2 text-[11px]" onClick={() => handleTriggerProvisioning(o)}>
-                  <Server className="me-1 h-3 w-3" /> Provision
-                </Button>
-              ) : null}
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-rose-600 hover:text-rose-700" onClick={() => setRefundTarget(o)}>
-                <RotateCcw className="me-1 h-3 w-3" /> Refund
-              </Button>
-            </>
-          ) : null}
-          <Button size="sm" variant="ghost" onClick={() => openPanel("order-detail", { id: o.id })} className="h-7 px-2 text-[11px]">View →</Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            aria-label={`Open order ${o.id} in a new tab`}
-            title="Open in new tab"
-            className="h-7 w-7 p-0"
-            onClick={() => openViewInNewTab("order-detail", { id: o.id })}
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{r.id}</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => openPanel("order-detail", { id: r.id })}>
+                <Eye className="h-3.5 w-3.5" /> View details
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => openViewInNewTab("order-detail", { id: r.id })}>
+                <ExternalLink className="h-3.5 w-3.5" /> Open in new tab
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => navigate("account-provisioning")}>
+                <Wrench className="h-3.5 w-3.5" /> Open Provisioning Console
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              {r.status === "pending" && (
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setMarkPaidTarget(r);
+                      setTxidInput("");
+                    }}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Mark Paid (TXID)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="text-rose-600 focus:text-rose-600"
+                    onClick={() => {
+                      setCancelTarget(r);
+                      setCancelReason("");
+                    }}
+                  >
+                    <Ban className="h-3.5 w-3.5" /> Cancel Pending Order
+                  </DropdownMenuItem>
+                </>
+              )}
+              {r.status === "paid" && !r.provisioned && (
+                <DropdownMenuItem onClick={() => handleProvision(r)}>
+                  <UserPlus className="h-3.5 w-3.5" /> Provision Account
+                </DropdownMenuItem>
+              )}
+              {r.status === "paid" && (
+                <DropdownMenuItem
+                  className="text-rose-600 focus:text-rose-600"
+                  onClick={() => {
+                    setRefundTarget(r);
+                    setRefundReason("");
+                  }}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" /> Issue Refund
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ),
     },
@@ -299,117 +485,198 @@ export function OrdersPage() {
     <Page>
       <PageHeader
         title="Orders"
-        description="Challenge purchase orders, PSP reconciliation, refunds, and provisioning."
+        description="Challenge purchases, resets, and add-ons — reconcile pending bank/crypto payments, issue refunds, and dispatch broker account provisioning."
         icon={ShoppingCart}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleExportCsv}>
-              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("account-provisioning")}
+            >
+              <Wrench className="me-1 h-3.5 w-3.5" /> Provisioning Status
             </Button>
-            <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
-              <Clock className="me-1.5 h-3.5 w-3.5 text-amber-600" />
-              Abandoned Checkouts &amp; Pending Invoices
+            <Button size="sm" variant="outline" onClick={handleExportCsv}>
+              <Download className="me-1 h-3.5 w-3.5" /> Export CSV
             </Button>
           </div>
         }
       />
       <PageContent>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Orders" value={orders.length} icon={ShoppingCart} />
-          <MetricCard label="Paid" value={paid} icon={CheckCircle2} tone="positive" />
-          <MetricCard label="Pending" value={pending} icon={Clock} tone={pending > 0 ? "warning" : "positive"} />
-          <MetricCard label="Revenue" value={formatCurrency(totalRevenue, currency)} icon={DollarSign} tone="positive" />
+          <MetricCard
+            label="Net Paid Revenue"
+            value={formatCurrency(stats.netPaidRevenue, tenant.currency)}
+            deltaLabel={`${stats.paidCount} paid orders`}
+            icon={DollarSign}
+            tone="positive"
+          />
+          <MetricCard
+            label="Pending Reconciliation"
+            value={stats.pendingCount}
+            deltaLabel="Awaiting wire / crypto TXID"
+            icon={Clock}
+            tone={stats.pendingCount > 0 ? "warning" : "default"}
+          />
+          <MetricCard
+            label="Unprovisioned Paid"
+            value={stats.unprovisionedPaidCount}
+            deltaLabel="Paid orders missing login"
+            icon={UserPlus}
+            tone={stats.unprovisionedPaidCount > 0 ? "warning" : "positive"}
+          />
+          <MetricCard
+            label="Refunded / Cancelled"
+            value={stats.refundedCount + stats.cancelledCount}
+            deltaLabel={`${stats.refundedCount} refunded · ${stats.cancelledCount} cancelled`}
+            icon={RotateCcw}
+            tone="default"
+          />
         </div>
-        {failed > 0 && (
-          <div className="rounded-lg border border-rose-500/30 bg-rose-50/50 p-3 dark:bg-rose-950/20">
-            <p className="flex items-center gap-2 text-sm font-medium text-rose-700 dark:text-rose-400">
-              <XCircle className="h-4 w-4" />{failed} failed order{failed === 1 ? "" : "s"} — reconcile with PSP or mark paid with verified TXID.
-            </p>
-          </div>
-        )}
+
         <DataTable
           columns={columns}
-          data={filteredOrders}
-          rowKey={(o) => o.id}
-          onRowClick={(o) => openPanel("order-detail", { id: o.id })}
-          searchableText={(o) => `${o.id} ${o.traderName} ${o.challenge} ${o.status} ${o.paymentProvider} ${o.txid ?? ""}`}
-          searchPlaceholder="Search orders, traders, or TXID…"
-          pageSize={15}
-          emptyTitle="No orders"
-          emptyDescription="No orders match the selected status filter."
+          data={filtered}
+          rowKey={(r) => r.id}
+          onRowClick={(r) => openPanel("order-detail", { id: r.id })}
+          searchableText={(r) => `${r.id} ${r.traderName} ${r.traderEmail} ${r.product} ${r.txid} ${r.method}`}
+          searchPlaceholder="Search order ID, trader, product, TXID…"
           toolbar={
-            <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as OrderFilterTab)}>
-              <TabsList>
-                <TabsTrigger value="all">All ({orders.length})</TabsTrigger>
-                <TabsTrigger value="paid">Paid ({paid})</TabsTrigger>
-                <TabsTrigger value="pending">Pending ({pending})</TabsTrigger>
-                <TabsTrigger value="failed">Failed ({failed})</TabsTrigger>
-                <TabsTrigger value="refunded">Refunded ({refunded})</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          }
-        />
-
-        {/* Mark Paid w/ TXID Dialog */}
-        <AlertDialog open={!!markPaidTarget} onOpenChange={(o) => { if (!o) { setMarkPaidTarget(null); setTxidInput(""); } }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Mark {markPaidTarget?.id} as Paid?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Enter the verified PSP settlement reference or on-chain transaction hash (TXID) for {markPaidTarget?.traderName} ({markPaidTarget ? formatCurrency(markPaidTarget.amount, markPaidTarget.currency) : ""}).
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="space-y-1.5">
-              <Label htmlFor="order-txid" className="text-xs">PSP Reference / TXID (required, min 4 chars)</Label>
-              <Input
-                id="order-txid"
-                value={txidInput}
-                onChange={(e) => setTxidInput(e.target.value)}
-                placeholder="e.g. 0x9f2a… or pi_3Qx89…"
-                className="font-mono text-xs"
-              />
-            </div>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction disabled={txidInput.trim().length < 4} onClick={handleConfirmMarkPaid}>
-                Confirm Paid
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {/* Issue Refund Dialog */}
-        <AlertDialog open={!!refundTarget} onOpenChange={(o) => { if (!o) { setRefundTarget(null); setRefundReason(""); } }}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Issue refund for {refundTarget?.id}?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Refunds {refundTarget ? formatCurrency(refundTarget.amount, refundTarget.currency) : ""} to {refundTarget?.traderName} via {refundTarget?.paymentProvider}. Logged to financial audit trail.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="space-y-1.5">
-              <Label htmlFor="order-refund-reason" className="text-xs">Refund Reason (required, min 5 chars)</Label>
-              <Input
-                id="order-refund-reason"
-                value={refundReason}
-                onChange={(e) => setRefundReason(e.target.value)}
-                placeholder="e.g. Duplicate charge / zero-trade cancellation within 14d"
-                className="text-xs"
-              />
-            </div>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={refundReason.trim().length < 5}
-                className="bg-rose-600 text-white hover:bg-rose-700"
-                onClick={handleConfirmRefund}
+            <div className="flex flex-wrap items-center gap-2">
+              <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+                <TabsList>
+                  <TabsTrigger value="all">All ({stats.totalCount})</TabsTrigger>
+                  <TabsTrigger value="paid">Paid ({stats.paidCount})</TabsTrigger>
+                  <TabsTrigger value="pending">Pending ({stats.pendingCount})</TabsTrigger>
+                  <TabsTrigger value="refunded">Refunded ({stats.refundedCount})</TabsTrigger>
+                  <TabsTrigger value="failed">Failed ({stats.failedCount})</TabsTrigger>
+                  <TabsTrigger value="cancelled">Cancelled ({stats.cancelledCount})</TabsTrigger>
+                </TabsList>
+              </Tabs>
+              <Select
+                value={methodFilter}
+                onValueChange={(v) => setMethodFilter(v as typeof methodFilter)}
               >
-                Issue Refund
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+                <SelectTrigger className="h-8 w-[145px] text-xs" aria-label="Filter by payment method">
+                  <SelectValue placeholder="All Methods" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Methods</SelectItem>
+                  {METHODS.map((m) => (
+                    <SelectItem key={m} value={m}>
+                      {m}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                size="sm"
+                variant={unprovisionedOnly ? "default" : "outline"}
+                className="h-8 text-xs"
+                onClick={() => setUnprovisionedOnly((v) => !v)}
+              >
+                Unprovisioned Only ({stats.unprovisionedPaidCount})
+              </Button>
+            </div>
+          }
+          emptyTitle="No orders match"
+          emptyDescription="Try a different status tab, payment method, or search term."
+        />
       </PageContent>
+
+      {/* Mark Paid dialog */}
+      <AlertDialog open={Boolean(markPaidTarget)} onOpenChange={(o) => !o && setMarkPaidTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark {markPaidTarget?.id} as paid?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Verify bank wire or crypto settlement for {markPaidTarget?.traderName} (
+              {markPaidTarget ? formatCurrency(markPaidTarget.amount, tenant.currency) : ""}).
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="order-txid" className="text-xs">Transaction ID / Bank Reference (required)</Label>
+            <Input
+              id="order-txid"
+              value={txidInput}
+              onChange={(e) => setTxidInput(e.target.value)}
+              placeholder="e.g. TX-9A4F21B8 or WIRE-2026-0881"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={!txidInput.trim()} onClick={handleMarkPaid}>
+              Confirm Payment
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Cancel Pending Order dialog */}
+      <AlertDialog open={Boolean(cancelTarget)} onOpenChange={(o) => !o && setCancelTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel pending order {cancelTarget?.id}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Void this unpaid checkout session for {cancelTarget?.traderName}. This action is recorded in the audit log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="order-cancel-reason" className="text-xs">Cancellation reason (required)</Label>
+            <Textarea
+              id="order-cancel-reason"
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              placeholder="e.g. Expired wire invoice — trader re-checked out via card."
+              className="min-h-[72px]"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Back</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!cancelReason.trim()}
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              onClick={handleCancelPending}
+            >
+              Cancel Order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Refund dialog */}
+      <AlertDialog open={Boolean(refundTarget)} onOpenChange={(o) => !o && setRefundTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Refund {refundTarget?.id}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Issue a full refund of{" "}
+              {refundTarget ? formatCurrency(refundTarget.amount, tenant.currency) : ""} to{" "}
+              {refundTarget?.traderName}. Associated unused trading accounts will be locked.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-1.5">
+            <Label htmlFor="order-refund-reason" className="text-xs">Refund reason (required)</Label>
+            <Textarea
+              id="order-refund-reason"
+              value={refundReason}
+              onChange={(e) => setRefundReason(e.target.value)}
+              placeholder="e.g. Duplicate purchase — no trades executed on account."
+              className="min-h-[72px]"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={!refundReason.trim()}
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              onClick={handleRefund}
+            >
+              Issue Refund
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

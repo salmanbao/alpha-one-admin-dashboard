@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   computeMirroredRiskPreview,
   formatDisplayCurrency,
@@ -24,13 +24,41 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { Activity, Copy, DollarSign, RotateCcw, ShieldCheck, TrendingUp } from "lucide-react";
+import {
+  Activity,
+  Copy,
+  DollarSign,
+  Download,
+  RotateCcw,
+  ShieldCheck,
+  TrendingUp,
+} from "lucide-react";
 import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { exportToCsv } from "@/lib/platform/export-utils";
 
 const MULTIPLIER_STEPS = [0.5, 1.0, 1.5, 2.0, 2.5];
 const LP_TARGETS: CopyMirrorTraderRule["lpTarget"][] = [
@@ -52,6 +80,10 @@ export function CopyMirroringPage() {
     () => 0,
   );
 
+  const [search, setSearch] = useState("");
+  const [lpFilter, setLpFilter] = useState<string>("all");
+  const [resetOpen, setResetOpen] = useState(false);
+
   const rules = useMemo(() => {
     void version;
     return readCopyMirrorRules();
@@ -70,6 +102,21 @@ export function CopyMirroringPage() {
       })),
     [rules],
   );
+
+  const visibleRules = useMemo(() => {
+    return enriched.filter((r) => {
+      if (lpFilter !== "all" && r.lpTarget !== lpFilter) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        return (
+          r.traderName.toLowerCase().includes(q) ||
+          r.accountId.toLowerCase().includes(q) ||
+          r.primaryStyle.toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [enriched, lpFilter, search]);
 
   const activeCount = enriched.filter((r) => r.enabled).length;
   const totalMirroredExposureUsd = enriched.reduce(
@@ -100,6 +147,34 @@ export function CopyMirroringPage() {
     });
   }, [enriched]);
 
+  const handleExportCsv = () => {
+    exportToCsv(
+      visibleRules,
+      [
+        { key: "trader", header: "Trader", value: (r) => r.traderName },
+        { key: "account", header: "Account ID", value: (r) => r.accountId },
+        { key: "style", header: "Style", value: (r) => r.primaryStyle },
+        { key: "enabled", header: "Active", value: (r) => (r.enabled ? "Yes" : "Paused") },
+        { key: "multiplier", header: "Multiplier", value: (r) => `${r.multiplier}x` },
+        { key: "lp", header: "LP Venue", value: (r) => r.lpTarget },
+        { key: "sharpe", header: "Sharpe", value: (r) => r.sharpe.toFixed(2) },
+        { key: "winRate", header: "Win Rate (%)", value: (r) => r.winRatePct },
+        { key: "exposure", header: "Mirrored Book ($)", value: (r) => Math.round(r.preview.mirroredExposureUsd) },
+        { key: "dailyVar", header: "Daily Risk Cap ($)", value: (r) => r.maxDailyRiskUsd },
+        { key: "riskPct", header: "VaR Util (%)", value: (r) => r.preview.riskUtilizationPct },
+      ],
+      `copy-mirroring-rules-${Date.now()}.csv`,
+    );
+    recordAudit({
+      action: "Exported A-Book copy-mirroring matrix CSV",
+      entity: "copy-mirror",
+      module: "trading",
+      summary: `Exported ${visibleRules.length} mirrored trader rule(s)`,
+      severity: "info",
+    });
+    toast({ title: "Copy-mirroring rules exported", description: `${visibleRules.length} rows exported.` });
+  };
+
   return (
     <Page>
       <PageHeader
@@ -107,21 +182,20 @@ export function CopyMirroringPage() {
         description="Automatically mirror high-Sharpe funded traders onto live liquidity provider books with per-trader multipliers and daily VaR caps."
         icon={Copy}
         actions={
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              resetCopyMirrorRules();
-              toast({
-                title: "Mirroring rules reset",
-                description: "Restored default A-Book copy-mirroring allocations.",
-              });
-            }}
-            className="gap-1.5 whitespace-nowrap"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            Reset Defaults
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={handleExportCsv} className="gap-1.5">
+              <Download className="h-3.5 w-3.5" /> Export CSV
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setResetOpen(true)}
+              className="gap-1.5 whitespace-nowrap"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Defaults
+            </Button>
+          </div>
         }
       />
 
@@ -218,13 +292,38 @@ export function CopyMirroringPage() {
         {/* Per-Trader Mirroring Controls */}
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Eligible A-Book Signal Traders</CardTitle>
-            <CardDescription className="text-xs">
-              Adjust lot multiplier, route to preferred LP bridge, or pause live mirroring immediately.
-            </CardDescription>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base">Eligible A-Book Signal Traders</CardTitle>
+                <CardDescription className="text-xs">
+                  Adjust lot multiplier, route to preferred LP bridge, or pause live mirroring immediately. Every change is audit-logged.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search trader or account…"
+                  className="h-8 w-44 text-xs"
+                />
+                <Select value={lpFilter} onValueChange={setLpFilter}>
+                  <SelectTrigger className="h-8 w-40 text-xs">
+                    <SelectValue placeholder="All LP Venues" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All LP Venues</SelectItem>
+                    {LP_TARGETS.map((lp) => (
+                      <SelectItem key={lp} value={lp}>
+                        {lp}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
           </CardHeader>
           <CardContent className="space-y-3">
-            {enriched.map((rule) => (
+            {visibleRules.map((rule) => (
               <div
                 key={rule.id}
                 data-testid={`copy-mirror-rule-${rule.id}`}
@@ -291,6 +390,14 @@ export function CopyMirroringPage() {
                         type="button"
                         onClick={() => {
                           updateCopyMirrorRule(rule.id, { multiplier: mult });
+                          recordAudit({
+                            action: "Updated A-Book copy-mirror multiplier",
+                            entity: "copy-mirror",
+                            entityId: rule.accountId,
+                            module: "trading",
+                            summary: `${rule.traderName} (${rule.accountId}) multiplier changed to ${mult}x on ${rule.lpTarget}`,
+                            severity: mult >= 2 ? "warning" : "info",
+                          });
                           toast({
                             title: `Updated ${rule.traderName} multiplier`,
                             description: `A-Book mirror ratio set to ${mult}x on ${rule.lpTarget}.`,
@@ -308,32 +415,54 @@ export function CopyMirroringPage() {
                     ))}
                   </div>
 
-                  {/* LP Selector */}
-                  <select
-                    aria-label={`Liquidity venue for ${rule.traderName}`}
+                  {/* Shadcn LP Selector */}
+                  <Select
                     value={rule.lpTarget}
-                    onChange={(e) => {
-                      const nextLp = e.target.value as CopyMirrorTraderRule["lpTarget"];
-                      updateCopyMirrorRule(rule.id, { lpTarget: nextLp });
+                    onValueChange={(nextLp) => {
+                      const typedLp = nextLp as CopyMirrorTraderRule["lpTarget"];
+                      updateCopyMirrorRule(rule.id, { lpTarget: typedLp });
+                      recordAudit({
+                        action: "Rerouted A-Book copy-mirror liquidity venue",
+                        entity: "copy-mirror",
+                        entityId: rule.accountId,
+                        module: "trading",
+                        summary: `${rule.traderName} (${rule.accountId}) routed to ${typedLp}`,
+                        severity: "info",
+                      });
                       toast({
                         title: `Rerouted ${rule.traderName}`,
-                        description: `Mirrored fills routed to ${nextLp}.`,
+                        description: `Mirrored fills routed to ${typedLp}.`,
                       });
                     }}
-                    className="h-8 rounded-md border bg-background px-2 text-xs font-medium text-foreground"
                   >
-                    {LP_TARGETS.map((lp) => (
-                      <option key={lp} value={lp}>
-                        {lp}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      aria-label={`Liquidity venue for ${rule.traderName}`}
+                      className="h-8 w-[148px] text-xs font-medium"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {LP_TARGETS.map((lp) => (
+                        <SelectItem key={lp} value={lp}>
+                          {lp}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
 
                   <div className="flex items-center gap-2">
                     <Switch
                       checked={rule.enabled}
                       onCheckedChange={(enabled) => {
                         updateCopyMirrorRule(rule.id, { enabled });
+                        recordAudit({
+                          action: enabled ? "Resumed A-Book copy-mirroring" : "Paused A-Book copy-mirroring",
+                          entity: "copy-mirror",
+                          entityId: rule.accountId,
+                          module: "trading",
+                          summary: `${rule.traderName} (${rule.accountId}) mirroring ${enabled ? `resumed at ${rule.multiplier}x` : "paused (B-Book fallback)"}`,
+                          severity: "warning",
+                        });
                         toast({
                           title: enabled
                             ? `Resumed mirroring ${rule.traderName}`
@@ -352,6 +481,39 @@ export function CopyMirroringPage() {
           </CardContent>
         </Card>
       </PageContent>
+
+      <AlertDialog open={resetOpen} onOpenChange={setResetOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset A-Book copy-mirroring allocations?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This restores default multipliers, liquidity venues, and active states for all mirrored signal traders.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                resetCopyMirrorRules();
+                recordAudit({
+                  action: "Reset A-Book copy-mirroring rules to defaults",
+                  entity: "copy-mirror",
+                  module: "trading",
+                  summary: "Restored default A-Book copy-mirroring multipliers and LP assignments",
+                  severity: "warning",
+                });
+                toast({
+                  title: "Mirroring rules reset",
+                  description: "Restored default A-Book copy-mirroring allocations.",
+                });
+                setResetOpen(false);
+              }}
+            >
+              Reset Defaults
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

@@ -17,12 +17,16 @@
  */
 
 import { useState, useCallback, useMemo } from "react";
+import { z } from "zod";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { getTenantPositions } from "@/lib/platform/mock-data";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
+import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -34,13 +38,16 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import { Pause, CheckCircle2, XCircle, AlertTriangle, PlayCircle } from "lucide-react";
+import { Pause, CheckCircle2, XCircle, AlertTriangle, PlayCircle, Download, Clock } from "lucide-react";
 import {
   useCrossAppPauses,
   type PauseRecord,
 } from "@/lib/platform/cross-app-intake";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import { recordAudit } from "@/lib/audit";
+import { reenableAccount } from "@/modules/trading/account-state-store";
+
+const resumedMapSchema = z.record(z.string(), z.string());
 
 const MAX_PAUSE_DAYS = 14;
 type StatusTab = "all" | "pending" | "approved" | "rejected";
@@ -70,7 +77,11 @@ export function AccountPausesPage() {
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [statusTab, setStatusTab] = useState<StatusTab>("all");
-  const [resumedIds, setResumedIds] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState("");
+  const resumedSlot = `trading-account-pauses-resumed:${tenantId}`;
+  const [resumedIds, setResumedIds] = useState<Record<string, string>>(() =>
+    loadDemoState(resumedSlot, resumedMapSchema, {}),
+  );
 
   const positions = useMemo(() => getTenantPositions(tenantId), [tenantId]);
   const openPosCountByAccount = useCallback(
@@ -135,7 +146,12 @@ export function AccountPausesPage() {
 
   const handleResumeEarly = (record: PauseRecord) => {
     const nowIso = new Date().toISOString();
-    setResumedIds((prev) => ({ ...prev, [record.id]: nowIso }));
+    setResumedIds((prev) => {
+      const next = { ...prev, [record.id]: nowIso };
+      saveDemoState(resumedSlot, next);
+      return next;
+    });
+    reenableAccount(record.accountId, record.accountLogin ?? record.accountId);
     emitLifecycle({
       entity: { kind: "account", id: record.accountId },
       name: "account.re-enabled",
@@ -208,8 +224,46 @@ export function AccountPausesPage() {
   const pendingCount = records.filter((r) => r.status === "pending").length;
   const approvedCount = records.filter((r) => r.status === "approved").length;
   const rejectedCount = records.filter((r) => r.status === "rejected").length;
-  const filteredRecords =
-    statusTab === "all" ? records : records.filter((r) => r.status === statusTab);
+  const guardrailBlockedCount = records.filter(
+    (r) =>
+      r.status === "pending" &&
+      (openPosCountByAccount(r.accountId) > 0 || r.days > MAX_PAUSE_DAYS),
+  ).length;
+  const filteredRecords = records.filter((r) => {
+    if (statusTab !== "all" && r.status !== statusTab) return false;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      return (
+        r.traderName.toLowerCase().includes(q) ||
+        (r.accountLogin ?? r.accountId).toLowerCase().includes(q)
+      );
+    }
+    return true;
+  });
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      filteredRecords,
+      [
+        { key: "id", header: "Request ID", value: (r) => r.id },
+        { key: "trader", header: "Trader", value: (r) => r.traderName },
+        { key: "account", header: "Account", value: (r) => r.accountLogin ?? r.accountId },
+        { key: "days", header: "Days", value: (r) => r.days },
+        { key: "until", header: "Until", value: (r) => r.until },
+        { key: "status", header: "Status", value: (r) => (resumedIds[r.id] ? "resumed_early" : r.status) },
+        { key: "reason", header: "Reason", value: (r) => r.reason ?? "" },
+      ],
+      `account-pauses-${tenantId}-${Date.now()}.csv`,
+    );
+    recordAudit({
+      action: "Exported account pause requests CSV",
+      entity: "account",
+      module: "trading",
+      summary: `Exported ${filteredRecords.length} account pause record(s)`,
+      severity: "info",
+    });
+    toast({ title: "Pause queue exported", description: `${filteredRecords.length} rows exported.` });
+  };
 
   /* ----- Render ----- */
 
@@ -219,13 +273,33 @@ export function AccountPausesPage() {
         title="Account Pause Requests"
         description="Review trader vacation-mode requests (max 14 days) — approval freezes the account's day counters until the pause ends"
         icon={Pause}
+        actions={
+          <Button size="sm" variant="outline" onClick={handleExportCsv} className="gap-1.5">
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </Button>
+        }
       />
       <PageContent>
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <MetricCard label="Pending Review" value={pendingCount} icon={Clock} tone={pendingCount > 0 ? "warning" : "default"} />
+          <MetricCard label="Approved Pauses" value={approvedCount} icon={CheckCircle2} tone="positive" />
+          <MetricCard label="Guardrail Blocked" value={guardrailBlockedCount} icon={AlertTriangle} tone={guardrailBlockedCount > 0 ? "negative" : "default"} />
+          <MetricCard label="Rejected" value={rejectedCount} icon={XCircle} />
+        </div>
+
         {/* Source badge & status tabs */}
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          <p className="text-xs text-muted-foreground">
-            Policy: max {MAX_PAUSE_DAYS}-day pause cap · flat-position guardrail enforced before approval
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search trader or login…"
+              className="h-8 w-52 text-xs text-foreground"
+            />
+            <span className="text-xs text-muted-foreground">
+              Max {MAX_PAUSE_DAYS}d cap · flat-position guardrail active
+            </span>
+          </div>
           <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as StatusTab)}>
             <TabsList>
               <TabsTrigger value="all">All ({records.length})</TabsTrigger>

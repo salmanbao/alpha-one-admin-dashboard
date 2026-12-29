@@ -20,7 +20,18 @@ import { StatusBadge } from "@/components/platform/status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { toast } from "@/hooks/use-toast";
 import { recordAudit } from "@/lib/audit";
 import {
@@ -57,6 +68,8 @@ export function DataJobsPage() {
   const tid = runtime.tenant?.id ?? "tenant-alpha";
   const { jobs } = useDataJobsStore();
   const [filterDir, setFilterDir] = React.useState<"all" | DataJobRecord["direction"]>("all");
+  const [search, setSearch] = React.useState("");
+  const [rollbackTarget, setRollbackTarget] = React.useState<DataJobRecord | null>(null);
   const [nowMs, setNowMs] = React.useState<number>(() => Date.now());
 
   React.useEffect(() => {
@@ -71,10 +84,19 @@ export function DataJobsPage() {
 
   const visibleJobs = React.useMemo(
     () =>
-      filterDir === "all"
-        ? tenantJobs
-        : tenantJobs.filter((j) => j.direction === filterDir),
-    [tenantJobs, filterDir],
+      tenantJobs.filter((j) => {
+        if (filterDir !== "all" && j.direction !== filterDir) return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          return (
+            j.title.toLowerCase().includes(q) ||
+            j.fileName.toLowerCase().includes(q) ||
+            j.actor.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      }),
+    [tenantJobs, filterDir, search],
   );
 
   const activeJobs = tenantJobs.filter((j) => j.status === "queued" || j.status === "processing").length;
@@ -200,25 +222,33 @@ export function DataJobsPage() {
           <MetricCard label="Rows Processed" value={totalProcessedRows.toLocaleString()} />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              ["all", "All Jobs"],
-              ["export", "Exports"],
-              ["import", "Imports"],
-              ["dsar", "GDPR DSAR Packs"],
-              ["cohort_sync", "Cohort Syncs"],
-            ] as const
-          ).map(([id, label]) => (
-            <Button
-              key={id}
-              size="sm"
-              variant={filterDir === id ? "default" : "outline"}
-              onClick={() => setFilterDir(id)}
-            >
-              {label}
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                ["all", "All Jobs"],
+                ["export", "Exports"],
+                ["import", "Imports"],
+                ["dsar", "GDPR DSAR Packs"],
+                ["cohort_sync", "Cohort Syncs"],
+              ] as const
+            ).map(([id, label]) => (
+              <Button
+                key={id}
+                size="sm"
+                variant={filterDir === id ? "default" : "outline"}
+                onClick={() => setFilterDir(id)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search job title, file, actor…"
+            className="h-8 w-56 text-xs"
+          />
         </div>
 
         <div className="space-y-3">
@@ -282,14 +312,34 @@ export function DataJobsPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => updateDataJob(job.id, (c) => ({ ...c, status: "paused" }))}
+                              onClick={() => {
+                                updateDataJob(job.id, (c) => ({ ...c, status: "paused" }));
+                                recordAudit({
+                                  action: "Paused background data job",
+                                  entity: "data-job",
+                                  entityId: job.id,
+                                  module: "trading",
+                                  summary: `Paused ${job.title} at ${job.progressPct}%`,
+                                  severity: "info",
+                                });
+                              }}
                             >
                               <Pause className="me-1.5 h-3.5 w-3.5" /> Pause
                             </Button>
                             <Button
                               size="sm"
                               variant="ghost"
-                              onClick={() => updateDataJob(job.id, (c) => ({ ...c, status: "cancelled" }))}
+                              onClick={() => {
+                                updateDataJob(job.id, (c) => ({ ...c, status: "cancelled" }));
+                                recordAudit({
+                                  action: "Cancelled background data job",
+                                  entity: "data-job",
+                                  entityId: job.id,
+                                  module: "trading",
+                                  summary: `Cancelled ${job.title} (${job.fileName})`,
+                                  severity: "warning",
+                                });
+                              }}
                             >
                               <XCircle className="me-1.5 h-3.5 w-3.5" /> Cancel
                             </Button>
@@ -298,7 +348,17 @@ export function DataJobsPage() {
                         {job.status === "paused" && (
                           <Button
                             size="sm"
-                            onClick={() => updateDataJob(job.id, (c) => ({ ...c, status: "processing" }))}
+                            onClick={() => {
+                              updateDataJob(job.id, (c) => ({ ...c, status: "processing" }));
+                              recordAudit({
+                                action: "Resumed background data job",
+                                entity: "data-job",
+                                entityId: job.id,
+                                module: "trading",
+                                summary: `Resumed ${job.title}`,
+                                severity: "info",
+                              });
+                            }}
                           >
                             <Play className="me-1.5 h-3.5 w-3.5" /> Resume
                           </Button>
@@ -307,13 +367,21 @@ export function DataJobsPage() {
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() =>
+                            onClick={() => {
                               updateDataJob(job.id, (c) => ({
                                 ...c,
                                 status: "queued",
                                 progressPct: 10,
-                              }))
-                            }
+                              }));
+                              recordAudit({
+                                action: "Retried background data job",
+                                entity: "data-job",
+                                entityId: job.id,
+                                module: "trading",
+                                summary: `Re-queued ${job.title} for execution`,
+                                severity: "info",
+                              });
+                            }}
                           >
                             <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Retry
                           </Button>
@@ -326,6 +394,14 @@ export function DataJobsPage() {
                                 variant="outline"
                                 onClick={() => {
                                   refreshSignedDownloadUrl(job.id);
+                                  recordAudit({
+                                    action: "Refreshed signed artifact download URL",
+                                    entity: "data-job",
+                                    entityId: job.id,
+                                    module: "trading",
+                                    summary: `Issued fresh 15-minute signed link for ${job.fileName}`,
+                                    severity: "info",
+                                  });
                                   toast({
                                     title: "Signed download URL refreshed",
                                     description: "New 15-minute expiring token issued.",
@@ -345,7 +421,7 @@ export function DataJobsPage() {
                           <Button
                             size="sm"
                             variant="destructive"
-                            onClick={() => handleRollbackImport(job)}
+                            onClick={() => setRollbackTarget(job)}
                           >
                             <RotateCcw className="me-1.5 h-3.5 w-3.5" /> Rollback Snapshot
                           </Button>
@@ -388,6 +464,30 @@ export function DataJobsPage() {
           )}
         </div>
       </PageContent>
+
+      <AlertDialog open={Boolean(rollbackTarget)} onOpenChange={(o) => !o && setRollbackTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Roll back import snapshot · {rollbackTarget?.title}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This reverts {rollbackTarget?.totalRows.toLocaleString()} imported records using the 30-day rollback snapshot and records a critical audit log entry.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              onClick={() => {
+                if (!rollbackTarget) return;
+                handleRollbackImport(rollbackTarget);
+                setRollbackTarget(null);
+              }}
+            >
+              Confirm Rollback
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }

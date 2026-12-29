@@ -60,6 +60,13 @@ import { useDetailOverlay } from "@/components/platform/detail-overlay";
 import { openViewInNewTab } from "@/lib/platform/view-links";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { exportToCsv, type ExportColumn } from "@/lib/platform/export-utils";
@@ -1089,19 +1096,32 @@ function StitchNativeSelect({ value, onChange, options, width }: {
   options: { value: string; label: string }[];
   width?: string;
 }) {
+  const EMPTY_SENTINEL = "__empty__";
+  const normalizedValue = value === "" ? EMPTY_SENTINEL : value;
   return (
-    <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={cn(
-        "h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none transition-colors hover:bg-muted/60 focus:ring-1 focus:ring-primary",
-        width ?? "w-36",
-      )}
+    <Select
+      value={normalizedValue}
+      onValueChange={(next) => onChange(next === EMPTY_SENTINEL ? "" : next)}
     >
-      {options.map((o) => (
-        <option key={o.value} value={o.value}>{o.label}</option>
-      ))}
-    </select>
+      <SelectTrigger
+        className={cn(
+          "h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm",
+          width ?? "w-36",
+        )}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => {
+          const itemVal = o.value === "" ? EMPTY_SENTINEL : o.value;
+          return (
+            <SelectItem key={itemVal} value={itemVal}>
+              {o.label}
+            </SelectItem>
+          );
+        })}
+      </SelectContent>
+    </Select>
   );
 }
 

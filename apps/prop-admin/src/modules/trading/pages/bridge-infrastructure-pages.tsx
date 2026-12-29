@@ -23,6 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import {
   Server,
@@ -813,32 +820,53 @@ export function ServerCatalogPage() {
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Phase</Label>
-                  <select value={bgPhase} onChange={(e) => setBgPhase(e.target.value as BrokerGroupMapping["phase"])} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                    <option value="Phase 1">Phase 1</option>
-                    <option value="Phase 2">Phase 2</option>
-                    <option value="Funded">Funded</option>
-                  </select>
+                  <Select
+                    value={bgPhase}
+                    onValueChange={(v) => setBgPhase(v as BrokerGroupMapping["phase"])}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Phase 1">Phase 1</SelectItem>
+                      <SelectItem value="Phase 2">Phase 2</SelectItem>
+                      <SelectItem value="Funded">Funded</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <Label className="text-xs">Platform</Label>
-                  <select value={bgPlatform} onChange={(e) => setBgPlatform(e.target.value as BrokerGroupMapping["platform"])} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                    <option value="MT5">MT5</option>
-                    <option value="MT4">MT4</option>
-                    <option value="cTrader">cTrader</option>
-                    <option value="TradeLocker">TradeLocker</option>
-                    <option value="Match-Trader">Match-Trader</option>
-                    <option value="DXTrade">DXTrade</option>
-                  </select>
+                  <Select
+                    value={bgPlatform}
+                    onValueChange={(v) => setBgPlatform(v as BrokerGroupMapping["platform"])}
+                  >
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MT5">MT5</SelectItem>
+                      <SelectItem value="MT4">MT4</SelectItem>
+                      <SelectItem value="cTrader">cTrader</SelectItem>
+                      <SelectItem value="TradeLocker">TradeLocker</SelectItem>
+                      <SelectItem value="Match-Trader">Match-Trader</SelectItem>
+                      <SelectItem value="DXTrade">DXTrade</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Server</Label>
-                  <select value={bgServer} onChange={(e) => setBgServer(e.target.value)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                    {store.servers.map((s) => (
-                      <option key={s.id} value={s.name}>{s.name}</option>
-                    ))}
-                  </select>
+                  <Select value={bgServer} onValueChange={setBgServer}>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {store.servers.map((s) => (
+                        <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="space-y-1">
@@ -886,14 +914,22 @@ export function ServerCatalogPage() {
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="srv-plat" className="text-xs">Platform</Label>
-                  <select id="srv-plat" value={srvPlatform} onChange={(e) => setSrvPlatform(e.target.value as BridgeServer["platform"])} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                    <option value="MT5">MT5</option>
-                    <option value="MT4">MT4</option>
-                    <option value="DXTrade">DXTrade</option>
-                    <option value="cTrader">cTrader</option>
-                    <option value="TradeLocker">TradeLocker</option>
-                    <option value="Match-Trader">Match-Trader</option>
-                  </select>
+                  <Select
+                    value={srvPlatform}
+                    onValueChange={(v) => setSrvPlatform(v as BridgeServer["platform"])}
+                  >
+                    <SelectTrigger id="srv-plat" className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="MT5">MT5</SelectItem>
+                      <SelectItem value="MT4">MT4</SelectItem>
+                      <SelectItem value="DXTrade">DXTrade</SelectItem>
+                      <SelectItem value="cTrader">cTrader</SelectItem>
+                      <SelectItem value="TradeLocker">TradeLocker</SelectItem>
+                      <SelectItem value="Match-Trader">Match-Trader</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
               <div className="space-y-1">
@@ -913,19 +949,35 @@ export function ServerCatalogPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <Label htmlFor="srv-route" className="text-xs">Book Routing</Label>
-                  <select id="srv-route" value={srvRouting} onChange={(e) => setSrvRouting(e.target.value as BookRoutingMode)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                    <option value="A-Book (STP)">A-Book (STP)</option>
-                    <option value="B-Book (Internal)">B-Book (Internal)</option>
-                    <option value="Hybrid Threshold">Hybrid Threshold</option>
-                  </select>
+                  <Select
+                    value={srvRouting}
+                    onValueChange={(v) => setSrvRouting(v as BookRoutingMode)}
+                  >
+                    <SelectTrigger id="srv-route" className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="A-Book (STP)">A-Book (STP)</SelectItem>
+                      <SelectItem value="B-Book (Internal)">B-Book (Internal)</SelectItem>
+                      <SelectItem value="Hybrid Threshold">Hybrid Threshold</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="srv-status" className="text-xs">Node Status</Label>
-                  <select id="srv-status" value={srvStatus} onChange={(e) => setSrvStatus(e.target.value as ServerStatus)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                    <option value="online">Online</option>
-                    <option value="degraded">Degraded</option>
-                    <option value="offline">Offline</option>
-                  </select>
+                  <Select
+                    value={srvStatus}
+                    onValueChange={(v) => setSrvStatus(v as ServerStatus)}
+                  >
+                    <SelectTrigger id="srv-status" className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="online">Online</SelectItem>
+                      <SelectItem value="degraded">Degraded</SelectItem>
+                      <SelectItem value="offline">Offline</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -946,11 +998,19 @@ export function ServerCatalogPage() {
             <div className="space-y-3 py-1">
               <div className="space-y-1">
                 <Label htmlFor="route-mode" className="text-xs">Book Routing Mode</Label>
-                <select id="route-mode" value={routingMode} onChange={(e) => setRoutingMode(e.target.value as BookRoutingMode)} className="h-8 w-full rounded-md border bg-background px-2 text-xs">
-                  <option value="A-Book (STP)">A-Book (STP)</option>
-                  <option value="B-Book (Internal)">B-Book (Internal)</option>
-                  <option value="Hybrid Threshold">Hybrid Threshold</option>
-                </select>
+                <Select
+                  value={routingMode}
+                  onValueChange={(v) => setRoutingMode(v as BookRoutingMode)}
+                >
+                  <SelectTrigger id="route-mode" className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="A-Book (STP)">A-Book (STP)</SelectItem>
+                    <SelectItem value="B-Book (Internal)">B-Book (Internal)</SelectItem>
+                    <SelectItem value="Hybrid Threshold">Hybrid Threshold</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">

@@ -57,6 +57,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { exportToCsv } from "@/lib/platform/export-utils";
@@ -100,6 +107,16 @@ export function AddAccountStitchPage() {
   const { navigate } = usePlatform();
   const [step, setStep] = React.useState(0);
   const [welcome, setWelcome] = React.useState(true);
+  const [email, setEmail] = React.useState("elena@example.com");
+  const [fullName, setFullName] = React.useState("Elena Althaus");
+  const [challengeType, setChallengeType] = React.useState("2-Phase Standard (2 phases)");
+  const [challengePhase, setChallengePhase] = React.useState("Phase 1 — Evaluation");
+  const [firmSplitPct, setFirmSplitPct] = React.useState(20);
+  const [payoutFrequency, setPayoutFrequency] = React.useState("Weekly");
+  const [initialBalance, setInitialBalance] = React.useState(100000);
+  const [brokerType, setBrokerType] = React.useState("MT5");
+  const [kycStatus, setKycStatus] = React.useState("Pending verification");
+  const [docType, setDocType] = React.useState("Passport");
   const [templateOpen, setTemplateOpen] = React.useState(false);
   const [selectedTemplate, setSelectedTemplate] = React.useState("2-Phase $100K Standard");
   const [previewTemplate, setPreviewTemplate] = React.useState<string | null>(null);
@@ -107,11 +124,49 @@ export function AddAccountStitchPage() {
   const [uploadName, setUploadName] = React.useState<string | null>(null);
   const [draftSavedAt, setDraftSavedAt] = React.useState<string | null>(null);
 
+  const applyTemplatePreset = (templateName: string) => {
+    if (templateName.includes("1-Phase")) {
+      setChallengeType("1-Phase Turbo (1 phase)");
+      setChallengePhase("Phase 1 — Evaluation");
+      setInitialBalance(50000);
+      setFirmSplitPct(15);
+    } else if (templateName.includes("Instant")) {
+      setChallengeType("Instant Funded");
+      setChallengePhase("Funded — Live");
+      setInitialBalance(25000);
+      setFirmSplitPct(20);
+    } else {
+      setChallengeType("2-Phase Standard (2 phases)");
+      setChallengePhase("Phase 1 — Evaluation");
+      setInitialBalance(100000);
+      setFirmSplitPct(20);
+    }
+  };
+
   const saveWizardDraft = () => {
     const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     setDraftSavedAt(stamp);
     try {
-      window.localStorage.setItem("pfaas:add-account-draft", JSON.stringify({ step, welcome, selectedTemplate, uploadName, savedAt: stamp }));
+      window.localStorage.setItem(
+        "pfaas:add-account-draft",
+        JSON.stringify({
+          step,
+          welcome,
+          email,
+          fullName,
+          challengeType,
+          challengePhase,
+          firmSplitPct,
+          payoutFrequency,
+          initialBalance,
+          brokerType,
+          kycStatus,
+          docType,
+          selectedTemplate,
+          uploadName,
+          savedAt: stamp,
+        }),
+      );
     } catch { /* ignore */ }
     toast({ title: "Draft saved", description: `Saved at ${stamp} — resume any time.` });
   };
@@ -154,8 +209,8 @@ export function AddAccountStitchPage() {
           <div className="space-y-4">
             <div><h2 className="font-serif text-lg font-bold text-foreground">User Information</h2><p className="text-xs text-muted-foreground">The trader identity behind this account</p></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Email"><Input className="stitch-input" type="email" placeholder="elena@example.com" /></Field>
-              <Field label="Full Name"><Input className="stitch-input" placeholder="Elena Althaus" /></Field>
+              <Field label="Email"><Input className="stitch-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="elena@example.com" /></Field>
+              <Field label="Full Name"><Input className="stitch-input" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Elena Althaus" /></Field>
             </div>
             <label className="flex w-fit items-center justify-between gap-3 rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Send welcome email automatically<Switch checked={welcome} onCheckedChange={setWelcome} /></label>
           </div>
@@ -169,17 +224,31 @@ export function AddAccountStitchPage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Challenge Type">
-                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>2-Phase Standard (2 phases)</option><option>1-Phase Turbo (1 phase)</option><option>Instant Funded</option></select>
+                <Select value={challengeType} onValueChange={setChallengeType}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="2-Phase Standard (2 phases)">2-Phase Standard (2 phases)</SelectItem>
+                    <SelectItem value="1-Phase Turbo (1 phase)">1-Phase Turbo (1 phase)</SelectItem>
+                    <SelectItem value="Instant Funded">Instant Funded</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
               <Field label="Phase">
-                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Phase 1 — Evaluation</option><option>Phase 2 — Verification</option></select>
+                <Select value={challengePhase} onValueChange={setChallengePhase}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Phase 1 — Evaluation">Phase 1 — Evaluation</SelectItem>
+                    <SelectItem value="Phase 2 — Verification">Phase 2 — Verification</SelectItem>
+                    <SelectItem value="Funded — Live">Funded — Live</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
             </div>
             <div className="rounded-xl bg-muted/40 p-4">
               <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Phase defaults</p>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <StitchDetailRow label="Account Size" value="$100,000" />
-                <StitchDetailRow label="Profit Target" value="10%" />
+                <StitchDetailRow label="Account Size" value={money(initialBalance)} />
+                <StitchDetailRow label="Profit Target" value={challengeType.includes("Instant") ? "None" : "10%"} />
                 <StitchDetailRow label="Max Drawdown" value="10%" />
                 <StitchDetailRow label="Daily Drawdown" value="5%" />
               </div>
@@ -191,19 +260,37 @@ export function AddAccountStitchPage() {
           <div className="space-y-4">
             <div><h2 className="font-serif text-lg font-bold text-foreground">Account Configuration</h2><p className="text-xs text-muted-foreground">Economics and broker platform</p></div>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Profit Split %"><Input className="stitch-input" type="number" defaultValue={20} /><span className="text-[10px] text-muted-foreground">Trader keeps 80%, firm 20%</span></Field>
-              <Field label="Payout Frequency">
-                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Weekly</option><option>Bi-Weekly</option><option>Monthly</option></select>
+              <Field label="Firm Profit Split %">
+                <Input className="stitch-input" type="number" min={0} max={50} value={firmSplitPct} onChange={(e) => setFirmSplitPct(Math.max(0, Math.min(50, Number(e.target.value) || 0)))} />
+                <span className="text-[10px] text-muted-foreground">Trader keeps {100 - firmSplitPct}%, firm {firmSplitPct}%</span>
               </Field>
-              <Field label="Initial Balance USD"><Input className="stitch-input" type="number" defaultValue={100000} /></Field>
+              <Field label="Payout Frequency">
+                <Select value={payoutFrequency} onValueChange={setPayoutFrequency}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Weekly">Weekly</SelectItem>
+                    <SelectItem value="Bi-Weekly">Bi-Weekly</SelectItem>
+                    <SelectItem value="Monthly">Monthly</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+              <Field label="Initial Balance USD"><Input className="stitch-input" type="number" min={5000} step={5000} value={initialBalance} onChange={(e) => setInitialBalance(Math.max(1000, Number(e.target.value) || 10000))} /></Field>
               <Field label="Broker Type">
-                <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>MT5</option><option>DXTrade</option></select>
+                <Select value={brokerType} onValueChange={setBrokerType}>
+                  <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="MT5">MT5</SelectItem>
+                    <SelectItem value="cTrader">cTrader</SelectItem>
+                    <SelectItem value="DXTrade">DXTrade</SelectItem>
+                    <SelectItem value="TradeLocker">TradeLocker</SelectItem>
+                  </SelectContent>
+                </Select>
               </Field>
             </div>
             {bridgeError ? (
               <div className="rounded-xl bg-destructive/50 p-4">
                 <p className="flex items-center gap-2 text-xs font-bold text-destructive"><PortalIconSafe name="error" /> Bridge provisioning failed</p>
-                <p className="mt-1 text-xs text-muted-foreground">The MT5 bridge rejected the provisioning request (timeout after 30s). The account was NOT created — retry or choose a different server group.</p>
+                <p className="mt-1 text-xs text-muted-foreground">The {brokerType} bridge rejected the provisioning request (timeout after 30s). The account was NOT created — retry or choose a different server group.</p>
                 <div className="mt-2 flex gap-2">
                   <StitchButton variant="surface" icon="refresh" onClick={() => setBridgeError(false)}>Retry</StitchButton>
                   <StitchButton variant="ghost" onClick={() => setBridgeError(false)}>Dismiss</StitchButton>
@@ -217,10 +304,25 @@ export function AddAccountStitchPage() {
           <div className="space-y-4">
             <div><h2 className="font-serif text-lg font-bold text-foreground">KYC Status</h2><p className="text-xs text-muted-foreground">Initial verification state</p></div>
             <Field label="Initial KYC Status">
-              <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Pending verification</option><option>Skip KYC</option></select>
+              <Select value={kycStatus} onValueChange={setKycStatus}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Pending verification">Pending verification</SelectItem>
+                  <SelectItem value="Pre-verified">Pre-verified</SelectItem>
+                  <SelectItem value="Skip KYC">Skip KYC</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Document Type">
-              <select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Passport</option><option>Driver's License</option><option>National ID</option><option>Residence Permit</option></select>
+              <Select value={docType} onValueChange={setDocType}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Passport">Passport</SelectItem>
+                  <SelectItem value="Driver's License">Driver&apos;s License</SelectItem>
+                  <SelectItem value="National ID">National ID</SelectItem>
+                  <SelectItem value="Residence Permit">Residence Permit</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
             <label
               className={cn(
@@ -242,17 +344,17 @@ export function AddAccountStitchPage() {
           <div className="space-y-4">
             <div><h2 className="font-serif text-lg font-bold text-foreground">Review & Create</h2><p className="text-xs text-muted-foreground">Confirm everything before provisioning</p></div>
             <div className="grid gap-2 sm:grid-cols-2">
-              <StitchDetailRow label="Email" value="elena@example.com" />
-              <StitchDetailRow label="Full Name" value="Elena Althaus" />
-              <StitchDetailRow label="Challenge Type" value="2-Phase Standard" />
-              <StitchDetailRow label="Phase" value="Phase 1 — Evaluation" />
-              <StitchDetailRow label="Account Size" value="$100,000" />
-              <StitchDetailRow label="Profit Split" value="80 / 20" />
-              <StitchDetailRow label="Payout Frequency" value="Weekly" />
-              <StitchDetailRow label="Initial Balance" value="$100,000" />
-              <StitchDetailRow label="Broker Type" value="MT5" />
-              <StitchDetailRow label="KYC Status" value="Pending verification" />
-              <StitchDetailRow label="Document Type" value="Passport" />
+              <StitchDetailRow label="Email" value={email || "—"} />
+              <StitchDetailRow label="Full Name" value={fullName || "—"} />
+              <StitchDetailRow label="Challenge Type" value={challengeType} />
+              <StitchDetailRow label="Phase" value={challengePhase} />
+              <StitchDetailRow label="Account Size" value={money(initialBalance)} />
+              <StitchDetailRow label="Profit Split" value={`${100 - firmSplitPct} / ${firmSplitPct}`} />
+              <StitchDetailRow label="Payout Frequency" value={payoutFrequency} />
+              <StitchDetailRow label="Initial Balance" value={money(initialBalance)} />
+              <StitchDetailRow label="Broker Type" value={brokerType} />
+              <StitchDetailRow label="KYC Status" value={kycStatus} />
+              <StitchDetailRow label="Document Type" value={docType} />
             </div>
             <div className="rounded-xl border-s-4 border-primary bg-primary/40 p-4">
               <p className="flex items-center gap-2 text-xs font-bold text-primary"><PortalIconSafe name="verified" /> Ready to provision</p>
@@ -270,7 +372,17 @@ export function AddAccountStitchPage() {
         </div>
         <span className="text-xs font-semibold text-muted-foreground">Step {step + 1} of 5</span>
         {step < 4 ? (
-          <StitchButton variant="primary" onClick={() => { if (step === 2 && !bridgeError) setBridgeError(true); else { setBridgeError(false); setStep((s) => Math.min(4, s + 1)); } }}>
+          <StitchButton
+            variant="primary"
+            onClick={() => {
+              if (step === 0 && (!email.trim() || !fullName.trim())) {
+                toast({ title: "Trader identity required", description: "Enter both email and full name to continue.", variant: "destructive" });
+                return;
+              }
+              setBridgeError(false);
+              setStep((s) => Math.min(4, s + 1));
+            }}
+          >
             Next
           </StitchButton>
         ) : (
@@ -281,10 +393,18 @@ export function AddAccountStitchPage() {
               name: "provisioning.dispatched",
               actor: "prop-admin",
               key: `wizard-${now}`,
-              payload: { accountName: "New account", source: "add-account-wizard" },
+              payload: { accountName: fullName.trim() || "New account", brokerType, initialBalance, source: "add-account-wizard" },
             });
-            recordAudit({ action: "Dispatched account provisioning", entity: "provisioning", entityId: `wizard-${now}`, summary: "Add-account wizard — provisioning dispatched", severity: "info" });
-            toast({ title: "Account provisioned", description: "Provisioning dispatched to bridge." }); navigate("trading-accounts");
+            recordAudit({
+              action: "Dispatched account provisioning",
+              entity: "provisioning",
+              entityId: `wizard-${now}`,
+              module: "trading",
+              summary: `Add-account wizard provisioned ${money(initialBalance)} ${brokerType} (${challengeType}) for ${fullName} <${email}>`,
+              severity: "info",
+            });
+            toast({ title: "Account provisioned", description: `${brokerType} login queued for ${fullName}.` });
+            navigate("account-provisioning");
           }}>Create Account</StitchButton>
         )}
       </div>
@@ -295,7 +415,7 @@ export function AddAccountStitchPage() {
         description="Populates steps 2-4 from a saved template"
         footer={<>
           <StitchButton variant="surface" onClick={() => setTemplateOpen(false)}>Cancel</StitchButton>
-          <StitchButton variant="primary" onClick={() => { setTemplateOpen(false); toast({ title: "Template applied", description: `${selectedTemplate} loaded into wizard.` }); }}>Apply Template</StitchButton>
+          <StitchButton variant="primary" onClick={() => { applyTemplatePreset(selectedTemplate); setTemplateOpen(false); toast({ title: "Template applied", description: `${selectedTemplate} loaded into wizard.` }); }}>Apply Template</StitchButton>
         </>}
       >
         <div className="space-y-2">
@@ -410,9 +530,32 @@ export function ClosedPositionsStitchPage() {
       <div className="flex flex-col gap-3 rounded-xl bg-muted/40 p-3 shadow-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search…" className="h-8 w-40 rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-primary" />
-          <select value={symbolF} onChange={(e) => setSymbolF(e.target.value)} className="h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none"><option value="all">All symbols</option>{Array.from(new Set(CLOSED_ROWS.map((r) => r.symbol))).map((s) => <option key={s}>{s}</option>)}</select>
-          <select value={dirF} onChange={(e) => setDirF(e.target.value)} className="h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none"><option value="all">All directions</option><option value="buy">Buy</option><option value="sell">Sell</option></select>
-          <select value={reasonF} onChange={(e) => setReasonF(e.target.value)} className="h-8 rounded-lg bg-card px-2.5 text-xs font-medium text-foreground shadow-sm outline-none"><option value="all">All reasons</option><option>Take Profit</option><option>Stop Loss</option><option>Manual</option></select>
+          <Select value={symbolF} onValueChange={setSymbolF}>
+            <SelectTrigger className="h-8 w-[124px] rounded-lg bg-card text-xs font-medium"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All symbols</SelectItem>
+              {Array.from(new Set(CLOSED_ROWS.map((r) => r.symbol))).map((s) => (
+                <SelectItem key={s} value={s}>{s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={dirF} onValueChange={setDirF}>
+            <SelectTrigger className="h-8 w-[130px] rounded-lg bg-card text-xs font-medium"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All directions</SelectItem>
+              <SelectItem value="buy">Buy</SelectItem>
+              <SelectItem value="sell">Sell</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={reasonF} onValueChange={setReasonF}>
+            <SelectTrigger className="h-8 w-[132px] rounded-lg bg-card text-xs font-medium"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All reasons</SelectItem>
+              <SelectItem value="Take Profit">Take Profit</SelectItem>
+              <SelectItem value="Stop Loss">Stop Loss</SelectItem>
+              <SelectItem value="Manual">Manual</SelectItem>
+            </SelectContent>
+          </Select>
           {symbolF !== "all" || dirF !== "all" || reasonF !== "all" || query ? <StitchButton variant="ghost" icon="restart_alt" onClick={() => { setSymbolF("all"); setDirF("all"); setReasonF("all"); setQuery(""); }}>Clear</StitchButton> : null}
         </div>
         <span className="text-xs text-muted-foreground" aria-live="polite">{filtered.length} of {CLOSED_ROWS.length} shown</span>
@@ -547,6 +690,9 @@ function RowMenu({ items }: { items: { label: string; icon: string; action: () =
 export function ClosedPositionDetailStitchPage() {
   const { navigate } = usePlatform();
   const [editing, setEditing] = React.useState(false);
+  const [posType, setPosType] = React.useState("Market");
+  const [entryType, setEntryType] = React.useState("Out");
+  const [closeReason, setCloseReason] = React.useState("Take Profit");
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [reopenOpen, setReopenOpen] = React.useState(false);
   const [reverseOpen, setReverseOpen] = React.useState(false);
@@ -608,8 +754,34 @@ export function ClosedPositionDetailStitchPage() {
             <StitchDetailRow label="Direction" value={<StitchPill tone="positive">Buy</StitchPill>} />
             <StitchDetailRow label="State" value="closed" />
             <StitchDetailRow label="Symbol" value="XAUUSD" />
-            <StitchDetailRow label="Position Type" value={editing ? <select className="h-7 rounded bg-card px-2 text-xs"><option>Market</option><option>Pending</option></select> : "Market"} />
-            <StitchDetailRow label="Entry Type" value={editing ? <select className="h-7 rounded bg-card px-2 text-xs"><option>In</option><option>Out</option></select> : "Out"} />
+            <StitchDetailRow
+              label="Position Type"
+              value={
+                editing ? (
+                  <Select value={posType} onValueChange={setPosType}>
+                    <SelectTrigger className="h-7 w-28 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Market">Market</SelectItem>
+                      <SelectItem value="Pending">Pending</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : posType
+              }
+            />
+            <StitchDetailRow
+              label="Entry Type"
+              value={
+                editing ? (
+                  <Select value={entryType} onValueChange={setEntryType}>
+                    <SelectTrigger className="h-7 w-24 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="In">In</SelectItem>
+                      <SelectItem value="Out">Out</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : entryType
+              }
+            />
           </div>
         </StitchCard>
 
@@ -657,7 +829,27 @@ export function ClosedPositionDetailStitchPage() {
             <StitchDetailRow label="Take Profit" value="2338.90" />
             <StitchDetailRow label="RR Ratio" value="1 : 2.8" />
             <StitchDetailRow label="Is Partial" value="No" />
-            <StitchDetailRow label="Close Reason" value={editing ? <select className="h-7 rounded bg-card px-2 text-xs"><option>Take Profit</option><option>Stop Loss</option><option>Manual</option><option>System</option><option>Liquidation</option></select> : <StitchPill tone="positive">Take Profit</StitchPill>} />
+            <StitchDetailRow
+              label="Close Reason"
+              value={
+                editing ? (
+                  <Select value={closeReason} onValueChange={setCloseReason}>
+                    <SelectTrigger className="h-7 w-32 text-xs"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Take Profit">Take Profit</SelectItem>
+                      <SelectItem value="Stop Loss">Stop Loss</SelectItem>
+                      <SelectItem value="Manual">Manual</SelectItem>
+                      <SelectItem value="System">System</SelectItem>
+                      <SelectItem value="Liquidation">Liquidation</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <StitchPill tone={closeReason === "Take Profit" ? "positive" : closeReason === "Stop Loss" || closeReason === "Liquidation" ? "negative" : "muted"}>
+                    {closeReason}
+                  </StitchPill>
+                )
+              }
+            />
           </div>
         </StitchCard>
       </div>
@@ -1061,7 +1253,17 @@ export function ServerCatalogStitchPage() {
       >
         <div className="space-y-3">
           <Field label="Server Name"><Input className="stitch-input font-mono" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Terra-FRA-03" /></Field>
-          <Field label="Platform"><select value={newPlatform} onChange={(e) => setNewPlatform(e.target.value)} className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>MT4</option><option>DXTrade</option></select></Field>
+          <Field label="Platform">
+            <Select value={newPlatform} onValueChange={setNewPlatform}>
+              <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="MT4">MT4</SelectItem>
+                <SelectItem value="MT5">MT5</SelectItem>
+                <SelectItem value="cTrader">cTrader</SelectItem>
+                <SelectItem value="DXTrade">DXTrade</SelectItem>
+              </SelectContent>
+            </Select>
+          </Field>
           <Field label="Region"><Input className="stitch-input" value={newRegion} onChange={(e) => setNewRegion(e.target.value)} placeholder="Frankfurt" /></Field>
           <Field label="Endpoint"><Input className="stitch-input font-mono" placeholder="host:443" /></Field>
           <Field label="Max Accounts"><Input className="stitch-input" type="number" defaultValue={500} /></Field>
@@ -1098,6 +1300,8 @@ export function BulkAccountOperationsStitchPage() {
   const [step, setStep] = React.useState(0);
   const [op, setOp] = React.useState("block");
   const [reason, setReason] = React.useState("");
+  const [schedule, setSchedule] = React.useState("Execute immediately");
+  const [notifyTraders, setNotifyTraders] = React.useState(true);
   const [selected, setSelected] = React.useState<Set<string>>(() => new Set(accounts.slice(0, 3).map((a) => a.id)));
   const [executeOpen, setExecuteOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
@@ -1170,8 +1374,16 @@ export function BulkAccountOperationsStitchPage() {
           <StitchCardHeader icon="tune" title="Operation options" description={OPS.find((o) => o.v === op)?.d} />
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Reason (required)"><Textarea className="stitch-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this bulk operation being run?" /></Field>
-            <Field label="Schedule"><select className="h-9 w-full rounded-lg bg-card px-3 text-xs text-foreground shadow-sm outline-none"><option>Execute immediately</option><option>Next maintenance window</option></select></Field>
-            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Notify affected traders<Switch defaultChecked /></label>
+            <Field label="Schedule">
+              <Select value={schedule} onValueChange={setSchedule}>
+                <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Execute immediately">Execute immediately</SelectItem>
+                  <SelectItem value="Next maintenance window">Next maintenance window</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+            <label className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground">Notify affected traders<Switch checked={notifyTraders} onCheckedChange={setNotifyTraders} /></label>
           </div>
         </StitchCard>
       ) : null}
@@ -1182,8 +1394,8 @@ export function BulkAccountOperationsStitchPage() {
           <div className="grid gap-2 sm:grid-cols-2">
             <StitchDetailRow label="Operation" value={OPS.find((o) => o.v === op)?.l} />
             <StitchDetailRow label="Accounts" value={`${selected.size} selected`} />
-            <StitchDetailRow label="Schedule" value="Immediately" />
-            <StitchDetailRow label="Notify traders" value="Yes" />
+            <StitchDetailRow label="Schedule" value={schedule} />
+            <StitchDetailRow label="Notify traders" value={notifyTraders ? "Yes" : "No"} />
           </div>
         </StitchCard>
       ) : null}

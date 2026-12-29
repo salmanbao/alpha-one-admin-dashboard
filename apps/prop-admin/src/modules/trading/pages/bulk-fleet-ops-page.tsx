@@ -3,9 +3,11 @@
 import { useMemo, useState } from "react";
 import {
   CheckCircle2,
+  Download,
   Layers,
   Play,
   RotateCcw,
+  ShieldAlert,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -22,8 +24,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
+import { recordAudit } from "@/lib/audit";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import { usePlatform } from "@/lib/platform/platform-context";
 import {
   queueBulkFleetBatch,
@@ -31,6 +54,7 @@ import {
   useTraderDeskStore,
   type BulkFleetBatch,
 } from "@/lib/platform/trader-desk-store";
+import { evaluateFourEyesBatchEligibility } from "@/modules/trading/trading-ops-helpers";
 
 const COHORT_COUNTS: Record<string, number> = {
   "MT5-LD4-01": 184,
@@ -51,6 +75,11 @@ export function BulkFleetOpsPage() {
   const [parameterLabel, setParameterLabel] = useState("+14 Calendar Days (Broker Maintenance)");
   const [dryRunPreviewed, setDryRunPreviewed] = useState(false);
 
+  const [statusTab, setStatusTab] = useState<"all" | BulkFleetBatch["status"]>("all");
+  const [approveTarget, setApproveTarget] = useState<BulkFleetBatch | null>(null);
+  const [secondApprover, setSecondApprover] = useState("");
+  const [rollbackTarget, setRollbackTarget] = useState<BulkFleetBatch | null>(null);
+
   const estimatedAffected = useMemo(() => {
     const manualIds = csvAccountIds
       .split(/[\n,\s]+/)
@@ -60,6 +89,14 @@ export function BulkFleetOpsPage() {
     const base = COHORT_COUNTS[serverFilter] ?? 80;
     return countryFilter === "GLOBAL" ? base : Math.max(12, Math.round(base * 0.28));
   }, [csvAccountIds, serverFilter, countryFilter]);
+
+  const visibleBatches = useMemo(
+    () =>
+      statusTab === "all"
+        ? store.bulkBatches
+        : store.bulkBatches.filter((b) => b.status === statusTab),
+    [store.bulkBatches, statusTab],
+  );
 
   const handleQueueBatch = () => {
     if (!parameterLabel.trim()) {
@@ -83,8 +120,64 @@ export function BulkFleetOpsPage() {
     setDryRunPreviewed(false);
     toast({
       title: "Bulk Fleet Batch Queued (Four-Eyes Required)",
-      description: `${estimatedAffected} accounts staged for ${actionType.replace("_", " ")}.`,
+      description: `${estimatedAffected} accounts staged for ${actionType.replace(/_/g, " ")}.`,
     });
+  };
+
+  const fourEyesCheck = useMemo(() => {
+    if (!approveTarget) return null;
+    return evaluateFourEyesBatchEligibility({
+      requestedBy: approveTarget.requestedBy,
+      currentOperator: user.name,
+      secondApproverName: secondApprover,
+    });
+  }, [approveTarget, user.name, secondApprover]);
+
+  const handleConfirmFourEyesApprove = () => {
+    if (!approveTarget || !fourEyesCheck?.canApprove) return;
+    transitionBulkFleetBatch(approveTarget.id, "executed", fourEyesCheck.approverLabel);
+    toast({
+      title: `Batch ${approveTarget.id} Executed`,
+      description: `${approveTarget.affectedCount} accounts atomically updated (approved by ${fourEyesCheck.approverLabel}).`,
+    });
+    setApproveTarget(null);
+    setSecondApprover("");
+  };
+
+  const handleConfirmRollback = () => {
+    if (!rollbackTarget) return;
+    transitionBulkFleetBatch(rollbackTarget.id, "rolled_back", user.name);
+    toast({
+      title: `Batch ${rollbackTarget.id} Rolled Back`,
+      description: `Restored pre-mutation snapshot for ${rollbackTarget.affectedCount} accounts.`,
+    });
+    setRollbackTarget(null);
+  };
+
+  const handleExportCsv = () => {
+    exportToCsv(
+      visibleBatches,
+      [
+        { key: "id", header: "Batch ID", value: (b) => b.id },
+        { key: "action", header: "Action", value: (b) => b.actionType },
+        { key: "cohort", header: "Cohort", value: (b) => b.cohortSummary },
+        { key: "param", header: "Parameter", value: (b) => b.parameterLabel },
+        { key: "accounts", header: "Affected Accounts", value: (b) => b.affectedCount },
+        { key: "reqBy", header: "Requested By", value: (b) => b.requestedBy },
+        { key: "appBy", header: "Approved By", value: (b) => b.approvedBy ?? "" },
+        { key: "status", header: "Status", value: (b) => b.status },
+        { key: "created", header: "Created At", value: (b) => b.createdAt },
+      ],
+      `bulk-fleet-batches-${Date.now()}.csv`,
+    );
+    recordAudit({
+      action: "Exported bulk fleet operations audit log CSV",
+      entity: "fleet-batch",
+      module: "trading",
+      summary: `Exported ${visibleBatches.length} fleet batch record(s)`,
+      severity: "info",
+    });
+    toast({ title: "Fleet batch log exported", description: `${visibleBatches.length} rows exported.` });
   };
 
   return (
@@ -93,6 +186,11 @@ export function BulkFleetOpsPage() {
         title="Bulk Trader & Account Fleet Operations Console"
         description="Filter cohorts by bridge server, challenge tier, country, or CSV batch to execute atomic bulk extensions, free retries, balance credits, or group migrations with dry-run preview, four-eyes approval, and rollback log."
         icon={Layers}
+        actions={
+          <Button size="sm" variant="outline" onClick={handleExportCsv} className="gap-1.5">
+            <Download className="h-3.5 w-3.5" /> Export Log CSV
+          </Button>
+        }
       />
       <PageContent className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -251,26 +349,44 @@ export function BulkFleetOpsPage() {
 
         {/* Approval & Rollback Log */}
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Four-Eyes Approval Queue &amp; Rollback Log</CardTitle>
-            <CardDescription className="text-xs">
-              Approve pending bulk fleet batches or trigger an audited rollback of an executed batch.
-            </CardDescription>
+          <CardHeader className="pb-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base">Four-Eyes Approval Queue &amp; Rollback Log</CardTitle>
+                <CardDescription className="text-xs">
+                  Enforces distinct second-operator sign-off before execution and retains snapshots for audited rollback.
+                </CardDescription>
+              </div>
+              <Tabs value={statusTab} onValueChange={(v) => setStatusTab(v as typeof statusTab)}>
+                <TabsList>
+                  <TabsTrigger value="all">All ({store.bulkBatches.length})</TabsTrigger>
+                  <TabsTrigger value="awaiting_four_eyes">
+                    Pending ({store.bulkBatches.filter((b) => b.status === "awaiting_four_eyes").length})
+                  </TabsTrigger>
+                  <TabsTrigger value="executed">
+                    Executed ({store.bulkBatches.filter((b) => b.status === "executed").length})
+                  </TabsTrigger>
+                  <TabsTrigger value="rolled_back">
+                    Rolled Back ({store.bulkBatches.filter((b) => b.status === "rolled_back").length})
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
                 <thead className="border-y border-border bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-2.5">Batch &amp; Cohort</th>
-                    <th className="px-4 py-2.5">Action &amp; Parameter</th>
+                    <th className="px-4 py-2.5 text-start">Batch &amp; Cohort</th>
+                    <th className="px-4 py-2.5 text-start">Action &amp; Parameter</th>
                     <th className="px-4 py-2.5 text-end">Accounts</th>
-                    <th className="px-4 py-2.5">Status</th>
+                    <th className="px-4 py-2.5 text-start">Status</th>
                     <th className="px-4 py-2.5 text-end">Controls</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
-                  {store.bulkBatches.map((b) => (
+                  {visibleBatches.map((b) => (
                     <tr key={b.id} className="hover:bg-muted/20">
                       <td className="px-4 py-3">
                         <div className="font-mono font-semibold text-foreground">{b.id}</div>
@@ -280,6 +396,7 @@ export function BulkFleetOpsPage() {
                         <div className="font-medium capitalize">{b.actionType.replace(/_/g, " ")}</div>
                         <div className="text-[11px] text-muted-foreground">
                           {b.parameterLabel} · Req by {b.requestedBy}
+                          {b.approvedBy ? ` · Approved by ${b.approvedBy}` : ""}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-end font-mono font-semibold tabular-nums">
@@ -306,11 +423,8 @@ export function BulkFleetOpsPage() {
                               size="sm"
                               className="h-7 gap-1 px-2 text-[11px]"
                               onClick={() => {
-                                transitionBulkFleetBatch(b.id, "executed", user.name);
-                                toast({
-                                  title: `Batch ${b.id} Executed`,
-                                  description: `${b.affectedCount} accounts atomically updated.`,
-                                });
+                                setApproveTarget(b);
+                                setSecondApprover("");
                               }}
                             >
                               <CheckCircle2 className="h-3 w-3" />
@@ -322,13 +436,7 @@ export function BulkFleetOpsPage() {
                               size="sm"
                               variant="outline"
                               className="h-7 gap-1 px-2 text-[11px]"
-                              onClick={() => {
-                                transitionBulkFleetBatch(b.id, "rolled_back", user.name);
-                                toast({
-                                  title: `Batch ${b.id} Rolled Back`,
-                                  description: `Restored pre-mutation snapshot for ${b.affectedCount} accounts.`,
-                                });
-                              }}
+                              onClick={() => setRollbackTarget(b)}
                             >
                               <RotateCcw className="h-3 w-3" />
                               Rollback
@@ -344,6 +452,75 @@ export function BulkFleetOpsPage() {
           </CardContent>
         </Card>
       </PageContent>
+
+      {/* Four-Eyes Dual-Control Approval Dialog */}
+      <Dialog open={Boolean(approveTarget)} onOpenChange={(o) => !o && setApproveTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Four-Eyes Approval · {approveTarget?.id}</DialogTitle>
+            <DialogDescription>
+              Authorize atomic execution of <span className="font-mono">{approveTarget?.actionType.replace(/_/g, " ")}</span> across {approveTarget?.affectedCount} accounts ({approveTarget?.cohortSummary}).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 text-xs">
+            <div className="rounded-md border bg-muted/30 p-3 space-y-1">
+              <div>Requesting Operator: <strong>{approveTarget?.requestedBy}</strong></div>
+              <div>Current Operator: <strong>{user.name}</strong></div>
+              <div>Parameter: <span className="font-mono">{approveTarget?.parameterLabel}</span></div>
+            </div>
+            {fourEyesCheck?.isSelfApproval && (
+              <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+                <div className="flex items-start gap-2 text-amber-800 dark:text-amber-300">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                  <p>
+                    Four-eyes policy blocks self-approval. Enter a distinct secondary reviewer&apos;s name to co-sign this batch.
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="four-eyes-cosigner" className="text-xs">Secondary Reviewer Name (required)</Label>
+                  <Input
+                    id="four-eyes-cosigner"
+                    value={secondApprover}
+                    onChange={(e) => setSecondApprover(e.target.value)}
+                    placeholder="e.g. Elena Rostova (Head of Risk)"
+                    className="h-8 bg-background text-xs"
+                  />
+                </div>
+                {fourEyesCheck.reason && (
+                  <p className="text-[11px] text-rose-700 dark:text-rose-400">{fourEyesCheck.reason}</p>
+                )}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setApproveTarget(null)}>Cancel</Button>
+            <Button disabled={!fourEyesCheck?.canApprove} onClick={handleConfirmFourEyesApprove}>
+              Authorize &amp; Execute Batch
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rollback Confirmation Dialog */}
+      <AlertDialog open={Boolean(rollbackTarget)} onOpenChange={(o) => !o && setRollbackTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Roll back batch {rollbackTarget?.id}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This reverts {rollbackTarget?.affectedCount} accounts to their pre-mutation bridge snapshot and records a critical audit entry.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-rose-600 text-white hover:bg-rose-700"
+              onClick={handleConfirmRollback}
+            >
+              Confirm Rollback
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Page>
   );
 }
