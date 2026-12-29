@@ -65,15 +65,20 @@ import {
   Wrench,
 } from "lucide-react";
 
-type OrderStatus = "paid" | "pending" | "refunded" | "failed" | "cancelled";
+export type OrderStatus = "paid" | "pending" | "refunded" | "failed" | "cancelled";
 
-interface OrderRow {
+export interface OrderRow {
   id: string;
+  traderId: string;
   traderName: string;
   traderEmail: string;
   product: string;
+  challenge: string;
   amount: number;
+  currency: string;
   method: "Card" | "Crypto" | "Bank Wire" | "Apple Pay";
+  paymentMethod: "Card" | "Crypto" | "Bank Wire" | "Apple Pay";
+  paymentProvider: string;
   status: OrderStatus;
   txid: string;
   createdAt: string;
@@ -104,6 +109,12 @@ const PRODUCTS = [
 ];
 
 const METHODS: OrderRow["method"][] = ["Card", "Crypto", "Bank Wire", "Apple Pay"];
+const PROVIDERS: Record<OrderRow["method"], string> = {
+  Card: "Stripe",
+  Crypto: "Confirmo",
+  "Bank Wire": "Wise Business",
+  "Apple Pay": "Apple Pay / Stripe",
+};
 const STATUSES: OrderStatus[] = [
   "paid", "paid", "paid", "paid", "paid", "paid",
   "pending", "pending",
@@ -119,7 +130,7 @@ const TONE: Record<OrderStatus, "success" | "warning" | "danger" | "muted"> = {
   cancelled: "muted",
 };
 
-function buildOrders(tenantId: string): OrderRow[] {
+export function buildOrders(tenantId: string): OrderRow[] {
   const traders = getTenantTraders(tenantId);
   const count = Math.min(24, Math.max(12, traders.length));
   const now = Date.now();
@@ -134,11 +145,16 @@ function buildOrders(tenantId: string): OrderRow[] {
     const createdAt = new Date(now - hoursAgo * 3600_000).toISOString();
     rows.push({
       id: `ORD-${10420 - i}`,
+      traderId: trader?.id ?? `trader-${i + 1}`,
       traderName: trader?.name ?? `Trader ${i + 1}`,
       traderEmail: trader?.email ?? `trader${i + 1}@example.com`,
       product: prod.name,
+      challenge: prod.name,
       amount: prod.price,
+      currency: "USD",
       method,
+      paymentMethod: method,
+      paymentProvider: PROVIDERS[method],
       status,
       txid: status === "pending" ? "—" : `TX-${(seed % 899999 + 100000).toString(16).toUpperCase()}`,
       createdAt,
