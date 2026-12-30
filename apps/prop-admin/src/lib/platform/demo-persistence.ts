@@ -137,6 +137,8 @@ const DEMO_STORES = [
   "trading-orders-ops",
   "account-provisioning-ops",
   "account-provisioning-config",
+  "account-pauses-ops",
+  "trading-credentials-vault",
   "notifications-management",
   "support-macros",
   "add-account-draft",
