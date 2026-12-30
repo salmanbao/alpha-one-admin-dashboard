@@ -111,6 +111,10 @@ const DEMO_STORES = [
   // Audit-closure stores (challenge templates, affiliate IB console, abandoned checkouts).
   "challenge-templates",
   "challenge-wizard-draft",
+  "challenge-types-ops",
+  "challenge-config-v2",
+  "phase-management-ops",
+  "challenge-edit-versions",
   "affiliate-ib",
   "abandoned-checkouts",
   // Sprint 1–4 migrated & persisted operational stores.
