@@ -142,6 +142,7 @@ const DEMO_STORES = [
   "account-configuration-ops",
   "trading-terminal-control-ops",
   "copy-mirroring-ops",
+  "bulk-account-ops",
   "notifications-management",
   "support-macros",
   "add-account-draft",

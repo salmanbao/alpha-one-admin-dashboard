@@ -103,7 +103,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "breach-detail": dynamic(() => import("@/modules/risk/pages/breach-detail-page").then((m) => ({ default: m.BreachDetailPage })), { loading: ViewSkeleton, ssr: false }),
   "breaches": dynamic(() => import("@/modules/risk/pages/risk-pages").then((m) => ({ default: m.BreachesPage })), { loading: ViewSkeleton, ssr: false }),
   "bridge-sync-log": dynamic(() => import("@/modules/trading/pages/bridge-infrastructure-pages").then((m) => ({ default: m.BridgeSyncLogPage })), { loading: ViewSkeleton, ssr: false }),
-  "bulk-account-operations": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages-2").then((m) => ({ default: m.BulkAccountOperationsStitchPage })), { loading: ViewSkeleton, ssr: false }),
+  "bulk-account-operations": dynamic(() => import("@/modules/trading/pages/bulk-account-operations-page").then((m) => ({ default: m.BulkAccountOperationsPage })), { loading: ViewSkeleton, ssr: false }),
   "bulk-phase-editor": dynamic(() => import("@/modules/challenges/pages/challenges-stitch-pages").then((m) => ({ default: m.BulkPhaseEditorStitchPage })), { loading: ViewSkeleton, ssr: false }),
   "campaign-ab": dynamic(() => import("@/modules/marketing/pages/campaign-ab-page").then((m) => ({ default: m.CampaignABPage })), { loading: ViewSkeleton, ssr: false }),
   "campaign-approvals": dynamic(() => import("@/modules/marketing/pages/campaign-approvals-page").then((m) => ({ default: m.CampaignApprovalsPage })), { loading: ViewSkeleton, ssr: false }),
