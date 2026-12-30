@@ -110,6 +110,7 @@ const DEMO_STORES = [
   "book-routing",
   // Audit-closure stores (challenge templates, affiliate IB console, abandoned checkouts).
   "challenge-templates",
+  "challenge-wizard-draft",
   "affiliate-ib",
   "abandoned-checkouts",
   // Sprint 1–4 migrated & persisted operational stores.
@@ -150,6 +151,7 @@ const DEMO_STORES = [
   "instrument-specs-ops",
   "account-merge-ops",
   "inactivity-sweeper-ops",
+  "failed-challenges-ops",
   "notifications-management",
   "support-macros",
   "add-account-draft",
