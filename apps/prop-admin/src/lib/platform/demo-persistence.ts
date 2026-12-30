@@ -141,6 +141,7 @@ const DEMO_STORES = [
   "trading-credentials-vault",
   "account-configuration-ops",
   "trading-terminal-control-ops",
+  "copy-mirroring-ops",
   "notifications-management",
   "support-macros",
   "add-account-draft",
