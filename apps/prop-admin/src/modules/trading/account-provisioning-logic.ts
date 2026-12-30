@@ -18,6 +18,120 @@
 
 export type ProvisioningStatus = "ready" | "in_progress" | "failed" | "held";
 
+export type ProvisioningTriggerType =
+  | "Initial Purchase"
+  | "Phase-2 Promotion"
+  | "Funded Promotion"
+  | "Account Reset"
+  | "Scaling Top-Up"
+  | "Manual Desk";
+
+export interface BrokerSpecDrift {
+  hasDrift: boolean;
+  field: "Leverage" | "Swap-Free Flag" | "Initial Balance";
+  expected: string;
+  actual: string;
+}
+
+export interface OrchestratorPolicy {
+  autoProvisionPaused: boolean;
+  maxAutoRetries: number;
+  autoFailoverOnQuota: boolean;
+  lockReadOnlyOnRiskUnbound: boolean;
+  useWarmPoolFirst: boolean;
+}
+
+export const DEFAULT_ORCHESTRATOR_POLICY: OrchestratorPolicy = {
+  autoProvisionPaused: false,
+  maxAutoRetries: 3,
+  autoFailoverOnQuota: true,
+  lockReadOnlyOnRiskUnbound: true,
+  useWarmPoolFirst: true,
+};
+
+export interface WarmPoolBucket {
+  id: string;
+  label: string;
+  platform: "MT5" | "MT4" | "DXTrade";
+  server: string;
+  phase: "phase-1" | "phase-2" | "funded";
+  sizeUsd: number;
+  readyCount: number;
+  targetCount: number;
+  lowWaterMark: number;
+}
+
+export const DEFAULT_WARM_POOL_BUCKETS: readonly WarmPoolBucket[] = [
+  {
+    id: "wp-mt5-50k-eval",
+    label: "MT5 $50K Evaluation",
+    platform: "MT5",
+    server: "MT5-LD4-01",
+    phase: "phase-1",
+    sizeUsd: 50_000,
+    readyCount: 64,
+    targetCount: 80,
+    lowWaterMark: 20,
+  },
+  {
+    id: "wp-mt5-100k-eval",
+    label: "MT5 $100K Evaluation",
+    platform: "MT5",
+    server: "MT5-LD4-01",
+    phase: "phase-1",
+    sizeUsd: 100_000,
+    readyCount: 14,
+    targetCount: 60,
+    lowWaterMark: 20,
+  },
+  {
+    id: "wp-mt5-100k-funded",
+    label: "MT5 $100K Funded STP",
+    platform: "MT5",
+    server: "MT5-NY4-02",
+    phase: "funded",
+    sizeUsd: 100_000,
+    readyCount: 28,
+    targetCount: 40,
+    lowWaterMark: 10,
+  },
+  {
+    id: "wp-dx-50k-eval",
+    label: "DXTrade $50K Eval",
+    platform: "DXTrade",
+    server: "DXTrade-EU-01",
+    phase: "phase-1",
+    sizeUsd: 50_000,
+    readyCount: 42,
+    targetCount: 50,
+    lowWaterMark: 15,
+  },
+  {
+    id: "wp-dx-100k-funded",
+    label: "DXTrade $100K Funded",
+    platform: "DXTrade",
+    server: "DXTrade-EU-01",
+    phase: "funded",
+    sizeUsd: 100_000,
+    readyCount: 7,
+    targetCount: 30,
+    lowWaterMark: 10,
+  },
+];
+
+export interface BridgeServerLike {
+  name: string;
+  platform: string;
+  region: string;
+  status: "online" | "degraded" | "offline";
+  latencyMs: number;
+  accounts: number;
+  maxAccounts: number;
+  routingMode?: string;
+  lpProvider?: string;
+  draining?: boolean;
+}
+
 export type ProvisioningFailureCode =
   | "GROUP_QUOTA_FULL"
   | "BRIDGE_AUTH_TIMEOUT"
@@ -113,6 +227,7 @@ export interface ProvisioningOverrideRecord {
   emailOverride?: string;
   credentialsSentAt?: string;
   holdReleasedAt?: string;
+  specDriftResolved?: boolean;
   logs?: ProvisioningLogEntry[];
 }
 
@@ -233,6 +348,10 @@ export interface ProvisioningAccountRow {
   emailOverride: string | null;
   maskedPassword: string;
   revealedPassword: string;
+  triggerType: ProvisioningTriggerType;
+  promotedFromLogin: string | null;
+  specDrift: BrokerSpecDrift | null;
+  isDeadLetter: boolean;
   stages: ProvisioningStage[];
   logs: ProvisioningLogEntry[];
 }
@@ -262,6 +381,7 @@ export function buildProvisioningRows(
   manualRecords: readonly ManualRecordLike[] = [],
   overrides: Record<string, ProvisioningOverrideRecord> = {},
   nowMs = Date.now(),
+  maxAutoRetries = DEFAULT_ORCHESTRATOR_POLICY.maxAutoRetries,
 ): ProvisioningAccountRow[] {
   const manualByAcctId = new Map<string, ManualRecordLike>();
   for (const m of manualRecords) {
@@ -491,6 +611,46 @@ export function buildProvisioningRows(
       manual?.credentials.masterPassword ??
       buildDeterministicPassword(acct.id, ov?.rotatedAt ?? "v1");
 
+    const triggerType: ProvisioningTriggerType = manual
+      ? "Manual Desk"
+      : acct.phase === "funded"
+        ? idx % 3 === 0
+          ? "Scaling Top-Up"
+          : "Funded Promotion"
+        : acct.phase === "phase-2"
+          ? "Phase-2 Promotion"
+          : idx % 5 === 0
+            ? "Account Reset"
+            : "Initial Purchase";
+
+    const promotedFromLogin =
+      triggerType === "Phase-2 Promotion" || triggerType === "Funded Promotion"
+        ? `${acct.platform}-${680000 + (seed % 9500)}`
+        : null;
+
+    const baseSpecDrift: BrokerSpecDrift | null =
+      !manual && idx === 3
+        ? {
+            hasDrift: true,
+            field: "Leverage",
+            expected: "1:30",
+            actual: acct.leverage === "1:30" ? "1:100" : acct.leverage,
+          }
+        : !manual && idx === 7
+          ? {
+              hasDrift: true,
+              field: "Swap-Free Flag",
+              expected: "Enabled (Islamic)",
+              actual: "Standard (Swaps On)",
+            }
+          : null;
+
+    const specDrift: BrokerSpecDrift | null =
+      ov?.specDriftResolved ? null : baseSpecDrift;
+
+    const retriedCount = ov?.retriedCount ?? (failureCode ? (idx === 1 ? maxAutoRetries : 1) : 0);
+    const isDeadLetter = status === "failed" && retriedCount >= maxAutoRetries;
+
     return {
       account: acct,
       status,
@@ -504,11 +664,15 @@ export function buildProvisioningRows(
       tradeEnabled,
       elapsedSeconds,
       slaBreached,
-      retriedCount: ov?.retriedCount ?? (failureCode ? 1 : 0),
+      retriedCount,
       rotatedAt: ov?.rotatedAt ?? null,
       emailOverride: ov?.emailOverride ?? null,
       maskedPassword: "••••••••••••",
       revealedPassword,
+      triggerType,
+      promotedFromLogin,
+      specDrift,
+      isDeadLetter,
       stages,
       logs: [...(ov?.logs ?? []), ...seedLogs],
     };
@@ -528,11 +692,16 @@ export interface ProvisioningMetrics {
   p95ProvisioningSec: number;
   successRatePct: number;
   pendingOrdersCount: number;
+  deadLetterCount: number;
+  specDriftCount: number;
+  warmPoolReadyTotal: number;
+  warmPoolLowBucketsCount: number;
 }
 
 export function computeProvisioningMetrics(
   rows: readonly ProvisioningAccountRow[],
   pendingOrdersCount = 0,
+  warmPools: readonly WarmPoolBucket[] = DEFAULT_WARM_POOL_BUCKETS,
 ): ProvisioningMetrics {
   let ready = 0;
   let inProgress = 0;
@@ -541,6 +710,8 @@ export function computeProvisioningMetrics(
   let slaBreachCount = 0;
   let riskUnboundCount = 0;
   let smtpBounceCount = 0;
+  let deadLetterCount = 0;
+  let specDriftCount = 0;
   const readyDurations: number[] = [];
 
   for (const r of rows) {
@@ -557,6 +728,15 @@ export function computeProvisioningMetrics(
     if (r.slaBreached) slaBreachCount += 1;
     if (!r.riskEngineBound) riskUnboundCount += 1;
     if (r.smtpStatus === "bounced") smtpBounceCount += 1;
+    if (r.isDeadLetter) deadLetterCount += 1;
+    if (r.specDrift?.hasDrift) specDriftCount += 1;
+  }
+
+  let warmPoolReadyTotal = 0;
+  let warmPoolLowBucketsCount = 0;
+  for (const b of warmPools) {
+    warmPoolReadyTotal += b.readyCount;
+    if (b.readyCount <= b.lowWaterMark) warmPoolLowBucketsCount += 1;
   }
 
   readyDurations.sort((a, b) => a - b);
@@ -586,6 +766,10 @@ export function computeProvisioningMetrics(
     p95ProvisioningSec,
     successRatePct,
     pendingOrdersCount,
+    deadLetterCount,
+    specDriftCount,
+    warmPoolReadyTotal,
+    warmPoolLowBucketsCount,
   };
 }
 
@@ -601,39 +785,88 @@ export interface ServerPoolHealth {
   failedCount: number;
   inProgressCount: number;
   defaultGroups: string[];
+  routingMode?: string;
+  lpProvider?: string;
+  draining?: boolean;
 }
 
 export function computeServerPoolHealth(
   rows: readonly ProvisioningAccountRow[],
+  liveServers?: readonly BridgeServerLike[],
 ): ServerPoolHealth[] {
-  return PROVISIONING_SERVERS.map((spec) => {
+  const baseList: ServerPoolHealth[] = PROVISIONING_SERVERS.map((spec) => {
     const matched = rows.filter((r) => r.server === spec.server);
     const failedCount = matched.filter((r) => r.status === "failed").length;
     const inProgressCount = matched.filter((r) => r.status === "in_progress").length;
+    const liveMatch = liveServers?.find(
+      (ls) =>
+        ls.name.toLowerCase() === spec.server.toLowerCase() ||
+        ls.platform.toLowerCase() === spec.platform.toLowerCase(),
+    );
     const accountsUsed = spec.baseAccountsUsed + matched.length;
+    const maxAccounts = liveMatch?.maxAccounts && liveMatch.maxAccounts > accountsUsed
+      ? liveMatch.maxAccounts
+      : spec.maxAccounts;
     const utilizationPct = Math.min(
       100,
-      Math.round((accountsUsed / spec.maxAccounts) * 100),
+      Math.round((accountsUsed / maxAccounts) * 100),
     );
     return {
       server: spec.server,
       platform: spec.platform,
-      region: spec.region,
-      status: spec.status,
-      latencyMs: spec.latencyMs,
+      region: liveMatch?.region ?? spec.region,
+      status:
+        liveMatch?.status === "degraded" || liveMatch?.status === "offline"
+          ? "degraded"
+          : spec.status,
+      latencyMs: liveMatch?.latencyMs ?? spec.latencyMs,
       accountsUsed,
-      maxAccounts: spec.maxAccounts,
+      maxAccounts,
       utilizationPct,
       failedCount,
       inProgressCount,
       defaultGroups: spec.defaultGroups,
+      routingMode: liveMatch?.routingMode,
+      lpProvider: liveMatch?.lpProvider,
+      draining: liveMatch?.draining,
     };
   });
+
+  if (liveServers && liveServers.length > 0) {
+    const seen = new Set(baseList.map((b) => b.server.toLowerCase()));
+    for (const ls of liveServers) {
+      if (seen.has(ls.name.toLowerCase())) continue;
+      if (ls.platform !== "MT5" && ls.platform !== "MT4" && ls.platform !== "DXTrade") continue;
+      const matched = rows.filter((r) => r.server === ls.name);
+      baseList.push({
+        server: ls.name,
+        platform: ls.platform,
+        region: ls.region,
+        status: ls.status === "online" ? "online" : "degraded",
+        latencyMs: ls.latencyMs,
+        accountsUsed: ls.accounts + matched.length,
+        maxAccounts: ls.maxAccounts,
+        utilizationPct: ls.maxAccounts > 0
+          ? Math.min(100, Math.round(((ls.accounts + matched.length) / ls.maxAccounts) * 100))
+          : 0,
+        failedCount: matched.filter((r) => r.status === "failed").length,
+        inProgressCount: matched.filter((r) => r.status === "in_progress").length,
+        defaultGroups: [`demo\\eval-${ls.platform.toLowerCase()}-raw`],
+        routingMode: ls.routingMode,
+        lpProvider: ls.lpProvider,
+        draining: ls.draining,
+      });
+    }
+  }
+
+  return baseList;
 }
 
 export type ProvisioningQueueTab =
   | "all"
   | "failed"
+  | "dlq"
+  | "spec_drift"
   | "sla_breach"
   | "held"
   | "in_progress"
@@ -646,6 +879,7 @@ export interface ProvisioningFilterState {
   platform: "all" | "MT5" | "MT4" | "DXTrade";
   server: "all" | string;
   phase: "all" | "phase-1" | "phase-2" | "funded";
+  trigger?: "all" | ProvisioningTriggerType;
   query: string;
   sortBy: ProvisioningSortKey;
 }
@@ -658,6 +892,8 @@ export function filterAndSortProvisioningRows(
 
   const filtered = rows.filter((r) => {
     if (filter.tab === "failed" && r.status !== "failed") return false;
+    if (filter.tab === "dlq" && !r.isDeadLetter) return false;
+    if (filter.tab === "spec_drift" && !r.specDrift?.hasDrift) return false;
     if (filter.tab === "sla_breach" && !r.slaBreached) return false;
     if (filter.tab === "held" && r.status !== "held") return false;
     if (filter.tab === "in_progress" && r.status !== "in_progress") return false;
@@ -666,6 +902,7 @@ export function filterAndSortProvisioningRows(
     if (filter.platform !== "all" && r.account.platform !== filter.platform) return false;
     if (filter.server !== "all" && r.server !== filter.server) return false;
     if (filter.phase !== "all" && r.account.phase !== filter.phase) return false;
+    if (filter.trigger && filter.trigger !== "all" && r.triggerType !== filter.trigger) return false;
 
     if (q) {
       const hay = [
@@ -675,6 +912,7 @@ export function filterAndSortProvisioningRows(
         r.managerGroup,
         r.failureCode ?? "",
         r.originLabel,
+        r.triggerType,
       ]
         .join(" ")
         .toLowerCase();
@@ -751,6 +989,36 @@ export function validateEmailOverrideInput(email: string): string | null {
     return "Enter a valid email address for credential delivery override.";
   }
   return null;
+}
+
+export function validateMarkFailedInput(detail: string): string | null {
+  if (detail.trim().length < 5) {
+    return "Provide incident or quarantine details (at least 5 characters).";
+  }
+  return null;
+}
+
+export function buildCredentialsCardText(row: ProvisioningAccountRow): string {
+  const lines = [
+    "================================================================",
+    "TRADING ACCOUNT ACCESS CREDENTIALS",
+    "================================================================",
+    `Trader:              ${row.account.traderName}`,
+    `Platform:            ${row.account.platform}`,
+    `Server:              ${row.server}`,
+    `Manager Group:       ${row.managerGroup}`,
+    `Login ID:            ${row.account.login}`,
+    `Master Password:     ${row.revealedPassword}`,
+    `Initial Balance:     $${row.account.balance.toLocaleString()} ${row.account.currency}`,
+    `Leverage:            ${row.account.leverage}`,
+    `Phase:               ${row.account.phase}`,
+    `Trigger:             ${row.triggerType}`,
+    `Risk Engine Hook:    ${row.riskEngineBound ? "ATTACHED" : "PENDING"}`,
+    `Trading Execution:   ${row.tradeEnabled ? "LIVE" : "READ-ONLY"}`,
+    "================================================================",
+    "Do not share these credentials. Change password on first login.",
+  ];
+  return lines.join("\n");
 }
 
 export function buildProvisioningDiagnosticReport(row: ProvisioningAccountRow): string {

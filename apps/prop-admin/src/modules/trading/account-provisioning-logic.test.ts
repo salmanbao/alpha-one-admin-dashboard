@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_WARM_POOL_BUCKETS,
+  buildCredentialsCardText,
   buildProvisioningDiagnosticReport,
   buildProvisioningRows,
   computeProvisioningMetrics,
@@ -8,9 +10,11 @@ import {
   filterAndSortProvisioningRows,
   validateEmailOverrideInput,
   validateHoldReleaseInput,
+  validateMarkFailedInput,
   validatePasswordRotationInput,
   validateServerReassignInput,
   type AccountLike,
+  type BridgeServerLike,
   type ManualRecordLike,
 } from "./account-provisioning-logic";
 
@@ -166,4 +170,84 @@ test("computeProvisioningMetrics, computeServerPoolHealth, filtering, sorting, a
   assert.ok(report.includes(urgent[0]!.account.login));
   assert.ok(report.includes("PIPELINE STAGES"));
   assert.ok(report.includes("BRIDGE TRACE LOGS"));
+});
+
+test("triggers, spec drift, DLQ, warm pool metrics, live bridge server merge, and credentials card work accurately", () => {
+  const rows = buildProvisioningRows("t-alpha", SAMPLE_ACCOUNTS, MANUAL_RECORDS, {}, FIXED_NOW, 3);
+  assert.ok(rows.some((r) => r.specDrift?.hasDrift));
+  assert.ok(rows.some((r) => r.isDeadLetter));
+  assert.ok(rows.some((r) => r.promotedFromLogin !== null));
+
+  const resolvedRows = buildProvisioningRows(
+    "t-alpha",
+    SAMPLE_ACCOUNTS,
+    MANUAL_RECORDS,
+    { "acc-4": { specDriftResolved: true }, "acc-8": { specDriftResolved: true } },
+    FIXED_NOW,
+    3,
+  );
+  assert.equal(resolvedRows.filter((r) => r.specDrift?.hasDrift).length, 0);
+
+  const metrics = computeProvisioningMetrics(rows, 2, DEFAULT_WARM_POOL_BUCKETS);
+  assert.ok(metrics.deadLetterCount >= 1);
+  assert.ok(metrics.specDriftCount >= 1);
+  assert.ok(metrics.warmPoolReadyTotal > 0);
+  assert.ok(metrics.warmPoolLowBucketsCount >= 1);
+
+  const liveServers: BridgeServerLike[] = [
+    {
+      name: "Terra-LD4-01",
+      platform: "MT5",
+      region: "London Equinix LD4",
+      status: "online",
+      latencyMs: 6,
+      accounts: 412,
+      maxAccounts: 1000,
+      routingMode: "Hybrid Threshold",
+      lpProvider: "LMAX Digital",
+      draining: true,
+    },
+  ];
+  const mergedPool = computeServerPoolHealth(rows, liveServers);
+  assert.ok(mergedPool.some((s) => s.server === "Terra-LD4-01" && s.draining === true));
+  assert.ok(mergedPool.some((s) => s.server === "MT5-LD4-01" && s.routingMode === "Hybrid Threshold"));
+
+  const dlqOnly = filterAndSortProvisioningRows(rows, {
+    tab: "dlq",
+    platform: "all",
+    server: "all",
+    phase: "all",
+    query: "",
+    sortBy: "urgency",
+  });
+  assert.ok(dlqOnly.length > 0 && dlqOnly.every((r) => r.isDeadLetter));
+
+  const driftOnly = filterAndSortProvisioningRows(rows, {
+    tab: "spec_drift",
+    platform: "all",
+    server: "all",
+    phase: "all",
+    query: "",
+    sortBy: "urgency",
+  });
+  assert.ok(driftOnly.length > 0 && driftOnly.every((r) => Boolean(r.specDrift?.hasDrift)));
+
+  const manualOnly = filterAndSortProvisioningRows(rows, {
+    tab: "all",
+    platform: "all",
+    server: "all",
+    phase: "all",
+    trigger: "Manual Desk",
+    query: "",
+    sortBy: "urgency",
+  });
+  assert.equal(manualOnly.length, 1);
+
+  assert.ok(validateMarkFailedInput("no"));
+  assert.equal(validateMarkFailedInput("Drawdown hook missing after restart"), null);
+
+  const card = buildCredentialsCardText(manualOnly[0]!);
+  assert.ok(card.includes("TRADING ACCOUNT ACCESS CREDENTIALS"));
+  assert.ok(card.includes(manualOnly[0]!.account.login));
+  assert.ok(card.includes(manualOnly[0]!.revealedPassword));
 });

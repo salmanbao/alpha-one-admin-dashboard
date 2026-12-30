@@ -14,14 +14,19 @@ import { z } from "zod";
 import { emitLifecycle } from "@pfaas/lifecycle";
 import { recordAudit } from "@/lib/audit";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
-import type {
-  ProvisioningAccountRow,
-  ProvisioningFailureCode,
-  ProvisioningLogEntry,
-  ProvisioningOverrideRecord,
+import {
+  DEFAULT_ORCHESTRATOR_POLICY,
+  DEFAULT_WARM_POOL_BUCKETS,
+  type OrchestratorPolicy,
+  type ProvisioningAccountRow,
+  type ProvisioningFailureCode,
+  type ProvisioningLogEntry,
+  type ProvisioningOverrideRecord,
+  type WarmPoolBucket,
 } from "@/modules/trading/account-provisioning-logic";
 
 const SLOT = "account-provisioning-ops";
+const CONFIG_SLOT = "account-provisioning-config";
 
 const logEntrySchema = z.object({
   id: z.string(),
@@ -56,12 +61,33 @@ const overrideSchema = z.object({
   emailOverride: z.string().optional(),
   credentialsSentAt: z.string().optional(),
   holdReleasedAt: z.string().optional(),
+  specDriftResolved: z.boolean().optional(),
   logs: z.array(logEntrySchema).optional(),
 });
 
 const storeSchema = z.record(z.string(), z.record(z.string(), overrideSchema));
 
+const policySchema = z.object({
+  autoProvisionPaused: z.boolean(),
+  maxAutoRetries: z.number(),
+  autoFailoverOnQuota: z.boolean(),
+  lockReadOnlyOnRiskUnbound: z.boolean(),
+  useWarmPoolFirst: z.boolean(),
+});
+
+const configSchema = z.record(
+  z.string(),
+  z.object({
+    policy: policySchema.optional(),
+    warmPoolCounts: z.record(z.string(), z.number()).optional(),
+  }),
+);
+
 type StoreShape = Record<string, Record<string, ProvisioningOverrideRecord>>;
+type ConfigShape = Record<
+  string,
+  { policy?: OrchestratorPolicy; warmPoolCounts?: Record<string, number> }
+>;
 
 const listeners = new Set<() => void>();
 let version = 0;
@@ -70,12 +96,24 @@ function readStore(): StoreShape {
   return loadDemoState(SLOT, storeSchema, {}) as StoreShape;
 }
 
+function readConfig(): ConfigShape {
+  return loadDemoState(CONFIG_SLOT, configSchema, {}) as ConfigShape;
+}
+
 let state: StoreShape = readStore();
+let configState: ConfigShape = readConfig();
 
 function commit(next: StoreShape): void {
   state = next;
   version += 1;
   saveDemoState(SLOT, state);
+  listeners.forEach((fn) => fn());
+}
+
+function commitConfig(next: ConfigShape): void {
+  configState = next;
+  version += 1;
+  saveDemoState(CONFIG_SLOT, configState);
   listeners.forEach((fn) => fn());
 }
 
@@ -128,6 +166,7 @@ export function useProvisioningOpsVersion(): number {
   const [v, setV] = useState(version);
   useEffect(() => {
     state = readStore();
+    configState = readConfig();
     const l = () => setV(version);
     listeners.add(l);
     return () => {
@@ -135,6 +174,117 @@ export function useProvisioningOpsVersion(): number {
     };
   }, []);
   return v;
+}
+
+export function getOrchestratorPolicy(tenantId: string): OrchestratorPolicy {
+  return {
+    ...DEFAULT_ORCHESTRATOR_POLICY,
+    ...(configState[tenantId]?.policy ?? {}),
+  };
+}
+
+export function updateOrchestratorPolicy(
+  tenantId: string,
+  patch: Partial<OrchestratorPolicy>,
+  actor: string,
+): void {
+  const current = getOrchestratorPolicy(tenantId);
+  const nextPolicy: OrchestratorPolicy = { ...current, ...patch };
+  commitConfig({
+    ...configState,
+    [tenantId]: {
+      ...(configState[tenantId] ?? {}),
+      policy: nextPolicy,
+    },
+  });
+  recordAudit({
+    action: "provisioning.policy_updated",
+    entity: "provisioning-orchestrator",
+    entityId: tenantId,
+    module: "trading",
+    severity: patch.autoProvisionPaused ? "critical" : "info",
+    summary: patch.autoProvisionPaused !== undefined
+      ? `Operator ${actor} ${patch.autoProvisionPaused ? "PAUSED" : "RESUMED"} auto-provisioning circuit breaker.`
+      : `Operator ${actor} updated orchestrator policy (maxRetries=${nextPolicy.maxAutoRetries}, warmPool=${nextPolicy.useWarmPoolFirst}, autoFailover=${nextPolicy.autoFailoverOnQuota}).`,
+  });
+}
+
+export function getWarmPoolBuckets(tenantId: string): WarmPoolBucket[] {
+  const overrides = configState[tenantId]?.warmPoolCounts ?? {};
+  return DEFAULT_WARM_POOL_BUCKETS.map((b) => ({
+    ...b,
+    readyCount: overrides[b.id] ?? b.readyCount,
+  }));
+}
+
+export function topUpWarmPoolBucket(input: {
+  tenantId: string;
+  bucketId: string;
+  addCount?: number;
+  actor: string;
+}): void {
+  const buckets = getWarmPoolBuckets(input.tenantId);
+  const target = buckets.find((b) => b.id === input.bucketId);
+  if (!target) return;
+  const delta = input.addCount ?? 25;
+  const nextCount = Math.min(target.targetCount * 2, target.readyCount + delta);
+  commitConfig({
+    ...configState,
+    [input.tenantId]: {
+      ...(configState[input.tenantId] ?? {}),
+      warmPoolCounts: {
+        ...(configState[input.tenantId]?.warmPoolCounts ?? {}),
+        [input.bucketId]: nextCount,
+      },
+    },
+  });
+  recordAudit({
+    action: "provisioning.warm_pool_topup",
+    entity: "warm-pool",
+    entityId: input.bucketId,
+    module: "trading",
+    severity: "info",
+    summary: `Replenished ${target.label} warm pool (${target.readyCount} → ${nextCount} ready logins) by ${input.actor}.`,
+  });
+}
+
+export function reconcileBrokerSpecDrift(input: {
+  tenantId: string;
+  row: ProvisioningAccountRow;
+  actor: string;
+}): void {
+  const now = new Date().toISOString();
+  const driftDesc = input.row.specDrift
+    ? `${input.row.specDrift.field}: ${input.row.specDrift.actual} → ${input.row.specDrift.expected}`
+    : "Broker configuration synchronized with program template";
+  patchAccount(
+    input.tenantId,
+    input.row.account.id,
+    { specDriftResolved: true },
+    {
+      accountId: input.row.account.id,
+      at: now,
+      actor: input.actor,
+      action: "spec.reconciled",
+      detail: `Reconciled broker config drift (${driftDesc}) on ${input.row.server}.`,
+      level: "info",
+    },
+  );
+  emitLifecycle({
+    entity: { kind: "provisioning", id: input.row.account.id },
+    name: "provisioning.retry",
+    actor: "prop-admin",
+    key: `spec:${input.row.account.id}:${now}`,
+    payload: { login: input.row.account.login, drift: driftDesc, operator: input.actor },
+  });
+  recordAudit({
+    action: "provisioning.reconcile_spec_drift",
+    entity: "account",
+    entityId: input.row.account.id,
+    module: "trading",
+    severity: "info",
+    summary: `Reconciled broker config drift on ${input.row.account.login}: ${driftDesc}.`,
+  });
 }
 
 export function retryBridgeProvisioning(input: {

@@ -88,9 +88,21 @@ import {
   provisionOrderAccount,
   useOrdersOpsVersion,
 } from "@/modules/trading/orders-ops-store";
+import { getBridgeServers } from "@/modules/trading/pages/bridge-infrastructure-pages";
+import {
+  useCrossAppProvisioning,
+  type PurchaseRecord,
+} from "@/lib/platform/cross-app-intake";
+import {
+  deliverCredentials as deliverCrossAppCredentials,
+  failWithReason as failCrossAppProvisioning,
+  markActivated as activateCrossAppProvisioning,
+  retryStage as retryCrossAppStage,
+} from "@/modules/challenges/provisioning-operator-store";
 import {
   FAILURE_CODE_META,
   PROVISIONING_SERVERS,
+  buildCredentialsCardText,
   buildProvisioningDiagnosticReport,
   buildProvisioningRows,
   computeProvisioningMetrics,
@@ -98,22 +110,31 @@ import {
   filterAndSortProvisioningRows,
   validateEmailOverrideInput,
   validateHoldReleaseInput,
+  validateMarkFailedInput,
   validatePasswordRotationInput,
   validateServerReassignInput,
   type ProvisioningAccountRow,
+  type ProvisioningFailureCode,
   type ProvisioningQueueTab,
   type ProvisioningSortKey,
+  type ProvisioningTriggerType,
 } from "@/modules/trading/account-provisioning-logic";
 import {
   attachRiskEngineHook,
   bulkRetryProvisioning,
+  getOrchestratorPolicy,
   getProvisioningOverrides,
+  getWarmPoolBuckets,
+  markProvisioningFailed,
   reassignServerAndGroup,
+  reconcileBrokerSpecDrift,
   releaseProvisioningHold,
   resendProvisioningCredentials,
   retryBridgeProvisioning,
   rotateAccountPasswords,
   toggleAccountTradingEnabled,
+  topUpWarmPoolBucket,
+  updateOrchestratorPolicy,
   useProvisioningOpsVersion,
 } from "@/modules/trading/account-provisioning-store";
 
@@ -157,6 +178,23 @@ export function AccountProvisioningPage() {
     [orders],
   );
 
+  const policy = useMemo(() => {
+    void opsVersion;
+    return getOrchestratorPolicy(tid);
+  }, [tid, opsVersion]);
+
+  const warmPools = useMemo(() => {
+    void opsVersion;
+    return getWarmPoolBuckets(tid);
+  }, [tid, opsVersion]);
+
+  const crossAppRecords = useCrossAppProvisioning(tid);
+
+  const liveBridgeServers = useMemo(() => {
+    void opsVersion;
+    return getBridgeServers();
+  }, [opsVersion]);
+
   const rows = useMemo(() => {
     void opsVersion;
     return buildProvisioningRows(
@@ -164,23 +202,30 @@ export function AccountProvisioningPage() {
       accounts,
       manualRecords,
       getProvisioningOverrides(tid),
+      Date.now(),
+      policy.maxAutoRetries,
     );
-  }, [tid, accounts, manualRecords, opsVersion]);
+  }, [tid, accounts, manualRecords, opsVersion, policy.maxAutoRetries]);
 
   const metrics = useMemo(
-    () => computeProvisioningMetrics(rows, pendingPaidOrders.length),
-    [rows, pendingPaidOrders.length],
+    () => computeProvisioningMetrics(rows, pendingPaidOrders.length, warmPools),
+    [rows, pendingPaidOrders.length, warmPools],
   );
 
-  const serverPool = useMemo(() => computeServerPoolHealth(rows), [rows]);
+  const serverPool = useMemo(
+    () => computeServerPoolHealth(rows, liveBridgeServers),
+    [rows, liveBridgeServers],
+  );
 
   // UI state
   const [selectedId, setSelectedId] = useState<string>(rows[0]?.account.id ?? "");
   const [showServers, setShowServers] = useState(true);
+  const [showWarmPools, setShowWarmPools] = useState(false);
   const [tab, setTab] = useState<ProvisioningQueueTab>("all");
   const [platformFilter, setPlatformFilter] = useState<"all" | "MT5" | "MT4" | "DXTrade">("all");
   const [serverFilter, setServerFilter] = useState<string>("all");
   const [phaseFilter, setPhaseFilter] = useState<"all" | "phase-1" | "phase-2" | "funded">("all");
+  const [triggerFilter, setTriggerFilter] = useState<"all" | ProvisioningTriggerType>("all");
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<ProvisioningSortKey>("urgency");
   const [page, setPage] = useState(0);
@@ -209,6 +254,11 @@ export function AccountProvisioningPage() {
   const [holdNote, setHoldNote] = useState("");
   const [holdError, setHoldError] = useState<string | null>(null);
 
+  const [incidentOpen, setIncidentOpen] = useState(false);
+  const [incidentCode, setIncidentCode] = useState<ProvisioningFailureCode>("BRIDGE_AUTH_TIMEOUT");
+  const [incidentDetail, setIncidentDetail] = useState("");
+  const [incidentError, setIncidentError] = useState<string | null>(null);
+
   const filteredRows = useMemo(
     () =>
       filterAndSortProvisioningRows(rows, {
@@ -216,10 +266,11 @@ export function AccountProvisioningPage() {
         platform: platformFilter,
         server: serverFilter,
         phase: phaseFilter,
+        trigger: triggerFilter,
         query,
         sortBy,
       }),
-    [rows, tab, platformFilter, serverFilter, phaseFilter, query, sortBy],
+    [rows, tab, platformFilter, serverFilter, phaseFilter, triggerFilter, query, sortBy],
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
@@ -245,9 +296,43 @@ export function AccountProvisioningPage() {
     setPlatformFilter("all");
     setServerFilter("all");
     setPhaseFilter("all");
+    setTriggerFilter("all");
     setQuery("");
     setSortBy("urgency");
     setPage(0);
+  };
+
+  const handleDownloadCredentialsCard = (row: ProvisioningAccountRow) => {
+    const content = buildCredentialsCardText(row);
+    const blob = new Blob([content + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `credentials-${row.account.login.toLowerCase()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const submitQuarantineIncident = () => {
+    if (!selectedRow) return;
+    const err = validateMarkFailedInput(incidentDetail);
+    if (err) {
+      setIncidentError(err);
+      return;
+    }
+    markProvisioningFailed({
+      tenantId: tid,
+      row: selectedRow,
+      failureCode: incidentCode,
+      detail: incidentDetail.trim(),
+      actor: operatorName,
+    });
+    setIncidentOpen(false);
+    toast({
+      title: "Incident quarantined",
+      description: `${selectedRow.account.login} flagged (${incidentCode}) and locked read-only.`,
+      variant: "destructive",
+    });
   };
 
   const handleRetrySingle = (row: ProvisioningAccountRow) => {
@@ -564,6 +649,159 @@ export function AccountProvisioningPage() {
           />
         </div>
 
+        {/* Orchestrator Circuit Breaker & Auto-Retry Policy Strip */}
+        <Card className={cn(policy.autoProvisionPaused && "border-rose-500/60 bg-rose-500/5")}>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 py-3 text-xs">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "h-2.5 w-2.5 rounded-full",
+                    policy.autoProvisionPaused ? "bg-rose-500 animate-pulse" : "bg-emerald-500",
+                  )}
+                />
+                <span className="font-semibold text-foreground">
+                  {policy.autoProvisionPaused
+                    ? "Auto-Provisioning PAUSED (Circuit Breaker)"
+                    : "Orchestrator Active"}
+                </span>
+                <Switch
+                  checked={!policy.autoProvisionPaused}
+                  disabled={!canWrite}
+                  onCheckedChange={(active) => {
+                    updateOrchestratorPolicy(tid, { autoProvisionPaused: !active }, operatorName);
+                    toast({
+                      title: active ? "Auto-provisioning resumed" : "Circuit breaker engaged",
+                      description: active
+                        ? "Automated checkout & promotion provisioning is live."
+                        : "Incoming jobs queued safely until resumed.",
+                      variant: active ? "default" : "destructive",
+                    });
+                  }}
+                  aria-label="Toggle auto-provisioning circuit breaker"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-muted-foreground">
+                <span>Warm Pool First</span>
+                <Switch
+                  checked={policy.useWarmPoolFirst}
+                  disabled={!canWrite}
+                  onCheckedChange={(v) => updateOrchestratorPolicy(tid, { useWarmPoolFirst: v }, operatorName)}
+                />
+              </label>
+
+              <label className="flex items-center gap-2 text-muted-foreground">
+                <span>Auto-Failover Quota</span>
+                <Switch
+                  checked={policy.autoFailoverOnQuota}
+                  disabled={!canWrite}
+                  onCheckedChange={(v) => updateOrchestratorPolicy(tid, { autoFailoverOnQuota: v }, operatorName)}
+                />
+              </label>
+
+              <label className="flex items-center gap-2 text-muted-foreground">
+                <span>Lock if Risk Unbound</span>
+                <Switch
+                  checked={policy.lockReadOnlyOnRiskUnbound}
+                  disabled={!canWrite}
+                  onCheckedChange={(v) => updateOrchestratorPolicy(tid, { lockReadOnlyOnRiskUnbound: v }, operatorName)}
+                />
+              </label>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Max Retries → DLQ:</span>
+              <Select
+                value={String(policy.maxAutoRetries)}
+                disabled={!canWrite}
+                onValueChange={(v) => updateOrchestratorPolicy(tid, { maxAutoRetries: Number(v) }, operatorName)}
+              >
+                <SelectTrigger className="h-7 w-[64px] font-mono text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <SelectItem key={n} value={String(n)}>{n}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs"
+                onClick={() => setShowWarmPools((v) => !v)}
+              >
+                Warm Pools: {metrics.warmPoolReadyTotal}
+                {metrics.warmPoolLowBucketsCount > 0 ? (
+                  <span className="ms-1.5 rounded bg-rose-500/15 px-1 text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                    {metrics.warmPoolLowBucketsCount} Low
+                  </span>
+                ) : null}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Warm Account Pool (Pre-Warmed Instant Login Buffer) */}
+        {showWarmPools ? (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm">Pre-Warmed Instant Login Pool</CardTitle>
+              <CardDescription className="text-xs">
+                Standby broker logins ready for &lt;3s checkout assignment without hitting live Manager API limits.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {warmPools.map((b) => {
+                const isLow = b.readyCount <= b.lowWaterMark;
+                const pct = Math.min(100, Math.round((b.readyCount / b.targetCount) * 100));
+                return (
+                  <div
+                    key={b.id}
+                    className={cn(
+                      "rounded-xl border p-3 text-xs space-y-2",
+                      isLow ? "border-rose-500/50 bg-rose-500/5" : "border-border/70",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-semibold text-foreground">{b.label}</div>
+                        <div className="font-mono text-[10px] text-muted-foreground">{b.server}</div>
+                      </div>
+                      {isLow ? (
+                        <Badge variant="destructive" className="text-[10px]">Low Water</Badge>
+                      ) : null}
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn("h-full rounded-full", isLow ? "bg-rose-500" : "bg-emerald-500")}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span>{b.readyCount} / {b.targetCount}</span>
+                      {canWrite ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 px-2 text-[10px]"
+                          onClick={() => {
+                            topUpWarmPoolBucket({ tenantId: tid, bucketId: b.id, addCount: 25, actor: operatorName });
+                            toast({ title: "Warm pool replenished", description: `Queued +25 logins for ${b.label}.` });
+                          }}
+                        >
+                          +25
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        ) : null}
+
         {/* Broker Server Pool Capacity & Health Strip */}
         <Card>
           <CardHeader className="pb-2">
@@ -624,6 +862,8 @@ export function AccountProvisioningPage() {
                     </div>
                     <div className="mt-1 text-[11px] text-muted-foreground">
                       {srv.platform} · {srv.region}
+                      {srv.routingMode ? ` · ${srv.routingMode}` : ""}
+                      {srv.draining ? " · DRAINING" : ""}
                     </div>
                     <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                       <div
@@ -650,6 +890,80 @@ export function AccountProvisioningPage() {
             </CardContent>
           ) : null}
         </Card>
+
+        {/* Live Cross-App Trader Portal Intake (demo transport) */}
+        {crossAppRecords.length > 0 ? (
+          <Card>
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-sm">
+                    Live Cross-App Provisioning Intake ({crossAppRecords.length}){" "}
+                    <Badge variant="outline" className="ms-1 text-[10px] font-normal">
+                      demo transport
+                    </Badge>
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Events emitted live from the Trader Portal &amp; Checkout flow.
+                  </CardDescription>
+                </div>
+                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("provisioning-queue")}>
+                  Full Cross-App Queue
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="divide-y divide-border/60">
+              {crossAppRecords.slice(0, 5).map((rec) => {
+                const asPurchase: PurchaseRecord = {
+                  id: rec.id,
+                  tenantId: rec.tenantId,
+                  traderId: rec.traderId,
+                  traderName: rec.traderName,
+                  accountName: rec.accountName,
+                  status: "awaiting-provisioning",
+                  orderId: rec.accountName,
+                  amount: 0,
+                  currency: runtime.tenant?.currency ?? "USD",
+                  createdAt: rec.createdAt,
+                  source: rec.source,
+                };
+                return (
+                  <div key={rec.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-xs">
+                    <div>
+                      <span className="font-semibold text-foreground">{rec.traderName}</span>{" "}
+                      <span className="font-mono text-[11px] text-muted-foreground">{rec.accountName}</span>{" "}
+                      <Badge variant="secondary" className="text-[10px]">{rec.status}</Badge>
+                    </div>
+                    {canWrite ? (
+                      <div className="flex items-center gap-1.5">
+                        {rec.status === "failed" ? (
+                          <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => retryCrossAppStage(asPurchase, "Retried from Provisioning Console")}>
+                            Retry
+                          </Button>
+                        ) : null}
+                        {(rec.status === "in-progress" || rec.status === "retry") ? (
+                          <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => deliverCrossAppCredentials(asPurchase, "prop-admin")}>
+                            Deliver Creds
+                          </Button>
+                        ) : null}
+                        {rec.status === "credentials-delivered" ? (
+                          <Button size="sm" className="h-7 text-[11px]" onClick={() => activateCrossAppProvisioning(asPurchase, "prop-admin")}>
+                            Activate
+                          </Button>
+                        ) : null}
+                        {rec.status !== "failed" && rec.status !== "active" ? (
+                          <Button size="sm" variant="ghost" className="h-7 text-[11px] text-destructive" onClick={() => failCrossAppProvisioning(asPurchase, "Flagged during ops review", "prop-admin")}>
+                            Fail
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
+        ) : null}
 
         {/* Live Unprovisioned Paid Orders Intake */}
         {pendingPaidOrders.length > 0 ? (
@@ -766,7 +1080,9 @@ export function AccountProvisioningPage() {
                       </CardTitle>
                       <CardDescription className="text-xs">
                         {selectedRow.account.traderName} · {selectedRow.account.platform} ·{" "}
-                        {selectedRow.account.phase} · {selectedRow.originLabel}
+                        {selectedRow.account.phase} · {selectedRow.triggerType}
+                        {selectedRow.promotedFromLogin ? ` (from ${selectedRow.promotedFromLogin})` : ""}
+                        {selectedRow.isDeadLetter ? " · DEAD-LETTER QUEUE" : ""}
                       </CardDescription>
                     </div>
                     <Select value={selectedRow.account.id} onValueChange={setSelectedId}>
@@ -785,6 +1101,36 @@ export function AccountProvisioningPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-4">
+                  {/* Broker Config Spec Drift Banner */}
+                  {selectedRow.specDrift?.hasDrift ? (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+                      <div>
+                        <div className="font-semibold text-amber-800 dark:text-amber-300">
+                          Broker Config Spec Drift Detected ({selectedRow.specDrift.field})
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                          Expected <strong className="text-foreground">{selectedRow.specDrift.expected}</strong> ·
+                          Actual on {selectedRow.server}: <strong className="text-foreground">{selectedRow.specDrift.actual}</strong>
+                        </p>
+                      </div>
+                      {canWrite ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            reconcileBrokerSpecDrift({ tenantId: tid, row: selectedRow, actor: operatorName });
+                            toast({
+                              title: "Broker config reconciled",
+                              description: `Synced ${selectedRow.specDrift?.field} on ${selectedRow.account.login}.`,
+                            });
+                          }}
+                        >
+                          Reconcile Broker Config
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
+
                   {/* Root-Cause Failure Banner & Targeted Remediation CTA */}
                   {selectedRow.failureCode ? (
                     <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/5 p-3.5 text-xs">
@@ -1062,6 +1408,11 @@ export function AccountProvisioningPage() {
                     <Button size="sm" variant="outline" className="w-full" onClick={() => handleCopyCredentials(selectedRow)}>
                       <Copy className="me-1 h-3.5 w-3.5" /> Copy Server &amp; Login
                     </Button>
+                    {canExport ? (
+                      <Button size="sm" variant="outline" className="w-full" onClick={() => handleDownloadCredentialsCard(selectedRow)}>
+                        <Download className="me-1 h-3.5 w-3.5" /> Download Credentials (.txt)
+                      </Button>
+                    ) : null}
                     {canNotify ? (
                       <Button
                         size="sm"
@@ -1084,6 +1435,19 @@ export function AccountProvisioningPage() {
                           onClick={() => openFailoverModal(selectedRow)}
                         >
                           <Server className="me-1 h-3.5 w-3.5" /> Reassign Server / Group
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="w-full text-destructive hover:text-destructive"
+                          onClick={() => {
+                            setIncidentCode("BRIDGE_AUTH_TIMEOUT");
+                            setIncidentDetail("");
+                            setIncidentError(null);
+                            setIncidentOpen(true);
+                          }}
+                        >
+                          <ShieldAlert className="me-1 h-3.5 w-3.5" /> Flag Incident / Quarantine
                         </Button>
                       </>
                     ) : null}
@@ -1122,6 +1486,8 @@ export function AccountProvisioningPage() {
                   [
                     ["all", `All (${metrics.total})`],
                     ["failed", `Failed (${metrics.failed})`],
+                    ["dlq", `DLQ (${metrics.deadLetterCount})`],
+                    ["spec_drift", `Spec Drift (${metrics.specDriftCount})`],
                     ["sla_breach", `SLA >15m (${metrics.slaBreachCount})`],
                     ["held", `Held (${metrics.held})`],
                     ["in_progress", `In Progress (${metrics.inProgress})`],
@@ -1186,6 +1552,26 @@ export function AccountProvisioningPage() {
                   <SelectItem value="phase-1">Phase 1</SelectItem>
                   <SelectItem value="phase-2">Phase 2</SelectItem>
                   <SelectItem value="funded">Funded</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select
+                value={triggerFilter}
+                onValueChange={(v) => {
+                  setTriggerFilter(v as typeof triggerFilter);
+                  setPage(0);
+                }}
+              >
+                <SelectTrigger className="h-8 w-[145px] text-xs" aria-label="Filter by trigger type">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All triggers</SelectItem>
+                  <SelectItem value="Initial Purchase">Initial Purchase</SelectItem>
+                  <SelectItem value="Phase-2 Promotion">Phase-2 Promotion</SelectItem>
+                  <SelectItem value="Funded Promotion">Funded Promotion</SelectItem>
+                  <SelectItem value="Account Reset">Account Reset</SelectItem>
+                  <SelectItem value="Scaling Top-Up">Scaling Top-Up</SelectItem>
+                  <SelectItem value="Manual Desk">Manual Desk</SelectItem>
                 </SelectContent>
               </Select>
               <Select value={sortBy} onValueChange={(v) => setSortBy(v as ProvisioningSortKey)}>
@@ -1334,6 +1720,16 @@ export function AccountProvisioningPage() {
                           <div className={row.smtpStatus === "delivered" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>
                             SMTP: {row.smtpStatus.toUpperCase()}
                           </div>
+                          {row.specDrift?.hasDrift ? (
+                            <div className="font-semibold text-amber-600 dark:text-amber-400">
+                              DRIFT: {row.specDrift.field}
+                            </div>
+                          ) : null}
+                          {row.isDeadLetter ? (
+                            <div className="font-semibold text-rose-600 dark:text-rose-400">
+                              DLQ ({row.retriedCount}x)
+                            </div>
+                          ) : null}
                         </td>
                         <td className="px-3 py-2.5 text-end" onClick={(e) => e.stopPropagation()}>
                           {row.status === "held" ? (
@@ -1574,6 +1970,53 @@ export function AccountProvisioningPage() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setHoldOpen(false)}>Cancel</Button>
             <Button onClick={submitReleaseHold}>Release &amp; Activate</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 5: Flag Provisioning Incident / Quarantine */}
+      <Dialog open={incidentOpen} onOpenChange={setIncidentOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Flag Provisioning Incident</DialogTitle>
+            <DialogDescription>
+              Quarantine {selectedRow?.account.login} and lock terminal access to read-only pending remediation.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1 text-xs">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Failure Classification</Label>
+              <Select
+                value={incidentCode}
+                onValueChange={(v) => setIncidentCode(v as ProvisioningFailureCode)}
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(FAILURE_CODE_META) as ProvisioningFailureCode[]).map((code) => (
+                    <SelectItem key={code} value={code}>
+                      {FAILURE_CODE_META[code].label} ({code})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Incident / Quarantine Details (required)</Label>
+              <Textarea
+                rows={3}
+                value={incidentDetail}
+                onChange={(e) => setIncidentDetail(e.target.value)}
+                placeholder="e.g. Detected missing drawdown hook after server restart."
+                className="text-xs"
+              />
+            </div>
+            {incidentError ? <p className="text-xs text-destructive">{incidentError}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIncidentOpen(false)}>Cancel</Button>
+            <Button variant="destructive" onClick={submitQuarantineIncident}>Quarantine Account</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
