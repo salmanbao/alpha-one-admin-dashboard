@@ -433,18 +433,15 @@ export function buildBaseClosedTrades(
             traderName: "Elena Althaus",
             login: "MT5-882049",
             platform: "MT5",
+            type: "funded",
             phase: "funded",
-            status: "active",
-            accountSize: 100000,
             balance: 104200,
             equity: 104200,
-            dailyDrawdownPct: 1.2,
-            maxDrawdownPct: 2.8,
-            profitTargetPct: 0,
+            leverage: "1:100",
+            currency: "USD",
+            status: "active",
             createdAt: "2026-03-01T00:00:00.000Z",
-            challengeName: "100K Pro Funded",
-            profitSplitPct: 80,
-          } as TradingAccount,
+          },
         ];
 
   const seedOffset = hashSeed(tenantId) % 7;
@@ -545,8 +542,8 @@ export function buildBaseClosedTrades(
       const swap = holdSeconds > 86400 ? round2(-effectiveVolume * 4.5) : 0;
       const bookOverride = openOps.bookOverrides?.[pos.id];
       const bracket = openOps.brackets?.[pos.id];
-      const slNum = bracket?.sl ? Number(bracket.sl) : pos.stopLoss;
-      const tpNum = bracket?.tp ? Number(bracket.tp) : pos.takeProfit;
+      const slNum = bracket?.sl ? Number(bracket.sl) : NaN;
+      const tpNum = bracket?.tp ? Number(bracket.tp) : NaN;
 
       liveClosed.push({
         id: `cls-live-${pos.id}`,
@@ -554,7 +551,7 @@ export function buildBaseClosedTrades(
         accountId: pos.accountId,
         login: acct?.login ?? pos.accountId,
         traderId: acct?.traderId ?? pos.traderId ?? pos.accountId,
-        traderName: pos.traderName,
+        traderName: acct?.traderName ?? pos.traderId,
         accountPhase: acct?.phase ?? "funded",
         accountSize:
           (acct as { accountSize?: number } | undefined)?.accountSize ??
@@ -563,7 +560,7 @@ export function buildBaseClosedTrades(
         symbol: pos.symbol,
         side: pos.side,
         volume: effectiveVolume,
-        entryPrice: pos.openPrice,
+        entryPrice: pos.entryPrice,
         requestedClosePrice: closedRecord.closePrice,
         closePrice: closedRecord.closePrice,
         stopLoss: Number.isFinite(slNum) ? slNum : undefined,

@@ -183,14 +183,15 @@ export function applyProfitDeduction(input: {
 
   emitLifecycle({
     entity: { kind: "account", id: input.accountId },
-    name: "trade.profit_deducted",
-    actor: input.actor,
+    name: "account.balance-adjusted",
+    actor: "prop-admin",
     key: `${input.tradeId}:deduct:${input.amountUsd}`,
     payload: {
       tradeId: input.tradeId,
       symbol: input.symbol,
       amountUsd: input.amountUsd,
       ruleClause: input.ruleClause,
+      operator: input.actor,
     },
   });
 

@@ -191,8 +191,8 @@ export function closePositionsAtMarket(input: {
     });
     emitLifecycle({
       entity: { kind: "account", id: p.accountId },
-      name: "position.force_closed",
-      actor: input.actor,
+      name: "trade.closed",
+      actor: "prop-admin",
       key: `${p.id}:closed`,
       payload: {
         positionId: p.id,
@@ -200,6 +200,7 @@ export function closePositionsAtMarket(input: {
         lots: p.remainingVolume,
         closePrice: p.currentPrice,
         reason: input.reason.trim(),
+        operator: input.actor,
       },
     });
   }

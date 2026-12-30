@@ -73,13 +73,11 @@ const verifiedKyc: KycRecord = {
   tenantId: "alpha-capital",
   traderId: "tr-test-1",
   traderName: "Maya Lin",
-  traderEmail: "maya.lin@example.com",
-  provider: "sumsub",
   documentType: "passport",
   country: "US",
   status: "approved",
   submittedAt: "2026-08-13",
-  riskScore: 10,
+  riskLevel: "low",
 };
 
 const paidPayout: Payout = {
@@ -258,7 +256,7 @@ test("computes cohort metrics and filters/sorts participants accurately", () => 
 });
 
 test("validates onboarding restrictions and mandatory governance audit reasons", () => {
-  assert.ok(validateGovernanceReason("  ok ").includes("at least 5"));
+  assert.ok(validateGovernanceReason("  ok ")?.includes("at least 5"));
   assert.equal(validateGovernanceReason("Chargeback alert on card"), null);
 
   const sanctioned = validateNewParticipantInput({

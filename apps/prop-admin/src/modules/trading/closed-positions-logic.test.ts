@@ -24,18 +24,15 @@ const SAMPLE_ACCOUNTS: TradingAccount[] = Array.from({ length: 8 }, (_, idx) => 
   traderName: `Trader ${idx + 1}`,
   login: `MT5-500${idx + 1}`,
   platform: idx % 3 === 0 ? "DXTrade" : "MT5",
-  phase: idx % 2 === 0 ? "funded" : "phase_2",
-  status: "active",
-  accountSize: 100000,
+  type: idx % 2 === 0 ? "funded" : "challenge",
+  phase: idx % 2 === 0 ? "funded" : "phase-2",
   balance: 105000 + idx * 500,
   equity: 105000 + idx * 500,
-  dailyDrawdownPct: 1.1,
-  maxDrawdownPct: 3.2,
-  profitTargetPct: idx % 2 === 0 ? 0 : 8,
+  leverage: "1:100",
+  currency: "USD",
+  status: "active",
   createdAt: "2026-03-01T00:00:00.000Z",
-  challengeName: "100K 2-Step",
-  profitSplitPct: 80,
-})) as TradingAccount[];
+}));
 
 test("buildBaseClosedTrades links tenant accounts and ingests live force-closed positions", () => {
   const openPos: Position[] = [
@@ -44,15 +41,14 @@ test("buildBaseClosedTrades links tenant accounts and ingests live force-closed 
       tenantId: "t-apex",
       accountId: "acc-1",
       traderId: "tr-1",
-      traderName: "Trader 1",
       symbol: "XAUUSD",
       side: "buy",
       volume: 2.0,
-      openPrice: 2320.0,
+      entryPrice: 2320.0,
       currentPrice: 2331.5,
-      stopLoss: 2310.0,
-      takeProfit: 2350.0,
       pnl: 2300,
+      pnlPct: 2.3,
+      swap: 0,
       openedAt: "2026-05-22T12:00:00.000Z",
     },
   ];

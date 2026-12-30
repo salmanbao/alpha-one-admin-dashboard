@@ -893,8 +893,8 @@ export function ClosedPositionsPage() {
                         {
                           header: (
                             <Checkbox
-                              checked={selection.allSelected}
-                              onCheckedChange={() => selection.toggleAll()}
+                              checked={selection.isAllSelected(pagedRows.map((r) => r.id))}
+                              onCheckedChange={() => selection.toggleAll(pagedRows.map((r) => r.id))}
                               aria-label="Select all visible closed trades"
                             />
                           ),
