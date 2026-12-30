@@ -242,6 +242,51 @@ const SEEDED_JOBS: DataJobRecord[] = [
     updatedAt: "2025-05-19T08:15:02.000Z",
   },
   {
+    id: "job-dsa-9104",
+    tenantId: "tenant-alpha",
+    direction: "dsar",
+    title: "GDPR Art. 20 DSAR Pack — Elena Althaus (72h SLA)",
+    format: "DSAR_ZIP",
+    status: "ready",
+    progressPct: 100,
+    totalRows: 418,
+    processedRows: 418,
+    actor: "Compliance Desk",
+    piiMode: "unmasked",
+    justification: "GDPR Art. 20 subject access request DSAR-2026-0144",
+    passwordProtected: true,
+    watermarkTag: "DSAR-2026-0144 · Compliance Desk",
+    sha256: "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+    signedUrlToken: "sig_9104_d7e31a",
+    signedUrlExpiresAt: "2027-01-01T00:00:00.000Z",
+    fileName: "dsar-elena-althaus-2026-0144.zip",
+    createdAt: "2025-05-19T06:40:00.000Z",
+    updatedAt: "2025-05-19T06:42:18.000Z",
+  },
+  {
+    id: "job-coh-9088",
+    tenantId: "tenant-alpha",
+    direction: "cohort_sync",
+    title: "Weekly Payout & Tax Compliance SFTP Drop (W-8/W-9)",
+    format: "XLSX",
+    status: "failed",
+    progressPct: 39,
+    totalRows: 612,
+    processedRows: 240,
+    actor: "Scheduler Worker",
+    piiMode: "unmasked",
+    justification: "Automated weekly tax partner reporting sync",
+    passwordProtected: true,
+    watermarkTag: "SFTP-TaxPartner · Auto-Sync",
+    sha256: "9b74c9897bac770ffc029102a200c5de90123456789abcdef0123456789abcde",
+    signedUrlToken: "sig_9088_a11f40",
+    signedUrlExpiresAt: "2025-05-19T06:17:00.000Z",
+    destinationTarget: "sftp://compliance-drop.taxpartner.io/inbound/alpha/",
+    fileName: "alpha-tax-cohort-w8-w9-2025w20.xlsx",
+    createdAt: "2025-05-19T06:00:00.000Z",
+    updatedAt: "2025-05-19T06:02:14.000Z",
+  },
+  {
     id: "job-imp-8820",
     tenantId: "tenant-alpha",
     direction: "import",
@@ -455,12 +500,39 @@ export function updateDataJob(
   });
 }
 
-export function refreshSignedDownloadUrl(jobId: string): void {
+export function refreshSignedDownloadUrl(jobId: string, ttlMinutes = 15): void {
   updateDataJob(jobId, (j) => ({
     ...j,
     signedUrlToken: `sig_${j.id}_${Math.random().toString(36).slice(2, 8)}`,
-    signedUrlExpiresAt: minutesFromNowIso(15),
+    signedUrlExpiresAt: minutesFromNowIso(Math.max(5, Math.min(60, ttlMinutes))),
   }));
+}
+
+export function deleteMappingPreset(presetId: string): void {
+  const current = readStore();
+  writeStore({
+    ...current,
+    mappingPresets: current.mappingPresets.filter(
+      (p) => p.id !== presetId || p.builtIn === true,
+    ),
+  });
+}
+
+export function purgeExpiredJobs(nowMs = Date.now()): number {
+  const current = readStore();
+  const kept = current.jobs.filter((job) => {
+    const expired = new Date(job.signedUrlExpiresAt).getTime() < nowMs;
+    const terminal =
+      job.status === "cancelled" ||
+      job.status === "failed" ||
+      job.status === "rolled_back";
+    return !(expired && terminal);
+  });
+  const removed = current.jobs.length - kept.length;
+  if (removed > 0) {
+    writeStore({ ...current, jobs: kept });
+  }
+  return removed;
 }
 
 export function saveMappingPreset(

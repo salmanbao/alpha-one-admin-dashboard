@@ -1318,6 +1318,55 @@ export function addNewsEmbargo(evt: Omit<NewsEmbargoEvent, "id">): void {
   });
 }
 
+export function createAccountMergeRequest(
+  input: Omit<AccountMergeRequest, "id" | "requestedAt" | "status">,
+): AccountMergeRequest {
+  const request: AccountMergeRequest = {
+    ...input,
+    id: `MRG-${new Date().getFullYear()}-${Date.now().toString().slice(-4)}`,
+    requestedAt: new Date().toISOString(),
+    status: "pending",
+  };
+  updateState((s) => ({
+    ...s,
+    mergeRequests: [request, ...s.mergeRequests],
+  }));
+  recordAudit({
+    action: "Created Account Merge Request",
+    entity: "account",
+    entityId: request.id,
+    summary: `Queued merge for ${request.traderName}: ${request.sources.map((a) => a.id).join(" + ")}`,
+    severity: "info",
+  });
+  return request;
+}
+
+export function refreshMergeSourceFlatCheck(
+  requestId: string,
+  accountId: string,
+): void {
+  updateState((s) => ({
+    ...s,
+    mergeRequests: s.mergeRequests.map((m) =>
+      m.id === requestId
+        ? {
+            ...m,
+            sources: m.sources.map((src) =>
+              src.id === accountId ? { ...src, openPositionCount: 0 } : src,
+            ),
+          }
+        : m,
+    ),
+  }));
+  recordAudit({
+    action: "Re-polled Bridge Flat Check",
+    entity: "account",
+    entityId: accountId,
+    summary: `Verified 0 open positions on ${accountId} for merge request ${requestId}`,
+    severity: "info",
+  });
+}
+
 export function decideAccountMerge(
   id: string,
   status: "merged" | "rejected",
@@ -1337,6 +1386,62 @@ export function decideAccountMerge(
     entityId: id,
     summary: mergedAccountId ? `Created combined funded login ${mergedAccountId}. ${note}` : note,
     severity: "info",
+  });
+}
+
+export function grantInactivityGraceDays(
+  id: string,
+  days: number,
+  reason: string,
+): void {
+  const safeDays = Math.max(1, Math.round(days));
+  updateState((s) => ({
+    ...s,
+    inactivityQueue: s.inactivityQueue.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            graceExtensionDays: item.graceExtensionDays + safeDays,
+            graceReason: reason,
+            status: "grace_active",
+          }
+        : item,
+    ),
+  }));
+  recordAudit({
+    action: `Inactivity Sweeper -> grant grace +${safeDays}d`,
+    entity: "account",
+    entityId: id,
+    summary: reason,
+    severity: "info",
+  });
+}
+
+export function reinstateArchivedInactivityAccount(
+  id: string,
+  graceDays: number,
+  reason: string,
+): void {
+  const safeDays = Math.max(0, Math.round(graceDays));
+  updateState((s) => ({
+    ...s,
+    inactivityQueue: s.inactivityQueue.map((item) =>
+      item.id === id
+        ? {
+            ...item,
+            graceExtensionDays: item.graceExtensionDays + safeDays,
+            graceReason: `Reinstated: ${reason}`,
+            status: "grace_active",
+          }
+        : item,
+    ),
+  }));
+  recordAudit({
+    action: "Reinstated archived dormant account",
+    entity: "account",
+    entityId: id,
+    summary: `Reinstated with +${safeDays}d grace — ${reason}`,
+    severity: "warning",
   });
 }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowDownToLine,
   ArrowLeft,
   ArrowRight,
@@ -13,16 +14,21 @@ import {
   CloudDownload,
   Copy,
   Database,
+  FastForward,
+  FileJson,
   FileSpreadsheet,
   FileUp,
   History,
   Layers,
   Loader2,
+  Lock,
   Play,
   RefreshCw,
   RotateCcw,
+  Search,
   Server,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   UserRoundPlus,
   Users,
@@ -40,6 +46,7 @@ import {
   type TenantMigration,
 } from "@pfaas/platform-core";
 import { usePlatform } from "@/lib/platform/platform-context";
+import { getTradingRoleCapabilities } from "@/lib/platform/prop-role-workspace";
 import { getTenantTraders } from "@/lib/platform/mock-data";
 import { getKycBlacklistState } from "@/lib/kyc-blacklist-store";
 import { recordAudit } from "@/lib/audit";
@@ -48,7 +55,38 @@ import {
   saveMappingPreset,
   useDataJobsStore,
 } from "@/lib/platform/data-jobs-store";
-import { triggerBrowserDownload } from "@/lib/platform/export-utils";
+import { exportToCsv, triggerBrowserDownload } from "@/lib/platform/export-utils";
+import { getBridgeServers } from "@/modules/trading/pages/bridge-infrastructure-pages";
+import { usePublishedChallengeTemplates } from "@/modules/challenges/challenge-templates-store";
+import {
+  analyzeMigrationCohort,
+  buildCrosswalkAuditCsvRows,
+  buildReconciliationCertificate,
+  DUAL_CONTROL_BALANCE_THRESHOLD_USD,
+  evaluateCrosswalkCoverage,
+  evaluateCutoverGovernance,
+  extractCrosswalkSources,
+  filterMigrationValidationRows,
+  isRollbackPhraseValid,
+  suggestPlanCrosswalk,
+  suggestServerCrosswalk,
+  type MigrationAnomaly,
+  type TargetPlanOption,
+  type TargetServerOption,
+  type ValidationRowFilter,
+} from "@/modules/trading/tenant-migration-logic";
+import {
+  acknowledgeAllAnomalies,
+  applyPlanCrosswalkBatch,
+  applyServerCrosswalkBatch,
+  getMigrationOpsRecord,
+  recordMigrationCertificateSignOff,
+  setMigrationGovernanceApproval,
+  setPlanCrosswalkMapping,
+  setServerCrosswalkMapping,
+  toggleAnomalyAcknowledged,
+  useTenantMigrationOpsVersion,
+} from "@/modules/trading/tenant-migration-ops-store";
 import {
   buildXlsxUint8Array,
   computeBatchIdempotencyHash,
@@ -246,13 +284,80 @@ function resolveProjectStatus(project: TenantMigration): string {
   return "Draft";
 }
 
+const FALLBACK_TARGET_PLANS: TargetPlanOption[] = [
+  {
+    id: "tpl-2step-pro",
+    name: "2-Step Pro Evaluation",
+    type: "2-step",
+    drawdownModel: "static",
+    profitSplitPct: 80,
+    sizes: [10000, 25000, 50000, 100000, 200000],
+  },
+  {
+    id: "tpl-1step-express",
+    name: "1-Step Express Evaluation",
+    type: "1-step",
+    drawdownModel: "eod_trailing",
+    profitSplitPct: 85,
+    sizes: [25000, 50000, 100000, 200000],
+  },
+  {
+    id: "tpl-instant-funded",
+    name: "Instant Funded Account",
+    type: "instant",
+    drawdownModel: "eod_trailing",
+    profitSplitPct: 80,
+    sizes: [25000, 50000, 100000, 200000],
+  },
+  {
+    id: "tpl-futures-150k",
+    name: "Futures Pro Evaluation",
+    type: "1-step",
+    drawdownModel: "eod_trailing",
+    profitSplitPct: 90,
+    sizes: [50000, 100000, 150000],
+  },
+];
+
 export function TenantMigrationCenterPage() {
   const { runtime, tenant, user, navigate } = usePlatform();
+  const caps = useMemo(() => getTradingRoleCapabilities(runtime.user), [runtime.user]);
+  const canWrite = caps.canImportTraders;
+  const canExport = caps.canExportTraders;
   const tenantId = runtime.tenant?.id ?? tenant?.id ?? "tenant-alpha";
   const tenantName = runtime.tenant?.name ?? tenant?.name ?? "Current prop firm";
   const actor = user?.name ?? "Prop firm admin";
   const allMigrations = useTenantMigrations();
   const { mappingPresets } = useDataJobsStore();
+  const publishedTemplates = usePublishedChallengeTemplates();
+  const bridgeServers = useMemo(() => getBridgeServers(), []);
+  const opsVersion = useTenantMigrationOpsVersion();
+
+  const targetPlanOptions = useMemo<TargetPlanOption[]>(() => {
+    if (publishedTemplates.length > 0) {
+      return publishedTemplates.map((t) => ({
+        id: t.id,
+        name: t.name,
+        type: t.type,
+        drawdownModel: t.drawdownModel,
+        profitSplitPct: t.fundedStage.profitSplitPct,
+        sizes: t.sizes.map((s) => s.size),
+      }));
+    }
+    return FALLBACK_TARGET_PLANS;
+  }, [publishedTemplates]);
+
+  const targetServerOptions = useMemo<TargetServerOption[]>(
+    () =>
+      bridgeServers.map((s) => ({
+        id: s.id,
+        name: s.name,
+        platform: s.platform,
+        region: s.region,
+        status: s.status,
+      })),
+    [bridgeServers],
+  );
 
   const projects = useMemo(
     () => allMigrations.filter((project) => project.tenantId === tenantId),
@@ -289,6 +394,12 @@ export function TenantMigrationCenterPage() {
   });
   const [rollbackOpen, setRollbackOpen] = useState(false);
   const [rollbackBlocked, setRollbackBlocked] = useState(false);
+  const [rollbackPhrase, setRollbackPhrase] = useState("");
+  const [typedCutoverPhrase, setTypedCutoverPhrase] = useState("");
+  const [validationFilter, setValidationFilter] = useState<ValidationRowFilter>("all");
+  const [validationQuery, setValidationQuery] = useState("");
+  const [inviteFilter, setInviteFilter] = useState<"all" | "pending" | "claimed">("all");
+  const [inviteQuery, setInviteQuery] = useState("");
 
   const project = projects.find((item) => item.id === selectedId) ?? projects[0];
   const traders = getTenantTraders(tenantId);
@@ -896,7 +1007,7 @@ export function TenantMigrationCenterPage() {
   };
 
   const startCutover = () => {
-    if (!project || !cutoverAcks.freeze || !cutoverAcks.credentials || !cutoverAcks.livePositions) {
+    if (!project || !canWrite || !cutoverGovernance.canExecute) {
       return;
     }
     const rollbackUntil = new Date(Date.now() + 30 * 86_400_000).toISOString();
@@ -952,31 +1063,15 @@ export function TenantMigrationCenterPage() {
     navigate("data-jobs");
   };
 
-  const processBatch = async () => {
-    if (!project || project.status !== "running") return;
-    const nextProgress = Math.min(100, project.progressPct + 25);
-    const messages = [
-      "Creating new identities and applying non-clobbering upserts.",
-      "Recording canonical 28-field historical account snapshots.",
-      suppressInvites
-        ? "Invite dispatch suppressed by operator toggle."
-        : `Preparing throttled invitations (${throttleRate} emails/min).`,
-      "Sealing 30-day rollback snapshot and verifying totals.",
-    ];
-    if (nextProgress < 100) {
-      updateProject({
-        progressPct: nextProgress,
-        progressMessage:
-          messages[Math.min(Math.floor(nextProgress / 25) - 1, messages.length - 1)],
-      });
-      return;
-    }
-    const includedRows = project.rows.filter(
-      (row) => row.action !== "skip" && unresolvedMigrationIssues(row, project.rows).length === 0,
+  const completeBatchCutover = async (
+    targetProject: TenantMigration,
+  ) => {
+    const includedRows = targetProject.rows.filter(
+      (row) => row.action !== "skip" && unresolvedMigrationIssues(row, targetProject.rows).length === 0,
     );
     const importedUsers = countMigrationUsers(includedRows.filter((r) => r.action === "include"));
     const linkedUsers = countLinkedMigrationUsers(includedRows);
-    const accountSnapshots = project.scope.accountSnapshots
+    const accountSnapshots = targetProject.scope.accountSnapshots
       ? includedRows.filter((row) => row.accountId).length
       : 0;
     let inviteTokens: Record<string, string>;
@@ -1000,7 +1095,7 @@ export function TenantMigrationCenterPage() {
       importedUsers,
       linkedUsers,
       accountSnapshots,
-      skippedRows: project.rows.length - includedRows.length,
+      skippedRows: targetProject.rows.length - includedRows.length,
       unmatchedRows: 0,
       completedAt: new Date().toISOString(),
     };
@@ -1017,23 +1112,23 @@ export function TenantMigrationCenterPage() {
         step: 6,
       },
       "Migration cutover completed",
-      `${importedUsers} created · ${countUpsertMigrationUsers(includedRows)} upserted · ${linkedUsers} linked · ${accountSnapshots} snapshots`,
+      `${importedUsers} created · ${countUpsertMigrationUsers(includedRows)} upserted · ${linkedUsers} linked · ${accountSnapshots} snapshots${opsRecord.secondApproverName.trim() ? ` · Checker: ${opsRecord.secondApproverName.trim()}` : ""}${opsRecord.changeTicketRef.trim() ? ` · Ticket: ${opsRecord.changeTicketRef.trim()}` : ""}`,
       "critical",
     );
     if (!completedProject) return;
 
-    const sha256 = await computeSha256Hex(`${project.id}:${reconciliation.completedAt}`);
+    const sha256 = await computeSha256Hex(`${targetProject.id}:${reconciliation.completedAt}`);
     enqueueDataJob({
       tenantId,
       direction: "import",
-      title: `${project.name} — Completed Cutover Snapshot`,
-      format: project.sourceFileName.toLowerCase().endsWith(".xlsx") ? "XLSX" : "CSV",
+      title: `${targetProject.name} — Completed Cutover Snapshot`,
+      format: targetProject.sourceFileName.toLowerCase().endsWith(".xlsx") ? "XLSX" : "CSV",
       totalRows: includedRows.length,
       actor,
       piiMode: "unmasked",
-      justification: `Completed migration (${project.importMode ?? importMode})`,
+      justification: `Completed migration (${targetProject.importMode ?? importMode})`,
       sha256,
-      fileName: project.sourceFileName || `${project.id}.csv`,
+      fileName: targetProject.sourceFileName || `${targetProject.id}.csv`,
       immediateReady: true,
     });
 
@@ -1043,14 +1138,42 @@ export function TenantMigrationCenterPage() {
     });
   };
 
+  const processBatch = async () => {
+    if (!project || !canWrite || project.status !== "running") return;
+    const nextProgress = Math.min(100, project.progressPct + 25);
+    const messages = [
+      "Creating new identities and applying non-clobbering upserts.",
+      "Recording canonical 28-field historical account snapshots.",
+      suppressInvites
+        ? "Invite dispatch suppressed by operator toggle."
+        : `Preparing throttled invitations (${throttleRate} emails/min).`,
+      "Sealing 30-day rollback snapshot and verifying totals.",
+    ];
+    if (nextProgress < 100) {
+      updateProject({
+        progressPct: nextProgress,
+        progressMessage:
+          messages[Math.min(Math.floor(nextProgress / 25) - 1, messages.length - 1)],
+      });
+      return;
+    }
+    await completeBatchCutover(project);
+  };
+
+  const runAllRemainingBatches = async () => {
+    if (!project || !canWrite || project.status !== "running") return;
+    await completeBatchCutover(project);
+  };
+
   const rollback = () => {
-    if (!project) return;
+    if (!project || !canWrite || !isRollbackPhraseValid(rollbackPhrase)) return;
     const claimedCount = listMigratedTraderProfiles(project.tenantId).filter(
       (profile) => profile.migrationId === project.id && profile.inviteStatus === "claimed",
     ).length;
     if (claimedCount) {
       setRollbackBlocked(true);
       setRollbackOpen(false);
+      setRollbackPhrase("");
       return;
     }
     const updated = updateProject(
@@ -1071,6 +1194,7 @@ export function TenantMigrationCenterPage() {
     );
     if (!updated) return;
     setRollbackOpen(false);
+    setRollbackPhrase("");
     toast({
       title: "Migration rolled back",
       description: "Imported records removed and recorded in the global audit log.",
@@ -1078,11 +1202,83 @@ export function TenantMigrationCenterPage() {
   };
 
   const projectRows = project?.rows ?? [];
+  const opsRecord = useMemo(
+    () => getMigrationOpsRecord(project?.id ?? ""),
+    [project?.id, opsVersion],
+  );
+  const acknowledgedAnomalySet = useMemo(
+    () => new Set(opsRecord.acknowledgedAnomalyIds),
+    [opsRecord.acknowledgedAnomalyIds],
+  );
+  const crosswalkSources = useMemo(
+    () => extractCrosswalkSources(projectRows),
+    [projectRows],
+  );
+  const crosswalkCoverage = useMemo(
+    () =>
+      evaluateCrosswalkCoverage(
+        crosswalkSources.skus,
+        crosswalkSources.servers,
+        opsRecord.planCrosswalk,
+        opsRecord.serverCrosswalk,
+        targetServerOptions,
+      ),
+    [
+      crosswalkSources.skus,
+      crosswalkSources.servers,
+      opsRecord.planCrosswalk,
+      opsRecord.serverCrosswalk,
+      targetServerOptions,
+    ],
+  );
+  const cohortSummary = useMemo(
+    () =>
+      analyzeMigrationCohort(projectRows, {
+        planMap: opsRecord.planCrosswalk,
+        serverMap: opsRecord.serverCrosswalk,
+        targetServers: targetServerOptions,
+        acknowledgedAnomalyIds: acknowledgedAnomalySet,
+      }),
+    [
+      projectRows,
+      opsRecord.planCrosswalk,
+      opsRecord.serverCrosswalk,
+      targetServerOptions,
+      acknowledgedAnomalySet,
+    ],
+  );
+  const anomaliesByRowId = useMemo(() => {
+    const map = new Map<string, MigrationAnomaly[]>();
+    for (const anomaly of cohortSummary.anomalies) {
+      const list = map.get(anomaly.rowId) ?? [];
+      list.push(anomaly);
+      map.set(anomaly.rowId, list);
+    }
+    return map;
+  }, [cohortSummary.anomalies]);
+  const anomalyRowIds = useMemo(
+    () => new Set(anomaliesByRowId.keys()),
+    [anomaliesByRowId],
+  );
+  const filteredValidationRows = useMemo(
+    () =>
+      filterMigrationValidationRows(projectRows, {
+        filter: validationFilter,
+        query: validationQuery,
+        unresolvedFn: unresolvedMigrationIssues,
+        anomalyRowIds,
+      }),
+    [projectRows, validationFilter, validationQuery, anomalyRowIds],
+  );
+
   const includedRows = projectRows.filter((row) => row.action !== "skip");
   const blockingRows = includedRows.filter(
     (row) => unresolvedMigrationIssues(row, projectRows).length > 0,
   );
   const sanctionedRows = projectRows.filter((r) => Boolean(r.sanctionFlag));
+  const upsertCount = projectRows.filter(
+    (r) => r.action === "upsert" || r.action === "link",
+  ).length;
   const skippedCount = projectRows.length - includedRows.length;
   const eligibleRows = includedRows.filter(
     (row) => unresolvedMigrationIssues(row, projectRows).length === 0,
@@ -1094,11 +1290,145 @@ export function TenantMigrationCenterPage() {
   const totalFundedAccounts = eligibleRows.filter((row) =>
     (row.challengePhase ?? "").toLowerCase().includes("funded"),
   ).length;
+  const cutoverGovernance = useMemo(
+    () =>
+      evaluateCutoverGovernance({
+        fundedAccounts: totalFundedAccounts,
+        totalMigratedBalanceUsd: totalMigratedBalance,
+        eligibleRowCount: eligibleRows.length,
+        currentOperatorName: actor,
+        secondApproverName: opsRecord.secondApproverName,
+        changeTicketRef: opsRecord.changeTicketRef,
+        typedConfirmation: typedCutoverPhrase,
+        acks: cutoverAcks,
+        unacknowledgedCriticalAnomalies: cohortSummary.unacknowledgedCriticalCount,
+      }),
+    [
+      totalFundedAccounts,
+      totalMigratedBalance,
+      eligibleRows.length,
+      actor,
+      opsRecord.secondApproverName,
+      opsRecord.changeTicketRef,
+      typedCutoverPhrase,
+      cutoverAcks,
+      cohortSummary.unacknowledgedCriticalCount,
+    ],
+  );
   const profiles = project
     ? listMigratedTraderProfiles(project.tenantId).filter(
         (profile) => profile.migrationId === project.id,
       )
     : [];
+  const claimedProfilesCount = profiles.filter((p) => p.inviteStatus === "claimed").length;
+  const pendingProfilesCount = profiles.filter((p) => p.inviteStatus === "pending").length;
+  const inviteClaimRatePct =
+    profiles.length === 0 ? 0 : Math.round((claimedProfilesCount / profiles.length) * 100);
+  const filteredProfiles = useMemo(() => {
+    const q = inviteQuery.trim().toLowerCase();
+    return profiles.filter((profile) => {
+      if (inviteFilter !== "all" && profile.inviteStatus !== inviteFilter) return false;
+      if (!q) return true;
+      return `${profile.fullName} ${profile.email}`.toLowerCase().includes(q);
+    });
+  }, [profiles, inviteFilter, inviteQuery]);
+
+  const handleAutoMatchCrosswalks = () => {
+    if (!project || !canWrite) return;
+    const planMatches = suggestPlanCrosswalk(crosswalkSources.skus, targetPlanOptions);
+    const serverMatches = suggestServerCrosswalk(crosswalkSources.servers, targetServerOptions);
+    applyPlanCrosswalkBatch(project.id, planMatches);
+    applyServerCrosswalkBatch(project.id, serverMatches);
+    recordAudit({
+      action: "Auto-matched migration crosswalks",
+      entity: "tenant-migration",
+      entityId: project.id,
+      module: "trading",
+      severity: "info",
+      summary: `Auto-matched ${Object.keys(planMatches).length} plan SKU(s) and ${Object.keys(serverMatches).length} broker server(s)`,
+    });
+    toast({
+      title: "Crosswalks auto-matched",
+      description: `Matched ${Object.keys(planMatches).length} SKU(s) and ${Object.keys(serverMatches).length} broker server(s).`,
+    });
+  };
+
+  const handleExportCrosswalkCsv = () => {
+    if (!project || !canExport) return;
+    const rows = buildCrosswalkAuditCsvRows(
+      crosswalkSources.skus,
+      crosswalkSources.servers,
+      opsRecord.planCrosswalk,
+      opsRecord.serverCrosswalk,
+      targetPlanOptions,
+      targetServerOptions,
+    );
+    if (!rows.length) {
+      toast({
+        title: "No crosswalk items to export",
+        description: "Map challenge plan IDs or broker servers first.",
+      });
+      return;
+    }
+    exportToCsv(`${project.id}-crosswalk-audit`, rows);
+    recordAudit({
+      action: "Exported migration crosswalk audit",
+      entity: "tenant-migration",
+      entityId: project.id,
+      module: "trading",
+      severity: "info",
+      summary: `Exported ${rows.length} SKU/server crosswalk row(s) for ${project.name}`,
+    });
+    toast({ title: "Crosswalk audit CSV downloaded" });
+  };
+
+  const handleExportReconciliationCertificateJson = () => {
+    if (!project || !project.reconciliation || !canExport) return;
+    const certificate = buildReconciliationCertificate({
+      projectId: project.id,
+      projectName: project.name,
+      tenantId,
+      tenantName,
+      sourceProvider: project.sourceProvider,
+      idempotencyHash: project.idempotencyHash ?? "—",
+      completedAt: project.reconciliation.completedAt,
+      operatorName: actor,
+      secondApproverName: opsRecord.secondApproverName,
+      changeTicketRef: opsRecord.changeTicketRef,
+      summary: cohortSummary,
+      coverage: crosswalkCoverage,
+      planMap: opsRecord.planCrosswalk,
+      serverMap: opsRecord.serverCrosswalk,
+      reconciliation: {
+        sourceUsers: project.reconciliation.sourceUsers,
+        importedUsers: project.reconciliation.importedUsers,
+        linkedUsers: project.reconciliation.linkedUsers ?? 0,
+        accountSnapshots: project.reconciliation.accountSnapshots,
+        skippedRows: project.reconciliation.skippedRows,
+        unmatchedRows: project.reconciliation.unmatchedRows,
+      },
+      inviteStats: {
+        total: profiles.length,
+        claimed: claimedProfilesCount,
+        pending: pendingProfilesCount,
+        claimRatePct: inviteClaimRatePct,
+      },
+    });
+    triggerBrowserDownload(
+      `${project.id}-reconciliation-certificate.json`,
+      JSON.stringify(certificate, null, 2),
+      "application/json;charset=utf-8;",
+    );
+    recordAudit({
+      action: "Exported reconciliation certificate JSON",
+      entity: "tenant-migration",
+      entityId: project.id,
+      module: "trading",
+      severity: "info",
+      summary: `Exported signed JSON reconciliation certificate for ${project.name}`,
+    });
+    toast({ title: "Reconciliation certificate exported (JSON)" });
+  };
   const mappedHeaders = project ? Object.values(project.fieldMapping).filter(Boolean) : [];
   const hasDuplicateMappings = new Set(mappedHeaders).size !== mappedHeaders.length;
   const canMap =
@@ -1129,7 +1459,7 @@ export function TenantMigrationCenterPage() {
             <Button size="sm" variant="outline" onClick={() => navigate("data-jobs")}>
               <Layers className="me-1.5 h-4 w-4" /> Data Jobs Queue
             </Button>
-            {projects.length > 0 && (
+            {projects.length > 0 && canWrite && (
               <Button size="sm" onClick={() => setCreateOpen((open) => !open)}>
                 <UserRoundPlus className="me-1.5 h-4 w-4" /> New migration
               </Button>
@@ -1138,6 +1468,19 @@ export function TenantMigrationCenterPage() {
         }
       />
       <PageContent className="space-y-5">
+        {!canWrite && (
+          <div className="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-50/70 p-3.5 text-sm dark:bg-amber-950/20">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
+            <div className="space-y-0.5">
+              <p className="font-semibold text-amber-900 dark:text-amber-200">
+                Read-only migration access
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Your current role does not hold <code className="font-mono">account.write</code> permission. You can inspect crosswalks, validation anomalies, and reconciliation history, while creating batches, editing mappings, executing cutovers, and rollbacks are disabled.
+              </p>
+            </div>
+          </div>
+        )}
         <div className="flex items-start gap-3 rounded-lg border border-emerald-500/30 bg-emerald-50/50 p-4 text-sm dark:bg-emerald-950/20">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
           <div className="space-y-1">
@@ -1177,8 +1520,8 @@ export function TenantMigrationCenterPage() {
                 />
               </div>
               <div className="flex flex-wrap items-end gap-2">
-                <Button onClick={() => createProject(false)}>Create draft</Button>
-                <Button variant="outline" onClick={() => createProject(true)}>
+                <Button disabled={!canWrite} onClick={() => createProject(false)}>Create draft</Button>
+                <Button disabled={!canWrite} variant="outline" onClick={() => createProject(true)}>
                   Load 28-field sample
                 </Button>
               </div>
@@ -1199,8 +1542,9 @@ export function TenantMigrationCenterPage() {
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
-                <Button onClick={() => setCreateOpen(true)}>Start migration</Button>
+                <Button disabled={!canWrite} onClick={() => setCreateOpen(true)}>Start migration</Button>
                 <Button
+                  disabled={!canWrite}
                   variant="outline"
                   onClick={() => {
                     setDraftName("FPFX Canonical 28-Field Import");
@@ -1513,6 +1857,7 @@ export function TenantMigrationCenterPage() {
                             </span>
                             <input
                               type="file"
+                              disabled={!canWrite}
                               accept=".csv,.xlsx,.json,.jsonl,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                               className="sr-only"
                               onChange={(event) => void uploadSource(event.target.files?.[0])}
@@ -1528,6 +1873,7 @@ export function TenantMigrationCenterPage() {
                             <Button
                               variant="outline"
                               size="sm"
+                              disabled={!canWrite}
                               onClick={() =>
                                 loadCsv(
                                   project.id,
@@ -1586,7 +1932,7 @@ export function TenantMigrationCenterPage() {
                             <Button size="sm" variant="outline" onClick={handleTestBrokerConnection}>
                               <RefreshCw className="me-1.5 h-3.5 w-3.5" /> Test Read-Only Connection
                             </Button>
-                            <Button size="sm" onClick={handlePullFromBroker}>
+                            <Button size="sm" disabled={!canWrite} onClick={handlePullFromBroker}>
                               <Database className="me-1.5 h-3.5 w-3.5" /> Pull Live Accounts into 28-Field Pipeline
                             </Button>
                             {brokerTested && (
@@ -1617,6 +1963,7 @@ export function TenantMigrationCenterPage() {
                                   size="sm"
                                   variant="outline"
                                   className="mt-4 w-full"
+                                  disabled={!canWrite}
                                   onClick={() => handleLoadCompetitorPreset(key)}
                                 >
                                   Load {item.provider} Snapshot
@@ -1655,7 +2002,7 @@ export function TenantMigrationCenterPage() {
                               />
                             </div>
                           </div>
-                          <Button size="sm" onClick={handlePullSftpDrop}>
+                          <Button size="sm" disabled={!canWrite} onClick={handlePullSftpDrop}>
                             <CloudDownload className="me-1.5 h-3.5 w-3.5" /> Ingest Latest Drop File Now
                           </Button>
                         </div>
@@ -1714,6 +2061,7 @@ export function TenantMigrationCenterPage() {
                                 size="sm"
                                 variant="outline"
                                 className="h-7 text-xs"
+                                disabled={!canWrite}
                                 onClick={() => applySavedPreset(p.id)}
                               >
                                 {p.name}
@@ -1731,7 +2079,7 @@ export function TenantMigrationCenterPage() {
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={!newPresetName.trim()}
+                            disabled={!canWrite || !newPresetName.trim()}
                             onClick={handleSaveCurrentPreset}
                           >
                             <BookmarkPlus className="me-1.5 h-3.5 w-3.5" /> Save Preset
@@ -1776,6 +2124,7 @@ export function TenantMigrationCenterPage() {
                                   {meta.required && <span className="ms-1 text-destructive">*</span>}
                                 </Label>
                                 <Select
+                                  disabled={!canWrite}
                                   value={project.fieldMapping[meta.field] ?? "not-mapped"}
                                   onValueChange={(val) => updateMapping(meta.field, val)}
                                 >
@@ -1796,6 +2145,169 @@ export function TenantMigrationCenterPage() {
                           </div>
                         </div>
                       ))}
+
+                      {/* Plan SKU & Broker Server Crosswalk */}
+                      {(crosswalkSources.skus.length > 0 || crosswalkSources.servers.length > 0) && (
+                        <div className="space-y-4 rounded-xl border border-indigo-500/30 bg-indigo-50/30 p-4 dark:bg-indigo-950/15">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="text-sm font-semibold">
+                                  Plan SKU &amp; Broker Server Crosswalk
+                                </h3>
+                                <Badge
+                                  variant={
+                                    crosswalkCoverage.coveragePct === 100
+                                      ? "secondary"
+                                      : "destructive"
+                                  }
+                                  className="font-mono text-[10px]"
+                                >
+                                  {crosswalkCoverage.mappedSkus + crosswalkCoverage.mappedServers}/
+                                  {crosswalkCoverage.totalSkus + crosswalkCoverage.totalServers} mapped ·{" "}
+                                  {crosswalkCoverage.coveragePct}%
+                                </Badge>
+                              </div>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                Translate legacy challenge plan SKUs and broker servers onto live PFaaS templates and active bridge servers so risk rules evaluate accurately after cutover.
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              disabled={!canWrite}
+                              onClick={handleAutoMatchCrosswalks}
+                            >
+                              <Sparkles className="me-1.5 h-3.5 w-3.5" /> Auto-match SKUs &amp; Servers
+                            </Button>
+                          </div>
+
+                          {crosswalkCoverage.degradedTargetServers.length > 0 && (
+                            <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-50/70 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                Warning: mapped target server(s) not online:{" "}
+                                <strong className="font-mono">
+                                  {crosswalkCoverage.degradedTargetServers.join(", ")}
+                                </strong>
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="grid gap-4 lg:grid-cols-2">
+                            <div className="space-y-2 rounded-lg border bg-card p-3">
+                              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Legacy Plan SKU → Target PFaaS Plan ({crosswalkCoverage.mappedSkus}/{crosswalkCoverage.totalSkus})
+                              </p>
+                              {crosswalkSources.skus.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                  No <code className="font-mono">challenge_plan_id</code> values detected.
+                                </p>
+                              ) : (
+                                <div className="space-y-2">
+                                  {crosswalkSources.skus.map((sku) => (
+                                    <div
+                                      key={sku.sourceValue}
+                                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs"
+                                    >
+                                      <div>
+                                        <p className="font-mono font-semibold">{sku.sourceValue}</p>
+                                        <p className="text-[11px] text-muted-foreground">
+                                          {sku.rowCount} row(s) · {sku.samplePhases.join(", ") || "—"}
+                                        </p>
+                                      </div>
+                                      <Select
+                                        disabled={!canWrite}
+                                        value={opsRecord.planCrosswalk[sku.sourceValue] ?? "unmapped"}
+                                        onValueChange={(val) =>
+                                          setPlanCrosswalkMapping(project.id, sku.sourceValue, val)
+                                        }
+                                      >
+                                        <SelectTrigger className="h-8 w-[220px] text-xs">
+                                          <SelectValue placeholder="Select target plan" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="unmapped">Unmapped</SelectItem>
+                                          {targetPlanOptions.map((plan) => (
+                                            <SelectItem key={plan.id} value={plan.id}>
+                                              {plan.name} ({plan.drawdownModel} · {plan.profitSplitPct}%)
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="space-y-2 rounded-lg border bg-card p-3">
+                              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Legacy Server → Active Bridge Server ({crosswalkCoverage.mappedServers}/{crosswalkCoverage.totalServers})
+                              </p>
+                              {crosswalkSources.servers.length === 0 ? (
+                                <p className="text-xs text-muted-foreground">
+                                  No <code className="font-mono">broker_server</code> values detected.
+                                </p>
+                              ) : (
+                                <div className="space-y-2">
+                                  {crosswalkSources.servers.map((srv) => {
+                                    const selectedId = opsRecord.serverCrosswalk[srv.sourceValue] ?? "unmapped";
+                                    const selectedMeta = targetServerOptions.find((t) => t.id === selectedId);
+                                    return (
+                                      <div
+                                        key={srv.sourceValue}
+                                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-2.5 py-2 text-xs"
+                                      >
+                                        <div>
+                                          <p className="font-mono font-semibold">{srv.sourceValue}</p>
+                                          <p className="text-[11px] text-muted-foreground">
+                                            {srv.rowCount} row(s) · {srv.platforms.join(", ") || "—"}
+                                          </p>
+                                        </div>
+                                        <div className="flex items-center gap-1.5">
+                                          {selectedMeta && (
+                                            <StatusBadge
+                                              tone={
+                                                selectedMeta.status === "online"
+                                                  ? "success"
+                                                  : selectedMeta.status === "degraded"
+                                                  ? "warning"
+                                                  : "danger"
+                                              }
+                                            >
+                                              {selectedMeta.status}
+                                            </StatusBadge>
+                                          )}
+                                          <Select
+                                            disabled={!canWrite}
+                                            value={selectedId}
+                                            onValueChange={(val) =>
+                                              setServerCrosswalkMapping(project.id, srv.sourceValue, val)
+                                            }
+                                          >
+                                            <SelectTrigger className="h-8 w-[210px] text-xs">
+                                              <SelectValue placeholder="Select bridge server" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                              <SelectItem value="unmapped">Unmapped</SelectItem>
+                                              {targetServerOptions.map((target) => (
+                                                <SelectItem key={target.id} value={target.id}>
+                                                  {target.name} · {target.platform} ({target.status})
+                                                </SelectItem>
+                                              ))}
+                                            </SelectContent>
+                                          </Select>
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
 
                       {(!project.fieldMapping.fullName || !project.fieldMapping.email) && (
                         <p className="text-sm text-destructive">
@@ -1878,6 +2390,140 @@ export function TenantMigrationCenterPage() {
                         </div>
                       </div>
 
+                      {/* Cohort Financial Integrity & Risk Summary Strip */}
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-muted-foreground">Funded Capital</p>
+                          <p className="text-lg font-semibold font-mono tabular-nums">
+                            ${cohortSummary.fundedCapitalUsd.toLocaleString()}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {cohortSummary.fundedAccounts} funded account(s)
+                          </p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-muted-foreground">Eval Capital</p>
+                          <p className="text-lg font-semibold font-mono tabular-nums">
+                            ${cohortSummary.evalCapitalUsd.toLocaleString()}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {cohortSummary.evalAccounts} evaluation account(s)
+                          </p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-muted-foreground">Historical Payouts</p>
+                          <p className="text-lg font-semibold font-mono tabular-nums">
+                            ${cohortSummary.historicalPayoutsUsd.toLocaleString()}
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">Lifetime USD carried</p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-muted-foreground">IB Attribution</p>
+                          <p className="text-lg font-semibold font-mono tabular-nums">
+                            {cohortSummary.uniqueIbCodes} codes
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {cohortSummary.ibAttributedRows} attributed trader(s)
+                          </p>
+                        </div>
+                        <div className="rounded-lg border bg-muted/20 p-3">
+                          <p className="text-xs text-muted-foreground">Risk / Compliance Flags</p>
+                          <p
+                            className={`text-lg font-semibold font-mono tabular-nums ${
+                              cohortSummary.unacknowledgedCriticalCount > 0
+                                ? "text-destructive"
+                                : cohortSummary.warningAnomalyCount > 0
+                                ? "text-amber-700 dark:text-amber-400"
+                                : "text-emerald-700"
+                            }`}
+                          >
+                            {cohortSummary.criticalAnomalyCount} crit / {cohortSummary.warningAnomalyCount} warn
+                          </p>
+                          <p className="text-[11px] text-muted-foreground">
+                            {cohortSummary.unacknowledgedCriticalCount} unack critical
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Financial & Compliance Anomaly Review Panel */}
+                      {cohortSummary.anomalies.length > 0 && (
+                        <div className="space-y-2.5 rounded-lg border border-amber-500/30 bg-amber-50/40 p-3.5 dark:bg-amber-950/15">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs font-semibold">
+                              <AlertTriangle className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                              Financial &amp; Compliance Anomaly Review ({cohortSummary.anomalies.length})
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-xs"
+                              disabled={!canWrite}
+                              onClick={() => {
+                                const ids = cohortSummary.anomalies.map((a) => a.id);
+                                acknowledgeAllAnomalies(project.id, ids);
+                                recordAudit({
+                                  action: "Acknowledged migration anomalies",
+                                  entity: "tenant-migration",
+                                  entityId: project.id,
+                                  module: "trading",
+                                  severity: "warning",
+                                  summary: `Acknowledged ${ids.length} financial/compliance anomaly item(s) for ${project.name}`,
+                                });
+                                toast({
+                                  title: "Anomalies acknowledged",
+                                  description: `${ids.length} anomaly item(s) marked reviewed.`,
+                                });
+                              }}
+                            >
+                              <ShieldCheck className="me-1 h-3.5 w-3.5" /> Acknowledge all
+                            </Button>
+                          </div>
+                          <div className="max-h-56 divide-y overflow-y-auto rounded-md border bg-card">
+                            {cohortSummary.anomalies.map((anomaly) => {
+                              const acked = acknowledgedAnomalySet.has(anomaly.id);
+                              return (
+                                <div
+                                  key={anomaly.id}
+                                  className="flex flex-wrap items-start justify-between gap-2 px-3 py-2 text-xs"
+                                >
+                                  <div className="space-y-0.5">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <StatusBadge
+                                        tone={
+                                          acked
+                                            ? "muted"
+                                            : anomaly.severity === "critical"
+                                            ? "danger"
+                                            : "warning"
+                                        }
+                                      >
+                                        {acked ? "Acked" : anomaly.severity}
+                                      </StatusBadge>
+                                      <span className="font-semibold">{anomaly.label}</span>
+                                      <span className="font-mono text-[11px] text-muted-foreground">
+                                        Row #{anomaly.sourceRow} · {anomaly.accountId}
+                                      </span>
+                                    </div>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      {anomaly.detail}
+                                    </p>
+                                  </div>
+                                  <Button
+                                    size="sm"
+                                    variant={acked ? "ghost" : "outline"}
+                                    className="h-6 px-2 text-[11px]"
+                                    disabled={!canWrite}
+                                    onClick={() => toggleAnomalyAcknowledged(project.id, anomaly.id)}
+                                  >
+                                    {acked ? "Undo ack" : "Acknowledge"}
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+
                       {projectRows.length > 0 && (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 px-3 py-2">
                           <span className="text-xs text-muted-foreground">
@@ -1888,6 +2534,7 @@ export function TenantMigrationCenterPage() {
                               size="sm"
                               variant="outline"
                               className="h-7 text-xs"
+                              disabled={!canWrite}
                               onClick={() => bulkSetMatchesAction("upsert")}
                             >
                               Upsert all matches
@@ -1896,6 +2543,7 @@ export function TenantMigrationCenterPage() {
                               size="sm"
                               variant="outline"
                               className="h-7 text-xs"
+                              disabled={!canWrite}
                               onClick={() => bulkSetMatchesAction("link")}
                             >
                               Link all matches
@@ -1904,11 +2552,12 @@ export function TenantMigrationCenterPage() {
                               size="sm"
                               variant="outline"
                               className="h-7 text-xs"
+                              disabled={!canWrite}
                               onClick={bulkSkipAllInvalid}
                             >
                               Skip all invalid
                             </Button>
-                            {(blockingRows.length > 0 || skippedCount > 0) && (
+                            {(blockingRows.length > 0 || skippedCount > 0) && canExport && (
                               <Button
                                 size="sm"
                                 variant="secondary"
@@ -1922,6 +2571,41 @@ export function TenantMigrationCenterPage() {
                         </div>
                       )}
 
+                      {/* Search & Filter Tabs */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              ["all", `All (${projectRows.length})`],
+                              ["blocking", `Blocking (${blockingRows.length})`],
+                              ["anomalies", `Anomalies (${anomalyRowIds.size})`],
+                              ["sanctioned", `Geo-Sanctioned (${sanctionedRows.length})`],
+                              ["upsert", `Upsert/Link (${upsertCount})`],
+                              ["skipped", `Skipped (${skippedCount})`],
+                            ] as const
+                          ).map(([id, label]) => (
+                            <Button
+                              key={id}
+                              size="sm"
+                              variant={validationFilter === id ? "default" : "outline"}
+                              className="h-7 text-xs"
+                              onClick={() => setValidationFilter(id)}
+                            >
+                              {label}
+                            </Button>
+                          ))}
+                        </div>
+                        <div className="relative w-full sm:w-64">
+                          <Search className="pointer-events-none absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                          <Input
+                            value={validationQuery}
+                            onChange={(e) => setValidationQuery(e.target.value)}
+                            placeholder="Search name, email, login, SKU, IB..."
+                            className="h-7 ps-8 text-xs"
+                          />
+                        </div>
+                      </div>
+
                       <div className="overflow-x-auto rounded-lg border">
                         <table className="w-full min-w-[820px] text-start text-sm">
                           <thead className="bg-muted/50 text-xs text-muted-foreground">
@@ -1934,96 +2618,138 @@ export function TenantMigrationCenterPage() {
                             </tr>
                           </thead>
                           <tbody>
-                            {projectRows.map((row) => {
-                              const unresolved = unresolvedMigrationIssues(row, projectRows);
-                              return (
-                                <tr key={row.id} className="border-t align-top">
-                                  <td className="p-3 font-mono text-xs">{row.sourceRow}</td>
-                                  <td className="p-3">
-                                    <div className="font-medium">{row.fullName || "—"}</div>
-                                    <div className="text-xs text-muted-foreground">
-                                      {row.email || "No email"} · {row.country || "—"}
-                                    </div>
-                                    {row.vipTier && (
-                                      <Badge variant="outline" className="mt-1 text-[10px]">
-                                        {row.vipTier}
-                                      </Badge>
-                                    )}
-                                  </td>
-                                  <td className="p-3">
-                                    <div className="font-mono text-xs">
-                                      {row.accountId || "Profile only"} ({row.accountPlatform || "—"})
-                                    </div>
-                                    <div className="text-xs text-muted-foreground">
-                                      {row.challengePlanId ?? row.challengePhase ?? "—"} · Bal:{" "}
-                                      {row.balance != null ? `$${row.balance.toLocaleString()}` : "—"}
-                                    </div>
-                                  </td>
-                                  <td className="p-3">
-                                    {unresolved.length > 0 ? (
-                                      <ul className="space-y-1 text-xs text-destructive">
-                                        {unresolved.map((issue) => (
-                                          <li key={issue}>{issue}</li>
-                                        ))}
-                                      </ul>
-                                    ) : row.action === "upsert" ? (
-                                      <div className="space-y-1">
-                                        <span className="text-xs font-medium text-emerald-700">
-                                          Upsert existing trader (non-clobbering)
-                                        </span>
-                                        {row.upsertDiffs && row.upsertDiffs.length > 0 && (
-                                          <div className="flex flex-wrap gap-1">
-                                            {row.upsertDiffs.slice(0, 4).map((d) => (
-                                              <Badge
-                                                key={d.field}
-                                                variant="secondary"
-                                                className="font-mono text-[10px]"
-                                              >
-                                                {d.field}: {d.from} → {d.to}
-                                              </Badge>
-                                            ))}
-                                          </div>
+                            {filteredValidationRows.length === 0 ? (
+                              <tr>
+                                <td colSpan={5} className="p-6 text-center text-xs text-muted-foreground">
+                                  No rows match the current filter or search query.
+                                </td>
+                              </tr>
+                            ) : (
+                              filteredValidationRows.map((row) => {
+                                const unresolved = unresolvedMigrationIssues(row, projectRows);
+                                const rowAnomalies = anomaliesByRowId.get(row.id) ?? [];
+                                return (
+                                  <tr key={row.id} className="border-t align-top">
+                                    <td className="p-3 font-mono text-xs">{row.sourceRow}</td>
+                                    <td className="p-3">
+                                      <div className="font-medium">{row.fullName || "—"}</div>
+                                      <div className="text-xs text-muted-foreground">
+                                        {row.email || "No email"} · {row.country || "—"}
+                                      </div>
+                                      <div className="mt-1 flex flex-wrap gap-1">
+                                        {row.vipTier && (
+                                          <Badge variant="outline" className="text-[10px]">
+                                            {row.vipTier}
+                                          </Badge>
+                                        )}
+                                        {row.affiliateIbCode && (
+                                          <Badge variant="secondary" className="font-mono text-[10px]">
+                                            IB: {row.affiliateIbCode}
+                                          </Badge>
                                         )}
                                       </div>
-                                    ) : row.action === "link" ? (
-                                      <span className="text-xs text-emerald-700">
-                                        Will link to existing tenant user
-                                      </span>
-                                    ) : (
-                                      <span className="text-xs text-emerald-700">Ready</span>
-                                    )}
-                                  </td>
-                                  <td className="p-3">
-                                    <Select
-                                      value={row.action}
-                                      onValueChange={(val) =>
-                                        updateRowAction(
-                                          row.id,
-                                          val as MigrationRow["action"],
-                                        )
-                                      }
-                                    >
-                                      <SelectTrigger
-                                        aria-label={`Action for source row ${row.sourceRow}`}
-                                        className="h-8 w-[140px] text-xs"
+                                    </td>
+                                    <td className="p-3">
+                                      <div className="font-mono text-xs">
+                                        {row.accountId || "Profile only"} ({row.accountPlatform || "—"})
+                                      </div>
+                                      <div className="text-xs text-muted-foreground">
+                                        {row.challengePlanId ?? row.challengePhase ?? "—"} · Bal:{" "}
+                                        {row.balance != null ? `$${row.balance.toLocaleString()}` : "—"}
+                                      </div>
+                                      {row.brokerServer && (
+                                        <div className="font-mono text-[11px] text-muted-foreground">
+                                          {row.brokerServer}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="p-3">
+                                      {unresolved.length > 0 ? (
+                                        <ul className="space-y-1 text-xs text-destructive">
+                                          {unresolved.map((issue) => (
+                                            <li key={issue}>{issue}</li>
+                                          ))}
+                                        </ul>
+                                      ) : row.action === "upsert" ? (
+                                        <div className="space-y-1">
+                                          <span className="text-xs font-medium text-emerald-700">
+                                            Upsert existing trader (non-clobbering)
+                                          </span>
+                                          {row.upsertDiffs && row.upsertDiffs.length > 0 && (
+                                            <div className="flex flex-wrap gap-1">
+                                              {row.upsertDiffs.slice(0, 4).map((d) => (
+                                                <Badge
+                                                  key={d.field}
+                                                  variant="secondary"
+                                                  className="font-mono text-[10px]"
+                                                >
+                                                  {d.field}: {d.from} → {d.to}
+                                                </Badge>
+                                              ))}
+                                            </div>
+                                          )}
+                                        </div>
+                                      ) : row.action === "link" ? (
+                                        <span className="text-xs text-emerald-700">
+                                          Will link to existing tenant user
+                                        </span>
+                                      ) : (
+                                        <span className="text-xs text-emerald-700">Ready</span>
+                                      )}
+                                      {rowAnomalies.length > 0 && (
+                                        <div className="mt-1.5 flex flex-wrap gap-1">
+                                          {rowAnomalies.map((a) => (
+                                            <Badge
+                                              key={a.id}
+                                              variant={
+                                                acknowledgedAnomalySet.has(a.id)
+                                                  ? "outline"
+                                                  : a.severity === "critical"
+                                                  ? "destructive"
+                                                  : "secondary"
+                                              }
+                                              className="text-[10px]"
+                                            >
+                                              {a.label}
+                                              {acknowledgedAnomalySet.has(a.id) ? " (ack)" : ""}
+                                            </Badge>
+                                          ))}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="p-3">
+                                      <Select
+                                        disabled={!canWrite}
+                                        value={row.action}
+                                        onValueChange={(val) =>
+                                          updateRowAction(
+                                            row.id,
+                                            val as MigrationRow["action"],
+                                          )
+                                        }
                                       >
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        <SelectItem value="include">Include (New)</SelectItem>
-                                        {row.targetUserId && (
-                                          <SelectItem value="upsert">Upsert existing</SelectItem>
-                                        )}
-                                        {row.targetUserId && (
-                                          <SelectItem value="link">Link account only</SelectItem>
-                                        )}
-                                        <SelectItem value="skip">Skip row</SelectItem>
-                                      </SelectContent>
-                                    </Select>
-                                  </td>
-                                </tr>
-                              );
-                            })}
+                                        <SelectTrigger
+                                          aria-label={`Action for source row ${row.sourceRow}`}
+                                          className="h-8 w-[140px] text-xs"
+                                        >
+                                          <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="include">Include (New)</SelectItem>
+                                          {row.targetUserId && (
+                                            <SelectItem value="upsert">Upsert existing</SelectItem>
+                                          )}
+                                          {row.targetUserId && (
+                                            <SelectItem value="link">Link account only</SelectItem>
+                                          )}
+                                          <SelectItem value="skip">Skip row</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    </td>
+                                  </tr>
+                                );
+                              })
+                            )}
                           </tbody>
                         </table>
                       </div>
@@ -2068,21 +2794,63 @@ export function TenantMigrationCenterPage() {
                         Idempotency key <code className="font-mono font-semibold">{project.idempotencyHash ?? "pending"}</code> guarantees retries will never create duplicate traders.
                       </div>
                       {project.dryRun ? (
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                          {[
-                            ["New trader identities", project.dryRun.newUsers],
-                            ["Upserted / Linked users", project.dryRun.linkedUsers ?? 0],
-                            ["28-field snapshots", project.dryRun.accountSnapshots],
-                            ["Rows skipped", project.dryRun.skippedRows],
-                            ["Existing conflicts", project.dryRun.conflictEmails],
-                          ].map(([label, value]) => (
-                            <div key={String(label)} className="rounded-lg border p-3">
-                              <p className="text-xs text-muted-foreground">{label}</p>
-                              <p className="mt-1 text-xl font-semibold font-mono tabular-nums">
-                                {value}
+                        <div className="space-y-4">
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                            {[
+                              ["New trader identities", project.dryRun.newUsers],
+                              ["Upserted / Linked users", project.dryRun.linkedUsers ?? 0],
+                              ["28-field snapshots", project.dryRun.accountSnapshots],
+                              ["Rows skipped", project.dryRun.skippedRows],
+                              ["Existing conflicts", project.dryRun.conflictEmails],
+                            ].map(([label, value]) => (
+                              <div key={String(label)} className="rounded-lg border p-3">
+                                <p className="text-xs text-muted-foreground">{label}</p>
+                                <p className="mt-1 text-xl font-semibold font-mono tabular-nums">
+                                  {value}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">Funded Capital Liability</p>
+                              <p className="mt-1 text-lg font-semibold font-mono tabular-nums">
+                                ${cohortSummary.fundedCapitalUsd.toLocaleString()}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {cohortSummary.fundedAccounts} funded · ${cohortSummary.evalCapitalUsd.toLocaleString()} eval
                               </p>
                             </div>
-                          ))}
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">Historical Payouts &amp; IB Codes</p>
+                              <p className="mt-1 text-lg font-semibold font-mono tabular-nums">
+                                ${cohortSummary.historicalPayoutsUsd.toLocaleString()}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {cohortSummary.uniqueIbCodes} IB code(s) · {cohortSummary.ibAttributedRows} trader(s)
+                              </p>
+                            </div>
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">Crosswalk &amp; Anomaly Readiness</p>
+                              <p className="mt-1 text-lg font-semibold font-mono tabular-nums">
+                                {crosswalkCoverage.coveragePct}% mapped
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {cohortSummary.unacknowledgedCriticalCount} unack critical · {cohortSummary.warningAnomalyCount} warning(s)
+                              </p>
+                            </div>
+                          </div>
+                          {cutoverGovernance.requiresDualControl && (
+                            <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-50/70 p-3 text-xs text-amber-900 dark:bg-amber-950/25 dark:text-amber-200">
+                              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                              <div>
+                                <p className="font-semibold">Dual-control approval required at cutover</p>
+                                <p className="mt-0.5 text-muted-foreground">
+                                  Triggered because this batch contains {totalFundedAccounts} funded account(s) or ≥${DUAL_CONTROL_BALANCE_THRESHOLD_USD.toLocaleString()} migrated balance (${totalMigratedBalance.toLocaleString()}). Step 6 will require a distinct second approver and typed phrase <code className="font-mono font-semibold">{cutoverGovernance.expectedConfirmationPhrase}</code>.
+                                </p>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <p className="text-sm text-muted-foreground">
@@ -2094,9 +2862,14 @@ export function TenantMigrationCenterPage() {
                           <ArrowLeft className="me-2 h-4 w-4" /> Back
                         </Button>
                         <div className="flex flex-wrap gap-2">
+                          {canExport && (crosswalkSources.skus.length > 0 || crosswalkSources.servers.length > 0) && (
+                            <Button variant="outline" onClick={handleExportCrosswalkCsv}>
+                              <ArrowDownToLine className="me-2 h-4 w-4" /> Export Crosswalk CSV
+                            </Button>
+                          )}
                           <Button
                             variant={project.dryRun ? "outline" : "default"}
-                            disabled={!canValidate}
+                            disabled={!canWrite || !canValidate}
                             onClick={startDryRun}
                           >
                             <ClipboardCheck className="me-2 h-4 w-4" />{" "}
@@ -2147,11 +2920,19 @@ export function TenantMigrationCenterPage() {
                           <div className="flex flex-wrap gap-2">
                             {project.status === "running" ? (
                               <>
-                                <Button onClick={() => void processBatch()}>
+                                <Button disabled={!canWrite} onClick={() => void processBatch()}>
                                   <Play className="me-2 h-4 w-4" /> Process next batch
                                 </Button>
                                 <Button
+                                  variant="secondary"
+                                  disabled={!canWrite}
+                                  onClick={() => void runAllRemainingBatches()}
+                                >
+                                  <FastForward className="me-2 h-4 w-4" /> Run all remaining batches
+                                </Button>
+                                <Button
                                   variant="outline"
+                                  disabled={!canWrite}
                                   onClick={() =>
                                     updateProject(
                                       {
@@ -2169,6 +2950,7 @@ export function TenantMigrationCenterPage() {
                               </>
                             ) : (
                               <Button
+                                disabled={!canWrite}
                                 onClick={() =>
                                   updateProject(
                                     { status: "running", progressMessage: "Cutover resumed." },
@@ -2229,14 +3011,24 @@ export function TenantMigrationCenterPage() {
                               </p>
                             </div>
                           </div>
+                          <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium">Invite Claim Funnel</span>
+                              <span className="font-mono tabular-nums">
+                                {claimedProfilesCount} / {profiles.length} claimed ({inviteClaimRatePct}%)
+                              </span>
+                            </div>
+                            <Progress value={inviteClaimRatePct} />
+                          </div>
                           <div className="flex flex-wrap gap-2">
                             <Button
                               variant="outline"
+                              disabled={!canWrite}
                               onClick={() => {
                                 const updated = updateProject(
                                   { inviteResends: project.inviteResends + 1 },
                                   "Throttled trader invitations queued",
-                                  `${profiles.filter((p) => p.inviteStatus === "pending").length} invite(s) queued at ${throttleRate}/min`,
+                                  `${pendingProfilesCount} invite(s) queued at ${throttleRate}/min`,
                                   "info",
                                 );
                                 if (!updated) return;
@@ -2248,14 +3040,46 @@ export function TenantMigrationCenterPage() {
                             >
                               Dispatch pending invites ({throttleRate}/min)
                             </Button>
-                            <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
-                              <ArrowDownToLine className="me-2 h-4 w-4" /> Export invite links CSV
-                            </Button>
-                            {!profiles.some((p) => p.inviteStatus === "claimed") && (
+                            {canExport && (
+                              <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
+                                <ArrowDownToLine className="me-2 h-4 w-4" /> Export invite links CSV
+                              </Button>
+                            )}
+                            {canWrite && claimedProfilesCount === 0 && (
                               <Button variant="destructive" onClick={() => setRollbackOpen(true)}>
                                 <RotateCcw className="me-2 h-4 w-4" /> Roll back (30-day snapshot)
                               </Button>
                             )}
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex gap-1.5">
+                              {(
+                                [
+                                  ["all", `All (${profiles.length})`],
+                                  ["pending", `Pending (${pendingProfilesCount})`],
+                                  ["claimed", `Claimed (${claimedProfilesCount})`],
+                                ] as const
+                              ).map(([id, label]) => (
+                                <Button
+                                  key={id}
+                                  size="sm"
+                                  variant={inviteFilter === id ? "default" : "outline"}
+                                  className="h-7 text-xs"
+                                  onClick={() => setInviteFilter(id)}
+                                >
+                                  {label}
+                                </Button>
+                              ))}
+                            </div>
+                            <div className="relative w-full sm:w-56">
+                              <Search className="pointer-events-none absolute start-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+                              <Input
+                                value={inviteQuery}
+                                onChange={(e) => setInviteQuery(e.target.value)}
+                                placeholder="Filter trader or email..."
+                                className="h-7 ps-8 text-xs"
+                              />
+                            </div>
                           </div>
                           <div className="overflow-x-auto rounded-lg border">
                             <table className="w-full min-w-[620px] text-start text-sm">
@@ -2268,7 +3092,7 @@ export function TenantMigrationCenterPage() {
                                 </tr>
                               </thead>
                               <tbody>
-                                {profiles.map((profile) => (
+                                {filteredProfiles.map((profile) => (
                                   <tr key={profile.id} className="border-t">
                                     <td className="p-3">
                                       <div className="font-medium">{profile.fullName}</div>
@@ -2334,6 +3158,72 @@ export function TenantMigrationCenterPage() {
                             {project.dryRun?.accountSnapshots ?? 0} account snapshots ({totalFundedAccounts} funded · $
                             {totalMigratedBalance.toLocaleString()} balance). Throttle: {throttleRate} invites/min.
                           </div>
+                          {cutoverGovernance.requiresDualControl && (
+                            <div className="space-y-3 rounded-lg border border-indigo-500/30 bg-indigo-50/40 p-4 dark:bg-indigo-950/15">
+                              <div className="flex items-center gap-2 text-sm font-semibold">
+                                <ShieldCheck className="h-4 w-4 text-indigo-700 dark:text-indigo-400" />
+                                Dual-Control Sign-Off (Maker / Checker)
+                              </div>
+                              <div className="grid gap-3 md:grid-cols-3">
+                                <div className="space-y-1.5">
+                                  <Label htmlFor="second-approver" className="text-xs">
+                                    Second Approver / Risk Officer Name *
+                                  </Label>
+                                  <Input
+                                    id="second-approver"
+                                    disabled={!canWrite}
+                                    value={opsRecord.secondApproverName}
+                                    onChange={(e) =>
+                                      setMigrationGovernanceApproval(project.id, {
+                                        secondApproverName: e.target.value,
+                                        changeTicketRef: opsRecord.changeTicketRef,
+                                      })
+                                    }
+                                    placeholder={`Distinct from ${actor}`}
+                                    className="h-8 text-xs"
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <Label htmlFor="change-ticket" className="text-xs">
+                                    Change Ticket Ref (optional)
+                                  </Label>
+                                  <Input
+                                    id="change-ticket"
+                                    disabled={!canWrite}
+                                    value={opsRecord.changeTicketRef}
+                                    onChange={(e) =>
+                                      setMigrationGovernanceApproval(project.id, {
+                                        secondApproverName: opsRecord.secondApproverName,
+                                        changeTicketRef: e.target.value,
+                                      })
+                                    }
+                                    placeholder="e.g. CHG-2026-041"
+                                    className="h-8 font-mono text-xs"
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <Label htmlFor="typed-cutover" className="text-xs">
+                                    Type <code className="font-mono font-semibold">{cutoverGovernance.expectedConfirmationPhrase}</code> *
+                                  </Label>
+                                  <Input
+                                    id="typed-cutover"
+                                    disabled={!canWrite}
+                                    value={typedCutoverPhrase}
+                                    onChange={(e) => setTypedCutoverPhrase(e.target.value)}
+                                    placeholder={cutoverGovernance.expectedConfirmationPhrase}
+                                    className="h-8 font-mono text-xs"
+                                  />
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                          {!cutoverGovernance.canExecute && (
+                            <ul className="space-y-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3.5 py-2.5 text-xs text-destructive">
+                              {cutoverGovernance.reasons.map((reason) => (
+                                <li key={reason}>• {reason}</li>
+                              ))}
+                            </ul>
+                          )}
                           <div className="flex flex-wrap justify-between gap-2">
                             <Button variant="ghost" onClick={() => updateProject({ step: 4 })}>
                               <ArrowLeft className="me-2 h-4 w-4" /> Back to dry run
@@ -2341,13 +3231,13 @@ export function TenantMigrationCenterPage() {
                             <div className="flex flex-wrap gap-2">
                               <Button
                                 variant="outline"
-                                disabled={!project.dryRun || !cutoverAcks.freeze || !cutoverAcks.credentials || !cutoverAcks.livePositions}
+                                disabled={!canWrite || !project.dryRun || !cutoverGovernance.canExecute}
                                 onClick={() => void enqueueAsyncWorkerJob()}
                               >
                                 <Layers className="me-2 h-4 w-4" /> Queue in Async Worker
                               </Button>
                               <Button
-                                disabled={!project.dryRun || !cutoverAcks.freeze || !cutoverAcks.credentials || !cutoverAcks.livePositions}
+                                disabled={!canWrite || !project.dryRun || !cutoverGovernance.canExecute}
                                 onClick={startCutover}
                               >
                                 Begin interactive cutover <ArrowRight className="ms-2 h-4 w-4" />
@@ -2399,6 +3289,53 @@ export function TenantMigrationCenterPage() {
                               </div>
                             ))}
                           </div>
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">Committed Balance Parity</p>
+                              <p className="mt-1 text-lg font-semibold font-mono tabular-nums">
+                                ${cohortSummary.totalMigratedBalanceUsd.toLocaleString()}
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {cohortSummary.fundedAccounts} funded · ${cohortSummary.historicalPayoutsUsd.toLocaleString()} historical payouts
+                              </p>
+                            </div>
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">IB Attribution Preserved</p>
+                              <p className="mt-1 text-lg font-semibold font-mono tabular-nums">
+                                {cohortSummary.uniqueIbCodes} codes
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {cohortSummary.ibAttributedRows} trader(s) linked
+                              </p>
+                            </div>
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">Crosswalk Coverage</p>
+                              <p className="mt-1 text-lg font-semibold font-mono tabular-nums">
+                                {crosswalkCoverage.coveragePct}%
+                              </p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {crosswalkCoverage.mappedSkus}/{crosswalkCoverage.totalSkus} SKUs · {crosswalkCoverage.mappedServers}/{crosswalkCoverage.totalServers} servers
+                              </p>
+                            </div>
+                            <div className="rounded-lg border bg-muted/20 p-3">
+                              <p className="text-xs text-muted-foreground">Dual-Control Sign-Off</p>
+                              <p className="mt-1 text-sm font-semibold">
+                                {opsRecord.secondApproverName.trim() || "Single-operator"}
+                              </p>
+                              <p className="font-mono text-[11px] text-muted-foreground">
+                                {opsRecord.changeTicketRef.trim() || "No ticket ref"}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-medium">Invite Claim Completion</span>
+                              <span className="font-mono tabular-nums">
+                                {claimedProfilesCount} / {profiles.length} claimed ({inviteClaimRatePct}%)
+                              </span>
+                            </div>
+                            <Progress value={inviteClaimRatePct} />
+                          </div>
                           <div className="flex items-start gap-3 rounded-lg border p-4">
                             <Check className="mt-0.5 h-4 w-4 text-emerald-600" />
                             <div>
@@ -2431,49 +3368,64 @@ export function TenantMigrationCenterPage() {
                           </div>
                           <div className="flex flex-wrap justify-between gap-2">
                             <div className="flex flex-wrap gap-2">
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  const csv = [
-                                    ["Metric", "Count / Value"],
-                                    ["Idempotency Hash", project.idempotencyHash ?? "—"],
-                                    ["Eligible source users", String(project.reconciliation?.sourceUsers ?? 0)],
-                                    ["New users created", String(project.reconciliation?.importedUsers ?? 0)],
-                                    ["Upserted / Linked", String(project.reconciliation?.linkedUsers ?? 0)],
-                                    ["Canonical account snapshots", String(project.reconciliation?.accountSnapshots ?? 0)],
-                                    ["Funded accounts", String(totalFundedAccounts)],
-                                    ["Total migrated balance (USD)", String(totalMigratedBalance)],
-                                    ["Skipped rows", String(project.reconciliation?.skippedRows ?? 0)],
-                                  ]
-                                    .map((r) => r.map(formatCsvCell).join(","))
-                                    .join("\r\n");
-                                  triggerBrowserDownload(
-                                    `${project.id}-reconciliation.csv`,
-                                    "\uFEFF" + csv,
-                                    "text/csv;charset=utf-8;",
-                                  );
-                                  recordAudit({
-                                    action: "Exported migration reconciliation report",
-                                    entity: "tenant-migration",
-                                    entityId: project.id,
-                                    module: "trading",
-                                    severity: "info",
-                                    summary: `Exported reconciliation CSV for ${project.name}`,
-                                  });
-                                }}
-                              >
-                                <ArrowDownToLine className="me-2 h-4 w-4" /> Export reconciliation CSV
-                              </Button>
-                              <Button variant="outline" onClick={exportErrorReportCsv}>
-                                <ArrowDownToLine className="me-2 h-4 w-4" /> Export error report CSV
-                              </Button>
-                              <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
-                                <ArrowDownToLine className="me-2 h-4 w-4" /> Export invite links
-                              </Button>
+                              {canExport && (
+                                <>
+                                  <Button
+                                    variant="outline"
+                                    onClick={handleExportReconciliationCertificateJson}
+                                  >
+                                    <FileJson className="me-2 h-4 w-4" /> Export certificate JSON
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                      const csv = [
+                                        ["Metric", "Count / Value"],
+                                        ["Idempotency Hash", project.idempotencyHash ?? "—"],
+                                        ["Eligible source users", String(project.reconciliation?.sourceUsers ?? 0)],
+                                        ["New users created", String(project.reconciliation?.importedUsers ?? 0)],
+                                        ["Upserted / Linked", String(project.reconciliation?.linkedUsers ?? 0)],
+                                        ["Canonical account snapshots", String(project.reconciliation?.accountSnapshots ?? 0)],
+                                        ["Funded accounts", String(totalFundedAccounts)],
+                                        ["Total migrated balance (USD)", String(totalMigratedBalance)],
+                                        ["Historical payouts (USD)", String(cohortSummary.historicalPayoutsUsd)],
+                                        ["Crosswalk coverage (%)", String(crosswalkCoverage.coveragePct)],
+                                        ["Second approver", opsRecord.secondApproverName.trim() || "Single-operator"],
+                                        ["Change ticket", opsRecord.changeTicketRef.trim() || "—"],
+                                        ["Skipped rows", String(project.reconciliation?.skippedRows ?? 0)],
+                                      ]
+                                        .map((r) => r.map(formatCsvCell).join(","))
+                                        .join("\r\n");
+                                      triggerBrowserDownload(
+                                        `${project.id}-reconciliation.csv`,
+                                        "\uFEFF" + csv,
+                                        "text/csv;charset=utf-8;",
+                                      );
+                                      recordAudit({
+                                        action: "Exported migration reconciliation report",
+                                        entity: "tenant-migration",
+                                        entityId: project.id,
+                                        module: "trading",
+                                        severity: "info",
+                                        summary: `Exported reconciliation CSV for ${project.name}`,
+                                      });
+                                    }}
+                                  >
+                                    <ArrowDownToLine className="me-2 h-4 w-4" /> Export reconciliation CSV
+                                  </Button>
+                                  <Button variant="outline" onClick={exportErrorReportCsv}>
+                                    <ArrowDownToLine className="me-2 h-4 w-4" /> Export error report CSV
+                                  </Button>
+                                  <Button variant="outline" onClick={exportBatchInviteLinksCsv}>
+                                    <ArrowDownToLine className="me-2 h-4 w-4" /> Export invite links
+                                  </Button>
+                                </>
+                              )}
                             </div>
                             <Button
-                              disabled={project.audit.some((e) => e.action === "Reconciliation reviewed")}
+                              disabled={!canWrite || project.audit.some((e) => e.action === "Reconciliation reviewed")}
                               onClick={() => {
+                                recordMigrationCertificateSignOff(project.id, actor);
                                 const updated = updateProject(
                                   {},
                                   "Reconciliation reviewed",
@@ -2506,7 +3458,13 @@ export function TenantMigrationCenterPage() {
         ) : null}
       </PageContent>
 
-      <AlertDialog open={rollbackOpen} onOpenChange={setRollbackOpen}>
+      <AlertDialog
+        open={rollbackOpen}
+        onOpenChange={(open) => {
+          setRollbackOpen(open);
+          if (!open) setRollbackPhrase("");
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Roll back this migration batch?</AlertDialogTitle>
@@ -2514,9 +3472,26 @@ export function TenantMigrationCenterPage() {
               Migrated records will be reverted using the 30-day rollback snapshot and logged globally. A claimed trader invitation blocks automated rollback.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="space-y-1.5 py-2">
+            <Label htmlFor="rollback-phrase" className="text-xs">
+              Type <code className="font-mono font-semibold">ROLLBACK</code> to confirm
+            </Label>
+            <Input
+              id="rollback-phrase"
+              value={rollbackPhrase}
+              onChange={(e) => setRollbackPhrase(e.target.value)}
+              placeholder="ROLLBACK"
+              className="h-8 font-mono text-xs"
+            />
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Keep imported records</AlertDialogCancel>
-            <AlertDialogAction onClick={rollback}>Confirm rollback</AlertDialogAction>
+            <AlertDialogAction
+              disabled={!canWrite || !isRollbackPhraseValid(rollbackPhrase)}
+              onClick={rollback}
+            >
+              Confirm rollback
+            </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
