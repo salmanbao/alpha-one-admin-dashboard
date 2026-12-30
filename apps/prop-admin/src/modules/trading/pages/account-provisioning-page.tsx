@@ -1,22 +1,74 @@
 "use client";
 
 /**
- * Account Provisioning Status Console — multi-account provisioning queue,
- * 4-step pipeline inspection, broker retry workflow, password rotation,
- * and persistent tenant-scoped overrides.
+ * Account Provisioning Operations Console (`?view=account-provisioning`).
+ *
+ * Institutional prop-firm broker provisioning desk:
+ * - 5-card live KPI strip (Tracked/Success %, Ready/P95 Latency, Active/SLA >15m,
+ *   Bridge Failures/Risk-Unbound, Paid Orders Awaiting Login)
+ * - Collapsible Broker Server Pool capacity & latency strip (click to scope)
+ * - Live Unprovisioned Paid Orders intake wired to `orders-ops-store`
+ * - 6-stage pipeline inspector with root-cause failure classification & targeted
+ *   remediation (server/group failover, risk hook bind, SMTP override, hold release)
+ * - `Trading Account Credentials` panel with audited master password reveal,
+ *   live trading / read-only safety switch, and password rotation modal
+ * - Full paginated Multi-Account Queue with triage tabs, search/filters,
+ *   bulk remediation (`useRowSelection` + `BulkActionsBar`), and CSV export
  */
 
 import { useMemo, useState } from "react";
-import { z } from "zod";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  Plus,
+  RefreshCw,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  Unlock,
+  UserPlus,
+  Wrench,
+} from "lucide-react";
 import { usePlatform } from "@/lib/platform/platform-context";
-import { getTenantAccounts, hashStr } from "@/lib/platform/mock-data";
-import { useManualAccountsVersion } from "@/modules/trading/manual-accounts-store";
-import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
+import { getTenantAccounts, getTenantTraders } from "@/lib/platform/mock-data";
+import { getTradingRoleCapabilities } from "@/lib/platform/prop-role-workspace";
 import { exportToCsv } from "@/lib/platform/export-utils";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { recordAudit } from "@/lib/audit";
+import { BulkActionsBar, useRowSelection } from "@/components/platform/selection";
+import { Page, PageContent, PageHeader, MetricCard } from "@/components/platform/page";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -25,592 +77,1506 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { recordAudit } from "@/lib/audit";
 import { cn } from "@/lib/utils";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Copy,
-  Download,
-  ExternalLink,
-  KeyRound,
-  Mail,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  Wrench,
-} from "lucide-react";
+  getManualAccountRecords,
+  useManualAccountsVersion,
+} from "@/modules/trading/manual-accounts-store";
+import { buildEnrichedOrders } from "@/modules/trading/orders-desk-logic";
+import {
+  getOrdersOpsSnapshot,
+  provisionOrderAccount,
+  useOrdersOpsVersion,
+} from "@/modules/trading/orders-ops-store";
+import {
+  FAILURE_CODE_META,
+  PROVISIONING_SERVERS,
+  buildProvisioningDiagnosticReport,
+  buildProvisioningRows,
+  computeProvisioningMetrics,
+  computeServerPoolHealth,
+  filterAndSortProvisioningRows,
+  validateEmailOverrideInput,
+  validateHoldReleaseInput,
+  validatePasswordRotationInput,
+  validateServerReassignInput,
+  type ProvisioningAccountRow,
+  type ProvisioningQueueTab,
+  type ProvisioningSortKey,
+} from "@/modules/trading/account-provisioning-logic";
+import {
+  attachRiskEngineHook,
+  bulkRetryProvisioning,
+  getProvisioningOverrides,
+  reassignServerAndGroup,
+  releaseProvisioningHold,
+  resendProvisioningCredentials,
+  retryBridgeProvisioning,
+  rotateAccountPasswords,
+  toggleAccountTradingEnabled,
+  useProvisioningOpsVersion,
+} from "@/modules/trading/account-provisioning-store";
 
-type StepState = "done" | "in_progress" | "pending" | "failed";
-
-interface ProvisioningStep {
-  key: string;
-  label: string;
-  detail: string;
-  state: StepState;
-  timestamp: string;
-}
-
-const provisioningOverrideSchema = z.record(
-  z.string(),
-  z.object({
-    ready: z.boolean().optional(),
-    failed: z.boolean().optional(),
-    rotatedAt: z.string().optional(),
-    retriedCount: z.number().optional(),
-  }),
-);
-
-type ProvisioningOverrideMap = z.infer<typeof provisioningOverrideSchema>;
+const PAGE_SIZE = 15;
 
 export function AccountProvisioningPage() {
   const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
-  const storageSlot = `trading-provisioning-overrides:${tid}`;
-  const manualAccountsVersion = useManualAccountsVersion();
-  const accounts = useMemo(() => {
-    void manualAccountsVersion;
-    return getTenantAccounts(tid);
-  }, [tid, manualAccountsVersion]);
+  const operatorName = runtime.user?.name ?? "Provisioning Desk";
+  const caps = getTradingRoleCapabilities(runtime.user);
+  const canWrite = caps.canWriteAccounts;
+  const canNotify = caps.canNotifyTraderFromPosition;
+  const canExport = caps.canExportAccounts;
 
-  const [selectedId, setSelectedId] = useState<string>(accounts[0]?.id ?? "");
-  const [queueFilter, setQueueFilter] = useState<"all" | "ready" | "in_progress" | "failed">("all");
-  const [resyncing, setResyncing] = useState(false);
-  const [overrides, setOverrides] = useState<ProvisioningOverrideMap>(() =>
-    loadDemoState(storageSlot, provisioningOverrideSchema, {}),
+  const manualVersion = useManualAccountsVersion();
+  const opsVersion = useProvisioningOpsVersion();
+  const ordersVersion = useOrdersOpsVersion();
+
+  const accounts = useMemo(() => {
+    void manualVersion;
+    return getTenantAccounts(tid);
+  }, [tid, manualVersion]);
+
+  const manualRecords = useMemo(() => {
+    void manualVersion;
+    return getManualAccountRecords(tid);
+  }, [tid, manualVersion]);
+
+  const traders = useMemo(() => {
+    void manualVersion;
+    return getTenantTraders(tid);
+  }, [tid, manualVersion]);
+
+  const orders = useMemo(() => {
+    void ordersVersion;
+    return buildEnrichedOrders(tid, traders, getOrdersOpsSnapshot());
+  }, [tid, traders, ordersVersion]);
+
+  const pendingPaidOrders = useMemo(
+    () => orders.filter((o) => o.status === "paid" && !o.provisioned),
+    [orders],
   );
 
-  const persistOverrides = (updater: (prev: ProvisioningOverrideMap) => ProvisioningOverrideMap) => {
-    setOverrides((prev) => {
-      const next = updater(prev);
-      saveDemoState(storageSlot, next);
-      return next;
-    });
+  const rows = useMemo(() => {
+    void opsVersion;
+    return buildProvisioningRows(
+      tid,
+      accounts,
+      manualRecords,
+      getProvisioningOverrides(tid),
+    );
+  }, [tid, accounts, manualRecords, opsVersion]);
+
+  const metrics = useMemo(
+    () => computeProvisioningMetrics(rows, pendingPaidOrders.length),
+    [rows, pendingPaidOrders.length],
+  );
+
+  const serverPool = useMemo(() => computeServerPoolHealth(rows), [rows]);
+
+  // UI state
+  const [selectedId, setSelectedId] = useState<string>(rows[0]?.account.id ?? "");
+  const [showServers, setShowServers] = useState(true);
+  const [tab, setTab] = useState<ProvisioningQueueTab>("all");
+  const [platformFilter, setPlatformFilter] = useState<"all" | "MT5" | "MT4" | "DXTrade">("all");
+  const [serverFilter, setServerFilter] = useState<string>("all");
+  const [phaseFilter, setPhaseFilter] = useState<"all" | "phase-1" | "phase-2" | "funded">("all");
+  const [query, setQuery] = useState("");
+  const [sortBy, setSortBy] = useState<ProvisioningSortKey>("urgency");
+  const [page, setPage] = useState(0);
+  const [resyncing, setResyncing] = useState(false);
+  const [revealedPasswordId, setRevealedPasswordId] = useState<string | null>(null);
+
+  // Dialog states
+  const [rotateOpen, setRotateOpen] = useState(false);
+  const [rotateInvestor, setRotateInvestor] = useState(true);
+  const [rotateEmailTrader, setRotateEmailTrader] = useState(true);
+  const [rotateReason, setRotateReason] = useState("");
+  const [rotateError, setRotateError] = useState<string | null>(null);
+
+  const [failoverOpen, setFailoverOpen] = useState(false);
+  const [targetServer, setTargetServer] = useState(PROVISIONING_SERVERS[0]!.server);
+  const [targetGroup, setTargetGroup] = useState(PROVISIONING_SERVERS[0]!.defaultGroups[0]!);
+  const [failoverReason, setFailoverReason] = useState("");
+  const [failoverError, setFailoverError] = useState<string | null>(null);
+
+  const [resendOpen, setResendOpen] = useState(false);
+  const [resendChannel, setResendChannel] = useState<"smtp" | "portal-inbox">("smtp");
+  const [overrideEmail, setOverrideEmail] = useState("");
+  const [resendError, setResendError] = useState<string | null>(null);
+
+  const [holdOpen, setHoldOpen] = useState(false);
+  const [holdNote, setHoldNote] = useState("");
+  const [holdError, setHoldError] = useState<string | null>(null);
+
+  const filteredRows = useMemo(
+    () =>
+      filterAndSortProvisioningRows(rows, {
+        tab,
+        platform: platformFilter,
+        server: serverFilter,
+        phase: phaseFilter,
+        query,
+        sortBy,
+      }),
+    [rows, tab, platformFilter, serverFilter, phaseFilter, query, sortBy],
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages - 1);
+  const pagedRows = useMemo(
+    () => filteredRows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE),
+    [filteredRows, safePage],
+  );
+  const pageIds = useMemo(() => pagedRows.map((r) => r.account.id), [pagedRows]);
+  const selection = useRowSelection("account-provisioning", pageIds);
+  const selectedBulkRows = useMemo(
+    () => filteredRows.filter((r) => selection.isSelected(r.account.id)),
+    [filteredRows, selection],
+  );
+
+  const selectedRow = useMemo(
+    () => rows.find((r) => r.account.id === selectedId) ?? rows[0] ?? null,
+    [rows, selectedId],
+  );
+
+  const resetFilters = () => {
+    setTab("all");
+    setPlatformFilter("all");
+    setServerFilter("all");
+    setPhaseFilter("all");
+    setQuery("");
+    setSortBy("urgency");
+    setPage(0);
   };
 
-  const queueRows = useMemo(() => {
-    return accounts.map((acct) => {
-      const seed = hashStr(acct.id);
-      const ov = overrides[acct.id];
-      const defaultFailed = seed % 11 === 0;
-      const defaultReady = seed % 5 !== 0 && !defaultFailed;
-      const isFailed = ov?.failed ?? defaultFailed;
-      const isReady = !isFailed && (ov?.ready ?? defaultReady);
-      const status: "ready" | "in_progress" | "failed" = isFailed
-        ? "failed"
-        : isReady
-          ? "ready"
-          : "in_progress";
-      return {
-        acct,
-        status,
-        server: `${acct.platform}-Live-0${(seed % 3) + 1}`,
-        rotatedAt: ov?.rotatedAt,
-        retriedCount: ov?.retriedCount ?? 0,
-      };
-    });
-  }, [accounts, overrides]);
-
-  const filteredQueue = useMemo(
-    () => (queueFilter === "all" ? queueRows : queueRows.filter((r) => r.status === queueFilter)),
-    [queueRows, queueFilter],
-  );
-
-  const selected = useMemo(
-    () => accounts.find((a) => a.id === selectedId) ?? accounts[0],
-    [accounts, selectedId],
-  );
-
-  const selectedEntry = useMemo(
-    () => queueRows.find((r) => r.acct.id === selected?.id) ?? queueRows[0],
-    [queueRows, selected],
-  );
-
-  const steps: ProvisioningStep[] = useMemo(() => {
-    if (!selected || !selectedEntry) return [];
-    const baseMs = Date.now() - 180_000;
-    const isFailed = selectedEntry.status === "failed";
-    const isReady = selectedEntry.status === "ready";
-    return [
-      {
-        key: "payment",
-        label: "Payment Confirmed",
-        detail: "Order settled & webhook verified",
-        state: "done",
-        timestamp: new Date(baseMs).toLocaleTimeString(),
-      },
-      {
-        key: "broker",
-        label: "Broker Account Created",
-        detail: isFailed
-          ? `Bridge rejected group assignment on ${selectedEntry.server} — retry required`
-          : `Login ${selected.login} provisioned on ${selectedEntry.server}`,
-        state: isFailed ? "failed" : "done",
-        timestamp: new Date(baseMs + 42_000).toLocaleTimeString(),
-      },
-      {
-        key: "credentials",
-        label: "Credentials Dispatched",
-        detail: isFailed
-          ? "Blocked pending broker login creation"
-          : isReady
-            ? selectedEntry.rotatedAt
-              ? `Master & investor passwords rotated ${new Date(selectedEntry.rotatedAt).toLocaleTimeString()}`
-              : "Master & investor passwords encrypted and emailed to trader"
-            : "Awaiting SMTP delivery confirmation…",
-        state: isFailed ? "pending" : isReady ? "done" : "in_progress",
-        timestamp: isReady ? new Date(baseMs + 75_000).toLocaleTimeString() : "—",
-      },
-      {
-        key: "ready",
-        label: "Ready to Trade",
-        detail: isReady
-          ? "Account live and synchronized with Risk Engine"
-          : "Pending upstream step completion",
-        state: isReady ? "done" : "pending",
-        timestamp: isReady ? new Date(baseMs + 90_000).toLocaleTimeString() : "—",
-      },
-    ];
-  }, [selected, selectedEntry]);
-
-  const counts = useMemo(
-    () => ({
-      total: queueRows.length,
-      ready: queueRows.filter((r) => r.status === "ready").length,
-      inProgress: queueRows.filter((r) => r.status === "in_progress").length,
-      failed: queueRows.filter((r) => r.status === "failed").length,
-    }),
-    [queueRows],
-  );
-
-  const handleResync = (target = selected) => {
-    if (!target) return;
+  const handleRetrySingle = (row: ProvisioningAccountRow) => {
+    if (!canWrite) return;
     setResyncing(true);
     setTimeout(() => {
       setResyncing(false);
-      persistOverrides((prev) => ({
-        ...prev,
-        [target.id]: {
-          ...prev[target.id],
-          failed: false,
-          ready: true,
-          retriedCount: (prev[target.id]?.retriedCount ?? 0) + 1,
-        },
-      }));
-      recordAudit({
-        action: "Resynced & completed broker provisioning",
-        entity: "account",
-        entityId: target.id,
-        module: "trading",
-        summary: `Verified broker bridge sync and credentials for ${target.login} (${target.traderName})`,
-        severity: "info",
-      });
+      retryBridgeProvisioning({ tenantId: tid, row, actor: operatorName });
       toast({
         title: "Provisioning synced",
-        description: `Login ${target.login} is confirmed active and ready to trade.`,
+        description: `${row.account.login} is active on ${row.server} with Risk Engine attached.`,
       });
-    }, 350);
+    }, 250);
   };
 
-  const handleRotatePassword = () => {
-    if (!selected) return;
-    const rotatedAt = new Date().toISOString();
-    persistOverrides((prev) => ({
-      ...prev,
-      [selected.id]: { ...prev[selected.id], ready: true, failed: false, rotatedAt },
-    }));
-    recordAudit({
-      action: "Rotated broker trading passwords",
-      entity: "account",
-      entityId: selected.id,
-      module: "trading",
-      summary: `Rotated master & investor passwords for ${selected.login} and emailed encrypted credentials to ${selected.traderName}`,
-      severity: "warning",
+  const handleBulkRetry = () => {
+    const res = bulkRetryProvisioning({
+      tenantId: tid,
+      rows: selectedBulkRows,
+      actor: operatorName,
     });
+    selection.clear();
     toast({
-      title: "Credentials rotated & dispatched",
-      description: `New master & investor passwords generated for ${selected.login}.`,
+      title: "Bulk retry completed",
+      description: `Activated ${res.retriedCount} account(s)${res.skippedHeldCount > 0 ? ` (${res.skippedHeldCount} skipped due to Compliance Hold)` : ""}.`,
     });
   };
 
-  const handleResendCredentials = () => {
-    if (!selected) return;
-    persistOverrides((prev) => ({
-      ...prev,
-      [selected.id]: { ...prev[selected.id], ready: true, failed: false },
-    }));
-    recordAudit({
-      action: "Resent trading credentials",
-      entity: "account",
-      entityId: selected.id,
-      module: "trading",
-      summary: `Dispatched credentials email for ${selected.login} (${selected.traderName})`,
-      severity: "info",
-    });
+  const handleBulkResend = () => {
+    let count = 0;
+    for (const r of selectedBulkRows) {
+      if (r.status === "held") continue;
+      resendProvisioningCredentials({
+        tenantId: tid,
+        row: r,
+        channel: "smtp",
+        actor: operatorName,
+      });
+      count += 1;
+    }
+    selection.clear();
     toast({
       title: "Credentials resent",
-      description: `Login ${selected.login} credentials emailed to ${selected.traderName}.`,
+      description: `Dispatched encrypted credentials for ${count} account(s).`,
     });
   };
 
-  const handleCopyCredentials = () => {
-    if (!selected || !selectedEntry) return;
-    const text = `Server: ${selectedEntry.server}\nLogin: ${selected.login}\nPlatform: ${selected.platform}`;
+  const handleRevealPassword = (row: ProvisioningAccountRow) => {
+    if (revealedPasswordId === row.account.id) {
+      setRevealedPasswordId(null);
+      return;
+    }
+    setRevealedPasswordId(row.account.id);
+    recordAudit({
+      action: "provisioning.reveal_master_password",
+      entity: "account",
+      entityId: row.account.id,
+      module: "trading",
+      severity: "warning",
+      summary: `Operator ${operatorName} revealed master password for ${row.account.login}.`,
+    });
+  };
+
+  const handleCopyCredentials = (row: ProvisioningAccountRow) => {
+    const text = `Server: ${row.server}\nGroup: ${row.managerGroup}\nLogin: ${row.account.login}\nPlatform: ${row.account.platform}`;
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(text).catch(() => {});
     }
-    toast({ title: "Credentials copied", description: `${selected.login} server & login copied.` });
+    toast({ title: "Credentials copied", description: `${row.account.login} server & login copied.` });
   };
 
-  const handleExportCsv = () => {
+  const handleDownloadDiagnostics = (row: ProvisioningAccountRow) => {
+    const content = buildProvisioningDiagnosticReport(row);
+    const blob = new Blob([content + "\n"], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `provisioning-diagnostics-${row.account.login.toLowerCase()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportCsv = (rowsToExport: readonly ProvisioningAccountRow[], label: string) => {
     exportToCsv(
-      filteredQueue,
+      [...rowsToExport],
       [
-        { key: "id", header: "Account ID", value: (r) => r.acct.id },
-        { key: "login", header: "Login", value: (r) => r.acct.login },
-        { key: "trader", header: "Trader", value: (r) => r.acct.traderName },
-        { key: "platform", header: "Platform", value: (r) => r.acct.platform },
+        { key: "id", header: "Account ID", value: (r) => r.account.id },
+        { key: "login", header: "Login", value: (r) => r.account.login },
+        { key: "trader", header: "Trader", value: (r) => r.account.traderName },
+        { key: "platform", header: "Platform", value: (r) => r.account.platform },
         { key: "server", header: "Server", value: (r) => r.server },
-        { key: "status", header: "Provisioning Status", value: (r) => r.status },
-        { key: "retries", header: "Bridge Retries", value: (r) => r.retriedCount },
+        { key: "group", header: "Manager Group", value: (r) => r.managerGroup },
+        { key: "origin", header: "Origin", value: (r) => r.originLabel },
+        { key: "status", header: "Status", value: (r) => r.status },
+        { key: "failureCode", header: "Failure Code", value: (r) => r.failureCode ?? "" },
+        { key: "riskBound", header: "Risk Engine Bound", value: (r) => (r.riskEngineBound ? "YES" : "NO") },
+        { key: "smtp", header: "SMTP Status", value: (r) => r.smtpStatus },
+        { key: "tradeEnabled", header: "Trade Enabled", value: (r) => (r.tradeEnabled ? "LIVE" : "LOCKED") },
+        { key: "elapsedSec", header: "Elapsed (s)", value: (r) => r.elapsedSeconds },
+        { key: "slaBreach", header: "SLA Breach", value: (r) => (r.slaBreached ? "YES" : "NO") },
+        { key: "retries", header: "Retries", value: (r) => r.retriedCount },
       ],
-      `account-provisioning-${tid}-${Date.now()}.csv`,
+      `account-provisioning-${label}-${Date.now()}.csv`,
     );
     recordAudit({
-      action: "Exported account provisioning queue CSV",
+      action: "provisioning.export_csv",
       entity: "account",
+      entityId: `${rowsToExport.length}-rows`,
       module: "trading",
-      summary: `Exported ${filteredQueue.length} provisioning record(s)`,
       severity: "info",
+      summary: `Exported ${rowsToExport.length} provisioning record(s) (${label}) to CSV.`,
     });
-    toast({ title: "Provisioning log exported", description: `${filteredQueue.length} rows exported.` });
+    toast({ title: "Provisioning log exported", description: `${rowsToExport.length} rows exported.` });
   };
+
+  const openFailoverModal = (row: ProvisioningAccountRow) => {
+    const healthyAlt =
+      PROVISIONING_SERVERS.find((s) => s.server !== row.server && s.status === "online") ??
+      PROVISIONING_SERVERS[0]!;
+    setTargetServer(healthyAlt.server);
+    setTargetGroup(healthyAlt.defaultGroups[0]!);
+    setFailoverReason("");
+    setFailoverError(null);
+    setFailoverOpen(true);
+  };
+
+  const openRotateModal = () => {
+    setRotateInvestor(true);
+    setRotateEmailTrader(true);
+    setRotateReason("");
+    setRotateError(null);
+    setRotateOpen(true);
+  };
+
+  const openResendModal = (row: ProvisioningAccountRow) => {
+    setResendChannel(row.smtpStatus === "bounced" ? "portal-inbox" : "smtp");
+    setOverrideEmail(row.emailOverride ?? "");
+    setResendError(null);
+    setResendOpen(true);
+  };
+
+  const openHoldModal = () => {
+    setHoldNote("");
+    setHoldError(null);
+    setHoldOpen(true);
+  };
+
+  const submitRotatePasswords = () => {
+    if (!selectedRow) return;
+    const err = validatePasswordRotationInput(rotateReason);
+    if (err) {
+      setRotateError(err);
+      return;
+    }
+    rotateAccountPasswords({
+      tenantId: tid,
+      row: selectedRow,
+      rotateInvestor,
+      emailTrader: rotateEmailTrader,
+      reason: rotateReason,
+      actor: operatorName,
+    });
+    setRotateOpen(false);
+    toast({
+      title: "Passwords rotated",
+      description: `Issued new credentials for ${selectedRow.account.login}.`,
+    });
+  };
+
+  const submitServerFailover = () => {
+    if (!selectedRow) return;
+    const err = validateServerReassignInput({
+      currentServer: selectedRow.server,
+      currentGroup: selectedRow.managerGroup,
+      targetServer,
+      targetGroup,
+      reason: failoverReason,
+    });
+    if (err) {
+      setFailoverError(err);
+      return;
+    }
+    reassignServerAndGroup({
+      tenantId: tid,
+      row: selectedRow,
+      targetServer,
+      targetGroup,
+      reason: failoverReason,
+      actor: operatorName,
+    });
+    setFailoverOpen(false);
+    toast({
+      title: "Server failover completed",
+      description: `${selectedRow.account.login} moved to ${targetServer} (${targetGroup}).`,
+    });
+  };
+
+  const submitResendCredentials = () => {
+    if (!selectedRow) return;
+    const err = validateEmailOverrideInput(overrideEmail);
+    if (err) {
+      setResendError(err);
+      return;
+    }
+    resendProvisioningCredentials({
+      tenantId: tid,
+      row: selectedRow,
+      channel: resendChannel,
+      overrideEmail,
+      actor: operatorName,
+    });
+    setResendOpen(false);
+    toast({
+      title: "Credentials dispatched",
+      description: `Sent via ${resendChannel === "smtp" ? "Primary SMTP" : "Trader Portal Inbox"} for ${selectedRow.account.login}.`,
+    });
+  };
+
+  const submitReleaseHold = () => {
+    if (!selectedRow) return;
+    const err = validateHoldReleaseInput(holdNote);
+    if (err) {
+      setHoldError(err);
+      return;
+    }
+    releaseProvisioningHold({
+      tenantId: tid,
+      row: selectedRow,
+      note: holdNote,
+      actor: operatorName,
+    });
+    setHoldOpen(false);
+    toast({
+      title: "Compliance hold released",
+      description: `${selectedRow.account.login} activated and enabled for live trading.`,
+    });
+  };
+
+  const selectedServerSpec =
+    PROVISIONING_SERVERS.find((s) => s.server === targetServer) ?? PROVISIONING_SERVERS[0]!;
 
   return (
     <Page>
       <PageHeader
-        title="Account Provisioning Status"
-        description="Track real-time broker account creation, retry failed bridge dispatches, rotate passwords, and confirm credential delivery."
+        title="Account Provisioning Console"
+        description="Monitor broker account creation pipelines, remediate bridge/risk/SMTP failures, execute server failover, and govern trading credentials."
         icon={Wrench}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleExportCsv}>
-              <Download className="me-1 h-3.5 w-3.5" /> Export CSV
+            {canWrite ? (
+              <Button size="sm" onClick={() => navigate("trading-add-account")}>
+                <Plus className="me-1 h-3.5 w-3.5" /> Add Account
+              </Button>
+            ) : null}
+            <Button size="sm" variant="outline" onClick={() => navigate("server-catalog")}>
+              <Server className="me-1 h-3.5 w-3.5" /> Bridge Servers
             </Button>
-            {selected && (
+            <Button size="sm" variant="outline" onClick={() => navigate("bridge-sync-log")}>
+              Sync Log
+            </Button>
+            {canExport ? (
+              <Button size="sm" variant="outline" onClick={() => handleExportCsv(filteredRows, tab)}>
+                <Download className="me-1 h-3.5 w-3.5" /> Export CSV
+              </Button>
+            ) : null}
+            {selectedRow ? (
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => navigate("account-workspace", { id: selected.id })}
+                onClick={() => navigate("account-workspace", { id: selectedRow.account.id })}
               >
-                <ExternalLink className="me-1 h-3.5 w-3.5" /> Open Account Workspace
+                <ExternalLink className="me-1 h-3.5 w-3.5" /> Workspace
               </Button>
-            )}
+            ) : null}
           </div>
         }
       />
       <PageContent className="space-y-5">
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Tracked Accounts" value={counts.total} icon={Server} />
+        {/* 5-Card Institutional KPI Strip */}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <MetricCard
+            label="Tracked Accounts"
+            value={metrics.total}
+            deltaLabel={`${metrics.successRatePct}% ready rate`}
+            icon={Server}
+          />
           <MetricCard
             label="Ready to Trade"
-            value={counts.ready}
-            deltaLabel="Bridge & SMTP synced"
+            value={metrics.ready}
+            deltaLabel={`Avg ${metrics.avgProvisioningSec}s · P95 ${metrics.p95ProvisioningSec}s`}
             icon={CheckCircle2}
             tone="positive"
           />
           <MetricCard
-            label="In Progress"
-            value={counts.inProgress}
-            deltaLabel="Awaiting credential delivery"
+            label="Active & SLA Breaches"
+            value={metrics.inProgress}
+            deltaLabel={`${metrics.slaBreachCount} SLA >15m`}
             icon={Clock}
-            tone={counts.inProgress > 0 ? "warning" : "default"}
+            tone={metrics.slaBreachCount > 0 ? "warning" : "default"}
           />
           <MetricCard
             label="Bridge Failures"
-            value={counts.failed}
-            deltaLabel="Requires manual retry"
+            value={metrics.failed}
+            deltaLabel={`${metrics.riskUnboundCount} risk-unbound · ${metrics.held} held`}
             icon={AlertTriangle}
-            tone={counts.failed > 0 ? "negative" : "positive"}
+            tone={metrics.failed > 0 ? "negative" : "positive"}
+          />
+          <MetricCard
+            label="Paid Orders Awaiting Login"
+            value={metrics.pendingOrdersCount}
+            deltaLabel="Unprovisioned checkout intake"
+            icon={UserPlus}
+            tone={metrics.pendingOrdersCount > 0 ? "warning" : "positive"}
           />
         </div>
 
-        {/* Account Selector */}
+        {/* Broker Server Pool Capacity & Health Strip */}
         <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Inspect Account Provisioning Pipeline</CardTitle>
-            <CardDescription className="text-xs">
-              Select any trading login to inspect its 4-stage bridge workflow or execute remediation controls.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-3">
-            <Select value={selected?.id ?? ""} onValueChange={setSelectedId}>
-              <SelectTrigger className="h-9 min-w-[300px] max-w-md text-xs" aria-label="Select trading account">
-                <SelectValue placeholder="Select trading account" />
-              </SelectTrigger>
-              <SelectContent>
-                {accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.login} — {a.traderName} ({a.platform} · ${a.balance.toLocaleString()})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {selected && (
-              <>
-                <Button size="sm" variant="outline" onClick={() => handleResync()} disabled={resyncing}>
-                  <RefreshCw className={cn("me-1 h-3.5 w-3.5", resyncing && "animate-spin")} />
-                  {selectedEntry?.status === "failed" ? "Retry Bridge Creation" : "Resync with Broker"}
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleResendCredentials}>
-                  <Mail className="me-1 h-3.5 w-3.5" /> Resend Credentials
-                </Button>
-                <Button size="sm" variant="outline" onClick={handleRotatePassword}>
-                  <KeyRound className="me-1 h-3.5 w-3.5" /> Rotate Passwords
-                </Button>
-              </>
-            )}
-          </CardContent>
-        </Card>
-
-        {selected && selectedEntry && (
-          <div className="grid gap-4 lg:grid-cols-3">
-            {/* Stepper Card */}
-            <Card className="lg:col-span-2">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between text-sm">
-                  <span>Provisioning Pipeline — {selected.login}</span>
-                  <Badge
-                    variant={
-                      selectedEntry.status === "ready"
-                        ? "default"
-                        : selectedEntry.status === "failed"
-                          ? "destructive"
-                          : "secondary"
-                    }
-                    className="text-[10px]"
-                  >
-                    {selectedEntry.status === "ready"
-                      ? "Completed"
-                      : selectedEntry.status === "failed"
-                        ? "Bridge Error"
-                        : "In Progress"}
-                  </Badge>
-                </CardTitle>
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-sm">Broker Server Pool Capacity &amp; Health</CardTitle>
                 <CardDescription className="text-xs">
-                  {selected.traderName} · {selected.platform} · {selected.phase}
+                  Click any server node to scope the provisioning queue below.
                 </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-0">
-                {steps.map((step, idx) => (
-                  <div key={step.key}>
-                    <div className="flex items-start gap-3 py-1">
-                      <div className="mt-0.5 shrink-0">
-                        {step.state === "done" ? (
-                          <CheckCircle2 className="h-5 w-5 text-emerald-500" />
-                        ) : step.state === "failed" ? (
-                          <AlertTriangle className="h-5 w-5 text-rose-500" />
-                        ) : step.state === "in_progress" ? (
-                          <Clock className="h-5 w-5 text-amber-500" />
-                        ) : (
-                          <div className="h-5 w-5 rounded-full border-2 border-muted-foreground/30" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-xs font-semibold">{step.label}</p>
-                          <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
-                            {step.timestamp}
-                          </span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{step.detail}</p>
-                      </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {serverFilter !== "all" ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs text-primary"
+                    onClick={() => setServerFilter("all")}
+                  >
+                    Clear server scope
+                  </Button>
+                ) : null}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => setShowServers((v) => !v)}
+                >
+                  {showServers ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          {showServers ? (
+            <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {serverPool.map((srv) => {
+                const active = serverFilter === srv.server;
+                return (
+                  <button
+                    key={srv.server}
+                    type="button"
+                    onClick={() => {
+                      setServerFilter(active ? "all" : srv.server);
+                      setPage(0);
+                    }}
+                    className={cn(
+                      "rounded-xl border p-3 text-left text-xs transition-colors hover:bg-muted/30",
+                      active ? "border-primary bg-primary/5" : "border-border/70",
+                    )}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-foreground">{srv.server}</span>
                       <Badge
-                        variant={
-                          step.state === "done"
-                            ? "default"
-                            : step.state === "failed"
-                              ? "destructive"
-                              : step.state === "in_progress"
-                                ? "secondary"
-                                : "outline"
-                        }
-                        className="shrink-0 text-[10px]"
+                        variant={srv.status === "online" ? "default" : "destructive"}
+                        className="text-[10px]"
                       >
-                        {step.state === "done"
-                          ? "Done"
-                          : step.state === "failed"
-                            ? "Failed"
-                            : step.state === "in_progress"
-                              ? "Running"
-                              : "Queued"}
+                        {srv.status} · {srv.latencyMs}ms
                       </Badge>
                     </div>
-                    {idx < steps.length - 1 && (
-                      <div className="ms-2.5 h-5 w-px bg-border" aria-hidden="true" />
-                    )}
+                    <div className="mt-1 text-[11px] text-muted-foreground">
+                      {srv.platform} · {srv.region}
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={cn(
+                          "h-full rounded-full",
+                          srv.utilizationPct >= 90 ? "bg-rose-500" : "bg-emerald-500",
+                        )}
+                        style={{ width: `${srv.utilizationPct}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                      <span>
+                        {srv.accountsUsed}/{srv.maxAccounts} ({srv.utilizationPct}%)
+                      </span>
+                      {srv.failedCount > 0 ? (
+                        <span className="font-semibold text-rose-600 dark:text-rose-400">
+                          {srv.failedCount} failed
+                        </span>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </CardContent>
+          ) : null}
+        </Card>
+
+        {/* Live Unprovisioned Paid Orders Intake */}
+        {pendingPaidOrders.length > 0 ? (
+          <Card className="border-amber-500/40 bg-amber-500/5">
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <UserPlus className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    Unprovisioned Paid Orders Intake ({pendingPaidOrders.length})
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Live settled challenge purchases from the Orders desk awaiting broker logins.
+                  </CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("orders")}>
+                    Open Orders Ledger
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => navigate("provisioning-queue")}>
+                    Cross-App Queue
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="divide-y divide-border/60">
+              {pendingPaidOrders.map((ord) => (
+                <div
+                  key={ord.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-xs first:pt-0 last:pb-0"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono font-semibold text-foreground">{ord.id}</span>
+                      <span className="font-medium text-foreground">{ord.traderName}</span>
+                      <Badge variant="outline" className="text-[10px]">
+                        {ord.product} ({ord.platform})
+                      </Badge>
+                      {ord.complianceHold?.active ? (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Compliance Hold
+                        </Badge>
+                      ) : ord.unprovisionedAgeMinutes > 15 ? (
+                        <Badge variant="destructive" className="text-[10px]">
+                          SLA &gt;15m ({ord.unprovisionedAgeMinutes}m)
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {ord.provisioningFailureReason ?? `Settled via ${ord.paymentProvider} · ready to assign login.`}
+                    </p>
                   </div>
-                ))}
-              </CardContent>
-            </Card>
+                  <div className="flex items-center gap-2">
+                    {ord.complianceHold?.active ? (
+                      <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => navigate("orders")}>
+                        Review Hold in Orders
+                      </Button>
+                    ) : canWrite ? (
+                      <Button
+                        size="sm"
+                        className="h-7 text-[11px]"
+                        onClick={() => {
+                          const login = provisionOrderAccount({ order: ord, actor: operatorName });
+                          toast({
+                            title: "Broker account provisioned",
+                            description: `Assigned ${login} for ${ord.traderName} (${ord.id}).`,
+                          });
+                        }}
+                      >
+                        <UserPlus className="me-1 h-3 w-3" /> Provision Login
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ) : null}
 
-            {/* Server & Credentials Summary */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-1.5 text-sm">
-                  <Server className="h-4 w-4" /> Trading Account Credentials
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Platform</span>
-                  <Badge variant="outline">{selected.platform}</Badge>
-                </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Server</span>
-                  <span className="font-mono font-medium">{selectedEntry.server}</span>
-                </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Login ID</span>
-                  <span className="font-mono font-medium">{selected.login}</span>
-                </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Initial Balance</span>
-                  <span className="font-mono font-medium tabular-nums">
-                    ${selected.balance.toLocaleString()}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Master Password</span>
-                  <span className="font-mono text-muted-foreground">••••••••••</span>
-                </div>
-                <div className="flex items-center justify-between border-b pb-2">
-                  <span className="text-muted-foreground">Bridge Sync Retries</span>
-                  <span className="font-mono font-medium tabular-nums">{selectedEntry.retriedCount}</span>
-                </div>
-                <Button size="sm" variant="outline" className="w-full" onClick={handleCopyCredentials}>
-                  <Copy className="me-1 h-3.5 w-3.5" /> Copy Server &amp; Login
-                </Button>
-                <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                  Master passwords are encrypted at rest and never exposed in plaintext.
-                </p>
-              </CardContent>
-            </Card>
+        {/* Selected Account Pipeline Inspector & Credentials Card */}
+        {selectedRow ? (
+          <div className="grid gap-4 lg:grid-cols-12">
+            {/* Left: 6-Stage Pipeline & Bridge Trace */}
+            <div className="space-y-4 lg:col-span-8">
+              <Card>
+                <CardHeader className="pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <CardTitle className="flex items-center gap-2 text-sm">
+                        <span>Provisioning Pipeline — {selectedRow.account.login}</span>
+                        <Badge
+                          variant={
+                            selectedRow.status === "ready"
+                              ? "default"
+                              : selectedRow.status === "failed" || selectedRow.status === "held"
+                                ? "destructive"
+                                : "secondary"
+                          }
+                          className="text-[10px]"
+                        >
+                          {selectedRow.status === "ready"
+                            ? "Ready"
+                            : selectedRow.status === "failed"
+                              ? "Failed"
+                              : selectedRow.status === "held"
+                                ? "Compliance Hold"
+                                : "In Progress"}
+                        </Badge>
+                        {selectedRow.slaBreached ? (
+                          <Badge variant="destructive" className="text-[10px]">
+                            SLA Breach ({Math.round(selectedRow.elapsedSeconds / 60)}m)
+                          </Badge>
+                        ) : null}
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        {selectedRow.account.traderName} · {selectedRow.account.platform} ·{" "}
+                        {selectedRow.account.phase} · {selectedRow.originLabel}
+                      </CardDescription>
+                    </div>
+                    <Select value={selectedRow.account.id} onValueChange={setSelectedId}>
+                      <SelectTrigger className="h-8 w-[220px] text-xs" aria-label="Switch inspected account">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {rows.map((r) => (
+                          <SelectItem key={r.account.id} value={r.account.id}>
+                            {r.account.login} — {r.status}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+
+                <CardContent className="space-y-4">
+                  {/* Root-Cause Failure Banner & Targeted Remediation CTA */}
+                  {selectedRow.failureCode ? (
+                    <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-rose-500/40 bg-rose-500/5 p-3.5 text-xs">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 font-semibold text-rose-700 dark:text-rose-400">
+                          <ShieldAlert className="h-4 w-4 shrink-0" />
+                          {FAILURE_CODE_META[selectedRow.failureCode].label} ({selectedRow.failureCode})
+                        </div>
+                        <p className="mt-1 text-muted-foreground">
+                          {FAILURE_CODE_META[selectedRow.failureCode].description}{" "}
+                          <span className="font-medium text-foreground">
+                            Recommended: {FAILURE_CODE_META[selectedRow.failureCode].recommendedAction}
+                          </span>
+                        </p>
+                      </div>
+                      {canWrite ? (
+                        <div className="flex flex-wrap gap-2">
+                          {selectedRow.failureCode === "GROUP_QUOTA_FULL" ? (
+                            <Button size="sm" variant="destructive" onClick={() => openFailoverModal(selectedRow)}>
+                              Failover Server / Group
+                            </Button>
+                          ) : selectedRow.failureCode === "RISK_HOOK_UNBOUND" ? (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                attachRiskEngineHook({
+                                  tenantId: tid,
+                                  row: selectedRow,
+                                  actor: operatorName,
+                                });
+                                toast({
+                                  title: "Risk Engine bound",
+                                  description: `Drawdown webhook active on ${selectedRow.account.login}.`,
+                                });
+                              }}
+                            >
+                              Attach Risk Engine Hook
+                            </Button>
+                          ) : selectedRow.failureCode === "SMTP_BOUNCE" ? (
+                            <Button size="sm" onClick={() => openResendModal(selectedRow)}>
+                              Fix Email / Resend
+                            </Button>
+                          ) : selectedRow.failureCode === "COMPLIANCE_HOLD" ? (
+                            <Button size="sm" onClick={openHoldModal}>
+                              <Unlock className="me-1 h-3.5 w-3.5" /> Release Hold
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              disabled={resyncing}
+                              onClick={() => handleRetrySingle(selectedRow)}
+                            >
+                              <RefreshCw className={cn("me-1 h-3.5 w-3.5", resyncing && "animate-spin")} />
+                              Retry Bridge Creation
+                            </Button>
+                          )}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {/* 6-Stage Vertical Pipeline Stepper */}
+                  <div className="space-y-0">
+                    {selectedRow.stages.map((st, idx) => (
+                      <div key={st.key}>
+                        <div className="flex items-start gap-3 py-1">
+                          <div className="mt-0.5 shrink-0">
+                            {st.state === "done" ? (
+                              <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                            ) : st.state === "failed" ? (
+                              <AlertTriangle className="h-5 w-5 text-rose-500" />
+                            ) : st.state === "held" ? (
+                              <Lock className="h-5 w-5 text-amber-600" />
+                            ) : st.state === "in_progress" ? (
+                              <Clock className="h-5 w-5 text-amber-500" />
+                            ) : (
+                              <div className="h-5 w-5 rounded-full border-2 border-muted-foreground/30" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="text-xs font-semibold">{st.label}</p>
+                              <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                                {st.timestamp}
+                              </span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{st.detail}</p>
+                          </div>
+                          <Badge
+                            variant={
+                              st.state === "done"
+                                ? "default"
+                                : st.state === "failed" || st.state === "held"
+                                  ? "destructive"
+                                  : st.state === "in_progress"
+                                    ? "secondary"
+                                    : "outline"
+                            }
+                            className="shrink-0 text-[10px]"
+                          >
+                            {st.state === "done"
+                              ? "Done"
+                              : st.state === "failed"
+                                ? "Failed"
+                                : st.state === "held"
+                                  ? "Held"
+                                  : st.state === "in_progress"
+                                    ? "Running"
+                                    : "Queued"}
+                          </Badge>
+                        </div>
+                        {idx < selectedRow.stages.length - 1 ? (
+                          <div className="ms-2.5 h-4 w-px bg-border" aria-hidden="true" />
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Bridge & Provisioning Event Trace */}
+              <Card>
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-sm">
+                      Bridge &amp; Provisioning Event Trace ({selectedRow.logs.length})
+                    </CardTitle>
+                    {canExport ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => handleDownloadDiagnostics(selectedRow)}
+                      >
+                        <Download className="me-1 h-3 w-3" /> Diagnostics (.txt)
+                      </Button>
+                    ) : null}
+                  </div>
+                </CardHeader>
+                <CardContent className="divide-y text-xs">
+                  {selectedRow.logs.slice(0, 8).map((log) => (
+                    <div key={log.id} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 font-medium text-foreground">
+                          <span
+                            className={cn(
+                              "h-2 w-2 rounded-full shrink-0",
+                              log.level === "error"
+                                ? "bg-rose-500"
+                                : log.level === "warning"
+                                  ? "bg-amber-500"
+                                  : "bg-emerald-500",
+                            )}
+                          />
+                          <span className="font-mono text-[11px]">{log.action}</span>
+                          <span className="text-[11px] text-muted-foreground">· {log.actor}</span>
+                        </div>
+                        <p className="mt-0.5 pl-4 text-[11px] text-muted-foreground">{log.detail}</p>
+                      </div>
+                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                        {new Date(log.at).toISOString().slice(11, 19)}Z
+                      </span>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Right: Trading Account Credentials (exact heading preserved for parity test) */}
+            <div className="lg:col-span-4">
+              <Card>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-1.5 text-sm">
+                    <Server className="h-4 w-4" /> Trading Account Credentials
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-xs">
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Platform</span>
+                    <Badge variant="outline">{selectedRow.account.platform}</Badge>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Server</span>
+                    <span className="font-mono font-medium">{selectedRow.server}</span>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Manager Group</span>
+                    <span className="max-w-[160px] truncate font-mono text-[11px]">
+                      {selectedRow.managerGroup}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Login ID</span>
+                    <span className="font-mono font-medium">{selectedRow.account.login}</span>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Initial Balance</span>
+                    <span className="font-mono font-medium tabular-nums">
+                      ${selectedRow.account.balance.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Risk Engine</span>
+                    <Badge variant={selectedRow.riskEngineBound ? "default" : "destructive"} className="text-[10px]">
+                      {selectedRow.riskEngineBound ? "Bound" : "Unbound"}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">SMTP Delivery</span>
+                    <Badge
+                      variant={
+                        selectedRow.smtpStatus === "delivered"
+                          ? "default"
+                          : selectedRow.smtpStatus === "bounced"
+                            ? "destructive"
+                            : "secondary"
+                      }
+                      className="text-[10px]"
+                    >
+                      {selectedRow.smtpStatus}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Trade Execution</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] font-medium">
+                        {selectedRow.tradeEnabled ? "Live" : "Read-Only"}
+                      </span>
+                      <Switch
+                        checked={selectedRow.tradeEnabled}
+                        disabled={!canWrite || selectedRow.status === "held"}
+                        onCheckedChange={(v) => {
+                          toggleAccountTradingEnabled({
+                            tenantId: tid,
+                            row: selectedRow,
+                            enabled: v,
+                            actor: operatorName,
+                          });
+                          toast({
+                            title: v ? "Trading enabled" : "Read-only lock active",
+                            description: `${selectedRow.account.login} updated on ${selectedRow.server}.`,
+                          });
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Master Password</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono font-medium">
+                        {revealedPasswordId === selectedRow.account.id
+                          ? selectedRow.revealedPassword
+                          : selectedRow.maskedPassword}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleRevealPassword(selectedRow)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label="Toggle master password visibility"
+                      >
+                        {revealedPasswordId === selectedRow.account.id ? (
+                          <EyeOff className="h-3.5 w-3.5" />
+                        ) : (
+                          <Eye className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <span className="text-muted-foreground">Bridge Sync Retries</span>
+                    <span className="font-mono font-medium tabular-nums">{selectedRow.retriedCount}</span>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    <Button size="sm" variant="outline" className="w-full" onClick={() => handleCopyCredentials(selectedRow)}>
+                      <Copy className="me-1 h-3.5 w-3.5" /> Copy Server &amp; Login
+                    </Button>
+                    {canNotify ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => openResendModal(selectedRow)}
+                      >
+                        <Mail className="me-1 h-3.5 w-3.5" /> Resend Credentials
+                      </Button>
+                    ) : null}
+                    {canWrite ? (
+                      <>
+                        <Button size="sm" variant="outline" className="w-full" onClick={openRotateModal}>
+                          <KeyRound className="me-1 h-3.5 w-3.5" /> Rotate Passwords
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          onClick={() => openFailoverModal(selectedRow)}
+                        >
+                          <Server className="me-1 h-3.5 w-3.5" /> Reassign Server / Group
+                        </Button>
+                      </>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="w-full"
+                      onClick={() => navigate("trader-detail", { id: selectedRow.account.traderId })}
+                    >
+                      Open Trader Profile
+                    </Button>
+                  </div>
+
+                  <p className="flex items-center gap-1.5 pt-1 text-[11px] text-muted-foreground">
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                    Password reveals and rotations are logged in the firm audit trail.
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
           </div>
-        )}
+        ) : null}
 
-        {/* Multi-Account Provisioning Queue */}
+        {/* Full Paginated Multi-Account Provisioning Queue */}
         <Card>
-          <CardHeader className="pb-3">
+          <CardHeader className="space-y-3 pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <CardTitle className="text-sm">Multi-Account Provisioning Queue</CardTitle>
                 <CardDescription className="text-xs">
-                  Monitor and remediate provisioning across all tenant accounts without switching pages.
+                  Showing {filteredRows.length} of {rows.length} tenant account(s) — zero silent truncation.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
-                    ["all", `All (${counts.total})`],
-                    ["ready", `Ready (${counts.ready})`],
-                    ["in_progress", `In Progress (${counts.inProgress})`],
-                    ["failed", `Failed (${counts.failed})`],
+                    ["all", `All (${metrics.total})`],
+                    ["failed", `Failed (${metrics.failed})`],
+                    ["sla_breach", `SLA >15m (${metrics.slaBreachCount})`],
+                    ["held", `Held (${metrics.held})`],
+                    ["in_progress", `In Progress (${metrics.inProgress})`],
+                    ["ready", `Ready (${metrics.ready})`],
                   ] as const
                 ).map(([val, label]) => (
                   <Button
                     key={val}
                     size="sm"
-                    variant={queueFilter === val ? "default" : "outline"}
+                    variant={tab === val ? "default" : "outline"}
                     className="h-7 text-xs"
-                    onClick={() => setQueueFilter(val)}
+                    onClick={() => {
+                      setTab(val);
+                      setPage(0);
+                    }}
                   >
                     {label}
                   </Button>
                 ))}
               </div>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="Search login, trader, server, group, failure code…"
+                className="h-8 min-w-[220px] flex-1 text-xs"
+              />
+              <Select
+                value={platformFilter}
+                onValueChange={(v) => {
+                  setPlatformFilter(v as typeof platformFilter);
+                  setPage(0);
+                }}
+              >
+                <SelectTrigger className="h-8 w-[120px] text-xs" aria-label="Filter by platform">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All platforms</SelectItem>
+                  <SelectItem value="MT5">MT5</SelectItem>
+                  <SelectItem value="DXTrade">DXTrade</SelectItem>
+                  <SelectItem value="MT4">MT4</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select
+                value={phaseFilter}
+                onValueChange={(v) => {
+                  setPhaseFilter(v as typeof phaseFilter);
+                  setPage(0);
+                }}
+              >
+                <SelectTrigger className="h-8 w-[120px] text-xs" aria-label="Filter by phase">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All phases</SelectItem>
+                  <SelectItem value="phase-1">Phase 1</SelectItem>
+                  <SelectItem value="phase-2">Phase 2</SelectItem>
+                  <SelectItem value="funded">Funded</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={sortBy} onValueChange={(v) => setSortBy(v as ProvisioningSortKey)}>
+                <SelectTrigger className="h-8 w-[135px] text-xs" aria-label="Sort queue">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="urgency">Urgency first</SelectItem>
+                  <SelectItem value="sla-desc">Longest wait</SelectItem>
+                  <SelectItem value="balance-desc">Highest balance</SelectItem>
+                  <SelectItem value="login-asc">Login (A–Z)</SelectItem>
+                </SelectContent>
+              </Select>
+              {(tab !== "all" || platformFilter !== "all" || serverFilter !== "all" || phaseFilter !== "all" || query) ? (
+                <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={resetFilters}>
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+
+            {selection.count > 0 ? (
+              <BulkActionsBar
+                count={selection.count}
+                total={filteredRows.length}
+                onClear={selection.clear}
+              >
+                {canWrite ? (
+                  <Button size="sm" className="h-7 text-xs" onClick={handleBulkRetry}>
+                    <RefreshCw className="me-1 h-3 w-3" /> Retry Selected
+                  </Button>
+                ) : null}
+                {canNotify ? (
+                  <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleBulkResend}>
+                    <Mail className="me-1 h-3 w-3" /> Resend Credentials
+                  </Button>
+                ) : null}
+                {canExport ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    onClick={() => handleExportCsv(selectedBulkRows, "selected")}
+                  >
+                    <Download className="me-1 h-3 w-3" /> Export Selected
+                  </Button>
+                ) : null}
+              </BulkActionsBar>
+            ) : null}
           </CardHeader>
+
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
                 <thead className="border-y bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-2.5 text-start">Login &amp; Trader</th>
-                    <th className="px-4 py-2.5 text-start">Server</th>
-                    <th className="px-4 py-2.5 text-end">Balance</th>
-                    <th className="px-4 py-2.5 text-start">Pipeline Status</th>
-                    <th className="px-4 py-2.5 text-end">Action</th>
+                    <th className="w-10 px-3 py-2.5 text-center">
+                      <Checkbox
+                        checked={selection.isAllSelected(pageIds)}
+                        onCheckedChange={() => selection.toggleAll(pageIds)}
+                        aria-label="Select all visible rows"
+                      />
+                    </th>
+                    <th className="px-3 py-2.5 text-start">Login &amp; Trader</th>
+                    <th className="px-3 py-2.5 text-start">Server &amp; Group</th>
+                    <th className="px-3 py-2.5 text-end">Balance</th>
+                    <th className="px-3 py-2.5 text-start">Pipeline &amp; Root Cause</th>
+                    <th className="px-3 py-2.5 text-start">Checks</th>
+                    <th className="px-3 py-2.5 text-end">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {filteredQueue.slice(0, 12).map((row) => (
-                    <tr
-                      key={row.acct.id}
-                      className={cn(
-                        "cursor-pointer hover:bg-muted/20",
-                        selected?.id === row.acct.id && "bg-primary/5",
-                      )}
-                      onClick={() => setSelectedId(row.acct.id)}
-                    >
-                      <td className="px-4 py-2.5">
-                        <div className="font-mono font-semibold text-foreground">{row.acct.login}</div>
-                        <div className="text-[11px] text-muted-foreground">{row.acct.traderName}</div>
-                      </td>
-                      <td className="px-4 py-2.5 font-mono text-muted-foreground">{row.server}</td>
-                      <td className="px-4 py-2.5 text-end font-mono tabular-nums">
-                        ${row.acct.balance.toLocaleString()}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <Badge
-                          variant={
-                            row.status === "ready"
-                              ? "default"
-                              : row.status === "failed"
-                                ? "destructive"
-                                : "secondary"
-                          }
-                          className="text-[10px]"
-                        >
-                          {row.status === "ready"
-                            ? "Ready"
-                            : row.status === "failed"
-                              ? "Bridge Failed"
-                              : "In Progress"}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-2.5 text-end" onClick={(e) => e.stopPropagation()}>
-                        {row.status !== "ready" ? (
-                          <Button
-                            size="sm"
-                            variant={row.status === "failed" ? "destructive" : "outline"}
-                            className="h-7 text-[11px]"
-                            onClick={() => handleResync(row.acct)}
-                          >
-                            <RefreshCw className="me-1 h-3 w-3" />
-                            {row.status === "failed" ? "Retry Bridge" : "Force Sync"}
-                          </Button>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 text-[11px]"
-                            onClick={() => setSelectedId(row.acct.id)}
-                          >
-                            Inspect
-                          </Button>
-                        )}
+                  {pagedRows.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No provisioning records match the active filters.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    pagedRows.map((row) => (
+                      <tr
+                        key={row.account.id}
+                        className={cn(
+                          "cursor-pointer hover:bg-muted/20",
+                          selectedRow?.account.id === row.account.id && "bg-primary/5",
+                        )}
+                        onClick={() => setSelectedId(row.account.id)}
+                      >
+                        <td className="px-3 py-2.5 text-center" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selection.isSelected(row.account.id)}
+                            onCheckedChange={() => selection.toggle(row.account.id)}
+                            aria-label={`Select ${row.account.login}`}
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-mono font-semibold text-foreground">{row.account.login}</div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {row.account.traderName} · {row.account.phase}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="font-mono text-foreground">{row.server}</div>
+                          <div className="max-w-[160px] truncate font-mono text-[10px] text-muted-foreground">
+                            {row.managerGroup}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-end font-mono tabular-nums">
+                          ${row.account.balance.toLocaleString()}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge
+                              variant={
+                                row.status === "ready"
+                                  ? "default"
+                                  : row.status === "failed" || row.status === "held"
+                                    ? "destructive"
+                                    : "secondary"
+                              }
+                              className="text-[10px]"
+                            >
+                              {row.status === "ready"
+                                ? "Ready"
+                                : row.status === "failed"
+                                  ? "Failed"
+                                  : row.status === "held"
+                                    ? "Held"
+                                    : "In Progress"}
+                            </Badge>
+                            {row.slaBreached ? (
+                              <span className="font-mono text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                                &gt;15m
+                              </span>
+                            ) : null}
+                          </div>
+                          {row.failureCode ? (
+                            <div className="mt-0.5 text-[10px] font-medium text-muted-foreground">
+                              {FAILURE_CODE_META[row.failureCode].label}
+                            </div>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-2.5 text-[10px] font-mono">
+                          <div className={row.riskEngineBound ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>
+                            Risk: {row.riskEngineBound ? "OK" : "UNBOUND"}
+                          </div>
+                          <div className={row.smtpStatus === "delivered" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>
+                            SMTP: {row.smtpStatus.toUpperCase()}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-end" onClick={(e) => e.stopPropagation()}>
+                          {row.status === "held" ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 text-[11px]"
+                              onClick={() => {
+                                setSelectedId(row.account.id);
+                                openHoldModal();
+                              }}
+                            >
+                              Release Hold
+                            </Button>
+                          ) : row.status !== "ready" && canWrite ? (
+                            <Button
+                              size="sm"
+                              variant={row.status === "failed" ? "destructive" : "outline"}
+                              className="h-7 text-[11px]"
+                              onClick={() => handleRetrySingle(row)}
+                            >
+                              <RefreshCw className="me-1 h-3 w-3" />
+                              {row.status === "failed" ? "Retry" : "Sync"}
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-[11px]"
+                              onClick={() => setSelectedId(row.account.id)}
+                            >
+                              Inspect
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
+
+            {totalPages > 1 ? (
+              <div className="flex items-center justify-between border-t px-4 py-2.5 text-xs text-muted-foreground">
+                <span>
+                  Page {safePage + 1} of {totalPages} ({filteredRows.length} total)
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    disabled={safePage === 0}
+                    onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs"
+                    disabled={safePage >= totalPages - 1}
+                    onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       </PageContent>
+
+      {/* Dialog 1: Rotate Trading Passwords */}
+      <Dialog open={rotateOpen} onOpenChange={setRotateOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Rotate Trading Passwords</DialogTitle>
+            <DialogDescription>
+              Generate fresh encrypted credentials for {selectedRow?.account.login}. Current sessions will require re-authentication.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1 text-xs">
+            <label className="flex items-center justify-between rounded-lg border p-2.5">
+              <span>Also rotate read-only Investor password</span>
+              <Switch checked={rotateInvestor} onCheckedChange={setRotateInvestor} />
+            </label>
+            <label className="flex items-center justify-between rounded-lg border p-2.5">
+              <span>Dispatch new credentials via email</span>
+              <Switch checked={rotateEmailTrader} onCheckedChange={setRotateEmailTrader} />
+            </label>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Security / Support Rationale (required)</Label>
+              <Textarea
+                rows={2}
+                value={rotateReason}
+                onChange={(e) => setRotateReason(e.target.value)}
+                placeholder="e.g. Trader reported suspected device compromise on ticket #48201."
+                className="text-xs"
+              />
+            </div>
+            {rotateError ? <p className="text-xs text-destructive">{rotateError}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRotateOpen(false)}>Cancel</Button>
+            <Button onClick={submitRotatePasswords}>Rotate Passwords</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 2: Failover Server & Reassign Manager Group */}
+      <Dialog open={failoverOpen} onOpenChange={setFailoverOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Failover Server &amp; Reassign Group</DialogTitle>
+            <DialogDescription>
+              Migrate {selectedRow?.account.login} from {selectedRow?.server} ({selectedRow?.managerGroup}) to a healthy node.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1 text-xs">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Destination Broker Server</Label>
+              <Select
+                value={targetServer}
+                onValueChange={(v) => {
+                  setTargetServer(v);
+                  const spec = PROVISIONING_SERVERS.find((s) => s.server === v);
+                  if (spec?.defaultGroups[0]) setTargetGroup(spec.defaultGroups[0]);
+                }}
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PROVISIONING_SERVERS.map((s) => (
+                    <SelectItem key={s.server} value={s.server}>
+                      {s.server} ({s.platform} · {s.status} · {s.latencyMs}ms)
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Manager Group</Label>
+              <Select value={targetGroup} onValueChange={setTargetGroup}>
+                <SelectTrigger className="h-9 font-mono text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectedServerSpec.defaultGroups.map((g) => (
+                    <SelectItem key={g} value={g} className="font-mono text-xs">
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Reassignment Rationale (required)</Label>
+              <Textarea
+                rows={2}
+                value={failoverReason}
+                onChange={(e) => setFailoverReason(e.target.value)}
+                placeholder="e.g. Primary group quota exhausted; migrating to NY4 pool."
+                className="text-xs"
+              />
+            </div>
+            {failoverError ? <p className="text-xs text-destructive">{failoverError}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFailoverOpen(false)}>Cancel</Button>
+            <Button onClick={submitServerFailover}>Execute Failover</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 3: Resend Credentials & Email Override */}
+      <Dialog open={resendOpen} onOpenChange={setResendOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Resend Account Credentials</DialogTitle>
+            <DialogDescription>
+              Choose delivery channel for {selectedRow?.account.login} ({selectedRow?.account.traderName}).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1 text-xs">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Delivery Channel</Label>
+              <Select value={resendChannel} onValueChange={(v) => setResendChannel(v as "smtp" | "portal-inbox")}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="smtp">Primary SMTP Email</SelectItem>
+                  <SelectItem value="portal-inbox">Trader Portal Encrypted Inbox</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Corrected Email Override (optional)</Label>
+              <Input
+                type="email"
+                value={overrideEmail}
+                onChange={(e) => setOverrideEmail(e.target.value)}
+                placeholder="Leave blank to use trader profile email"
+                className="h-9 text-xs"
+              />
+            </div>
+            {resendError ? <p className="text-xs text-destructive">{resendError}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResendOpen(false)}>Cancel</Button>
+            <Button onClick={submitResendCredentials}>Dispatch Credentials</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 4: Release Compliance Hold */}
+      <Dialog open={holdOpen} onOpenChange={setHoldOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Release Compliance Hold</DialogTitle>
+            <DialogDescription>
+              Confirm KYC and source-of-funds clearance before activating {selectedRow?.account.login}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-1 text-xs">
+            <Label className="text-xs">Compliance Clearance Note (required)</Label>
+            <Textarea
+              rows={3}
+              value={holdNote}
+              onChange={(e) => setHoldNote(e.target.value)}
+              placeholder="e.g. Verified government ID, liveness check, and funding receipt."
+              className="text-xs"
+            />
+            {holdError ? <p className="text-xs text-destructive">{holdError}</p> : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setHoldOpen(false)}>Cancel</Button>
+            <Button onClick={submitReleaseHold}>Release &amp; Activate</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }
