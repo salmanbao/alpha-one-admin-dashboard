@@ -4,17 +4,27 @@ import {
   EMPTY_ORDERS_OPS,
   buildChargebackEvidenceText,
   buildEnrichedOrders,
+  buildOrderTaxInvoiceHtml,
+  computeAddonPerformance,
+  computeAffiliatePerformance,
+  computeCouponPerformance,
   computeNetMargin,
   computeOrdersDeskMetrics,
   computeProductPerformance,
   computePspPerformance,
+  computeSettlementFx,
+  computeTaxBreakdown,
   computeTraderPurchaseSummaries,
   filterAndSortOrders,
+  getVatRateForCountry,
   validateCancelInput,
+  validateComplianceHoldInput,
   validateDisputeInput,
+  validateFreeRetryInput,
   validateManualOrderInput,
   validateMarkPaidInput,
   validateRefundInput,
+  validateSizeOrPlatformChangeInput,
   type OrdersOpsSnapshot,
   type TraderLike,
 } from "./orders-desk-logic";
@@ -261,4 +271,148 @@ test("product performance, PSP performance, trader summaries, filtering, and evi
   assert.ok(evidence.includes("ACQUIRER CHARGEBACK REPRESENTMENT EVIDENCE PACKAGE"));
   assert.ok(evidence.includes(disputedOnly[0]!.id));
   assert.ok(evidence.includes("Trades Executed:"));
+});
+
+test("tax/VAT breakdown, invoice numbers, compliance holds, SLA breach, and duplicate-charge detection work accurately", () => {
+  assert.equal(getVatRateForCountry("GB"), 20);
+  assert.equal(getVatRateForCountry("DE"), 19);
+  assert.equal(getVatRateForCountry("US"), 0);
+  assert.equal(getVatRateForCountry("SG"), 0);
+
+  const gbTax = computeTaxBreakdown(600, "GB");
+  assert.equal(gbTax.subtotalUsd, 500);
+  assert.equal(gbTax.taxAmountUsd, 100);
+  assert.equal(gbTax.taxRatePct, 20);
+
+  const usTax = computeTaxBreakdown(600, "US");
+  assert.equal(usTax.subtotalUsd, 600);
+  assert.equal(usTax.taxAmountUsd, 0);
+
+  const orders = buildEnrichedOrders("apex-demo", SAMPLE_TRADERS, EMPTY_ORDERS_OPS, FIXED_NOW);
+  assert.ok(orders.every((o) => o.invoiceNumber.startsWith("INV-2026-")));
+
+  const held = orders.filter((o) => o.complianceHold?.active);
+  assert.equal(held.length, 1);
+  assert.ok(held[0]!.signals.some((s) => s.code === "compliance-hold"));
+
+  const slaBreaches = orders.filter((o) => o.signals.some((s) => s.code === "sla-breach"));
+  assert.equal(slaBreaches.length, 3);
+
+  const duplicates = orders.filter((o) => o.signals.some((s) => s.code === "duplicate-charge"));
+  assert.equal(duplicates.length, 1);
+  assert.equal(duplicates[0]!.duplicateOfOrderId, "ORD-10422");
+
+  const metrics = computeOrdersDeskMetrics(orders);
+  assert.equal(metrics.complianceHoldCount, 1);
+  assert.equal(metrics.slaBreachCount, 3);
+  assert.equal(metrics.duplicateChargeCount, 1);
+  assert.ok(metrics.totalTaxCollectedUsd > 0);
+});
+
+test("store-credit refund retains revenue margin vs cash refund outflow", () => {
+  const cashRefundMargin = computeNetMargin(500, 14.8, 75, "clawed-back", "refunded", 500, "cash");
+  assert.equal(cashRefundMargin, -14.8);
+
+  const storeCreditMargin = computeNetMargin(500, 14.8, 75, "clawed-back", "refunded", 500, "store-credit");
+  assert.equal(storeCreditMargin, 485.2);
+});
+
+test("coupon ROI, add-on attach rate, platform/date-range filters, new validators, and HTML tax invoice work", () => {
+  const orders = buildEnrichedOrders("apex-demo", SAMPLE_TRADERS, EMPTY_ORDERS_OPS, FIXED_NOW);
+
+  const coupons = computeCouponPerformance(orders);
+  assert.ok(coupons.length > 0);
+  assert.ok(coupons.some((c) => c.code === "FLASH35" && c.abuseFlaggedCount > 0));
+
+  const addons = computeAddonPerformance(orders);
+  assert.equal(addons.length, 4);
+  assert.ok(addons.some((a) => a.ordersAttached > 0));
+
+  const mt5Only = filterAndSortOrders(orders, {
+    tab: "all",
+    query: "",
+    method: "all",
+    orderType: "all",
+    product: "all",
+    platform: "MT5",
+    dateRange: "7d",
+    nowMs: FIXED_NOW,
+    traderId: null,
+    sortBy: "newest",
+  });
+  assert.ok(mt5Only.length > 0);
+  assert.ok(mt5Only.every((o) => o.platform === "MT5"));
+  assert.ok(mt5Only.every((o) => FIXED_NOW - Date.parse(o.createdAt) <= 7 * 86_400_000));
+
+  assert.ok(validateComplianceHoldInput("no"));
+  assert.equal(validateComplianceHoldInput("Requires secondary KYC verification"), null);
+
+  const paidUntraded = orders.find((o) => o.status === "paid" && o.tradesExecuted === 0)!;
+  assert.ok(
+    validateSizeOrPlatformChangeInput({
+      order: paidUntraded,
+      targetProduct: paidUntraded.product,
+      targetPlatform: paidUntraded.platform,
+      reason: "Swap test",
+      allowTradedOverride: false,
+    }),
+  );
+  assert.equal(
+    validateSizeOrPlatformChangeInput({
+      order: paidUntraded,
+      targetProduct: paidUntraded.product,
+      targetPlatform: paidUntraded.platform === "MT5" ? "cTrader" : "MT5",
+      reason: "Trader requested platform swap prior to trading",
+      allowTradedOverride: false,
+    }),
+    null,
+  );
+
+  assert.ok(validateFreeRetryInput({ order: paidUntraded, reason: "no" }));
+  assert.equal(validateFreeRetryInput({ order: paidUntraded, reason: "Finished in profit without breach" }), null);
+
+  const invoiceHtml = buildOrderTaxInvoiceHtml(paidUntraded, "Apex Prop Desk");
+  assert.ok(invoiceHtml.includes("<!DOCTYPE html>"));
+  assert.ok(invoiceHtml.includes("Apex Prop Desk"));
+  assert.ok(invoiceHtml.includes(paidUntraded.invoiceNumber));
+  assert.ok(invoiceHtml.includes("VAT / Indirect Tax"));
+  assert.ok(invoiceHtml.includes(paidUntraded.tosVersionHash));
+});
+
+test("multi-currency FX settlement, affiliate clawback ROI, and trader summary allocation rollups work accurately", () => {
+  const gbpFx = computeSettlementFx(127, "Card", "GB");
+  assert.equal(gbpFx.settlementCurrency, "GBP");
+  assert.equal(gbpFx.settlementAmount, 100);
+  assert.equal(gbpFx.fxRateToUsd, 1.27);
+
+  const eurFx = computeSettlementFx(108, "Apple Pay", "DE");
+  assert.equal(eurFx.settlementCurrency, "EUR");
+  assert.equal(eurFx.settlementAmount, 100);
+  assert.equal(eurFx.fxRateToUsd, 1.08);
+
+  const usdcFx = computeSettlementFx(549, "Crypto", "GB");
+  assert.equal(usdcFx.settlementCurrency, "USDC");
+  assert.equal(usdcFx.settlementAmount, 549);
+
+  const usdFx = computeSettlementFx(549, "Bank Wire", "GB");
+  assert.equal(usdFx.settlementCurrency, "USD");
+  assert.equal(usdFx.fxRateToUsd, 1.0);
+
+  const orders = buildEnrichedOrders("apex-demo", SAMPLE_TRADERS, EMPTY_ORDERS_OPS, FIXED_NOW);
+  const nonUsdOrder = orders.find((o) => o.settlementCurrency !== "USD");
+  if (nonUsdOrder) {
+    const html = buildOrderTaxInvoiceHtml(nonUsdOrder, "Apex Prop Desk");
+    assert.ok(html.includes("Native Settlement FX"));
+    assert.ok(html.includes(nonUsdOrder.settlementCurrency));
+  }
+
+  const affiliates = computeAffiliatePerformance(orders);
+  assert.ok(affiliates.length > 0);
+  assert.ok(affiliates[0]!.grossVolumeUsd >= affiliates[affiliates.length - 1]!.grossVolumeUsd);
+  assert.ok(affiliates.every((a) => a.chargebackRatePct >= 0));
+
+  const summaries = computeTraderPurchaseSummaries(orders);
+  assert.ok(summaries.some((s) => s.activeAllocationUsd > 0));
+  assert.ok(summaries.some((s) => s.complianceHoldCount > 0));
+  assert.ok(summaries.some((s) => s.duplicateCount > 0));
 });

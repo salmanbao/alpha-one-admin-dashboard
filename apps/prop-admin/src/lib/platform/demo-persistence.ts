@@ -133,6 +133,8 @@ const DEMO_STORES = [
   "group-management",
   "banner-management",
   "content-management",
+  "manual-accounts",
+  "trading-orders-ops",
   "notifications-management",
   "support-macros",
   "add-account-draft",

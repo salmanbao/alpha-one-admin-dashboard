@@ -43,6 +43,7 @@ import { buildEnrichedOrders } from "@/modules/trading/orders-desk-logic";
 import {
   getOrdersOpsSnapshot,
   provisionOrderAccount,
+  releaseOrderComplianceHold,
   resendOrderCredentials,
   sendPaymentRecoveryLink,
   submitChargebackRepresentment,
@@ -52,6 +53,7 @@ import {
   OrderCommandDrawer,
   downloadChargebackEvidence,
   downloadOrderReceipt,
+  downloadOrderTaxInvoice,
   orderStatusLabel,
   orderStatusToneClass,
 } from "@/modules/trading/components/order-ops-drawers";
@@ -116,7 +118,7 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
         <StitchCard className="p-8">
           <StitchEmpty
             title="Order not found"
-            description="Return to the Orders ledger to select a challenge purchase."
+            body="Return to the Orders ledger to select a challenge purchase."
             action={
               <StitchButton variant="primary" onClick={() => navigate("orders")}>
                 Open Orders Ledger
@@ -145,14 +147,24 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
               Back to Orders
             </StitchButton>
             {canExport ? (
-              <StitchButton
-                variant="surface"
-                className="whitespace-nowrap shrink-0"
-                onClick={() => downloadOrderReceipt(order, currency)}
-              >
-                <Download className="h-3.5 w-3.5" />
-                Receipt
-              </StitchButton>
+              <>
+                <StitchButton
+                  variant="surface"
+                  className="whitespace-nowrap shrink-0"
+                  onClick={() => downloadOrderTaxInvoice(order)}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Tax Invoice (HTML)
+                </StitchButton>
+                <StitchButton
+                  variant="surface"
+                  className="whitespace-nowrap shrink-0"
+                  onClick={() => downloadOrderReceipt(order, currency)}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Receipt
+                </StitchButton>
+              </>
             ) : null}
             {canExport && order.status === "disputed" ? (
               <StitchButton
@@ -254,6 +266,38 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
               </div>
               <div className="flex items-center justify-between py-2">
                 <span className="text-muted-foreground">
+                  Native Settlement FX
+                </span>
+                <span className="font-mono tabular-nums text-muted-foreground">
+                  {order.settlementCurrency !== "USD"
+                    ? `${order.settlementAmount.toFixed(2)} ${order.settlementCurrency} @ ${order.fxRateToUsd.toFixed(2)} USD`
+                    : `${order.settlementAmount.toFixed(2)} ${order.settlementCurrency} (1.00)`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <span className="text-muted-foreground">
+                  Invoice / Indirect Tax ({order.invoiceNumber} · {order.billingCountry} {order.taxRatePct}%)
+                </span>
+                <span className="font-mono tabular-nums text-muted-foreground">
+                  {order.taxRatePct > 0
+                    ? `${formatCurrencyValue(order.subtotalUsd, currency)} + ${formatCurrencyValue(order.taxAmountUsd, currency)} VAT`
+                    : "Tax-Exempt (0%)"}
+                </span>
+              </div>
+              {order.feeRefundStatus !== "not-applicable" ? (
+                <div className="flex items-center justify-between py-2">
+                  <span className="text-muted-foreground">
+                    Challenge Fee Refund Status
+                  </span>
+                  <span className="font-mono tabular-nums text-foreground">
+                    {order.feeRefundStatus === "credited"
+                      ? `Credited ${formatCurrencyValue(order.feeCreditedAmountUsd, currency)}`
+                      : "Eligible on 1st Payout"}
+                  </span>
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between py-2">
+                <span className="text-muted-foreground">
                   PSP Processing Fee ({order.paymentProvider})
                 </span>
                 <span className="font-mono tabular-nums text-muted-foreground">
@@ -276,7 +320,11 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
               {order.refund ? (
                 <div className="flex items-center justify-between py-2 text-destructive">
                   <span>
-                    Refund Issued ({order.refund.partial ? "Partial" : "Full"})
+                    Refund Issued ({order.refund.partial ? "Partial" : "Full"}
+                    {order.refund.method === "store-credit" && order.refund.voucherCode
+                      ? ` · Store Credit ${order.refund.voucherCode}`
+                      : ""}
+                    )
                   </span>
                   <span className="font-mono font-semibold tabular-nums">
                     -{formatCurrencyValue(order.refund.amountUsd, currency)}
@@ -357,6 +405,32 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
             </dl>
           </StitchCard>
 
+          {/* Size / Platform Change History */}
+          {order.sizeChangeHistory.length > 0 ? (
+            <StitchCard className="p-4">
+              <h2 className="text-xs font-semibold text-foreground">
+                Size Upgrade & Platform Swap History ({order.sizeChangeHistory.length})
+              </h2>
+              <div className="mt-2.5 divide-y divide-border/60 text-xs">
+                {order.sizeChangeHistory.map((chg, idx) => (
+                  <div key={`${chg.changedAt}-${idx}`} className="py-2 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-medium text-foreground">
+                        {chg.fromProduct} ({chg.fromPlatform}) → {chg.toProduct} ({chg.toPlatform})
+                      </span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {chg.priceDeltaUsd > 0 ? `+$${chg.priceDeltaUsd.toFixed(2)}` : "$0 swap"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {chg.reason} · {chg.actor} · {formatUtc(chg.changedAt)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </StitchCard>
+          ) : null}
+
           {/* Immutable Audit Trail */}
           <StitchCard className="p-4">
             <h2 className="text-xs font-semibold text-foreground">
@@ -416,6 +490,20 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
                   {formatCurrencyValue(order.accountSizeUsd, currency)}
                 </span>
               </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Active Capital Cap</span>
+                <span
+                  className={cn(
+                    "font-mono font-medium tabular-nums",
+                    order.traderActiveAllocationUsd > order.maxAllocationCapUsd
+                      ? "text-destructive"
+                      : "text-foreground",
+                  )}
+                >
+                  ${order.traderActiveAllocationUsd.toLocaleString()} / $
+                  {order.maxAllocationCapUsd.toLocaleString()}
+                </span>
+              </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2 border-t border-border/60 pt-3">
               <StitchButton
@@ -427,6 +515,16 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
                 <ExternalLink className="h-3.5 w-3.5" />
                 Trader Profile
               </StitchButton>
+              {order.accountId ? (
+                <StitchButton
+                  variant="surface"
+                  onClick={() =>
+                    navigate(`account-workspace?id=${encodeURIComponent(order.accountId!)}`)
+                  }
+                >
+                  Account Workspace
+                </StitchButton>
+              ) : null}
               <StitchButton
                 variant="ghost"
                 onClick={() => navigate("account-provisioning")}
@@ -441,7 +539,38 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
             <h2 className="text-xs font-semibold text-foreground">
               Quick Operations
             </h2>
-            {canManageOrders && order.status === "paid" && !order.provisioned ? (
+            {canManageOrders && order.complianceHold?.active ? (
+              <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+                <div className="text-xs font-semibold text-destructive">
+                  Compliance Hold Active
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {order.complianceHold.reason}
+                </p>
+                <StitchButton
+                  variant="primary"
+                  className="w-full justify-center"
+                  onClick={() => {
+                    releaseOrderComplianceHold({
+                      order,
+                      note: "Cleared from Order Detail page.",
+                      actor: operatorName,
+                    });
+                    toast({
+                      title: "Compliance hold released",
+                      description: `${order.id} is cleared for provisioning.`,
+                    });
+                  }}
+                >
+                  Release Compliance Hold
+                </StitchButton>
+              </div>
+            ) : null}
+
+            {canManageOrders &&
+            order.status === "paid" &&
+            !order.provisioned &&
+            !order.complianceHold?.active ? (
               <StitchButton
                 variant="primary"
                 className="w-full justify-center"
@@ -567,6 +696,7 @@ export function OrderDetailPage({ id }: { id?: string } = {}) {
         order={order}
         open={commandOpen}
         onOpenChange={setCommandOpen}
+        tenantId={tid}
         currency={currency}
         operatorName={operatorName}
         canManageOrders={canManageOrders}

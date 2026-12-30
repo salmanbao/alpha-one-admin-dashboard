@@ -23,6 +23,7 @@ import {
 import { usePlatform } from "@/lib/platform/platform-context";
 import { hasPermission } from "@/lib/platform/permission-engine";
 import { getTradingRoleCapabilities } from "@/lib/platform/prop-role-workspace";
+import { useManualAccountsVersion } from "@/modules/trading/manual-accounts-store";
 import { DemoDataStamp } from "@/components/platform/demo-data";
 import { makeTermResolver, plural } from "@/lib/platform/terminology";
 import {
@@ -1385,7 +1386,11 @@ export function AccountsStitchPage() {
   const { runtime, navigate, tenant } = usePlatform();
   const { openPanel } = useDetailOverlay();
   const tid = runtime.tenant?.id ?? "platform";
-  const accounts = getTenantAccounts(tid);
+  const manualAccountsVersion = useManualAccountsVersion();
+  const accounts = React.useMemo(() => {
+    void manualAccountsVersion;
+    return getTenantAccounts(tid);
+  }, [tid, manualAccountsVersion]);
   const currency = runtime.tenant?.currency ?? "USD";
 
   const [statusFilter, setStatusFilter] = React.useState("all");

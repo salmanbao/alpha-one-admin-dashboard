@@ -30,7 +30,16 @@ export type OrderType =
   | "Account Reset"
   | "Activation Fee"
   | "Add-on"
-  | "Bundle";
+  | "Bundle"
+  | "Free Retry"
+  | "Upgrade Delta";
+
+export type FeeRefundStatus =
+  | "not-applicable"
+  | "eligible-on-payout"
+  | "credited";
+
+export type OrderDateRange = "all" | "24h" | "7d" | "30d";
 
 export type PaymentMethod = "Card" | "Crypto" | "Bank Wire" | "Apple Pay";
 
@@ -85,6 +94,30 @@ export interface OrderRefundRecord {
   overrideTradedPolicy: boolean;
   refundedAt: string;
   actor: string;
+  method?: "cash" | "store-credit";
+  voucherCode?: string;
+}
+
+export interface OrderComplianceHold {
+  active: boolean;
+  reason: string;
+  placedBy: string;
+  placedAt: string;
+  releasedBy?: string;
+  releasedAt?: string;
+}
+
+export interface OrderSizeChangeRecord {
+  fromProduct: string;
+  toProduct: string;
+  fromAccountSizeUsd: number;
+  toAccountSizeUsd: number;
+  fromPlatform: BrokerPlatform;
+  toPlatform: BrokerPlatform;
+  priceDeltaUsd: number;
+  reason: string;
+  changedAt: string;
+  actor: string;
 }
 
 export interface OrderAuditEntry {
@@ -103,11 +136,23 @@ export interface OrderAuditEntry {
     | "recovery-sent"
     | "bulk-recovery"
     | "manual-create"
-    | "note";
+    | "note"
+    | "compliance-hold"
+    | "compliance-release"
+    | "size-upgrade"
+    | "platform-swap"
+    | "free-retry"
+    | "fee-credit"
+    | "store-credit-refund"
+    | "duplicate-void"
+    | "webhook-replay"
+    | "reset-order";
   summary: string;
   actor: string;
   at: string;
 }
+
+export type SettlementCurrency = "USD" | "EUR" | "GBP" | "USDC";
 
 export type OrderSignalCode =
   | "unprovisioned-paid"
@@ -115,7 +160,11 @@ export type OrderSignalCode =
   | "coupon-abuse"
   | "geo-mismatch"
   | "refund-ineligible-traded"
-  | "payment-failure";
+  | "payment-failure"
+  | "compliance-hold"
+  | "allocation-cap"
+  | "duplicate-charge"
+  | "sla-breach";
 
 export interface OrderSignal {
   code: OrderSignalCode;
@@ -186,6 +235,38 @@ export interface OrderRow {
   recoverySentAt: string | null;
   isManualOrder: boolean;
   note?: string;
+
+  /** Tax / invoicing. */
+  invoiceNumber: string;
+  subtotalUsd: number;
+  taxRatePct: number;
+  taxAmountUsd: number;
+
+  /** Provisioning diagnostics & SLA. */
+  provisioningFailureReason: string | null;
+  unprovisionedAgeMinutes: number;
+
+  /** Compliance hold & capital allocation cap. */
+  complianceHold: OrderComplianceHold | null;
+  traderActiveAllocationUsd: number;
+  maxAllocationCapUsd: number;
+
+  /** Duplicate purchase detection. */
+  duplicateOfOrderId: string | null;
+
+  /** Challenge commercial lifecycle (fee refund on payout, size/platform swaps, retries). */
+  feeRefundStatus: FeeRefundStatus;
+  feeCreditedAt: string | null;
+  feeCreditedAmountUsd: number;
+  sizeChangeHistory: OrderSizeChangeRecord[];
+  parentOrderId: string | null;
+
+  /** Multi-currency FX settlement & PSP webhook sync telemetry. */
+  settlementCurrency: SettlementCurrency;
+  settlementAmount: number;
+  fxRateToUsd: number;
+  webhookLastSyncedAt: string | null;
+
   signals: OrderSignal[];
   auditTrail: OrderAuditEntry[];
 }
@@ -201,6 +282,18 @@ export interface OrderOverrideRecord {
   refund?: OrderRefundRecord | null;
   recoverySentAt?: string | null;
   note?: string;
+  product?: string;
+  accountSizeUsd?: number;
+  platform?: BrokerPlatform;
+  amount?: number;
+  grossAmount?: number;
+  complianceHold?: OrderComplianceHold | null;
+  feeRefundStatus?: FeeRefundStatus;
+  feeCreditedAt?: string | null;
+  feeCreditedAmountUsd?: number;
+  sizeChangeHistory?: OrderSizeChangeRecord[];
+  provisioningFailureReason?: string | null;
+  webhookLastSyncedAt?: string | null;
 }
 
 export interface ManualOrderSeed {
@@ -224,6 +317,9 @@ export interface ManualOrderSeed {
   createdAt: string;
   note: string;
   actor: string;
+  affiliatePartner?: string | null;
+  affiliateCode?: string | null;
+  parentOrderId?: string | null;
 }
 
 export interface OrdersOpsSnapshot {
@@ -401,6 +497,87 @@ export function computePspFee(method: PaymentMethod, netAmount: number): number 
   return Math.min(netAmount, 12);
 }
 
+export const MAX_TRADER_ALLOCATION_CAP_USD = 400_000;
+
+const VAT_RATES_BY_COUNTRY: Record<string, number> = {
+  GB: 20,
+  DE: 19,
+  FR: 20,
+  ES: 21,
+  IT: 22,
+  NL: 21,
+  IE: 23,
+  PL: 23,
+  AE: 5,
+  AU: 10,
+};
+
+/** Returns the applicable indirect tax / VAT percentage for a billing country. */
+export function getVatRateForCountry(country: string): number {
+  return VAT_RATES_BY_COUNTRY[country.trim().toUpperCase()] ?? 0;
+}
+
+const EUROZONE_COUNTRIES = new Set(["DE", "FR", "ES", "IT", "NL", "IE"]);
+
+/** Computes native checkout settlement currency, amount, and FX rate to USD. */
+export function computeSettlementFx(
+  amountUsd: number,
+  method: PaymentMethod,
+  billingCountry: string,
+): {
+  settlementCurrency: SettlementCurrency;
+  settlementAmount: number;
+  fxRateToUsd: number;
+} {
+  const cc = billingCountry.trim().toUpperCase();
+  if (method === "Crypto") {
+    return {
+      settlementCurrency: "USDC",
+      settlementAmount: Number(amountUsd.toFixed(2)),
+      fxRateToUsd: 1.0,
+    };
+  }
+  if (cc === "GB" && method !== "Bank Wire") {
+    const fxRateToUsd = 1.27;
+    return {
+      settlementCurrency: "GBP",
+      settlementAmount: Number((amountUsd / fxRateToUsd).toFixed(2)),
+      fxRateToUsd,
+    };
+  }
+  if (EUROZONE_COUNTRIES.has(cc)) {
+    const fxRateToUsd = 1.08;
+    return {
+      settlementCurrency: "EUR",
+      settlementAmount: Number((amountUsd / fxRateToUsd).toFixed(2)),
+      fxRateToUsd,
+    };
+  }
+  return {
+    settlementCurrency: "USD",
+    settlementAmount: Number(amountUsd.toFixed(2)),
+    fxRateToUsd: 1.0,
+  };
+}
+
+/** Extracts tax-inclusive subtotal and VAT amount so net paid `amount` stays invariant. */
+export function computeTaxBreakdown(
+  netPaidAmount: number,
+  billingCountry: string,
+): { subtotalUsd: number; taxRatePct: number; taxAmountUsd: number } {
+  const taxRatePct = getVatRateForCountry(billingCountry);
+  if (netPaidAmount <= 0 || taxRatePct <= 0) {
+    return {
+      subtotalUsd: Number(netPaidAmount.toFixed(2)),
+      taxRatePct,
+      taxAmountUsd: 0,
+    };
+  }
+  const subtotalUsd = Number((netPaidAmount / (1 + taxRatePct / 100)).toFixed(2));
+  const taxAmountUsd = Number((netPaidAmount - subtotalUsd).toFixed(2));
+  return { subtotalUsd, taxRatePct, taxAmountUsd };
+}
+
 export function computeNetMargin(
   netAmount: number,
   pspFeeUsd: number,
@@ -408,13 +585,16 @@ export function computeNetMargin(
   affiliateCommissionStatus: AffiliateCommissionStatus,
   status: OrderStatus,
   refundAmountUsd = 0,
+  refundMethod: "cash" | "store-credit" = "cash",
 ): number {
   if (status === "failed" || status === "cancelled") return 0;
   const effectiveAffiliate =
     affiliateCommissionStatus === "clawed-back" || affiliateCommissionStatus === "none"
       ? 0
       : affiliateCommissionUsd;
-  const effectiveGross = Math.max(0, netAmount - refundAmountUsd);
+  const effectiveRefundOutflow =
+    status === "refunded" && refundMethod === "store-credit" ? 0 : refundAmountUsd;
+  const effectiveGross = Math.max(0, netAmount - effectiveRefundOutflow);
   return Number((effectiveGross - pspFeeUsd - effectiveAffiliate).toFixed(2));
 }
 
@@ -427,12 +607,53 @@ export function computeOrderSignals(
 ): OrderSignal[] {
   const signals: OrderSignal[] = [];
 
+  if (order.complianceHold?.active) {
+    signals.push({
+      code: "compliance-hold",
+      label: "Compliance Hold",
+      severity: "high",
+      detail: order.complianceHold.reason,
+    });
+  }
+
   if (order.status === "paid" && !order.provisioned) {
     signals.push({
       code: "unprovisioned-paid",
       label: "Provisioning Pending",
       severity: "high",
-      detail: "Payment settled but no MT5/DXTrade/cTrader login has been assigned yet.",
+      detail:
+        order.provisioningFailureReason ??
+        "Payment settled but no MT5/DXTrade/cTrader login has been assigned yet.",
+    });
+
+    if (order.unprovisionedAgeMinutes > 15) {
+      signals.push({
+        code: "sla-breach",
+        label: `SLA Breach (${order.unprovisionedAgeMinutes}m)`,
+        severity: "high",
+        detail: `Paid challenge unprovisioned for ${order.unprovisionedAgeMinutes} minutes (exceeds 15m auto-provisioning SLA).`,
+      });
+    }
+  }
+
+  if (order.duplicateOfOrderId && order.status === "paid") {
+    signals.push({
+      code: "duplicate-charge",
+      label: "Possible Duplicate Charge",
+      severity: "high",
+      detail: `Matches ${order.duplicateOfOrderId} for the same trader and SKU within 10 minutes.`,
+    });
+  }
+
+  if (
+    order.status === "paid" &&
+    order.traderActiveAllocationUsd > order.maxAllocationCapUsd
+  ) {
+    signals.push({
+      code: "allocation-cap",
+      label: "Allocation Cap Exceeded",
+      severity: "medium",
+      detail: `Trader active allocation ($${order.traderActiveAllocationUsd.toLocaleString()}) exceeds firm cap ($${order.maxAllocationCapUsd.toLocaleString()}).`,
     });
   }
 
@@ -561,8 +782,10 @@ export function buildEnrichedOrders(
   ];
 
   for (let i = 0; i < baseCount; i++) {
-    const seed = deterministicHash(`${tenantId}:order-v2:${i}`);
-    const trader = safeTraders[i % safeTraders.length]!;
+    // Seed a deterministic duplicate-charge pair on indices 2 and 3 (both paid & provisioned)
+    const isDuplicateSeed = i === 3;
+    const seed = deterministicHash(`${tenantId}:order-v2:${isDuplicateSeed ? 2 : i}`);
+    const trader = safeTraders[(isDuplicateSeed ? 2 : i) % safeTraders.length]!;
     const catalog = CHALLENGE_CATALOG[seed % CHALLENGE_CATALOG.length]!;
     const method = METHODS[(seed >> 2) % METHODS.length]!;
     const baseStatus = statusPool[i % statusPool.length]!;
@@ -576,7 +799,7 @@ export function buildEnrichedOrders(
       }
     }
     const addonsPrice = addons.length * 45;
-    const grossAmount = catalog.listPrice + addonsPrice;
+    const baseGrossAmount = catalog.listPrice + addonsPrice;
 
     // Apply coupon on ~45% of orders; create intentional coupon-abuse pattern on i=4 & i=14
     const hasCoupon = i === 4 || i === 14 || seed % 11 < 5;
@@ -586,22 +809,29 @@ export function buildEnrichedOrders(
         : hasCoupon
           ? COUPON_CATALOG[(seed >> 3) % COUPON_CATALOG.length]!
           : null;
-    const discountAmount = coupon ? Math.round(grossAmount * coupon.pct) : 0;
-    const netAmount = Math.max(0, grossAmount - discountAmount);
+    const discountAmount = coupon ? Math.round(baseGrossAmount * coupon.pct) : 0;
+    const baseNetAmount = Math.max(0, baseGrossAmount - discountAmount);
 
     // Affiliate attribution on ~50% of orders
     const affiliate =
       seed % 2 === 0 ? AFFILIATES[(seed >> 4) % AFFILIATES.length]! : null;
     const affiliateCommissionUsd = affiliate
-      ? Number((netAmount * affiliate.rate).toFixed(2))
+      ? Number((baseNetAmount * affiliate.rate).toFixed(2))
       : 0;
 
-    // Order timestamps spaced cleanly over the past 24 days
+    // Order timestamps spaced cleanly over the past 24 days; i=3 lands 6m after i=2
     const ageHours = 1 + i * 13 + (seed % 7);
-    const createdDate = new Date(nowMs - ageHours * 3_600_000);
+    const createdDate = isDuplicateSeed
+      ? new Date(
+          nowMs -
+            (1 + 2 * 13 + (seed % 7)) * 3_600_000 +
+            6 * 60_000,
+        )
+      : new Date(nowMs - ageHours * 3_600_000);
     const createdAt = createdDate.toISOString();
 
     const id = `ORD-${10420 + i}`;
+    const invoiceNumber = `INV-2026-${10420 + i}`;
     const baseProvisioned =
       baseStatus === "paid"
         ? i !== 1 && i !== 7 && i !== 19 // 3 intentionally stuck paid-unprovisioned orders!
@@ -670,7 +900,7 @@ export function buildEnrichedOrders(
             id: `CB-${8800 + i}`,
             reasonCode: DISPUTE_REASONS[i % DISPUTE_REASONS.length]!,
             stage: i === 28 ? "evidence-submitted" : "open",
-            amountUsd: netAmount,
+            amountUsd: baseNetAmount,
             openedAt: new Date(createdDate.getTime() + 36 * 3_600_000).toISOString(),
             dueBy: new Date(nowMs + (4 + (i % 5)) * 86_400_000).toISOString(),
             evidenceSubmittedAt:
@@ -685,7 +915,7 @@ export function buildEnrichedOrders(
     const baseRefund: OrderRefundRecord | null =
       baseStatus === "refunded"
         ? {
-            amountUsd: netAmount,
+            amountUsd: baseNetAmount,
             partial: false,
             reason: "Within 14-day window with 0 trades executed — full refund approved.",
             revokedLogin: true,
@@ -693,23 +923,48 @@ export function buildEnrichedOrders(
             overrideTradedPolicy: false,
             refundedAt: new Date(createdDate.getTime() + 18 * 3_600_000).toISOString(),
             actor: "Finance Desk",
+            method: "cash",
           }
         : null;
 
     const baseTxid =
       baseStatus === "failed"
         ? `pi_decl_${(seed % 999999).toString(16).padStart(6, "0")}`
-        : `tx_${(seed % 99999999).toString(16).padStart(8, "0")}`;
+        : `tx_${((seed + (isDuplicateSeed ? 7 : 0)) % 99999999).toString(16).padStart(8, "0")}`;
+
+    const baseProvisioningFailureReason: string | null =
+      i === 1
+        ? "MT5 Manager group quota exhausted — retry after group rollover."
+        : i === 7
+          ? "PSP webhook delivery delayed — bridge auto-provision skipped."
+          : i === 19
+            ? "Compliance hold: large evaluation requires KYC verification before credential release."
+            : null;
+
+    const baseComplianceHold: OrderComplianceHold | null =
+      i === 19
+        ? {
+            active: true,
+            reason: "Large evaluation held pending secondary KYC & source-of-funds review.",
+            placedBy: "Compliance Gate",
+            placedAt: new Date(createdDate.getTime() + 120_000).toISOString(),
+          }
+        : null;
 
     // Merge persisted overrides if present
     const ov = ops.overrides[id];
+    const effectiveProduct = ov?.product ?? catalog.product;
+    const effectiveAccountSizeUsd = ov?.accountSizeUsd ?? catalog.accountSizeUsd;
+    const effectivePlatform = ov?.platform ?? catalog.platform;
+    const effectiveGrossAmount = ov?.grossAmount ?? baseGrossAmount;
+    const effectiveNetAmount = ov?.amount ?? baseNetAmount;
     const effectiveStatus = ov?.status ?? baseStatus;
     const effectiveProvisioned = ov?.provisioned ?? baseProvisioned;
     const effectiveLogin =
       ov?.provisionedLogin !== undefined
         ? ov.provisionedLogin
         : effectiveProvisioned && !baseLogin
-          ? `${catalog.platform}-${loginNumber}`
+          ? `${effectivePlatform}-${loginNumber}`
           : baseLogin;
     const effectiveTxid = ov?.txid ?? baseTxid;
     const effectiveDispute =
@@ -725,20 +980,48 @@ export function buildEnrichedOrders(
           : null;
     const effectiveRecoverySentAt =
       ov?.recoverySentAt !== undefined ? ov.recoverySentAt : null;
+    const effectiveComplianceHold =
+      ov?.complianceHold !== undefined
+        ? ov.complianceHold
+        : baseComplianceHold;
+    const effectiveFailureReason =
+      effectiveProvisioned
+        ? null
+        : ov?.provisioningFailureReason !== undefined
+          ? ov.provisioningFailureReason
+          : baseProvisioningFailureReason;
+    const unprovisionedAgeMinutes =
+      effectiveStatus === "paid" && !effectiveProvisioned
+        ? Math.max(0, Math.round((nowMs - createdDate.getTime()) / 60_000))
+        : 0;
+
+    const tax = computeTaxBreakdown(effectiveNetAmount, billingCountry);
+    const fx = computeSettlementFx(effectiveNetAmount, method, billingCountry);
 
     const pspFeeUsd =
       effectiveStatus === "failed" || effectiveStatus === "cancelled"
         ? 0
-        : computePspFee(method, netAmount);
+        : computePspFee(method, effectiveNetAmount);
 
     const netMarginUsd = computeNetMargin(
-      netAmount,
+      effectiveNetAmount,
       pspFeeUsd,
       affiliateCommissionUsd,
       effectiveAffiliateStatus,
       effectiveStatus,
       effectiveRefund?.amountUsd ?? 0,
+      effectiveRefund?.method ?? "cash",
     );
+
+    const baseFeeRefundStatus: FeeRefundStatus =
+      effectiveStatus === "paid" &&
+      catalog.orderType === "Challenge Purchase" &&
+      tradesExecuted > 0
+        ? "eligible-on-payout"
+        : "not-applicable";
+    const effectiveFeeRefundStatus = ov?.feeRefundStatus ?? baseFeeRefundStatus;
+    const effectiveFeeCreditedAt = ov?.feeCreditedAt ?? null;
+    const effectiveFeeCreditedAmountUsd = ov?.feeCreditedAmountUsd ?? 0;
 
     const baseAudit: OrderAuditEntry[] = [
       {
@@ -763,6 +1046,16 @@ export function buildEnrichedOrders(
         at: new Date(createdDate.getTime() + 90_000).toISOString(),
       });
     }
+    if (baseComplianceHold?.active) {
+      baseAudit.unshift({
+        id: `${id}-seed-hold`,
+        orderId: id,
+        action: "compliance-hold",
+        summary: baseComplianceHold.reason,
+        actor: baseComplianceHold.placedBy,
+        at: baseComplianceHold.placedAt,
+      });
+    }
 
     const mergedAudit = [...(ops.auditTrail[id] ?? []), ...baseAudit];
 
@@ -771,14 +1064,14 @@ export function buildEnrichedOrders(
       traderId: trader.id,
       traderName: trader.name,
       traderEmail: trader.email,
-      product: catalog.product,
-      challenge: catalog.product,
+      product: effectiveProduct,
+      challenge: effectiveProduct,
       orderType: catalog.orderType,
-      accountSizeUsd: catalog.accountSizeUsd,
-      platform: catalog.platform,
+      accountSizeUsd: effectiveAccountSizeUsd,
+      platform: effectivePlatform,
       addons,
-      amount: netAmount,
-      grossAmount,
+      amount: effectiveNetAmount,
+      grossAmount: effectiveGrossAmount,
       discountAmount,
       couponCode: coupon?.code ?? null,
       pspFeeUsd,
@@ -817,6 +1110,30 @@ export function buildEnrichedOrders(
       recoverySentAt: effectiveRecoverySentAt,
       isManualOrder: false,
       note: ov?.note,
+      invoiceNumber,
+      subtotalUsd: tax.subtotalUsd,
+      taxRatePct: tax.taxRatePct,
+      taxAmountUsd: tax.taxAmountUsd,
+      provisioningFailureReason: effectiveFailureReason,
+      unprovisionedAgeMinutes,
+      complianceHold: effectiveComplianceHold,
+      traderActiveAllocationUsd: 0,
+      maxAllocationCapUsd: MAX_TRADER_ALLOCATION_CAP_USD,
+      duplicateOfOrderId: isDuplicateSeed ? `ORD-${10420 + 2}` : null,
+      feeRefundStatus: effectiveFeeRefundStatus,
+      feeCreditedAt: effectiveFeeCreditedAt,
+      feeCreditedAmountUsd: effectiveFeeCreditedAmountUsd,
+      sizeChangeHistory: ov?.sizeChangeHistory ?? [],
+      parentOrderId: null,
+      settlementCurrency: fx.settlementCurrency,
+      settlementAmount: fx.settlementAmount,
+      fxRateToUsd: fx.fxRateToUsd,
+      webhookLastSyncedAt:
+        ov?.webhookLastSyncedAt !== undefined
+          ? ov.webhookLastSyncedAt
+          : effectiveStatus === "paid" && effectiveProvisioned
+            ? new Date(createdDate.getTime() + 18_000).toISOString()
+            : null,
       auditTrail: mergedAudit,
     });
   }
@@ -825,9 +1142,13 @@ export function buildEnrichedOrders(
   const manualForTenant = ops.manualOrders.filter((m) => m.tenantId === tenantId);
   for (const m of manualForTenant) {
     const ov = ops.overrides[m.id];
-    const netAmount = Math.max(0, m.grossAmount - m.discountAmount);
+    const effectiveGrossAmount = ov?.grossAmount ?? m.grossAmount;
+    const netAmount = ov?.amount ?? Math.max(0, effectiveGrossAmount - m.discountAmount);
     const effectiveStatus: OrderStatus = ov?.status ?? "paid";
     const effectiveProvisioned = ov?.provisioned ?? m.provisioned;
+    const effectivePlatform = ov?.platform ?? m.platform;
+    const effectiveProduct = ov?.product ?? m.product;
+    const effectiveAccountSizeUsd = ov?.accountSizeUsd ?? m.accountSizeUsd;
     const effectiveLogin =
       ov?.provisionedLogin !== undefined
         ? ov.provisionedLogin
@@ -838,6 +1159,7 @@ export function buildEnrichedOrders(
         : computePspFee(m.method, netAmount);
     const effectiveRefund = ov?.refund ?? null;
     const effectiveDispute = ov?.dispute ?? null;
+    const effectiveComplianceHold = ov?.complianceHold ?? null;
     const netMarginUsd = computeNetMargin(
       netAmount,
       pspFeeUsd,
@@ -845,7 +1167,10 @@ export function buildEnrichedOrders(
       "none",
       effectiveStatus,
       effectiveRefund?.amountUsd ?? 0,
+      effectiveRefund?.method ?? "cash",
     );
+    const tax = computeTaxBreakdown(netAmount, "US");
+    const invoiceNumber = `INV-2026-M${m.id.replace(/[^0-9]/g, "").slice(-4) || "0001"}`;
 
     const baseAudit: OrderAuditEntry[] = [
       {
@@ -863,21 +1188,21 @@ export function buildEnrichedOrders(
       traderId: m.traderId,
       traderName: m.traderName,
       traderEmail: m.traderEmail,
-      product: m.product,
-      challenge: m.product,
+      product: effectiveProduct,
+      challenge: effectiveProduct,
       orderType: m.orderType,
-      accountSizeUsd: m.accountSizeUsd,
-      platform: m.platform,
+      accountSizeUsd: effectiveAccountSizeUsd,
+      platform: effectivePlatform,
       addons: m.addons,
       amount: netAmount,
-      grossAmount: m.grossAmount,
+      grossAmount: effectiveGrossAmount,
       discountAmount: m.discountAmount,
       couponCode: m.couponCode,
       pspFeeUsd,
-      affiliatePartner: null,
-      affiliateCode: null,
+      affiliatePartner: m.affiliatePartner ?? null,
+      affiliateCode: m.affiliateCode ?? null,
       affiliateCommissionUsd: 0,
-      affiliateCommissionStatus: "none",
+      affiliateCommissionStatus: ov?.affiliateCommissionStatus ?? "none",
       netMarginUsd,
       currency: "USD",
       method: m.method,
@@ -911,8 +1236,49 @@ export function buildEnrichedOrders(
       recoverySentAt: ov?.recoverySentAt ?? null,
       isManualOrder: true,
       note: ov?.note ?? m.note,
+      invoiceNumber,
+      subtotalUsd: tax.subtotalUsd,
+      taxRatePct: tax.taxRatePct,
+      taxAmountUsd: tax.taxAmountUsd,
+      provisioningFailureReason: effectiveProvisioned
+        ? null
+        : ov?.provisioningFailureReason ?? null,
+      unprovisionedAgeMinutes:
+        effectiveStatus === "paid" && !effectiveProvisioned
+          ? Math.max(0, Math.round((nowMs - Date.parse(m.createdAt)) / 60_000))
+          : 0,
+      complianceHold: effectiveComplianceHold,
+      traderActiveAllocationUsd: 0,
+      maxAllocationCapUsd: MAX_TRADER_ALLOCATION_CAP_USD,
+      duplicateOfOrderId: null,
+      feeRefundStatus: ov?.feeRefundStatus ?? "not-applicable",
+      feeCreditedAt: ov?.feeCreditedAt ?? null,
+      feeCreditedAmountUsd: ov?.feeCreditedAmountUsd ?? 0,
+      sizeChangeHistory: ov?.sizeChangeHistory ?? [],
+      parentOrderId: m.parentOrderId ?? null,
+      ...computeSettlementFx(netAmount, m.method, "US"),
+      webhookLastSyncedAt: ov?.webhookLastSyncedAt ?? null,
       auditTrail: [...(ops.auditTrail[m.id] ?? []), ...baseAudit],
     });
+  }
+
+  // Compute cumulative active capital allocation per trader across paid orders
+  const allocationByTrader = new Map<string, number>();
+  for (const r of rawOrders) {
+    if (
+      r.status === "paid" &&
+      (r.orderType === "Challenge Purchase" ||
+        r.orderType === "Bundle" ||
+        r.orderType === "Free Retry")
+    ) {
+      allocationByTrader.set(
+        r.traderId,
+        (allocationByTrader.get(r.traderId) ?? 0) + r.accountSizeUsd,
+      );
+    }
+  }
+  for (const r of rawOrders) {
+    r.traderActiveAllocationUsd = allocationByTrader.get(r.traderId) ?? 0;
   }
 
   // Count IP+coupon frequencies across the order book for abuse detection
@@ -955,6 +1321,13 @@ export interface OrdersDeskMetrics {
   /** Chargeback ratio = disputed orders / (paid + disputed + refunded card/all settled orders) * 100. Acquirer redline is 1.0%. */
   chargebackRatioPct: number;
   recoveryLinksSentCount: number;
+  complianceHoldCount: number;
+  slaBreachCount: number;
+  duplicateChargeCount: number;
+  totalTaxCollectedUsd: number;
+  storeCreditRefundedUsd: number;
+  feeCreditsIssuedUsd: number;
+  eligibleFeeCreditsCount: number;
 }
 
 export function computeOrdersDeskMetrics(
@@ -980,10 +1353,27 @@ export function computeOrdersDeskMetrics(
   let refundedVolumeUsd = 0;
   let disputedVolumeUsd = 0;
   let recoveryLinksSentCount = 0;
+  let complianceHoldCount = 0;
+  let slaBreachCount = 0;
+  let duplicateChargeCount = 0;
+  let totalTaxCollectedUsd = 0;
+  let storeCreditRefundedUsd = 0;
+  let feeCreditsIssuedUsd = 0;
+  let eligibleFeeCreditsCount = 0;
 
   for (const o of orders) {
     if (o.signals.length > 0) riskFlaggedCount += 1;
     if (o.recoverySentAt) recoveryLinksSentCount += 1;
+    if (o.complianceHold?.active) complianceHoldCount += 1;
+    if (o.duplicateOfOrderId && o.status === "paid") duplicateChargeCount += 1;
+    if (o.status === "paid" && !o.provisioned && o.unprovisionedAgeMinutes > 15) {
+      slaBreachCount += 1;
+    }
+    if (o.feeRefundStatus === "credited") {
+      feeCreditsIssuedUsd += o.feeCreditedAmountUsd;
+    } else if (o.feeRefundStatus === "eligible-on-payout") {
+      eligibleFeeCreditsCount += 1;
+    }
     if (o.affiliateCommissionStatus === "clawed-back") {
       clawedBackCommissionsUsd += o.affiliateCommissionUsd;
     }
@@ -993,6 +1383,7 @@ export function computeOrdersDeskMetrics(
       grossRevenueUsd += o.grossAmount;
       discountTotalUsd += o.discountAmount;
       netPaidRevenueUsd += o.amount;
+      totalTaxCollectedUsd += o.taxAmountUsd;
       pspFeesUsd += o.pspFeeUsd;
       if (o.affiliateCommissionStatus !== "clawed-back") {
         affiliateCommissionsUsd += o.affiliateCommissionUsd;
@@ -1011,7 +1402,11 @@ export function computeOrdersDeskMetrics(
       failedCount += 1;
     } else if (o.status === "refunded") {
       refundedCount += 1;
-      refundedVolumeUsd += o.refund?.amountUsd ?? o.amount;
+      const refundAmt = o.refund?.amountUsd ?? o.amount;
+      refundedVolumeUsd += refundAmt;
+      if (o.refund?.method === "store-credit") {
+        storeCreditRefundedUsd += refundAmt;
+      }
     } else if (o.status === "cancelled") {
       cancelledCount += 1;
     }
@@ -1053,6 +1448,13 @@ export function computeOrdersDeskMetrics(
     disputedVolumeUsd: Number(disputedVolumeUsd.toFixed(2)),
     chargebackRatioPct,
     recoveryLinksSentCount,
+    complianceHoldCount,
+    slaBreachCount,
+    duplicateChargeCount,
+    totalTaxCollectedUsd: Number(totalTaxCollectedUsd.toFixed(2)),
+    storeCreditRefundedUsd: Number(storeCreditRefundedUsd.toFixed(2)),
+    feeCreditsIssuedUsd: Number(feeCreditsIssuedUsd.toFixed(2)),
+    eligibleFeeCreditsCount,
   };
 }
 
@@ -1174,6 +1576,10 @@ export interface TraderPurchaseSummary {
   netMarginUsd: number;
   lastOrderAt: string;
   riskTier: "High" | "Watch" | "Clean";
+  activeAllocationUsd: number;
+  maxAllocationCapUsd: number;
+  complianceHoldCount: number;
+  duplicateCount: number;
 }
 
 export function computeTraderPurchaseSummaries(
@@ -1195,8 +1601,15 @@ export function computeTraderPurchaseSummaries(
       netMarginUsd: 0,
       lastOrderAt: o.createdAt,
       riskTier: "Clean",
+      activeAllocationUsd: o.traderActiveAllocationUsd,
+      maxAllocationCapUsd: o.maxAllocationCapUsd,
+      complianceHoldCount: 0,
+      duplicateCount: 0,
     };
     cur.orderCount += 1;
+    cur.activeAllocationUsd = Math.max(cur.activeAllocationUsd, o.traderActiveAllocationUsd);
+    if (o.complianceHold?.active) cur.complianceHoldCount += 1;
+    if (o.duplicateOfOrderId && o.status === "paid") cur.duplicateCount += 1;
     if (o.status === "paid") {
       cur.paidCount += 1;
       cur.totalNetSpendUsd += o.amount;
@@ -1215,9 +1628,12 @@ export function computeTraderPurchaseSummaries(
   return Array.from(map.values())
     .map((row) => {
       const riskTier: TraderPurchaseSummary["riskTier"] =
-        row.disputedCount > 0
+        row.disputedCount > 0 || row.complianceHoldCount > 0
           ? "High"
-          : row.refundedCount > 0 || row.couponUses >= 2
+          : row.refundedCount > 0 ||
+              row.couponUses >= 2 ||
+              row.duplicateCount > 0 ||
+              row.activeAllocationUsd > row.maxAllocationCapUsd
             ? "Watch"
             : "Clean";
       return {
@@ -1228,6 +1644,74 @@ export function computeTraderPurchaseSummaries(
       };
     })
     .sort((a, b) => b.totalNetSpendUsd - a.totalNetSpendUsd);
+}
+
+export interface AffiliatePerformanceRow {
+  partner: string;
+  code: string;
+  attributedOrders: number;
+  paidOrders: number;
+  disputedOrders: number;
+  refundedOrders: number;
+  grossVolumeUsd: number;
+  activeCommissionUsd: number;
+  clawedBackOrHeldUsd: number;
+  chargebackRatePct: number;
+}
+
+export function computeAffiliatePerformance(
+  orders: readonly OrderRow[],
+): AffiliatePerformanceRow[] {
+  const map = new Map<string, AffiliatePerformanceRow>();
+  for (const o of orders) {
+    if (!o.affiliatePartner) continue;
+    const key = o.affiliatePartner;
+    const cur = map.get(key) ?? {
+      partner: o.affiliatePartner,
+      code: o.affiliateCode ?? "PARTNER",
+      attributedOrders: 0,
+      paidOrders: 0,
+      disputedOrders: 0,
+      refundedOrders: 0,
+      grossVolumeUsd: 0,
+      activeCommissionUsd: 0,
+      clawedBackOrHeldUsd: 0,
+      chargebackRatePct: 0,
+    };
+    cur.attributedOrders += 1;
+    if (o.status === "paid") {
+      cur.paidOrders += 1;
+      cur.grossVolumeUsd += o.amount;
+      if (
+        o.affiliateCommissionStatus === "pending" ||
+        o.affiliateCommissionStatus === "paid"
+      ) {
+        cur.activeCommissionUsd += o.affiliateCommissionUsd;
+      }
+    } else if (o.status === "disputed") {
+      cur.disputedOrders += 1;
+      cur.clawedBackOrHeldUsd += o.affiliateCommissionUsd;
+    } else if (o.status === "refunded") {
+      cur.refundedOrders += 1;
+      if (o.affiliateCommissionStatus === "clawed-back") {
+        cur.clawedBackOrHeldUsd += o.affiliateCommissionUsd;
+      }
+    }
+    map.set(key, cur);
+  }
+  return Array.from(map.values())
+    .map((row) => {
+      const denom = row.paidOrders + row.disputedOrders + row.refundedOrders;
+      return {
+        ...row,
+        grossVolumeUsd: Number(row.grossVolumeUsd.toFixed(2)),
+        activeCommissionUsd: Number(row.activeCommissionUsd.toFixed(2)),
+        clawedBackOrHeldUsd: Number(row.clawedBackOrHeldUsd.toFixed(2)),
+        chargebackRatePct:
+          denom > 0 ? Number(((row.disputedOrders / denom) * 100).toFixed(2)) : 0,
+      };
+    })
+    .sort((a, b) => b.grossVolumeUsd - a.grossVolumeUsd);
 }
 
 export type OrderTriageTab =
@@ -1241,6 +1725,106 @@ export type OrderTriageTab =
 
 export type OrderSortKey = "newest" | "amount-desc" | "margin-desc" | "risk-first";
 
+export interface CouponPerformanceRow {
+  code: string;
+  redemptions: number;
+  paidOrders: number;
+  totalDiscountUsd: number;
+  netRevenueUsd: number;
+  avgDiscountPct: number;
+  abuseFlaggedCount: number;
+}
+
+export function computeCouponPerformance(
+  orders: readonly OrderRow[],
+): CouponPerformanceRow[] {
+  const map = new Map<
+    string,
+    {
+      code: string;
+      redemptions: number;
+      paidOrders: number;
+      totalDiscountUsd: number;
+      netRevenueUsd: number;
+      grossForPct: number;
+      abuseFlaggedCount: number;
+    }
+  >();
+
+  for (const o of orders) {
+    if (!o.couponCode) continue;
+    const code = o.couponCode.toUpperCase();
+    const cur = map.get(code) ?? {
+      code,
+      redemptions: 0,
+      paidOrders: 0,
+      totalDiscountUsd: 0,
+      netRevenueUsd: 0,
+      grossForPct: 0,
+      abuseFlaggedCount: 0,
+    };
+    cur.redemptions += 1;
+    cur.totalDiscountUsd += o.discountAmount;
+    cur.grossForPct += o.grossAmount;
+    if (o.status === "paid") {
+      cur.paidOrders += 1;
+      cur.netRevenueUsd += o.amount;
+    }
+    if (o.signals.some((s) => s.code === "coupon-abuse")) {
+      cur.abuseFlaggedCount += 1;
+    }
+    map.set(code, cur);
+  }
+
+  return Array.from(map.values())
+    .map((r) => ({
+      code: r.code,
+      redemptions: r.redemptions,
+      paidOrders: r.paidOrders,
+      totalDiscountUsd: Number(r.totalDiscountUsd.toFixed(2)),
+      netRevenueUsd: Number(r.netRevenueUsd.toFixed(2)),
+      avgDiscountPct:
+        r.grossForPct > 0
+          ? Number(((r.totalDiscountUsd / r.grossForPct) * 100).toFixed(1))
+          : 0,
+      abuseFlaggedCount: r.abuseFlaggedCount,
+    }))
+    .sort((a, b) => b.netRevenueUsd - a.netRevenueUsd);
+}
+
+export interface AddonPerformanceRow {
+  addon: string;
+  ordersAttached: number;
+  attachRatePct: number;
+  estimatedAddonRevenueUsd: number;
+}
+
+export function computeAddonPerformance(
+  orders: readonly OrderRow[],
+): AddonPerformanceRow[] {
+  const paidChallengeOrders = orders.filter(
+    (o) => o.status === "paid" && o.orderType === "Challenge Purchase",
+  );
+  const denom = paidChallengeOrders.length;
+  const counts = new Map<string, number>();
+  for (const name of ADDON_POOL) {
+    counts.set(name, 0);
+  }
+  for (const o of paidChallengeOrders) {
+    for (const addon of o.addons) {
+      counts.set(addon, (counts.get(addon) ?? 0) + 1);
+    }
+  }
+  return Array.from(counts.entries())
+    .map(([addon, ordersAttached]) => ({
+      addon,
+      ordersAttached,
+      attachRatePct: denom > 0 ? Number(((ordersAttached / denom) * 100).toFixed(1)) : 0,
+      estimatedAddonRevenueUsd: ordersAttached * 45,
+    }))
+    .sort((a, b) => b.ordersAttached - a.ordersAttached);
+}
+
 export interface OrdersFilterState {
   tab: OrderTriageTab;
   query: string;
@@ -1249,6 +1833,9 @@ export interface OrdersFilterState {
   product: "all" | string;
   traderId: string | null;
   sortBy: OrderSortKey;
+  platform?: "all" | BrokerPlatform;
+  dateRange?: OrderDateRange;
+  nowMs?: number;
 }
 
 export function filterAndSortOrders(
@@ -1256,12 +1843,28 @@ export function filterAndSortOrders(
   filter: OrdersFilterState,
 ): OrderRow[] {
   const q = filter.query.trim().toLowerCase();
+  const rangeMs =
+    filter.dateRange === "24h"
+      ? 24 * 3_600_000
+      : filter.dateRange === "7d"
+        ? 7 * 86_400_000
+        : filter.dateRange === "30d"
+          ? 30 * 86_400_000
+          : null;
+  const refNow = filter.nowMs ?? Date.now();
 
   const matched = orders.filter((o) => {
     if (filter.traderId && o.traderId !== filter.traderId) return false;
     if (filter.method !== "all" && o.method !== filter.method) return false;
     if (filter.orderType !== "all" && o.orderType !== filter.orderType) return false;
     if (filter.product !== "all" && o.product !== filter.product) return false;
+    if (filter.platform && filter.platform !== "all" && o.platform !== filter.platform) {
+      return false;
+    }
+    if (rangeMs !== null) {
+      const ts = Date.parse(o.createdAt);
+      if (Number.isFinite(ts) && refNow - ts > rangeMs) return false;
+    }
 
     if (filter.tab === "unprovisioned") {
       if (!(o.status === "paid" && !o.provisioned)) return false;
@@ -1280,6 +1883,7 @@ export function filterAndSortOrders(
     if (q) {
       const hay = [
         o.id,
+        o.invoiceNumber,
         o.traderName,
         o.traderEmail,
         o.product,
@@ -1289,6 +1893,8 @@ export function filterAndSortOrders(
         o.affiliatePartner ?? "",
         o.provisionedLogin ?? "",
         o.paymentProvider,
+        o.platform,
+        o.refund?.voucherCode ?? "",
       ]
         .join(" ")
         .toLowerCase();
@@ -1395,6 +2001,196 @@ export function validateManualOrderInput(input: {
     return "Provide an internal rationale for creating this manual order (min 5 chars).";
   }
   return null;
+}
+
+export function validateComplianceHoldInput(reason: string): string | null {
+  if (reason.trim().length < 5) {
+    return "Provide a compliance hold rationale (at least 5 characters).";
+  }
+  return null;
+}
+
+export function validateSizeOrPlatformChangeInput(input: {
+  order: OrderRow;
+  targetProduct: string;
+  targetPlatform: BrokerPlatform;
+  reason: string;
+  allowTradedOverride: boolean;
+}): string | null {
+  if (input.order.status !== "paid") {
+    return "Only paid orders can be upgraded or swapped across broker platforms.";
+  }
+  if (
+    input.targetProduct === input.order.product &&
+    input.targetPlatform === input.order.platform
+  ) {
+    return "Choose a different challenge SKU or broker platform to apply a change.";
+  }
+  if (input.order.tradesExecuted > 0 && !input.allowTradedOverride) {
+    return `Trader already placed ${input.order.tradesExecuted} trade(s). Confirm policy override to proceed.`;
+  }
+  if (input.reason.trim().length < 5) {
+    return "Provide a rationale for this size upgrade or platform swap (min 5 chars).";
+  }
+  return null;
+}
+
+export function validateFreeRetryInput(input: {
+  order: OrderRow;
+  reason: string;
+}): string | null {
+  if (input.order.status !== "paid") {
+    return "Free retry grants can only be linked to paid challenge orders.";
+  }
+  if (input.reason.trim().length < 5) {
+    return "Provide a policy justification for granting a free retry (min 5 chars).";
+  }
+  return null;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/**
+ * Generates a self-contained printable HTML5 Tax Invoice for prop-firm
+ * challenge purchases (supports VAT/tax line, coupon discount, add-ons,
+ * broker fulfillment login, and ToS acceptance hash).
+ */
+export function buildOrderTaxInvoiceHtml(
+  order: OrderRow,
+  firmName = "PropFirm Capital Desk",
+): string {
+  const issuedDate = new Date(order.createdAt).toISOString().slice(0, 10);
+  const statusLabel = order.status.toUpperCase();
+  const addonsRows = order.addons
+    .map(
+      (addon) => `
+        <tr>
+          <td>Add-on: ${escapeHtml(addon)}</td>
+          <td class="num">1</td>
+          <td class="num">$45.00</td>
+        </tr>`,
+    )
+    .join("");
+  const baseProductPrice = Math.max(0, order.grossAmount - order.addons.length * 45);
+  const discountRow =
+    order.discountAmount > 0
+      ? `<tr class="sub-row"><td colspan="2">Promotional Discount ${order.couponCode ? `(${escapeHtml(order.couponCode)})` : ""}</td><td class="num">-$${order.discountAmount.toFixed(2)}</td></tr>`
+      : "";
+  const refundRow = order.refund
+    ? `<tr class="sub-row"><td colspan="2">Refund Issued (${order.refund.method === "store-credit" ? `Store Credit ${escapeHtml(order.refund.voucherCode ?? "")}` : "Cash"})</td><td class="num">-$${order.refund.amountUsd.toFixed(2)}</td></tr>`
+    : "";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Tax Invoice ${escapeHtml(order.invoiceNumber)} · ${escapeHtml(order.id)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; background: #f8fafc; margin: 0; padding: 32px 16px; }
+    .sheet { max-width: 780px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 36px; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 18px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .muted { color: #64748b; font-size: 12px; margin-top: 4px; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: #e2e8f0; color: #0f172a; letter-spacing: 0.04em; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; font-size: 13px; }
+    .label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748b; font-weight: 700; margin-bottom: 4px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #475569; background: #f8fafc; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .sub-row td { border-bottom: 1px dashed #e2e8f0; color: #475569; font-size: 12px; }
+    .total-row td { border-top: 2px solid #0f172a; border-bottom: none; font-size: 15px; font-weight: 700; padding-top: 12px; }
+    .meta { margin-top: 28px; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 11px; color: #475569; line-height: 1.6; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    @media print { body { background: #fff; padding: 0; } .sheet { border: none; border-radius: 0; padding: 0; } }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      <div>
+        <h1>${escapeHtml(firmName)}</h1>
+        <div class="muted">Simulated Evaluation &amp; Challenge Billing Tax Invoice</div>
+      </div>
+      <div style="text-align:right">
+        <div class="badge">${escapeHtml(statusLabel)}</div>
+        <div class="mono" style="font-weight:700;font-size:14px;margin-top:6px">${escapeHtml(order.invoiceNumber)}</div>
+        <div class="muted">Issued: ${escapeHtml(issuedDate)}</div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="label">Billed To</div>
+        <div><strong>${escapeHtml(order.traderName)}</strong></div>
+        <div class="muted">${escapeHtml(order.traderEmail)}</div>
+        <div class="muted">Billing Country: ${escapeHtml(order.billingCountry)} · KYC: ${order.kycVerified ? "Verified" : "Pending"}</div>
+      </div>
+      <div style="text-align:right">
+        <div class="label">Settlement Reference</div>
+        <div class="mono">${escapeHtml(order.id)}</div>
+        <div class="muted">${escapeHtml(order.paymentProvider)} (${escapeHtml(order.method)})</div>
+        <div class="muted mono">${escapeHtml(order.txid)}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th class="num">Qty</th>
+          <th class="num">Amount (${escapeHtml(order.currency)})</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            <strong>${escapeHtml(order.product)}</strong>
+            <div class="muted">${escapeHtml(order.orderType)} · Platform: ${escapeHtml(order.platform)} · Size: $${order.accountSizeUsd.toLocaleString()}</div>
+          </td>
+          <td class="num">1</td>
+          <td class="num">$${baseProductPrice.toFixed(2)}</td>
+        </tr>
+        ${addonsRows}
+        ${discountRow}
+        <tr class="sub-row">
+          <td colspan="2">Subtotal (ex-tax)</td>
+          <td class="num">$${order.subtotalUsd.toFixed(2)}</td>
+        </tr>
+        <tr class="sub-row">
+          <td colspan="2">VAT / Indirect Tax (${escapeHtml(order.billingCountry)} · ${order.taxRatePct}%)</td>
+          <td class="num">$${order.taxAmountUsd.toFixed(2)}</td>
+        </tr>
+        <tr class="total-row">
+          <td colspan="2">Total Settled (${escapeHtml(order.currency)})</td>
+          <td class="num">$${order.amount.toFixed(2)}</td>
+        </tr>
+        ${
+          order.settlementCurrency !== "USD"
+            ? `<tr class="sub-row"><td colspan="2">Native Settlement FX</td><td class="num">${order.settlementAmount.toFixed(2)} ${escapeHtml(order.settlementCurrency)} @ ${order.fxRateToUsd.toFixed(2)} USD</td></tr>`
+            : ""
+        }
+        ${refundRow}
+      </tbody>
+    </table>
+
+    <div class="meta">
+      <div><strong>Broker Account Login:</strong> <span class="mono">${escapeHtml(order.provisionedLogin ?? "Pending provisioning")}</span></div>
+      <div><strong>3DS Authentication:</strong> ${escapeHtml(order.threeDsStatus)} · <strong>IP Geo:</strong> ${escapeHtml(order.ipCountry)} (${escapeHtml(order.checkoutIp)})</div>
+      <div><strong>Terms of Service Hash:</strong> <span class="mono">${escapeHtml(order.tosVersionHash)}</span> (Accepted ${escapeHtml(order.tosAcceptedAt)})</div>
+      <div><strong>Notice:</strong> Simulated trading evaluation fee invoice. Not a deposit of client funds or investment security.</div>
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 /**

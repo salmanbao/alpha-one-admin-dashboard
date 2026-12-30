@@ -11,10 +11,12 @@ import {
   type ChargebackReasonCode,
   type ManualOrderSeed,
   type OrderAuditEntry,
+  type OrderComplianceHold,
   type OrderDisputeRecord,
   type OrderOverrideRecord,
   type OrderRefundRecord,
   type OrderRow,
+  type OrderSizeChangeRecord,
   type OrderType,
   type OrdersOpsSnapshot,
   type PaymentMethod,
@@ -47,6 +49,16 @@ const auditEntrySchema = z.object({
     "bulk-recovery",
     "manual-create",
     "note",
+    "compliance-hold",
+    "compliance-release",
+    "size-upgrade",
+    "platform-swap",
+    "free-retry",
+    "fee-credit",
+    "store-credit-refund",
+    "duplicate-void",
+    "webhook-replay",
+    "reset-order",
   ]),
   summary: z.string(),
   actor: z.string(),
@@ -82,6 +94,30 @@ const refundSchema = z.object({
   overrideTradedPolicy: z.boolean(),
   refundedAt: z.string(),
   actor: z.string(),
+  method: z.enum(["cash", "store-credit"]).optional(),
+  voucherCode: z.string().optional(),
+});
+
+const complianceHoldSchema = z.object({
+  active: z.boolean(),
+  reason: z.string(),
+  placedBy: z.string(),
+  placedAt: z.string(),
+  releasedBy: z.string().optional(),
+  releasedAt: z.string().optional(),
+});
+
+const sizeChangeSchema = z.object({
+  fromProduct: z.string(),
+  toProduct: z.string(),
+  fromAccountSizeUsd: z.number(),
+  toAccountSizeUsd: z.number(),
+  fromPlatform: z.enum(["MT5", "DXTrade", "cTrader"]),
+  toPlatform: z.enum(["MT5", "DXTrade", "cTrader"]),
+  priceDeltaUsd: z.number(),
+  reason: z.string(),
+  changedAt: z.string(),
+  actor: z.string(),
 });
 
 const overrideSchema = z.object({
@@ -99,6 +135,20 @@ const overrideSchema = z.object({
   refund: refundSchema.nullable().optional(),
   recoverySentAt: z.string().nullable().optional(),
   note: z.string().optional(),
+  product: z.string().optional(),
+  accountSizeUsd: z.number().optional(),
+  platform: z.enum(["MT5", "DXTrade", "cTrader"]).optional(),
+  amount: z.number().optional(),
+  grossAmount: z.number().optional(),
+  complianceHold: complianceHoldSchema.nullable().optional(),
+  feeRefundStatus: z
+    .enum(["not-applicable", "eligible-on-payout", "credited"])
+    .optional(),
+  feeCreditedAt: z.string().nullable().optional(),
+  feeCreditedAmountUsd: z.number().optional(),
+  sizeChangeHistory: z.array(sizeChangeSchema).optional(),
+  provisioningFailureReason: z.string().nullable().optional(),
+  webhookLastSyncedAt: z.string().nullable().optional(),
 });
 
 const manualOrderSchema = z.object({
@@ -114,6 +164,8 @@ const manualOrderSchema = z.object({
     "Activation Fee",
     "Add-on",
     "Bundle",
+    "Free Retry",
+    "Upgrade Delta",
   ]),
   accountSizeUsd: z.number(),
   platform: z.enum(["MT5", "DXTrade", "cTrader"]),
@@ -128,6 +180,9 @@ const manualOrderSchema = z.object({
   createdAt: z.string(),
   note: z.string(),
   actor: z.string(),
+  affiliatePartner: z.string().nullable().optional(),
+  affiliateCode: z.string().nullable().optional(),
+  parentOrderId: z.string().nullable().optional(),
 });
 
 const ordersOpsSchema = z.object({
@@ -296,7 +351,9 @@ export function bulkProvisionOrders(input: {
   orders: readonly OrderRow[];
   actor: string;
 }): number {
-  const eligible = input.orders.filter((o) => o.status === "paid" && !o.provisioned);
+  const eligible = input.orders.filter(
+    (o) => o.status === "paid" && !o.provisioned && !o.complianceHold?.active,
+  );
   if (eligible.length === 0) return 0;
 
   const now = new Date().toISOString();
@@ -377,9 +434,15 @@ export function issueOrderRefund(input: {
   clawBackCommission: boolean;
   overrideTradedPolicy: boolean;
   actor: string;
-}): void {
+  method?: "cash" | "store-credit";
+}): { voucherCode?: string } {
   const now = new Date().toISOString();
+  const method = input.method ?? "cash";
   const partial = input.amountUsd < input.order.amount;
+  const voucherCode =
+    method === "store-credit"
+      ? `CR-${input.order.id.replace(/[^A-Z0-9]/gi, "").toUpperCase()}-${String(Date.now()).slice(-4)}`
+      : undefined;
   const refundRecord: OrderRefundRecord = {
     amountUsd: Number(input.amountUsd.toFixed(2)),
     partial,
@@ -390,6 +453,8 @@ export function issueOrderRefund(input: {
     overrideTradedPolicy: input.overrideTradedPolicy,
     refundedAt: now,
     actor: input.actor,
+    method,
+    voucherCode,
   };
 
   const nextAffiliateStatus: AffiliateCommissionStatus =
@@ -409,8 +474,11 @@ export function issueOrderRefund(input: {
     auditTrail: appendAudit(state.auditTrail, [
       {
         orderId: input.order.id,
-        action: "refund",
-        summary: `Issued ${partial ? "partial" : "full"} refund of $${refundRecord.amountUsd.toFixed(2)}${refundRecord.revokedLogin ? " · revoked login" : ""}${refundRecord.clawedBackCommission ? " · clawed back affiliate commission" : ""} — ${refundRecord.reason}`,
+        action: method === "store-credit" ? "store-credit-refund" : "refund",
+        summary:
+          method === "store-credit"
+            ? `Issued ${partial ? "partial" : "full"} store credit voucher ${voucherCode} ($${refundRecord.amountUsd.toFixed(2)}, 0% PSP fee loss)${refundRecord.revokedLogin ? " · revoked login" : ""} — ${refundRecord.reason}`
+            : `Issued ${partial ? "partial" : "full"} refund of $${refundRecord.amountUsd.toFixed(2)}${refundRecord.revokedLogin ? " · revoked login" : ""}${refundRecord.clawedBackCommission ? " · clawed back affiliate commission" : ""} — ${refundRecord.reason}`,
         actor: input.actor,
         at: now,
       },
@@ -418,13 +486,18 @@ export function issueOrderRefund(input: {
   });
 
   recordAudit({
-    action: "order.refund",
+    action: method === "store-credit" ? "order.store_credit_refund" : "order.refund",
     entity: "order",
     entityId: input.order.id,
     module: "trading",
     severity: "warning",
-    summary: `Refunded $${refundRecord.amountUsd.toFixed(2)} on ${input.order.id} (${input.order.traderName}) — ${refundRecord.reason}.`,
+    summary:
+      method === "store-credit"
+        ? `Issued store credit ${voucherCode} ($${refundRecord.amountUsd.toFixed(2)}) on ${input.order.id} (${input.order.traderName}).`
+        : `Refunded $${refundRecord.amountUsd.toFixed(2)} on ${input.order.id} (${input.order.traderName}) — ${refundRecord.reason}.`,
   });
+
+  return { voucherCode };
 }
 
 export function cancelPendingOrder(input: {
@@ -698,6 +771,9 @@ export function createManualOrder(input: {
   autoProvision: boolean;
   note: string;
   actor: string;
+  affiliatePartner?: string | null;
+  affiliateCode?: string | null;
+  parentOrderId?: string | null;
 }): ManualOrderSeed {
   const now = new Date().toISOString();
   const id = `ORD-MAN-${Date.now().toString().slice(-4)}`;
@@ -726,6 +802,9 @@ export function createManualOrder(input: {
     createdAt: now,
     note: input.note.trim(),
     actor: input.actor,
+    affiliatePartner: input.affiliatePartner?.trim() || null,
+    affiliateCode: input.affiliateCode?.trim().toUpperCase() || null,
+    parentOrderId: input.parentOrderId ?? null,
   };
 
   commit({
@@ -740,6 +819,462 @@ export function createManualOrder(input: {
     module: "trading",
     severity: "info",
     summary: `Created manual ${seed.orderType} ${id} for ${seed.traderName} (${seed.product}, $${(seed.grossAmount - seed.discountAmount).toFixed(2)} via ${seed.method}).`,
+  });
+
+  return seed;
+}
+
+export function placeOrderComplianceHold(input: {
+  order: OrderRow;
+  reason: string;
+  actor: string;
+}): void {
+  const clean = input.reason.trim();
+  const now = new Date().toISOString();
+  const hold: OrderComplianceHold = {
+    active: true,
+    reason: clean,
+    placedBy: input.actor,
+    placedAt: now,
+  };
+
+  commit({
+    ...state,
+    overrides: mergeOverride(input.order.id, {
+      complianceHold: hold,
+      note: clean,
+    }),
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: "compliance-hold",
+        summary: `Placed Compliance Hold — ${clean}`,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: "order.compliance_hold",
+    entity: "order",
+    entityId: input.order.id,
+    module: "trading",
+    severity: "warning",
+    summary: `Placed Compliance Hold on ${input.order.id} (${input.order.traderName}): ${clean}`,
+  });
+}
+
+export function releaseOrderComplianceHold(input: {
+  order: OrderRow;
+  note: string;
+  actor: string;
+}): void {
+  const now = new Date().toISOString();
+  const clean = input.note.trim() || "Compliance review cleared for provisioning.";
+  const released: OrderComplianceHold | null = input.order.complianceHold
+    ? {
+        ...input.order.complianceHold,
+        active: false,
+        releasedBy: input.actor,
+        releasedAt: now,
+      }
+    : null;
+
+  commit({
+    ...state,
+    overrides: mergeOverride(input.order.id, {
+      complianceHold: released,
+      provisioningFailureReason: null,
+      note: clean,
+    }),
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: "compliance-release",
+        summary: `Released Compliance Hold — ${clean}`,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: "order.compliance_release",
+    entity: "order",
+    entityId: input.order.id,
+    module: "trading",
+    severity: "info",
+    summary: `Released Compliance Hold on ${input.order.id} (${input.order.traderName}).`,
+  });
+}
+
+export function upgradeOrSwapOrderChallenge(input: {
+  order: OrderRow;
+  targetProduct: string;
+  targetAccountSizeUsd: number;
+  targetListPrice: number;
+  targetPlatform: BrokerPlatform;
+  reason: string;
+  actor: string;
+}): { priceDeltaUsd: number; newLogin: string | null } {
+  const now = new Date().toISOString();
+  const sizeChanged =
+    input.targetProduct !== input.order.product ||
+    input.targetAccountSizeUsd !== input.order.accountSizeUsd;
+  const platformChanged = input.targetPlatform !== input.order.platform;
+  const priceDeltaUsd = sizeChanged
+    ? Math.max(0, Number((input.targetListPrice - input.order.grossAmount).toFixed(2)))
+    : 0;
+  const newLogin =
+    input.order.provisioned && platformChanged
+      ? generateLogin(input.targetPlatform, `${input.order.id}:${now}`)
+      : input.order.provisionedLogin;
+
+  const entry: OrderSizeChangeRecord = {
+    fromProduct: input.order.product,
+    toProduct: input.targetProduct,
+    fromAccountSizeUsd: input.order.accountSizeUsd,
+    toAccountSizeUsd: input.targetAccountSizeUsd,
+    fromPlatform: input.order.platform,
+    toPlatform: input.targetPlatform,
+    priceDeltaUsd,
+    reason: input.reason.trim(),
+    changedAt: now,
+    actor: input.actor,
+  };
+
+  commit({
+    ...state,
+    overrides: mergeOverride(input.order.id, {
+      product: input.targetProduct,
+      accountSizeUsd: input.targetAccountSizeUsd,
+      platform: input.targetPlatform,
+      grossAmount: Number((input.order.grossAmount + priceDeltaUsd).toFixed(2)),
+      amount: Number((input.order.amount + priceDeltaUsd).toFixed(2)),
+      provisionedLogin: newLogin,
+      sizeChangeHistory: [entry, ...input.order.sizeChangeHistory],
+      note: input.reason.trim(),
+    }),
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: sizeChanged ? "size-upgrade" : "platform-swap",
+        summary: `${sizeChanged ? `Changed SKU ${input.order.product} → ${input.targetProduct}` : "Swapped broker platform"} (${input.order.platform} → ${input.targetPlatform})${priceDeltaUsd > 0 ? ` · delta +$${priceDeltaUsd.toFixed(2)}` : ""}${platformChanged && newLogin ? ` · new login ${newLogin}` : ""} — ${entry.reason}`,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: sizeChanged ? "order.size_change" : "order.platform_swap",
+    entity: "order",
+    entityId: input.order.id,
+    module: "trading",
+    severity: "info",
+    summary: `Updated ${input.order.id}: ${input.order.product} (${input.order.platform}) → ${input.targetProduct} (${input.targetPlatform}).`,
+  });
+
+  return { priceDeltaUsd, newLogin };
+}
+
+export function grantFreeRetryOrder(input: {
+  order: OrderRow;
+  tenantId: string;
+  platform: BrokerPlatform;
+  autoProvision: boolean;
+  reason: string;
+  actor: string;
+}): ManualOrderSeed {
+  const now = new Date().toISOString();
+  const id = `ORD-RTY-${Date.now().toString().slice(-4)}`;
+  const login = input.autoProvision
+    ? generateLogin(input.platform, `${id}:${now}`)
+    : null;
+  const cleanReason = input.reason.trim();
+
+  const seed: ManualOrderSeed = {
+    id,
+    tenantId: input.tenantId,
+    traderId: input.order.traderId,
+    traderName: input.order.traderName,
+    traderEmail: input.order.traderEmail,
+    product: `${input.order.product} (Free Retry)`,
+    orderType: "Free Retry",
+    accountSizeUsd: input.order.accountSizeUsd,
+    platform: input.platform,
+    addons: [],
+    grossAmount: input.order.grossAmount,
+    discountAmount: input.order.grossAmount,
+    couponCode: "FREE-RETRY",
+    method: input.order.method,
+    txid: `RETRY-${input.order.id}`,
+    provisioned: input.autoProvision,
+    provisionedLogin: login,
+    createdAt: now,
+    note: cleanReason,
+    actor: input.actor,
+    parentOrderId: input.order.id,
+  };
+
+  commit({
+    ...state,
+    manualOrders: [seed, ...state.manualOrders],
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: "free-retry",
+        summary: `Granted Free Retry order ${id} (${input.platform}${login ? ` · ${login}` : ""}) — ${cleanReason}`,
+        actor: input.actor,
+        at: now,
+      },
+      {
+        orderId: id,
+        action: "free-retry",
+        summary: `Linked Free Retry from parent order ${input.order.id} — ${cleanReason}`,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: "order.free_retry_granted",
+    entity: "order",
+    entityId: input.order.id,
+    module: "trading",
+    severity: "info",
+    summary: `Granted Free Retry ${id} linked to ${input.order.id} (${input.order.traderName}).`,
+  });
+
+  return seed;
+}
+
+export function creditChallengeFeeOnPayout(input: {
+  order: OrderRow;
+  amountUsd: number;
+  note: string;
+  actor: string;
+}): void {
+  const now = new Date().toISOString();
+  const creditAmt = Number(Math.max(0, Math.min(input.order.amount, input.amountUsd)).toFixed(2));
+  const cleanNote = input.note.trim() || "Challenge fee refund credited on first funded payout.";
+
+  commit({
+    ...state,
+    overrides: mergeOverride(input.order.id, {
+      feeRefundStatus: "credited",
+      feeCreditedAt: now,
+      feeCreditedAmountUsd: creditAmt,
+    }),
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: "fee-credit",
+        summary: `Credited challenge fee refund of $${creditAmt.toFixed(2)} — ${cleanNote}`,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: "order.fee_credit_issued",
+    entity: "order",
+    entityId: input.order.id,
+    module: "trading",
+    severity: "info",
+    summary: `Credited $${creditAmt.toFixed(2)} challenge fee refund on ${input.order.id} (${input.order.traderName}).`,
+  });
+}
+
+export function voidDuplicateOrder(input: {
+  order: OrderRow;
+  actor: string;
+}): void {
+  const now = new Date().toISOString();
+  const refOrder = input.order.duplicateOfOrderId ?? "prior order";
+  const refundRecord: OrderRefundRecord = {
+    amountUsd: input.order.amount,
+    partial: false,
+    reason: `Voided accidental duplicate charge matching ${refOrder}.`,
+    revokedLogin: Boolean(input.order.provisionedLogin),
+    clawedBackCommission: Boolean(input.order.affiliatePartner),
+    overrideTradedPolicy: true,
+    refundedAt: now,
+    actor: input.actor,
+    method: "cash",
+  };
+
+  commit({
+    ...state,
+    overrides: mergeOverride(input.order.id, {
+      status: "refunded",
+      refund: refundRecord,
+      provisioned: false,
+      affiliateCommissionStatus: input.order.affiliatePartner
+        ? "clawed-back"
+        : input.order.affiliateCommissionStatus,
+      note: refundRecord.reason,
+    }),
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: "duplicate-void",
+        summary: `Voided duplicate charge matching ${refOrder} · refunded $${input.order.amount.toFixed(2)}${input.order.provisionedLogin ? ` · revoked ${input.order.provisionedLogin}` : ""}.`,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: "order.duplicate_voided",
+    entity: "order",
+    entityId: input.order.id,
+    module: "trading",
+    severity: "warning",
+    summary: `Voided and refunded duplicate order ${input.order.id} (matched ${refOrder}).`,
+  });
+}
+
+export function replayOrderWebhook(input: {
+  order: OrderRow;
+  actor: string;
+}): { transitionedToPaid: boolean; message: string } {
+  const now = new Date().toISOString();
+  const transitionedToPaid = input.order.status === "pending";
+  const isUnprovisionedPaid =
+    input.order.status === "paid" &&
+    !input.order.provisioned &&
+    !input.order.complianceHold?.active;
+
+  const summary = transitionedToPaid
+    ? `Replayed ${input.order.paymentProvider} webhook (HTTP 200 · HMAC verified) — settlement confirmed and order moved to Paid.`
+    : isUnprovisionedPaid
+      ? `Replayed ${input.order.paymentProvider} webhook (HTTP 200 · HMAC verified) — cleared stale failure reason; ready for bridge provisioning.`
+      : `Replayed ${input.order.paymentProvider} webhook (HTTP 200 · HMAC verified) — order state confirmed synchronized.`;
+
+  commit({
+    ...state,
+    overrides: mergeOverride(input.order.id, {
+      status: transitionedToPaid ? "paid" : input.order.status,
+      webhookLastSyncedAt: now,
+      affiliateCommissionStatus:
+        transitionedToPaid && input.order.affiliatePartner
+          ? "pending"
+          : input.order.affiliateCommissionStatus,
+      provisioningFailureReason:
+        transitionedToPaid || isUnprovisionedPaid
+          ? null
+          : input.order.provisioningFailureReason,
+    }),
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: "webhook-replay",
+        summary,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: "order.webhook_replay",
+    entity: "order",
+    entityId: input.order.id,
+    module: "trading",
+    severity: "info",
+    summary,
+  });
+
+  return { transitionedToPaid, message: summary };
+}
+
+export function issueLinkedResetOrActivationOrder(input: {
+  order: OrderRow;
+  tenantId: string;
+  kind: "reset" | "activation";
+  discountPct?: number;
+  platform: BrokerPlatform;
+  method: PaymentMethod;
+  txid: string;
+  autoProvision: boolean;
+  actor: string;
+}): ManualOrderSeed {
+  const now = new Date().toISOString();
+  const prefix = input.kind === "reset" ? "ORD-RST" : "ORD-ACT";
+  const id = `${prefix}-${Date.now().toString().slice(-4)}`;
+  const login = input.autoProvision
+    ? generateLogin(input.platform, `${id}:${now}`)
+    : null;
+
+  const isReset = input.kind === "reset";
+  const discountPct = Math.max(0, Math.min(100, input.discountPct ?? 20));
+  const grossAmount = isReset ? input.order.grossAmount : 149;
+  const discountAmount = isReset ? Math.round(grossAmount * (discountPct / 100)) : 0;
+  const orderType: OrderType = isReset ? "Account Reset" : "Activation Fee";
+  const product = isReset
+    ? `${input.order.product} — Reset`
+    : `Funded Activation Fee (${input.order.product})`;
+  const note = isReset
+    ? `Discounted ${discountPct}% reset linked to ${input.order.id}.`
+    : `Funded activation fee linked to ${input.order.id}.`;
+
+  const seed: ManualOrderSeed = {
+    id,
+    tenantId: input.tenantId,
+    traderId: input.order.traderId,
+    traderName: input.order.traderName,
+    traderEmail: input.order.traderEmail,
+    product,
+    orderType,
+    accountSizeUsd: input.order.accountSizeUsd,
+    platform: input.platform,
+    addons: [],
+    grossAmount: Number(grossAmount.toFixed(2)),
+    discountAmount: Number(discountAmount.toFixed(2)),
+    couponCode: isReset && discountPct > 0 ? `RESET${discountPct}` : null,
+    method: input.method,
+    txid: input.txid.trim() || `${prefix}-${input.order.id}`,
+    provisioned: input.autoProvision,
+    provisionedLogin: login,
+    createdAt: now,
+    note,
+    actor: input.actor,
+    parentOrderId: input.order.id,
+  };
+
+  commit({
+    ...state,
+    manualOrders: [seed, ...state.manualOrders],
+    auditTrail: appendAudit(state.auditTrail, [
+      {
+        orderId: input.order.id,
+        action: "reset-order",
+        summary: `Issued linked ${orderType} ${id} ($${(grossAmount - discountAmount).toFixed(2)}${login ? ` · ${login}` : ""}).`,
+        actor: input.actor,
+        at: now,
+      },
+      {
+        orderId: id,
+        action: "reset-order",
+        summary: `Linked ${orderType} from parent order ${input.order.id} — ${note}`,
+        actor: input.actor,
+        at: now,
+      },
+    ]),
+  });
+
+  recordAudit({
+    action: isReset ? "order.reset_issued" : "order.activation_issued",
+    entity: "order",
+    entityId: id,
+    module: "trading",
+    severity: "info",
+    summary: `Issued linked ${orderType} ${id} for ${input.order.traderName} from ${input.order.id}.`,
   });
 
   return seed;

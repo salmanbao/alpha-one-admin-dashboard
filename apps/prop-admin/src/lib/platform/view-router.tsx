@@ -366,7 +366,7 @@ const VIEWS: Record<string, ViewComponent> = {
   "trader-risk-scoring": dynamic(() => import("@/modules/risk/pages/trader-risk-scoring-page").then((m) => ({ default: m.TraderRiskScoringPage })), { loading: ViewSkeleton, ssr: false }),
   "trading": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages").then((m) => ({ default: m.TradingOverviewStitchPage })), { loading: ViewSkeleton, ssr: false }),
   "trading-accounts": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages").then((m) => ({ default: m.AccountsStitchPage })), { loading: ViewSkeleton, ssr: false }),
-  "trading-add-account": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages-2").then((m) => ({ default: m.AddAccountStitchPage })), { loading: ViewSkeleton, ssr: false }),
+  "trading-add-account": dynamic(() => import("@/modules/trading/pages/add-account-page").then((m) => ({ default: m.AddAccountPage })), { loading: ViewSkeleton, ssr: false }),
   "trading-credentials": dynamic(() => import("@/modules/trading/pages/trading-stitch-pages-2").then((m) => ({ default: m.TradingCredentialsStitchPage })), { loading: ViewSkeleton, ssr: false }),
   "tenant-migration-center": dynamic(() => import("@/modules/trading/pages/tenant-migration-center-page").then((m) => ({ default: m.TenantMigrationCenterPage })), { loading: ViewSkeleton, ssr: false }),
   "data-jobs": dynamic(() => import("@/modules/trading/pages/data-jobs-page").then((m) => ({ default: m.DataJobsPage })), { loading: ViewSkeleton, ssr: false }),

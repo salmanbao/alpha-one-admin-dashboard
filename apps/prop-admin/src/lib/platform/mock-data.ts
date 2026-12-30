@@ -20,6 +20,10 @@ import { listMigratedTraderProfiles } from "@pfaas/platform-core";
 // R2-W3-01 demo transport: trader-app submissions arrive as lifecycle
 // events and are merged into the two queue readers below.
 import { crossAppKycRecords, crossAppPayouts } from "./cross-app-intake";
+import {
+  getManualTraders,
+  getManualTradingAccounts,
+} from "@/modules/trading/manual-accounts-store";
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -1414,7 +1418,11 @@ export function getTenant(id: string): TenantContext | undefined {
 
 export function getTenantTraders(tenantId: string): Trader[] {
   const tenantTraders = traders.filter((t) => t.tenantId === tenantId);
-  const existingEmails = new Set(tenantTraders.map((trader) => trader.email.toLowerCase()));
+  const manualTraders = getManualTraders(tenantId);
+  const existingEmails = new Set([
+    ...manualTraders.map((t) => t.email.toLowerCase()),
+    ...tenantTraders.map((trader) => trader.email.toLowerCase()),
+  ]);
   const migrated = listMigratedTraderProfiles(tenantId)
     .filter((profile) => !existingEmails.has(profile.email.toLowerCase()))
     .map(
@@ -1436,10 +1444,12 @@ export function getTenantTraders(tenantId: string): Trader[] {
         trades: 0,
       }),
     );
-  return [...migrated, ...tenantTraders];
+  return [...manualTraders, ...migrated, ...tenantTraders];
 }
 export function getTenantAccounts(tenantId: string): TradingAccount[] {
-  return tradingAccounts.filter((a) => a.tenantId === tenantId);
+  const manual = getManualTradingAccounts(tenantId);
+  const seen = new Set(manual.map((a) => a.id));
+  return [...manual, ...tradingAccounts.filter((a) => a.tenantId === tenantId && !seen.has(a.id))];
 }
 export function getTenantChallenges(tenantId: string): Challenge[] {
   return challenges.filter((c) => c.tenantId === tenantId);

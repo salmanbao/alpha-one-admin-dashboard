@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { z } from "zod";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { getTenantAccounts, hashStr } from "@/lib/platform/mock-data";
+import { useManualAccountsVersion } from "@/modules/trading/manual-accounts-store";
 import { loadDemoState, saveDemoState } from "@/lib/platform/demo-persistence";
 import { exportToCsv } from "@/lib/platform/export-utils";
 import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
@@ -67,7 +68,11 @@ export function AccountProvisioningPage() {
   const { runtime, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const storageSlot = `trading-provisioning-overrides:${tid}`;
-  const accounts = useMemo(() => getTenantAccounts(tid), [tid]);
+  const manualAccountsVersion = useManualAccountsVersion();
+  const accounts = useMemo(() => {
+    void manualAccountsVersion;
+    return getTenantAccounts(tid);
+  }, [tid, manualAccountsVersion]);
 
   const [selectedId, setSelectedId] = useState<string>(accounts[0]?.id ?? "");
   const [queueFilter, setQueueFilter] = useState<"all" | "ready" | "in_progress" | "failed">("all");

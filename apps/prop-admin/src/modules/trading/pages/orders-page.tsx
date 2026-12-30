@@ -62,11 +62,16 @@ import { cn } from "@/lib/utils";
 import {
   CHALLENGE_CATALOG,
   buildEnrichedOrders,
+  computeAddonPerformance,
+  computeAffiliatePerformance,
+  computeCouponPerformance,
   computeOrdersDeskMetrics,
   computeProductPerformance,
   computePspPerformance,
   computeTraderPurchaseSummaries,
   filterAndSortOrders,
+  type BrokerPlatform,
+  type OrderDateRange,
   type OrderRow,
   type OrderSortKey,
   type OrderStatus,
@@ -78,6 +83,7 @@ import {
 import {
   getOrdersOpsSnapshot,
   provisionOrderAccount,
+  replayOrderWebhook,
   sendPaymentRecoveryLink,
   useOrdersOpsVersion,
 } from "@/modules/trading/orders-ops-store";
@@ -87,6 +93,7 @@ import {
   OrderCommandDrawer,
   downloadChargebackEvidence,
   downloadOrderReceipt,
+  downloadOrderTaxInvoice,
   orderStatusLabel,
   orderStatusToneClass,
 } from "@/modules/trading/components/order-ops-drawers";
@@ -164,6 +171,9 @@ export function OrdersPage() {
     [orders],
   );
   const pspPerf = React.useMemo(() => computePspPerformance(orders), [orders]);
+  const couponPerf = React.useMemo(() => computeCouponPerformance(orders), [orders]);
+  const addonPerf = React.useMemo(() => computeAddonPerformance(orders), [orders]);
+  const affiliatePerf = React.useMemo(() => computeAffiliatePerformance(orders), [orders]);
   const traderSummaries = React.useMemo(
     () => computeTraderPurchaseSummaries(orders),
     [orders],
@@ -172,11 +182,16 @@ export function OrdersPage() {
   // Desk UI state
   const [viewMode, setViewMode] = React.useState<"orders" | "traders">("orders");
   const [showBreakdown, setShowBreakdown] = React.useState(false);
+  const [breakdownTab, setBreakdownTab] = React.useState<
+    "products" | "psp" | "coupons" | "addons" | "affiliates"
+  >("products");
   const [tab, setTab] = React.useState<OrderTriageTab>("all");
   const [query, setQuery] = React.useState("");
   const [methodFilter, setMethodFilter] = React.useState<"all" | PaymentMethod>("all");
   const [orderTypeFilter, setOrderTypeFilter] = React.useState<"all" | OrderType>("all");
   const [productFilter, setProductFilter] = React.useState<"all" | string>("all");
+  const [platformFilter, setPlatformFilter] = React.useState<"all" | BrokerPlatform>("all");
+  const [dateRangeFilter, setDateRangeFilter] = React.useState<OrderDateRange>("all");
   const [traderScopeId, setTraderScopeId] = React.useState<string | null>(null);
   const [sortBy, setSortBy] = React.useState<OrderSortKey>("newest");
 
@@ -200,6 +215,8 @@ export function OrdersPage() {
         method: methodFilter,
         orderType: orderTypeFilter,
         product: productFilter,
+        platform: platformFilter,
+        dateRange: dateRangeFilter,
         traderId: traderScopeId,
         sortBy,
       }),
@@ -210,6 +227,8 @@ export function OrdersPage() {
       methodFilter,
       orderTypeFilter,
       productFilter,
+      platformFilter,
+      dateRangeFilter,
       traderScopeId,
       sortBy,
     ],
@@ -236,10 +255,12 @@ export function OrdersPage() {
       method: methodFilter,
       orderType: orderTypeFilter,
       product: productFilter,
+      platform: platformFilter,
+      dateRange: dateRangeFilter,
       sortBy,
       query,
     }),
-    [tab, methodFilter, orderTypeFilter, productFilter, sortBy, query],
+    [tab, methodFilter, orderTypeFilter, productFilter, platformFilter, dateRangeFilter, sortBy, query],
   );
 
   const applySavedView = (filters: Record<string, string>) => {
@@ -247,6 +268,8 @@ export function OrdersPage() {
     setMethodFilter((filters.method as "all" | PaymentMethod) || "all");
     setOrderTypeFilter((filters.orderType as "all" | OrderType) || "all");
     setProductFilter(filters.product || "all");
+    setPlatformFilter((filters.platform as "all" | BrokerPlatform) || "all");
+    setDateRangeFilter((filters.dateRange as OrderDateRange) || "all");
     setSortBy((filters.sortBy as OrderSortKey) || "newest");
     setQuery(filters.query || "");
     setViewMode("orders");
@@ -258,6 +281,8 @@ export function OrdersPage() {
     setMethodFilter("all");
     setOrderTypeFilter("all");
     setProductFilter("all");
+    setPlatformFilter("all");
+    setDateRangeFilter("all");
     setTraderScopeId(null);
     setSortBy("newest");
   };
@@ -294,6 +319,15 @@ export function OrdersPage() {
         { key: "provisionedLogin", header: "Broker Login", value: (o) => o.provisionedLogin ?? "" },
         { key: "tradesExecuted", header: "Trades Executed", value: (o) => o.tradesExecuted },
         { key: "txid", header: "TXID", value: (o) => o.txid },
+        { key: "invoiceNumber", header: "Invoice #", value: (o) => o.invoiceNumber },
+        { key: "taxRatePct", header: "Tax %", value: (o) => o.taxRatePct },
+        { key: "taxAmountUsd", header: "Tax USD", value: (o) => o.taxAmountUsd },
+        { key: "settlementCurrency", header: "Settlement CCY", value: (o) => o.settlementCurrency },
+        { key: "settlementAmount", header: "Settlement Amount", value: (o) => o.settlementAmount },
+        { key: "fxRateToUsd", header: "FX Rate to USD", value: (o) => o.fxRateToUsd },
+        { key: "feeRefundStatus", header: "Fee Refund Status", value: (o) => o.feeRefundStatus },
+        { key: "complianceHold", header: "Compliance Hold", value: (o) => (o.complianceHold?.active ? "ACTIVE" : "") },
+        { key: "refundVoucherCode", header: "Store Credit Voucher", value: (o) => o.refund?.voucherCode ?? "" },
       ],
       `orders-${label}-${Date.now()}.csv`,
     );
@@ -341,8 +375,7 @@ export function OrdersPage() {
     },
   ];
 
-  const allSelected =
-    filteredOrders.length > 0 && selection.count === filteredOrders.length;
+  const allSelected = selection.isAllSelected(filteredIds);
 
   return (
     <div className="space-y-4 pb-8">
@@ -362,7 +395,7 @@ export function OrdersPage() {
               ) : (
                 <ChevronDown className="h-3.5 w-3.5" />
               )}
-              Product & PSP
+              Commercial Insights
             </StitchButton>
             {canExport ? (
               <StitchButton
@@ -395,14 +428,14 @@ export function OrdersPage() {
           value={formatCompactCurrencyValue(metrics.netPaidRevenueUsd, currency)}
           delta={`${metrics.netMarginPct}% margin`}
           tone="positive"
-          hint={`AOV ${formatCurrencyValue(metrics.avgOrderValueUsd, currency)} · ${metrics.paidCount} paid · -${formatCompactCurrencyValue(metrics.discountTotalUsd, currency)} promo`}
+          hint={`AOV ${formatCurrencyValue(metrics.avgOrderValueUsd, currency)} · VAT ${formatCompactCurrencyValue(metrics.totalTaxCollectedUsd, currency)} · -${formatCompactCurrencyValue(metrics.discountTotalUsd, currency)} promo`}
         />
         <StitchKpi
           label="Fulfillment Queue"
           value={String(metrics.unprovisionedPaidCount)}
-          delta={`${metrics.pendingCount} pending`}
+          delta={`${metrics.slaBreachCount} SLA >15m`}
           tone={metrics.unprovisionedPaidCount > 0 ? "warning" : "positive"}
-          hint="Paid orders awaiting broker login & credentials"
+          hint={`${metrics.pendingCount} pending · ${metrics.complianceHoldCount} compliance hold(s) · ${metrics.eligibleFeeCreditsCount} payout fee credits`}
         />
         <StitchKpi
           label="Chargeback Ratio"
@@ -416,35 +449,64 @@ export function OrdersPage() {
           value={formatCompactCurrencyValue(metrics.refundedVolumeUsd, currency)}
           delta={`${metrics.failedCount} failed`}
           tone={metrics.failedCount > 0 ? "warning" : "default"}
-          hint={`${metrics.refundedCount} ref · ${metrics.recoveryLinksSentCount} recovery · ${formatCompactCurrencyValue(metrics.clawedBackCommissionsUsd, currency)} clawback`}
+          hint={`${metrics.refundedCount} ref · ${metrics.duplicateChargeCount} dup · ${formatCompactCurrencyValue(metrics.storeCreditRefundedUsd, currency)} credit retained`}
         />
       </div>
 
-      {/* Collapsible Challenge Product & Payment Rail Breakdown (collapsed by default) */}
+      {/* Collapsible Commercial Insights Panel (Products, PSPs, Coupons, Add-ons + Connected Desks) */}
       {showBreakdown ? (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-          <StitchCard className="p-4 lg:col-span-7">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-xs font-semibold text-foreground">
-                  Challenge Product Revenue & Margin
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  Click any product row to scope the orders blotter below.
-                </p>
-              </div>
+        <StitchCard className="p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-muted/30 p-0.5">
+              {(
+                [
+                  { id: "products", label: "Product Margin" },
+                  { id: "psp", label: "PSP Approval" },
+                  { id: "coupons", label: `Coupons (${couponPerf.length})` },
+                  { id: "addons", label: "Add-on Attach Rate" },
+                  { id: "affiliates", label: `Affiliates (${affiliatePerf.length})` },
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setBreakdownTab(item.id)}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap",
+                    breakdownTab === item.id
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-3 text-xs">
               {productFilter !== "all" ? (
                 <button
                   type="button"
                   onClick={() => setProductFilter("all")}
-                  className="text-xs font-medium text-primary hover:underline"
+                  className="font-medium text-primary hover:underline"
                 >
                   Clear product scope
                 </button>
               ) : null}
+              {methodFilter !== "all" ? (
+                <button
+                  type="button"
+                  onClick={() => setMethodFilter("all")}
+                  className="font-medium text-primary hover:underline"
+                >
+                  Clear rail scope
+                </button>
+              ) : null}
             </div>
-            <div className="mt-3 divide-y divide-border/60">
-              {productPerf.slice(0, 6).map((p) => {
+          </div>
+
+          {breakdownTab === "products" ? (
+            <div className="divide-y divide-border/60">
+              {productPerf.slice(0, 8).map((p) => {
                 const active = productFilter === p.product;
                 return (
                   <button
@@ -480,29 +542,10 @@ export function OrdersPage() {
                 );
               })}
             </div>
-          </StitchCard>
+          ) : null}
 
-          <StitchCard className="p-4 lg:col-span-5">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-xs font-semibold text-foreground">
-                  Payment Rail & PSP Approval Health
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  Click any rail to filter checkout method.
-                </p>
-              </div>
-              {methodFilter !== "all" ? (
-                <button
-                  type="button"
-                  onClick={() => setMethodFilter("all")}
-                  className="text-xs font-medium text-primary hover:underline"
-                >
-                  Clear rail
-                </button>
-              ) : null}
-            </div>
-            <div className="mt-3 divide-y divide-border/60">
+          {breakdownTab === "psp" ? (
+            <div className="divide-y divide-border/60">
               {pspPerf.map((rail) => {
                 const active = methodFilter === rail.method;
                 return (
@@ -541,8 +584,144 @@ export function OrdersPage() {
                 );
               })}
             </div>
-          </StitchCard>
-        </div>
+          ) : null}
+
+          {breakdownTab === "coupons" ? (
+            <div className="divide-y divide-border/60">
+              {couponPerf.length === 0 ? (
+                <p className="py-3 text-xs text-muted-foreground">
+                  No coupon redemptions found in the current order book.
+                </p>
+              ) : (
+                couponPerf.map((c) => (
+                  <div
+                    key={c.code}
+                    className="flex items-center justify-between gap-3 px-2 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold text-foreground">
+                          {c.code}
+                        </span>
+                        {c.abuseFlaggedCount > 0 ? (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                            {c.abuseFlaggedCount} abuse flag(s)
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground tabular-nums">
+                        {c.paidOrders}/{c.redemptions} paid · avg {c.avgDiscountPct}% off
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="font-semibold text-foreground">
+                        {formatCurrencyValue(c.netRevenueUsd, currency)}
+                      </div>
+                      <div className="text-[11px] text-amber-600 dark:text-amber-400">
+                        Discount -{formatCurrencyValue(c.totalDiscountUsd, currency)}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : null}
+
+          {breakdownTab === "addons" ? (
+            <div className="divide-y divide-border/60">
+              {addonPerf.map((a) => (
+                <div
+                  key={a.addon}
+                  className="flex items-center justify-between gap-3 px-2 py-2 text-xs"
+                >
+                  <div>
+                    <div className="font-medium text-foreground">{a.addon}</div>
+                    <div className="text-[11px] text-muted-foreground tabular-nums">
+                      {a.ordersAttached} paid challenge(s) attached · {a.attachRatePct}% attach rate
+                    </div>
+                  </div>
+                  <div className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    +{formatCurrencyValue(a.estimatedAddonRevenueUsd, currency)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {breakdownTab === "affiliates" ? (
+            <div className="divide-y divide-border/60">
+              {affiliatePerf.length === 0 ? (
+                <p className="py-3 text-xs text-muted-foreground">
+                  No affiliate-attributed orders in the current ledger.
+                </p>
+              ) : (
+                affiliatePerf.map((aff) => (
+                  <div
+                    key={aff.partner}
+                    className="flex items-center justify-between gap-3 px-2 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-foreground">{aff.partner}</span>
+                        <span className="font-mono text-[10px] text-muted-foreground">
+                          {aff.code}
+                        </span>
+                        {aff.chargebackRatePct > 2 ? (
+                          <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
+                            {aff.chargebackRatePct}% CB rate
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground tabular-nums">
+                        {aff.paidOrders}/{aff.attributedOrders} paid · {aff.disputedOrders} CB ·{" "}
+                        {aff.refundedOrders} ref
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right font-mono tabular-nums">
+                      <div className="font-semibold text-foreground">
+                        {formatCurrencyValue(aff.grossVolumeUsd, currency)}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        Comm {formatCurrencyValue(aff.activeCommissionUsd, currency)}
+                        {aff.clawedBackOrHeldUsd > 0 ? (
+                          <span className="text-amber-600 dark:text-amber-400">
+                            {" "}
+                            · Held/Claw {formatCurrencyValue(aff.clawedBackOrHeldUsd, currency)}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : null}
+
+          {/* Connected Commerce & Challenge Desks */}
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              Connected Desks:
+            </span>
+            {[
+              { id: "abandoned-checkouts", label: "Abandoned Checkouts" },
+              { id: "checkout-webhook-log", label: "Checkout Webhooks" },
+              { id: "challenge-commercial-policy", label: "Commercial Policy" },
+              { id: "affiliate-coupons", label: "Affiliate Coupons" },
+              { id: "accounting-invoices", label: "Tax Invoices" },
+              { id: "provisioning-queue", label: "Provisioning Queue" },
+            ].map((link) => (
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => navigate(link.id)}
+                className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/20 px-2 py-1 text-[11px] font-medium text-foreground hover:bg-muted transition-colors whitespace-nowrap"
+              >
+                {link.label}
+                <ExternalLink className="h-2.5 w-2.5 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        </StitchCard>
       ) : null}
 
       {/* Main Orders Ledger Card */}
@@ -659,6 +838,30 @@ export function OrdersPage() {
                   { value: "Activation Fee", label: "Activation" },
                   { value: "Add-on", label: "Add-on" },
                   { value: "Bundle", label: "Bundle" },
+                  { value: "Free Retry", label: "Free Retry" },
+                  { value: "Upgrade Delta", label: "Upgrade Delta" },
+                ]}
+              />
+              <NativeSelect
+                ariaLabel="Filter by broker platform"
+                value={platformFilter}
+                onChange={(v) => setPlatformFilter(v as "all" | BrokerPlatform)}
+                options={[
+                  { value: "all", label: "All platforms" },
+                  { value: "MT5", label: "MT5" },
+                  { value: "DXTrade", label: "DXTrade" },
+                  { value: "cTrader", label: "cTrader" },
+                ]}
+              />
+              <NativeSelect
+                ariaLabel="Filter by date range"
+                value={dateRangeFilter}
+                onChange={(v) => setDateRangeFilter(v as OrderDateRange)}
+                options={[
+                  { value: "all", label: "All time" },
+                  { value: "24h", label: "Last 24h" },
+                  { value: "7d", label: "Last 7d" },
+                  { value: "30d", label: "Last 30d" },
                 ]}
               />
               <NativeSelect
@@ -756,7 +959,7 @@ export function OrdersPage() {
             emptyState={
               <StitchEmpty
                 title="No orders match the active filters"
-                description="Reset filters or switch tabs to view all challenge purchases."
+                body="Reset filters or switch tabs to view all challenge purchases."
                 action={
                   <StitchButton variant="surface" onClick={resetFilters}>
                     Reset Filters
@@ -770,12 +973,10 @@ export function OrdersPage() {
                   <Checkbox
                     aria-label="Select all visible orders"
                     checked={allSelected}
-                    onCheckedChange={() =>
-                      allSelected ? selection.clear() : selection.selectAll()
-                    }
+                    onCheckedChange={() => selection.toggleAll(filteredIds)}
                   />
                 ),
-                width: "36px",
+                className: "w-9",
                 cell: (r) => (
                   <div onClick={(e) => e.stopPropagation()}>
                     <Checkbox
@@ -866,21 +1067,42 @@ export function OrdersPage() {
                 header: "Fulfillment",
                 cell: (r) => (
                   <div className="whitespace-nowrap text-xs">
-                    {r.provisioned && r.provisionedLogin ? (
+                    {r.complianceHold?.active ? (
+                      <>
+                        <div className="font-semibold text-destructive">
+                          Compliance Hold
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          Provisioning paused
+                        </div>
+                      </>
+                    ) : r.provisioned && r.provisionedLogin ? (
                       <>
                         <div className="font-mono font-medium text-foreground">
                           {r.provisionedLogin}
                         </div>
                         <div className="text-[11px] text-muted-foreground tabular-nums">
                           {r.tradesExecuted} trade{r.tradesExecuted === 1 ? "" : "s"}
+                          {r.feeRefundStatus === "credited" ? " · Fee Cr." : ""}
                         </div>
                       </>
                     ) : r.status === "paid" ? (
-                      <span className="font-medium text-amber-600 dark:text-amber-400">
-                        Needs Login
-                      </span>
+                      <>
+                        <span className="font-medium text-amber-600 dark:text-amber-400">
+                          Needs Login
+                        </span>
+                        {r.unprovisionedAgeMinutes > 15 ? (
+                          <div className="text-[10px] font-semibold text-destructive">
+                            SLA &gt;15m ({r.unprovisionedAgeMinutes}m)
+                          </div>
+                        ) : null}
+                      </>
                     ) : (
-                      <span className="text-muted-foreground">—</span>
+                      <span className="text-muted-foreground">
+                        {r.refund?.method === "store-credit"
+                          ? r.refund.voucherCode ?? "Store Credit"
+                          : "—"}
+                      </span>
                     )}
                   </div>
                 ),
@@ -931,7 +1153,7 @@ export function OrdersPage() {
               },
               {
                 header: "",
-                width: "82px",
+                className: "w-[82px]",
                 cell: (r) => (
                   <div
                     className="flex items-center justify-end gap-0.5"
@@ -966,7 +1188,10 @@ export function OrdersPage() {
                           <ExternalLink className="mr-2 h-3.5 w-3.5" />
                           Open Full Record
                         </DropdownMenuItem>
-                        {canManageOrders && r.status === "paid" && !r.provisioned ? (
+                        {canManageOrders &&
+                        r.status === "paid" &&
+                        !r.provisioned &&
+                        !r.complianceHold?.active ? (
                           <DropdownMenuItem
                             onClick={() => {
                               const login = provisionOrderAccount({
@@ -981,6 +1206,35 @@ export function OrdersPage() {
                           >
                             <UserPlus className="mr-2 h-3.5 w-3.5" />
                             Quick Provision Login
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canManageOrders && r.complianceHold?.active ? (
+                          <DropdownMenuItem
+                            onClick={() => setInspectedOrderId(r.id)}
+                          >
+                            <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                            Review Compliance Hold
+                          </DropdownMenuItem>
+                        ) : null}
+                        {canManageOrders &&
+                        (r.status === "pending" ||
+                          (r.status === "paid" && !r.provisioned && !r.complianceHold?.active)) ? (
+                          <DropdownMenuItem
+                            onClick={() => {
+                              const res = replayOrderWebhook({
+                                order: r,
+                                actor: operatorName,
+                              });
+                              toast({
+                                title: res.transitionedToPaid
+                                  ? "Webhook confirmed Paid"
+                                  : "PSP webhook re-synced",
+                                description: res.message,
+                              });
+                            }}
+                          >
+                            <ExternalLink className="mr-2 h-3.5 w-3.5" />
+                            Replay PSP Webhook
                           </DropdownMenuItem>
                         ) : null}
                         {canNotifyTrader &&
@@ -1003,12 +1257,20 @@ export function OrdersPage() {
                         ) : null}
                         <DropdownMenuSeparator />
                         {canExport ? (
-                          <DropdownMenuItem
-                            onClick={() => downloadOrderReceipt(r, currency)}
-                          >
-                            <Download className="mr-2 h-3.5 w-3.5" />
-                            Download Receipt
-                          </DropdownMenuItem>
+                          <>
+                            <DropdownMenuItem
+                              onClick={() => downloadOrderTaxInvoice(r)}
+                            >
+                              <Download className="mr-2 h-3.5 w-3.5" />
+                              Tax Invoice (HTML)
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => downloadOrderReceipt(r, currency)}
+                            >
+                              <Download className="mr-2 h-3.5 w-3.5" />
+                              Download Receipt
+                            </DropdownMenuItem>
+                          </>
                         ) : null}
                         {canExport && r.status === "disputed" ? (
                           <DropdownMenuItem
@@ -1033,7 +1295,7 @@ export function OrdersPage() {
             emptyState={
               <StitchEmpty
                 title="No trader purchase records"
-                description="Challenge orders grouped by participant will appear here."
+                body="Challenge orders grouped by participant will appear here."
               />
             }
             columns={[
@@ -1079,6 +1341,28 @@ export function OrdersPage() {
                 ),
               },
               {
+                header: "Active Allocation",
+                numeric: true,
+                cell: (t) => (
+                  <div className="font-mono text-xs tabular-nums whitespace-nowrap">
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        t.activeAllocationUsd > t.maxAllocationCapUsd
+                          ? "text-destructive"
+                          : "text-foreground",
+                      )}
+                    >
+                      ${t.activeAllocationUsd.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {" "}
+                      / ${t.maxAllocationCapUsd.toLocaleString()}
+                    </span>
+                  </div>
+                ),
+              },
+              {
                 header: "Disputes / Refunds",
                 cell: (t) => (
                   <div className="text-xs tabular-nums text-muted-foreground">
@@ -1113,7 +1397,7 @@ export function OrdersPage() {
               },
               {
                 header: "",
-                width: "120px",
+                className: "w-[120px]",
                 cell: (t) => (
                   <div className="flex justify-end">
                     <StitchButton
@@ -1142,6 +1426,7 @@ export function OrdersPage() {
         onOpenChange={(open) => {
           if (!open) setInspectedOrderId(null);
         }}
+        tenantId={tid}
         currency={currency}
         operatorName={operatorName}
         canManageOrders={canManageOrders}
@@ -1155,6 +1440,7 @@ export function OrdersPage() {
         onOpenChange={setManualOpen}
         tenantId={tid}
         traders={traders}
+        orders={orders}
         currency={currency}
         operatorName={operatorName}
         onCreated={(orderId) => {
