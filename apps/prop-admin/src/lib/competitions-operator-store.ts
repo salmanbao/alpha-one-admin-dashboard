@@ -395,7 +395,10 @@ function projectRules(c: Competition): ProjectedTraderCompetition["rules"] {
         : "gain-percent",
     minTrades,
   };
-  if (ddMatch) rules.maxDailyDrawdownPct = Number(ddMatch[0]);
+  if (ddMatch) {
+    const ddVal = Number(ddMatch[1]);
+    if (Number.isFinite(ddVal)) rules.maxDailyDrawdownPct = ddVal;
+  }
   if (consistencyRule) rules.consistencyRule = consistencyRule;
   return rules;
 }
@@ -419,6 +422,12 @@ export function projectToTrader(c: Competition): ProjectedTraderCompetition {
   const pool = formatCurrencyValue(c.prizePool, "USD");
   const physical = prizes.find((t) => t.kind === "physical");
 
+  const fee = c.entryFeeUsd ?? 0;
+  const entryModeText = fee > 0 ? `$${fee} buy-in` : "Free";
+  const resetText = c.allowResets
+    ? ` Up to ${c.maxResetsPerEntrant ?? 1} reset${(c.maxResetsPerEntrant ?? 1) === 1 ? "" : "s"} allowed (${(c.resetFeeUsd ?? 0) > 0 ? `$${c.resetFeeUsd} per reset` : "free resets"}).`
+    : " Single-attempt elimination (no resets).";
+
   const entryLabel =
     c.status === "completed"
       ? "Closed — results settled"
@@ -427,8 +436,10 @@ export function projectToTrader(c: Competition): ProjectedTraderCompetition {
         : !registrationOpen
           ? "Closed — registration is shut"
           : c.participantCap
-            ? `Free for funded traders — capped at ${c.participantCap.toLocaleString()}`
-            : "Free for funded traders";
+            ? `${entryModeText} — capped at ${c.participantCap.toLocaleString()}`
+            : fee > 0
+              ? `${entryModeText} for eligible traders`
+              : "Free for funded traders";
 
   const capNote = c.participantCap ? ` Limited to ${c.participantCap.toLocaleString()} participants.` : "";
   const metricBasis =
@@ -466,7 +477,7 @@ export function projectToTrader(c: Competition): ProjectedTraderCompetition {
     faq: [
       {
         q: "Who can enter?",
-        a: `Funded and evaluation traders with an approved KYC profile. Entry is free — one account per trader.${capNote} (Demo)`,
+        a: `Funded and evaluation traders with an approved KYC profile. Entry is ${fee > 0 ? `$${fee}` : "free"} — one account per trader.${capNote}${resetText} (Demo)`,
       },
       {
         q: "How is rank decided?",
@@ -651,7 +662,10 @@ export function toggleCompetitionPause(id: string): void {
 export function endCompetitionEarly(id: string): void {
   const c = get(id);
   if (!c) return;
-  const winners = c.leaderboard.slice(0, 3).map((e, i) => ({
+  const standings = c.warRoomEntrants?.length
+    ? rebuildLeaderboardFromWarRoom(c, c.warRoomEntrants)
+    : c.leaderboard;
+  const winners = standings.slice(0, 3).map((e, i) => ({
     place: i === 0 ? "1st" : i === 1 ? "2nd" : "3rd",
     trader: e.trader,
     prizeAmount:
@@ -661,7 +675,7 @@ export function endCompetitionEarly(id: string): void {
           100,
       ),
   }));
-  const next = { ...c, status: "completed" as const, paused: false, winners };
+  const next = { ...c, status: "completed" as const, paused: false, leaderboard: standings, winners };
   replace(id, next);
   recordAudit({
     action: "Ended competition early",
@@ -729,6 +743,13 @@ export function decideCompetitionEnrollment(
   if (!c) return;
   const entrant = c.entrants.find((e) => e.id === entrantId);
   if (!entrant) return;
+  if (
+    decision === "approved" &&
+    c.participantCap != null &&
+    c.participants >= c.participantCap
+  ) {
+    return;
+  }
   const next: Competition = {
     ...c,
     entrants: c.entrants.map((e) => (e.id === entrantId ? { ...e, status: decision } : e)),
@@ -755,6 +776,9 @@ export function decideCompetitionEnrollment(
 export function enrollCompetitionTrader(compId: string, trader: string): void {
   const c = get(compId);
   if (!c) return;
+  if (c.participantCap != null && c.participants >= c.participantCap) {
+    return;
+  }
   const next: Competition = {
     ...c,
     participants: c.participants + 1,
@@ -992,6 +1016,161 @@ export function settleCompetitionPrizes(
   publish(next, "prizes-settled", "competition.finished", `finished:${compId}`, podiumFromWinners(winners));
   commit();
   return { ok: true, settlement };
+}
+
+/** Clear surveillance flags on a war-room entrant with mandatory compliance note. */
+export function clearCompetitionEntrantFlags(
+  compId: string,
+  entrantId: string,
+  note: string,
+  actor: string,
+): { ok: true; trader: string } | { ok: false; error: string } {
+  const c = get(compId);
+  if (!c) return { ok: false, error: "Competition not found." };
+  const trimmed = note.trim();
+  if (trimmed.length < 5) {
+    return { ok: false, error: "Verification note must be at least 5 characters." };
+  }
+  const base = ensureWarRoomEntrants(c);
+  const target = base.find((e) => e.id === entrantId);
+  if (!target) return { ok: false, error: "Entrant not found in war-room roster." };
+  const prevFlags = target.suspiciousFlags.join(", ");
+  const updated = base.map((e) =>
+    e.id === entrantId ? { ...e, suspiciousFlags: [] } : e,
+  );
+  const leaderboard = rebuildLeaderboardFromWarRoom(c, updated);
+  const next: Competition = { ...c, warRoomEntrants: updated, leaderboard };
+  replace(compId, next);
+  recordAudit({
+    action: "Cleared competition surveillance flag",
+    entity: "competition",
+    entityId: compId,
+    summary: `${actor} marked ${target.trader} (${target.login}) verified — cleared [${prevFlags}]: ${trimmed}`,
+    severity: "info",
+    module: "challenges",
+  });
+  publish(next, "flag-cleared", "competition.updated", `flag:${compId}:${entrantId}:${uniqueKey(compId)}`);
+  commit();
+  return { ok: true, trader: target.trader };
+}
+
+/** Reinstate a previously disqualified entrant back into live standings. */
+export function reinstateCompetitionEntrant(
+  compId: string,
+  entrantId: string,
+  actor: string,
+): { ok: true; trader: string } | { ok: false; error: string } {
+  const c = get(compId);
+  if (!c) return { ok: false, error: "Competition not found." };
+  const base = ensureWarRoomEntrants(c);
+  const target = base.find((e) => e.id === entrantId);
+  if (!target) return { ok: false, error: "Entrant not found in war-room roster." };
+  const updated = base.map((e) =>
+    e.id === entrantId
+      ? {
+          ...e,
+          disqualified: false,
+          disqualifyReasonCode: undefined,
+          disqualifyNote: undefined,
+          disqualifiedBy: undefined,
+          disqualifiedAt: undefined,
+        }
+      : e,
+  );
+  const leaderboard = rebuildLeaderboardFromWarRoom(c, updated);
+  const next: Competition = { ...c, warRoomEntrants: updated, leaderboard };
+  replace(compId, next);
+  recordAudit({
+    action: "Reinstated disqualified competition entrant",
+    entity: "competition",
+    entityId: compId,
+    summary: `${actor} reinstated ${target.trader} (${target.login}) back into live standings`,
+    severity: "warning",
+    module: "challenges",
+  });
+  publish(next, "entrant-reinstated", "competition.updated", `reinstate:${compId}:${entrantId}:${uniqueKey(compId)}`);
+  commit();
+  return { ok: true, trader: target.trader };
+}
+
+/** Clone a competition into a fresh upcoming draft shifted forward by 30 days. */
+export function cloneOperatorCompetition(
+  sourceId: string,
+  nextId: string,
+  actor: string,
+): Competition | null {
+  const src = get(sourceId);
+  if (!src) return null;
+  const shift = (iso: string, days: number) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    if (Number.isNaN(d.getTime())) {
+      const f = new Date();
+      f.setUTCDate(f.getUTCDate() + days);
+      return f.toISOString().slice(0, 10);
+    }
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const cloned: Competition = {
+    ...src,
+    id: nextId,
+    name: `${src.name} (Copy)`,
+    status: "upcoming",
+    participants: 0,
+    registrationOpen: true,
+    paused: false,
+    winnersAnnounced: false,
+    prizesDistributed: false,
+    startDate: shift(src.startDate, 30),
+    endDate: shift(src.endDate, 30),
+    rules: [...src.rules],
+    split: { ...src.split },
+    allowedSymbols: src.allowedSymbols ? [...src.allowedSymbols] : undefined,
+    prizeTiers: src.prizeTiers ? src.prizeTiers.map((t) => ({ ...t })) : undefined,
+    entrants: [],
+    leaderboard: [],
+    winners: [],
+    warRoomEntrants: undefined,
+    prizeSettlement: undefined,
+  };
+  state = [...state, cloned];
+  recordAudit({
+    action: "Cloned competition",
+    entity: "competition",
+    entityId: cloned.id,
+    summary: `${actor} cloned ${src.id} (${src.name}) into upcoming draft ${cloned.id}`,
+    severity: "info",
+    module: "challenges",
+  });
+  publish(cloned, "created", "competition.created", `created:${cloned.id}`);
+  commit();
+  return cloned;
+}
+
+/** Delete an upcoming draft competition only if it has zero participants. */
+export function deleteOperatorCompetition(
+  compId: string,
+  actor: string,
+): { ok: true } | { ok: false; error: string } {
+  const c = get(compId);
+  if (!c) return { ok: false, error: "Competition not found." };
+  if (c.status !== "upcoming" || c.participants > 0) {
+    return {
+      ok: false,
+      error: "Only upcoming competitions with zero participants can be deleted.",
+    };
+  }
+  state = state.filter((item) => item.id !== compId);
+  recordAudit({
+    action: "Deleted upcoming competition draft",
+    entity: "competition",
+    entityId: compId,
+    summary: `${actor} deleted upcoming draft ${compId} (${c.name})`,
+    severity: "warning",
+    module: "challenges",
+  });
+  commit();
+  return { ok: true };
 }
 
 /* ------------------------------------------------------------------ */

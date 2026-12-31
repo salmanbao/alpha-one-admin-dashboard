@@ -50,6 +50,7 @@ import {
   type Competition,
   type OperatorPrizeTier,
 } from "@/lib/competitions-operator-store";
+import { parseStructuredRules } from "@/modules/challenges/competitions-logic";
 import { usePlatform } from "@/lib/platform/platform-context";
 import { getTenantBreaches, getTenantKyc, getTenantTraders } from "@/lib/platform/mock-data";
 import { effectiveKycStatus } from "@/modules/kyc/kyc-store";
@@ -303,11 +304,20 @@ export function CompetitionEditorDialog({ open, onOpenChange, initial, nextId, o
   const [first, setFirst] = useState(initial?.split.first ?? 50);
   const [second, setSecond] = useState(initial?.split.second ?? 30);
   const [third, setThird] = useState(initial?.split.third ?? 20);
-  const [maxDailyLossPct, setMaxDailyLossPct] = useState("5");
-  const [maxOverallDdPct, setMaxOverallDdPct] = useState("10");
-  const [minQualifyingTrades, setMinQualifyingTrades] = useState("10");
-  const [minConsistencyScore, setMinConsistencyScore] = useState("70");
-  const [rulesText, setRulesText] = useState((initial?.rules ?? []).join("\n"));
+  const [parsedInitial] = useState(() => parseStructuredRules(initial?.rules ?? []));
+  const [maxDailyLossPct, setMaxDailyLossPct] = useState(
+    parsedInitial.maxDailyLossPct != null ? String(parsedInitial.maxDailyLossPct) : "5",
+  );
+  const [maxOverallDdPct, setMaxOverallDdPct] = useState(
+    parsedInitial.maxOverallDdPct != null ? String(parsedInitial.maxOverallDdPct) : "10",
+  );
+  const [minQualifyingTrades, setMinQualifyingTrades] = useState(
+    parsedInitial.minTrades != null ? String(parsedInitial.minTrades) : "10",
+  );
+  const [minConsistencyScore, setMinConsistencyScore] = useState(
+    parsedInitial.minConsistencyScore != null ? String(parsedInitial.minConsistencyScore) : "70",
+  );
+  const [rulesText, setRulesText] = useState(parsedInitial.customRules.join("\n"));
   // Prize tiers: rows are strings (inputs). `tiersDirty` false = derive
   // live from the pool/split/places below; true = operator-authored rows.
   const [tiers, setTiers] = useState<TierRow[]>(() => rowsFromTiers(initial?.prizeTiers ?? []));
@@ -940,11 +950,12 @@ interface EnrollmentProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   competition: Competition;
+  canManage?: boolean;
   onDecide: (entrantId: string, decision: "approved" | "rejected") => void;
   onEnroll: (trader: string) => void;
 }
 
-export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, onDecide, onEnroll }: EnrollmentProps) {
+export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, canManage = true, onDecide, onEnroll }: EnrollmentProps) {
   const { runtime } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
   const tenantTraders = useMemo(() => getTenantTraders(tid), [tid]);
@@ -991,19 +1002,41 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
     return pool.filter((t) => !competition.entrants.some((e) => e.trader === t));
   }, [tenantTraders, competition.entrants]);
 
-  const enrollable = competition.status === "upcoming" && competition.registrationOpen && !competition.paused;
+  const hasCap = typeof competition.participantCap === "number" && competition.participantCap > 0;
+  const remainingSeats = hasCap
+    ? Math.max(0, competition.participantCap! - competition.participants)
+    : null;
+  const atCap = remainingSeats === 0;
+  const enrollable =
+    canManage &&
+    competition.status === "upcoming" &&
+    competition.registrationOpen &&
+    !competition.paused &&
+    !atCap;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Enrollment — {competition.name}</DialogTitle>
+          <DialogTitle className="flex flex-wrap items-center gap-2">
+            <span>Enrollment — {competition.name}</span>
+            {hasCap && (
+              <Badge variant={atCap ? "destructive" : "outline"} className="text-[10px]">
+                {competition.participants} / {competition.participantCap} seats
+                {atCap ? " (FULL)" : ` (${remainingSeats} left)`}
+              </Badge>
+            )}
+          </DialogTitle>
           <DialogDescription>
-            {enrollable
-              ? "Approve pending requests or enroll traders directly. Registration is open."
-              : competition.status === "upcoming"
-                ? "Registration is closed — enrollment is read-only."
-                : "The competition has started — the roster is locked."}
+            {!canManage
+              ? "Read-only view — managing enrollment requires Challenge Management access."
+              : atCap
+                ? "Seat cap reached — no further approvals or direct enrollments permitted."
+                : enrollable
+                  ? "Approve pending requests or enroll traders directly. Registration is open."
+                  : competition.status === "upcoming"
+                    ? "Registration is closed — enrollment is read-only."
+                    : "The competition has started — the roster is locked."}
           </DialogDescription>
         </DialogHeader>
 
@@ -1051,11 +1084,20 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
                       size="sm"
                       variant="secondary"
                       className="h-7 px-2 text-[11px]"
+                      disabled={!canManage || atCap}
                       onClick={() => {
-                        eligiblePending.forEach((e) => onDecide(e.id, "approved"));
+                        const batch =
+                          remainingSeats != null
+                            ? eligiblePending.slice(0, remainingSeats)
+                            : eligiblePending;
+                        batch.forEach((e) => onDecide(e.id, "approved"));
                       }}
                     >
-                      <Check className="me-1 h-3 w-3" /> Approve All Eligible ({eligiblePending.length})
+                      <Check className="me-1 h-3 w-3" /> Approve All Eligible (
+                      {remainingSeats != null
+                        ? Math.min(eligiblePending.length, remainingSeats)
+                        : eligiblePending.length}
+                      )
                     </Button>
                   ) : null}
                   <label className="text-[10px] font-semibold text-muted-foreground" htmlFor="elig-filter">
@@ -1110,12 +1152,27 @@ export function CompetitionEnrollmentDialog({ open, onOpenChange, competition, o
                           size="sm"
                           variant="outline"
                           className="h-7 px-2"
-                          title={elig.eligible ? undefined : `⚠ ${elig.note}`}
+                          disabled={!canManage || atCap}
+                          title={
+                            !canManage
+                              ? "Requires Challenge Management access"
+                              : atCap
+                                ? "Seat cap reached"
+                                : elig.eligible
+                                  ? undefined
+                                  : `⚠ ${elig.note}`
+                          }
                           onClick={() => onDecide(e.id, "approved")}
                         >
                           <Check className="me-1 h-3 w-3" /> Approve
                         </Button>
-                        <Button size="sm" variant="outline" className="h-7 px-2 text-rose-600" onClick={() => onDecide(e.id, "rejected")}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-rose-600"
+                          disabled={!canManage}
+                          onClick={() => onDecide(e.id, "rejected")}
+                        >
                           <X className="me-1 h-3 w-3" /> Reject
                         </Button>
                       </div>

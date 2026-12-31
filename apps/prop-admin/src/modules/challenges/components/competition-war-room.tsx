@@ -14,15 +14,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { formatCurrencyValue } from "@pfaas/platform-core";
 import {
+  clearCompetitionEntrantFlags,
   derivePrizeTiers,
   disqualifyCompetitionEntrant,
-  saveOperatorCompetition,
+  reinstateCompetitionEntrant,
   settleCompetitionPrizes,
   tickCompetitionWarRoom,
   type Competition,
   type WarRoomEntrant,
 } from "@/lib/competitions-operator-store";
-import { recordAudit } from "@/lib/audit";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import {
+  buildStandingsCsvRows,
+  evaluateEntrantQualification,
+} from "@/modules/challenges/competitions-logic";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -49,6 +54,7 @@ import {
   Award,
   Ban,
   CheckCircle2,
+  Download,
   Pause,
   Play,
   RefreshCw,
@@ -181,24 +187,18 @@ export function CompetitionWarRoom({
 
   const handleConfirmClearFlag = () => {
     if (!clearFlagTarget || clearFlagNote.trim().length < 5) return;
-    const prevFlags = clearFlagTarget.suspiciousFlags.join(", ");
-    const nextEntrants = entrants.map((e) =>
-      e.id === clearFlagTarget.id ? { ...e, suspiciousFlags: [] } : e,
+    const res = clearCompetitionEntrantFlags(
+      competition.id,
+      clearFlagTarget.id,
+      clearFlagNote,
+      actorName,
     );
-    saveOperatorCompetition({
-      ...competition,
-      warRoomEntrants: nextEntrants,
-    });
-    recordAudit({
-      action: "Cleared competition surveillance flag",
-      entity: "competition",
-      entityId: competition.id,
-      summary: `${actorName} marked ${clearFlagTarget.trader} (${clearFlagTarget.login}) verified — cleared [${prevFlags}]: ${clearFlagNote.trim()}`,
-      severity: "info",
-      module: "challenges",
-    });
+    if (!res.ok) {
+      toast({ title: "Cannot clear flag", description: res.error, variant: "destructive" });
+      return;
+    }
     toast({
-      title: `${clearFlagTarget.trader} marked verified`,
+      title: `${res.trader} marked verified`,
       description: "Surveillance flag cleared with compliance audit note.",
     });
     setClearFlagTarget(null);
@@ -206,32 +206,13 @@ export function CompetitionWarRoom({
   };
 
   const handleReinstate = (entrant: WarRoomEntrant) => {
-    const nextEntrants = entrants.map((e) =>
-      e.id === entrant.id
-        ? {
-            ...e,
-            disqualified: false,
-            disqualifyReasonCode: undefined,
-            disqualifyNote: undefined,
-            disqualifiedBy: undefined,
-            disqualifiedAt: undefined,
-          }
-        : e,
-    );
-    saveOperatorCompetition({
-      ...competition,
-      warRoomEntrants: nextEntrants,
-    });
-    recordAudit({
-      action: "Reinstated disqualified competition entrant",
-      entity: "competition",
-      entityId: competition.id,
-      summary: `${actorName} reinstated ${entrant.trader} (${entrant.login}) back into live standings`,
-      severity: "warning",
-      module: "challenges",
-    });
+    const res = reinstateCompetitionEntrant(competition.id, entrant.id, actorName);
+    if (!res.ok) {
+      toast({ title: "Cannot reinstate", description: res.error, variant: "destructive" });
+      return;
+    }
     toast({
-      title: `${entrant.trader} reinstated`,
+      title: `${res.trader} reinstated`,
       description: "Entrant restored to active standings and re-ranked.",
     });
   };
@@ -312,6 +293,17 @@ export function CompetitionWarRoom({
           </Button>
           <Button
             size="sm"
+            variant="outline"
+            className="h-8 gap-1.5 text-xs"
+            onClick={() => {
+              const rows = buildStandingsCsvRows(competition);
+              exportToCsv(`competition-${competition.id}-standings.csv`, rows);
+            }}
+          >
+            <Download className="h-3.5 w-3.5" /> Export CSV
+          </Button>
+          <Button
+            size="sm"
             className="h-8 gap-1.5 text-xs"
             disabled={!canManage || competition.prizesDistributed}
             onClick={() => setSettleOpen(true)}
@@ -380,19 +372,35 @@ export function CompetitionWarRoom({
                       {entrant.trades}
                     </td>
                     <td className="px-3 py-2.5">
-                      {isFlagged ? (
-                        <div className="flex flex-wrap gap-1">
-                          {entrant.suspiciousFlags.map((f) => (
-                            <Badge key={f} variant="destructive" className="text-[10px]">
-                              {f}
+                      {(() => {
+                        const qual = evaluateEntrantQualification(entrant, competition.rules);
+                        if (!isFlagged && qual.qualified) {
+                          return (
+                            <Badge variant="outline" className="border-emerald-500/30 text-[10px] text-emerald-700 dark:text-emerald-400">
+                              Clean
                             </Badge>
-                          ))}
-                        </div>
-                      ) : (
-                        <Badge variant="outline" className="border-emerald-500/30 text-[10px] text-emerald-700 dark:text-emerald-400">
-                          Clean
-                        </Badge>
-                      )}
+                          );
+                        }
+                        return (
+                          <div className="flex flex-wrap gap-1">
+                            {entrant.suspiciousFlags.map((f) => (
+                              <Badge key={f} variant="destructive" className="text-[10px]">
+                                {f}
+                              </Badge>
+                            ))}
+                            {!qual.qualified &&
+                              qual.reasons.map((r) => (
+                                <Badge
+                                  key={r}
+                                  variant="outline"
+                                  className="border-amber-500/40 text-[10px] text-amber-700 dark:text-amber-300"
+                                >
+                                  {r}
+                                </Badge>
+                              ))}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-3 py-2.5 text-end">
                       <div className="inline-flex items-center gap-1">

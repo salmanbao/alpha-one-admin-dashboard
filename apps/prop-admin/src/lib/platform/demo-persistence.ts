@@ -115,6 +115,11 @@ const DEMO_STORES = [
   "challenge-config-v2",
   "phase-management-ops",
   "challenge-edit-versions",
+  "program-models-ledger",
+  "scaling-policy-ops",
+  "leaderboard-management-ops",
+  "challenge-marketplace-ops",
+  "competitive-analysis-ops",
   "affiliate-ib",
   "abandoned-checkouts",
   // Sprint 1–4 migrated & persisted operational stores.
