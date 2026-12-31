@@ -120,6 +120,8 @@ const DEMO_STORES = [
   "leaderboard-management-ops",
   "challenge-marketplace-ops",
   "competitive-analysis-ops",
+  "checkout-providers-ops",
+  "purchase-queue-holds",
   "affiliate-ib",
   "abandoned-checkouts",
   // Sprint 1–4 migrated & persisted operational stores.

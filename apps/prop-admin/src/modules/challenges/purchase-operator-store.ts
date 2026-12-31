@@ -117,6 +117,7 @@ export function assignProduct(
     entityId: rec.orderId,
     summary: `#${rec.orderId} → ${product.name} (${rec.traderName})`,
     severity: "info",
+    module: "challenges",
   });
   notify();
 }
@@ -134,6 +135,7 @@ export function triggerProvisioning(rec: PurchaseRecord, actor?: string): void {
     entityId: rec.orderId,
     summary: `#${rec.orderId} → provisioning started (${rec.traderName})`,
     severity: "info",
+    module: "challenges",
   });
   emitLifecycle({
     entity: { kind: "provisioning", id: rec.orderId },
@@ -175,6 +177,7 @@ export function refundPurchase(
     entityId: rec.orderId,
     summary: `#${rec.orderId} refunded ${rec.amount} ${rec.currency} — ${reason}`,
     severity: "warning",
+    module: "challenges",
   });
   emitLifecycle({
     entity: { kind: "purchase", id: rec.orderId },
@@ -213,6 +216,7 @@ export function contactTrader(
     entityId: rec.orderId,
     summary: `#${rec.orderId}: ${subject}`,
     severity: "info",
+    module: "challenges",
   });
   emitLifecycle({
     entity: { kind: "purchase", id: rec.orderId },

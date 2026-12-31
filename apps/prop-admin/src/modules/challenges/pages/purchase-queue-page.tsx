@@ -1,339 +1,998 @@
 "use client";
 
 /**
- * Purchase Queue — R4-09 operator surface
+ * Purchase Queue — Institutional Fulfillment, Pre-Provisioning Risk & SLA Desk.
  *
- * Queues challenge purchases from the trader app (cross-app intake) and
- * surfaces four operator actions:
- *   - Assign challenge product (writes mapping to purchase-ops store)
- *   - Trigger provisioning (emits `provisioning.started` on shared bus)
- *   - Refund purchase (refund record + `purchase.refunded` event)
- *   - Contact trader (emits `comms.message-sent` for trader inbox bridge)
- *
- * Every action writes `recordAudit` (AC 4).
- * Source rows carry `(demo transport)` chip (rule R3).
+ * Preserves live cross-app intake (`useCrossAppPurchases`) and all
+ * `purchase-operator-store` write paths while closing prop-firm ops gaps:
+ *   - RBAC guard (`challenge.update`) with read-only mode
+ *   - 4-card KPI strip (Needs Fulfillment, Pending Value, SLA Breaches, Risk/Hold)
+ *   - Deterministic seeded fulfillment orders when cross-app queue is empty
+ *   - Pre-provisioning compliance risk flags (KYC, open breach, suspended, velocity, SLA)
+ *   - Persisted compliance holds (`purchase-queue-holds-store`) + bulk actions
+ *   - Proper Input subject + canned templates in Contact Trader dialog
+ *   - Order Fulfillment Inspector, wizard template assignment & CSV export
  */
 
-import { useState, useCallback } from "react";
-import { usePlatform } from "@/lib/platform/platform-context";
-import { Page, PageHeader, PageContent } from "@/components/platform/page";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import * as React from "react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  CreditCard,
+  DollarSign,
+  Download,
+  History,
+  Lock,
+  MessageSquare,
+  Package,
+  PauseCircle,
+  PlayCircle,
+  Search,
+  Server,
+  ShieldAlert,
+  User,
+} from "lucide-react";
+import {
+  MetricCard,
+  Page,
+  PageContent,
+  PageHeader,
+} from "@/components/platform/page";
+import { DataTable, type Column } from "@/components/platform/data-table";
+import { BulkActionsBar, useRowSelection } from "@/components/platform/selection";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogHeader,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
+  DialogHeader,
+  DialogTitle,
 } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
-import {
-  Package,
-  User,
-  Server,
-  CreditCard,
-  MessageSquare,
-  AlertTriangle,
-  ArrowRight,
-  ClipboardList,
-} from "lucide-react";
 import {
   useCrossAppPurchases,
   type PurchaseRecord,
 } from "@/lib/platform/cross-app-intake";
+import { exportToCsv } from "@/lib/platform/export-utils";
 import {
-  useAllOrderOps,
+  challengeTypes,
+  getTenantBreaches,
+  getTenantKyc,
+  getTenantTraders,
+} from "@/lib/platform/mock-data";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { usePublishedChallengeTemplates } from "@/modules/challenges/challenge-templates-store";
+import {
   assignProduct,
-  triggerProvisioning,
-  refundPurchase,
   contactTrader,
+  refundPurchase,
+  triggerProvisioning,
+  useAllOrderOps,
 } from "@/modules/challenges/purchase-operator-store";
-import { challengeTypes } from "@/lib/platform/mock-data";
-import { formatCurrency } from "@/components/platform/status";
+import {
+  bulkPlacePurchasesOnHold,
+  placePurchaseOnHold,
+  releasePurchaseHold,
+  usePurchaseQueueHoldsState,
+} from "@/modules/challenges/purchase-queue-holds-store";
+import {
+  CONTACT_TEMPLATES,
+  HOLD_REASON_PRESETS,
+  RISK_FLAG_META,
+  buildPurchaseQueueCsvRows,
+  buildQueuePurchases,
+  computePurchaseQueueKpis,
+  enrichPurchaseQueueRows,
+  filterAndSortPurchaseQueue,
+  validateQueueAuditReason,
+  type EnrichedPurchaseQueueRow,
+  type PurchaseQueueStage,
+} from "@/modules/challenges/purchase-queue-logic";
 
-/* ------------------------------------------------------------------ */
-/* Dialog state                                                         */
-/* ------------------------------------------------------------------ */
-
-type ActionKind = "assign" | "refund" | "contact";
+type ActionKind = "assign" | "refund" | "contact" | "hold";
 
 interface DialogState {
   kind: ActionKind;
-  record: PurchaseRecord;
-  // For refund
+  targets: PurchaseRecord[];
   refundReason?: string;
-  // For contact
+  holdReason?: string;
   subject?: string;
   body?: string;
+  error?: string | null;
 }
 
-/* ------------------------------------------------------------------ */
-/* Component                                                            */
-/* ------------------------------------------------------------------ */
+function stageBadgeTone(
+  stage: PurchaseQueueStage,
+): "success" | "danger" | "warning" | "info" {
+  switch (stage) {
+    case "provisioned":
+      return "success";
+    case "refunded":
+      return "danger";
+    case "on_hold":
+      return "warning";
+    default:
+      return "info";
+  }
+}
+
+function stageLabel(stage: PurchaseQueueStage): string {
+  switch (stage) {
+    case "needs_action":
+      return "Needs Action";
+    case "on_hold":
+      return "On Hold";
+    case "provisioned":
+      return "Provisioned";
+    case "refunded":
+      return "Refunded";
+  }
+}
+
+function formatAge(mins: number): string {
+  if (mins >= 60) {
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return `${h}h ${m}m`;
+  }
+  return `${mins}m`;
+}
 
 export function PurchaseQueuePage() {
-  const { runtime, navigate } = usePlatform();
-  const tenantId = runtime.tenant?.id ?? "platform";
+  const { user, runtime, navigate } = usePlatform();
+  const canManage = hasPermission(user, "challenge.update");
+  const actorName = user?.name ?? user?.email ?? "Fulfillment Ops";
+  const tenantId = runtime.tenant?.id ?? "tenant-alpha";
   const currency = runtime.tenant?.currency ?? "USD";
 
-  const purchases = useCrossAppPurchases(tenantId);
+  const livePurchases = useCrossAppPurchases(tenantId);
   const allOps = useAllOrderOps();
+  const holdsState = usePurchaseQueueHoldsState();
+  const publishedTemplates = usePublishedChallengeTemplates();
 
-  const [dialog, setDialog] = useState<DialogState | null>(null);
-  const [confirmRefund, setConfirmRefund] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const tenantData = React.useMemo(
+    () => ({
+      traders: getTenantTraders(tenantId),
+      kyc: getTenantKyc(tenantId),
+      breaches: getTenantBreaches(tenantId),
+    }),
+    [tenantId],
+  );
 
-  const closeDialog = useCallback(() => {
+  // Capture mount timestamp once for deterministic SLA calculations within session
+  const [nowMs] = React.useState(() => Date.now());
+
+  const items = React.useMemo(
+    () =>
+      buildQueuePurchases({
+        tenantId,
+        livePurchases,
+        traders: tenantData.traders,
+        nowMs,
+      }),
+    [tenantId, livePurchases, tenantData.traders, nowMs],
+  );
+
+  const enrichedRows = React.useMemo(
+    () =>
+      enrichPurchaseQueueRows({
+        items,
+        allOps,
+        holdsByOrderId: holdsState.holdsByOrderId,
+        traders: tenantData.traders,
+        kyc: tenantData.kyc,
+        breaches: tenantData.breaches,
+        nowMs,
+      }),
+    [items, allOps, holdsState.holdsByOrderId, tenantData, nowMs],
+  );
+
+  const kpis = React.useMemo(
+    () => computePurchaseQueueKpis(enrichedRows),
+    [enrichedRows],
+  );
+
+  // Filters & sorting
+  const [stageFilter, setStageFilter] = React.useState<
+    PurchaseQueueStage | "all"
+  >("all");
+  const [riskOnly, setRiskOnly] = React.useState(false);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [sortBy, setSortBy] = React.useState<
+    "sla_oldest" | "amount_desc" | "risk_desc"
+  >("sla_oldest");
+
+  const visibleRows = React.useMemo(
+    () =>
+      filterAndSortPurchaseQueue(enrichedRows, {
+        stage: stageFilter,
+        riskOnly,
+        query: searchQuery,
+        sortBy,
+      }),
+    [enrichedRows, stageFilter, riskOnly, searchQuery, sortBy],
+  );
+
+  const visibleIds = React.useMemo(
+    () => visibleRows.map((r) => r.item.orderId),
+    [visibleRows],
+  );
+  const selection = useRowSelection("purchase-queue", visibleIds);
+
+  // Dialogs
+  const [dialog, setDialog] = React.useState<DialogState | null>(null);
+  const [confirmRefund, setConfirmRefund] = React.useState(false);
+  const [inspectRow, setInspectRow] =
+    React.useState<EnrichedPurchaseQueueRow | null>(null);
+
+  const closeDialog = React.useCallback(() => {
     setDialog(null);
     setConfirmRefund(false);
-    setSubmitting(false);
   }, []);
 
-  /* ----- Action handlers ----- */
+  const assignableProducts = React.useMemo(() => {
+    const base = challengeTypes.map((ct) => ({
+      id: ct.id,
+      name: ct.name,
+      description: ct.description,
+      source: "Core" as const,
+    }));
+    const wizard = publishedTemplates.map((t) => ({
+      id: t.id,
+      name: t.name,
+      description: t.description || "Published from Challenge Wizard",
+      source: "Wizard" as const,
+    }));
+    return [...wizard, ...base];
+  }, [publishedTemplates]);
 
-  const handleAssignProduct = (record: PurchaseRecord, product: { id: string; name: string }) => {
-    setSubmitting(true);
-    assignProduct(record, product);
+  /* ---------------- Handlers ---------------- */
+
+  const handleAssignProduct = (
+    record: PurchaseRecord,
+    product: { id: string; name: string },
+  ) => {
+    if (!canManage) return;
+    assignProduct(record, product, actorName);
     toast({
       title: "Product assigned",
-      description: `#${record.orderId} → ${product.name} (${record.traderName})`,
+      description: `#${record.orderId} → ${product.name}`,
     });
     closeDialog();
   };
 
   const handleTriggerProvisioning = (record: PurchaseRecord) => {
-    setSubmitting(true);
-    triggerProvisioning(record);
+    if (!canManage) return;
+    triggerProvisioning(record, actorName);
     toast({
-      title: "Provisioning started",
-      description: `#${record.orderId} provisioning started (${record.traderName})`,
+      title: "Provisioning triggered",
+      description: `#${record.orderId} dispatched for ${record.traderName}.`,
     });
+  };
+
+  const handleBulkProvisionClean = () => {
+    if (!canManage) return;
+    const selected = visibleRows.filter((r) =>
+      selection.selectedIds.has(r.item.orderId),
+    );
+    const clean = selected.filter((r) => r.readyForProvisioning);
+    const skipped = selected.length - clean.length;
+    clean.forEach((r) => triggerProvisioning(r.item, actorName));
+    selection.clear();
+    toast({
+      title: `Provisioned ${clean.length} clean order(s)`,
+      description:
+        skipped > 0
+          ? `Skipped ${skipped} order(s) blocked by risk flags, holds, or status.`
+          : "All selected orders dispatched.",
+    });
+  };
+
+  const handleSubmitHold = () => {
+    if (!dialog || dialog.kind !== "hold" || !canManage) return;
+    const err = validateQueueAuditReason(dialog.holdReason ?? "");
+    if (err) {
+      setDialog({ ...dialog, error: err });
+      return;
+    }
+    if (dialog.targets.length === 1) {
+      const t = dialog.targets[0];
+      placePurchaseOnHold(t.orderId, t.traderName, dialog.holdReason!, actorName);
+      toast({ title: `Placed #${t.orderId} on compliance hold` });
+    } else {
+      bulkPlacePurchasesOnHold(
+        dialog.targets.map((t) => ({
+          orderId: t.orderId,
+          traderName: t.traderName,
+        })),
+        dialog.holdReason!,
+        actorName,
+      );
+      toast({
+        title: `Placed ${dialog.targets.length} orders on compliance hold`,
+      });
+    }
+    selection.clear();
     closeDialog();
   };
 
-  const handleRefund = (record: PurchaseRecord, reason: string) => {
-    setSubmitting(true);
-    refundPurchase(record, reason);
+  const handleSubmitRefund = () => {
+    if (!dialog || dialog.kind !== "refund" || !canManage) return;
+    const t = dialog.targets[0];
+    refundPurchase(t, dialog.refundReason ?? "", actorName);
     toast({
       title: "Purchase refunded",
-      description: `#${record.orderId} refunded ${formatCurrency(record.amount, record.currency)}`,
+      description: `#${t.orderId} refunded ${formatCurrency(t.amount, t.currency)}`,
     });
     closeDialog();
   };
 
-  const handleContact = (record: PurchaseRecord, subject: string, body: string) => {
-    setSubmitting(true);
-    contactTrader(record, subject, body);
+  const handleSubmitContact = () => {
+    if (!dialog || dialog.kind !== "contact" || !canManage) return;
+    if (!dialog.subject?.trim() || !dialog.body?.trim()) {
+      setDialog({ ...dialog, error: "Subject and message are required." });
+      return;
+    }
+    const t = dialog.targets[0];
+    contactTrader(t, dialog.subject.trim(), dialog.body.trim(), actorName);
     toast({
-      title: "Message sent",
-      description: `#${record.orderId}: ${subject} — trader inbox notified`,
+      title: "Message sent to trader inbox",
+      description: `#${t.orderId}: ${dialog.subject.trim()}`,
     });
     closeDialog();
   };
 
-  /* ----- Render ----- */
+  const handleExportCsv = () => {
+    const rows = buildPurchaseQueueCsvRows(visibleRows);
+    const stamp = new Date().toISOString().slice(0, 10);
+    exportToCsv(`purchase-queue-${stamp}.csv`, rows);
+  };
+
+  /* ---------------- Columns ---------------- */
+
+  const columns: Column<EnrichedPurchaseQueueRow>[] = [
+    {
+      key: "select",
+      header: (
+        <Checkbox
+          checked={selection.isAllSelected(visibleIds) && visibleIds.length > 0}
+          onCheckedChange={() => selection.toggleAll(visibleIds)}
+          aria-label="Select all visible orders"
+        />
+      ),
+      className: "w-10",
+      cell: (row) => (
+        <Checkbox
+          checked={selection.isSelected(row.item.orderId)}
+          onCheckedChange={() => selection.toggle(row.item.orderId)}
+          aria-label={`Select order ${row.item.orderId}`}
+        />
+      ),
+    },
+    {
+      key: "order",
+      header: "Order & Source",
+      cell: (row) => (
+        <div className="space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setInspectRow(row)}
+              className="font-mono text-xs font-semibold hover:underline"
+            >
+              #{row.item.orderId}
+            </button>
+            <Badge variant="outline" className="text-[10px]">
+              {row.item.queueSource}
+            </Badge>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            {new Date(row.item.createdAt).toLocaleString("en-US", {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "trader",
+      header: "Trader & Compliance",
+      cell: (row) => (
+        <div className="space-y-1">
+          <button
+            type="button"
+            onClick={() => setInspectRow(row)}
+            className="font-medium text-foreground hover:underline"
+          >
+            {row.item.traderName}
+          </button>
+          <div className="flex flex-wrap gap-1">
+            <StatusBadge
+              tone={
+                row.kycStatus === "approved"
+                  ? "success"
+                  : row.kycStatus === "rejected"
+                    ? "danger"
+                    : "warning"
+              }
+            >
+              KYC: {row.kycStatus}
+            </StatusBadge>
+            {row.openBreachesCount > 0 && (
+              <StatusBadge tone="danger">
+                {row.openBreachesCount} breach{row.openBreachesCount === 1 ? "" : "es"}
+              </StatusBadge>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "plan",
+      header: "Plan & Payment",
+      cell: (row) => (
+        <div className="space-y-0.5 text-xs">
+          <p className="font-semibold tabular-nums">
+            {formatCurrency(row.item.amount, row.item.currency)}
+          </p>
+          <p className="text-muted-foreground">
+            {row.ops?.assignment?.productName ??
+              row.item.challengeType ??
+              "Unassigned"}
+          </p>
+          <p className="text-[11px] text-muted-foreground">
+            {row.item.method ?? "Payment method unknown"}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: "sla",
+      header: "SLA & Risk Signals",
+      cell: (row) => (
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <StatusBadge
+              tone={
+                row.slaStatus === "breached"
+                  ? "danger"
+                  : row.slaStatus === "warning"
+                    ? "warning"
+                    : "muted"
+              }
+            >
+              <Clock className="me-1 inline h-3 w-3" />
+              {formatAge(row.ageMinutes)}
+            </StatusBadge>
+            {row.riskScore > 0 && (
+              <span className="font-mono text-[10px] text-muted-foreground">
+                risk {row.riskScore}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {row.riskFlags.length === 0 ? (
+              <StatusBadge tone="success">Clean</StatusBadge>
+            ) : (
+              row.riskFlags.map((code) => (
+                <StatusBadge key={code} tone={RISK_FLAG_META[code].severity}>
+                  {RISK_FLAG_META[code].label}
+                </StatusBadge>
+              ))
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: "stage",
+      header: "Stage",
+      cell: (row) => (
+        <div className="space-y-0.5">
+          <StatusBadge tone={stageBadgeTone(row.stage)}>
+            {stageLabel(row.stage)}
+          </StatusBadge>
+          {row.hold && (
+            <p className="max-w-[160px] truncate text-[10px] text-muted-foreground">
+              {row.hold.reason}
+            </p>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: "actions",
+      header: "Controls",
+      className: "text-right",
+      cell: (row) => (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 px-2 text-xs"
+            onClick={() => setInspectRow(row)}
+          >
+            Inspect
+          </Button>
+          {!row.ops?.assignment && row.stage !== "refunded" && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-xs"
+              disabled={!canManage}
+              onClick={() =>
+                setDialog({ kind: "assign", targets: [row.item] })
+              }
+            >
+              <User className="me-1 h-3 w-3" /> Assign
+            </Button>
+          )}
+          {row.stage === "on_hold" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-xs"
+              disabled={!canManage}
+              onClick={() => {
+                releasePurchaseHold(
+                  row.item.orderId,
+                  row.item.traderName,
+                  actorName,
+                );
+                toast({ title: `Released hold on #${row.item.orderId}` });
+              }}
+            >
+              <PlayCircle className="me-1 h-3 w-3" /> Release
+            </Button>
+          ) : (
+            row.stage === "needs_action" && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 px-2 text-xs"
+                disabled={!canManage}
+                onClick={() =>
+                  setDialog({
+                    kind: "hold",
+                    targets: [row.item],
+                    holdReason: "",
+                    error: null,
+                  })
+                }
+              >
+                <PauseCircle className="me-1 h-3 w-3" /> Hold
+              </Button>
+            )
+          )}
+          {row.stage === "needs_action" && (
+            <Button
+              size="sm"
+              className="h-7 px-2 text-xs"
+              disabled={!canManage}
+              onClick={() => handleTriggerProvisioning(row.item)}
+            >
+              <Server className="me-1 h-3 w-3" /> Provision
+            </Button>
+          )}
+          {row.stage !== "refunded" && row.stage !== "provisioned" && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+              disabled={!canManage}
+              onClick={() =>
+                setDialog({
+                  kind: "refund",
+                  targets: [row.item],
+                  refundReason: "",
+                  error: null,
+                })
+              }
+            >
+              Refund
+            </Button>
+          )}
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-7 w-7"
+            disabled={!canManage}
+            title="Contact trader"
+            onClick={() =>
+              setDialog({
+                kind: "contact",
+                targets: [row.item],
+                subject: "",
+                body: "",
+                error: null,
+              })
+            }
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      ),
+    },
+  ];
 
   return (
     <Page>
       <PageHeader
         title="Purchase Queue"
-        description="Challenge purchases awaiting operator action"
+        description="Pre-provisioning fulfillment desk with SLA tracking, compliance holds, risk screening, bulk provisioning, and cross-app trader comms."
         icon={Package}
         actions={
-          <Button size="sm" variant="outline" onClick={() => navigate("abandoned-checkouts")}>
-            <AlertTriangle className="me-1.5 h-3.5 w-3.5 text-amber-600" />
-            Abandoned Checkouts &amp; Recovery
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("provisioning-queue")}
+            >
+              <Server className="me-1.5 h-3.5 w-3.5" /> Provisioning Queue
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("abandoned-checkouts")}
+            >
+              <AlertTriangle className="me-1.5 h-3.5 w-3.5 text-amber-600" />
+              Abandoned Checkouts
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => navigate("purchase-history")}
+            >
+              <History className="me-1.5 h-3.5 w-3.5" /> History
+            </Button>
+            <Button size="sm" variant="outline" onClick={handleExportCsv}>
+              <Download className="me-1.5 h-3.5 w-3.5" /> Export CSV
+            </Button>
+          </div>
         }
       />
-      <PageContent>
-        {/* Live intake context */}
-        <p className="mb-4 text-xs text-muted-foreground">
-          Live portal intake — completed trader challenge purchases appear here automatically for fulfillment.
-        </p>
 
-        {purchases.length === 0 ? (
-          <Card className="border-dashed">
-            <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
-              <ClipboardList className="h-8 w-8 text-muted-foreground" />
-              <p className="text-sm font-medium text-muted-foreground">
-                No pending purchases
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Challenge purchases from traders will appear here when they complete checkout.
-              </p>
+      <PageContent className="space-y-4">
+        {!canManage && (
+          <Card className="border-amber-500/40 bg-amber-500/5">
+            <CardContent className="flex items-center gap-2.5 py-3 text-xs text-muted-foreground">
+              <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+              Read-only access: assigning products, placing holds, triggering provisioning, or issuing refunds requires{" "}
+              <code className="rounded bg-muted px-1 py-0.5 text-foreground">
+                challenge.update
+              </code>
+              .
             </CardContent>
           </Card>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {purchases.map((record) => {
-              const ops = allOps[record.orderId];
-              const hasAssignment = !!ops?.assignment;
-              const hasRefund = !!ops?.refund;
-              const hasProvisioning = !!ops?.provisioning;
-              const contactCount = ops?.contacts?.length ?? 0;
-
-              return (
-                <Card key={record.id} className={hasRefund ? "border-red-500/30" : ""}>
-                  <CardContent className="p-4">
-                    {/* Header row */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="rounded-lg bg-muted p-2">
-                          <Package className="h-4 w-4 text-muted-foreground" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <h3 className="text-sm font-semibold">
-                              {record.traderName}
-                            </h3>
-                            <Badge variant="outline" className="text-[10px]">
-                              #{record.orderId}
-                            </Badge>
-                            {hasRefund && (
-                              <Badge variant="destructive" className="text-[10px]">
-                                Refunded
-                              </Badge>
-                            )}
-                          </div>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {formatCurrency(record.amount, record.currency)} ·{" "}
-                            {record.challengeType ?? "Challenge"} ·{" "}
-                            {record.method ?? "Payment method unknown"}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="text-end text-xs text-muted-foreground">
-                        <p>{new Date(record.createdAt).toLocaleDateString()}</p>
-                        <p>{new Date(record.createdAt).toLocaleTimeString()}</p>
-                      </div>
-                    </div>
-
-                    {/* Ops state badges */}
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {hasAssignment ? (
-                        <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-700 dark:text-emerald-400">
-                          Product: {ops?.assignment?.productName}
-                        </Badge>
-                      ) : null}
-                      {hasProvisioning ? (
-                        <Badge variant="outline" className="text-[10px] border-blue-500/30 text-blue-700 dark:text-blue-400">
-                          Provisioning triggered
-                        </Badge>
-                      ) : null}
-                      {contactCount > 0 ? (
-                        <Badge variant="outline" className="text-[10px]">
-                          {contactCount} contact{contactCount === 1 ? "" : "s"}
-                        </Badge>
-                      ) : null}
-                    </div>
-
-                    {/* Action buttons */}
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {!hasAssignment && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            setDialog({ kind: "assign", record })
-                          }
-                        >
-                          <User className="me-1 h-3 w-3" />
-                          Assign product
-                        </Button>
-                      )}
-                      {!hasProvisioning && !hasRefund && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() =>
-                            setDialog({ kind: "refund", record })
-                          }
-                        >
-                          <CreditCard className="me-1 h-3 w-3" />
-                          Refund
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          setDialog({ kind: "contact", record })
-                        }
-                      >
-                        <MessageSquare className="me-1 h-3 w-3" />
-                        Contact trader
-                      </Button>
-                      {!hasProvisioning && (
-                        <Button
-                          size="sm"
-                          variant="default"
-                          onClick={() => handleTriggerProvisioning(record)}
-                          disabled={hasRefund}
-                        >
-                          <Server className="me-1 h-3 w-3" />
-                          Trigger provisioning
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => navigate("purchase-history")}
-                      >
-                        <ArrowRight className="me-1 h-3 w-3" />
-                        View history
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
         )}
 
-        {/* Info footer */}
-        <p className="mt-4 text-xs text-muted-foreground">
-          Operator actions write to the shared purchase-ops store and emit lifecycle events
-          that the trader app consumes (purchase history, invoice status, inbox messages).
-          Every action is logged to the audit trail.
+        {/* 4-Card KPI Strip */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard
+            label="Needs Fulfillment"
+            value={String(kpis.needsActionCount)}
+            deltaLabel={`${kpis.provisionedCount} provisioned · ${kpis.refundedCount} refunded`}
+            icon={Package}
+            tone="info"
+          />
+          <MetricCard
+            label="Pending Queue Value"
+            value={formatCurrency(kpis.pendingGrossValueUsd, currency)}
+            deltaLabel="Across open & held orders"
+            icon={DollarSign}
+          />
+          <MetricCard
+            label="SLA Breaches (>60m)"
+            value={String(kpis.slaBreachedCount)}
+            deltaLabel="Open orders awaiting > 1h"
+            icon={Clock}
+            tone={kpis.slaBreachedCount > 0 ? "warning" : "positive"}
+          />
+          <MetricCard
+            label="Risk Flagged / On Hold"
+            value={`${kpis.riskFlaggedCount} flagged`}
+            deltaLabel={`${kpis.onHoldCount} on compliance hold`}
+            icon={ShieldAlert}
+            tone={
+              kpis.riskFlaggedCount > 0 || kpis.onHoldCount > 0
+                ? "warning"
+                : "positive"
+            }
+          />
+        </div>
+
+        {/* Filter, Search, Sort & Bulk Toolbar */}
+        <Card>
+          <CardContent className="space-y-4 pt-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative w-full lg:max-w-xs">
+                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search order, trader, plan, method…"
+                  className="pl-8"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap gap-1">
+                  {(
+                    [
+                      { id: "all", label: `All (${kpis.totalCount})` },
+                      {
+                        id: "needs_action",
+                        label: `Needs Action (${kpis.needsActionCount})`,
+                      },
+                      { id: "on_hold", label: `On Hold (${kpis.onHoldCount})` },
+                      {
+                        id: "provisioned",
+                        label: `Provisioned (${kpis.provisionedCount})`,
+                      },
+                      {
+                        id: "refunded",
+                        label: `Refunded (${kpis.refundedCount})`,
+                      },
+                    ] as const
+                  ).map((pill) => (
+                    <Button
+                      key={pill.id}
+                      size="sm"
+                      variant={stageFilter === pill.id ? "default" : "outline"}
+                      className="h-8 text-xs"
+                      onClick={() => setStageFilter(pill.id)}
+                    >
+                      {pill.label}
+                    </Button>
+                  ))}
+                </div>
+
+                <Button
+                  size="sm"
+                  variant={riskOnly ? "destructive" : "outline"}
+                  className="h-8 gap-1 text-xs"
+                  onClick={() => setRiskOnly((v) => !v)}
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" /> Risk Only
+                </Button>
+
+                <Select
+                  value={sortBy}
+                  onValueChange={(v) =>
+                    setSortBy(
+                      v as "sla_oldest" | "amount_desc" | "risk_desc",
+                    )
+                  }
+                >
+                  <SelectTrigger className="h-8 w-40 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sla_oldest">SLA Oldest First</SelectItem>
+                    <SelectItem value="amount_desc">Highest Value</SelectItem>
+                    <SelectItem value="risk_desc">Highest Risk Score</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {selection.count > 0 && (
+              <BulkActionsBar
+                count={selection.count}
+                total={visibleIds.length}
+                onClear={selection.clear}
+              >
+                <Button
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  disabled={!canManage}
+                  onClick={handleBulkProvisionClean}
+                >
+                  <Server className="h-3.5 w-3.5" /> Bulk Provision Clean
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1 text-xs"
+                  disabled={!canManage}
+                  onClick={() => {
+                    const targets = visibleRows
+                      .filter((r) => selection.selectedIds.has(r.item.orderId))
+                      .map((r) => r.item);
+                    setDialog({
+                      kind: "hold",
+                      targets,
+                      holdReason: "",
+                      error: null,
+                    });
+                  }}
+                >
+                  <PauseCircle className="h-3.5 w-3.5" /> Bulk Place on Hold
+                </Button>
+              </BulkActionsBar>
+            )}
+
+            <DataTable
+              columns={columns}
+              data={visibleRows}
+              rowKey={(r) => r.item.orderId}
+              emptyTitle="No matching purchase orders"
+              emptyDescription="Adjust stage, risk, or search filters to view orders."
+            />
+          </CardContent>
+        </Card>
+
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <ClipboardList className="h-3.5 w-3.5" />
+          Actions write to the shared <code>purchase-ops</code> and{" "}
+          <code>purchase-queue-holds</code> stores, emit cross-app lifecycle events, and log to the global audit trail.
         </p>
       </PageContent>
 
-      {/* ----- Dialogs ----- */}
+      {/* Order Fulfillment Inspector Dialog */}
+      <Dialog
+        open={Boolean(inspectRow)}
+        onOpenChange={(open) => !open && setInspectRow(null)}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {inspectRow && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center justify-between gap-2">
+                  <span className="font-mono">
+                    Order #{inspectRow.item.orderId}
+                  </span>
+                  <StatusBadge tone={stageBadgeTone(inspectRow.stage)}>
+                    {stageLabel(inspectRow.stage)}
+                  </StatusBadge>
+                </DialogTitle>
+                <DialogDescription>
+                  {inspectRow.item.traderName} ·{" "}
+                  {formatCurrency(
+                    inspectRow.item.amount,
+                    inspectRow.item.currency,
+                  )}{" "}
+                  · {inspectRow.item.method ?? "Unknown rail"}
+                </DialogDescription>
+              </DialogHeader>
 
-      {/* Assign product dialog */}
+              <div className="space-y-3 text-xs">
+                <div className="rounded-lg border bg-muted/20 p-3 space-y-2">
+                  <p className="font-semibold text-foreground">
+                    Pre-Provisioning Checklist
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <span className="flex items-center gap-1.5">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      Payment verified
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {inspectRow.ops?.assignment ||
+                      inspectRow.item.challengeType ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                      )}
+                      Product mapped
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {inspectRow.kycStatus === "approved" ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                      )}
+                      KYC: {inspectRow.kycStatus}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      {inspectRow.openBreachesCount === 0 ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      ) : (
+                        <ShieldAlert className="h-3.5 w-3.5 text-destructive" />
+                      )}
+                      {inspectRow.openBreachesCount} open breach(es)
+                    </span>
+                  </div>
+                </div>
+
+                {inspectRow.hold && (
+                  <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-amber-900 dark:text-amber-200">
+                    <p className="font-semibold">Compliance Hold Active</p>
+                    <p className="mt-0.5">{inspectRow.hold.reason}</p>
+                    <p className="mt-1 text-[10px] opacity-80">
+                      Held by {inspectRow.hold.heldBy}
+                    </p>
+                  </div>
+                )}
+
+                {inspectRow.ops?.contacts?.length ? (
+                  <div className="space-y-1">
+                    <p className="font-semibold text-muted-foreground">
+                      Trader Communications ({inspectRow.ops.contacts.length})
+                    </p>
+                    {inspectRow.ops.contacts.map((c, idx) => (
+                      <div key={idx} className="rounded-md border p-2">
+                        <p className="font-medium">{c.subject}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          Sent by {c.by}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+
+              <DialogFooter className="flex-wrap gap-2">
+                <Button variant="outline" onClick={() => setInspectRow(null)}>
+                  Close
+                </Button>
+                {inspectRow.stage === "needs_action" && (
+                  <Button
+                    disabled={!canManage}
+                    onClick={() => {
+                      handleTriggerProvisioning(inspectRow.item);
+                      setInspectRow(null);
+                    }}
+                  >
+                    <Server className="me-1.5 h-3.5 w-3.5" /> Trigger Provisioning
+                  </Button>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Assign Challenge Product Dialog */}
       {dialog?.kind === "assign" && (
         <Dialog open onOpenChange={closeDialog}>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-h-[82vh] max-w-md overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Assign challenge product</DialogTitle>
+              <DialogTitle>Assign Challenge Product</DialogTitle>
               <DialogDescription>
-                Select the product to assign to order #{dialog.record.orderId} for{" "}
-                {dialog.record.traderName}.
+                Map order #{dialog.targets[0].orderId} (
+                {dialog.targets[0].traderName}) to a challenge SKU.
               </DialogDescription>
             </DialogHeader>
             <div className="flex flex-col gap-2">
-              {challengeTypes.map((ct) => (
+              {assignableProducts.map((ct) => (
                 <button
                   key={ct.id}
                   type="button"
-                  disabled={submitting}
-                  onClick={() =>
-                    handleAssignProduct(dialog.record, {
-                      id: ct.id,
-                      name: ct.name,
-                    })
-                  }
-                  className="flex items-center gap-3 rounded-lg border p-3 text-start transition-colors hover:bg-muted disabled:opacity-50"
+                  onClick={() => handleAssignProduct(dialog.targets[0], ct)}
+                  className="flex items-center gap-3 rounded-lg border p-3 text-start transition-colors hover:bg-muted"
                 >
                   <div className="rounded-md bg-muted p-1.5">
                     <Package className="h-3.5 w-3.5 text-muted-foreground" />
                   </div>
                   <div className="flex-1">
-                    <p className="text-sm font-medium">{ct.name}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-sm font-medium">{ct.name}</p>
+                      <Badge variant="secondary" className="text-[10px]">
+                        {ct.source}
+                      </Badge>
+                    </div>
                     <p className="text-xs text-muted-foreground">
                       {ct.description}
                     </p>
@@ -343,7 +1002,7 @@ export function PurchaseQueuePage() {
               ))}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={closeDialog} disabled={submitting}>
+              <Button variant="outline" onClick={closeDialog}>
                 Cancel
               </Button>
             </DialogFooter>
@@ -351,67 +1010,126 @@ export function PurchaseQueuePage() {
         </Dialog>
       )}
 
-      {/* Refund dialog */}
+      {/* Compliance Hold Dialog (Single or Bulk) */}
+      {dialog?.kind === "hold" && (
+        <Dialog open onOpenChange={closeDialog}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2 text-amber-700 dark:text-amber-400">
+                <PauseCircle className="h-5 w-5" />
+                Place{" "}
+                {dialog.targets.length === 1
+                  ? `#${dialog.targets[0].orderId}`
+                  : `${dialog.targets.length} Orders`}{" "}
+                on Hold
+              </DialogTitle>
+              <DialogDescription>
+                Held orders are skipped by Bulk Provision Clean until compliance releases the hold.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {HOLD_REASON_PRESETS.map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={() =>
+                      setDialog({
+                        ...dialog,
+                        holdReason: preset,
+                        error: null,
+                      })
+                    }
+                  >
+                    {preset}
+                  </Button>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <Label>Hold Reason (min 8 chars)</Label>
+                <Textarea
+                  rows={3}
+                  value={dialog.holdReason ?? ""}
+                  onChange={(e) =>
+                    setDialog({
+                      ...dialog,
+                      holdReason: e.target.value,
+                      error: null,
+                    })
+                  }
+                  placeholder="Describe compliance or payment check required…"
+                />
+                {dialog.error && (
+                  <p className="text-xs text-destructive">{dialog.error}</p>
+                )}
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={closeDialog}>
+                Cancel
+              </Button>
+              <Button onClick={handleSubmitHold}>Confirm Hold</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+
+      {/* Two-Step Refund Dialog */}
       {dialog?.kind === "refund" && !confirmRefund && (
         <Dialog open onOpenChange={closeDialog}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Refund purchase</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-destructive" />
+                Refund Purchase #{dialog.targets[0].orderId}
+              </DialogTitle>
               <DialogDescription>
-                Refund #{dialog.record.orderId} —{" "}
-                {formatCurrency(dialog.record.amount, dialog.record.currency)}{" "}
-                to {dialog.record.traderName}.
+                {formatCurrency(
+                  dialog.targets[0].amount,
+                  dialog.targets[0].currency,
+                )}{" "}
+                to {dialog.targets[0].traderName}.
               </DialogDescription>
             </DialogHeader>
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium">
-                  Reason for refund
-                </label>
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <Label>Refund Reason (min 8 chars)</Label>
                 <Textarea
-                  placeholder="Enter reason for the refund..."
+                  rows={3}
                   value={dialog.refundReason ?? ""}
                   onChange={(e) =>
                     setDialog({
                       ...dialog,
                       refundReason: e.target.value,
+                      error: null,
                     })
                   }
-                  disabled={submitting}
-                  className="min-h-[80px]"
+                  placeholder="Enter permanent audit reason…"
                 />
-              </div>
-              <div className="rounded-md border border-amber-500/30 bg-amber-50 p-3 dark:bg-amber-950/20">
-                <div className="flex items-start gap-2">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <div className="text-xs text-amber-800 dark:text-amber-300">
-                    <p className="font-medium">This action is permanent</p>
-                    <p className="mt-0.5">
-                      The refund will be recorded and a lifecycle event emitted.
-                      The trader will see the refund in their purchase history and inbox.
-                    </p>
-                  </div>
-                </div>
+                {dialog.error && (
+                  <p className="text-xs text-destructive">{dialog.error}</p>
+                )}
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={closeDialog} disabled={submitting}>
+              <Button variant="outline" onClick={closeDialog}>
                 Cancel
               </Button>
               <Button
                 variant="destructive"
                 onClick={() => {
-                  if (!dialog.refundReason?.trim()) {
-                    toast({
-                      title: "Reason required",
-                      description: "Please enter a reason for the refund.",
-                      variant: "destructive",
-                    });
+                  const err = validateQueueAuditReason(
+                    dialog.refundReason ?? "",
+                  );
+                  if (err) {
+                    setDialog({ ...dialog, error: err });
                     return;
                   }
                   setConfirmRefund(true);
                 }}
-                disabled={submitting}
               >
                 Continue
               </Button>
@@ -420,127 +1138,107 @@ export function PurchaseQueuePage() {
         </Dialog>
       )}
 
-      {/* Refund confirmation dialog (two-step) */}
       {dialog?.kind === "refund" && confirmRefund && (
         <Dialog open onOpenChange={closeDialog}>
           <DialogContent className="max-w-sm">
             <DialogHeader>
-              <DialogTitle className="flex items-center gap-2 text-red-600">
-                <AlertTriangle className="h-5 w-5" />
-                Confirm refund
+              <DialogTitle className="flex items-center gap-2 text-destructive">
+                <AlertTriangle className="h-5 w-5" /> Confirm Permanent Refund
               </DialogTitle>
               <DialogDescription>
-                Are you sure you want to refund order #{dialog.record.orderId}?
+                Refund #{dialog.targets[0].orderId} for{" "}
+                <strong>
+                  {formatCurrency(
+                    dialog.targets[0].amount,
+                    dialog.targets[0].currency,
+                  )}
+                </strong>
+                ?
               </DialogDescription>
             </DialogHeader>
-            <div className="rounded-md bg-red-50 p-3 dark:bg-red-950/20">
-              <p className="text-sm font-medium">
-                {formatCurrency(dialog.record.amount, dialog.record.currency)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                to {dialog.record.traderName}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Reason: {dialog.refundReason}
-              </p>
-            </div>
+            <p className="rounded-md bg-destructive/10 p-2.5 text-xs text-destructive">
+              Reason: {dialog.refundReason}
+            </p>
             <DialogFooter>
               <Button
                 variant="outline"
-                onClick={() => {
-                  setConfirmRefund(false);
-                  setDialog({
-                    ...dialog,
-                    refundReason: "",
-                  });
-                }}
-                disabled={submitting}
+                onClick={() => setConfirmRefund(false)}
               >
-                Go back
+                Back
               </Button>
-              <Button
-                variant="destructive"
-                onClick={() => handleRefund(dialog.record, dialog.refundReason ?? "")}
-                disabled={submitting}
-              >
-                Confirm refund
+              <Button variant="destructive" onClick={handleSubmitRefund}>
+                Confirm Refund
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       )}
 
-      {/* Contact trader dialog */}
+      {/* Contact Trader Dialog (Proper Input + Canned Templates) */}
       {dialog?.kind === "contact" && (
         <Dialog open onOpenChange={closeDialog}>
           <DialogContent className="max-w-md">
             <DialogHeader>
-              <DialogTitle>Contact trader</DialogTitle>
+              <DialogTitle>Contact Trader</DialogTitle>
               <DialogDescription>
-                Send a message to {dialog.record.traderName} about order #
-                {dialog.record.orderId}.
+                Send an inbox message to {dialog.targets[0].traderName} regarding
+                #{dialog.targets[0].orderId}.
               </DialogDescription>
             </DialogHeader>
-            <div className="flex flex-col gap-3">
-              <div>
-                <label className="mb-1.5 block text-sm font-medium">
-                  Subject
-                </label>
-                <Textarea
-                  placeholder="Subject line..."
+            <div className="space-y-3">
+              <div className="flex flex-wrap gap-1.5">
+                {CONTACT_TEMPLATES.map((tpl) => (
+                  <Button
+                    key={tpl.id}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-[11px]"
+                    onClick={() =>
+                      setDialog({
+                        ...dialog,
+                        subject: tpl.subject,
+                        body: tpl.body,
+                        error: null,
+                      })
+                    }
+                  >
+                    {tpl.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pq-contact-subject">Subject</Label>
+                <Input
+                  id="pq-contact-subject"
                   value={dialog.subject ?? ""}
                   onChange={(e) =>
-                    setDialog({
-                      ...dialog,
-                      subject: e.target.value,
-                    })
+                    setDialog({ ...dialog, subject: e.target.value, error: null })
                   }
-                  disabled={submitting}
-                  className="min-h-[40px]"
+                  placeholder="Subject line…"
                 />
               </div>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium">
-                  Message
-                </label>
+              <div className="space-y-1">
+                <Label htmlFor="pq-contact-body">Message</Label>
                 <Textarea
-                  placeholder="Message body..."
+                  id="pq-contact-body"
+                  rows={4}
                   value={dialog.body ?? ""}
                   onChange={(e) =>
-                    setDialog({
-                      ...dialog,
-                      body: e.target.value,
-                    })
+                    setDialog({ ...dialog, body: e.target.value, error: null })
                   }
-                  disabled={submitting}
-                  className="min-h-[100px]"
+                  placeholder="Message body…"
                 />
               </div>
+              {dialog.error && (
+                <p className="text-xs text-destructive">{dialog.error}</p>
+              )}
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={closeDialog} disabled={submitting}>
+              <Button variant="outline" onClick={closeDialog}>
                 Cancel
               </Button>
-              <Button
-                onClick={() => {
-                  if (!dialog.subject?.trim() || !dialog.body?.trim()) {
-                    toast({
-                      title: "Missing fields",
-                      description: "Please fill in both subject and message.",
-                      variant: "destructive",
-                    });
-                    return;
-                  }
-                  handleContact(
-                    dialog.record,
-                    dialog.subject ?? "",
-                    dialog.body ?? "",
-                  );
-                }}
-                disabled={submitting}
-              >
-                Send message
-              </Button>
+              <Button onClick={handleSubmitContact}>Send Message</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
