@@ -1,388 +1,290 @@
 "use client";
 
-/**
- * Risk Statistics Page — challenge payout statistics per challenge type,
- * country, and account-size band (spec section 28 — Risk Analysis view).
- *
- * Three tabs:
- *   1. Challenge Stats — per-challenge-type revenue, payouts, profit margin,
- *      payout count, and funded accounts (derived from challenges + payouts).
- *   2. Country-Wise   — traders grouped by country.
- *   3. Account Size   — traders grouped by account balance ranges.
- *
- * Each tab has its own date range selector and CSV export button. The KPI
- * row at the top aggregates across all three lenses so operators always
- * see the headline numbers first.
- */
-
 import { useMemo, useState } from "react";
-import { usePlatform } from "@/lib/platform/platform-context";
-import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
 import {
+  Activity,
+  AlertTriangle,
+  ArrowUpRight,
+  DollarSign,
+  Download,
+  Globe,
+  Lock,
+  Ruler,
+  Settings2,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Wallet,
+} from "lucide-react";
+import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { DataTable, type Column } from "@/components/platform/data-table";
+import { StatusBadge, formatCurrency, formatCompact } from "@/components/platform/status";
+import { BarSeries, LineSeries, AreaSeries } from "@/components/platform/charts";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { toast } from "@/hooks/use-toast";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import {
+  getTenantAccounts,
+  getTenantBreaches,
   getTenantChallenges,
   getTenantPayouts,
   getTenantTraders,
 } from "@/lib/platform/mock-data";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { DataTable, type Column } from "@/components/platform/data-table";
-import { formatCurrency, formatCompact } from "@/components/platform/status";
-import { BarSeries, LineSeries, AreaSeries } from "@/components/platform/charts";
-import { exportToCsv } from "@/lib/platform/export-utils";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { makeTermResolver, plural, resolveTermsInString } from "@/lib/platform/terminology";
+import { effectiveBreachStatus, useBreachVersion } from "../breach-store";
 import {
-  ShieldCheck,
-  DollarSign,
-  Wallet,
-  TrendingUp,
-  Users,
-  Globe,
-  Ruler,
-  Activity,
-  AlertTriangle,
-  Download,
-} from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-const DATE_RANGES: Record<string, number> = {
-  "30d": 30 * 24 * 60 * 60 * 1000,
-  "90d": 90 * 24 * 60 * 60 * 1000,
-  "1y": 365 * 24 * 60 * 60 * 1000,
-  all: 0,
-};
-
-interface ChallengeRow {
-  challengeType: string;
-  revenue: number;
-  totalPayouts: number;
-  profitMargin: number;
-  payoutCount: number;
-  fundedAccounts: number;
-}
-
-interface CountryRow {
-  country: string;
-  traders: number;
-  funded: number;
-  breached: number;
-  revenue: number;
-}
-
-interface SizeRow {
-  range: string;
-  accounts: number;
-  funded: number;
-  breached: number;
-  revenue: number;
-}
-
-/** Account balance ranges (in account currency). */
-const SIZE_BANDS: { label: string; min: number; max: number }[] = [
-  { label: "< $10k", min: 0, max: 10_000 },
-  { label: "$10k–$25k", min: 10_000, max: 25_000 },
-  { label: "$25k–$50k", min: 25_000, max: 50_000 },
-  { label: "$50k–$100k", min: 50_000, max: 100_000 },
-  { label: "$100k+", min: 100_000, max: Infinity },
-];
+  DEFAULT_RISK_STATS_BENCHMARKS,
+  buildRiskStatisticsCsvRows,
+  computeRiskStatisticsReport,
+  simulateActuarialStress,
+  type ChallengeStatRow,
+  type CountryStatRow,
+  type RiskStatsBenchmarkConfig,
+  type RiskStatsDateRange,
+  type SizeBandStatRow,
+} from "../risk-statistics-logic";
+import {
+  resetRiskStatsBenchmarks,
+  updateRiskStatsBenchmarks,
+  useRiskStatisticsOpsState,
+} from "../risk-statistics-ops-store";
 
 export function RiskStatisticsPage() {
-  const { runtime, tenant } = usePlatform();
+  const { runtime, tenant, user, navigate } = usePlatform();
   const term = makeTermResolver(tenant);
   const tid = runtime.tenant?.id ?? "platform";
   const currency = runtime.tenant?.currency ?? "USD";
+  const canConfigure = hasPermission(user, "risk.configure");
+  const actorLabel = user.name || user.email || "operator";
 
-  const [tab, setTab] = useState("challenge");
-  const [range, setRange] = useState<string>("all");
+  const breachVersion = useBreachVersion();
+  const ops = useRiskStatisticsOpsState();
 
-  // All tenant datasets — memoised once.
+  const [tab, setTab] = useState<"challenge" | "country" | "size" | "funnel">("challenge");
+  const [range, setRange] = useState<RiskStatsDateRange>("all");
+
+  // 2-Lever Actuarial Stress Simulator
+  const [salesDropPct, setSalesDropPct] = useState(0);
+  const [payoutSurgePct, setPayoutSurgePct] = useState(0);
+
+  // Benchmarks Dialog
+  const [benchmarksOpen, setBenchmarksOpen] = useState(false);
+  const [draftBenchmarks, setDraftBenchmarks] =
+    useState<RiskStatsBenchmarkConfig>(ops.benchmarks);
+
   const challenges = useMemo(() => getTenantChallenges(tid), [tid]);
   const payouts = useMemo(() => getTenantPayouts(tid), [tid]);
   const traders = useMemo(() => getTenantTraders(tid), [tid]);
+  const accounts = useMemo(() => getTenantAccounts(tid), [tid]);
+  const breaches = useMemo(() => {
+    void breachVersion;
+    return getTenantBreaches(tid).map((b) => ({
+      ...b,
+      status: effectiveBreachStatus(b),
+    }));
+  }, [tid, breachVersion]);
 
-  // Filter by date range — payouts carry timestamps.
-  const cutoff = useMemo(() => Date.now() - (DATE_RANGES[range] ?? 0), [range]);
-  const rangedPayouts = useMemo(
-    () => payouts.filter((p) => new Date(p.createdAt).getTime() >= cutoff),
-    [payouts, cutoff],
+  const report = useMemo(
+    () =>
+      computeRiskStatisticsReport({
+        challenges,
+        payouts,
+        traders,
+        accounts,
+        breaches,
+        range,
+        benchmarks: ops.benchmarks,
+      }),
+    [challenges, payouts, traders, accounts, breaches, range, ops.benchmarks],
   );
 
-  // ---- Challenge Stats (group by challenge name) ----
-  const challengeRows = useMemo<ChallengeRow[]>(() => {
-    const groups = new Map<string, ChallengeRow>();
-    for (const c of challenges) {
-      const key = c.name || "Unknown";
-      if (!groups.has(key)) {
-        groups.set(key, {
-          challengeType: key,
-          revenue: 0,
-          totalPayouts: 0,
-          profitMargin: 0,
-          payoutCount: 0,
-          fundedAccounts: 0,
-        });
-      }
-      const row = groups.get(key)!;
-      // Revenue = accountSize * 0.02 (entry fee approximation)
-      row.revenue += Math.round(c.accountSize * 0.02);
-      if (c.phase === "funded" || c.status === "funded") row.fundedAccounts += 1;
-    }
-    // Aggregate payouts per challenge name (by trader).
-    for (const p of rangedPayouts) {
-      // Find a challenge that matches this trader.
-      const chal = challenges.find((c) => c.traderId === p.traderId);
-      if (!chal) continue;
-      const row = groups.get(chal.name);
-      if (!row) continue;
-      row.totalPayouts += p.amount;
-      row.payoutCount += 1;
-    }
-    for (const row of groups.values()) {
-      row.profitMargin = row.revenue > 0 ? Math.round(((row.revenue - row.totalPayouts) / row.revenue) * 1000) / 10 : 0;
-    }
-    return Array.from(groups.values());
-  }, [challenges, rangedPayouts]);
-
-  // ---- Country-Wise ----
-  const countryRows = useMemo<CountryRow[]>(() => {
-    const groups = new Map<string, CountryRow>();
-    for (const t of traders) {
-      if (!groups.has(t.country)) {
-        groups.set(t.country, { country: t.country, traders: 0, funded: 0, breached: 0, revenue: 0 });
-      }
-      const row = groups.get(t.country)!;
-      row.traders += 1;
-      if (t.challengePhase === "funded") row.funded += 1;
-      if (t.status === "breached") row.breached += 1;
-    }
-    // Revenue per trader = ~$200 baseline (entry-fee approximation).
-    for (const row of groups.values()) {
-      row.revenue = row.traders * 200;
-    }
-    return Array.from(groups.values()).sort((a, b) => b.traders - a.traders);
-  }, [traders]);
-
-  // ---- Account Size ----
-  const sizeRows = useMemo<SizeRow[]>(() => {
-    const rows: SizeRow[] = SIZE_BANDS.map((b) => ({
-      range: b.label,
-      accounts: 0,
-      funded: 0,
-      breached: 0,
-      revenue: 0,
-    }));
-    for (const t of traders) {
-      const bandIdx = SIZE_BANDS.findIndex((b) => t.accountBalance >= b.min && t.accountBalance < b.max);
-      if (bandIdx < 0) continue;
-      const row = rows[bandIdx];
-      row.accounts += 1;
-      if (t.challengePhase === "funded") row.funded += 1;
-      if (t.status === "breached") row.breached += 1;
-      row.revenue += Math.round(t.accountBalance * 0.02);
-    }
-    return rows;
-  }, [traders]);
-
-  // ---- Chart data (audit #1 — visual trend analysis) ----
-  const profitTrend = useMemo(() => {
-    const byWeek = new Map<string, { amount: number; count: number }>();
-    for (const p of rangedPayouts) {
-      const d = new Date(p.createdAt);
-      const w = new Date(d); w.setDate(d.getDate() - d.getDay());
-      const key = w.toISOString().slice(0, 10);
-      const cur = byWeek.get(key) ?? { amount: 0, count: 0 };
-      cur.amount += p.amount; cur.count += 1;
-      byWeek.set(key, cur);
-    }
-    return Array.from(byWeek.entries()).sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, v]) => ({
-      label: new Date(date).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
-      payout: Math.round(v.amount),
-    }));
-  }, [rangedPayouts]);
+  const stress = useMemo(
+    () =>
+      simulateActuarialStress(
+        report.totalRevenueUsd,
+        report.totalDisbursedPayoutsUsd,
+        salesDropPct,
+        payoutSurgePct,
+      ),
+    [report.totalRevenueUsd, report.totalDisbursedPayoutsUsd, salesDropPct, payoutSurgePct],
+  );
 
   const countryBarData = useMemo(
-    () => countryRows.map((r) => ({ country: r.country, revenue: r.revenue }))
-      .sort((a, b) => b.revenue - a.revenue).slice(0, 8),
-    [countryRows],
+    () =>
+      [...report.countryRows]
+        .sort((a, b) => b.revenueUsd - a.revenueUsd)
+        .slice(0, 8)
+        .map((r) => ({ country: r.country, revenue: r.revenueUsd })),
+    [report.countryRows],
   );
 
   const sizeAreaData = useMemo(
-    () => sizeRows.map((r) => ({ range: r.range, funded: r.funded, revenue: r.revenue })),
-    [sizeRows],
+    () =>
+      report.sizeRows.map((r) => ({
+        range: r.range,
+        funded: r.funded,
+        revenue: r.revenueUsd,
+      })),
+    [report.sizeRows],
   );
 
-  // ---- Predictive insights (audit #2) — deterministic projections ----
-  // Payout liability forecast: least-squares trend over the weekly payout
-  // buckets, projected forward 4 weeks. No randomness — same fixtures.
-  const payoutForecast = useMemo(() => {
-    const pts = profitTrend;
-    if (pts.length < 2) return null;
-    const n = pts.length;
-    const ys = pts.map((p) => p.payout);
-    const mx = (n - 1) / 2;
-    const my = ys.reduce((s, v) => s + v, 0) / n;
-    let num = 0;
-    let den = 0;
-    for (let i = 0; i < n; i++) {
-      num += (i - mx) * (ys[i] - my);
-      den += (i - mx) ** 2;
-    }
-    const slope = den === 0 ? 0 : num / den;
-    const intercept = my - slope * mx;
-    const next = [0, 1, 2, 3].map((k) =>
-      Math.max(0, Math.round(intercept + slope * (n + k))),
+  const openBenchmarks = () => {
+    setDraftBenchmarks({ ...ops.benchmarks });
+    setBenchmarksOpen(true);
+  };
+
+  const handleSaveBenchmarks = () => {
+    if (!canConfigure) return;
+    updateRiskStatsBenchmarks(
+      {
+        challengeFeeRatePct: Math.max(0.05, Math.min(20, Number(draftBenchmarks.challengeFeeRatePct) || 0.6)),
+        targetMinMarginPct: Math.max(0, Math.min(95, Number(draftBenchmarks.targetMinMarginPct) || 45)),
+        maxHealthyPayoutRatioPct: Math.max(5, Math.min(150, Number(draftBenchmarks.maxHealthyPayoutRatioPct) || 55)),
+        geoBreachAnomalyMultiplier: Math.max(1.1, Math.min(10, Number(draftBenchmarks.geoBreachAnomalyMultiplier) || 2)),
+      },
+      actorLabel,
     );
-    return {
-      next30: next.reduce((s, v) => s + v, 0),
-      next90: next.reduce((s, v) => s + v, 0) * 2 + next.reduce((s, v) => s + v, 0),
-      direction: slope > 5 ? "rising" : slope < -5 ? "falling" : "flat",
-      slope: Math.round(slope),
-    };
-  }, [profitTrend]);
+    setBenchmarksOpen(false);
+    toast({
+      title: "Actuarial benchmarks saved",
+      description: "Cohort health, payout ratios, and anomaly flags refreshed.",
+    });
+  };
 
-  // Anomaly detection: challenge margins > 1σ below the mean, and
-  // countries whose breach rate is 2× the platform average.
-  const anomalies = useMemo(() => {
-    const out: string[] = [];
-    const margins = challengeRows.map((r) => r.profitMargin);
-    if (margins.length >= 3) {
-      const mean = margins.reduce((s, v) => s + v, 0) / margins.length;
-      const sd = Math.sqrt(
-        margins.reduce((s, v) => s + (v - mean) ** 2, 0) / margins.length,
-      );
-      if (sd > 0) {
-        for (const r of challengeRows) {
-          if (r.profitMargin < mean - sd) {
-            out.push(
-              `${r.challengeType} margin ${r.profitMargin}% is ${Math.round(sd)}pts below the ${Math.round(mean)}% average — review its payout split.`,
-            );
-          }
-        }
-      }
-    }
-    const totalTraders = countryRows.reduce((s, r) => s + r.traders, 0) || 1;
-    const totalBreached = countryRows.reduce((s, r) => s + r.breached, 0);
-    const avgRate = totalBreached / totalTraders;
-    for (const r of countryRows) {
-      const rate = r.traders > 0 ? r.breached / r.traders : 0;
-      if (r.traders >= 3 && rate > avgRate * 2 && rate > 0.1) {
-        out.push(
-          `${r.country} breach rate ${Math.round(rate * 100)}% is over 2× the ${Math.round(avgRate * 100)}% average — possible onboarding or risk-education gap.`,
-        );
-      }
-    }
-    return out.slice(0, 4);
-  }, [challengeRows, countryRows]);
+  const handleResetBenchmarks = () => {
+    if (!canConfigure) return;
+    resetRiskStatsBenchmarks(actorLabel);
+    setDraftBenchmarks({ ...DEFAULT_RISK_STATS_BENCHMARKS });
+    toast({
+      title: "Benchmarks reset",
+      description: "Restored default actuarial thresholds.",
+    });
+  };
 
-  // Headline KPIs — aggregated across all tabs. Revenue uses the
-  // per-challenge revenue baseline so the totals match the table.
-  const totalRevenue = challengeRows.reduce((s, r) => s + r.revenue, 0);
-  const totalPayouts = challengeRows.reduce((s, r) => s + r.totalPayouts, 0);
-  const overallMargin = totalRevenue > 0
-    ? Math.round(((totalRevenue - totalPayouts) / totalRevenue) * 1000) / 10
-    : 0;
-  const totalFunded = traders.filter((t) => t.challengePhase === "funded").length;
+  const exportTabCsv = () => {
+    const rows = buildRiskStatisticsCsvRows(report, tab);
+    exportToCsv(`risk-stats-${tab}-${tenant.slug}-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+    toast({
+      title: "Tab CSV exported",
+      description: `Downloaded ${rows.length} rows for ${tab}.`,
+    });
+  };
 
-  // Scenario simulator — stress % shrinks the new-revenue run rate and
-  // lifts payout liability; projected margin is recomputed from totals.
-  const [stress, setStress] = useState(0);
-  const stressedRevenue = Math.round(totalRevenue * (1 - (stress / 100) * 0.5));
-  const stressedPayouts = Math.round(totalPayouts * (1 + (stress / 100) * 0.4));
-  const stressedMargin =
-    stressedRevenue > 0
-      ? Math.round(((stressedRevenue - stressedPayouts) / stressedRevenue) * 1000) / 10
-      : 0;
+  const exportFullBriefCsv = () => {
+    const rows = buildRiskStatisticsCsvRows(report, "all");
+    exportToCsv(`risk-stats-full-brief-${tenant.slug}-${new Date().toISOString().slice(0, 10)}.csv`, rows);
+    toast({
+      title: "Full brief exported",
+      description: `Downloaded ${rows.length} actuarial rows across all cohorts.`,
+    });
+  };
 
-  // ---- Column definitions ----
-  const challengeColumns: Column<ChallengeRow>[] = [
-    { key: "challengeType", header: `${term("challenge")} Type`, cell: (r) => <span className="font-medium">{r.challengeType}</span>, sortValue: (r) => r.challengeType },
-    { key: "revenue", header: "Revenue", cell: (r) => formatCurrency(r.revenue, currency), sortValue: (r) => r.revenue, numeric: true },
-    { key: "totalPayouts", header: `Total ${plural(term("payout"))}`, cell: (r) => formatCurrency(r.totalPayouts, currency), sortValue: (r) => r.totalPayouts, numeric: true },
+  const challengeColumns: Column<ChallengeStatRow>[] = [
+    {
+      key: "challengeType",
+      header: `${term("challenge")} Type`,
+      cell: (r) => <span className="font-medium">{r.challengeType}</span>,
+      sortValue: (r) => r.challengeType,
+    },
+    { key: "totalStarts", header: "Starts", cell: (r) => r.totalStarts, sortValue: (r) => r.totalStarts, numeric: true },
+    { key: "fundedRate", header: "Funded %", cell: (r) => `${r.fundedRatePct}% (${r.fundedAccounts})`, sortValue: (r) => r.fundedRatePct, numeric: true },
+    { key: "breachRate", header: "Breached %", cell: (r) => `${r.breachRatePct}%`, sortValue: (r) => r.breachRatePct, numeric: true },
+    { key: "revenue", header: "Fee Revenue", cell: (r) => formatCurrency(r.revenueUsd, currency), sortValue: (r) => r.revenueUsd, numeric: true },
+    { key: "disbursed", header: `Disbursed ${plural(term("payout"))}`, cell: (r) => formatCurrency(r.disbursedPayoutsUsd, currency), sortValue: (r) => r.disbursedPayoutsUsd, numeric: true },
+    { key: "payoutRatio", header: "Payout Ratio", cell: (r) => `${r.payoutRatioPct}%`, sortValue: (r) => r.payoutRatioPct, numeric: true },
     {
       key: "profitMargin",
-      header: "Profit Margin",
+      header: "Net Margin",
       cell: (r) => (
-        <Badge
-          variant="outline"
-          className={r.profitMargin >= 50 ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400" : r.profitMargin >= 20 ? "border-amber-500/40 text-amber-700 dark:text-amber-400" : "border-rose-500/40 text-rose-700 dark:text-rose-400"}
+        <StatusBadge
+          tone={r.health === "healthy" ? "success" : r.health === "watch" ? "warning" : "danger"}
         >
-          {r.profitMargin}%
-        </Badge>
+          {r.netMarginPct}%
+        </StatusBadge>
       ),
-      sortValue: (r) => r.profitMargin,
+      sortValue: (r) => r.netMarginPct,
       numeric: true,
     },
-    { key: "payoutCount", header: `${term("payout")} Count`, cell: (r) => r.payoutCount, sortValue: (r) => r.payoutCount, numeric: true },
-    { key: "fundedAccounts", header: "Funded Accounts", cell: (r) => r.fundedAccounts, sortValue: (r) => r.fundedAccounts, numeric: true },
+    { key: "avgPayout", header: "Avg Payout", cell: (r) => formatCurrency(r.avgPayoutUsd, currency), sortValue: (r) => r.avgPayoutUsd, numeric: true },
   ];
 
-  const countryColumns: Column<CountryRow>[] = [
+  const countryColumns: Column<CountryStatRow>[] = [
     { key: "country", header: "Country", cell: (r) => <span className="font-medium">{r.country}</span>, sortValue: (r) => r.country },
     { key: "traders", header: plural(term("trader")), cell: (r) => r.traders, sortValue: (r) => r.traders, numeric: true },
-    { key: "funded", header: "Funded", cell: (r) => <span className="text-emerald-600 dark:text-emerald-400">{r.funded}</span>, sortValue: (r) => r.funded, numeric: true },
-    { key: "breached", header: "Breached", cell: (r) => <span className={r.breached > 0 ? "text-rose-600 dark:text-rose-400" : ""}>{r.breached}</span>, sortValue: (r) => r.breached, numeric: true },
-    { key: "revenue", header: "Revenue", cell: (r) => formatCurrency(r.revenue, currency), sortValue: (r) => r.revenue, numeric: true },
+    { key: "funded", header: "Funded %", cell: (r) => `${r.fundedRatePct}% (${r.funded})`, sortValue: (r) => r.fundedRatePct, numeric: true },
+    { key: "breached", header: "Breached %", cell: (r) => <span className={r.breached > 0 ? "text-rose-600 dark:text-rose-400" : ""}>{r.breachRatePct}% ({r.breached})</span>, sortValue: (r) => r.breachRatePct, numeric: true },
+    { key: "revenue", header: "Fee Revenue", cell: (r) => formatCurrency(r.revenueUsd, currency), sortValue: (r) => r.revenueUsd, numeric: true },
+    { key: "disbursed", header: "Disbursed", cell: (r) => formatCurrency(r.disbursedPayoutsUsd, currency), sortValue: (r) => r.disbursedPayoutsUsd, numeric: true },
+    { key: "payoutRatio", header: "Payout Ratio", cell: (r) => `${r.payoutRatioPct}%`, sortValue: (r) => r.payoutRatioPct, numeric: true },
+    { key: "net", header: "Net Contrib.", cell: (r) => <span className={r.netContributionUsd < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}>{formatCurrency(r.netContributionUsd, currency)}</span>, sortValue: (r) => r.netContributionUsd, numeric: true },
+    {
+      key: "status",
+      header: "Status",
+      cell: (r) => (
+        <StatusBadge tone={r.isAnomaly ? "danger" : "success"}>
+          {r.isAnomaly ? "Watch / Anomaly" : "Healthy"}
+        </StatusBadge>
+      ),
+      sortValue: (r) => (r.isAnomaly ? 0 : 1),
+    },
   ];
 
-  const sizeColumns: Column<SizeRow>[] = [
+  const sizeColumns: Column<SizeBandStatRow>[] = [
     { key: "range", header: "Size Range", cell: (r) => <span className="font-medium">{r.range}</span>, sortValue: (r) => r.range },
     { key: "accounts", header: "Accounts", cell: (r) => r.accounts, sortValue: (r) => r.accounts, numeric: true },
-    { key: "funded", header: "Funded", cell: (r) => <span className="text-emerald-600 dark:text-emerald-400">{r.funded}</span>, sortValue: (r) => r.funded, numeric: true },
-    { key: "breached", header: "Breached", cell: (r) => <span className={r.breached > 0 ? "text-rose-600 dark:text-rose-400" : ""}>{r.breached}</span>, sortValue: (r) => r.breached, numeric: true },
-    { key: "revenue", header: "Revenue", cell: (r) => formatCurrency(r.revenue, currency), sortValue: (r) => r.revenue, numeric: true },
+    { key: "funded", header: "Funded %", cell: (r) => `${r.fundedRatePct}% (${r.funded})`, sortValue: (r) => r.fundedRatePct, numeric: true },
+    { key: "breached", header: "Breached %", cell: (r) => <span className={r.breached > 0 ? "text-rose-600 dark:text-rose-400" : ""}>{r.breachRatePct}% ({r.breached})</span>, sortValue: (r) => r.breachRatePct, numeric: true },
+    { key: "revenue", header: "Fee Revenue", cell: (r) => formatCurrency(r.revenueUsd, currency), sortValue: (r) => r.revenueUsd, numeric: true },
+    { key: "disbursed", header: "Disbursed", cell: (r) => formatCurrency(r.disbursedPayoutsUsd, currency), sortValue: (r) => r.disbursedPayoutsUsd, numeric: true },
+    { key: "payoutRatio", header: "Payout Ratio", cell: (r) => `${r.payoutRatioPct}%`, sortValue: (r) => r.payoutRatioPct, numeric: true },
+    {
+      key: "margin",
+      header: "Net Margin",
+      cell: (r) => (
+        <StatusBadge
+          tone={
+            r.netMarginPct < 0
+              ? "danger"
+              : r.netMarginPct < ops.benchmarks.targetMinMarginPct
+                ? "warning"
+                : "success"
+          }
+        >
+          {r.netMarginPct}%
+        </StatusBadge>
+      ),
+      sortValue: (r) => r.netMarginPct,
+      numeric: true,
+    },
   ];
 
-  const exportCsv = () => {
-    if (tab === "challenge") {
-      exportToCsv(
-        challengeRows,
-        [
-          { key: "challengeType", header: `${term("challenge")} Type`, value: (r) => r.challengeType },
-          { key: "revenue", header: "Revenue", value: (r) => r.revenue },
-          { key: "totalPayouts", header: `Total ${plural(term("payout"))}`, value: (r) => r.totalPayouts },
-          { key: "profitMargin", header: "Profit Margin %", value: (r) => r.profitMargin },
-          { key: "payoutCount", header: `${term("payout")} Count`, value: (r) => r.payoutCount },
-          { key: "fundedAccounts", header: "Funded Accounts", value: (r) => r.fundedAccounts },
-        ],
-        `risk-challenge-stats-${Date.now()}.csv`,
-      );
-    } else if (tab === "country") {
-      exportToCsv(
-        countryRows,
-        [
-          { key: "country", header: "Country", value: (r) => r.country },
-          { key: "traders", header: plural(term("trader")), value: (r) => r.traders },
-          { key: "funded", header: "Funded", value: (r) => r.funded },
-          { key: "breached", header: "Breached", value: (r) => r.breached },
-          { key: "revenue", header: "Revenue", value: (r) => r.revenue },
-        ],
-        `risk-country-stats-${Date.now()}.csv`,
-      );
-    } else {
-      exportToCsv(
-        sizeRows,
-        [
-          { key: "range", header: "Size Range", value: (r) => r.range },
-          { key: "accounts", header: "Accounts", value: (r) => r.accounts },
-          { key: "funded", header: "Funded", value: (r) => r.funded },
-          { key: "breached", header: "Breached", value: (r) => r.breached },
-          { key: "revenue", header: "Revenue", value: (r) => r.revenue },
-        ],
-        `risk-account-size-stats-${Date.now()}.csv`,
-      );
-    }
-  };
+  const feePerThousand = (ops.benchmarks.challengeFeeRatePct * 10).toFixed(2);
 
   return (
     <Page>
       <PageHeader
         title="Risk Analysis"
-        description={resolveTermsInString("Challenge payout statistics, country breakdown, and account-size distribution.", tenant)}
+        description={resolveTermsInString("Actuarial payout ratios, cohort margins, evaluation-to-payout funnel, and breach cause diagnostics.", tenant)}
         icon={ShieldCheck}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={range}
-              onChange={(e) => setRange(e.target.value)}
+              onChange={(e) => setRange(e.target.value as RiskStatsDateRange)}
               className="h-8 rounded-md border border-input bg-background px-2 text-xs"
               aria-label="Date range"
             >
@@ -391,77 +293,148 @@ export function RiskStatisticsPage() {
               <option value="90d">Last 90 days</option>
               <option value="1y">Last year</option>
             </select>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={exportCsv}
-            >
-              <Download className="me-1 h-4 w-4" /> Export CSV
+            <Button size="sm" variant="outline" onClick={openBenchmarks} className="h-8 gap-1.5 text-xs">
+              <Settings2 className="h-3.5 w-3.5" />
+              Benchmarks
+            </Button>
+            <Button size="sm" variant="outline" onClick={exportTabCsv} className="h-8 gap-1.5 text-xs">
+              <Download className="h-3.5 w-3.5" />
+              Export Tab CSV
+            </Button>
+            <Button size="sm" variant="outline" onClick={exportFullBriefCsv} className="h-8 gap-1.5 text-xs">
+              <Download className="h-3.5 w-3.5" />
+              Full Brief CSV
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => navigate("risk-hub")} className="h-8 gap-1 text-xs">
+              Risk Hub
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         }
       />
-      <PageContent>
-        {/* KPI row */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard label="Total Revenue" value={formatCurrency(totalRevenue, currency)} icon={DollarSign} tone="positive" />
-          <MetricCard label={`Total ${plural(term("payout"))}`} value={formatCurrency(totalPayouts, currency)} icon={Wallet} tone="warning" />
-          <MetricCard label="Profit Margin" value={`${overallMargin}%`} icon={TrendingUp} tone={overallMargin >= 30 ? "positive" : "warning"} />
-          <MetricCard label="Funded Accounts" value={totalFunded} icon={Users} tone="positive" />
+
+      <PageContent className="space-y-4">
+        {/* 4-Card Live KPI Strip */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MetricCard
+            label="Gross Fee Revenue"
+            value={formatCurrency(report.totalRevenueUsd, currency)}
+            deltaLabel={`${ops.benchmarks.challengeFeeRatePct}% rate across ${challenges.length} starts`}
+            icon={DollarSign}
+            tone="positive"
+          />
+          <MetricCard
+            label={`Disbursed ${plural(term("payout"))}`}
+            value={formatCurrency(report.totalDisbursedPayoutsUsd, currency)}
+            deltaLabel={`Ratio ${report.overallPayoutRatioPct}% · Pending ${formatCurrency(report.totalPendingPayoutsUsd, currency)}`}
+            icon={Wallet}
+            tone={
+              report.overallPayoutRatioPct > ops.benchmarks.maxHealthyPayoutRatioPct
+                ? "negative"
+                : "warning"
+            }
+          />
+          <MetricCard
+            label="Net Program Margin"
+            value={`${report.overallMarginPct}%`}
+            deltaLabel={`Target >= ${ops.benchmarks.targetMinMarginPct}% (excludes rejected/failed)`}
+            icon={TrendingUp}
+            tone={
+              report.overallMarginPct >= ops.benchmarks.targetMinMarginPct
+                ? "positive"
+                : report.overallMarginPct >= 0
+                  ? "warning"
+                  : "negative"
+            }
+          />
+          <MetricCard
+            label="Funded Traders"
+            value={report.totalFundedTraders}
+            deltaLabel={`Pass ${report.overallPassRatePct}% · Breached ${report.overallBreachRatePct}%`}
+            icon={Users}
+            tone="info"
+          />
         </div>
 
-        <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
+        {/* Cross-Desk Analytics Strip */}
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-3.5 py-2.5 text-xs">
+          <span className="me-1 font-semibold text-muted-foreground">Deep-dive analytics:</span>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("risk-revenue-loss")}>
+            Revenue Loss <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("risk-unprofitable-countries")}>
+            Unprofitable Countries <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("risk-highest-earners")}>
+            Highest Earners <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("breaches")}>
+            Breaches Register <ArrowUpRight className="h-3 w-3" />
+          </Button>
+        </div>
+
+        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+          <TabsList className="flex-wrap">
             <TabsTrigger value="challenge">{term("challenge")} Stats</TabsTrigger>
             <TabsTrigger value="country">Country-Wise</TabsTrigger>
             <TabsTrigger value="size">Account Size</TabsTrigger>
+            <TabsTrigger value="funnel">Breach Causes &amp; Funnel</TabsTrigger>
           </TabsList>
 
           <TabsContent value="challenge">
-            <div className="rounded-lg border bg-card p-2">
-              <div className="mb-2 flex items-center gap-2 px-2 pt-1 text-xs text-muted-foreground">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                <span>{resolveTermsInString(`Grouped by challenge type — ${challengeRows.length} types`, tenant)}</span>
+            <div className="space-y-4 rounded-lg border bg-card p-3">
+              <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {resolveTermsInString(`Grouped by challenge type — ${report.challengeRows.length} types`, tenant)}
+                </span>
+                <span>{report.rangedPayoutCount} payout record(s) in range</span>
               </div>
-              {/* Profit Trend — line chart over selected date range (audit #1) */}
-              <div className="mb-4 rounded-lg bg-muted/30 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-sm font-medium text-foreground">Profit Trend</p>
-                  <span className="text-xs text-muted-foreground">{rangedPayouts.length} payouts in range</span>
-                </div>
-                <LineSeries
-                  data={profitTrend}
-                  xKey="label"
-                  yKey="payout"
-                  color="var(--brand-primary)"
-                  height={220}
-                  formatValue={(v) => formatCurrency(v, currency)}
-                  label={`Payout trend over ${range === "all" ? "all time" : range === "30d" ? "30 days" : range === "90d" ? "90 days" : "1 year"} — ${profitTrend.length} weekly buckets`}
-                />
+              <div className="rounded-lg bg-muted/30 p-4">
+                <p className="mb-2 text-sm font-medium text-foreground">Weekly Disbursed Payout Trend</p>
+                {report.weeklyTrend.length > 0 ? (
+                  <LineSeries
+                    data={report.weeklyTrend.map((p) => ({
+                      label: p.label,
+                      payout: p.payout,
+                    }))}
+                    xKey="label"
+                    yKey="payout"
+                    color="var(--brand-primary)"
+                    height={220}
+                    formatValue={(v) => formatCurrency(v, currency)}
+                    label={`Disbursed payout trend across ${report.weeklyTrend.length} weekly buckets`}
+                  />
+                ) : (
+                  <p className="py-10 text-center text-xs text-muted-foreground">
+                    No disbursed payouts in the selected date range.
+                  </p>
+                )}
               </div>
               <DataTable
                 columns={challengeColumns}
-                data={challengeRows}
+                data={report.challengeRows}
                 rowKey={(r) => r.challengeType}
                 emptyTitle="No challenge data yet"
-                emptyDescription="Aggregated challenge stats will appear after traders start purchasing challenges."
+                emptyDescription="Aggregated challenge stats appear after evaluations are created."
                 pageSize={10}
               />
             </div>
           </TabsContent>
 
           <TabsContent value="country">
-            <div className="rounded-lg border bg-card p-2">
-              <div className="mb-2 flex items-center gap-2 px-2 pt-1 text-xs text-muted-foreground">
-                <Globe className="h-3.5 w-3.5" />
-                <span>{resolveTermsInString(`${countryRows.length} countries — sorted by trader count`, tenant)}</span>
+            <div className="space-y-4 rounded-lg border bg-card p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Globe className="h-3.5 w-3.5" />
+                  {resolveTermsInString(`${report.countryRows.length} countries — consistent fee revenue basis`, tenant)}
+                </span>
+                <Button size="sm" variant="ghost" className="h-7 gap-1 text-[11px]" onClick={() => navigate("risk-unprofitable-countries")}>
+                  Review Unprofitable Geos <ArrowUpRight className="h-3 w-3" />
+                </Button>
               </div>
-              {/* Country Bar — top 8 by revenue (audit #1) */}
-              <div className="mb-4 rounded-lg bg-muted/30 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-sm font-medium text-foreground">Country Performance</p>
-                  <span className="text-xs text-muted-foreground">{countryBarData.length} countries shown</span>
-                </div>
+              <div className="rounded-lg bg-muted/30 p-4">
+                <p className="mb-2 text-sm font-medium text-foreground">Top 8 Countries by Fee Revenue</p>
                 <BarSeries
                   data={countryBarData}
                   xKey="country"
@@ -469,32 +442,28 @@ export function RiskStatisticsPage() {
                   color="var(--brand-primary)"
                   height={220}
                   formatValue={(v) => formatCurrency(v, currency)}
-                  label={`Top 8 countries by revenue — ${countryRows.length} total countries`}
+                  label={`Top 8 countries by fee revenue`}
                 />
               </div>
               <DataTable
                 columns={countryColumns}
-                data={countryRows}
+                data={report.countryRows}
                 rowKey={(r) => r.country}
                 emptyTitle="No country data yet"
-                emptyDescription="Trader locations will appear once accounts are provisioned."
+                emptyDescription="Country statistics populate once traders are onboarded."
                 pageSize={10}
               />
             </div>
           </TabsContent>
 
           <TabsContent value="size">
-            <div className="rounded-lg border bg-card p-2">
-              <div className="mb-2 flex items-center gap-2 px-2 pt-1 text-xs text-muted-foreground">
+            <div className="space-y-4 rounded-lg border bg-card p-3">
+              <div className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
                 <Ruler className="h-3.5 w-3.5" />
-                <span>Account balance ranges (5 bands)</span>
+                <span>Account balance ranges (5 institutional bands)</span>
               </div>
-              {/* Account Size Area — distribution by range (audit #1) */}
-              <div className="mb-4 rounded-lg bg-muted/30 p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-sm font-medium text-foreground">Account Size Distribution</p>
-                  <span className="text-xs text-muted-foreground">{sizeRows.length} ranges</span>
-                </div>
+              <div className="rounded-lg bg-muted/30 p-4">
+                <p className="mb-2 text-sm font-medium text-foreground">Fee Revenue by Account Size Band</p>
                 <AreaSeries
                   data={sizeAreaData}
                   xKey="range"
@@ -502,48 +471,171 @@ export function RiskStatisticsPage() {
                   color="var(--brand-primary)"
                   height={220}
                   formatValue={(v) => formatCurrency(v, currency)}
-                  label={`Account size bands — ${sizeRows.length} ranges`}
+                  label={`Account size bands fee revenue distribution`}
                 />
               </div>
               <DataTable
                 columns={sizeColumns}
-                data={sizeRows}
+                data={report.sizeRows}
                 rowKey={(r) => r.range}
                 emptyTitle="No account size data yet"
-                emptyDescription="Balance bands will populate as trading accounts are funded."
+                emptyDescription="Balance bands populate as trading accounts are provisioned."
                 pageSize={10}
               />
             </div>
           </TabsContent>
+
+          <TabsContent value="funnel">
+            <div className="space-y-4">
+              {/* 5-Stage Evaluation-to-Payout Funnel */}
+              <div className="rounded-lg border bg-card p-4">
+                <p className="mb-1 text-sm font-semibold text-foreground">
+                  Evaluation-to-Payout Conversion Funnel
+                </p>
+                <p className="mb-3 text-xs text-muted-foreground">
+                  End-to-end progression from evaluation purchase to repeat disbursed withdrawals.
+                </p>
+                <div className="space-y-2.5">
+                  {report.funnel.map((stage, idx) => (
+                    <div key={stage.id} className="space-y-1">
+                      <div className="flex flex-wrap items-center justify-between text-xs">
+                        <span className="font-medium text-foreground">
+                          {idx + 1}. {stage.label}
+                        </span>
+                        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                          <span className="font-semibold text-foreground">{stage.count}</span>{" "}
+                          ({stage.conversionFromStartPct}% of start · {stage.stepConversionPct}% step)
+                        </span>
+                      </div>
+                      <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full bg-primary transition-all"
+                          style={{
+                            width: `${Math.min(100, Math.max(stage.count > 0 ? 3 : 0, stage.conversionFromStartPct))}%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2-Column Breach Causes + Drawdown Buckets */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="rounded-lg border bg-card p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <p className="text-sm font-semibold text-foreground">Breach Cause Distribution</p>
+                    <Button size="sm" variant="ghost" className="h-7 gap-1 text-[11px]" onClick={() => navigate("breaches")}>
+                      Open Register <ArrowUpRight className="h-3 w-3" />
+                    </Button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-start text-xs">
+                      <thead className="border-b bg-muted/40 text-[10.5px] uppercase tracking-wider text-muted-foreground">
+                        <tr>
+                          <th className="px-2.5 py-2">Cause</th>
+                          <th className="px-2.5 py-2 text-end">Total</th>
+                          <th className="px-2.5 py-2 text-end">Open</th>
+                          <th className="px-2.5 py-2 text-end">Critical</th>
+                          <th className="px-2.5 py-2 text-end">Share</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y font-mono tabular-nums">
+                        {report.breachCauses.map((row) => (
+                          <tr key={row.type}>
+                            <td className="px-2.5 py-2 font-sans font-medium text-foreground">
+                              {row.label}
+                            </td>
+                            <td className="px-2.5 py-2 text-end">{row.total}</td>
+                            <td className="px-2.5 py-2 text-end text-amber-700 dark:text-amber-400">
+                              {row.open}
+                            </td>
+                            <td className="px-2.5 py-2 text-end text-rose-600 dark:text-rose-400">
+                              {row.critical}
+                            </td>
+                            <td className="px-2.5 py-2 text-end">{row.sharePct}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border bg-card p-4">
+                  <p className="mb-1 text-sm font-semibold text-foreground">
+                    Live Account Drawdown Distribution
+                  </p>
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    Distribution across {accounts.length} active and breached accounts.
+                  </p>
+                  <div className="space-y-2.5">
+                    {report.drawdownBuckets.map((bucket) => (
+                      <div key={bucket.id} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium text-foreground">{bucket.label}</span>
+                            <StatusBadge tone={bucket.tone}>{bucket.sharePct}%</StatusBadge>
+                          </div>
+                          <span className="font-mono text-[11px] font-semibold tabular-nums">
+                            {bucket.count} acct{bucket.count === 1 ? "" : "s"}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            className={`h-full transition-all ${
+                              bucket.tone === "danger"
+                                ? "bg-rose-500"
+                                : bucket.tone === "warning"
+                                  ? "bg-amber-500"
+                                  : bucket.tone === "info"
+                                    ? "bg-sky-500"
+                                    : "bg-emerald-500"
+                            }`}
+                            style={{
+                              width: `${Math.min(100, Math.max(bucket.count > 0 ? 3 : 0, bucket.sharePct))}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </TabsContent>
         </Tabs>
 
-        {/* Predictive insights (audit #2) — forward-looking projections,
-            anomaly flags and a stress scenario, all deterministic */}
+        {/* Predictive Insights & 2-Lever Stress Simulator */}
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
           <div className="rounded-lg border bg-card p-4">
             <div className="flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-muted-foreground" />
-              <p className="text-sm font-medium">Payout liability forecast</p>
+              <p className="text-sm font-medium">Payout Liability Forecast</p>
             </div>
-            {payoutForecast ? (
+            {report.forecast ? (
               <div className="mt-3 space-y-2">
                 <p className="text-xs text-muted-foreground">
-                  Trend over the last {profitTrend.length} weekly buckets:{" "}
+                  Trend across {report.weeklyTrend.length} weekly buckets:{" "}
                   <span className="font-semibold text-foreground">
-                    {payoutForecast.direction === "rising" ? "↑ rising" : payoutForecast.direction === "falling" ? "↓ falling" : "→ flat"}
+                    {report.forecast.direction === "rising"
+                      ? "↑ rising"
+                      : report.forecast.direction === "falling"
+                        ? "↓ falling"
+                        : "→ flat"}
                   </span>{" "}
-                  ({payoutForecast.slope >= 0 ? "+" : ""}{payoutForecast.slope} {currency}/week)
+                  ({report.forecast.slopePerWeekUsd >= 0 ? "+" : ""}
+                  {report.forecast.slopePerWeekUsd} {currency}/wk)
                 </p>
-                <p className="font-headline text-xl font-bold tabular-nums">
-                  {formatCurrency(payoutForecast.next30, currency)}
+                <p className="font-mono text-xl font-bold tabular-nums">
+                  {formatCurrency(report.forecast.next30Usd, currency)}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  projected payouts over the next 30 days · ~{formatCurrency(payoutForecast.next90, currency)} over 90 days
+                  projected 30d · ~{formatCurrency(report.forecast.next90Usd, currency)} over 90d
                 </p>
               </div>
             ) : (
               <p className="mt-3 text-xs text-muted-foreground">
-                Not enough payout history in this range to project a trend.
+                At least 2 weekly payout buckets are required to project a trend.
               </p>
             )}
           </div>
@@ -551,12 +643,12 @@ export function RiskStatisticsPage() {
           <div className="rounded-lg border bg-card p-4">
             <div className="flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-              <p className="text-sm font-medium">Anomaly detection</p>
+              <p className="text-sm font-medium">Statistical Anomaly Detection</p>
             </div>
-            {anomalies.length > 0 ? (
+            {report.anomalies.length > 0 ? (
               <ul className="mt-3 space-y-2">
-                {anomalies.map((a, i) => (
-                  <li key={i} className="flex gap-2 text-xs text-muted-foreground">
+                {report.anomalies.map((a) => (
+                  <li key={a} className="flex gap-2 text-xs text-muted-foreground">
                     <span className="text-amber-600 dark:text-amber-400" aria-hidden>⚠</span>
                     <span>{a}</span>
                   </li>
@@ -564,7 +656,7 @@ export function RiskStatisticsPage() {
               </ul>
             ) : (
               <p className="mt-3 text-xs text-muted-foreground">
-                No anomalies — margins and breach rates are within one standard deviation of the mean.
+                All cohorts and countries are within configured actuarial guardrails.
               </p>
             )}
           </div>
@@ -572,49 +664,163 @@ export function RiskStatisticsPage() {
           <div className="rounded-lg border bg-card p-4">
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-muted-foreground" />
-              <p className="text-sm font-medium">Scenario analysis</p>
+              <p className="text-sm font-medium">2-Lever Stress Simulator</p>
             </div>
-            <label htmlFor="stress" className="mt-3 block text-xs text-muted-foreground">
-              Market stress: <span className="font-semibold text-foreground">{stress}%</span> — shrinks new revenue 50%, lifts payouts 40%
-            </label>
-            <input
-              id="stress"
-              type="range"
-              min={0}
-              max={50}
-              step={5}
-              value={stress}
-              onChange={(e) => setStress(Number(e.target.value))}
-              className="mt-2 w-full"
-              aria-valuetext={`${stress}% market stress`}
-            />
-            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded-md bg-muted/40 p-2">
-                <p className="text-muted-foreground">Revenue</p>
-                <p className="font-headline text-sm font-bold tabular-nums">
-                  {formatCurrency(stressedRevenue, currency)}
-                  {stress > 0 && (
-                    <span className="ms-1 text-rose-600 dark:text-rose-400">
-                      ({formatCurrency(stressedRevenue - totalRevenue, currency)})
-                    </span>
-                  )}
-                </p>
+            <div className="mt-3 space-y-2.5 text-xs">
+              <div>
+                <label htmlFor="rs-drop" className="block text-muted-foreground">
+                  Sales drop: <span className="font-mono font-semibold text-foreground">-{salesDropPct}%</span>
+                </label>
+                <input
+                  id="rs-drop"
+                  type="range"
+                  min={0}
+                  max={50}
+                  step={5}
+                  value={salesDropPct}
+                  onChange={(e) => setSalesDropPct(Number(e.target.value))}
+                  className="mt-1 w-full"
+                />
               </div>
-              <div className="rounded-md bg-muted/40 p-2">
-                <p className="text-muted-foreground">Margin</p>
-                <p className={`font-headline text-sm font-bold tabular-nums ${stressedMargin < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}>
-                  {stressedMargin}%{stress > 0 && <span className="ms-1 text-muted-foreground">vs {overallMargin}%</span>}
-                </p>
+              <div>
+                <label htmlFor="rs-surge" className="block text-muted-foreground">
+                  Payout surge: <span className="font-mono font-semibold text-foreground">+{payoutSurgePct}%</span>
+                </label>
+                <input
+                  id="rs-surge"
+                  type="range"
+                  min={0}
+                  max={60}
+                  step={5}
+                  value={payoutSurgePct}
+                  onChange={(e) => setPayoutSurgePct(Number(e.target.value))}
+                  className="mt-1 w-full"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-md bg-muted/40 p-2">
+                  <p className="text-[10.5px] text-muted-foreground">Stressed Payout Ratio</p>
+                  <p
+                    className={`font-mono text-sm font-bold tabular-nums ${
+                      stress.stressedPayoutRatioPct > ops.benchmarks.maxHealthyPayoutRatioPct
+                        ? "text-rose-600 dark:text-rose-400"
+                        : ""
+                    }`}
+                  >
+                    {stress.stressedPayoutRatioPct}%
+                  </p>
+                </div>
+                <div className="rounded-md bg-muted/40 p-2">
+                  <p className="text-[10.5px] text-muted-foreground">Stressed Margin</p>
+                  <p
+                    className={`font-mono text-sm font-bold tabular-nums ${
+                      stress.stressedMarginPct < 0 ? "text-rose-600 dark:text-rose-400" : ""
+                    }`}
+                  >
+                    {stress.stressedMarginPct}%
+                  </p>
+                </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Footnote with derived totals */}
+        {/* Corrected Footnote */}
         <p className="text-xs text-muted-foreground">
-          {resolveTermsInString(`Showing ${formatCompact(challengeRows.length + countryRows.length + sizeRows.length)} aggregated rows · Revenue figures are derived from challenge entry fees (${formatCurrency(0.02 * 100, currency)} per $1 of account size).`, tenant)}
+          {resolveTermsInString(
+            `Showing ${formatCompact(report.challengeRows.length + report.countryRows.length + report.sizeRows.length)} cohort rows · Fee revenue modeled at ${ops.benchmarks.challengeFeeRatePct}% of account size (${formatCurrency(Number(feePerThousand), currency)} per $1,000). Disbursed payouts include paid, approved, and processing requests only; rejected and failed payouts are excluded.`,
+            tenant,
+          )}
         </p>
       </PageContent>
+
+      {/* Actuarial Benchmarks Dialog */}
+      <Dialog open={benchmarksOpen} onOpenChange={setBenchmarksOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Actuarial Benchmarks &amp; Fee Assumptions</DialogTitle>
+            <DialogDescription>
+              Configure target margin, healthy payout ratio cap, challenge fee rate, and geo
+              anomaly multiplier.
+            </DialogDescription>
+          </DialogHeader>
+          {!canConfigure ? (
+            <div className="flex items-center gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <Lock className="h-3.5 w-3.5" />
+              <span>Read-only: <span className="font-mono">risk.configure</span> required to edit benchmarks.</span>
+            </div>
+          ) : null}
+          <div className="grid grid-cols-2 gap-3 py-1">
+            <div className="space-y-1">
+              <Label htmlFor="rs-fee" className="text-xs">Challenge Fee Rate (%)</Label>
+              <Input
+                id="rs-fee"
+                type="number"
+                step="0.05"
+                value={draftBenchmarks.challengeFeeRatePct}
+                disabled={!canConfigure}
+                onChange={(e) =>
+                  setDraftBenchmarks({ ...draftBenchmarks, challengeFeeRatePct: Number(e.target.value) })
+                }
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rs-margin" className="text-xs">Target Min Margin (%)</Label>
+              <Input
+                id="rs-margin"
+                type="number"
+                value={draftBenchmarks.targetMinMarginPct}
+                disabled={!canConfigure}
+                onChange={(e) =>
+                  setDraftBenchmarks({ ...draftBenchmarks, targetMinMarginPct: Number(e.target.value) })
+                }
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rs-pr" className="text-xs">Max Healthy Payout Ratio (%)</Label>
+              <Input
+                id="rs-pr"
+                type="number"
+                value={draftBenchmarks.maxHealthyPayoutRatioPct}
+                disabled={!canConfigure}
+                onChange={(e) =>
+                  setDraftBenchmarks({ ...draftBenchmarks, maxHealthyPayoutRatioPct: Number(e.target.value) })
+                }
+                className="h-8 text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="rs-geo" className="text-xs">Geo Breach Multiplier (x)</Label>
+              <Input
+                id="rs-geo"
+                type="number"
+                step="0.1"
+                value={draftBenchmarks.geoBreachAnomalyMultiplier}
+                disabled={!canConfigure}
+                onChange={(e) =>
+                  setDraftBenchmarks({ ...draftBenchmarks, geoBreachAnomalyMultiplier: Number(e.target.value) })
+                }
+                className="h-8 text-xs"
+              />
+            </div>
+          </div>
+          <DialogFooter className="flex flex-wrap justify-between gap-2">
+            <Button variant="ghost" size="sm" onClick={handleResetBenchmarks} disabled={!canConfigure}>
+              Reset to Defaults
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setBenchmarksOpen(false)}>
+                Close
+              </Button>
+              <Button onClick={handleSaveBenchmarks} disabled={!canConfigure}>
+                Save Benchmarks
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

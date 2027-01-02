@@ -1,41 +1,54 @@
 "use client";
 
 /**
- * Copy Trading Events Page — list detected copy-trading event pairs with
- * create/edit inline form (UX Constitution §12, §25-27).
+ * Copy Trading Events Page — Cross-Account Surveillance, Confidence Scoring &
+ * Persistent Adjudication Desk (`?view=copy-trading-events`).
  *
- * Each event links two open positions whose open/close timestamps align
- * within a small delta — strong evidence of copy trading across accounts.
- *
- * Layout: KPI row → filter bar (search, symbol, date range, export) →
- * DataTable (selection checkbox + position pairs + time deltas + accounts
- * + Expired switch). "Add Copy Trading Event" reveals an inline form panel
- * (Position 1 dropdown, Position 2 dropdown, reasons textarea, Expired
- * toggle, Save / Save & continue editing / Cancel).
- *
- * Mock data: deterministic pairs derived from getTenantPositions so the
- * same tenant always shows the same events. No Math.random — index seeds.
- *
- * Terra palette — emerald/amber/rose accents, no blue/indigo.
+ * Pairs strictly distinct accounts sharing the same symbol & direction,
+ * distinguishes third-party passing rings from same-trader mirrors, scores
+ * confidence (0–100) from timing delta, lot parity, shared IP, and collusion
+ * clusters, persists manual events & bulk actions, and escalates to Risk Cases.
  */
 
 import { useMemo, useState } from "react";
-import { usePlatform } from "@/lib/platform/platform-context";
 import {
-  getTenantAccounts,
-  getTenantPositions,
-  type Position,
-} from "@/lib/platform/mock-data";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Copy,
+  Download,
+  Eye,
+  Lock,
+  Plus,
+  RotateCcw,
+  Search,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
 import { DataTable, type Column } from "@/components/platform/data-table";
-import { EmptyState } from "@/components/platform/guards";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import {
+  MetricCard,
+  Page,
+  PageContent,
+  PageHeader,
+} from "@/components/platform/page";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -43,169 +56,95 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
+import { useClusterCases } from "@/lib/clusters-store";
 import { exportToCsv } from "@/lib/platform/export-utils";
-import { cn } from "@/lib/utils";
 import {
-  Copy,
-  Plus,
-  Download,
-  Filter,
-  X,
-  Save,
-  Search,
-  ShieldAlert,
-  Clock,
-  Users,
-  CheckCircle2,
-  AlertTriangle,
-} from "lucide-react";
+  getTenantAccounts,
+  getTenantPositions,
+  type Position,
+} from "@/lib/platform/mock-data";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { cn } from "@/lib/utils";
+import { manualFailAccount } from "@/modules/trading/account-state-store";
+import { createRiskCase } from "../risk-case-store";
+import {
+  DEFAULT_COPY_DETECTION_POLICY,
+  buildCopyEventsCsvRows,
+  buildCopyTradingEventsReport,
+  filterAndSortCopyEvents,
+  formatCloseDeltaSec,
+  formatOpenDeltaMs,
+  validateCopyDispositionReason,
+  validateCopyPolicy,
+  validateManualCopyEvent,
+  type CopyConfidenceTier,
+  type CopyDateRange,
+  type CopyDetectionPolicy,
+  type CopyEventStatus,
+  type CopyScope,
+  type CopySortKey,
+  type CopyTradingEventRecord,
+} from "../copy-trading-events-logic";
+import {
+  addManualCopyEvent,
+  attachCopyEventRiskCase,
+  bulkSetCopyEventStatus,
+  reopenCopyEvent,
+  resetCopyDetectionPolicy,
+  setCopyEventDisposition,
+  toggleCopyEventExpired,
+  updateCopyDetectionPolicy,
+  useCopyTradingEventsOpsState,
+} from "../copy-trading-events-ops-store";
 
-/* ------------------------------------------------------------------ */
-/* Types & mock data                                                  */
-/* ------------------------------------------------------------------ */
-
-interface CopyEvent {
-  id: string;
-  tenantId: string;
-  position1Id: string;
-  position2Id: string;
-  symbol: string;
-  side1: "buy" | "sell";
-  side2: "buy" | "sell";
-  accountLogin1: string;
-  accountLogin2: string;
-  accountId1: string;
-  accountId2: string;
-  traderId1: string;
-  traderId2: string;
-  openTimeDeltaSec: number;
-  closeTimeDeltaSec: number;
-  expired: boolean;
-  createdAt: string;
-  reasons: string;
-}
-
-const DATE_RANGES: Record<string, number> = {
-  "24h": 24 * 60 * 60 * 1000,
-  "7d": 7 * 24 * 60 * 60 * 1000,
-  "30d": 30 * 24 * 60 * 60 * 1000,
-  "90d": 90 * 24 * 60 * 60 * 1000,
-};
-
-/** Deterministic time delta in seconds from a seed index. */
-function deltaFromIndex(i: number): number {
-  const cycle = [2, 5, 11, 23, 47, 91, 137, 213];
-  return cycle[i % cycle.length];
-}
-
-/** Build a deterministic list of copy-trading event pairs from positions. */
-function buildCopyEvents(tenantId: string): CopyEvent[] {
-  const positions = getTenantPositions(tenantId);
-  const accounts = getTenantAccounts(tenantId);
-  const accountById = new Map(accounts.map((a) => [a.id, a]));
-  if (positions.length < 2) return [];
-
-  // Pair positions sequentially: (0,1), (2,3), (4,5), … when symbols match.
-  const pairs: Array<[Position, Position]> = [];
-  for (let i = 0; i + 1 < positions.length; i += 2) {
-    const a = positions[i];
-    const b = positions[i + 1];
-    // Use the same symbol for both sides (typical copy pattern); pick from a.
-    pairs.push([a, b]);
+function tierTone(
+  tier: CopyConfidenceTier,
+): "danger" | "warning" | "info" | "muted" {
+  switch (tier) {
+    case "critical":
+      return "danger";
+    case "high":
+      return "warning";
+    case "medium":
+      return "info";
+    case "low":
+    default:
+      return "muted";
   }
-
-  const now = Date.now();
-  return pairs.map(([p1, p2], idx) => {
-    const acct1 = accountById.get(p1.accountId);
-    const acct2 = accountById.get(p2.accountId);
-    const openDelta = deltaFromIndex(idx);
-    const closeDelta = deltaFromIndex(idx + 3);
-    const createdAtMs =
-      now - ((idx % 14) + 1) * 24 * 60 * 60 * 1000 - (idx % 7) * 60 * 60 * 1000;
-    return {
-      id: `cte-${tenantId}-${idx + 1}`,
-      tenantId,
-      position1Id: p1.id,
-      position2Id: p2.id,
-      symbol: p1.symbol,
-      side1: p1.side,
-      side2: p2.side,
-      accountLogin1: acct1?.login ?? p1.accountId,
-      accountLogin2: acct2?.login ?? p2.accountId,
-      accountId1: p1.accountId,
-      accountId2: p2.accountId,
-      traderId1: p1.traderId,
-      traderId2: p2.traderId,
-      openTimeDeltaSec: openDelta,
-      closeTimeDeltaSec: closeDelta,
-      // Alternate expired state deterministically — about 1 in 4 expired.
-      expired: idx % 4 === 3,
-      createdAt: new Date(createdAtMs).toISOString(),
-      reasons: `Synchronized open/close timing on ${p1.symbol}; ${openDelta}s open delta; ${closeDelta}s close delta; both accounts share identical volume profile.`,
-    };
-  });
 }
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-function DirectionBadge({ side }: { side: "buy" | "sell" }) {
-  const isLong = side === "buy";
-  return (
-    <Badge
-      variant="outline"
-      className={cn(
-        "me-1.5 text-[10px] font-semibold",
-        isLong
-          ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
-          : "border-rose-500/40 text-rose-700 dark:text-rose-400",
-      )}
-    >
-      {isLong ? "Long" : "Short"}
-    </Badge>
-  );
+function statusMeta(status: CopyEventStatus): {
+  label: string;
+  tone: "warning" | "danger" | "success" | "muted";
+} {
+  switch (status) {
+    case "confirmed_fraud":
+      return { label: "Confirmed Fraud", tone: "danger" };
+    case "whitelisted":
+      return { label: "Whitelisted", tone: "success" };
+    case "dismissed":
+      return { label: "Dismissed", tone: "muted" };
+    case "expired":
+      return { label: "Expired", tone: "muted" };
+    case "pending":
+    default:
+      return { label: "Pending", tone: "warning" };
+  }
 }
-
-function formatDelta(seconds: number): string {
-  if (seconds < 60) return `+${seconds}s`;
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  if (m < 60) return `+${m}m ${s}s`;
-  const h = Math.floor(m / 60);
-  return `+${h}h ${m % 60}m`;
-}
-
-function PositionCell({
-  side,
-  symbol,
-  login,
-}: {
-  side: "buy" | "sell";
-  symbol: string;
-  login: string;
-}) {
-  return (
-    <div className="flex items-center">
-      <DirectionBadge side={side} />
-      <div className="min-w-0 leading-tight">
-        <p className="truncate font-mono text-xs font-medium">{symbol}</p>
-        <p className="truncate text-[10px] text-muted-foreground">#{login}</p>
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Page                                                                */
-/* ------------------------------------------------------------------ */
 
 export function CopyTradingEventsPage() {
-  const { runtime, navigate } = usePlatform();
+  const { runtime, user, navigate } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
+  const currency = runtime.tenant?.currency ?? "USD";
+  const canConfigure = hasPermission(user, "risk.configure");
+  const actor = user?.name || user?.email || "Risk Officer";
 
-  const allEvents = useMemo(() => buildCopyEvents(tid), [tid]);
+  const ops = useCopyTradingEventsOpsState();
+  const clusters = useClusterCases(tid);
   const positions = useMemo(() => getTenantPositions(tid), [tid]);
   const accounts = useMemo(() => getTenantAccounts(tid), [tid]);
   const accountById = useMemo(
@@ -213,227 +152,456 @@ export function CopyTradingEventsPage() {
     [accounts],
   );
 
-  // Filters
+  // Filters & selection
   const [search, setSearch] = useState("");
-  const [symbolFilter, setSymbolFilter] = useState<string>("all");
-  const [dateRange, setDateRange] = useState<string>("all");
+  const [symbolFilter, setSymbolFilter] = useState("all");
+  const [scopeFilter, setScopeFilter] = useState<"all" | CopyScope>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | CopyEventStatus>("all");
+  const [dateRange, setDateRange] = useState<CopyDateRange>("all");
+  const [sortKey, setSortKey] = useState<CopySortKey>("confidence");
   const [selected, setSelected] = useState<string[]>([]);
 
-  // Add-event form state
-  const [showForm, setShowForm] = useState(false);
-  const [formPosition1, setFormPosition1] = useState<string>("");
-  const [formPosition2, setFormPosition2] = useState<string>("");
-  const [formReasons, setFormReasons] = useState("");
-  const [formExpired, setFormExpired] = useState(false);
-  // Track in-session Expired overrides so the Switch visually flips when
-  // toggled. Previously the Switch read `e.expired` from static seed —
-  // toggling fired a toast but the Switch visually bounced back. The
-  // effective state is `e.expired XOR toggled.has(e.id)`.
-  const [expiredToggles, setExpiredToggles] = useState<Set<string>>(new Set());
-  const isExpired = (e: CopyEvent) => e.expired !== expiredToggles.has(e.id);
-  const toggleExpired = (e: CopyEvent) => {
-    const nextExpired = !isExpired(e);
-    setExpiredToggles((prev) => {
-      const next = new Set(prev);
-      if (next.has(e.id)) next.delete(e.id);
-      else next.add(e.id);
-      return next;
-    });
-    toast({
-      title: nextExpired ? "Event expired" : "Event re-activated",
-      description: `Copy trading event ${e.id} marked as ${nextExpired ? "expired" : "active"}.`,
-    });
-  };
+  // Dialogs
+  const [inspectId, setInspectId] = useState<string | null>(null);
 
-  const symbolsAvailable = useMemo(
-    () => Array.from(new Set(allEvents.map((e) => e.symbol))).sort(),
-    [allEvents],
+  const [addOpen, setAddOpen] = useState(false);
+  const [pos1, setPos1] = useState("");
+  const [pos2, setPos2] = useState("");
+  const [addDeltaMs, setAddDeltaMs] = useState("450");
+  const [addCloseSec, setAddCloseSec] = useState("6");
+  const [addSharedIp, setAddSharedIp] = useState(true);
+  const [addReasons, setAddReasons] = useState("");
+  const [addExpired, setAddExpired] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+
+  const [adjTarget, setAdjTarget] = useState<CopyTradingEventRecord | null>(null);
+  const [adjStatus, setAdjStatus] = useState<"confirmed_fraud" | "whitelisted" | "dismissed">("confirmed_fraud");
+  const [adjFailSlave, setAdjFailSlave] = useState(false);
+  const [adjReason, setAdjReason] = useState("");
+  const [adjError, setAdjError] = useState<string | null>(null);
+
+  const [policyOpen, setPolicyOpen] = useState(false);
+  const [draftPolicy, setDraftPolicy] = useState<CopyDetectionPolicy>(ops.policy);
+  const [policyError, setPolicyError] = useState<string | null>(null);
+
+  const report = useMemo(
+    () =>
+      buildCopyTradingEventsReport({
+        tenantId: tid,
+        positions,
+        accounts,
+        clusters,
+        manualEvents: ops.manualEvents,
+        dispositionsByEventId: ops.dispositionsByEventId,
+        policy: ops.policy,
+      }),
+    [tid, positions, accounts, clusters, ops.manualEvents, ops.dispositionsByEventId, ops.policy],
   );
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const cutoff = dateRange === "all" ? 0 : Date.now() - (DATE_RANGES[dateRange] ?? 0);
-    return allEvents.filter((e) => {
-      if (cutoff > 0 && new Date(e.createdAt).getTime() < cutoff) return false;
-      if (symbolFilter !== "all" && e.symbol !== symbolFilter) return false;
-      if (
-        q &&
-        !`${e.symbol} ${e.accountLogin1} ${e.accountLogin2} ${e.id}`
-          .toLowerCase()
-          .includes(q)
-      )
-        return false;
-      return true;
-    });
-  }, [allEvents, search, symbolFilter, dateRange]);
+  const inspectEvent = useMemo(
+    () => report.events.find((e) => e.id === inspectId) ?? null,
+    [report.events, inspectId],
+  );
 
-  // KPI roll-ups — computed from the unfiltered set so the headline numbers
-  // stay stable when filters narrow the table.
-  const totalEvents = allEvents.length;
-  const activeEvents = allEvents.filter((e) => !e.expired).length;
-  const expiredEvents = allEvents.filter((e) => e.expired).length;
-  const accountsFlagged = new Set(
-    allEvents.flatMap((e) => [e.accountId1, e.accountId2]),
-  ).size;
+  const symbolsAvailable = useMemo(
+    () => Array.from(new Set(report.events.map((e) => e.symbol))).sort(),
+    [report.events],
+  );
 
-  const activeFilters =
-    (search ? 1 : 0) +
-    (symbolFilter !== "all" ? 1 : 0) +
-    (dateRange !== "all" ? 1 : 0);
-  const clearFilters = () => {
-    setSearch("");
-    setSymbolFilter("all");
-    setDateRange("all");
-  };
+  const filteredEvents = useMemo(
+    () =>
+      filterAndSortCopyEvents(report.events, {
+        search,
+        symbol: symbolFilter,
+        dateRange,
+        scope: scopeFilter,
+        status: statusFilter,
+        tier: "all",
+        sortKey,
+      }),
+    [report.events, search, symbolFilter, dateRange, scopeFilter, statusFilter, sortKey],
+  );
 
-  const handleExport = () => {
-    exportToCsv(
-      filtered,
-      [
-        { key: "id", header: "Event ID", value: (e) => e.id },
-        { key: "symbol", header: "Symbol", value: (e) => e.symbol },
-        { key: "side1", header: "Direction 1", value: (e) => (e.side1 === "buy" ? "Long" : "Short") },
-        { key: "side2", header: "Direction 2", value: (e) => (e.side2 === "buy" ? "Long" : "Short") },
-        { key: "login1", header: "Account 1 Login", value: (e) => e.accountLogin1 },
-        { key: "login2", header: "Account 2 Login", value: (e) => e.accountLogin2 },
-        { key: "openDelta", header: "Open Time Delta (s)", value: (e) => e.openTimeDeltaSec },
-        { key: "closeDelta", header: "Close Time Delta (s)", value: (e) => e.closeTimeDeltaSec },
-        { key: "expired", header: "Expired", value: (e) => (e.expired ? "Yes" : "No") },
-        { key: "createdAt", header: "Created", value: (e) => e.createdAt },
-      ],
-      `copy-trading-events-${tid}.csv`,
-    );
-  };
-
-  const resetForm = () => {
-    setFormPosition1("");
-    setFormPosition2("");
-    setFormReasons("");
-    setFormExpired(false);
-  };
-
-  const onSave = (continueEditing: boolean) => {
-    if (!formPosition1 || !formPosition2) {
-      toast({
-        title: "Both positions required",
-        description: "Select position 1 and position 2 before saving.",
-        variant: "destructive",
-      });
-      return;
-    }
-    if (formPosition1 === formPosition2) {
-      toast({
-        title: "Positions must differ",
-        description: "Pick two distinct positions for a copy trading event.",
-        variant: "destructive",
-      });
-      return;
-    }
-    toast({
-      title: continueEditing ? "Event saved" : "Event created",
-      description: continueEditing
-        ? "Saved. You can keep editing this event."
-        : "Copy trading event created and added to the list.",
-    });
-    if (!continueEditing) {
-      setShowForm(false);
-      resetForm();
-    }
-  };
+  const hasActiveFilters =
+    search.trim().length > 0 ||
+    symbolFilter !== "all" ||
+    scopeFilter !== "all" ||
+    statusFilter !== "all" ||
+    dateRange !== "all" ||
+    sortKey !== "confidence";
 
   const positionLabel = (p: Position): string => {
     const acct = accountById.get(p.accountId);
     const login = acct?.login ?? p.accountId;
-    return `${p.side === "buy" ? "Long" : "Short"} ${p.symbol} #${login}`;
+    return `${p.side === "buy" ? "Long" : "Short"} ${p.symbol} · ${p.volume}L (#${login})`;
   };
 
-  const columns: Column<CopyEvent>[] = [
+  const handleSaveManual = () => {
+    const p1 = positions.find((p) => p.id === pos1);
+    const p2 = positions.find((p) => p.id === pos2);
+    const err = validateManualCopyEvent({
+      position1Id: pos1,
+      position2Id: pos2,
+      accountId1: p1?.accountId,
+      accountId2: p2?.accountId,
+      reasons: addReasons,
+    });
+    if (err) {
+      setAddError(err);
+      return;
+    }
+    const id = `cte-manual-${Date.now()}`;
+    addManualCopyEvent(
+      {
+        id,
+        tenantId: tid,
+        position1Id: pos1,
+        position2Id: pos2,
+        openTimeDeltaMs: Math.max(0, Number(addDeltaMs) || 0),
+        closeTimeDeltaSec: Math.max(0, Number(addCloseSec) || 0),
+        sharedIpDetected: addSharedIp,
+        reasons: addReasons.trim(),
+        expired: addExpired,
+        createdAt: new Date().toISOString(),
+      },
+      actor,
+    );
+    toast({
+      title: "Copy event created",
+      description: `Added ${id} to the surveillance queue.`,
+    });
+    setAddOpen(false);
+    setPos1("");
+    setPos2("");
+    setAddReasons("");
+    setAddExpired(false);
+    setAddError(null);
+  };
+
+  const openAdjudicate = (ev: CopyTradingEventRecord) => {
+    setAdjTarget(ev);
+    setAdjStatus(
+      ev.scope === "same_trader" ? "whitelisted" : "confirmed_fraud",
+    );
+    setAdjFailSlave(false);
+    setAdjReason(ev.dispositionNote ?? "");
+    setAdjError(null);
+  };
+
+  const handleConfirmAdjudication = () => {
+    if (!adjTarget) return;
+    const err = validateCopyDispositionReason(adjReason);
+    if (err) {
+      setAdjError(err);
+      return;
+    }
+    const reason = adjReason.trim();
+    if (adjStatus === "confirmed_fraud" && adjFailSlave) {
+      manualFailAccount(
+        adjTarget.accountId2,
+        adjTarget.accountLogin2,
+        `Confirmed copy trading fraud (${adjTarget.id}): ${reason}`,
+      );
+    }
+    setCopyEventDisposition(
+      adjTarget.id,
+      `${adjTarget.accountLogin1} ↔ ${adjTarget.accountLogin2}`,
+      {
+        status: adjStatus,
+        reason,
+        actor,
+        atIso: new Date().toISOString(),
+      },
+      actor,
+    );
+    toast({
+      title: `Marked ${statusMeta(adjStatus).label}`,
+      description: `${adjTarget.accountLogin1} ↔ ${adjTarget.accountLogin2}${adjStatus === "confirmed_fraud" && adjFailSlave ? " (slave account failed)" : ""}.`,
+      variant: adjStatus === "confirmed_fraud" ? "destructive" : "default",
+    });
+    setAdjTarget(null);
+    setAdjReason("");
+    setAdjError(null);
+  };
+
+  const handleEscalate = (ev: CopyTradingEventRecord) => {
+    if (!canConfigure) return;
+    if (ev.escalatedCaseId) {
+      navigate("risk-cases");
+      return;
+    }
+    const created = createRiskCase(tid, {
+      severity: ev.confidenceTier === "critical" ? "critical" : "high",
+      traderId: ev.traderId2,
+      traderName: ev.traderName2,
+      signal: `Copy trading pair (${ev.id})`,
+      signalDetail: `${ev.symbol} ${ev.side} · ${ev.accountLogin1} ↔ ${ev.accountLogin2} (${ev.scope}) · ${formatOpenDeltaMs(ev.openTimeDeltaMs)} open Δ · confidence ${ev.confidenceScore}/100 · combined P&L ${formatCurrency(ev.combinedPnlUsd, currency)}.`,
+    });
+    attachCopyEventRiskCase(ev.id, created.id, actor);
+    toast({
+      title: `Escalated to ${created.id}`,
+      description: `Opened risk case for ${ev.accountLogin1} ↔ ${ev.accountLogin2}.`,
+    });
+  };
+
+  const handleExportCsv = () => {
+    const rows = buildCopyEventsCsvRows(filteredEvents);
+    exportToCsv(
+      rows,
+      [
+        { key: "id", header: "Event ID", value: (r) => r.id },
+        { key: "symbol", header: "Symbol", value: (r) => r.symbol },
+        { key: "side", header: "Side", value: (r) => r.side },
+        { key: "scope", header: "Scope", value: (r) => r.scope },
+        { key: "accountLogin1", header: "Login 1", value: (r) => r.accountLogin1 },
+        { key: "traderName1", header: "Trader 1", value: (r) => r.traderName1 },
+        { key: "accountLogin2", header: "Login 2", value: (r) => r.accountLogin2 },
+        { key: "traderName2", header: "Trader 2", value: (r) => r.traderName2 },
+        { key: "openTimeDeltaMs", header: "Open Delta (ms)", value: (r) => r.openTimeDeltaMs },
+        { key: "closeTimeDeltaSec", header: "Close Delta (s)", value: (r) => r.closeTimeDeltaSec },
+        { key: "lotRatioParityPct", header: "Lot Parity %", value: (r) => r.lotRatioParityPct },
+        { key: "sharedIpDetected", header: "Shared IP", value: (r) => r.sharedIpDetected },
+        { key: "eaCopierSuspected", header: "EA Copier", value: (r) => r.eaCopierSuspected },
+        { key: "clusterOverlapCount", header: "Cluster Hits", value: (r) => r.clusterOverlapCount },
+        { key: "confidenceScore", header: "Confidence Score", value: (r) => r.confidenceScore },
+        { key: "confidenceTier", header: "Tier", value: (r) => r.confidenceTier },
+        { key: "combinedPnlUsd", header: "Combined PnL", value: (r) => r.combinedPnlUsd },
+        { key: "status", header: "Status", value: (r) => r.status },
+        { key: "expired", header: "Expired", value: (r) => r.expired },
+        { key: "dispositionActor", header: "Actor", value: (r) => r.dispositionActor },
+        { key: "dispositionNote", header: "Rationale", value: (r) => r.dispositionNote },
+        { key: "escalatedCaseId", header: "Risk Case ID", value: (r) => r.escalatedCaseId },
+        { key: "createdAt", header: "Created At", value: (r) => r.createdAt },
+      ],
+      `copy-trading-events-${tid}-${Date.now()}.csv`,
+    );
+    toast({
+      title: "Export complete",
+      description: `Exported ${rows.length} copy trading event(s) with live statuses.`,
+    });
+  };
+
+  const handleSavePolicy = () => {
+    const err = validateCopyPolicy(draftPolicy);
+    if (err) {
+      setPolicyError(err);
+      return;
+    }
+    updateCopyDetectionPolicy(draftPolicy, actor);
+    toast({
+      title: "Detection rules updated",
+      description: "Copy confidence scores and EA copier flags recalculated.",
+    });
+    setPolicyOpen(false);
+    setPolicyError(null);
+  };
+
+  const columns: Column<CopyTradingEventRecord>[] = [
     {
-      key: "position1",
-      header: "Position 1",
+      key: "pair",
+      header: "Copy Pair (Account 1 ↔ Account 2)",
       cell: (e) => (
-        <PositionCell side={e.side1} symbol={e.symbol} login={e.accountLogin1} />
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1.5">
+            <Badge
+              variant="outline"
+              className={cn(
+                "px-1 py-0 text-[9px] font-semibold uppercase",
+                e.side === "buy"
+                  ? "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                  : "border-rose-500/40 text-rose-700 dark:text-rose-400",
+              )}
+            >
+              {e.side === "buy" ? "Long" : "Short"}
+            </Badge>
+            <span className="font-mono text-xs font-semibold">{e.symbol}</span>
+            {e.isManual ? (
+              <Badge variant="outline" className="px-1 py-0 text-[9px]">
+                Manual
+              </Badge>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[11px]">
+            <button
+              type="button"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                navigate("trader-detail", { id: e.traderId1 });
+              }}
+              className="font-mono font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              #{e.accountLogin1}
+            </button>
+            <span className="text-muted-foreground">({e.traderName1})</span>
+            <span className="text-muted-foreground">↔</span>
+            <button
+              type="button"
+              onClick={(ev) => {
+                ev.stopPropagation();
+                navigate("trader-detail", { id: e.traderId2 });
+              }}
+              className="font-mono font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              #{e.accountLogin2}
+            </button>
+            <span className="text-muted-foreground">({e.traderName2})</span>
+          </div>
+        </div>
       ),
       sortValue: (e) => `${e.symbol}-${e.accountLogin1}`,
     },
     {
-      key: "position2",
-      header: "Position 2",
+      key: "signals",
+      header: "Scope & Signals",
       cell: (e) => (
-        <PositionCell side={e.side2} symbol={e.symbol} login={e.accountLogin2} />
+        <div className="flex flex-wrap items-center gap-1">
+          <StatusBadge tone={e.scope === "third_party" ? "danger" : "info"}>
+            {e.scope === "third_party" ? "Third-Party" : "Same-Trader"}
+          </StatusBadge>
+          {e.eaCopierSuspected ? (
+            <StatusBadge tone="danger">EA Copier</StatusBadge>
+          ) : null}
+          {e.sharedIpDetected ? (
+            <StatusBadge tone="warning">Shared IP</StatusBadge>
+          ) : null}
+          {e.clusterOverlapCount > 0 ? (
+            <StatusBadge tone="warning">Cluster</StatusBadge>
+          ) : null}
+        </div>
       ),
-      sortValue: (e) => `${e.symbol}-${e.accountLogin2}`,
+      sortValue: (e) => (e.scope === "third_party" ? 1 : 0),
     },
     {
-      key: "openDelta",
-      header: "Open Δ",
+      key: "timing",
+      header: "Open Δ / Close Δ / Parity",
       cell: (e) => (
-        <span className="tabular-nums text-[11px] text-muted-foreground">
-          {formatDelta(e.openTimeDeltaSec)}
+        <div className="flex flex-col items-end font-mono text-[11px] tabular-nums">
+          <span
+            className={cn(
+              "font-semibold",
+              e.eaCopierSuspected
+                ? "text-rose-700 dark:text-rose-400"
+                : "text-foreground",
+            )}
+          >
+            {formatOpenDeltaMs(e.openTimeDeltaMs)} /{" "}
+            {formatCloseDeltaSec(e.closeTimeDeltaSec)}
+          </span>
+          <span className="text-[10px] text-muted-foreground">
+            Lot parity {e.lotRatioParityPct}%
+          </span>
+        </div>
+      ),
+      sortValue: (e) => e.openTimeDeltaMs,
+      numeric: true,
+    },
+    {
+      key: "confidence",
+      header: "Confidence",
+      cell: (e) => (
+        <div className="flex flex-col items-end gap-0.5">
+          <StatusBadge tone={tierTone(e.confidenceTier)}>
+            {e.confidenceScore}/100
+          </StatusBadge>
+          <span className="text-[10px] capitalize text-muted-foreground">
+            {e.confidenceTier}
+          </span>
+        </div>
+      ),
+      sortValue: (e) => e.confidenceScore,
+      numeric: true,
+    },
+    {
+      key: "pnl",
+      header: "Combined P&L",
+      cell: (e) => (
+        <span
+          className={cn(
+            "font-mono text-xs font-semibold tabular-nums",
+            e.combinedPnlUsd >= 0
+              ? "text-emerald-700 dark:text-emerald-400"
+              : "text-rose-700 dark:text-rose-400",
+          )}
+        >
+          {e.combinedPnlUsd >= 0 ? "+" : ""}
+          {formatCurrency(e.combinedPnlUsd, currency)}
         </span>
       ),
-      sortValue: (e) => e.openTimeDeltaSec,
+      sortValue: (e) => Math.abs(e.combinedPnlUsd),
       numeric: true,
-      width: "90px",
     },
     {
-      key: "closeDelta",
-      header: "Close Δ",
-      cell: (e) => (
-        <span className="tabular-nums text-[11px] text-muted-foreground">
-          {formatDelta(e.closeTimeDeltaSec)}
-        </span>
-      ),
-      sortValue: (e) => e.closeTimeDeltaSec,
-      numeric: true,
-      width: "90px",
+      key: "status",
+      header: "Status / Expired",
+      cell: (e) => {
+        const sm = statusMeta(e.status);
+        return (
+          <div className="flex items-center gap-2">
+            <StatusBadge tone={sm.tone}>{sm.label}</StatusBadge>
+            <Switch
+              checked={e.expired}
+              disabled={!canConfigure}
+              onCheckedChange={(checked) => {
+                toggleCopyEventExpired(e.id, checked, actor);
+                toast({
+                  title: checked ? "Event expired" : "Event reactivated",
+                  description: `${e.id} persisted as ${checked ? "expired" : "pending"}.`,
+                });
+              }}
+              onClick={(ev) => ev.stopPropagation()}
+              aria-label={`Toggle expired for ${e.id}`}
+            />
+          </div>
+        );
+      },
+      sortValue: (e) => e.status,
     },
     {
-      key: "account1",
-      header: "Account 1",
+      key: "actions",
+      header: "Actions",
       cell: (e) => (
-        <button
-          type="button"
-          onClick={(ev) => {
-            ev.stopPropagation();
-            navigate("trader-detail", { id: e.traderId1 });
-          }}
-          className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-        >
-          {e.accountLogin1}
-        </button>
+        <div className="flex items-center justify-end gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 gap-1 px-2 text-[11px]"
+            onClick={(ev) => {
+              ev.stopPropagation();
+              setInspectId(e.id);
+            }}
+          >
+            <Eye className="h-3 w-3" />
+            Inspect
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1 px-2 text-[11px]"
+            disabled={!canConfigure}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              openAdjudicate(e);
+            }}
+          >
+            <ShieldCheck className="h-3 w-3" />
+            Review
+          </Button>
+          <Button
+            size="sm"
+            variant={e.escalatedCaseId ? "secondary" : "outline"}
+            className="h-7 gap-1 px-2 text-[11px]"
+            disabled={!canConfigure && !e.escalatedCaseId}
+            onClick={(ev) => {
+              ev.stopPropagation();
+              handleEscalate(e);
+            }}
+          >
+            <ShieldAlert className="h-3 w-3" />
+            {e.escalatedCaseId ? e.escalatedCaseId : "Escalate"}
+          </Button>
+        </div>
       ),
-      sortValue: (e) => e.accountLogin1,
-    },
-    {
-      key: "account2",
-      header: "Account 2",
-      cell: (e) => (
-        <button
-          type="button"
-          onClick={(ev) => {
-            ev.stopPropagation();
-            navigate("trader-detail", { id: e.traderId2 });
-          }}
-          className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-        >
-          {e.accountLogin2}
-        </button>
-      ),
-      sortValue: (e) => e.accountLogin2,
-    },
-    {
-      key: "expired",
-      header: "Expired",
-      cell: (e) => (
-        <Switch
-          checked={isExpired(e)}
-          onCheckedChange={() => toggleExpired(e)}
-          onClick={(ev) => ev.stopPropagation()}
-          aria-label={`Toggle expired for ${e.id}`}
-        />
-      ),
-      width: "80px",
+      width: "235px",
     },
   ];
 
@@ -441,237 +609,304 @@ export function CopyTradingEventsPage() {
     <Page>
       <PageHeader
         title="Copy Trading Events"
-        description="Detected synchronized trading patterns between accounts."
+        description="Synchronized cross-account same-direction fills with confidence scoring, third-party vs self-copy separation, bulk actions, and Risk Case escalation."
         icon={Copy}
         actions={
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleExport} className="gap-1.5">
-              <Download className="h-4 w-4" /> Export CSV
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => {
+                setDraftPolicy({ ...ops.policy });
+                setPolicyError(null);
+                setPolicyOpen(true);
+              }}
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              Detection Rules
             </Button>
             <Button
               size="sm"
-              onClick={() => {
-                setShowForm((v) => !v);
-                if (!showForm) resetForm();
-              }}
-              className="gap-1.5"
+              variant="outline"
+              className="h-8 gap-1.5 text-xs"
+              onClick={handleExportCsv}
             >
-              <Plus className="h-4 w-4" /> Add Copy Trading Event
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
+            <Button
+              size="sm"
+              className="h-8 gap-1.5 text-xs"
+              disabled={!canConfigure}
+              onClick={() => {
+                setAddError(null);
+                setAddOpen(true);
+              }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Copy Event
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 gap-1 text-xs"
+              onClick={() => navigate("risk-hub")}
+            >
+              Risk Hub
+              <ArrowUpRight className="h-3.5 w-3.5" />
             </Button>
           </div>
         }
       />
 
-      {/* KPI row */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MetricCard label="Total Events" value={totalEvents} icon={Copy} />
-        <MetricCard
-          label="Active"
-          value={activeEvents}
-          tone="positive"
-          icon={CheckCircle2}
-        />
-        <MetricCard
-          label="Expired"
-          value={expiredEvents}
-          tone={expiredEvents > 0 ? "warning" : "default"}
-          icon={Clock}
-        />
-        <MetricCard
-          label="Accounts Flagged"
-          value={accountsFlagged}
-          tone={accountsFlagged > 0 ? "negative" : "default"}
-          icon={Users}
-        />
-      </div>
+      <PageContent className="space-y-4">
+        {!canConfigure ? (
+          <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+            <Lock className="h-4 w-4 shrink-0" />
+            <span>
+              Read-only mode: <span className="font-mono">risk.configure</span>{" "}
+              permission is required to create events, adjudicate pairs, expire
+              records, or update detection thresholds.
+            </span>
+          </div>
+        ) : null}
 
-      {/* Inline add form (progressive disclosure §12) */}
-      {showForm ? (
-        <div className="rounded-lg border bg-card p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <p className="flex items-center gap-1.5 text-sm font-medium">
-              <Plus className="h-4 w-4 text-muted-foreground" />
-              Add Copy Trading Event
-            </p>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-7 w-7 p-0"
-              onClick={() => setShowForm(false)}
-              aria-label="Close form"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-          <Separator className="mb-4" />
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="cte-pos1">Position 1</Label>
-              <Select
-                value={formPosition1}
-                onValueChange={setFormPosition1}
-              >
-                <SelectTrigger id="cte-pos1" className="w-full">
-                  <SelectValue placeholder="Select open position…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {positions.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {positionLabel(p)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="cte-pos2">Position 2</Label>
-              <Select
-                value={formPosition2}
-                onValueChange={setFormPosition2}
-              >
-                <SelectTrigger id="cte-pos2" className="w-full">
-                  <SelectValue placeholder="Select open position…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {positions.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {positionLabel(p)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="mt-4 space-y-1.5">
-            <Label htmlFor="cte-reasons">Reasons</Label>
-            <Textarea
-              id="cte-reasons"
-              rows={3}
-              value={formReasons}
-              onChange={(e) => setFormReasons(e.target.value)}
-              placeholder="Why is this flagged as a copy trading event? E.g. synchronized timing, identical volume, mirrored direction."
-            />
-          </div>
-          <div className="mt-4 flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="cte-expired" className="cursor-pointer text-sm font-medium">
-                Expired
-              </Label>
-              <span className="text-xs text-muted-foreground">
-                Mark this event as expired so it stops contributing to active flags.
-              </span>
-            </div>
-            <Switch
-              id="cte-expired"
-              checked={formExpired}
-              onCheckedChange={setFormExpired}
-            />
-          </div>
-          <Separator className="my-4" />
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setShowForm(false);
-                resetForm();
-                toast({ title: "Cancelled", description: "Add-event form closed." });
-              }}
-            >
-              Cancel
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => onSave(true)}>
-              <Save className="h-3.5 w-3.5" /> Save and continue editing
-            </Button>
-            <Button size="sm" onClick={() => onSave(false)}>
-              <Save className="h-3.5 w-3.5" /> Save
-            </Button>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 p-2">
-        <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Filter className="h-3.5 w-3.5" />
-          <span>Filters</span>
-          {activeFilters > 0 ? (
-            <Badge variant="secondary" className="ms-1 h-4 px-1 text-[9px]">
-              {activeFilters}
-            </Badge>
-          ) : null}
-        </div>
-        <div className="relative w-full md:w-56">
-          <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search symbol or account…"
-            className="h-8 ps-8 text-xs"
-            aria-label="Search events"
+        {/* 5-Card KPI Strip */}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <MetricCard
+            label="Pending Review"
+            value={report.pendingCount}
+            deltaLabel={`${report.totalEvents} total · ${report.criticalConfidenceCount} critical`}
+            icon={Copy}
+            tone={report.pendingCount > 0 ? "warning" : "positive"}
+          />
+          <MetricCard
+            label="Third-Party Rings"
+            value={report.thirdPartyCount}
+            deltaLabel={`${report.eaCopierCount} sub-sec EA copier hits`}
+            icon={AlertTriangle}
+            tone={report.eaCopierCount > 0 ? "negative" : "warning"}
+          />
+          <MetricCard
+            label="Confirmed Fraud"
+            value={report.confirmedFraudCount}
+            deltaLabel={`${report.whitelistedCount} whitelisted · ${report.expiredCount} expired`}
+            icon={CheckCircle2}
+            tone={report.confirmedFraudCount > 0 ? "negative" : "default"}
+          />
+          <MetricCard
+            label="Accounts Flagged"
+            value={report.accountsFlagged}
+            deltaLabel="Pending or confirmed logins"
+            icon={Users}
+            tone={report.accountsFlagged > 0 ? "warning" : "default"}
+          />
+          <MetricCard
+            label="Combined P&L at Stake"
+            value={formatCurrency(report.combinedPnlAtStakeUsd, currency)}
+            deltaLabel="Absolute pending exposure"
+            icon={Wallet}
+            tone="default"
           />
         </div>
-        <select
-          value={symbolFilter}
-          onChange={(e) => setSymbolFilter(e.target.value)}
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-          aria-label="Filter by symbol"
-        >
-          <option value="all">All symbols</option>
-          {symbolsAvailable.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <select
-          value={dateRange}
-          onChange={(e) => setDateRange(e.target.value)}
-          className="h-8 rounded-md border border-input bg-background px-2 text-xs"
-          aria-label="Filter by date range"
-        >
-          <option value="all">All time</option>
-          <option value="24h">Last 24 hours</option>
-          <option value="7d">Last 7 days</option>
-          <option value="30d">Last 30 days</option>
-          <option value="90d">Last 90 days</option>
-        </select>
-        {activeFilters > 0 ? (
-          <Button size="sm" variant="ghost" className="h-8 gap-1 text-xs" onClick={clearFilters}>
-            <X className="h-3 w-3" /> Clear
-          </Button>
-        ) : null}
-        <span className="ms-auto text-xs text-muted-foreground">
-          {filtered.length} of {allEvents.length} events
-        </span>
-      </div>
 
-      <PageContent>
+        {/* Connected Surveillance Desks */}
+        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border bg-card px-3 py-2">
+          <span className="me-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+            Connected Desks
+          </span>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("copy-trading-analysis")}>
+            Copy Analysis <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("correlation-clusters")}>
+            Clusters <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("account-linkage-graph")}>
+            Linkage Graph <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("account-ip-addresses")}>
+            IP Trails <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("vpn-proxy-detection-dashboard")}>
+            VPN / Proxy <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("inverse-trading-events")}>
+            Inverse Events <ArrowUpRight className="h-3 w-3" />
+          </Button>
+          <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("trading-events")}>
+            Event Rules <ArrowUpRight className="h-3 w-3" />
+          </Button>
+        </div>
+
+        {/* Single Unified Filter & Sort Bar */}
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 p-2.5">
+          <div className="relative w-full md:w-56">
+            <Search className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search symbol, login, trader…"
+              className="h-8 ps-8 text-xs"
+              aria-label="Search copy events"
+            />
+          </div>
+
+          <Select value={symbolFilter} onValueChange={setSymbolFilter}>
+            <SelectTrigger className="h-8 w-[125px] text-xs">
+              <SelectValue placeholder="Symbol" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All symbols</SelectItem>
+              {symbolsAvailable.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={scopeFilter}
+            onValueChange={(v) => setScopeFilter(v as "all" | CopyScope)}
+          >
+            <SelectTrigger className="h-8 w-[145px] text-xs">
+              <SelectValue placeholder="Scope" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All scopes</SelectItem>
+              <SelectItem value="third_party">Third-Party Ring</SelectItem>
+              <SelectItem value="same_trader">Same-Trader Mirror</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={statusFilter}
+            onValueChange={(v) =>
+              setStatusFilter(v as "all" | CopyEventStatus)
+            }
+          >
+            <SelectTrigger className="h-8 w-[145px] text-xs">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="confirmed_fraud">Confirmed Fraud</SelectItem>
+              <SelectItem value="whitelisted">Whitelisted</SelectItem>
+              <SelectItem value="dismissed">Dismissed</SelectItem>
+              <SelectItem value="expired">Expired</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={dateRange}
+            onValueChange={(v) => setDateRange(v as CopyDateRange)}
+          >
+            <SelectTrigger className="h-8 w-[120px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All time</SelectItem>
+              <SelectItem value="24h">Last 24h</SelectItem>
+              <SelectItem value="7d">Last 7d</SelectItem>
+              <SelectItem value="30d">Last 30d</SelectItem>
+              <SelectItem value="90d">Last 90d</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={sortKey}
+            onValueChange={(v) => setSortKey(v as CopySortKey)}
+          >
+            <SelectTrigger className="h-8 w-[155px] text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="confidence">Sort: Confidence</SelectItem>
+              <SelectItem value="open_delta">Sort: Tightest Δ</SelectItem>
+              <SelectItem value="combined_pnl">Sort: Combined P&L</SelectItem>
+              <SelectItem value="recent">Sort: Most Recent</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {hasActiveFilters ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 gap-1 px-2 text-xs"
+              onClick={() => {
+                setSearch("");
+                setSymbolFilter("all");
+                setScopeFilter("all");
+                setStatusFilter("all");
+                setDateRange("all");
+                setSortKey("confidence");
+              }}
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reset
+            </Button>
+          ) : null}
+
+          <span className="ms-auto text-xs text-muted-foreground">
+            {filteredEvents.length} of {report.totalEvents} pairs
+          </span>
+        </div>
+
+        {/* Real Working Bulk Actions Bar */}
         {selected.length > 0 ? (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-50 px-3 py-2 text-xs dark:bg-emerald-950/30">
+          <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-50 px-3 py-2 text-xs dark:bg-emerald-950/30">
             <ShieldAlert className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
             <span className="font-medium text-emerald-800 dark:text-emerald-300">
               {selected.length} selected
             </span>
-            <span className="text-muted-foreground">·</span>
             <Button
               size="sm"
               variant="outline"
-              className="h-7 gap-1 text-[11px]"
+              className="h-7 text-[11px]"
+              disabled={!canConfigure}
               onClick={() => {
+                bulkSetCopyEventStatus(
+                  selected,
+                  "expired",
+                  "Bulk expired from copy-trading events queue",
+                  actor,
+                );
                 toast({
-                  title: "Bulk action queued",
-                  description: `Marking ${selected.length} events as expired.`,
+                  title: "Events expired",
+                  description: `Marked ${selected.length} pair(s) expired and persisted.`,
                 });
                 setSelected([]);
               }}
             >
-              Expire selected
+              Expire Selected
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 text-[11px]"
+              disabled={!canConfigure}
+              onClick={() => {
+                bulkSetCopyEventStatus(
+                  selected,
+                  "dismissed",
+                  "Bulk dismissed as false positive",
+                  actor,
+                );
+                toast({
+                  title: "Events dismissed",
+                  description: `Dismissed ${selected.length} pair(s) and persisted.`,
+                });
+                setSelected([]);
+              }}
+            >
+              Dismiss Selected
             </Button>
             <Button
               size="sm"
               variant="ghost"
-              className="h-7 gap-1 text-[11px]"
+              className="h-7 text-[11px]"
               onClick={() => setSelected([])}
             >
               Clear
@@ -679,42 +914,602 @@ export function CopyTradingEventsPage() {
           </div>
         ) : null}
 
-        {allEvents.length === 0 ? (
-          <EmptyState
-            icon={AlertTriangle}
-            title="No copy trading events detected"
-            description="When synchronized positions are detected across two or more accounts, the event pairs appear here."
-            hint="Open positions need at least 2 entries to form a pair."
+        {/* Copy Events Table (no duplicate searchableText) */}
+        <div className="rounded-lg border bg-card">
+          <DataTable
+            columns={columns}
+            data={filteredEvents}
+            rowKey={(e) => e.id}
+            selectable
+            selectedIds={selected}
+            onSelectionChange={setSelected}
+            onRowClick={(e) => setInspectId(e.id)}
+            pageSize={10}
+            emptyTitle="No copy trading pairs match your filters"
+            emptyDescription="Adjust filters or add a manual copy trading event pair."
           />
-        ) : (
-          <div className="rounded-lg border bg-card">
-            <DataTable
-              columns={columns}
-              data={filtered}
-              rowKey={(e) => e.id}
-              selectable
-              selectedIds={selected}
-              onSelectionChange={setSelected}
-              onRowClick={(e) =>
-                toast({
-                  title: "Viewing copy trading event detail",
-                  description: `${e.symbol} · ${e.accountLogin1} ↔ ${e.accountLogin2} · open Δ ${formatDelta(e.openTimeDeltaSec)}`,
-                })
-              }
-              searchableText={(e) => `${e.symbol} ${e.accountLogin1} ${e.accountLogin2} ${e.id}`}
-              searchPlaceholder="Search events…"
-              pageSize={10}
-              emptyTitle="No events match your filters"
-              emptyDescription="Adjust search, symbol, or date range."
-            />
-          </div>
-        )}
-
-        <p className="text-xs text-muted-foreground">
-          Account links open the trader detail view. Switch the Expired toggle to retire
-          an event without deleting it.
-        </p>
+        </div>
       </PageContent>
+
+      {/* Dialog 1: Add Manual Copy Event */}
+      <Dialog
+        open={addOpen}
+        onOpenChange={(open) => {
+          setAddOpen(open);
+          if (!open) setAddError(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add Copy Trading Event</DialogTitle>
+            <DialogDescription>
+              Link two positions from distinct accounts to track a synchronized
+              copy pair. Persisted across reloads.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1">
+            <div className="space-y-1">
+              <Label className="text-xs">Position 1 (Master)</Label>
+              <Select value={pos1} onValueChange={setPos1}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Select master position…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {positions.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {positionLabel(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs">Position 2 (Slave)</Label>
+              <Select value={pos2} onValueChange={setPos2}>
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue placeholder="Select slave position…" />
+                </SelectTrigger>
+                <SelectContent>
+                  {positions.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {positionLabel(p)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="add-open-ms" className="text-xs">
+                  Open Time Delta (ms)
+                </Label>
+                <Input
+                  id="add-open-ms"
+                  type="number"
+                  min="0"
+                  value={addDeltaMs}
+                  onChange={(e) => setAddDeltaMs(e.target.value)}
+                  className="h-8 text-xs tabular-nums"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="add-close-s" className="text-xs">
+                  Close Time Delta (sec)
+                </Label>
+                <Input
+                  id="add-close-s"
+                  type="number"
+                  min="0"
+                  value={addCloseSec}
+                  onChange={(e) => setAddCloseSec(e.target.value)}
+                  className="h-8 text-xs tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 rounded-md border bg-muted/30 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="add-ip"
+                  checked={addSharedIp}
+                  onCheckedChange={setAddSharedIp}
+                />
+                <Label htmlFor="add-ip" className="text-xs">
+                  Shared IP / ASN detected
+                </Label>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch
+                  id="add-exp"
+                  checked={addExpired}
+                  onCheckedChange={setAddExpired}
+                />
+                <Label htmlFor="add-exp" className="text-xs">
+                  Mark expired
+                </Label>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="add-reasons" className="text-xs">
+                Forensic Rationale (min 8 chars)
+              </Label>
+              <Textarea
+                id="add-reasons"
+                rows={3}
+                value={addReasons}
+                onChange={(e) => {
+                  setAddReasons(e.target.value);
+                  if (addError) setAddError(null);
+                }}
+                placeholder="Explain synchronized fills, volume ratios, IP overlap, or EA signal evidence…"
+                className="text-xs"
+              />
+            </div>
+
+            {addError ? (
+              <p className="text-xs text-rose-600 dark:text-rose-400">
+                {addError}
+              </p>
+            ) : null}
+          </div>
+
+          <DialogFooter>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAddOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button size="sm" disabled={!canConfigure} onClick={handleSaveManual}>
+              Save Copy Event
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 2: Copy-Pair Forensic Inspector */}
+      <Dialog
+        open={!!inspectEvent}
+        onOpenChange={(open) => {
+          if (!open) setInspectId(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl">
+          {inspectEvent ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono">{inspectEvent.id}</span>
+                  <StatusBadge tone={tierTone(inspectEvent.confidenceTier)}>
+                    Confidence {inspectEvent.confidenceScore}/100
+                  </StatusBadge>
+                  <StatusBadge tone={statusMeta(inspectEvent.status).tone}>
+                    {statusMeta(inspectEvent.status).label}
+                  </StatusBadge>
+                </DialogTitle>
+                <DialogDescription>
+                  {inspectEvent.symbol} {inspectEvent.side.toUpperCase()} ·{" "}
+                  {inspectEvent.scope === "third_party"
+                    ? "Third-Party Ring"
+                    : "Same-Trader Mirror"}{" "}
+                  · Open Δ {formatOpenDeltaMs(inspectEvent.openTimeDeltaMs)} ·
+                  Close Δ {formatCloseDeltaSec(inspectEvent.closeTimeDeltaSec)}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-md border p-3 text-xs">
+                    <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+                      Leg 1 (Master)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate("trader-detail", { id: inspectEvent.traderId1 })
+                      }
+                      className="mt-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                    >
+                      {inspectEvent.traderName1}
+                    </button>
+                    <p className="font-mono text-[11px] text-muted-foreground">
+                      #{inspectEvent.accountLogin1} · {inspectEvent.phase1}
+                    </p>
+                    <div className="mt-2 grid grid-cols-3 gap-1 font-mono text-[11px] tabular-nums">
+                      <div>
+                        <span className="block text-[9px] text-muted-foreground">Vol</span>
+                        {inspectEvent.volume1}L
+                      </div>
+                      <div>
+                        <span className="block text-[9px] text-muted-foreground">Bal</span>
+                        {formatCurrency(inspectEvent.balance1, currency)}
+                      </div>
+                      <div>
+                        <span className="block text-[9px] text-muted-foreground">PnL</span>
+                        {formatCurrency(inspectEvent.pnl1, currency)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-md border p-3 text-xs">
+                    <p className="text-[10px] font-semibold uppercase text-muted-foreground">
+                      Leg 2 (Slave)
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate("trader-detail", { id: inspectEvent.traderId2 })
+                      }
+                      className="mt-1 font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                    >
+                      {inspectEvent.traderName2}
+                    </button>
+                    <p className="font-mono text-[11px] text-muted-foreground">
+                      #{inspectEvent.accountLogin2} · {inspectEvent.phase2}
+                    </p>
+                    <div className="mt-2 grid grid-cols-3 gap-1 font-mono text-[11px] tabular-nums">
+                      <div>
+                        <span className="block text-[9px] text-muted-foreground">Vol</span>
+                        {inspectEvent.volume2}L
+                      </div>
+                      <div>
+                        <span className="block text-[9px] text-muted-foreground">Bal</span>
+                        {formatCurrency(inspectEvent.balance2, currency)}
+                      </div>
+                      <div>
+                        <span className="block text-[9px] text-muted-foreground">PnL</span>
+                        {formatCurrency(inspectEvent.pnl2, currency)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 rounded-md border bg-muted/20 p-3 text-xs">
+                  <p className="font-semibold">Forensic Evidence</p>
+                  <p className="text-muted-foreground">{inspectEvent.reasons}</p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <Badge variant="outline" className="font-mono text-[10px]">
+                      Lot parity {inspectEvent.lotRatioParityPct}%
+                    </Badge>
+                    {inspectEvent.eaCopierSuspected ? (
+                      <StatusBadge tone="danger">Sub-sec EA Copier</StatusBadge>
+                    ) : null}
+                    {inspectEvent.sharedIpDetected ? (
+                      <StatusBadge tone="warning">Shared IP / ASN</StatusBadge>
+                    ) : null}
+                    {inspectEvent.clusterOverlapCount > 0 ? (
+                      <StatusBadge tone="warning">
+                        {inspectEvent.clusterOverlapCount} Active Cluster(s)
+                      </StatusBadge>
+                    ) : null}
+                  </div>
+                </div>
+
+                {inspectEvent.dispositionNote ? (
+                  <div className="rounded-md border bg-background p-2.5 text-xs">
+                    <strong>Audit ({inspectEvent.dispositionActor}):</strong>{" "}
+                    {inspectEvent.dispositionNote}
+                  </div>
+                ) : null}
+              </div>
+
+              <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => navigate("copy-trading-analysis")}
+                >
+                  Open Copy Analysis
+                  <ArrowUpRight className="ms-1 h-3 w-3" />
+                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canConfigure}
+                    onClick={() => {
+                      const target = inspectEvent;
+                      setInspectId(null);
+                      openAdjudicate(target);
+                    }}
+                  >
+                    Adjudicate
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={!canConfigure && !inspectEvent.escalatedCaseId}
+                    onClick={() => handleEscalate(inspectEvent)}
+                  >
+                    {inspectEvent.escalatedCaseId
+                      ? `View ${inspectEvent.escalatedCaseId}`
+                      : "Escalate Risk Case"}
+                  </Button>
+                </div>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 3: Adjudicate Copy Pair */}
+      <Dialog
+        open={!!adjTarget}
+        onOpenChange={(open) => {
+          if (!open) {
+            setAdjTarget(null);
+            setAdjError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Adjudicate Copy Trading Pair</DialogTitle>
+            <DialogDescription>
+              {adjTarget
+                ? `${adjTarget.accountLogin1} ↔ ${adjTarget.accountLogin2} (${adjTarget.symbol} ${adjTarget.side})`
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Disposition</Label>
+              <Select
+                value={adjStatus}
+                onValueChange={(v) =>
+                  setAdjStatus(
+                    v as "confirmed_fraud" | "whitelisted" | "dismissed",
+                  )
+                }
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="confirmed_fraud">
+                    Confirm Copy Trading Fraud
+                  </SelectItem>
+                  <SelectItem value="whitelisted">
+                    Whitelist (Permitted Self-Copy)
+                  </SelectItem>
+                  <SelectItem value="dismissed">
+                    Dismiss (False Positive)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {adjStatus === "confirmed_fraud" && adjTarget ? (
+              <div className="flex items-start gap-2 rounded-md border border-rose-500/40 bg-rose-500/10 p-2.5 text-xs">
+                <Checkbox
+                  id="adj-fail-slave"
+                  checked={adjFailSlave}
+                  onCheckedChange={(v) => setAdjFailSlave(v === true)}
+                  className="mt-0.5"
+                />
+                <Label htmlFor="adj-fail-slave" className="leading-snug">
+                  Immediately fail slave account{" "}
+                  <strong className="font-mono">
+                    #{adjTarget.accountLogin2}
+                  </strong>{" "}
+                  ({adjTarget.traderName2}) for confirmed copy-trading breach.
+                </Label>
+              </div>
+            ) : null}
+
+            <div className="space-y-1">
+              <Label htmlFor="adj-cp-reason" className="text-xs">
+                Mandatory Audit Rationale (min 8 chars)
+              </Label>
+              <Textarea
+                id="adj-cp-reason"
+                rows={3}
+                value={adjReason}
+                onChange={(e) => {
+                  setAdjReason(e.target.value);
+                  if (adjError) setAdjError(null);
+                }}
+                placeholder="Document trade log timing proof, IP match, or self-mirror ownership verification…"
+                className="text-xs"
+              />
+              {adjError ? (
+                <p className="text-xs text-rose-600 dark:text-rose-400">
+                  {adjError}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+            <div>
+              {adjTarget && adjTarget.status !== "pending" ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-xs"
+                  disabled={!canConfigure}
+                  onClick={() => {
+                    reopenCopyEvent(adjTarget.id, actor);
+                    toast({
+                      title: "Event reopened",
+                      description: `${adjTarget.id} moved back to pending.`,
+                    });
+                    setAdjTarget(null);
+                  }}
+                >
+                  Reopen to Pending
+                </Button>
+              ) : null}
+            </div>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setAdjTarget(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant={adjStatus === "confirmed_fraud" ? "destructive" : "default"}
+                disabled={!canConfigure}
+                onClick={handleConfirmAdjudication}
+              >
+                Save Disposition
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog 4: Detection Policy */}
+      <Dialog
+        open={policyOpen}
+        onOpenChange={(open) => {
+          setPolicyOpen(open);
+          if (!open) setPolicyError(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Copy Detection Thresholds</DialogTitle>
+            <DialogDescription>
+              Tune open-delta sensitivity, sub-second EA copier detection, and
+              same-trader self-copy scoring.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 py-1">
+            <div className="space-y-1">
+              <Label htmlFor="cp-max-open" className="text-xs">
+                Max Sync Open Delta (sec)
+              </Label>
+              <Input
+                id="cp-max-open"
+                type="number"
+                min="1"
+                max="600"
+                disabled={!canConfigure}
+                value={draftPolicy.maxOpenDeltaSec}
+                onChange={(e) =>
+                  setDraftPolicy((p) => ({
+                    ...p,
+                    maxOpenDeltaSec: Number(e.target.value),
+                  }))
+                }
+                className="h-9 text-xs tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="cp-ea-ms" className="text-xs">
+                EA Copier Threshold (ms)
+              </Label>
+              <Input
+                id="cp-ea-ms"
+                type="number"
+                min="50"
+                max="10000"
+                disabled={!canConfigure}
+                value={draftPolicy.eaCopierMsThreshold}
+                onChange={(e) =>
+                  setDraftPolicy((p) => ({
+                    ...p,
+                    eaCopierMsThreshold: Number(e.target.value),
+                  }))
+                }
+                className="h-9 text-xs tabular-nums"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="cp-crit-score" className="text-xs">
+                Critical Confidence Threshold (50–98)
+              </Label>
+              <Input
+                id="cp-crit-score"
+                type="number"
+                min="50"
+                max="98"
+                disabled={!canConfigure}
+                value={draftPolicy.minConfidenceCritical}
+                onChange={(e) =>
+                  setDraftPolicy((p) => ({
+                    ...p,
+                    minConfidenceCritical: Number(e.target.value),
+                  }))
+                }
+                className="h-9 text-xs tabular-nums"
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-md border bg-muted/30 px-3 py-2">
+              <Label htmlFor="cp-allow-self" className="text-xs">
+                Allow Same-Trader Mirroring
+              </Label>
+              <Switch
+                id="cp-allow-self"
+                disabled={!canConfigure}
+                checked={draftPolicy.allowSameTraderCopy}
+                onCheckedChange={(checked) =>
+                  setDraftPolicy((p) => ({
+                    ...p,
+                    allowSameTraderCopy: checked,
+                  }))
+                }
+              />
+            </div>
+
+            <p className="text-[10px] text-muted-foreground">
+              Default: {DEFAULT_COPY_DETECTION_POLICY.maxOpenDeltaSec}s max sync,{" "}
+              {DEFAULT_COPY_DETECTION_POLICY.eaCopierMsThreshold}ms EA copier,{" "}
+              {DEFAULT_COPY_DETECTION_POLICY.minConfidenceCritical} critical.
+            </p>
+
+            {policyError ? (
+              <p className="text-xs text-rose-600 dark:text-rose-400">
+                {policyError}
+              </p>
+            ) : null}
+          </div>
+
+          <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={!canConfigure}
+              onClick={() => {
+                const next = resetCopyDetectionPolicy(actor);
+                setDraftPolicy({ ...next });
+                setPolicyError(null);
+              }}
+            >
+              Reset Defaults
+            </Button>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setPolicyOpen(false)}
+              >
+                Close
+              </Button>
+              <Button
+                size="sm"
+                disabled={!canConfigure}
+                onClick={handleSavePolicy}
+              >
+                Save Rules
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

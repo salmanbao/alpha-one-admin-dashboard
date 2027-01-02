@@ -1,148 +1,147 @@
 "use client";
 
-/**
- * Trader Risk Scoring — audit finding #4 (MEDIUM).
- *
- * Risk monitoring existed (breaches, cases, statistics) but there was
- * no per-trader composite risk score: admins couldn't rank their
- * traders by who is most likely to cause an unexpected loss, spot
- * deteriorating standing, or configure thresholds for automated
- * actions. This screen adds:
- *
- *  - A deterministic composite score (0–100) per trader across four
- *    explainable dimensions: rule adherence (breach history), drawdown
- *    behavior (equity vs balance), consistency (win rate), and trading
- *    pattern flags (churn vs P&L)
- *  - 7-day risk trend with deterioration alerts (drop ≥ 8 points)
- *  - Risk-band filtering and configurable thresholds: flag-for-review
- *    and suspend-recommendation cutoffs (risk.configure gated)
- *  - Drill-down to the trader detail view for investigation
- *
- * All scores derive from mock fixtures + a deterministic hash — no
- * Math.random(), stable across renders. Mirrors the tenant-level
- * explainable-scoring approach on Risk Overview (§19).
- */
-
 import { useMemo, useState } from "react";
-import { usePlatform } from "@/lib/platform/platform-context";
-import { hasPermission } from "@/lib/platform/permission-engine";
-import { getTenantBreaches, getTenantTraders, type Trader } from "@/lib/platform/mock-data";
-import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
-import { DataTable, type Column } from "@/components/platform/data-table";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { toast } from "@/hooks/use-toast";
 import {
   Activity,
   AlertTriangle,
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  ArrowUpRight,
+  Download,
   Gauge,
   Lock,
   Save,
+  Search,
+  Settings2,
   ShieldAlert,
   TrendingDown,
+  Users,
 } from "lucide-react";
+import { Page, PageHeader, PageContent, MetricCard } from "@/components/platform/page";
+import { BulkActionsBar, useRowSelection } from "@/components/platform/selection";
+import { StatusBadge, formatCurrency } from "@/components/platform/status";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "@/hooks/use-toast";
+import { useClusterCases } from "@/lib/clusters-store";
+import { exportToCsv } from "@/lib/platform/export-utils";
+import {
+  getTenantBreaches,
+  getTenantPayouts,
+  getTenantTraders,
+} from "@/lib/platform/mock-data";
+import { hasPermission } from "@/lib/platform/permission-engine";
+import { usePlatform } from "@/lib/platform/platform-context";
+import { listAmlAlerts, useAmlVersion } from "../aml-store";
+import { effectiveBreachStatus, useBreachVersion } from "../breach-store";
+import {
+  createRiskCase,
+  getRiskCases,
+  useRiskCaseVersion,
+} from "../risk-case-store";
+import {
+  DEFAULT_SCORING_MODEL,
+  OVERRIDE_LABEL,
+  buildTraderRiskCsvRows,
+  computeFleetBandDistribution,
+  scoreTraderWithContext,
+  validateOverrideRationale,
+  validateScoringModelConfig,
+  type ManualOverrideKind,
+  type RiskBand,
+  type RoutingRecommendation,
+  type ScoredTraderRecord,
+  type ScoringModelConfig,
+} from "../trader-risk-scoring-logic";
+import {
+  clearTraderRiskOverride,
+  recordTraderEscalatedCase,
+  resetScoringModelConfig,
+  saveScoringModelConfig,
+  setTraderRiskOverride,
+  useTraderRiskScoringOpsState,
+} from "../trader-risk-scoring-ops-store";
 
-/* ------------------------------------------------------------------ */
-/* Deterministic scoring                                               */
-/* ------------------------------------------------------------------ */
+const ACTIVE_RISK_CASE_STATUSES = new Set([
+  "open",
+  "investigating",
+  "escalated",
+  "action-required",
+]);
 
-/** Deterministic hash → int (same approach as Risk Overview §19). */
-function hashStr(s: string): number {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) {
-    h = (h * 31 + s.charCodeAt(i)) >>> 0;
+function bandTone(band: RiskBand): "danger" | "warning" | "info" | "success" {
+  switch (band) {
+    case "critical":
+      return "danger";
+    case "high":
+      return "warning";
+    case "watch":
+      return "info";
+    case "healthy":
+    default:
+      return "success";
   }
-  return h;
 }
 
-const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
-
-interface TraderScore {
-  trader: Trader;
-  adherence: number;
-  drawdown: number;
-  consistency: number;
-  patterns: number;
-  composite: number;
-  /** Oldest → newest, ends at composite. */
-  trend: number[];
-  drop7d: number;
-  breachCount: number;
+function bandBarColor(band: RiskBand): string {
+  switch (band) {
+    case "critical":
+      return "bg-rose-500";
+    case "high":
+      return "bg-amber-500";
+    case "watch":
+      return "bg-sky-500";
+    case "healthy":
+    default:
+      return "bg-emerald-500";
+  }
 }
 
-function scoreTrader(
-  trader: Trader,
-  breachCount: number,
-  criticalBreaches: number,
-): TraderScore {
-  // 1. Rule adherence (30%) — breach history caps the dimension.
-  let adherence = 100 - criticalBreaches * 25 - Math.max(0, breachCount - criticalBreaches) * 10;
-  if (trader.status === "breached") adherence = Math.min(adherence, 40);
-  if (trader.status === "suspended") adherence = Math.min(adherence, 30);
-  adherence = clamp(adherence);
-
-  // 2. Drawdown behavior (25%) — equity shortfall vs starting balance.
-  const ddPct = Math.max(0, ((trader.accountBalance - trader.equity) / Math.max(1, trader.accountBalance)) * 100);
-  const drawdown = clamp(100 - ddPct * 5);
-
-  // 3. Consistency (25%) — win rate scaled from the realistic 30–60 band.
-  const consistency = clamp((trader.winRate / 55) * 100);
-
-  // 4. Trading patterns (20%) — deterministic flags + churn check.
-  let flags = hashStr(trader.id + "|patterns") % 3;
-  if (trader.trades > 200 && trader.totalPnl < 0) flags += 1;
-  const patterns = clamp(100 - flags * 18);
-
-  const composite = Math.round(
-    adherence * 0.3 + drawdown * 0.25 + consistency * 0.25 + patterns * 0.2,
-  );
-
-  // 7-day trend — deterministic offsets ending at today's composite.
-  const h = hashStr(trader.id + "|trend");
-  const trend = Array.from({ length: 7 }, (_, i) =>
-    clamp(composite + ((h >> (i * 2)) % 17) - 8),
-  );
-  trend[6] = composite;
-  const drop7d = trend[0] - trend[6];
-
-  return { trader, adherence, drawdown, consistency, patterns, composite, trend, drop7d, breachCount };
+function routingTone(
+  rec: RoutingRecommendation,
+): "success" | "muted" | "warning" | "danger" {
+  switch (rec) {
+    case "a_book_stp":
+      return "success";
+    case "restrict_review":
+      return "danger";
+    case "watch_cap_1pct":
+      return "warning";
+    case "b_book_standard":
+    default:
+      return "muted";
+  }
 }
-
-/* ------------------------------------------------------------------ */
-/* Presentation helpers                                                */
-/* ------------------------------------------------------------------ */
-
-function bandOf(score: number, review: number, suspend: number): "critical" | "high" | "watch" | "healthy" {
-  if (score < suspend) return "critical";
-  if (score < review) return "high";
-  if (score < review + 15) return "watch";
-  return "healthy";
-}
-
-const bandBadge: Record<string, { label: string; variant: "destructive" | "secondary" | "default" | "outline" }> = {
-  critical: { label: "Critical", variant: "destructive" },
-  high: { label: "High risk", variant: "secondary" },
-  watch: { label: "Watch", variant: "default" },
-  healthy: { label: "Healthy", variant: "outline" },
-};
-
-const bandDot: Record<string, string> = {
-  critical: "bg-rose-500",
-  high: "bg-amber-500",
-  watch: "bg-sky-500",
-  healthy: "bg-emerald-500",
-};
 
 function MiniTrend({ series }: { series: number[] }) {
   const max = 100;
   const w = 48;
   const h = 16;
-  const step = w / (series.length - 1);
-  const points = series.map((v, i) => `${(i * step).toFixed(1)},${(h - (v / max) * (h - 2) - 1).toFixed(1)}`);
+  const step = w / Math.max(1, series.length - 1);
+  const points = series.map(
+    (v, i) => `${(i * step).toFixed(1)},${(h - (v / max) * (h - 2) - 1).toFixed(1)}`,
+  );
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-label="7-day score trend" role="img">
       <polyline
@@ -160,8 +159,8 @@ function MiniTrend({ series }: { series: number[] }) {
 function DimBar({ label, value }: { label: string; value: number }) {
   return (
     <span className="flex items-center gap-1" title={`${label}: ${value}/100`}>
-      <span className="w-4 text-[9px] font-bold uppercase text-muted-foreground">{label}</span>
-      <span className="h-1.5 w-9 overflow-hidden rounded-full bg-muted">
+      <span className="w-3.5 text-[9px] font-bold uppercase text-muted-foreground">{label}</span>
+      <span className="h-1.5 w-8 overflow-hidden rounded-full bg-muted">
         <span
           className={`block h-full rounded-full ${
             value >= 70 ? "bg-emerald-500" : value >= 45 ? "bg-amber-500" : "bg-rose-500"
@@ -169,307 +168,1133 @@ function DimBar({ label, value }: { label: string; value: number }) {
           style={{ width: `${value}%` }}
         />
       </span>
-      <span className="w-5 text-[10px] font-bold tabular-nums">{value}</span>
+      <span className="w-5 font-mono text-[10px] font-bold tabular-nums">{value}</span>
     </span>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Page                                                                */
-/* ------------------------------------------------------------------ */
-
 export function TraderRiskScoringPage() {
-  const { runtime, navigate, user } = usePlatform();
+  const { runtime, tenant, navigate, user } = usePlatform();
   const tid = runtime.tenant?.id ?? "platform";
+  const currency = tenant.currency ?? "USD";
   const canConfigure = hasPermission(user, "risk.configure");
+  const actorLabel = user.name || user.email || "operator";
 
-  const [band, setBand] = useState<"all" | "critical" | "high" | "watch" | "healthy">("all");
-  const [reviewThreshold, setReviewThreshold] = useState(55);
-  const [suspendThreshold, setSuspendThreshold] = useState(35);
+  const ops = useTraderRiskScoringOpsState();
+  const breachVersion = useBreachVersion();
+  const riskCaseVersion = useRiskCaseVersion();
+  const amlVersion = useAmlVersion();
+  const clusters = useClusterCases(tid);
 
-  const scores = useMemo(() => {
+  // Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [band, setBand] = useState<"all" | RiskBand>("all");
+  const [phaseFilter, setPhaseFilter] = useState("all");
+  const [routingFilter, setRoutingFilter] = useState("all");
+  const [deterioratingOnly, setDeterioratingOnly] = useState(false);
+
+  // Inline quick threshold edits
+  const [inlineReview, setInlineReview] = useState(String(ops.model.reviewThreshold));
+  const [inlineSuspend, setInlineSuspend] = useState(String(ops.model.suspendThreshold));
+  const [inlineDrop, setInlineDrop] = useState(String(ops.model.deteriorationDropThreshold));
+
+  // Dialogs
+  const [modelOpen, setModelOpen] = useState(false);
+  const [draftModel, setDraftModel] = useState<ScoringModelConfig>(ops.model);
+  const [modelError, setModelError] = useState<string | null>(null);
+
+  const [inspectRecord, setInspectRecord] = useState<ScoredTraderRecord | null>(null);
+
+  const [overrideTarget, setOverrideTarget] = useState<ScoredTraderRecord | null>(null);
+  const [overrideKind, setOverrideKind] = useState<ManualOverrideKind>("watchlist");
+  const [overrideReason, setOverrideReason] = useState("");
+  const [overrideError, setOverrideError] = useState<string | null>(null);
+
+  const scoredAll = useMemo(() => {
+    void breachVersion;
+    void riskCaseVersion;
+    void amlVersion;
+
     const traders = getTenantTraders(tid);
-    const breaches = getTenantBreaches(tid);
-    return traders.map((t) => {
-      const mine = breaches.filter((b) => b.traderId === t.id);
-      const critical = mine.filter((b) => b.severity === "critical").length;
-      return scoreTrader(t, mine.length, critical);
-    });
-  }, [tid]);
+    const breaches = getTenantBreaches(tid).map((b) => ({
+      ...b,
+      status: effectiveBreachStatus(b),
+    }));
+    const riskCases = getRiskCases(tid);
+    const amlAlerts = listAmlAlerts();
+    const payouts = getTenantPayouts(tid);
+    const activeClusters = clusters.filter((c) => c.status !== "dismissed");
 
-  const rows = useMemo(
-    () =>
-      scores
-        .map((s) => ({ ...s, band: bandOf(s.composite, reviewThreshold, suspendThreshold) }))
-        .filter((s) => band === "all" || s.band === band)
-        .sort((a, b) => a.composite - b.composite),
-    [scores, band, reviewThreshold, suspendThreshold],
+    return traders
+      .map((t) => {
+        const myBreaches = breaches.filter((b) => b.traderId === t.id);
+        const openBreaches = myBreaches.filter((b) => b.status === "open");
+        const openCritical = openBreaches.filter((b) => b.severity === "critical");
+        const amlHoldActive = amlAlerts.some(
+          (a) =>
+            a.traderId === t.id &&
+            a.payoutHold &&
+            (a.status === "open" || a.status === "investigating" || a.status === "escalated"),
+        );
+        const activeRiskCaseCount = riskCases.filter(
+          (rc) => rc.traderId === t.id && ACTIVE_RISK_CASE_STATUSES.has(rc.status),
+        ).length;
+        const clusterHitCount = activeClusters.filter((c) =>
+          c.traderIds.includes(t.id),
+        ).length;
+        const pendingPayoutUsd = payouts
+          .filter((p) => p.traderId === t.id && p.status === "pending")
+          .reduce((sum, p) => sum + p.amount, 0);
+
+        return scoreTraderWithContext(
+          t,
+          {
+            openBreachCount: openBreaches.length,
+            openCriticalBreachCount: openCritical.length,
+            totalBreachCount: myBreaches.length,
+            amlHoldActive,
+            activeRiskCaseCount,
+            clusterHitCount,
+            pendingPayoutUsd,
+            override: ops.overridesByTraderId[t.id] ?? null,
+          },
+          ops.model,
+        );
+      })
+      .sort((a, b) => a.composite - b.composite);
+  }, [tid, breachVersion, riskCaseVersion, amlVersion, clusters, ops.model, ops.overridesByTraderId]);
+
+  const distribution = useMemo(
+    () => computeFleetBandDistribution(scoredAll),
+    [scoredAll],
   );
 
-  const avgScore = scores.length
-    ? Math.round(scores.reduce((sum, s) => sum + s.composite, 0) / scores.length)
-    : 0;
-  const highRisk = scores.filter((s) => s.composite < reviewThreshold).length;
-  const deteriorating = scores.filter((s) => s.drop7d >= 8).length;
-  const critical = scores.filter((s) => s.composite < suspendThreshold).length;
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return scoredAll.filter((s) => {
+      if (band !== "all" && s.band !== band) return false;
+      if (phaseFilter !== "all" && (s.trader.challengePhase ?? "none") !== phaseFilter) {
+        return false;
+      }
+      if (routingFilter !== "all" && s.routingRecommendation !== routingFilter) {
+        return false;
+      }
+      if (deterioratingOnly && !s.isDeteriorating) return false;
+      if (!q) return true;
+      return (
+        s.trader.name.toLowerCase().includes(q) ||
+        s.trader.country.toLowerCase().includes(q) ||
+        s.trader.id.toLowerCase().includes(q) ||
+        s.drivers.some((d) => d.toLowerCase().includes(q))
+      );
+    });
+  }, [scoredAll, searchQuery, band, phaseFilter, routingFilter, deterioratingOnly]);
 
-  const saveThresholds = () => {
+  const filteredIds = useMemo(() => filtered.map((s) => s.trader.id), [filtered]);
+  const selection = useRowSelection("trader-risk-scoring", filteredIds);
+  const allVisibleSelected = selection.isAllSelected(filteredIds);
+
+  const avgScore = scoredAll.length
+    ? Math.round(scoredAll.reduce((sum, s) => sum + s.composite, 0) / scoredAll.length)
+    : 0;
+  const highRiskCount = scoredAll.filter((s) => s.composite < ops.model.reviewThreshold).length;
+  const criticalCount = scoredAll.filter((s) => s.composite < ops.model.suspendThreshold).length;
+  const deterioratingCount = scoredAll.filter((s) => s.isDeteriorating).length;
+  const restrictCount = scoredAll.filter(
+    (s) => s.routingRecommendation === "restrict_review",
+  ).length;
+  const aBookCandidateCount = scoredAll.filter(
+    (s) => s.routingRecommendation === "a_book_stp",
+  ).length;
+  const highRiskFundedCapital = distribution
+    .filter((d) => d.band === "critical" || d.band === "high")
+    .reduce((sum, d) => sum + d.fundedCapitalUsd, 0);
+
+  const handleSaveInlineThresholds = () => {
+    if (!canConfigure) return;
+    const nextConfig: ScoringModelConfig = {
+      ...ops.model,
+      reviewThreshold: Number(inlineReview),
+      suspendThreshold: Number(inlineSuspend),
+      deteriorationDropThreshold: Number(inlineDrop),
+    };
+    const err = validateScoringModelConfig(nextConfig);
+    if (err) {
+      toast({
+        title: "Invalid thresholds",
+        description: err,
+        variant: "destructive",
+      });
+      return;
+    }
+    saveScoringModelConfig(nextConfig, actorLabel);
     toast({
-      title: "Risk thresholds saved",
-      description: `Traders scoring below ${reviewThreshold} are flagged for review; below ${suspendThreshold} triggers a suspend recommendation. ${highRisk} trader${highRisk === 1 ? "" : "s"} match today.`,
+      title: "Risk model thresholds saved",
+      description: `Review <${nextConfig.reviewThreshold}, Suspend <${nextConfig.suspendThreshold}, Drop >=${nextConfig.deteriorationDropThreshold}.`,
     });
   };
-  const lockTitle = canConfigure ? undefined : "Requires Risk Rule Configuration access";
 
-  const columns: Column<(typeof rows)[number]>[] = [
-    {
-      key: "trader",
-      header: "Trader",
-      cell: (s) => (
-        <button
-          type="button"
-          className="font-medium text-foreground underline-offset-2 hover:underline"
-          onClick={(e) => {
-            e.stopPropagation();
-            navigate("trader-detail", { id: s.trader.id });
-          }}
-        >
-          {s.trader.name}
-          <span className="ms-1.5 text-[11px] font-normal text-muted-foreground">
-            {s.trader.country} · {s.trader.challengePhase ?? "—"}
-          </span>
-        </button>
-      ),
-      sortValue: (s) => s.trader.name,
-    },
-    {
-      key: "score",
-      header: "Risk score",
-      cell: (s) => (
-        <span className="flex items-center gap-2">
-          <span className={`h-2 w-2 shrink-0 rounded-full ${bandDot[s.band]}`} aria-hidden />
-          <span className="font-headline text-base font-bold tabular-nums">{s.composite}</span>
-          <Badge variant={bandBadge[s.band].variant}>{bandBadge[s.band].label}</Badge>
-        </span>
-      ),
-      sortValue: (s) => s.composite,
-    },
-    {
-      key: "dimensions",
-      header: "Dimensions",
-      cell: (s) => (
-        <span className="flex flex-wrap items-center gap-2">
-          <DimBar label="R" value={s.adherence} />
-          <DimBar label="D" value={s.drawdown} />
-          <DimBar label="C" value={s.consistency} />
-          <DimBar label="P" value={s.patterns} />
-        </span>
-      ),
-      sortValue: (s) => s.composite,
-    },
-    {
-      key: "trend",
-      header: "7-day trend",
-      cell: (s) => (
-        <span
-          className={`flex items-center gap-1 ${
-            s.drop7d >= 8 ? "text-rose-600 dark:text-rose-400" : s.drop7d <= -8 ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
-          }`}
-        >
-          <MiniTrend series={s.trend} />
-          {s.drop7d > 0 ? <ArrowDown className="h-3 w-3" /> : s.drop7d < 0 ? <ArrowUp className="h-3 w-3" /> : null}
-          <span className="text-[11px] font-bold tabular-nums">{Math.abs(s.drop7d)}</span>
-        </span>
-      ),
-      sortValue: (s) => s.drop7d,
-    },
-    {
-      key: "breaches",
-      header: "Breaches",
-      cell: (s) =>
-        s.breachCount === 0 ? (
-          <span className="text-xs text-muted-foreground">None</span>
-        ) : (
-          <Badge variant="outline">{s.breachCount} recorded</Badge>
-        ),
-      sortValue: (s) => s.breachCount,
-    },
-    {
-      key: "alerts",
-      header: "Alerts",
-      cell: (s) => {
-        const alerts: { label: string; variant: "destructive" | "secondary" }[] = [];
-        if (s.composite < suspendThreshold) alerts.push({ label: "Suspend review", variant: "destructive" });
-        else if (s.composite < reviewThreshold) alerts.push({ label: "Flag for review", variant: "secondary" });
-        if (s.drop7d >= 8) alerts.push({ label: "Deteriorating", variant: "destructive" });
-        if (s.adherence < 60) alerts.push({ label: "Rule adherence", variant: "secondary" });
-        return alerts.length === 0 ? (
-          <span className="text-xs text-muted-foreground">—</span>
-        ) : (
-          <span className="flex flex-wrap gap-1">
-            {alerts.map((a) => (
-              <Badge key={a.label} variant={a.variant}>
-                {a.label}
-              </Badge>
-            ))}
-          </span>
+  const openModelDialog = () => {
+    setDraftModel({ ...ops.model });
+    setModelError(null);
+    setModelOpen(true);
+  };
+
+  const handleSaveModelDialog = () => {
+    if (!canConfigure) return;
+    const err = validateScoringModelConfig(draftModel);
+    if (err) {
+      setModelError(err);
+      return;
+    }
+    saveScoringModelConfig(draftModel, actorLabel);
+    setInlineReview(String(draftModel.reviewThreshold));
+    setInlineSuspend(String(draftModel.suspendThreshold));
+    setInlineDrop(String(draftModel.deteriorationDropThreshold));
+    setModelOpen(false);
+    toast({
+      title: "Scoring model updated",
+      description: "Fleet scores, bands, and routing recommendations recalculated.",
+    });
+  };
+
+  const handleResetModel = () => {
+    if (!canConfigure) return;
+    resetScoringModelConfig(actorLabel);
+    setDraftModel({ ...DEFAULT_SCORING_MODEL });
+    setInlineReview(String(DEFAULT_SCORING_MODEL.reviewThreshold));
+    setInlineSuspend(String(DEFAULT_SCORING_MODEL.suspendThreshold));
+    setInlineDrop(String(DEFAULT_SCORING_MODEL.deteriorationDropThreshold));
+    setModelError(null);
+    toast({
+      title: "Model reset to defaults",
+      description: "Restored 30/25/25/20 weights and 55/35/8 thresholds.",
+    });
+  };
+
+  const openOverrideDialog = (record: ScoredTraderRecord) => {
+    setOverrideTarget(record);
+    setOverrideKind(record.override?.kind ?? "watchlist");
+    setOverrideReason(record.override?.reason ?? "");
+    setOverrideError(null);
+  };
+
+  const handleApplyOverride = () => {
+    if (!canConfigure || !overrideTarget) return;
+    const err = validateOverrideRationale(overrideReason);
+    if (err) {
+      setOverrideError(err);
+      return;
+    }
+    setTraderRiskOverride(
+      overrideTarget.trader.id,
+      overrideTarget.trader.name,
+      overrideKind,
+      overrideReason,
+      actorLabel,
+    );
+    toast({
+      title: `Override applied · ${overrideTarget.trader.name}`,
+      description: `${OVERRIDE_LABEL[overrideKind]} saved and audited.`,
+    });
+    setOverrideTarget(null);
+  };
+
+  const handleClearOverride = (record: ScoredTraderRecord) => {
+    if (!canConfigure) return;
+    clearTraderRiskOverride(record.trader.id, record.trader.name, actorLabel);
+    toast({
+      title: "Override cleared",
+      description: `${record.trader.name} returned to model-driven routing.`,
+    });
+    if (overrideTarget?.trader.id === record.trader.id) {
+      setOverrideTarget(null);
+    }
+    if (inspectRecord?.trader.id === record.trader.id) {
+      setInspectRecord(null);
+    }
+  };
+
+  const handleEscalateSingle = (record: ScoredTraderRecord) => {
+    const existingCase = ops.escalatedCaseIdsByTraderId[record.trader.id];
+    if (existingCase) {
+      navigate("risk-cases");
+      return;
+    }
+    if (!canConfigure) return;
+    const created = createRiskCase(tid, {
+      severity: record.band === "critical" ? "critical" : "high",
+      traderId: record.trader.id,
+      traderName: record.trader.name,
+      signal: `Trader Risk Score ${record.composite}/100 (${record.band})`,
+      signalDetail:
+        record.drivers.length > 0
+          ? record.drivers.join("; ")
+          : `Escalated from Trader Risk Scoring with routing recommendation ${record.routingLabel}.`,
+    });
+    recordTraderEscalatedCase(record.trader.id, created.id);
+    toast({
+      title: `Escalated to ${created.id}`,
+      description: `Opened risk investigation case for ${record.trader.name}.`,
+    });
+  };
+
+  const handleBulkAction = (kind: "watchlist" | "escalate") => {
+    if (!canConfigure || selection.count === 0) return;
+    const ids = [...selection.selectedIds];
+    let count = 0;
+    for (const id of ids) {
+      const rec = scoredAll.find((s) => s.trader.id === id);
+      if (!rec) continue;
+      if (kind === "watchlist") {
+        setTraderRiskOverride(
+          id,
+          rec.trader.name,
+          "watchlist",
+          "Bulk flagged from Trader Risk Scoring queue for enhanced review.",
+          actorLabel,
         );
-      },
-      sortValue: (s) => (s.composite < suspendThreshold ? 0 : s.composite < reviewThreshold ? 1 : 2),
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      cell: (s) => (
-        <span className="flex items-center justify-end gap-1">
-          {/* Audit finding #2 — jump straight into coaching for the
-              trader this row just flagged. */}
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Open the coaching tab to send feedback or schedule a follow-up"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate("trader-detail", { id: s.trader.id, tab: "Coaching" });
-            }}
-          >
-            Coach
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            title="Open the trader profile to investigate"
-            onClick={(e) => {
-              e.stopPropagation();
-              navigate("trader-detail", { id: s.trader.id });
-            }}
-          >
-            Investigate <ArrowRight className="ms-1 h-3.5 w-3.5" />
-          </Button>
-        </span>
-      ),
-    },
-  ];
+        count += 1;
+      } else if (!ops.escalatedCaseIdsByTraderId[id]) {
+        const created = createRiskCase(tid, {
+          severity: rec.band === "critical" ? "critical" : "high",
+          traderId: id,
+          traderName: rec.trader.name,
+          signal: `Trader Risk Score ${rec.composite}/100 (${rec.band})`,
+          signalDetail: rec.drivers.join("; ") || "Bulk escalated from Trader Risk Scoring.",
+        });
+        recordTraderEscalatedCase(id, created.id);
+        count += 1;
+      }
+    }
+    selection.clear();
+    toast({
+      title: kind === "watchlist" ? `Tagged ${count} trader(s)` : `Escalated ${count} trader(s)`,
+      description:
+        kind === "watchlist"
+          ? "Manual watchlist override recorded in audit trail."
+          : "Risk Cases created for selected traders.",
+    });
+  };
+
+  const handleExportCsv = () => {
+    const rows = buildTraderRiskCsvRows(filtered, ops.model);
+    const stamp = new Date().toISOString().slice(0, 10);
+    exportToCsv(`trader-risk-scoring-${tenant.slug}-${stamp}.csv`, rows);
+    toast({
+      title: "Risk scores exported",
+      description: `Downloaded ${rows.length} scored trader rows.`,
+    });
+  };
+
+  const weightTotal =
+    Math.max(0, draftModel.weightAdherence) +
+    Math.max(0, draftModel.weightDrawdown) +
+    Math.max(0, draftModel.weightConsistency) +
+    Math.max(0, draftModel.weightPatterns);
+  const normPct = (w: number) =>
+    weightTotal > 0 ? Math.round((Math.max(0, w) / weightTotal) * 100) : 0;
 
   return (
     <Page>
       <PageHeader
         title="Trader Risk Scoring"
-        description="Composite, explainable risk scores across every trader — rule adherence, drawdown behavior, consistency, and trading patterns — with deterioration alerts and action thresholds."
+        description="Explainable composite scoring fused with live breaches, AML holds, risk cases, and collusion clusters — with book-routing recommendations and audited overrides."
         icon={Gauge}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={openModelDialog}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <Settings2 className="h-3.5 w-3.5" />
+              Model Weights
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleExportCsv}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export CSV
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => navigate("risk-hub")}
+              className="h-8 gap-1 text-xs"
+            >
+              Risk Hub
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        }
       />
-      <PageContent>
-        {/* KPIs */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+
+      <PageContent className="space-y-4">
+        {!canConfigure ? (
+          <div className="flex items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground">
+            <Lock className="h-4 w-4 shrink-0" />
+            <span>
+              Read-only mode: <span className="font-mono">risk.configure</span> permission is
+              required to persist threshold/weight changes, apply manual overrides, or escalate
+              traders.
+            </span>
+          </div>
+        ) : null}
+
+        {/* 4-Card Live KPI Strip */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <MetricCard
-            label="Average score"
+            label="Average Fleet Score"
             value={`${avgScore}/100`}
             icon={Gauge}
             tone={avgScore >= 70 ? "positive" : avgScore >= 50 ? "warning" : "negative"}
-            deltaLabel="across all scored traders"
+            deltaLabel={`${formatCurrency(highRiskFundedCapital, currency)} funded in High/Crit`}
           />
           <MetricCard
-            label="High risk (below review)"
-            value={highRisk}
+            label="High Risk & Restrict"
+            value={`${highRiskCount} / ${restrictCount}`}
             icon={AlertTriangle}
-            tone={highRisk > 0 ? "warning" : "positive"}
-            deltaLabel={`review threshold ${reviewThreshold}`}
+            tone={highRiskCount > 0 ? "warning" : "positive"}
+            deltaLabel={`Review cutoff < ${ops.model.reviewThreshold} · ${criticalCount} suspend recs`}
           />
           <MetricCard
             label="Deteriorating (7d)"
-            value={deteriorating}
+            value={deterioratingCount}
             icon={TrendingDown}
-            tone={deteriorating > 0 ? "negative" : "positive"}
-            deltaLabel="score dropped ≥8 points this week"
+            tone={deterioratingCount > 0 ? "negative" : "positive"}
+            deltaLabel={`Score dropped >= ${ops.model.deteriorationDropThreshold} pts`}
           />
           <MetricCard
-            label="Suspend recommendations"
-            value={critical}
-            icon={ShieldAlert}
-            tone={critical > 0 ? "negative" : "positive"}
-            deltaLabel={`suspend threshold ${suspendThreshold}`}
+            label="A-Book STP Candidates"
+            value={aBookCandidateCount}
+            icon={Users}
+            tone="positive"
+            deltaLabel="Healthy profitable funded traders"
           />
         </div>
 
-        {/* Thresholds + band filter */}
+        {/* Fleet Band Distribution & Capital Concentration Bar */}
         <Card>
-          <CardContent className="flex flex-wrap items-end justify-between gap-4 p-4">
-            <div className="flex flex-wrap items-end gap-4">
+          <CardContent className="space-y-3 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label htmlFor="rr-review" className="text-xs font-medium text-muted-foreground">
-                  Flag for review below
-                </label>
-                <input
-                  id="rr-review"
-                  type="number"
-                  min={suspendThreshold + 5}
-                  max={95}
-                  value={reviewThreshold}
-                  disabled={!canConfigure}
-                  onChange={(e) =>
-                    setReviewThreshold(Math.max(suspendThreshold + 5, Math.min(95, Number(e.target.value) || 55)))
-                  }
-                  className="ms-2 w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
-                />
+                <p className="text-sm font-semibold text-foreground">
+                  Fleet Risk Band Distribution &amp; Capital Exposure
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Click any band segment to filter the scored roster below.
+                </p>
               </div>
-              <div>
-                <label htmlFor="rr-suspend" className="text-xs font-medium text-muted-foreground">
-                  Suspend recommendation below
-                </label>
-                <input
-                  id="rr-suspend"
-                  type="number"
-                  min={0}
-                  max={reviewThreshold - 5}
-                  value={suspendThreshold}
-                  disabled={!canConfigure}
-                  onChange={(e) =>
-                    setSuspendThreshold(Math.max(0, Math.min(reviewThreshold - 5, Number(e.target.value) || 35)))
-                  }
-                  className="ms-2 w-20 rounded-md border border-input bg-background px-2 py-1 text-sm font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </div>
-              <Button size="sm" onClick={saveThresholds} disabled={!canConfigure} title={lockTitle}>
-                {canConfigure ? <Save className="me-1 h-3.5 w-3.5" /> : <Lock className="me-1 h-3.5 w-3.5" />}
-                Save thresholds
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {(["all", "critical", "high", "watch", "healthy"] as const).map((b) => (
-                <Button
-                  key={b}
-                  size="sm"
-                  variant={band === b ? "default" : "outline"}
-                  className="h-8 text-xs"
-                  onClick={() => setBand(b)}
-                >
-                  {b === "all" ? "All traders" : bandBadge[b].label}
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("sim-to-live-desk")}>
+                  Sim-to-Live Desk <ArrowUpRight className="h-3 w-3" />
                 </Button>
-              ))}
+                <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("risk-cases")}>
+                  Risk Cases <ArrowUpRight className="h-3 w-3" />
+                </Button>
+                <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("correlation-clusters")}>
+                  Clusters <ArrowUpRight className="h-3 w-3" />
+                </Button>
+                <Button size="sm" variant="outline" className="h-7 gap-1 px-2 text-[11px]" onClick={() => navigate("aml-alerts")}>
+                  AML Alerts <ArrowUpRight className="h-3 w-3" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {distribution.map((row) => {
+                const selected = band === row.band;
+                return (
+                  <button
+                    key={row.band}
+                    type="button"
+                    onClick={() => setBand(selected ? "all" : row.band)}
+                    className={`space-y-1.5 rounded-lg border p-3 text-start transition-colors ${
+                      selected
+                        ? "border-primary bg-primary/5"
+                        : "bg-muted/20 hover:border-primary/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <StatusBadge tone={bandTone(row.band)}>{row.label}</StatusBadge>
+                      <span className="font-mono text-xs font-bold tabular-nums">
+                        {row.traderCount} ({row.sharePct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className={`h-full ${bandBarColor(row.band)}`}
+                        style={{ width: `${Math.max(row.traderCount > 0 ? 4 : 0, row.sharePct)}%` }}
+                      />
+                    </div>
+                    <p className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
+                      Alloc {formatCurrency(row.allocatedCapitalUsd, currency)} · Funded{" "}
+                      {formatCurrency(row.fundedCapitalUsd, currency)}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </CardContent>
         </Card>
 
-        {/* Scoring methodology — explainability (§19) */}
+        {/* Thresholds & Multi-Filter Controls */}
+        <Card>
+          <CardContent className="space-y-3 p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="trs-rev" className="text-[11px] text-muted-foreground">
+                    Review below
+                  </Label>
+                  <Input
+                    id="trs-rev"
+                    type="number"
+                    value={inlineReview}
+                    disabled={!canConfigure}
+                    onChange={(e) => setInlineReview(e.target.value)}
+                    className="h-8 w-20 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="trs-sus" className="text-[11px] text-muted-foreground">
+                    Suspend below
+                  </Label>
+                  <Input
+                    id="trs-sus"
+                    type="number"
+                    value={inlineSuspend}
+                    disabled={!canConfigure}
+                    onChange={(e) => setInlineSuspend(e.target.value)}
+                    className="h-8 w-20 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="trs-drop" className="text-[11px] text-muted-foreground">
+                    7d Drop Alert
+                  </Label>
+                  <Input
+                    id="trs-drop"
+                    type="number"
+                    value={inlineDrop}
+                    disabled={!canConfigure}
+                    onChange={(e) => setInlineDrop(e.target.value)}
+                    className="h-8 w-20 font-mono text-xs"
+                  />
+                </div>
+                <Button
+                  size="sm"
+                  onClick={handleSaveInlineThresholds}
+                  disabled={!canConfigure}
+                  className="h-8 gap-1.5 text-xs"
+                >
+                  {canConfigure ? <Save className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                  Save Model
+                </Button>
+                <Button size="sm" variant="outline" onClick={openModelDialog} className="h-8 text-xs">
+                  Weights ({ops.model.weightAdherence}/{ops.model.weightDrawdown}/{ops.model.weightConsistency}/{ops.model.weightPatterns})
+                </Button>
+              </div>
+              <span className="text-[11px] text-muted-foreground">
+                Showing {filtered.length} of {scoredAll.length} traders
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+              <div className="relative w-52">
+                <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search trader, country, driver…"
+                  className="h-8 ps-8 text-xs"
+                  aria-label="Search scored traders"
+                />
+              </div>
+              <Select value={phaseFilter} onValueChange={setPhaseFilter}>
+                <SelectTrigger className="h-8 w-32 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Phases</SelectItem>
+                  <SelectItem value="funded">Funded</SelectItem>
+                  <SelectItem value="phase-2">Phase 2</SelectItem>
+                  <SelectItem value="phase-1">Phase 1</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={routingFilter} onValueChange={setRoutingFilter}>
+                <SelectTrigger className="h-8 w-40 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Routing</SelectItem>
+                  <SelectItem value="a_book_stp">A-Book STP</SelectItem>
+                  <SelectItem value="b_book_standard">B-Book Standard</SelectItem>
+                  <SelectItem value="watch_cap_1pct">Watch / 1% Cap</SelectItem>
+                  <SelectItem value="restrict_review">Restrict / Review</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                size="sm"
+                variant={deterioratingOnly ? "destructive" : "outline"}
+                onClick={() => setDeterioratingOnly((v) => !v)}
+                className="h-8 text-xs"
+              >
+                Deteriorating Only ({deterioratingCount})
+              </Button>
+              {(["all", "critical", "high", "watch", "healthy"] as const).map((b) => (
+                <button
+                  key={b}
+                  type="button"
+                  onClick={() => setBand(b)}
+                  className={`rounded-md border px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
+                    band === b
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "bg-background text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+
+            {selection.count > 0 ? (
+              <BulkActionsBar
+                count={selection.count}
+                total={filtered.length}
+                onClear={selection.clear}
+              >
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canConfigure}
+                  onClick={() => handleBulkAction("watchlist")}
+                  className="h-7 text-xs"
+                >
+                  Tag Manual Watchlist
+                </Button>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={!canConfigure}
+                  onClick={() => handleBulkAction("escalate")}
+                  className="h-7 text-xs"
+                >
+                  Escalate to Risk Cases
+                </Button>
+              </BulkActionsBar>
+            ) : null}
+          </CardContent>
+        </Card>
+
         <p className="flex items-start gap-1.5 text-[11px] text-muted-foreground">
           <Activity className="mt-0.5 h-3 w-3 shrink-0" />
-          Composite = rule adherence (30% — breach history and account status) + drawdown behavior
-          (25% — equity vs balance) + consistency (25% — win rate) + trading patterns (20% — churn
-          vs P&amp;L flags). R = rule adherence, D = drawdown, C = consistency, P = patterns.
+          R = Rule Adherence (live breaches, AML hold, risk cases, status), D = Drawdown Behavior,
+          C = Consistency (win rate), P = Patterns (churn &amp; collusion clusters). Weights are
+          normalized automatically to 100%.
         </p>
 
-        {/* Scored traders */}
-        <DataTable
-          columns={columns}
-          data={rows}
-          rowKey={(s) => s.trader.id}
-          searchableText={(s) => `${s.trader.name} ${s.trader.country} ${s.trader.status}`}
-          searchPlaceholder="Search traders…"
-          onRowClick={(s) => navigate("trader-detail", { id: s.trader.id })}
-          emptyTitle="No traders in this band"
-          emptyDescription="Switch the band filter or adjust the thresholds."
-        />
+        {/* Scored Traders Table */}
+        <Card>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-start text-xs">
+                <thead className="border-b bg-muted/40 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <th className="w-10 px-3 py-2.5">
+                      <Checkbox
+                        checked={allVisibleSelected}
+                        onCheckedChange={() => selection.toggleAll(filteredIds)}
+                        aria-label="Select all visible traders"
+                      />
+                    </th>
+                    <th className="px-3 py-2.5">Trader</th>
+                    <th className="px-3 py-2.5">Score &amp; Band</th>
+                    <th className="px-3 py-2.5">Dimensions</th>
+                    <th className="px-3 py-2.5">7d Trend</th>
+                    <th className="px-3 py-2.5">Live Signals</th>
+                    <th className="px-3 py-2.5">Routing Rec.</th>
+                    <th className="px-3 py-2.5 text-end">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        No traders match the active filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((s) => {
+                      const escalatedId = ops.escalatedCaseIdsByTraderId[s.trader.id];
+                      return (
+                        <tr key={s.trader.id} className="hover:bg-muted/20">
+                          <td className="px-3 py-3">
+                            <Checkbox
+                              checked={selection.isSelected(s.trader.id)}
+                              onCheckedChange={() => selection.toggle(s.trader.id)}
+                              aria-label={`Select ${s.trader.name}`}
+                            />
+                          </td>
+                          <td className="px-3 py-3">
+                            <button
+                              type="button"
+                              onClick={() => navigate("trader-detail", { id: s.trader.id })}
+                              className="text-start font-semibold text-foreground underline-offset-2 hover:underline"
+                            >
+                              {s.trader.name}
+                            </button>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10.5px] text-muted-foreground">
+                              <span>
+                                {s.trader.country} · {s.trader.challengePhase ?? "none"}
+                              </span>
+                              {s.override ? (
+                                <Badge variant="outline" className="px-1 py-0 text-[9.5px]">
+                                  {OVERRIDE_LABEL[s.override.kind]}
+                                </Badge>
+                              ) : null}
+                              {escalatedId ? (
+                                <Badge variant="secondary" className="px-1 py-0 font-mono text-[9.5px]">
+                                  {escalatedId}
+                                </Badge>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-sm font-bold tabular-nums">
+                                {s.composite}
+                              </span>
+                              <StatusBadge tone={bandTone(s.band)}>{s.band}</StatusBadge>
+                            </div>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="grid grid-cols-2 gap-x-2.5 gap-y-1">
+                              <DimBar label="R" value={s.adherence} />
+                              <DimBar label="D" value={s.drawdown} />
+                              <DimBar label="C" value={s.consistency} />
+                              <DimBar label="P" value={s.patterns} />
+                            </div>
+                          </td>
+                          <td className="px-3 py-3">
+                            <span
+                              className={`inline-flex items-center gap-1 ${
+                                s.isDeteriorating
+                                  ? "text-rose-600 dark:text-rose-400"
+                                  : s.drop7d <= -8
+                                    ? "text-emerald-600 dark:text-emerald-400"
+                                    : "text-muted-foreground"
+                              }`}
+                            >
+                              <MiniTrend series={s.trend} />
+                              {s.drop7d > 0 ? (
+                                <ArrowDown className="h-3 w-3" />
+                              ) : s.drop7d < 0 ? (
+                                <ArrowUp className="h-3 w-3" />
+                              ) : null}
+                              <span className="font-mono text-[10.5px] font-bold tabular-nums">
+                                {Math.abs(s.drop7d)}
+                              </span>
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex flex-wrap gap-1">
+                              {s.openBreachCount > 0 ? (
+                                <StatusBadge tone="danger">
+                                  {s.openBreachCount} breach{s.openBreachCount === 1 ? "" : "es"}
+                                </StatusBadge>
+                              ) : null}
+                              {s.amlHoldActive ? (
+                                <StatusBadge tone="danger">AML Hold</StatusBadge>
+                              ) : null}
+                              {s.clusterHitCount > 0 ? (
+                                <StatusBadge tone="warning">
+                                  Cluster ({s.clusterHitCount})
+                                </StatusBadge>
+                              ) : null}
+                              {s.pendingPayoutUsd > 0 ? (
+                                <Badge variant="outline" className="font-mono text-[10px]">
+                                  Payout {formatCurrency(s.pendingPayoutUsd, currency)}
+                                </Badge>
+                              ) : null}
+                              {s.openBreachCount === 0 &&
+                              !s.amlHoldActive &&
+                              s.clusterHitCount === 0 &&
+                              s.pendingPayoutUsd === 0 ? (
+                                <span className="text-[11px] text-muted-foreground">Clear</span>
+                              ) : null}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3">
+                            <StatusBadge tone={routingTone(s.routingRecommendation)}>
+                              {s.routingLabel}
+                            </StatusBadge>
+                          </td>
+                          <td className="px-3 py-3 text-end">
+                            <div className="flex flex-wrap justify-end gap-1">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-[11px]"
+                                onClick={() => setInspectRecord(s)}
+                              >
+                                Inspect
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={!canConfigure}
+                                className="h-7 px-2 text-[11px]"
+                                onClick={() => openOverrideDialog(s)}
+                              >
+                                Override
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={escalatedId ? "secondary" : "ghost"}
+                                disabled={!escalatedId && !canConfigure}
+                                className="h-7 px-2 text-[11px]"
+                                onClick={() => handleEscalateSingle(s)}
+                              >
+                                {escalatedId ? "View Case" : "Escalate"}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-[11px]"
+                                onClick={() =>
+                                  navigate("trader-detail", { id: s.trader.id, tab: "Coaching" })
+                                }
+                              >
+                                Coach
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
       </PageContent>
+
+      {/* Scoring Model & Weights Dialog */}
+      <Dialog open={modelOpen} onOpenChange={setModelOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Risk Scoring Model &amp; Dimension Weights</DialogTitle>
+            <DialogDescription>
+              Tune action cutoffs and relative dimension weights. Weights are automatically
+              normalized to 100%.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-1">
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="m-rev" className="text-xs">Review Cutoff</Label>
+                <Input
+                  id="m-rev"
+                  type="number"
+                  value={draftModel.reviewThreshold}
+                  disabled={!canConfigure}
+                  onChange={(e) => setDraftModel({ ...draftModel, reviewThreshold: Number(e.target.value) })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="m-sus" className="text-xs">Suspend Cutoff</Label>
+                <Input
+                  id="m-sus"
+                  type="number"
+                  value={draftModel.suspendThreshold}
+                  disabled={!canConfigure}
+                  onChange={(e) => setDraftModel({ ...draftModel, suspendThreshold: Number(e.target.value) })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="m-drop" className="text-xs">7d Drop Alert</Label>
+                <Input
+                  id="m-drop"
+                  type="number"
+                  value={draftModel.deteriorationDropThreshold}
+                  disabled={!canConfigure}
+                  onChange={(e) =>
+                    setDraftModel({ ...draftModel, deteriorationDropThreshold: Number(e.target.value) })
+                  }
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+            <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+              <p className="text-xs font-semibold text-foreground">
+                Dimension Weights (Sum = {weightTotal} → Normalized 100%)
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="w-adh" className="text-[11px]">
+                    Rule Adherence ({normPct(draftModel.weightAdherence)}%)
+                  </Label>
+                  <Input
+                    id="w-adh"
+                    type="number"
+                    min="0"
+                    value={draftModel.weightAdherence}
+                    disabled={!canConfigure}
+                    onChange={(e) => setDraftModel({ ...draftModel, weightAdherence: Number(e.target.value) })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="w-dd" className="text-[11px]">
+                    Drawdown Behavior ({normPct(draftModel.weightDrawdown)}%)
+                  </Label>
+                  <Input
+                    id="w-dd"
+                    type="number"
+                    min="0"
+                    value={draftModel.weightDrawdown}
+                    disabled={!canConfigure}
+                    onChange={(e) => setDraftModel({ ...draftModel, weightDrawdown: Number(e.target.value) })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="w-con" className="text-[11px]">
+                    Consistency ({normPct(draftModel.weightConsistency)}%)
+                  </Label>
+                  <Input
+                    id="w-con"
+                    type="number"
+                    min="0"
+                    value={draftModel.weightConsistency}
+                    disabled={!canConfigure}
+                    onChange={(e) => setDraftModel({ ...draftModel, weightConsistency: Number(e.target.value) })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="w-pat" className="text-[11px]">
+                    Trading Patterns ({normPct(draftModel.weightPatterns)}%)
+                  </Label>
+                  <Input
+                    id="w-pat"
+                    type="number"
+                    min="0"
+                    value={draftModel.weightPatterns}
+                    disabled={!canConfigure}
+                    onChange={(e) => setDraftModel({ ...draftModel, weightPatterns: Number(e.target.value) })}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+            {modelError ? (
+              <p className="text-xs text-destructive">{modelError}</p>
+            ) : null}
+          </div>
+          <DialogFooter className="flex flex-wrap justify-between gap-2">
+            <Button variant="ghost" size="sm" onClick={handleResetModel} disabled={!canConfigure}>
+              Reset to Defaults
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setModelOpen(false)}>
+                Close
+              </Button>
+              <Button onClick={handleSaveModelDialog} disabled={!canConfigure}>
+                Save Model
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Explainable Score Inspector Dialog */}
+      <Dialog
+        open={Boolean(inspectRecord)}
+        onOpenChange={(open) => {
+          if (!open) setInspectRecord(null);
+        }}
+      >
+        <DialogContent className="max-w-lg">
+          {inspectRecord ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>
+                  {inspectRecord.trader.name} — Score {inspectRecord.composite}/100
+                </DialogTitle>
+                <DialogDescription className="font-mono text-xs">
+                  {inspectRecord.trader.id} · {inspectRecord.trader.country} ·{" "}
+                  {inspectRecord.trader.challengePhase ?? "none"} · {inspectRecord.routingLabel}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-md border bg-muted/20 p-2.5">
+                    <span className="text-[10.5px] text-muted-foreground">Account Balance / Equity</span>
+                    <p className="font-mono font-semibold">
+                      {formatCurrency(inspectRecord.trader.accountBalance, currency)} /{" "}
+                      {formatCurrency(inspectRecord.trader.equity, currency)}
+                    </p>
+                  </div>
+                  <div className="rounded-md border bg-muted/20 p-2.5">
+                    <span className="text-[10.5px] text-muted-foreground">Total P&amp;L / Pending Payout</span>
+                    <p className="font-mono font-semibold">
+                      {formatCurrency(inspectRecord.trader.totalPnl, currency)} /{" "}
+                      {formatCurrency(inspectRecord.pendingPayoutUsd, currency)}
+                    </p>
+                  </div>
+                </div>
+                <div className="space-y-1.5 rounded-md border p-3">
+                  <p className="font-semibold text-foreground">Dimension Breakdown</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <DimBar label="R" value={inspectRecord.adherence} />
+                    <DimBar label="D" value={inspectRecord.drawdown} />
+                    <DimBar label="C" value={inspectRecord.consistency} />
+                    <DimBar label="P" value={inspectRecord.patterns} />
+                  </div>
+                </div>
+                <div className="space-y-1.5 rounded-md border p-3">
+                  <p className="font-semibold text-foreground">Active Penalty Drivers</p>
+                  {inspectRecord.drivers.length === 0 ? (
+                    <p className="text-muted-foreground">No active penalties — clean standing.</p>
+                  ) : (
+                    <ul className="list-disc space-y-0.5 ps-4 text-muted-foreground">
+                      {inspectRecord.drivers.map((d) => (
+                        <li key={d}>{d}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                {inspectRecord.override ? (
+                  <div className="flex items-start justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3">
+                    <div>
+                      <p className="font-semibold text-foreground">
+                        Override: {OVERRIDE_LABEL[inspectRecord.override.kind]}
+                      </p>
+                      <p className="text-muted-foreground">{inspectRecord.override.reason}</p>
+                      <p className="text-[10.5px] text-muted-foreground">
+                        By {inspectRecord.override.actor} ·{" "}
+                        {new Date(inspectRecord.override.atIso).toLocaleString()}
+                      </p>
+                    </div>
+                    {canConfigure ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-[11px]"
+                        onClick={() => handleClearOverride(inspectRecord)}
+                      >
+                        Clear
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+              <DialogFooter className="flex flex-wrap justify-between gap-2">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    navigate("trader-detail", { id: inspectRecord.trader.id, tab: "Coaching" });
+                  }}
+                >
+                  Open Coaching
+                </Button>
+                <Button
+                  onClick={() => navigate("trader-detail", { id: inspectRecord.trader.id })}
+                >
+                  Investigate Profile <ArrowRight className="ms-1 h-3.5 w-3.5" />
+                </Button>
+              </DialogFooter>
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* Manual Risk Override Dialog */}
+      <Dialog
+        open={Boolean(overrideTarget)}
+        onOpenChange={(open) => {
+          if (!open) setOverrideTarget(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Manual Risk Override</DialogTitle>
+            <DialogDescription>
+              Apply an audited routing or watchlist override for{" "}
+              <span className="font-semibold text-foreground">
+                {overrideTarget?.trader.name}
+              </span>
+              .
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <div className="space-y-1">
+              <Label className="text-xs font-semibold">Override Action</Label>
+              <Select
+                value={overrideKind}
+                onValueChange={(v) => setOverrideKind(v as ManualOverrideKind)}
+              >
+                <SelectTrigger className="h-9 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="watchlist">Manual Watchlist</SelectItem>
+                  <SelectItem value="force_a_book">Force A-Book STP</SelectItem>
+                  <SelectItem value="risk_cap_1pct">1% Per-Trade Risk Cap</SelectItem>
+                  <SelectItem value="cleared_exception">Cleared Exception (B-Book)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ovr-reason" className="text-xs font-semibold">
+                Mandatory Audit Rationale (min 8 chars)
+              </Label>
+              <Textarea
+                id="ovr-reason"
+                value={overrideReason}
+                onChange={(e) => {
+                  setOverrideReason(e.target.value);
+                  if (overrideError) setOverrideError(null);
+                }}
+                placeholder="Document behavioral evidence, risk committee note, or exception approval…"
+                rows={3}
+                className="text-xs"
+              />
+              {overrideError ? (
+                <p className="text-xs text-destructive">{overrideError}</p>
+              ) : null}
+            </div>
+          </div>
+          <DialogFooter className="flex flex-wrap justify-between gap-2">
+            {overrideTarget?.override ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => handleClearOverride(overrideTarget)}
+              >
+                Clear Override
+              </Button>
+            ) : <span />}
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setOverrideTarget(null)}>
+                Cancel
+              </Button>
+              <Button onClick={handleApplyOverride}>Apply Override</Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Page>
   );
 }

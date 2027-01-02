@@ -1182,6 +1182,47 @@ export function togglePrePayoutTicketDeduction(caseId: string, ticketId: string)
   }));
 }
 
+export function setPrePayoutDeductedTickets(caseId: string, ticketIds: string[]): void {
+  const uniqueIds = [...new Set(ticketIds)];
+  updateState((s) => ({
+    ...s,
+    prePayoutCases: s.prePayoutCases.map((c) =>
+      c.id === caseId ? { ...c, deductedTicketIds: uniqueIds } : c,
+    ),
+  }));
+}
+
+export function reopenPrePayoutAudit(
+  caseId: string,
+  reason: string,
+  actor: string,
+): void {
+  const trimmed = reason.trim() || "Reopened for supplemental forensic review.";
+  updateState((s) => ({
+    ...s,
+    prePayoutCases: s.prePayoutCases.map((c) =>
+      c.id === caseId
+        ? {
+            ...c,
+            status: "pending_audit",
+            decisionNote: trimmed,
+            decidedBy: undefined,
+            decidedAt: undefined,
+          }
+        : c,
+    ),
+  }));
+  recordAudit({
+    action: "Pre-Payout Audit -> reopened",
+    entity: "payout",
+    entityId: caseId,
+    summary: trimmed,
+    severity: "warning",
+    module: "risk",
+    actor,
+  });
+}
+
 export function decidePrePayoutAudit(
   caseId: string,
   outcome: PrePayoutAuditCase["status"],
@@ -1228,6 +1269,29 @@ export function resolveForensicCase(
     entityId: caseId,
     summary: note,
     severity: status === "position_restored" ? "warning" : "info",
+  });
+}
+
+export function reopenForensicCase(
+  caseId: string,
+  reason: string,
+  actor: string,
+): void {
+  const trimmed = reason.trim() || "Reopened for supplemental tick-level verification.";
+  updateState((s) => ({
+    ...s,
+    forensicCases: s.forensicCases.map((c) =>
+      c.id === caseId ? { ...c, status: "open", resolutionNote: trimmed } : c,
+    ),
+  }));
+  recordAudit({
+    action: "Execution Forensics -> reopened",
+    entity: "risk",
+    entityId: caseId,
+    summary: trimmed,
+    severity: "warning",
+    module: "risk",
+    actor,
   });
 }
 
@@ -1286,6 +1350,81 @@ export function toggleNearBreachRouting(accountId: string): void {
   });
 }
 
+export function setNearBreachFlattenOnlyState(
+  accountIds: string[],
+  flattenOnly: boolean,
+  actor: string,
+): void {
+  const idSet = new Set(accountIds);
+  if (idSet.size === 0) return;
+  updateState((s) => ({
+    ...s,
+    nearBreachWatchlist: s.nearBreachWatchlist.map((c) =>
+      idSet.has(c.accountId) ? { ...c, flattenOnly } : c,
+    ),
+  }));
+  recordAudit({
+    action: flattenOnly
+      ? "Bulk Armed Flatten-Only Restriction"
+      : "Bulk Cleared Flatten-Only Restriction",
+    entity: "risk",
+    entityId: [...idSet].join(","),
+    summary: `${flattenOnly ? "Armed" : "Cleared"} Flatten-Only across ${idSet.size} account(s).`,
+    severity: flattenOnly ? "warning" : "info",
+    module: "risk",
+    actor,
+  });
+}
+
+export function setNearBreachRoutingState(
+  accountIds: string[],
+  routingMode: "A-Book" | "B-Book",
+  actor: string,
+): void {
+  const idSet = new Set(accountIds);
+  if (idSet.size === 0) return;
+  updateState((s) => ({
+    ...s,
+    nearBreachWatchlist: s.nearBreachWatchlist.map((c) =>
+      idSet.has(c.accountId) ? { ...c, routingMode } : c,
+    ),
+  }));
+  recordAudit({
+    action: `Bulk Shifted Account Routing -> ${routingMode}`,
+    entity: "risk",
+    entityId: [...idSet].join(","),
+    summary: `Moved ${idSet.size} account(s) to ${routingMode} execution book.`,
+    severity: "warning",
+    module: "risk",
+    actor,
+  });
+}
+
+export function forceFlattenNearBreachAccount(
+  accountId: string,
+  reason: string,
+  actor: string,
+): void {
+  const trimmed = reason.trim() || "Emergency close-all executed from Near-Breach Radar.";
+  updateState((s) => ({
+    ...s,
+    nearBreachWatchlist: s.nearBreachWatchlist.map((c) =>
+      c.accountId === accountId
+        ? { ...c, flattenOnly: true, floatingPnlUsd: 0 }
+        : c,
+    ),
+  }));
+  recordAudit({
+    action: "Emergency Force-Flatten Executed",
+    entity: "risk",
+    entityId: accountId,
+    summary: trimmed,
+    severity: "critical",
+    module: "risk",
+    actor,
+  });
+}
+
 export function updateNewsEmbargo(
   id: string,
   patch: Partial<NewsEmbargoEvent>,
@@ -1315,6 +1454,46 @@ export function addNewsEmbargo(evt: Omit<NewsEmbargoEvent, "id">): void {
     entityId: id,
     summary: `${evt.title} (${evt.currency}) · ±${evt.windowMinutes}m · ${evt.enforcement}`,
     severity: "info",
+  });
+}
+
+export function deleteNewsEmbargo(id: string, actor: string): void {
+  updateState((s) => ({
+    ...s,
+    newsEmbargoes: s.newsEmbargoes.filter((e) => e.id !== id),
+  }));
+  recordAudit({
+    action: "Deleted News Embargo Window",
+    entity: "risk",
+    entityId: id,
+    summary: `Removed scheduled embargo ${id}.`,
+    severity: "warning",
+    module: "risk",
+    actor,
+  });
+}
+
+export function setNewsEmbargoesActive(
+  ids: string[],
+  active: boolean,
+  actor: string,
+): void {
+  const idSet = new Set(ids);
+  if (idSet.size === 0) return;
+  updateState((s) => ({
+    ...s,
+    newsEmbargoes: s.newsEmbargoes.map((e) =>
+      idSet.has(e.id) ? { ...e, active } : e,
+    ),
+  }));
+  recordAudit({
+    action: active ? "Bulk Armed News Embargoes" : "Bulk Disarmed News Embargoes",
+    entity: "risk",
+    entityId: [...idSet].join(","),
+    summary: `${active ? "Armed" : "Disarmed"} ${idSet.size} embargo event(s).`,
+    severity: active ? "info" : "warning",
+    module: "risk",
+    actor,
   });
 }
 
